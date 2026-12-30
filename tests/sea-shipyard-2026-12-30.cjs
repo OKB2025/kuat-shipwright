@@ -47,12 +47,12 @@ test('a patrol from the sea shipyard: the port lies among the wharves, its pads 
  // nothing of the harbour stands where the port does: its own pads are free from above
  x.args={A};for(const b of T.pat.port.berths){x.args={A,p:b.m.p};const q=run('trialPortStruck(portOut(args.A,[args.p[0],args.p[1]+900,args.p[2]]),portOut(args.A,[args.p[0],args.p[1]+3,args.p[2]]))');assert.equal(q,null,'over '+b.id);}
 });
-test('the flown Acclamator lands on the great pad, is mended and supplied there, and rises again',{timeout:240000},()=>{
+test('the flown Acclamator lands on the great pad, is supplied there (its hull and machines are not mended in the time of a flight: docs/ship-repair-2026-12-30.md), and rises again',{timeout:240000},()=>{
  x.raw=require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'data/examples/acclamator/design.json.gz'))).toString();run('globalThis.d=C.deserialize(JSON.parse(raw))');const g=run('Gfx.fleetGeometry(d,{trial:true})'),T=flight('corellia','sea','acclamator',g);run(`trial.pat.ships.set('gozanti',patrolShips('new').find(s=>s.key==='gozanti'));trial.pat.civKeys=['gozanti'];trialRigReset();trial.turrets=[];trial.launchers=[];`);steps(1);
  const u=run('trialSystemsUnit()');run('trialLandCommand()');x.off=false;for(let i=0;i<20&&T.land?.phase==='search';i++)run('trialLandMove(.05,off)');assert.equal(T.land?.phase,'fly');assert.equal(T.land.site.pad,T.pat.port.berths.at(-1).id);
  for(let i=0;i<20*600&&T.land.phase==='fly';i++){run('trialLandMove(.05,off)');if(i%20===0)steps(1,1);}assert.equal(T.land.phase,'stand');
- u.mods=u.mods.map((m,i)=>i%7===0?0:i%2?.4:m);u.crew*=.5;for(const s of u.sec)s.s*=.5;run('trial.yardServe=null');steps(1,.5);const all=T.yardServe.all;assert.ok(all>1,'what it lacks: '+all+' t');assert.match(run('seaYardServeText()'),/修理と補給 \d+%/);steps(Math.ceil(all/run('seaYardRate()'))+5,.5);assert.equal(T.yardServe.done,true);assert.equal(run('seaYardServeText()'),'');
- assert.ok(u.mods.every((m,i)=>m===1||u.p.modules[i].k==='hull'),'its systems work');assert.ok(u.crew>=(u.p.crewMax??u.p.crewNeed)*.999);assert.ok(u.sec.every(s=>s.s>s.max*.999));
+ u.mods=u.mods.map((m,i)=>i%7===0?0:i%2?.4:m);u.crew*=.5;for(const s of u.sec)s.s*=.5;const mods0=[...u.mods],sec0=u.sec.map(s=>s.s);run('trial.yardServe=null');steps(1,.5);const all=T.yardServe.all;assert.ok(all>1,'what it lacks: '+all+' t');assert.match(run('seaYardServeText()'),/補給 \d+%/);steps(Math.ceil(all/run('seaYardRate()'))+5,.5);assert.equal(T.yardServe.done,true);assert.equal(run('seaYardServeText()'),'');
+ assert.deepEqual([...u.mods],mods0);assert.ok(u.crew>=(u.p.crewMax??u.p.crewNeed)*.999);assert.deepEqual(u.sec.map(s=>s.s),sec0);
  run('trialLandCommand()');for(let i=0;i<20*90&&T.land;i++)run('trialLandMove(.05,off)');assert.equal(T.land,null);
 });
 test('nothing is handed over while the ship moves on, or with an enemy at hand',()=>{
@@ -74,5 +74,5 @@ test('what the wharves are put together from stands in the list of parts: closed
   const s=C.newShip({...C.HULLS.block,L:300,W:100,H:40},'試し','station');C.ensurePrimaryHull(s,{newDesign:true});s.parts.push({id:s.nextId++,c:[0,200,0],taper:0,yaw:0,...J(p)});const back=C.deserialize(J(C.serialize(s))).parts.at(-1);assert.equal(back.form,'mesh');assert.deepEqual(back.s,J(p.s));}
 });
 test('every new word has its English',()=>{
- const src=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const w of ['海上造船所','海上造船所（夜）','前方に海上造船所','修理と補給が終わりました',...['quayCrane','portalCrane','wharf','dockWall','dockRoof','sphereTank','driveCore','chimney'].flatMap(id=>{const q=run('C').LIST_PRESETS.find(q=>q.id===id);return [q.name,q.sub];})])assert.ok(src.includes(`"${w}":`),w);
+ const src=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8');for(const w of ['海上造船所','海上造船所（夜）','前方に海上造船所','補給が終わりました',...['quayCrane','portalCrane','wharf','dockWall','dockRoof','sphereTank','driveCore','chimney'].flatMap(id=>{const q=run('C').LIST_PRESETS.find(q=>q.id===id);return [q.name,q.sub];})])assert.ok(src.includes(`"${w}":`),w);
 });

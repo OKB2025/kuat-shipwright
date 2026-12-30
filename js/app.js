@@ -2565,6 +2565,7 @@ const LOAD_TIPS=[
  '「命令」で艦隊指揮の窓を開きます。窓の「作戦マップ」で宙域全体の地図に替わります。',
  '航行不能になった艦は、任務群のジャンプを止めます。「回収」か「自沈」を選びましょう。',
  '補給線は母港の星系から航路沿いに延びます。敵艦のいる星系は越えられません。',
+ '戦闘の間、艦の船体は直りません。直すには数日から数か月かかります。',
  '艦どうしがぶつかると船体が損傷します。軽い艦ほど大きな傷を負います。',
  '部隊をタップして選び、もう一度タップすると、大隊全体を選べます。',
  '森や起伏は射線をさえぎります。身を隠しながら近づきましょう。',
@@ -2577,7 +2578,7 @@ const LOAD_TIPS=[
  'ターボレーザーを撃つにはレーザーガスが要ります。貯蔵区画も用意しましょう。',
  '反応炉を大きくすると出力が増えますが、費用も上がります。',
  '「透視」を押すと、船体の中の部品と区画が見えます。'
-],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',10],['地上戦','ground',6],['設計','design',5]];
+],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',11],['地上戦','ground',6],['設計','design',5]];
 const LOAD_AT={pic:7000,plate:700,wait:1000};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by; how long a wait with a small card goes on before the screen takes its place */
 const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0,leave:0,leaving:false};
 // What is waited for, by the words of its title: which pictures and tips suit it.
@@ -18464,7 +18465,7 @@ function voyShipDemand(sh, faction) {
  return {people, supply};
 }
 function voyShipsTotals(ships) { const t = {people: 0, supply: 0, ships: 0}; for (const sh of ships) { const x = voyShipDemand(sh); t.people += x.people; t.supply += x.supply; t.ships++; } return t; }
-function voyShipsStrength(ships) { let n = 0; for (const sh of ships) { const d = voyShipDesign(sh); if (!d) continue; const u = C.fleetUnit('x', d.key, d.p, 0); n += R.unitStrength(u) + R.airTotals(sh.air).fight * 4; for (const c of sh.carried || []) { const d2 = voyShipDesign(c); if (d2) n += R.unitStrength(C.fleetUnit('x', d2.key, d2.p, 0)); } } return n; }
+function voyShipsStrength(ships) { let n = 0; for (const sh of ships) { const d = voyShipDesign(sh); if (!d) continue; const u = C.fleetUnit('x', d.key, d.p, 0); if (sh.hurt) R.mendApply(u, sh.hurt); n += R.unitStrength(u) + R.airTotals(sh.air).fight * 4; for (const c of sh.carried || []) { const d2 = voyShipDesign(c); if (d2) n += R.unitStrength(C.fleetUnit('x', d2.key, d2.p, 0)); } } return n; }
 // Fleet allowances: total crew (with pilots and troops) and materials. No limit on the number of ships.
 // 2026-12-29 more materials than there were: a ship draws the stores of its planned load now (an Imperial 730,000 t, a Lucrehulk 15.6 million), and 標準 had not room for one Star Destroyer. What limits a fleet is its people.
 const VOY_SCALES = {
@@ -20171,7 +20172,8 @@ function voyDrawOps(ctx, W, H) {
  if (sup) {
   ctx.lineWidth = 3.2;const drawn = new Set();
   for (const h of w.groups.values()) { if (h.side !== 0 || h.sys == null || !voyLive(h)) continue; let x = h.sys; while (x != null && x >= 0) { const ln = sup.lines.get(x); if (!ln || ln.prev < 0) break; const key = x * 4096 + ln.prev; if (!drawn.has(key)) { drawn.add(key); const p = P(S.systems[x].pos), q = P(S.systems[ln.prev].pos); ctx.strokeStyle = `rgba(110,225,150,${(.18 + .3 * ln.eff).toFixed(2)})`; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); } x = ln.prev; } }
-  ctx.lineWidth = 1.2;for (const hm of me.home) { const [x, y] = P(S.systems[hm].pos), ok = sup.lines.has(hm); ctx.strokeStyle = ok ? 'rgba(110,225,150,.75)' : 'rgba(255,120,100,.75)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  for (const x of R.yardWorlds(w)) { const [px, py] = P(S.systems[x].pos), own = R.yardOwner(w, x);ctx.lineWidth = 1.6;ctx.strokeStyle = own === 0 ? 'rgba(110,225,150,.8)' : own == null ? 'rgba(191,227,255,.6)' : 'rgba(255,120,100,.8)';for (let k = 0; k < 3; k++) { ctx.beginPath();ctx.arc(px, py, 14, k * 2.0944 + .25, k * 2.0944 + 1.85);ctx.stroke(); } }/* 2026-12-30 a shipyard world, in the colour of who holds it */
+ ctx.lineWidth = 1.2;for (const hm of me.home) { const [x, y] = P(S.systems[hm].pos), ok = sup.lines.has(hm); ctx.strokeStyle = ok ? 'rgba(110,225,150,.75)' : 'rgba(255,120,100,.75)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   ctx.lineWidth = 1;
  }
  if (voy.camp && w.campaign?.route && (camp.stage === 'patrol' || camp.stage === 'capture')) { const way = [w.campaign.home, ...w.campaign.route];ctx.strokeStyle = 'rgba(255,211,120,.85)';ctx.lineWidth = 4;voyPoly(ctx, P, way.map(id => S.systems[id].pos));for (const id of way.slice(1)) { const q = P(S.systems[id].pos); ctx.beginPath(); ctx.arc(q[0], q[1], 13, 0, Math.PI * 2); ctx.stroke(); }ctx.lineWidth = 1; }/* the patrol's way (campPatrol) */
@@ -20467,7 +20469,7 @@ function voyRenderHud() {
 function voySupplyHud(own) {
  const sp = own.supply;if (!sp) return '';const w = voy.w, want = sp.want * 60, rate = sp.rate * 60, ratio = want > rate * .02 ? Math.min(1, sp.ratio) : 1;
  const cut = [...w.groups.values()].filter(g => g.side === 0 && g.sys != null && voyLive(g) && !sp.lines.has(g.sys)).length, rear = [...w.units.values()].filter(u => u.side === 0 && u.status === 'rear' && !u.dead).length;
- return `<div class="vh-sup${ratio < .5 ? ' bad' : ratio < .95 ? ' warn' : ''}" title="補給能力（艦隊全体で1分間に供給できる資材の量）と、修理・補充を待つ艦の需要。補給線が切れた星系の艦は、燃料も含めて補給を受けられません。"><span>補給</span><b>${want > rate * .02 ? Math.round(ratio * 100) + '%' : '充足'}</b><small>補給能力 ${num(Math.round(rate))} t/分${want > rate * .02 ? ` · 需要 ${num(Math.round(want))}` : ''}${cut ? ` · 遮断 ${cut}` : ''}${rear ? ` · 後方修理 ${rear} 隻` : ''}</small></div>`;
+ return `<div class="vh-sup${ratio < .5 ? ' bad' : ratio < .95 ? ' warn' : ''}" title="補給能力（艦隊全体で1分間に供給できる資材の量）と、補充を待つ艦の需要。補給線が切れた星系の艦は、燃料も含めて補給を受けられません。"><span>補給</span><b>${want > rate * .02 ? Math.round(ratio * 100) + '%' : '充足'}</b><small>補給能力 ${num(Math.round(rate))} t/分${want > rate * .02 ? ` · 需要 ${num(Math.round(want))}` : ''}${cut ? ` · 遮断 ${cut}` : ''}${rear ? ` · 後方へ回収 ${rear} 隻` : ''}</small></div>`;
 }
 function voyRenderLog() { const el = $('#voyLog'); if (!el) return; const html = voy.notes.slice(0, 4).map(n => `<p><span>${voyClock(n.t)}</span>${esc(n.text)}</p>`).join(''); setHTML(el,html); }
 
@@ -20605,7 +20607,7 @@ function voyForceTree(sys) {
 // fleet train, or taken in tow — or scuttled (a second tap confirms).
 function voyDisabledHTML(list, head) {
  const w = voy.w;list = list.filter(u => !u.judged);if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
- return `<div class="vs-dis">${head !== false ? `<p class="vs-sub bad">航行不能艦 ${list.length} 隻：回収か自沈をするまで、この任務群はジャンプできません</p>` : ''}${list.map(u => { const why = R.recoverCheck(w, u), tw = u.towedBy ? [] : voyTowers(u).filter(x => !x.tractor?.lock); return `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>${esc(u.out || '')}${u.fall ? ` · 落下中（−${(Math.max(0, -u.pos[1]) / 1000).toFixed(1)} km）` : ''}${u.towedBy ? ' · 牽引中' : ''}</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vrec="${u.id}" ${why ? 'disabled' : ''}>後方へ回収</button>${tw.length ? `<button type="button" class="btn sm" data-vtrq="tow:${u.id}">牽引で回収（${esc(tw[0].name)}）</button>` : ''}<button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">${why ? esc(why) : `後方へ回収すると約 ${Math.round(R.rearSeconds(u) / 60)} 分で修理を終え、母港で戦列に復帰します。`}${u.fall && !u.towedBy ? ' 放置すると大気圏に落下して失われます。' : ''}</p></div>`; }).join('')}</div>`;
+ return `<div class="vs-dis">${head !== false ? `<p class="vs-sub bad">航行不能艦 ${list.length} 隻：回収か自沈をするまで、この任務群はジャンプできません</p>` : ''}${list.map(u => { const why = R.recoverCheck(w, u), tw = u.towedBy ? [] : voyTowers(u).filter(x => !x.tractor?.lock); return `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>${esc(u.out || '')}${u.fall ? ` · 落下中（−${(Math.max(0, -u.pos[1]) / 1000).toFixed(1)} km）` : ''}${u.towedBy ? ' · 牽引中' : ''}</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vrec="${u.id}" ${why ? 'disabled' : ''}>後方へ回収</button>${tw.length ? `<button type="button" class="btn sm" data-vtrq="tow:${u.id}">牽引で回収（${esc(tw[0].name)}）</button>` : ''}<button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">${why ? esc(why) : `後方へ回収すると、艦と乗員は助かります。この戦いには戻りません。`}${u.fall && !u.towedBy ? ' 放置すると大気圏に落下して失われます。' : ''}</p></div>`; }).join('')}</div>`;
 }
 // 2026-12-10 #97 g (user「自沈か分離どちらかを選ぶ」): a ship that cannot come about to the jump vector (its engines can no longer turn it)
 // holds its group's jump; it is detached into a group of its own, or scuttled (a second tap confirms).
@@ -20613,10 +20615,14 @@ function voyStuckHTML(g) {
  const w = voy.w, list = (g.spool?.readiness?.units || []).filter(x => x.reason === 'cannot-come-about').map(x => w.units.get(x.id)).filter(R.alive);if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
  return `<div class="vs-dis"><p class="vs-sub bad">針路を合わせられない艦 ${list.length} 隻：分離するか自沈させるまで、この任務群はジャンプできません</p>${list.map(u => `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>機関の推力がなく、向きを変えられません</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vdetach="${u.id}">分離</button><button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">分離すると、この艦だけの任務群として残り、ほかの艦はジャンプします。</p></div>`).join('')}</div>`;
 }
-// The supply line to a system as a short phrase, and what a ship still lacks.
-function voySupplyLine(sys) { const sp = voy.w.sides[0].supply, ln = sp?.lines.get(sys); return !ln ? R.supplyFront(sp, sys) ? '敵から 50 km 以上離れた後方まで' : '遮断' : ln.home ? '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
+// 2026-12-30 (docs/ship-repair-2026-12-30.md) A shipyard world: whose it is.
+function voyYardHTML(s) {
+ const w = voy.w;if (!R.yardWorlds(w).includes(s.id)) return '';const own = R.yardOwner(w, s.id);
+ return `<p class="vs-sub">造船所：${own == null ? 'どちらの軍でもない' : esc(w.sides[own].name)}</p>${own === 0 ? '<p class="note">母港と同じ補給の起点で、退却先になります。船体の修理は戦闘の間には進みません。</p>' : ''}`;
+}
+function voySupplyLine(sys) { const sp = voy.w.sides[0].supply, ln = sp?.lines.get(sys); return !ln ? R.supplyFront(sp, sys) ? '敵から 50 km 以上離れた後方まで' : '遮断' : ln.home ? voy.w.sides[0].yards?.has(sys) ? '造船所（直接補給）' : '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
 function voyNeedText(u) {
- const nd = u.supplyNeed;if (!nd?.total) return '補給・修理は不要';const parts = [];
+ const nd = u.supplyNeed;if (!nd?.total) return '補給は不要';const parts = [];
  const mend = nd.hull + nd.mods + nd.plate + (nd.plateLost || 0)/* 2026-12-24 #205 */;if (mend > .5) parts.push(`修理 ${num(Math.round(mend))} t`);if (nd.parts > .5) parts.push(`機器交換 ${num(Math.round(nd.parts))} t`);
  if (nd.ammo > .5) parts.push(`ミサイル ${num(Math.round(nd.ammo / R.SUPPLY.missile))} 発`);if (nd.gas > 0) parts.push(`レーザーガス ${nd.gas >= 10 ? num(Math.round(nd.gas)) : nd.gas.toPrecision(2)} t`);if (nd.stores > .5) parts.push(`貯蔵物資 ${num(Math.round(nd.stores))} t`);if (nd.craft > .5) parts.push(`艦載機の補充`);if (nd.crew > .5) parts.push(`乗員 ${num(Math.round(nd.crew / R.SUPPLY.crew))} 名`);
  return '補給待ち：' + parts.join('・');
@@ -20643,7 +20649,7 @@ function voyOpsSide() {
  const following=[...w.wings.values()].filter(x=>x.side===0&&voyWingFollowers(w,x).length);
  if(following.length)parts.push(`<div class="vs-card vs-list" data-vfollow><h3>母艦を追う航空機</h3><ul>${following.map(x=>`<li><b>${esc(x.name)}</b><small>${esc(voyWingFollowText(x))}</small></li>`).join('')}</ul></div>`);
  const rear = [...w.units.values()].filter(u => u.side === 0 && u.status === 'rear' && !u.dead);
- if (rear.length) parts.push(`<div class="vs-card vs-list"><h3>後方で修理中</h3><ul>${rear.map(u => `<li class="muted"><b>${esc(u.name)}</b><small>母港で復帰まで ${voyClock(u.rear.back - w.time)}</small></li>`).join('')}</ul></div>`);
+ if (rear.length) parts.push(`<div class="vs-card vs-list"><h3>後方へ回収した艦</h3><ul>${rear.map(u => `<li class="muted"><b>${esc(u.name)}</b><small>この戦いには戻りません</small></li>`).join('')}</ul></div>`);
  return parts.join('');
 }
 // 2026-12-30 (user「そもそも探すのに主力艦を仕向けるのは軍事運用上間違ってる」) One press: the scouting groups and the craft with a hyperdrive go and look for the enemy by themselves, system after system (Rts.orderRecon), tell of whoever they find and come away. The rest of the fleet stays where it is.
@@ -20707,7 +20713,7 @@ function voySysCard(s) {
  const w = voy.w, mine = [...w.groups.values()].filter(h => h.side === 0 && h.sys === s.id && voyLive(h)), c = [...w.sides[0].contacts.values()].filter(x => x.sys === s.id && !x.transit), seen = w.sides[0].seen.get(s.id), lanes = s.links.map(i => w.sector.edges[i]);
  const send = [...w.groups.values()].filter(h => h.side === 0 && h.sys !== s.id && voyLive(h)), ctgs = [...w.ctgs.values()].filter(x => x.side === 0 && voyCtgGroups(x).some(h => h.sys !== s.id));
  const ctgEta = x => { const e = voyCtgGroups(x).filter(h => !h.transit && h.sys != null && h.sys !== s.id).map(h => R.etaTo(w, h.id, s.id)).filter(v => v != null); return e.length ? Math.max(...e) : null; };
- return `<div class="vs-card"><div class="vs-head"><h3>${esc(s.name)}</h3><span>${esc(R.KIND_NAME[s.kind] || '')}</span></div>${s.note ? `<p class="vs-sub">${esc(s.note)}</p>` : ''}<p class="vs-sub">補給線 ${voySupplyLine(s.id)}</p><p class="vs-sub">${esc(s.star)}${s.pop ? ' · 人口規模 ' + '●'.repeat(s.pop) : ' · 無人'}${seen != null ? ' · 最終確認 ' + voyClock(w.time - seen) + ' 前' : ' · 未確認'}</p>
+ return `<div class="vs-card"><div class="vs-head"><h3>${esc(s.name)}</h3><span>${esc(R.KIND_NAME[s.kind] || '')}</span></div>${s.note ? `<p class="vs-sub">${esc(s.note)}</p>` : ''}<p class="vs-sub">補給線 ${voySupplyLine(s.id)}</p>${voyYardHTML(s)}<p class="vs-sub">${esc(s.star)}${s.pop ? ' · 人口規模 ' + '●'.repeat(s.pop) : ' · 無人'}${seen != null ? ' · 最終確認 ' + voyClock(w.time - seen) + ' 前' : ' · 未確認'}</p>
   <p class="vs-sub">${s.trunk ? '主要幹線上の星系' : '支線の星系'} · 航路 ${lanes.length} 本${lanes.some(e => e.kind === 'trunk') ? `（幹線 ${lanes.filter(e => e.kind === 'trunk').length}）` : ''}</p>
   ${mine.length ? `<p>自軍：${mine.map(h => esc(h.name)).join('・')}</p>` : ''}${c.length ? `<p class="foe">敵：${c.map(x => `${voyCountText(x.ships, x)}（${voyClock(w.time - x.time)} 前）`).join('・')}</p>` : ''}
   <p class="vs-sub">ここへ送る部隊</p><ul class="vs-send">${ctgs.map(x => { const eta = ctgEta(x); return `<li><div><b>${esc(x.name)}</b><small>${eta == null ? 'ジャンプ不能' : '全任務群の到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsendc="${x.id}" ${eta == null ? 'disabled' : ''}>合同で送る</button></li>`; }).join('')}${send.map(h => { const eta = R.etaTo(w, h.id, s.id); return `<li><div><b>${esc(h.name)}</b><small>${eta == null ? 'ジャンプ不能' : '到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsend="${h.id}" ${eta == null || h.transit || h.spool ? 'disabled' : ''}>送る</button></li>`; }).join('') || '<li class="muted">送れる部隊がありません</li>'}</ul>
@@ -21276,7 +21282,7 @@ function voySidebarClick(e) {
  if (d.vhfire) { const [id, i, k, v] = d.vhfire.split(':');R.orderHatchFire(w, id, +i, {[k]: k === 'level' ? +v : v === '1'});voyRenderSide();return; }
  if (d.vhpick || d.vhplace) { hatchPress(d.vhpick ? 'count' : 'place', d.vhpick || d.vhplace);voyRenderSide();return; }
  if (d.vhatch) { if (voy.hatchPick) delete voy.hatchPick[d.vhatch.split(':').slice(0, 2).join(':')];const [id, i, n, back, ...k] = d.vhatch.split(':'), key = k.join(':')/* a design of the player's has a colon in its name */, r = R.orderHatch(w, id, +i, key, +n, back === '1');toast(r.ok ? (+n ? `${esc(R.VEHICLES[key]?.name || '')} ${r.n} 両をハッチに展開（あと ${Math.ceil(r.t)} 秒）${r.below ? `。機体 ${r.below} 機を格納へ下げます` : ''}` : `ハッチの地上兵器を撤収（あと ${Math.ceil(r.t)} 秒）`) : esc(r.why));voyRenderSide();return; }
- if (d.vrec) { const u = w.units.get(d.vrec), r = R.orderRecover(w, d.vrec); toast(r.ok ? `${esc(u?.name || '')}を後方へ回収（約 ${Math.round(r.eta / 60)} 分で修理を終えて母港に復帰）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vrec); voyRenderSide(); return; }
+ if (d.vrec) { const u = w.units.get(d.vrec), r = R.orderRecover(w, d.vrec); toast(r.ok ? `${esc(u?.name || '')}を後方へ回収（この戦いには戻りません）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vrec); voyRenderSide(); return; }
  if (d.vdetach) { const u = w.units.get(d.vdetach), r = R.orderDetach(w, d.vdetach); toast(r.ok ? `${esc(u?.name || '')}を分離しました（この艦だけの任務群として残ります）` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== d.vdetach); voyRenderSide(); return; }/* 2026-12-10 #97 g */
  if (d.vscuttle) { const id = d.vscuttle, u = w.units.get(id); if (voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0)) { voy.scuttleArm = null; const r = R.orderScuttle(w, id); toast(r.ok ? `${esc(u?.name || '')}：乗員を退艦させて自沈させました` : esc(r.why)); if (r.ok) voy.sel.units = voy.sel.units.filter(x => x !== id); } else { voy.scuttleArm = id; voy.scuttleAt = performance.now() + 4000; toast('もう一度押すと自沈させます'); } voyRenderSide(); return; }
  if (d.vact) {
@@ -23689,7 +23695,7 @@ const VTUT_STEPS = [
   }},
  {title: '飛行隊', text: '艦隊指揮の窓の<b>「飛行隊」</b>タブで艦載機に命令します。<b>自動</b>では迎撃・制空・攻撃隊護衛・対艦攻撃を判断します。<b>攻撃</b>（目標と進入方向）・<b>制空</b>・<b>直掩</b>を個別に指定することもできます。母艦の離脱時、飛行中のハイパードライブ搭載機は自力で母艦を追います。非搭載機は離脱までに帰還させましょう。', done: () => voy.screen === 'tac' && voy.tab === 'wings', auto: () => { const b = vtutBattle(); if (voy.screen !== 'tac' && b != null) { if (!voy.orders && voy3D()) voyOrdersOpen('tac:' + b); else voyGo('tac:' + b); } voy.tab = 'wings'; voyRenderSide(); },
   focus: () => { const m = vtutMaps(vtutBattle() ?? 'tac');if (m) return m; return voy.tab !== 'wings' ? vtutSide('#voySide [data-vtab=wings]', '「飛行隊」タブを押す', false, null) : vtutSide('#voySide [data-vwsel]', '飛行隊を選ぶと命令できます', true, 'wings'); }, act: true},
- {title: '航行不能艦の処置', text: '航行不能になった艦がいると、その<b>任務群はジャンプできません</b>。艦を選んで<b>「後方へ回収」</b>（戦闘のない星系で補給線が届くとき。修理を終えると母港で復帰）・<b>「牽引で回収」</b>（トラクター・ビームを持つ艦で連れて行く）・<b>「自沈」</b>から選びます。放置すると惑星の重力に引かれて落ちていきます。いま「フォルティス」を航行不能にしました。', enter: () => vtutDisable(), done: () => !vtutHeld().length, auto: () => { const w = vtutW(); for (const g of vtutOwnGroups()) for (const u of R.groupDisabled(w, g)) { if (!R.recoverCheck(w, u)) R.orderRecover(w, u.id); else { const tw = voyTowers(u); if (tw.length) voyTractorOrder('tow', u, tw); else R.orderScuttle(w, u.id); } } voyRenderSide(); }, adv: true,
+ {title: '航行不能艦の処置', text: '航行不能になった艦がいると、その<b>任務群はジャンプできません</b>。艦を選んで<b>「後方へ回収」</b>（戦闘のない星系で補給線が届くとき。艦と乗員は助かりますが、この戦いには戻りません）・<b>「牽引で回収」</b>（トラクター・ビームを持つ艦で連れて行く）・<b>「自沈」</b>から選びます。放置すると惑星の重力に引かれて落ちていきます。いま「フォルティス」を航行不能にしました。', enter: () => vtutDisable(), done: () => !vtutHeld().length, auto: () => { const w = vtutW(); for (const g of vtutOwnGroups()) for (const u of R.groupDisabled(w, g)) { if (!R.recoverCheck(w, u)) R.orderRecover(w, u.id); else { const tw = voyTowers(u); if (tw.length) voyTractorOrder('tow', u, tw); else R.orderScuttle(w, u.id); } } voyRenderSide(); }, adv: true,
   focus: () => {
    const w = vtutW(), u = vtutHeld()[0];if (!u) return null;
    const m = vtutMaps();if (m) return m;
@@ -23697,7 +23703,7 @@ const VTUT_STEPS = [
    for (const [sel, hint] of [[`[data-vrec="${u.id}"]:not([disabled])`, '「後方へ回収」を押す'], [`[data-vtrq="tow:${u.id}"]`, '「牽引で回収」を押す'], [`[data-vscuttle="${u.id}"]`, '「自沈」を押す（確定にもう一度）']]) { const e = voy.side && vtutQ('#voySide ' + sel); if (e) return {el: e, hint}; }
    const g = w.groups.get(u.group);return vtutSide(`#voySide [data-vgroup="${u.group}"]`, `「${g?.name || '任務群'}」を押す`);
   }},
- {title: '補給線と補給能力', text: '作戦マップの<b>緑の線</b>が補給線です。母港（緑の点線の円）から航路沿いに延び、<b>敵艦のいる星系は越えられません</b>。<b>「補給」</b>（窓では<b>「全画面」</b>を押すと上に出ます）は艦隊全体の補給能力（1分間に供給できる資材の量）と、修理・補充を待つ艦の需要です。補給線が届き、戦闘が起きていない星系では、艦の修理と、燃料・ミサイル・艦載機・乗員の補充を行います。複数の星系で同時に戦うと、修理や補充が追いつかなくなります。一覧と地図の<b>「乗員 %」</b>は、出撃時の乗員のうち艦に残っている割合です。', done: () => true, auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); },
+ {title: '補給線と補給能力', text: '作戦マップの<b>緑の線</b>が補給線です。母港（緑の点線の円）から航路沿いに延び、<b>敵艦のいる星系は越えられません</b>。<b>「補給」</b>（窓では<b>「全画面」</b>を押すと上に出ます）は艦隊全体の補給能力（1分間に供給できる資材の量）と、補充を待つ艦の需要です。補給線が届き、戦闘が起きていない星系では、燃料・ミサイル・艦載機を補充し、母港と自軍の造船所では乗員も補充します。船体の修理は戦闘の間には進みません。複数の星系で同時に戦うと、補充が追いつかなくなります。一覧と地図の<b>「乗員 %」</b>は、出撃時の乗員のうち艦に残っている割合です。', done: () => true, auto: () => { if (!voy.orders && voy3D()) voyOrdersOpen(); voyGo('ops'); },
   focus: () => { const m = vtutMaps('ops');if (m) return m.wait ? m : {...m, info: true}; return voy.over3d ? {sel: '#voySide .vs-winbar [data-vgo=fullops]', hint: '「全画面」で補給の数字が上に出ます', info: true} : {sel: '#voyHud .vh-sup', hint: '補給の回復力と需要', info: true}; }},
  {title: '自分で操艦する', text: '艦を選んで<b>「この艦を3Dで操艦」</b>を押すと、その艦を自分で動かして撃てます（W/S：速力、A/D：転舵、Space：射撃）。ほかの艦は命令どおりに戦い続けます。', done: () => true,
   focus: () => {
@@ -24020,12 +24026,12 @@ function seaYardServe(dt) {
  const P = trialPortOf(), u = trialSystemsUnit(), S = trial.yardServe, stop = () => { trial.yardServe = null; };if (!(P?.sea || P?.lift || P?.portAt?.lift) || !u || u.dead || !(dt > 0) || typeof R.yardSupply !== 'function') return stop();
  const pad = trial.land?.phase === 'stand' && trial.land.site?.pad != null, near = tv.len(tv.sub(trial.P, P.portAt.O)) < P.port.s.R + SEA_GIVE.near + (trial.p.len || 0) * .5 && tv.len(trial.V) < SEA_GIVE.speed;
  const foe = (pad || near) && trial.battle?.b && !trial.battle.result && trial.battle.b.units.some(x => x.team === 1 && !x.dead && !x.absent && !x.out && !x.trialStatic && tv.len(tv.sub(spaceWorld(x), trial.P)) < SEA_GIVE.foe);if (!(pad || near) || foe) return stop();
- if (!S) { const all = R.yardSupply(u, 0).left;trial.yardServe = {all, left: all, wait: 0, done: !(all > 0)};if (all > 0) toast('修理と補給を始めます。動かずにお待ちください');return; }
- if (S.done || (S.wait += dt) < 1) return;S.left = R.yardSupply(u, seaYardRate() * S.wait).left;S.wait = 0;if (!(S.left > 0)) { S.done = true;toast('修理と補給が終わりました'); }
+ if (!S) { const all = R.yardSupply(u, 0).left;trial.yardServe = {all, left: all, wait: 0, done: !(all > 0)};if (all > 0) toast('補給を始めます。動かずにお待ちください');return; }
+ if (S.done || (S.wait += dt) < 1) return;S.left = R.yardSupply(u, seaYardRate() * S.wait).left;S.wait = 0;if (!(S.left > 0)) { S.done = true;toast('補給が終わりました'); }
 }
 // The shipyard has few pads: one that is the only one large enough for the flown ship is kept free for it.
 function seaYardKept(X) { if (!trialLandGear()?.ok) return [];const fit = X.berths.filter(({m}) => trial.p.len <= m.box[0] && (trial.p.width || 0) <= m.box[1]);return fit.length === 1 ? [fit[0].id] : []; }
-const seaYardServeText = () => { const S = trial.yardServe;return S && !S.done && S.all > 0 ? ` · 修理と補給 ${Math.floor(100 * C.clamp(1 - S.left / S.all, 0, 1))}%` : ''; };
+const seaYardServeText = () => { const S = trial.yardServe;return S && !S.done && S.all > 0 ? ` · 補給 ${Math.floor(100 * C.clamp(1 - S.left / S.all, 0, 1))}%` : ''; };
 function seaYardMark(items) { const Q = trial.seaPort;if (Q?.port) items.push({id: 'port', pos: tv.add(Q.portAt.O, trialCol(Q.portAt.R, 1), Q.port.s.hy), cls: 'civ', lab: d => `${portWord(Q)} · ${d} km${seaYardServeText()}`}); }
 // The harbour and the lift as solid things (Gfx.harborStruck, harborPush): {H, O, R} when the line from a to b, or a hull of r m about a, may touch them, or null.
 let seaYardFast = null;
@@ -24385,10 +24391,10 @@ function patrolEncounter() {
 // fleet units from where they fly, and the enemy dropping out of hyperspace 15–20 km off on some bearing.
 // Returns the arrival point.
 function patrolBattleStart(group) {
- const P = trial.pat, O = [...trial.P], E = trialFrame(trialCol(trial.R, 0), tv.norm(trial.P)), me = P.me || C.fleetUnit('me', trial.asset.key, trial.p, 0);
+ const P = trial.pat, O = [...trial.P], E = trialFrame(trialCol(trial.R, 0), tv.norm(trial.P)), me = P.me || msHurtUnit(C.fleetUnit('me', trial.asset.key, trial.p, 0), trial.msnPatrol?.flag);
  me.manual = true;me.name = trial.p.name;me.order = {...me.order, power: trial.powerMode, volley: trial.volley === 'salvo' ? 'salvo' : 'stream'};const units = [me];
  for (const e of trial.escorts || []) {
-  const u = e.unit || C.fleetUnit('a' + (P.uid++), e.key, e.p, 0), f = trialApplyT(E, e.f);u.name = e.name;u.esc = e;u.pos = trialApplyT(E, tv.sub(e.pos, O));u.velocity = trialApplyT(E, e.V);u.yaw = Math.atan2(f[2], f[0]);
+  const u = e.unit || msHurtUnit(C.fleetUnit('a' + (P.uid++), e.key, e.p, 0), e.oid || trial.msnPatrol?.escorts[trial.escorts.indexOf(e)]), f = trialApplyT(E, e.f);u.name = e.name;u.esc = e;u.pos = trialApplyT(E, tv.sub(e.pos, O));u.velocity = trialApplyT(E, e.V);u.yaw = Math.atan2(f[2], f[0]);
   u.absent = false;u.hidden = false;delete u.depart;delete u.warp;u.order = {...u.order, type: 'hold', fire: true, power: u.order?.power || 'auto', aim: 'auto'};units.push(u);
  }
  const R0 = 15000 + Math.random() * 5000 + Math.max(...group.map(x => x.p.len)) * 2, a1 = msPatrolBearing(E) ?? (Math.random() * 2 - 1) * 1.9, a0 = trial.pat.port ? patrolBearing(E, O, R0, group, a1) : a1, cd = [Math.cos(a0), Math.sin(a0)], sd = [-cd[1], cd[0]];
@@ -24781,17 +24787,15 @@ const msEraName = e => Galaxy.ERAS?.[e]?.name || (e === 'cw' ? 'クローン戦�
 // Times in seconds of the mission clock.
 // hyper: in hyperspace per grid square of the way (a hyperlane counting double, as Galaxy.path costs it) at
 //   hyperdrive class 1 (class 2 takes twice as long); minJump: the shortest jump.
-// repair: dock time for a ship wholly wrecked (damage 1) of 1,000 m, scaled by √(length/1000) between ½ and 2½;
-//   minRepair: the least time a damaged ship spends in dock; disabled: added for a ship that was disabled
-//   (towed home); refit: added for a captured ship; commission: a ship added after the start, before it can sail.
+// commission: a ship added after the start, before it can sail. (Repairs: Rts.MEND, docs/ship-repair-2026-12-30.md.)
 // foe*: enemy fleets — at most foeMax at once, foeFirst at the start, a new one every foeEvery, each staying foeStay,
 //   and of at most foeShips ships (whole task groups), so that a battle stays light enough for a phone.
 // startTgs: the task groups of the starting fleet (the navy's お任せ make-up, whatever the crews and troops come to).
-const MS_RULES = {hyper: 1800, minJump: 1200, repair: 8 * 3600, minRepair: 1800, disabled: 4 * 3600, refit: 8 * 3600, commission: 8 * 3600,
+const MS_RULES = {hyper: 1800, minJump: 1200, commission: 8 * 3600,
  foeMax: 4, foeFirst: 2, foeEvery: [6 * 3600, 14 * 3600], foeStay: [36 * 3600, 72 * 3600], foeShips: 80, startTgs: 6, wait: 6 * 3600};
 // The enemy's strength, against the whole of our fleet when it appears.
 const MS_TIERS = [{name: '偵察部隊', lo: .15, hi: .35, p: .25}, {name: '小艦隊', lo: .35, hi: .7, p: .35}, {name: '艦隊', lo: .7, hi: 1.05, p: .28}, {name: '主力艦隊', lo: 1.05, hi: 1.5, p: .12}];
-const MS_DOCK = {repair: '修理中', refit: '改装中', new: '就役準備', transit: '回航中'};
+const MS_DOCK = {first: '応急処置中', repair: '本修理中', wait: '造船台の順番待ち', refit: '改装中', new: '就役準備', transit: '回航中'};
 // A seventh escort station, so a task group of eight sails whole on patrol.
 if (ESCORT_SLOTS.length < TG_MAX - 1) ESCORT_SLOTS.push([-1.7, .45, 0]);
 let MS = null, msLoaded = false;
@@ -24893,10 +24897,10 @@ function msNormalize(st) {
  for (const t of tgs) { if (!st.at[t.id] || !Galaxy.BY[st.at[t.id]]) st.at[t.id] = st.home;
   for (const sh of t.ships) {
    // (a ship duplicated in the fleet screen carries the original's record: it is a new ship, still to be commissioned)
-   if (sh.mid && sh.mid !== sh.id) { delete sh.born; delete sh.dock; delete sh.prize; delete sh.tg; delete sh.tgAt; }
+   if (sh.mid && sh.mid !== sh.id) { delete sh.born; delete sh.dock; delete sh.hurt; delete sh.prize; delete sh.tg; delete sh.tgAt; }
    sh.mid = sh.id;
    if (sh.born == null) { sh.born = st.t; if (st.started) { const d = voyShipDesign(sh); sh.dock = {until: st.t + Math.round(MS_RULES.commission * msSizeK(d?.info?.len)), why: 'new'}; } }
-   if (sh.tg && sh.tg !== t.id && st.started) { const from = sh.tgAt || st.home, to = st.at[t.id]; if (from !== to) { const secs = msJumpSeconds(msHyper([sh]), from, to); if (!sh.dock || sh.dock.until < st.t + secs) sh.dock = {until: st.t + secs, why: sh.dock?.why === 'repair' || sh.dock?.why === 'refit' ? sh.dock.why : 'transit'}; } }
+   if (sh.tg && sh.tg !== t.id && st.started) { const from = sh.tgAt || st.home, to = st.at[t.id]; if (from !== to) { const secs = msJumpSeconds(msHyper([sh]), from, to); if (!sh.dock || sh.dock.until < st.t + secs) sh.dock = {until: st.t + secs, why: ['first', 'repair', 'refit'].includes(sh.dock?.why) ? sh.dock.why : 'transit', ...(sh.dock?.at ? {at: sh.dock.at, from: sh.dock.from} : {})}; } }
    sh.tg = t.id;sh.tgAt = st.at[t.id];
   } }
  msNavigationNormalize(st);
@@ -24946,27 +24950,37 @@ function msHyper(ships) { const hs = ships.map(sh => voyShipDesign(sh)?.info?.hy
 function msJumpSeconds(hc, a, b) { if (!a || !b || a === b) return 0; const p = Galaxy.path(a, b), cost = p ? p.cost : 8; return Math.round(Math.max(MS_RULES.minJump, cost * MS_RULES.hyper * Math.max(.5, hc || 2))); }
 // The flight's jumps: in a mission patrol the real time at the task group's pace; otherwise the exercise time.
 function trialJumpSecs(hc, from, to) { const P = trial.msnPatrol; return P ? msJumpSeconds(Math.max(hc || 0, P.hc || 0) || 2, from, to) : jumpSeconds(hc, from, to); }
-function msDur(s) { s = Math.max(0, Math.round(s)); if (s < 60) return `${s}秒`; if (s < 3600) return `${Math.max(1, Math.round(s / 60))}分`; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? (h ? `${d}日${h}時間` : `${d}日間`) : `${h}時間${m ? m + '分' : ''}`; }
+function msDur(s) { s = Math.max(0, Math.round(s)); if (s < 60) return `${s}秒`; if (s < 3600) return `${Math.max(1, Math.round(s / 60))}分`; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); if (d >= 10) return `${Math.round(s / 86400)}日間`;/* 2026-12-30 the weeks of a repair */ return d ? (h ? `${d}日${h}時間` : `${d}日間`) : `${h}時間${m ? m + '分' : ''}`; }
 function msClock(t) { const d = Math.floor(t / 86400) + 1, h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60); return `第${d}日 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 function msSummary(st) { const n = voyObShips(st.ob).length; return `${R.FACTIONS[st.faction].name}艦隊 · ${msEraName(st.era)} · ${st.started ? msClock(st.t) : '編成中'} · ${n} 隻`; }
 // Each ' · ' part in its own element, so the English catalog translates the parts one by one.
 const msSeg = h => String(h).split(' · ').map(p => `<bdi>${p}</bdi>`).join(' · ');
-function msDockText(st, sh) { const d = sh.dock; return d ? `${MS_DOCK[d.why] || '修理中'} · あと ${msDur(d.until - st.t)}` : ''; }
+function msDockText(st, sh) { const d = sh.dock; return d ? `${MS_DOCK[d.from > st.t ? 'wait' : d.why] || '修理中'} · あと ${msDur(d.until - st.t)}` : ''; }
 const msShipLabel = sh => { const d = voyShipDesign(sh); return d ? `${voyShort(d.name)}「${sh.name}」` : sh.name; };
 
-// ---------- damage and repair ----------
-// Damage: the hull strength lost (0–1), plus 0.15 for each hull section destroyed, 0.3 × the share of its
-// systems (modules) knocked out and 0.25 × the share of its crew lost; at most 1.5. Dock time is that damage ×
-// 8 hours × the size factor (√(length/1000), ½–2½), at least 30 minutes; a ship that was disabled adds 4 hours ×
-// the size factor (it is towed home first). Under 2 % damage the ship sails on.
-function msDamageOf(u) {
- if (!u) return 0;const hull = 1 - C.fleetIntegrity(u), lost = (u.secLost?.length || 0) * .15, mods = u.mods?.length ? 1 - u.mods.reduce((a, b) => a + C.clamp(+b || 0, 0, 1), 0) / u.mods.length : 0;
- const c0 = u.p?.crewMax ?? u.p?.crewNeed ?? 0, crew = c0 > 0 ? C.clamp(1 - (u.crew ?? c0) / c0, 0, 1) : 0;
- return C.clamp(hull + lost + .3 * mods + .25 * crew, 0, 1.5);
+// ---------- damage and repair (docs/ship-repair-2026-12-30.md) ----------
+// What a battle left of a ship (Rts.mendDamage, about 0-1): under 2 % it sails on. Else first aid, a few days, after which it can sail with its damage (sh.hurt), and whenever the player likes the work on a slip, weeks to months, after which it is
+// whole. A little damage goes on the slip at once, and so does a ship that first aid cannot make sail.
+const msYards = st => R.mendYards(st.faction, st.era, st.home);
+const msSlipsBusy = st => voyObShips(st.ob).filter(sh => sh.dock?.at).map(sh => ({at: sh.dock.at, until: sh.dock.until}));
+function msSlipPlan(st, d, len, more = 0) { return R.mendBook(msYards(st), msSlipsBusy(st), st.t, d, len, more); }
+function msOnSlip(st, sh, d, len, why = 'repair', more = 0) { const q = msSlipPlan(st, d, len, more);if (q) sh.dock = {until: q.until, why, at: q.at, from: q.from}; }
+function msHurtLen(sh) { return voyShipDesign(sh)?.info?.len || 300; }
+// The ship as it came out of a battle: the line for the report, or null when it needs nothing.
+function msMend(st, sh, u) {
+ if (!u) return null;const d = R.mendDamage(u), d0 = sh.hurt?.d || 0, len = u.p?.len || 300, rec = R.mendRecord(u);if (!rec) { delete sh.hurt;return null; }
+ if (!u.out && sh.hurt && d - d0 < R.MEND.least) { sh.hurt = rec;return null; }
+ const go = () => { sh.hurt = rec;msOnSlip(st, sh, d, len);return `${sh.name}（本修理 ${msDur(sh.dock.until - st.t)}）`; };
+ if (!u.out && R.mendFull(d, len) <= R.MEND.once * 86400) return go();if (!R.mendPatch(u)) return go();
+ sh.hurt = R.mendRecord(u) || undefined;if (!sh.hurt) delete sh.hurt;msDockShip(st, sh, R.mendFirst(Math.max(R.MEND.least, d - d0), len), 'first');return `${sh.name}（応急処置 ${msDur(sh.dock.until - st.t)}）`;
 }
-function msRepairSecs(u, disabled) {
- const D = msDamageOf(u), k = msSizeK(u?.p?.len);if (D < .02 && !disabled) return 0;
- return Math.round(Math.max(MS_RULES.minRepair, D * MS_RULES.repair * k) + (disabled ? MS_RULES.disabled * k : 0));
+// The player sends ships to the slips: those that wait for it, the worst first is the player's choice.
+function msToSlip(st, ids) { let n = 0;for (const id of ids) { const f = msFindShip(st, id), sh = f?.sh;if (!sh?.hurt || sh.dock && sh.dock.why !== 'first') continue;msOnSlip(st, sh, sh.hurt.d, msHurtLen(sh));msLog(st, `${sh.name}：${msSysName(sh.dock.at)}の造船台で本修理（${msDur(sh.dock.until - st.t)}）`);n++; }return n; }
+const msHurtShips = st => voyObShips(st.ob).filter(sh => sh.hurt && (!sh.dock || sh.dock.why === 'first'));
+function msHurtText(st, sh) { const l = sh.hurt?.sec || [], hull = l.reduce((n, v) => n + Math.max(0, v), 0) / Math.max(1, l.length);return sh.hurt ? `船体 ${Math.round(hull * 100)}%${sh.hurt.sec?.some(v => v < 0) ? `（区画 ${sh.hurt.sec.filter(v => v < 0).length} を喪失）` : ''}` : ''; }
+function msHurtHTML(st) {
+ const l = msHurtShips(st).sort((a, b) => b.hurt.d - a.hurt.d);if (!l.length) return '';const Y = msYards(st), busy = msSlipsBusy(st);
+ return `<h3>傷んだままの艦</h3><div class="ms-list">${l.map(sh => { const q = msSlipPlan(st, sh.hurt.d, msHurtLen(sh));return `<div class="ms-hurt"><span><b>${esc(sh.name)}</b><small>${msSeg(`${esc(msHurtText(st, sh))}${sh.dock ? ' · ' + esc(msDockText(st, sh)) : ' · 応急処置済み'}`)}</small></span><button type="button" class="btn sm" data-msn="slip:${esc(sh.id)}">本修理へ（${msDur(q.until - st.t)}）</button></div>`; }).join('')}</div>${l.length > 1 ? '<div class="ms-wait"><button type="button" class="btn sm ghost" data-msn="slip:all">全部を本修理へ</button></div>' : ''}<p class="note">応急処置を終えた艦は、傷んだまま出撃できます。本修理は造船台で行い、終わると失った区画まで元どおりになります。造船台は ${Y.reduce((n, y) => n + y.slips, 0)} のうち ${busy.length} を使用中（${Y.map(y => esc(msSysName(y.key))).join('・')}）。</p>`;
 }
 function msDockShip(st, sh, secs, why = 'repair') { if (!(secs > 0)) return; const until = st.t + secs; if (!sh.dock || sh.dock.until < until) sh.dock = {until, why}; }
 
@@ -24998,12 +25012,14 @@ function msSpawnFoe(st) {
  return f;
 }
 // The clock runs on: repairs finish, enemy fleets come and go (keep: the one our fleet is sailing against stays).
+// 2026-12-30 Over the weeks of a repair only the last days of it matter for the enemy fleets: none stays longer than foeStay.
 function msAdvance(st, dt, keep) {
- if (!(dt > 0)) return;const end = st.t + dt;
- for (const sh of voyObShips(st.ob)) if (sh.dock && sh.dock.until <= end) { msLog(st, `${sh.name}：${sh.dock.why === 'new' ? '就役準備を終えて艦隊に加わりました' : sh.dock.why === 'transit' ? '回航を終えて任務群に合流しました' : sh.dock.why === 'refit' ? '改装を終えて艦隊に加わりました' : '修理を終えて出撃可能'}`, sh.dock.until); delete sh.dock; }
- st.foes = st.foes.filter(f => { if (f.id === keep || f.until > end) return true; msLog(st, `${msFoeName(f)}は${msSysName(f.sys)}から撤収しました`, f.until); return false; });
- if (st.started) { while (st.nextFoe <= end) { const t0 = st.nextFoe; st.t = Math.max(st.t, t0); if (st.foes.length < MS_RULES.foeMax) msSpawnFoe(st); st.nextFoe = t0 + Math.round(msRand(MS_RULES.foeEvery)); } }
- st.t = end;
+ const done = {new: '就役準備を終えて艦隊に加わりました', transit: '回航を終えて任務群に合流しました', refit: '改装を終えて艦隊に加わりました', first: '応急処置を終えて出撃可能（損傷は残っています）', repair: '本修理を終えて元どおりになりました'};
+ if (!(dt > 0)) return;const end = st.t + dt, long = dt > MS_RULES.foeStay[1], gone = t => { st.foes = st.foes.filter(f => { if (f.id === keep || f.until > t) return true; msLog(st, `${msFoeName(f)}は${msSysName(f.sys)}から撤収しました`, f.until); return false; }); };
+ for (const sh of voyObShips(st.ob)) if (sh.dock && sh.dock.until <= end) { const why = sh.dock.why; msLog(st, `${sh.name}：${done[why] || '修理を終えて出撃可能'}`, sh.dock.until); if (why === 'repair' || why === 'refit') delete sh.hurt; delete sh.dock; }
+ if (long) st.nextFoe = Math.max(st.nextFoe, end - MS_RULES.foeStay[1]);
+ if (st.started) { while (st.nextFoe <= end) { const t0 = st.nextFoe; st.t = Math.max(st.t, t0); gone(st.t); if (st.foes.length < MS_RULES.foeMax) msSpawnFoe(st); st.nextFoe = t0 + Math.round(msRand(MS_RULES.foeEvery)); } }
+ st.t = end;gone(end);
  if (st.started && !st.foes.length) msSpawnFoe(st);
 }
 
@@ -25048,7 +25064,7 @@ function msFactionOptions(cur) { return [...Object.keys(MS_HOME), ...R.customFac
 function msEditorHeadHTML(st) {
  const all = voyObShips(st.ob), t = voyShipsTotals(all), dock = all.filter(sh => sh.dock).length;
  return `<section class="voy-card voy-wide ms-edit-head"><div class="voy-card-head"><h3>${esc(R.FACTIONS[st.faction].name)}の艦隊</h3><div class="voy-row">${st.started ? '' : `<label>陣営<select data-msnfac aria-label="陣営">${msFactionOptions(st.faction)}</select></label><button type="button" class="btn sm ghost" data-voy="facedit:${st.faction}" title="陣営を作る・編集する">陣営を編集</button><button type="button" class="btn sm ghost" data-msn="auto">お任せ編成で作り直す</button>`}<button type="button" class="btn sm" data-voy="ctgadd">合同任務群を追加</button></div></div>
-  <p class="note">${st.started ? `母港は${esc(msSysName(st.home))}。修理中・改装中・就役準備中・回航中の艦は出撃できません（残り時間を表示）。新しく加えた艦は就役準備のあとに、別の星系にいる任務群へ移した艦は回航を終えてから出撃できます。` : `${msEraName(st.era)}。敵は${esc(R.FACTIONS[st.foe].name)}、母港は${esc(msSysName(st.home))}。「編成完了」で銀河図に出ます。`}1個任務群の上限は${TG_MAX}隻で、パトロールには1個任務群で出撃します。艦名は自由に変えられます。編成は任務の保存データに記録されます。</p>
+  <p class="note">${st.started ? `母港は${esc(msSysName(st.home))}。応急処置中・本修理中・改装中・就役準備中・回航中の艦は出撃できません（残り時間を表示）。新しく加えた艦は就役準備のあとに、別の星系にいる任務群へ移した艦は回航を終えてから出撃できます。` : `${msEraName(st.era)}。敵は${esc(R.FACTIONS[st.foe].name)}、母港は${esc(msSysName(st.home))}。「編成完了」で銀河図に出ます。`}1個任務群の上限は${TG_MAX}隻で、パトロールには1個任務群で出撃します。艦名は自由に変えられます。編成は任務の保存データに記録されます。</p>
   <p class="vs-sub">${msSeg(`${all.length} 隻 · 出撃可 ${all.length - dock} 隻${dock ? ` · ドック・回航 ${dock} 隻` : ''} · 乗員 ${num(t.people)} 名 · 資材 ${num(Math.round(t.supply))} t`)}</p>${voyCostLine(voyFleetCost(all))}</section>`;
 }
 // The order of battle screen as the mission shows it: its own head, where each task group is, and the ships in dock.
@@ -25631,7 +25647,7 @@ const CAMP_DOCK_STEPS = [
  {title: '入渠を命じる', text: '<b>「入渠」</b>を押してからクワット軍港をタップします。外側の<b>シールドゲート</b>が開くと、艦は塔を回って空いている係留席へ自分で進み、最後は係留装置がまっすぐ引き寄せます。', done: campDocking, auto: () => { const r = R.orderDock(voy.w, campFlag().id, campBaseUnit().id); if (!r.ok) toast(esc(r.why)); voyRenderSide(); }, adv: true,
   focus: () => { if (!campFlagPicked()) return campPickFocus(); if (voy.cmd?.type !== 'dock') return vtutSide('#voySide [data-vact="cmd:dock"]', '「入渠」を押す'); return campMark(campBaseUnit(), '基地をタップ', '視点を回して基地を画面に入れてタップします。'); }},
  {title: '係留を見守る', text: '艦首が桟橋の付け根の受け台に着くと係留が終わります。待ち時間は<b>「4×」</b>で速められます。席は空いているので、ほかの艦も同じ手順で入れます。', enter: () => { if (!voy3D()) return;if (voy.orders) voyOrdersClose();trial.specCam = 'follow';voySpectateHudUpdate(true); }, done: () => campFlag()?.moored?.phase === 'held', focus: () => campDocking() ? {wait: campFlag()?.moored ? '引き寄せられています。' : '係留場所へ向かっています。'} : CAMP_DOCK_STEPS[1].focus()},
- {title: '補給を受ける', text: '係留した艦は<b>修理と補給</b>を受けます。演習で撃ったミサイルを積み直しています。戦いの後で傷んだ艦も同じように基地で直せます。', done: () => camp.over, last: true, focus: () => { const f = campFlag(); return f?.moored?.phase === 'held' ? {wait: `補給の残り ${Math.round(C.dockNeed(f) * 100)}%`} : campDocking() ? {wait: '係留場所へ向かっています。'} : CAMP_DOCK_STEPS[1].focus(); }}
+ {title: '補給を受ける', text: '係留した艦は<b>補給</b>を受けます。演習で撃ったミサイルを積み直しています。船体の修理は基地でも数日から数か月かかります。', done: () => camp.over, last: true, focus: () => { const f = campFlag(); return f?.moored?.phase === 'held' ? {wait: `補給の残り ${Math.round(C.dockNeed(f) * 100)}%`} : campDocking() ? {wait: '係留場所へ向かっています。'} : CAMP_DOCK_STEPS[1].focus(); }}
 ];
 function campDocked(w) {
  camp.over = true;voy.speed = 0;vtutStop();voyRenderHud();if (voy3D()) voySpectateHudUpdate(true);const r = camp.st.flags.mock;
@@ -25856,6 +25872,7 @@ function msFleetPanel(st) {
  let h = sel ? `<ul class="pp-facts">${ppFacts(sel, st.era).join('')}</ul>${msHereHTML(st, sel)}<button type="button" class="btn sm ghost" data-msn="unsel">閉じる</button>` : '';
  h += `<div class="ms-sum"><p><b>${esc(R.FACTIONS[st.faction].name)}艦隊</b> · ${msSeg(`${msEraName(st.era)} · 母港 ${esc(msSysName(st.home))}`)}</p><p>${msSeg(`${ships.length} 隻 · 出撃可 ${ships.length - dock.length} 隻${dock.length ? ` · ドック・回航 ${dock.length} 隻（次の復帰まで ${msDur(next)}）` : ''}`)}</p><p class="note">${msSeg(`戦果：交戦 ${st.stats.battles} 回（勝利 ${st.stats.won}・敗北 ${st.stats.lost}） · 敵艦撃沈 ${st.stats.sunk} · 拿捕 ${st.stats.captured} · 失った艦 ${st.stats.shipsLost} · パトロール ${st.stats.patrols} 回`)}</p></div>`;
  h += `<h3>任務群</h3><div class="ms-list">${tgs.map(t => `<button type="button" class="ms-row" data-msn="tgp:${t.id}"><b>${esc(t.name)}</b><span>${msTgLine(st, t)}</span></button>`).join('') || '<p class="muted">艦がありません。「艦隊編成」で艦を加えてください。</p>'}</div>`;
+ h += msHurtHTML(st);
  h += `<h3>敵艦隊</h3><div class="ms-list">${st.foes.map(f => `<button type="button" class="ms-row foe" data-msn="foe:${f.id}"><b>${esc(msFoeName(f))}</b><span>${msSeg(`${esc(msSysName(f.sys))} · 約 ${msFoeInfo(f).n} 隻 · 撤収まで ${msDur(f.until - st.t)}`)}</span></button>`).join('') || '<p class="muted">確認されている敵艦隊はありません。</p>'}</div>`;
  h += `<h3>時間</h3><div class="ms-wait"><button type="button" class="btn sm" data-msn="wait:6h">6時間待機</button>${dock.length ? `<button type="button" class="btn sm" data-msn="wait:dock">次の艦が復帰するまで（${msDur(next)}）</button>` : ''}</div><p class="note">時間はパトロールの航行・ジャンプ、艦隊戦の進出と戦闘、待機で進みます。そのあいだに修理が進み、敵艦隊が現れたり撤収したりします。</p>`;
  h += `<h3>記録</h3><ul class="ms-log">${st.log.slice(0, 10).map(x => `<li><time>${esc(msClock(x.t))}</time>${msSeg(esc(x.text))}</li>`).join('')}</ul>`;
@@ -25873,10 +25890,10 @@ function msPatrolPanel(st) {
  if (sel) {
   const ready = msReadyShips(sel), from = msAt(st, sel.id), hc = msHyper(ready.slice(0, 1 + ESCORT_SLOTS.length));
   try { voyPrewarm('patrol', ready.slice(0, 1 + ESCORT_SLOTS.length).map((sh, i) => ({k: sh.src, stats: i === 0}))); } catch (e) { /* headless section tests */ }
-  h += `<div class="ms-detail"><h4>${msSeg(`${esc(sel.name)} · ${esc(msSysName(from))}から`)}</h4><ul class="ms-ships">${sel.ships.map(sh => { const d = voyShipDesign(sh), i = ready.indexOf(sh); return `<li class="${sh.dock ? 'dock' : ''}"><b>${i === 0 ? '旗艦 ' : ''}${esc(sh.name)}</b><small>${msSeg(`${d ? esc(voyShort(d.name)) + ' · ' + fLen(d.info.len) : '準備中…'}${sh.dock ? ' · ' + esc(msDockText(st, sh)) : i > 0 ? ' · 僚艦' : ''}`)}</small></li>`; }).join('')}</ul>
+  h += `<div class="ms-detail"><h4>${msSeg(`${esc(sel.name)} · ${esc(msSysName(from))}から`)}</h4><ul class="ms-ships">${sel.ships.map(sh => { const d = voyShipDesign(sh), i = ready.indexOf(sh); return `<li class="${sh.dock ? 'dock' : ''}"><b>${i === 0 ? '旗艦 ' : ''}${esc(sh.name)}</b><small>${msSeg(`${d ? esc(voyShort(d.name)) + ' · ' + fLen(d.info.len) : '準備中…'}${sh.dock ? ' · ' + esc(msDockText(st, sh)) : i > 0 ? ' · 僚艦' : ''}${sh.hurt ? ' · ' + esc(msHurtText(st, sh)) : ''}`)}</small></li>`; }).join('')}</ul>
   <p class="note">ハイパードライブ クラス ${num(hc, 1)}（任務群でいちばん遅い艦）。</p><div class="ms-go"><button type="button" class="btn primary" data-msn="patrol">${esc(msSysName(from))}からパトロールに出る</button></div>
-  <p class="note">旗艦（任務群の先頭の出撃可能艦）を操艦し、僚艦は隊形を組んで続きます。星図でほかの星系へジャンプでき、ハイパースペースの航行時間は実際の時間です（「スキップ」で到着の数秒前まで進められます）。民間船が行き交い、ときおり敵艦が現れます。敵艦隊のいる星系では敵の哨戒艦がすぐに来ます。「帰還」でパトロールを終え、損傷した艦はドックに入ります。</p></div>`;
- } else h += '<p class="note bad">出撃できる艦のいる任務群がありません。修理が終わるのを待つか、艦隊編成で艦を加えてください。</p>';
+  <p class="note">旗艦（任務群の先頭の出撃可能艦）を操艦し、僚艦は隊形を組んで続きます。星図でほかの星系へジャンプでき、ハイパースペースの航行時間は実際の時間です（「スキップ」で到着の数秒前まで進められます）。民間船が行き交い、ときおり敵艦が現れます。敵艦隊のいる星系では敵の哨戒艦がすぐに来ます。「帰還」でパトロールを終え、損傷した艦は応急処置に入ります。</p></div>`;
+ } else h += '<p class="note bad">出撃できる艦のいる任務群がありません。応急処置が終わるのを待つか、艦隊編成で艦を加えてください。</p>';
  return h;
 }
 // The task groups sent to a fleet battle: every one with ships ready to sail, unless the player unticked it.
@@ -25894,7 +25911,7 @@ function msBattlePanel(st) {
   <div class="vbal"><span>推定戦力比</span><b>自軍 1 : 敵 ${a ? r.toFixed(2) : '—'}</b><small>${esc(word)}（自軍 ${ships.length} 隻・敵 約 ${info.n} 隻）</small></div>
   ${ships.length > VOY_SHIP_CAP ? `<p class="note bad">一度に出せるのは ${VOY_SHIP_CAP} 隻までです。任務群を減らしてください。</p>` : ''}
   ${navigationPlanHTML(firstPlan,msSysName)}<div class="ms-go"><button type="button" class="btn primary" data-msn="go" ${ships.length && ships.length <= VOY_SHIP_CAP && Number.isFinite(eta) ? '' : 'disabled'}><span>${intermediate?'次の必須停止まで進む':esc(msSysName(f.sys))+'へ出撃'}</span>${Number.isFinite(eta)&&eta ? `<span class="t">${msDur(eta)}</span>` : ''}</button></div>
-  <p class="note">敵艦隊は銀河のあちこちの星系に現れ（強さはさまざま）、2〜3日で撤収します。戦場はその星系を中心とする一辺500光年の宙域で、敵は自分の勢力圏の側から、自軍は来た方角から入ります。戦闘のあと、損傷した艦は損傷に応じた時間ドックに入ります（損傷度 × 8時間 × 艦の大きさ。航行不能だった艦はさらに長く）。撃沈・拿捕された艦は編成から消え、敵のいる星系に残された航行不能艦は放棄されます。拿捕した敵艦は改装のあと艦隊に加わります。</p>${foes.length > 1 ? `<h4>ほかの敵艦隊</h4>${others}` : ''}</div>`;
+  <p class="note">敵艦隊は銀河のあちこちの星系に現れ（強さはさまざま）、2〜3日で撤収します。戦場はその星系を中心とする一辺500光年の宙域で、敵は自分の勢力圏の側から、自軍は来た方角から入ります。戦闘のあと、損傷した艦は数日の応急処置を受け、傷んだまま出撃できるようになります。元どおりに直すには、造船台で数週間から数か月の本修理が要ります。撃沈・拿捕された艦は編成から消え、敵のいる星系に残された航行不能艦は放棄されます。拿捕した敵艦は造船台での修理と改装のあと艦隊に加わります。</p>${foes.length > 1 ? `<h4>ほかの敵艦隊</h4>${others}` : ''}</div>`;
  return h;
 }
 function msWait(kind) {
@@ -25933,6 +25950,8 @@ function msPatrolNames() {
  const f = msFindShip(st, P.flag);if (f && trial.p) { const nm = msShipLabel(f.sh); if (trial.p.name !== nm) { trial.p.name = nm; const b = $('#trialHud .th-id b'); if (b) b.textContent = nm; } if (trial.pat?.me) trial.pat.me.name = nm; }
  (trial.escorts || []).forEach((e, i) => { if (e.oid) return; const id = P.escorts[i], g = id && msFindShip(st, id); if (!g) return; e.oid = id; e.name = msShipLabel(g.sh); });
 }
+// A ship of the mission's patrol begins its first fight with the damage it sails with.
+function msHurtUnit(u, id) { const f = trial.msnPatrol && MS && id && msFindShip(MS, id);return f?.sh.hurt ? R.mendApply(u, f.sh.hurt) : u; }
 function msPatrolWon(B) { return B?.result?.kind === 'win' || !!B?.b && !B.b.units.some(u => u.team === 1 && !u.dead && !u.out && !u.absent); }
 // A fight is over (beaten off, or left by jumping away): our disabled ships are towed home when it was won, else lost.
 function msPatrolFightEnd(P, B) {
@@ -25992,12 +26011,12 @@ function msPatrolDone(c) {
   const f = msFindShip(st, id);if (!f) continue;const u = id === P.flag ? c.me : P.units[id], fate = id === P.flag ? c.flagFate : P.fates[id] || (u?.dead ? 'sunk' : null);
   if (fate === 'sunk') { msRemoveShip(st, f); sunk.push(f.sh.name); continue; }
   if (fate === 'lost') { msRemoveShip(st, f); lost.push(f.sh.name); continue; }
-  const secs = u ? msRepairSecs(u, fate === 'recovered' || !!u.out) : 0;if (secs > 0) { msDockShip(st, f.sh, secs); dock.push(`${f.sh.name}（${msDur(secs)}）`); }
+  const m = msMend(st, f.sh, u);if (m) dock.push(m);
  }
  const t = voyObTgs(st.ob).find(x => x.id === P.tg);if (t && SYSTEMS[c.at]){st.at[t.id] = c.at;st.navigation||={};if(c.navigation&&c.navigation.final!==c.at)st.navigation[t.id]=c.navigation;else delete st.navigation[t.id];}
  const s = P.stats || {enc: 0, won: 0, sunk: 0, civLost: 0};st.stats.patrols++;st.stats.jumps += P.jumps;st.stats.sunk += s.sunk || 0;st.stats.shipsLost += sunk.length + lost.length;
  const lines = [`航行 ${msDur(dt)} · ジャンプ ${P.jumps} 回 · 交戦 ${s.enc || 0} 回（撃退 ${s.won || 0}）· 敵艦撃沈 ${s.sunk || 0}`];
- if (sunk.length) lines.push(`撃沈された艦：${sunk.join('・')}`);if (lost.length) lines.push(`放棄した航行不能艦：${lost.join('・')}`);if (dock.length) lines.push(`ドック入り：${dock.join('・')}`);
+ if (sunk.length) lines.push(`撃沈された艦：${sunk.join('・')}`);if (lost.length) lines.push(`放棄した航行不能艦：${lost.join('・')}`);if (dock.length) lines.push(`傷んだ艦：${dock.join('・')}`);
  if (s.civLost) lines.push(`民間船を撃沈 ${s.civLost} 隻（交戦規定違反）`);
  if (t) lines.push(`${t.name}は${msSysName(c.at)}にいます`);
  msLog(st, `${t?.name || '任務群'}がパトロールを終えて${msSysName(c.at)}に${sunk.length + lost.length ? `（${sunk.length + lost.length} 隻を失う）` : ''}`);
@@ -26054,7 +26073,7 @@ function msBattleSheet(el, res) {
  if (res) { acts.innerHTML = `<button type="button" class="btn primary" data-msn="bdone">銀河図へ戻る（戦果を確定）</button><button type="button" class="btn ghost" data-vresult="stay">${voy3D() ? '3D視点で戦場を見る' : '戦場を見る'}</button>`; return; }
  const done = !!w?.result, h = el.querySelector('h3'), p = el.querySelector('.note');
  if (h) h.textContent = done ? '銀河図へ戻りますか？' : '撤退しますか？';
- if (p) p.textContent = done ? '戦果を確定して銀河図に戻ります。' : '戦場を離れて銀河図に戻ります。航行不能の艦は、敵のいる星系に残っていれば放棄されます。ほかの艦は損傷に応じてドックに入ります。';
+ if (p) p.textContent = done ? '戦果を確定して銀河図に戻ります。' : '戦場を離れて銀河図に戻ります。航行不能の艦は、敵のいる星系に残っていれば放棄されます。ほかの損傷した艦は応急処置に入ります。';
  acts.innerHTML = `<button type="button" class="btn primary" data-msn="${done ? 'bdone' : 'bquit'}">${done ? '銀河図へ戻る' : '撤退して銀河図へ'}</button><button type="button" class="btn ghost" data-vq="no">続ける</button>`;
 }
 function msBattleExit(how) { const w = voy.w;$('#voySheet').hidden = true;voyStop3D();voy.orders = false, voyOver3D(false);msBattleDone(w, how);voy.w = null;voy.result = null;voyClose();msUI.tab = 'fleet';showTitle('msn'); }
@@ -26064,7 +26083,7 @@ function msAddPrize(st, u) {
  let t = c.tgs.find(x => x.ships.length < TG_MAX);if (!t) { t = {id: voyUid(st.ob), name: `拿捕艦群${c.tgs.length + 1}`, formation: 'column', ships: []}; c.tgs.push(t); st.at[t.id] = st.home; }
  const used = new Set(voyObShips(st.ob).map(x => x.name)), name = used.has(u.name) ? voyNextName(st.faction, used) : u.name;
  const sh = {id: voyUid(st.ob), src: d.key, key: d.key, name, air: [], carried: [], ground: [], born: st.t, tg: t.id, tgAt: msAt(st, t.id), prize: true};
- msDockShip(st, sh, msRepairSecs(u, true) + Math.round(MS_RULES.refit * msSizeK(d.info.len)), 'refit');t.ships.push(sh);return sh;
+ sh.hurt = R.mendRecord(u);if (!sh.hurt) delete sh.hurt;msOnSlip(st, sh, sh.hurt?.d || R.MEND.least, d.info.len, 'refit', R.MEND.refit * 86400 * msSizeK(d.info.len));t.ships.push(sh);return sh;
 }
 function msBattleDone(w, how) {
  const st = MS, b = msUI.battle;msUI.battle = null;if (!st || !b || !w) return;
@@ -26084,7 +26103,7 @@ function msBattleDone(w, how) {
   // v26 troops that did not come back from a boarding (killed, taken, or left aboard a prize) leave its regiments
   if (u?.groundOwn) sh.ground = u.ground;/* 2026-12-27 vehicles lost in its hatches (core.js hatchDrop) */
   if (u?.troopsSpent > 0 && sh.ground?.length) { R.groundTrim(sh.ground, u.troopsSpent); spent += Math.round(u.troopsSpent); }
-  const secs = msRepairSecs(u, fate !== 'ok');if (secs > 0) { msDockShip(st, sh, secs); dock.push(`${sh.name}（${msDur(secs)}）`); }
+  const m = msMend(st, sh, u);if (m) dock.push(m);
  }
  for (const u of w.units.values()) if (u.captured && u.side === 0 && (u.origSide ?? 1) === 1 && !u.dead) { const p = msAddPrize(st, u); if (p) prizes.push(p.name); }
  const foeUs = [...w.units.values()].filter(u => (u.origSide ?? u.side) === 1), foeSunk = foeUs.filter(u => u.dead).length;
@@ -26096,7 +26115,7 @@ function msBattleDone(w, how) {
  const title = win ? '勝利' : lose ? '敗北' : r ? '痛み分け' : '撤退';
  const lines = [`${msSysName(b.sys)}宙域 · 戦闘 ${msDur(w.time || 0)}${b.eta ? `（進出 ${msDur(b.eta)}）` : ''} · 敵艦撃沈 ${foeSunk}${prizes.length ? ` · 拿捕 ${prizes.length}` : ''}`];
  if (foeLine) lines.push(foeLine);if (sunk.length) lines.push(`撃沈された艦：${sunk.join('・')}`);if (taken.length) lines.push(`拿捕された艦：${taken.join('・')}`);if (lost.length) lines.push(`放棄した航行不能艦：${lost.join('・')}`);
- if (dock.length) lines.push(`ドック入り：${dock.join('・')}`);if (prizes.length) lines.push(`拿捕艦（改装ののち加入）：${prizes.join('・')}`);if (spent) lines.push(`移乗攻撃で失った・拿捕艦に残した兵員：${num(spent)} 名`);
+ if (dock.length) lines.push(`傷んだ艦：${dock.join('・')}`);if (prizes.length) lines.push(`拿捕艦（改装ののち加入）：${prizes.join('・')}`);if (spent) lines.push(`移乗攻撃で失った・拿捕艦に残した兵員：${num(spent)} 名`);
  msLog(st, `${msSysName(b.sys)}で${b.foeName}と交戦：${title}（撃沈 ${foeSunk}・損失 ${sunk.length + taken.length + lost.length}）`);
  // v26 PLAN-007 With the enemy's fleet gone, a landing may follow: the system's card offers it.
  if (msLandingInfo(st, b.sys).can && !st.foes.some(x => x.sys === b.sys)) { lines.push(`${msSysName(b.sys)}の制宙権を確保。星系の「揚陸作戦」で地上戦を行えます`); msUI.sel = b.sys; }
@@ -26118,6 +26137,7 @@ document.addEventListener('click', e => {
  if (a === 'title') { titleState.panel = null; renderTitle(); return; }
  if (a.startsWith('tab:')) { const k = a.slice(4); msUI.tab = k; msUI.sel = null; msSideRender(); const gs = GMAP.msn, at = msUI.tab === 'battle' ? gs?.sel : gs?.cur; if (at) gmCenter('msn', at); return; }
  if (a === 'orbat') { msOpenEditor(); return; }
+ if (a.startsWith('slip:')) { const id = a.slice(5);if (msToSlip(MS, id === 'all' ? msHurtShips(MS).sort((p, q) => q.hurt.d - p.hurt.d).map(sh => sh.id) : [id])) { msSave(); msSideRender(); } return; }
  if (a === 'report-close') { msUI.report = null; msSideRender(); return; }
  if (a === 'unsel') { msUI.sel = null; msSideRender(); return; }
  if (a.startsWith('tg:')) { msUI.tg = a.slice(3); msSideRender(); const t = voyObTgs(MS.ob).find(x => x.id === msUI.tg); if (t) gmCenter('msn', msAt(MS, t.id)); return; }
@@ -26134,7 +26154,7 @@ document.addEventListener('change', e => {
  if (t.dataset.msnpick) { msUI.pick[t.dataset.msnpick] = t.checked; msSideRender(); }
 });
 // (tests) the mission from outside
-window.__msn = {get st() { return MS; }, ui: msUI, save: msSave, advance: (dt, keep) => { if (MS) { msAdvance(MS, dt, keep); msSave(); msScreenRender(); } }, spawn: () => MS && msSpawnFoe(MS), repairSecs: msRepairSecs, damage: msDamageOf, jumpSecs: msJumpSeconds, owners: msOwners, side: msSideDir, ownStart: msOwnStart, reload: () => { msLoaded = false; msLoading = null; MS = null; msLoad(); return msLoading; }, flush: () => msWrite()};
+window.__msn = {get st() { return MS; }, ui: msUI, save: msSave, advance: (dt, keep) => { if (MS) { msAdvance(MS, dt, keep); msSave(); msScreenRender(); } }, spawn: () => MS && msSpawnFoe(MS), damage: R.mendDamage, mend: msMend, toSlip: msToSlip, hurtHTML: msHurtHTML, ships: () => MS ? voyObShips(MS.ob) : [], design: voyShipDesign, jumpSecs: msJumpSeconds, owners: msOwners, side: msSideDir, ownStart: msOwnStart, reload: () => { msLoaded = false; msLoading = null; MS = null; msLoad(); return msLoading; }, flush: () => msWrite()};
 // FACTION-001 the player's factions are entered before anything draws a faction list (the app starts after this file).
 voyFactionsBoot();voyDoctrineApply();
 
