@@ -7,7 +7,7 @@ const px=(r,k)=>+(r.match(new RegExp('(?:^|;)\\s*'+k+':(\\d+(?:\\.\\d+)?)px'))||
 const ground=(()=>{const a=app.indexOf(' s.textContent = `.gnd{position:fixed'),b=app.indexOf('document.head.appendChild(s)',a);assert.ok(a>0&&b>a);return app.slice(a,b);})();
 
 test('the shared buttons, tabs and fields are 44 px high wherever an old screen uses them',()=>{
- for(const [css,sel] of [[ground,'}.gnd-b'],[page,'.ve-orbat'],[page,'.ob-name'],[page,'.voy select,.voy input[type=number]'],[page,'.gm-ctl button'],[page,'.gm-era-btn'],[page,'.gm-list-b button'],[page,'.fed input,.fed select']])assert.ok(px(rule(css,sel),'min-height')>=44,sel);
+ for(const [css,sel] of [[ground,'}.gnd-b'],[page,'.ve-orbat'],[page,'.ob-name'],[page,'.voy select,.voy input[type=number]'],[page,'.gm-ctl button'],[page,'.gm-era-btn'],[page,'.gm-list-b button'],[ui,'#voyFed :is(input,select)']/* 2026-12-30 the formation editor fills the screen (docs/battle-prep-2026-12-30.md) */])assert.ok(px(rule(css,sel),'min-height')>=44,sel);
 });
 test('no letters under 12 px on the fleet pages, the maps and the ground battle',()=>{
  const from=(a,b)=>{const i=page.indexOf(a),j=page.indexOf(b,i);assert.ok(i>0&&j>i,a);return page.slice(i,j);};
