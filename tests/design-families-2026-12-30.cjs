@@ -7,7 +7,7 @@ test('the bundled families name designs that are there, each once, of one kind',
  for(const [k,f] of Object.entries(F)){assert.ok(kind[k],k);(by[f]||=[]).push(k);}
  for(const [f,l] of Object.entries(by)){assert.ok(l.length>1,f);assert.equal(new Set(l.map(k=>kind[k])).size,1,f);assert.ok(!kind[f.slice(3)]||l.includes(f.slice(3)),f+' is also the key of another design');}
  for(const k of json('[...C.EXAMPLE_ONE_OFFS]'))assert.ok(kind[k],k);
- assert.deepEqual(json("C.exampleFamily('tector')"),json("C.exampleFamily('mon_mothma')"));assert.equal(run("C.exampleOneOff('mon_mothma')"),false,'the user: it has sister ships');assert.equal(run("C.exampleOneOff('mc80home')"),true);
+ assert.deepEqual(json("C.exampleFamily('tector')"),json("C.exampleFamily('mon_mothma')"));assert.equal(run("C.exampleOneOff('mon_mothma')"),false,'the user: it has sister ships');assert.equal(run("C.exampleOneOff('mc80home')"),true);assert.equal(run("C.exampleOneOff('chimaera')"),true);
 });
 test('a design keeps its family and its mark when it is written and read; damaged ones are left out',()=>{
  run("var g=globalThis;g.a=C.newShip(Object.assign({},C.HULLS.wedge),'試し');a.family='ex:isd';a.oneOff=true;g.b=C.deserialize(JSON.parse(JSON.stringify(C.serialize(a))));");
@@ -27,8 +27,8 @@ test('relatives stand together in one frame, where the first of them stood, and 
  run("filesState.kind='one'");assert.deepEqual([...run('filesHTML()').matchAll(/data-file-pick="([^"]*)"/g)].map(m=>m[1]),['save:d']);run("filesState.kind='all'");
 });
 test('from a design to all of its family, the saved ones and the examples together',()=>{
- saves([row('m','私のインペリアル',{family:'ex:isd'})]);run("Object.assign(filesState,{tab:'own',fam:null,pick:'save:m'})");assert.match(run('filesActsHTML()'),/data-file-fam="ex:isd">同じ系列 8</);
- run("filesState.fam='ex:isd'");const at=[...run('filesHTML()').matchAll(/data-file-pick="([^"]*)"/g)].map(m=>m[1]);assert.equal(at.length,8);for(const k of ['save:m','imperial','tector','dominator','mon_mothma'])assert.ok(at.includes(k),k);assert.ok(!/data-file-fam="ex/.test(run('filesActsHTML()')));run("Object.assign(filesState,{fam:null,pick:null})");
+ saves([row('m','私のインペリアル',{family:'ex:isd'})]);run("Object.assign(filesState,{tab:'own',fam:null,pick:'save:m'})");assert.match(run('filesActsHTML()'),/data-file-fam="ex:isd">同じ系列 9</);
+ run("filesState.fam='ex:isd'");const at=[...run('filesHTML()').matchAll(/data-file-pick="([^"]*)"/g)].map(m=>m[1]);assert.equal(at.length,9);for(const k of ['save:m','chimaera','imperial','tector','dominator','mon_mothma'])assert.ok(at.includes(k),k);assert.ok(!/data-file-fam="ex/.test(run('filesActsHTML()')));run("Object.assign(filesState,{fam:null,pick:null})");
 });
 test('in 艦の設定 a design is put beside another, or taken out, and what stands beside it is said',()=>{
  saves([row('m','私のインペリアル',{family:'ex:isd'}),row('n','一人')]);run("var s=C.newShip(Object.assign({},C.HULLS.wedge),'試し');s.saveId='m';s.family='ex:isd';ship=s;");

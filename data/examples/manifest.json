@@ -851,6 +851,27 @@
     "craft": false
    }
   },
+  "chimaera": {
+   "combat": {
+    "sha256": "df89ace4da722de513431b9b433223e5ec8294cfc84ed26efa4100062e845860"
+   },
+   "design": {
+    "sha256": "a6f1d0fda20a0bbe420cad3e7cdce187a3103e25bdd57c8788c9116b487cc64e",
+    "jsonSha256": "b3794de8c9f509fc38fdd12707f87add20df6cccc448b5bbc5f4aa039f0819f6",
+    "blueprintSha256": "b84376036c0abdd20faf69107c59547380b4328cc453737fee3790975b8675b9"
+   },
+   "prepared": {
+    "sha256": "e3df6f3eef20a616cbec9a56520c95b0c72d03d3e765573dc63dd6ca188204fd",
+    "jsonSha256": "b91a3b766aec8b8cc57da200fb41740ced53b6347d9d9390b6d3a1240ba47361"
+   },
+   "listing": {
+    "name": "キメラ ＋ シオンの目（インペリアルI級）",
+    "faction": "empire",
+    "len": 1600,
+    "cls": "重スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "clone_z_95_remodel": {
    "design": {
     "sha256": "e288c4002d7da67eb03a79db76674422097f57460df7fbdaad0e9bfc0af59b4a",
@@ -3587,6 +3608,7 @@
   "cargo_spaceship": "668dcdf9acb15105",
   "charger_c70": "ac9bd19cf023e19d",
   "chi_dropship": "3875195c689df070",
+  "chimaera": "581b71a8ea1be98d",
   "compellor": "1e3e080c0e38eedd",
   "consolidator": "4c225f3a0bc310ca",
   "consular": "78cbc7ba9d271025",

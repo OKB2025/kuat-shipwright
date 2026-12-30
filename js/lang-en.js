@@ -6182,6 +6182,7 @@ root.KS_EN={
   "機関・区画の占有範囲と干渉します。位置か大きさを変えてください": "Overlaps machinery or compartments. Change position or size",
   "左右の部品が重なります。中心線から離してください": "Mirrored components overlap. Move them away from the centerline",
   "炉に接続されていないノズルが {0} 基あります。": "{0} nozzles are not connected to a reactor.",
+  "止めてあるエンジンが {0} 基あります（「接続しない」にしてあるため、推力に寄与しません）。": "{0} engine(s) are shut down (set to no reactor) and produce no thrust.",
   "自動推進機関と {0} 区画が干渉しています。重複区画は稼働しません。": "Automatic machinery overlaps {0} compartments. Overlapping compartments do not operate.",
   "反応物供給能力 {0}%。サイロと供給設備を確認してください。": "Reactant feed capacity: {0}%. Check silos and feed systems.",
   "反応物サイロがありません。継続運転用の燃料を確保してください。": "No reactant silo. Add fuel storage for continuous operation.",
