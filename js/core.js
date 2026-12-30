@@ -27666,6 +27666,10 @@ const SKIES = Object.freeze({
  yout: {more: [['grey'], ['dust'], ['ice'], ['rust'], ['dark'], ['grey']]}, balmorra: {more: [['grey'], ['rust'], ['dust'], ['dark']]}, antar: {parent: 'gas1', more: [['green', .014], ['dark', .012], ['grey'], ['dust'], ['ice']]},
  bestine: {more: [['grey', .012], ['dust']]}, vassek: {more: [['grey', .012], ['dark']]}, ortoplutonia: {look: {pantora: 'ocean'}}});
 const skyOf = key => key != null && Object.hasOwn(SKIES, key) ? SKIES[key] : null, beltOf = key => skyOf(key)?.belt || null;
+// 2026-12-30 (user「惑星の自転も動くようにして」; docs/planet-rotation-2026-12-30.md) How long a day is (hours, one turn about the planet's axis). Those of the table are told of the world (the sources are in the document); for the others ★ 19 to 31 hours, a gas giant 10 to 14, by the world's name, so that it is the same on every device.
+const DAYS = Object.freeze({coruscant: 24, chandrila: 20, brentaal: 23, alderaan: 24, kuat: 20, corellia: 25, abregado: 23, byss: 31, catoneimoidia: 25, jakku: 26.8, onderon: 28, kashyyyk: 26, naboo: 26, malastare: 29, mandalore: 19, ordmantell: 26, dathomir: 24, bothawui: 27, tatooine: 23, geonosis: 30, ryloth: 30, rodia: 29, kessel: 26, nalhutta: 87, toydaria: 21, hoth: 23, bespin: 12, dagobah: 23, mustafar: 36, utapau: 27, endor: 18, yavin: 24, felucia: 34, saleucami: 26, mygeeto: 12, dantooine: 25, lianna: 22, moncala: 21, eriadu: 24, sullust: 20, csilla: 25, muunilinst: 28, kamino: 27, falleen: 23, bestine: 26});
+const dayOf = (key, kind) => key != null && Object.hasOwn(DAYS, key) ? DAYS[key] : (h => kind === 3 ? 10 + h % 9 / 2 : 19 + h % 25 / 2)(hash('day ' + key));
+const spinRate = (key, kind) => 2 * Math.PI / (dayOf(key, kind) * 3600);/* rad/s, eastward about the axis */
 const moonLook = (key, id) => skyOf(key)?.look?.[id] || ['grey', 'dust', 'rust', 'dark'][hash(key + ':' + id) % 4];
 // The rocks of a belt, for whatever is to stand or be fought among them: metres from the planet's middle, x and z along the belt's plane (z: the way in which it crosses the plane the fleets fight in, for the axis these planets have), y along the planet's axis. The same
 // place of the same planet always holds the same rocks, whoever asks and in whatever order. ★ sizes and numbers as those of a battle's asteroid field (Rocks.RULES).
@@ -28015,7 +28019,7 @@ function theaterDef(key) {
 }
 for (const b of Object.values(BATTLES)) b.ek = b.era === ERAS.cw.name ? 'cw' : 'gcw';
 return {COLS, ROWS, REGIONS, BANDS, ZONES, REGION_LABELS, SYSTEMS: SYS, BY, ROUTES, ROUTE_BY, LINKS, EDGES, ADJ, BATTLES, LINK_SLOW, grid, hash, path, itinerary:(a,b)=>Core.navigationItinerary(path(a,b)), legPts, pathPts, bandAt, sectorDef,
- ERAS, POWERS, eraOf, erasOf, setCustomPower, customPowers, territoryAt, allegiance, factionBearing, factionSide, territoryLoops, THEATERS, THEATER_BY, theaterBox, theaterDef, SKIES, skyOf, moonLook, beltOf, beltSpot, beltRocks};
+ ERAS, POWERS, eraOf, erasOf, setCustomPower, customPowers, territoryAt, allegiance, factionBearing, factionSide, territoryLoops, THEATERS, THEATER_BY, theaterBox, theaterDef, SKIES, skyOf, DAYS, dayOf, spinRate, moonLook, beltOf, beltSpot, beltRocks};
 })();
 
 /* ============================================================
