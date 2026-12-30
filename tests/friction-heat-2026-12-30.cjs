@@ -34,3 +34,7 @@ test('every heat step counts it, once; the trial shows it',()=>{
  const u=ship(5e4,9000);u.velocity=[0,-9000,0];const q=C.heatOf(u).qJ;C.heatTick(ctx(),u,.05);near(C.heatOf(u).qJ-q,C.frictionW(u,9000)*.05,.02);
  assert.match(app,/摩擦熱で蓄熱\$\{q\.fill\}%：減速かシールドで防げます/);assert.match(app,/'シールドが摩擦熱を防いでいます'/);
 });
+test('the landing craft, which fly a way that is laid down for them, stay well under half of their store on it',()=>{
+ const {R}=vm.runInContext('({R:Rts})',x);let n=0;for(const key of Object.keys(R.CRAFT)){if(!C.craftLift(key))continue;const p=R.craftPowerOf(R.CRAFT[key]);if(!p?.propulsion||p.estimated||!(p.maxSpeed>0))continue;for(const k of [['coruscant',0],['kessel',5],['hoth',4]]){const atm=C.worldAir(...k),u=C.fleetUnit('w',key,p,0),a=C.propulsionMotion(u).acc0,cap=C.heatOf(u)?.capacityJ;if(!cap)continue;let v=0,d=0,q=0;const D=240000;
+  while(d<D){u.inAir={share:C.airShare({radius:6e6,...(atm?{atm}:{})},300+D-d),...(atm?{atm}:{})};if(!(u.inAir.share>0))delete u.inAir;v=Math.max(30,Math.min(v+a*(1-v/p.maxSpeed),Math.max(C.airTopSpeed(u,a,a/p.maxSpeed),v-300),Math.sqrt(900+2*a*(D-d))));d+=v;q+=C.frictionW(u,v);}n++;assert.ok(q/cap<.4,`${R.CRAFT[key].name} ${k[0]} ${q/cap}`);}}assert.ok(n>9,`${n}`);
+});
