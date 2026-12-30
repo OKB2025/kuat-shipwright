@@ -12617,6 +12617,12 @@ function haltLook(){
  let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!voy3DSeen(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}
  if(near){B.haltSeen=u.id+':'+u.emergencyStop;trial.haltTurn={e:near,sys:q.sys,uid:u.id,own:R.systemUnits(q.w,q.sys).filter(e=>e.side===u.side&&e!==u&&!C.craftUnit(e)&&R.alive(e)),t:0};}
 }
+// The battle that opens as she is halted: true where the sweep is on, or sets out now, and does what the battle's turn to the nearest enemy (t) would.
+function haltLookAt(t){
+ if(trial.haltTurn)return true;const q=trial.rts,B=trial.battle;if(!q?.w||trial.cine||trial.opening?.on)return false;const u=trial.jump?.follow&&trial.jump.uid!=null?q.w.units.get(trial.jump.uid):B?.spectate?q.w.units.get(B.follow):B?.me,e=q.w.units.get(t.id);
+ if(!u||!e||u.emergencyStop==null||q.w.time-u.emergencyStop>8||u.sys!==q.sys)return false;if(B)B.haltSeen=u.id+':'+u.emergencyStop;
+ trial.haltTurn={e,sys:q.sys,uid:u.id,own:R.systemUnits(q.w,q.sys).filter(x=>x.side===u.side&&x!==u&&!C.craftUnit(x)&&R.alive(x)),t:0};return true;
+}
 // How far to the side the eye goes for that look (rad): he stands right of the middle (the reports and the hit card are on the left), unless one of the ship's own fleet, there already or about to come out, stands before
 // him: then the nearest side from which none does, or the one from which they cover him least. t: {pos (the world's), p, own}, from: where the ship is, or is coming to a halt.
 function haltSide(t,c,from){
@@ -12645,7 +12651,7 @@ function trialCamera(dt){
  if(!trial.camF||eye)trial.camF=[...F];else if(trialFast()||trial.jump?.phase==='tunnel'||(trial.spectate&&(trial.specCam==='free'||trial.specCam==='fleet'))){}else{const k=1-Math.exp(-dt*(trial.craft&&trial.camMode==='ship'?12:4)),x=tv.add(trialCol(trial.camF,0),tv.add(trialCol(F,0),trialCol(trial.camF,0),-1),k),y=tv.add(trialCol(trial.camF,1),tv.add(trialCol(F,1),trialCol(trial.camF,1),-1),k);trial.camF=trialFrame(x,y);}
  const c=view.cam;c.frame=trial.camF;c.ortho=false;if(typeof trialViewStep==='function'&&!trial.spectate)trialViewStep(c,dt);
  // Joining a battle: the view turns once toward the nearest enemy. 2026-12-30 So it does as the ship it is on is halted by one in its way, in one sweep (haltLook).
- if(!eye){haltLook();haltTurnStep(c,dt);}else trial.haltTurn=null;
+ if(!eye){haltLook();if(trial.lookAt&&haltLookAt(trial.lookAt))trial.lookAt=null;/* 2026-12-31 the battle's own turn to him was a cut, and ended the sweep in its first picture */haltTurnStep(c,dt);}else trial.haltTurn=null;
  if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1));c.th=Math.atan2(-loc[2],-loc[0]);}
  if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
