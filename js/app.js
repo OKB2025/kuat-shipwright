@@ -2725,6 +2725,7 @@ function loop(now=performance.now()) {
       if (dirty.overlay) { dirty.overlay = false; refreshOverlay(); }
       if(typeof motionTick==='function')motionTick(now);
       if (designPics.want) designPics.step();
+      if (HEX_NOTES.want && !HEX_NOTES.want.done) hexNoteStep();
       if ((dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) && !titleVisible()/* 2026-12-30 the title lies over it: nothing is drawn that is not seen */) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
         dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
@@ -3804,9 +3805,9 @@ const HEX_FIG={
  cap:['積める機数（TIE/LN換算）',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
  gun:['レーザーの火力',v=>`${hexN(v)} MT/秒`],cshield:['シールドの容量',v=>`${hexI(v)} MT`],sturdy:['機体の頑丈さ',v=>v.toFixed(2)],speed:['最高速度',v=>`${hexI(v)} m/s`],caccel:['最大加速',v=>`${hexI(v)} G`],ord:['積む弾の威力',v=>`${hexI(v)} MT`],troops:['乗せられる兵員',v=>`${hexI(v)} 名`],
  hit:['1秒に与える損害',v=>`${hexI(v)} /秒`],front:['正面装甲',v=>`${hexI(v)} cm`],hp:['車体の耐久',hexI],pace:['最高速度',v=>`${v>=10?hexI(v*3.6):(v*3.6).toFixed(1)} km/h`],range:['射程',v=>`${(v/1000).toFixed(1)} km`],pen:['貫通',v=>`${hexI(v)} cm`]};
-const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は、外板の平均の厚さと集中防御の厚さに、それぞれの板の密度を掛けて足した値です。2項目をそれぞれ作例と比べ、評価を平均しています。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2項目をそれぞれ作例と比べ、評価を平均しています。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2項目をそれぞれ作例と比べ、評価を平均しています。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
- 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'搭載物を積んだ状態での最高速度と加速です。2項目をそれぞれ作例と比べ、評価を平均しています。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'搭載砲のうち、貫通力が最も高い砲が貫ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
- craft防御:'シールドの容量と、機体の頑丈さです。2項目をそれぞれ作例と比べ、評価を平均しています。',vehicle防御:'正面装甲と車体の耐久です。2項目をそれぞれ作例と比べ、評価を平均しています。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
+const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は、外板の平均の厚さと集中防御の厚さに、それぞれの板の密度を掛けて足した値です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
+ 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'搭載物を積んだ状態での最高速度と加速です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'搭載砲のうち、貫通力が最も高い砲が貫ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
+ craft防御:'シールドの容量と、機体の頑丈さです。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',vehicle防御:'正面装甲と車体の耐久です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
 // The figures of one ship, craft or vehicle. A figure it has not is 0; Infinity: it does not run out; undefined: not known yet.
 function hexShip(p,hangarCap){
  const gun=p.gunRateBest>0?p.gunRateBest:p.ionRateBest||0,sy=p.systems||{},gas=sy.laserGasSeconds!=null&&gun>0?sy.laserGasSeconds*((sy.gasTTs||0)+(sy.railTTs||0))/gun/* by what is really fired (spendLaserGas), not by the guns' rating, which many a reactor cannot feed */:Infinity,W=C.profileReactorRatedW(p),fuel=p.fuel?.capacityKnown&&W>0?C.fuelFullPowerSeconds(p.fuel.capacityJ,W):Infinity;
@@ -3820,10 +3821,39 @@ function hexCraft(c,p){
 function hexVehicle(g){const most=f=>Math.max(0,...g.guns.map(f));return {hit:g.guns.reduce((n,q)=>n+q.dmg*(q.bolts||1)*q.n*Math.min(60/q.cycle,q.ammo??q.rounds??Infinity)/60,0)/* over a minute: a tube has the rounds it holds */,front:g.armor?.front||0,hp:g.hp||0,pace:Math.max(g.speed||0,g.hover||0),troops:g.seats||0,range:most(q=>q.range||0),pen:most(q=>q.pen||0)};}
 const hexName=(key,name)=>typeof shortName==='function'?shortName(key,name):name;
 const hexCraftKind=role=>role==='transport'?'輸送艇':role==='bomber'?'爆撃機':'戦闘機';
+const hexSame=p=>[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join();
+// ---- the player's own designs among them ----
+// 2026-12-30 (user「6角形のグラフを同じ等級の艦艇と比べる(作例や自作関わらず)に変えることはできる？」, docs/stat-hexagon-2026-12-28.md) A saved design is never opened or calculated for this: what its figures were when it was saved, opened or
+// fielded is noted on this device (yard.hex1), by the time of its save. A design saved again since counts from its next figures. HEX_NOTE is raised when the figures of hexShip, hexCraft or hexVehicle change their meaning.
+const HEX_NOTE=1,HEX_NOTES={map:null,want:null,asked:0};
+function hexNotes(){if(HEX_NOTES.map)return HEX_NOTES.map;let o=null;try{o=JSON.parse(LS.get('yard.hex1')||'null');}catch(e){}HEX_NOTES.map=new Map(o?.v===HEX_NOTE&&o.d&&typeof o.d==='object'?Object.entries(o.d):[]);return HEX_NOTES.map;}
+function hexNotePut(id,at,e){const M=hexNotes(),old=M.get(id),r=Object.fromEntries(Object.entries(e.r).map(([k,v])=>[k,v===Infinity?'inf':Number.isFinite(v)?+v.toPrecision(6):null]).filter(([,v])=>v!==null));if(r.launch===undefined&&old?.at===at&&old.r?.launch>=0)r.launch=old.r.launch;const n={at,p:e.pool,k:e.kind,s:e.same||'',r};
+ if(JSON.stringify(old)===JSON.stringify(n))return;M.set(id,n);if(savesSeen&&M.size>listedSaves.length+20){const live=new Set(listedSaves.map(q=>q.id));for(const k of M.keys())if(k!==id&&!live.has(k))M.delete(k);}/* (of designs that were taken away) */LS.set('yard.hex1',JSON.stringify({v:HEX_NOTE,d:Object.fromEntries(M)}));}
+// The design on the screen as it was saved or opened (mark: the edit it stood at): its figures are noted once they are there, and no more after an edit.
+const hexMark=()=>[undoStack.length,undoStack[undoStack.length-1]];
+function hexNoteAsk(id,at,mark=hexMark()){HEX_NOTES.want={id,at,mark,ship};hexNoteStep();}
+function hexNoteStep(){
+ const q=HEX_NOTES.want;if(!q)return;const now=hexMark();if(q.ship!==ship||ship?.saveId!==q.id||now[0]!==q.mark[0]||now[1]!==q.mark[1]){HEX_NOTES.want=null;return;}
+ if(eng.error||eng.statsGen<eng.gen||eng.adoptedGen<eng.gen||C.placementDraftStatus?.(ship)?.ready===false)return;const own=hexOwn();if(!own)return;q.done=true;/* (the count of its first minute's launches, where it is made, is added when it comes: hexLaunches) */const out=HEX.launch.get('own:'+HEX.rec.no);hexNotePut(q.id,q.at,{...own,same:hexSame(eng.profile),r:{...own.r,...(out>=0?{launch:out}:{})}});
+}
+// One that sails in a fleet battle: the battle's own profile of it.
+function hexNoteFleet(d,cls){
+ const m=/^save:(.+)-(\d+)$/.exec(d?.key||'');if(!m||!d.p||d.p.catalogOnly||d.craft||d.vehicle||d.p.cls?.ground)return;hexNotePut(m[1],+m[2],{pool:'ship',kind:hexShipKind(d.p,d.p.len,cls),same:hexSame(d.p),r:hexShip(d.p,d.info?.hangarCap)});
+}
+const hexShipKind=(p,len,cls)=>p.cls?.station?'基地・宇宙港':C.shipClassFor(len,cls).name;
+// What stands beside the examples: {list, wait: how many of this kind have no figures yet}. Not the design on the screen, nor one that came with a challenge; a copy of a ship that counts already, or a second save of the same one, is the same ship.
+function hexOwnDesigns(pool,kind,same){
+ const M=hexNotes(),names=new Map(),seen=new Set(hexPools()[pool].map(e=>e.same).filter(Boolean)),list=[];let wait=0;if(same)seen.add(same);
+ for(const q of listedSaves){if(!q?.id||q.guest||q.id===ship?.saveId||exampleOf(q.example)/* an untouched copy: the example counts */)continue;const n=M.get(q.id);
+  if(n?.at===q.savedAt){if(n.p!==pool||n.s&&seen.has(n.s))continue;if(n.s)seen.add(n.s);list.push({key:'save:'+q.id,name:q.name||'設計艦',kind:n.k,own:true,r:Object.fromEntries(Object.entries(n.r).map(([k,v])=>[k,v==='inf'?Infinity:v]))});}
+  else if(hexSaveAt(q,pool,kind))wait++;}
+ for(const e of list)names.set(e.name,(names.get(e.name)||0)+1);for(const e of list)if(names.get(e.name)>1)e.name+=`（${whenText(listedSaves.find(q=>'save:'+q.id===e.key).savedAt)}）`;return {list,wait};
+}
+function hexSaveAt(q,pool,kind){const k=savedKind(q);if(pool==='vehicle')return k==='ground';if(pool==='craft')return k==='fighter'||k==='shuttle';if(k==='base')return kind==='基地・宇宙港';if(k!=='ship')return false;return C.shipClassFor(q.len||0).name===kind;}
 // The examples by kind: {ship: [{key, name, kind, r}], craft, vehicle}. A ship in another navy's colours is the same ship and counts once; stations and ports are a kind of their own.
 function hexPools(){
  if(HEX.pools)return HEX.pools;const D=typeof YardFleetData!=='undefined'&&YardFleetData||{},P={ship:[],craft:[],vehicle:[]},seen=new Set();
- for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join(),twin=seen.has(same);seen.add(same);P.ship.push({key,name:hexName(key,d.name||p.name),kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(p.len).name,r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
+ for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=hexSame(p),twin=seen.has(same);seen.add(same);P.ship.push({key,same,name:hexName(key,d.name||p.name),kind:hexShipKind(p,p.len),r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
  for(const [key,b] of Object.entries(D.blueprints||{})){const c=b?.craft?.craft;if(c)P.craft.push({key,name:hexName(key,b.listing?.name||b.craft.name),kind:hexCraftKind(c.role),r:hexCraft(c,c.powerProfile)});if(b?.ground)P.vehicle.push({key,name:hexName(key,b.listing?.name||key),kind:b.ground.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(b.ground)});}
  return HEX.pools=P;
 }
@@ -3837,15 +3867,15 @@ function hexOwn(){
  if(typeof eng==='undefined'||!eng.profile||eng.profileGen!==eng.statsGen||!S||!ship)return null;const p=eng.profile,cls=ship.shipClass||'';if(HEX.rec.p===p&&HEX.rec.cls===cls)return HEX.rec.r;let r=null;
  try{if(p.cls?.ground&&!p.cls.station||C.shipClassOf(ship).id==='vehicle'){const g=C.groundRecord(ship,S,p);if(g)r={fam:'vehicle',pool:'vehicle',kind:g.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(g)};}
   else if(C.isCraft(ship)){const c=C.craftCombat(ship,S,{summaryOnly:true});if(c)r={fam:c.role==='transport'?'transport':'fighter',pool:'craft',kind:hexCraftKind(c.role),r:hexCraft(c,p)};}
-  else r={fam:'ship',pool:'ship',kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(S.hullLen,ship.shipClass).name,r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
+  else r={fam:'ship',pool:'ship',kind:hexShipKind(p,S.hullLen,ship.shipClass),r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
  HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
 }
 // 2026-12-30 (user「外す」) Examples the others are not measured by: the Consolidator, the Army's carrier, is nearly all hold (21 times a Venator's room) and alone set the rim of 航空. It can still be opened and compared with.
 // 2026-12-30 and the DH-Omni, a support vessel that is nearly all hold too (it launches 4,300 craft in a minute, a Venator 730).
 const HEX_APART=new Set(['consolidator','dh_omni']);
-// The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
-function hexGroup(own){
- const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin&&!HEX_APART.has(e.key)),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
+// The kind it is measured with: its own, or where fewer than three ships are of that kind, the kind of the nearest length that has them.
+function hexGroup(own,mine=[]){
+ const pool=[...hexPools()[own.pool],...mine],of=k=>pool.filter(e=>e.kind===k&&!e.twin&&!HEX_APART.has(e.key)),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
  const names=C.SHIP_CLASSES.filter(c=>!c.station&&!c.craft).map(c=>c.name),L=S.hullLen,at=Math.max(0,names.indexOf(C.shipClassFor(L).name));for(let d=1;d<names.length;d++)for(const i of [at-d,at+d]){const l=names[i]?of(names[i]):[];if(l.length>=3)return {kind:names[i],list:l};}return {kind:own.kind,list:g};
 }
 // The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.
@@ -3855,14 +3885,16 @@ function hexLaunches(own,list){
  if(typeof YardEngineClient==='undefined')return undefined;
  if(own.r.cap>0)ask(ownKey,{info:R.designInfo(S,eng.profile),p:eng.profile,faction:C.DESIGN_FACTIONS?.[ship.faction]&&ship.faction!=='any'&&ship.faction!=='civil'?ship.faction:'empire'});else HEX.launch.set(ownKey,0);
  for(const e of list)if(e.r.cap>0)ask(e.key);else HEX.launch.set(e.key,0);
- if(need.length)Promise.all(need).then(()=>hexRefresh(true));
+ if(need.length)Promise.all(need).then(()=>{hexNoteStep();hexRefresh(true);});
  const known=[ownKey,...list.map(e=>e.key)].every(k=>HEX.launch.has(k));return known?k=>HEX.launch.get(k===''?ownKey:k):undefined;
 }
+// The saves are read once when the hexagon is first shown (their list alone is kept); a save, a copy or a removal reads them again by itself.
+function hexSavesRead(){if(savesSeen||HEX_NOTES.asked)return;HEX_NOTES.asked=1;savesRead().then(ok=>{if(ok)hexRefresh(true);});}
 function hexModel(){
- const own=hexOwn();if(!own)return null;const {kind,list}=hexGroup(own),axes=HEX_AXES[own.fam],cmp=HEX.cmp?hexPools()[own.pool].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
- if(own.fam==='ship'){const n=hexLaunches(own,cmp&&!list.includes(cmp)?[...list,cmp]:list);mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:n?n(e.key):undefined}}));if(cmp)other={...cmp.r,launch:n?n(cmp.key):undefined};}
+ const own=hexOwn();if(!own)return null;hexSavesRead();const saved=hexOwnDesigns(own.pool,own.kind,hexSame(eng.profile)),{kind,list}=hexGroup(own,saved.list),axes=HEX_AXES[own.fam],cmp=HEX.cmp?[...hexPools()[own.pool],...saved.list].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
+ if(own.fam==='ship'){const n=hexLaunches(own,(cmp&&!list.includes(cmp)?[...list,cmp]:list).filter(e=>!e.own)),out=e=>e.own?n?e.r.launch??null:undefined/* noted with its other figures if it was counted then; without it the axis goes by the craft it holds */:n?n(e.key):undefined;mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:out(e)}}));if(cmp)other={...cmp.r,launch:out(cmp)};}
  const spread={};for(const [,figs] of axes)for(const f of figs)spread[f]=hexSpread(rows.map(e=>e.r[f]));const unit={ship:'隻',craft:'機',vehicle:'両'}[own.pool];
- return {fam:own.fam,pool:own.pool,kind,n:list.length,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
+ return {fam:own.fam,pool:own.pool,kind,n:list.length,own:list.filter(e=>e.own).length,saved:saved.list,wait:kind===own.kind?saved.wait:0,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
 }
 const hexFig=(f,x)=>x===undefined?'数えています…':x===null?'—':x>0?HEX_FIG[f][1](x):'なし';
 // low: for a panel that shows some 200 px (a phone on its side): the names above and below stand beside their figures.
@@ -3881,18 +3913,21 @@ function hexSlimSVG(m){
  return `<svg class="hx-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="性能の六角形">${[.25,.75,1].map(f=>`<polygon class="hx-g" points="${poly(Array(6).fill(f))}"/>`).join('')}<polygon class="hx-mid" points="${poly(Array(6).fill(.5))}"/>${m.cmp?`<polygon class="hx-other" points="${poly(m.cmp.v)}"/>`:''}<polygon class="hx-own" points="${poly(m.v)}"/>${m.axes.map(([name],k)=>{const [x,y]=pt(k,k%3?R+22:R+13);return `<g class="hx-ax${k===HEX.sel?' on':''}" data-hex-axis="${k}" role="button" tabindex="0" aria-pressed="${k===HEX.sel}" aria-label="${esc(name)}"><rect class="hx-hit" x="${(x-28).toFixed(1)}" y="${(y-24).toFixed(1)}" width="56" height="48"/><rect class="hx-sel" x="${(x-20).toFixed(1)}" y="${(y-11).toFixed(1)}" width="40" height="22" rx="8"/><text x="${x.toFixed(1)}" y="${(y+5).toFixed(1)}" text-anchor="middle" class="hx-k">${name}</text></g>`;}).join('')}</svg>`;
 }
 function hexCompareHTML(m){
- const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]]]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
- return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
+ const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]],...(m.saved.length?[['自分の設計',m.saved]]:[])]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
+ return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}${e.own?' data-l10n-skip':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
 }
-function hexDetailHTML(m){
- const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':(figs.length>1?`${HEX_FIG[figs[0]][0]}：`/* 2026-12-30 the place is that of the first figure alone */:'')+(rank<=m.n?`作例${m.n}${m.unit}中${rank}位`:`作例${m.n}${m.unit}のどれよりも下`);
+// Whom it is measured with, and which of the player's own are not among them yet.
+const hexWaitHTML=m=>m.wait?`<p class="hx-from">ほかに自分の設計が${m.wait}${m.unit}あります。一度開くと加わります。</p>`:'';
+const hexFromHTML=m=>`<p class="hx-from">比べる相手：${m.kind}の${m.n}${m.unit}${m.own?`（自分の設計${m.own}${m.unit}）`:''}</p>${hexWaitHTML(m)}`;
+function hexDetailHTML(m,from=false){
+ const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':(figs.length>1?`${HEX_FIG[figs[0]][0]}：`/* 2026-12-30 the place is that of the first figure alone */:'')+(rank<=m.n?`${m.n}${m.unit}中${rank}位`:`${m.n}${m.unit}のどれよりも下`);
  const row=f=>{const [label,fmt]=HEX_FIG[f],q=m.spread[f];return `<div class="hx-row"><small>${label}</small><b>${hexFig(f,m.mine[f])}</b>${q.med>0?`<span>真ん中 ${fmt(q.med)}</span>`:''}${m.cmp?`<span class="hx-c">${esc(m.cmp.name)} ${hexFig(f,m.cmp.r[f])}</span>`:''}</div>`;},one=(l,v)=>`<div class="hx-row one"><small>${l}</small><b>${v}</b></div>`;let more='';
  if(m.fam==='ship'&&name==='火力'&&m.mine.sustained>0){const B=S?.mainCharge&&!S.storeRun?C.gunBurst?.(ship,S):null;more=one('続けて撃てる砲火',`${hexN(m.mine.sustained)} TT/秒`)+(B?.ok?one('蓄電を使った時',`${hexN(B.tt)} TT/秒を${Math.round(B.s)}秒`):'')+(m.mine.salvo>0?one('1分のミサイルと魚雷',`${hexN(m.mine.salvo)} TT`):'')+(m.mine.range>0?one('射程',`${(m.mine.range/1000).toFixed(1)} km`):'');}
- return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p></div>`;
+ return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p>${from?hexFromHTML(m):hexWaitHTML(m)}</div>`;
 }
 function hexInner(slim=false){
- const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;if(slim)return `<div>${hexSlimSVG(m)}</div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
- return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>作例の真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
+ const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;if(slim)return `<div>${hexSlimSVG(m)}</div>${hexCompareHTML(m)}${hexDetailHTML(m,true)}`;
+ return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
 }
 const hexHTML=()=>`<div class="hx">${hexInner()}</div>`;
 // The figures alone where the list of ships is open: drawing it again would shut it.
@@ -4808,7 +4843,7 @@ async function saveCurrent() {
     const data = await pack(design);
     if (data.length > 2000000) throw new Error('設計が大きすぎて保存できません。書き出しを使ってください。');
     const where = await Store.save({...rec, data});
-    st.carrySaves = null;st.craftSaves = null;if (ship === saved) pics?.ask(id, rec.savedAt, step);/* 2026-12-30 its picture for the lists */
+    st.carrySaves = null;st.craftSaves = null;if (ship === saved) { pics?.ask(id, rec.savedAt, step); if (typeof hexNoteAsk === 'function') hexNoteAsk(id, rec.savedAt, step); }/* 2026-12-30 its picture for the lists */
     toast(where === 'cloud' ? '保存しました（あなたのアカウント）' : '保存しました（この端末）');
     renderSaves();
     // Prepare the saved snapshot, not whichever design the editor opens next.
@@ -4862,7 +4897,7 @@ async function loadSaved(id) {
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
     const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    setShip(s); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    setShip(s); if (!stale && !rec.guest && typeof hexNoteAsk === 'function') hexNoteAsk(rec.id, rec.savedAt); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
@@ -18714,7 +18749,7 @@ async function voyPrepare(source, again = false) {
   // (a design of a made faction this device does not know serves every faction, as 全陣営 does)
   const df = C.DESIGN_FACTIONS[a.design?.faction] && a.design.faction !== 'any' && a.design.faction !== 'civil'/* 2026-12-27 no side's own */ ? a.design.faction : null, sv = /^save:(.+)-\d+$/.exec(a.key);
   const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(R.designInfo(S, p), example ? voyDoctrineOf(previous.base || source) : a.design?.doctrine) : R.designInfo(S, p), doctrineSet: example ? !!previous.doctrineSet : !!a.design?.doctrine, model: voyModelNow(p), loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design)), ...(a.design?.shipClass === 'vehicle' ? {vehicle: true} : {})} : {})};
-  if(plain){d.plain=plain;d.board=board;}voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
+  if(plain){d.plain=plain;d.board=board;}voy.designs.set(source, d);voy.designs.set(a.key, d);if(typeof hexNoteFleet==='function')hexNoteFleet(d,a.design?.shipClass);return d;
  })();
  voy.pending.set(source, job);try { return await job; } finally { voy.pending.delete(source); }
 }
