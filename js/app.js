@@ -2146,7 +2146,7 @@ function designPace(text,guns,care=0){const held=Math.round(PACE_PAGE+text/1e6*P
  return {held,care,ms:Math.round(care?Math.min(within(limit),within(LIMIT_START)*(care>1?.6:.8)):within(limit)),since:Date.now(),most:held,rest:care?care>1?2500:1200:held+PACE_LEAST*PACE_WASTE>limit?900/* heavier than the device bears even in the shortest stretches */:600/* ms before each change, for what the page and the Worker let go of */};}
 // 2026-12-30 (docs/fleet-own-design-2026-12-30.md) The same for a design of the player's own that is made for a battle: nothing for one that is light, or where there is room.
 const MAKE_TEXT=3e5/* ★ letters */,MAKE_GUNS=150;
-function fleetPace(ask){if(!heavyPage())return null;const guns=ask.design.fits?.length||0,text=JSON.stringify(ask.design).length;return text<MAKE_TEXT&&guns<MAKE_GUNS?null:designPace(text,guns,designCare(ask.design));}
+function fleetPace(ask){if(!heavyPage())return null;if(!ask.design)return {rest:600};/* 2026-12-31 a bundled ship, and the figures of one (YardEngineClient exampleApart, figuresApart) */const guns=ask.design.fits?.length||0,text=JSON.stringify(ask.design).length;return text<MAKE_TEXT&&guns<MAKE_GUNS?null:designPace(text,guns,designCare(ask.design));}
 // How high this work has gone by that estimate: what the design takes, and what the Worker that is at it has let lie since it began (paceAnew: another one goes on). A light design that is done in a moment says nothing about the device.
 function paceLoad(){const p=typeof eng!=='undefined'&&eng.pace;if(!p?.since)return 0;return p.most=Math.max(p.most,Math.round(p.held+C.clamp(Date.now()-p.since,0,p.ms)*PACE_WASTE));}
 function paceAnew(){if(eng.pace?.since){paceLoad();eng.pace.since=Date.now();}}
@@ -18796,6 +18796,13 @@ async function voyExampleFigures(previous,source){
 // 2026-12-30 One of the player's own that was saved again since it was made ready: the design of before.
 // The source to make a ship's design ready from again: its save, or the drawing board while the same design lies there; null while it is the newest there is.
 function voyShipAgain(sh){const d=voyShipDesign(sh);if(d?.src==='save'){const r=newestSave('save:'+d.saveId);return r&&voySaveKey(r)!==d.key?'save:'+r.id:null;}return d?.src==='current'&&voyBoardStale(d)&&d.board===ship.saveId?'current':null;}
+// 2026-12-31 (docs/planet-pick-memory-2026-12-31.md) One of the player's own on a phone: its figures alone, once those of the bundled ships are read. Its 3D model, the highest climb of all, is made when it sails. Every release works out all of them anew when the
+// preparations open, and one great ship among them took the page past 4 GB beside the rest.
+async function voyFiguresRead(){for(let n=-1;n!==voyFiguresAsked.size;){n=voyFiguresAsked.size;await Promise.allSettled([...voyFiguresAsked.values()]);await new Promise(y=>setTimeout(y,60));}}
+async function voySaveFigures(source){
+ const rec=newestSave(source)||(typeof roomRec==='function'?roomRec(source):null),key=rec&&'save:'+rec.id+'-'+rec.savedAt,have=rec&&fleet.assets.get(key);if(!rec||have?.stats)return fleetAsset(source);
+ await new Promise(y=>setTimeout(y,60));/* (the screen asks for the bundled ones as it is drawn) */await voyFiguresRead();const r=await YardEngineClient.request('fleet',{design:await unpack(rec.data),statsOnly:true});return {key,design:r.design,stats:r.stats,p:r.profile};
+}
 let voyBoardKept=null;
 const voyBoardKey=()=>{if(voyBoardKept?.ship!==ship){voyBoardKept={ship,key:voyPlainKey(ship)};Promise.resolve().then(()=>{voyBoardKept=null;});}return voyBoardKept.key;};/* written out once for all that ask in one go: some 50 ms for a large ship */
 const voyBoardStale=d=>!!(d?.plain&&typeof ship!=='undefined'&&ship&&d.plain!==voyBoardKey());
@@ -18811,7 +18818,7 @@ async function voyPrepare(source, again = false) {
   // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) An example's figures ship with the game: a battle takes them without its 3D model, which is made in the background (it used to wait
   // for the model of every class, one after another).
   if(previous?.src==='example'&&!previous.paint&&typeof fleetExampleData==='function'&&fleetExampleData(source)&&!fleet.assets.get(source)?.stats){const d=await voyExampleFigures(previous,source);if(d){voy.designs.set(source,d);return d;}}
-  const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, board = plain?ship.saveId:null;let a = await fleetAsset(source);if(typeof saveKeyNow==='function'){const now=saveKeyNow(source);if(now&&a.key!==now)a = await fleetAsset(source);}const S = a.stats, p = C.emptyDesignProfile(a.p);
+  const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, board = plain?ship.saveId:null;const get = typeof voySaveFigures==='function'&&typeof heavyPage==='function'&&heavyPage()&&source.startsWith('save:')?voySaveFigures:fleetAsset;let a = await get(source);if(typeof saveKeyNow==='function'){const now=saveKeyNow(source);if(now&&a.key!==now)a = await get(source);}const S = a.stats, p = C.emptyDesignProfile(a.p);
   if(p.catalogOnly||previous?.src==='example'&&p.profileVersion!==C.FLEET_PROFILE_VERSION){
    // fleetAsset has already cached this response and uploaded its geometry.
    // Remove every alias too, so a retry can request the current worker result.
@@ -20644,7 +20651,9 @@ const LITE = {lite: true};
 // task group's flagship (with its figures, which its flight needs) and escorts. One at a time, only while that
 // screen is open; the battle or patrol then finds them ready (or already on their way: fleetAsset shares them).
 const voyPre = {tag: null, list: [], busy: false};
-function voyPrewarm(tag, list) { voyPre.tag = tag; voyPre.list = list; if (!voyPre.busy) voyPrewarmRun(); }
+// 2026-12-31 (user「艦隊戦メニューで惑星を選んだ瞬間落ちる事が多い」, docs/planet-pick-memory-2026-12-31.md) Not on a phone: the making of one model, beside the figures that are read, took the page past 2.5 GB, where an iPhone ends it, while the player was only
+// looking at the preparations. A battle does not wait for them (its ships stand in their hull faces until theirs are there).
+function voyPrewarm(tag, list) { if (typeof heavyPage === 'function' && heavyPage()) return; voyPre.tag = tag; voyPre.list = list; if (!voyPre.busy) voyPrewarmRun(); }
 function voyPrewarmOpen(tag) {
  if (trial.on || fleet.mode !== 'design') return false;
  if (tag === 'setup') return !voy.w && voy.screen === 'setup' && !$('#voyage').hidden;
