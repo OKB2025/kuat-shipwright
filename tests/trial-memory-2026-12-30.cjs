@@ -34,10 +34,10 @@ test('the library of solids is put down between calculations and gives the same 
 });
 test('the mark of a trial that was loading when the page ended is read once and makes this tab\'s next trials light',()=>{
  const cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);},code=cut("const TRIAL_MARK=",'async function trialStart('),store=new Map(),tab={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},hide=[];
- const page=()=>vm.runInNewContext('(()=>{'+code+'return {mark:trialMark,read:trialMarkRead,light:trialLight};})()',{window:{sessionStorage:tab},clearTimeout,setTimeout,addEventListener:(k,f)=>k==='pagehide'&&hide.push(f)});
+ const page=()=>vm.runInNewContext('(()=>{const trial={},heavyPage=0,trialPark=0,trialUnpark=0;'+code+'return {mark:trialMark,read:trialMarkRead,light:trialLight};})()',{window:{sessionStorage:tab},clearTimeout,setTimeout,addEventListener:(k,f)=>k==='pagehide'&&hide.push(f)});
  let p=page();assert.equal(p.read(),false);assert.equal(p.light(),false);p.mark(true);hide.splice(0).forEach(f=>f());p=page();assert.equal(p.read(),false,'left in the ordinary way');
  p.mark(true);p=page();assert.equal(p.read(),true,'ended by the browser');assert.equal(p.light(),true);assert.equal(page().read(),false,'once');
- const broken=vm.runInNewContext('(()=>{'+code+'return {mark:trialMark,read:trialMarkRead,light:trialLight};})()',{window:{get sessionStorage(){throw Error('no');}},clearTimeout,setTimeout,addEventListener(){}});broken.mark(true);assert.equal(broken.read(),false);assert.equal(broken.light(),false);
+ const broken=vm.runInNewContext('(()=>{const trial={},heavyPage=0,trialPark=0,trialUnpark=0;'+code+'return {mark:trialMark,read:trialMarkRead,light:trialLight};})()',{window:{get sessionStorage(){throw Error('no');}},clearTimeout,setTimeout,addEventListener(){}});broken.mark(true);assert.equal(broken.read(),false);assert.equal(broken.light(),false);
 });
 test('the design screen gives its meshes back for the trial of a phone and has them again after it',()=>{
  const i=app.indexOf('function trialPark('),code=app.slice(i,app.indexOf('// The page that was ended',i)),view={meshes:{hull:1,fits:1,own:1},drop(k){delete this.meshes[k];}},x={view,trial:{},ship:{},meshStore:{geos:{hull:{},fits:{}}},heavyPage:()=>x.phone,phone:false,uploadStored(){x.back=(x.back||0)+1;}};
