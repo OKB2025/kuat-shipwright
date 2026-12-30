@@ -16090,12 +16090,14 @@ function compositeShotFx(s,byId){
  if(s.mode==='warm')return;if(e.glow>0||!e.lit){e.lit=true;const at=spaceWorld(a);sndAt(sndPick('superlaser','turbolaser_heavy'),at,{gain:.9,pitch:1.5,near:900,far:24000});}
  e.glow=0;e.warm=1;e.left=SPACE_RULES.step*1.6;e.u=s.to?.length?byId.get(s.to[0])||null:null;
 }
+// A beam is drawn on until its next report: 1.6 times the part of the beam this one stands for (2026-12-30: 1.6 steps were over before the next report came, so a superlaser's beam began anew each time and was never seen).
+function swBeamLife(s){return Math.max(SPACE_RULES.step,s.dur||0)*1.6;}
 function swShotFx(s,byId){
  const a=byId.get(s.from),w=a?.p?.sw?.[s.i];if(!a||!w)return;trial.swfx=trial.swfx||[];let ground=null;
  // 2026-12-30 (docs/code-audit-2026-12-30.md, 3-4: the planet only broke in the first seconds of a trial, before its targets were there) The flown ship's superlaser that meets no ship goes on to the planet, as on a flight without targets.
  if(a.manual&&s.k==='slaser'&&s.mode==='beam'&&a.sw?.[s.i]){const x=a.sw[s.i];if(s.started){x.planetBurn=0;x.planetHit=false;}const m=swMuzzleWorld(a,w),ax=slaserBeamAxis({axis:s.axis},swAxisWorld(a,w)),r=s.to.length?null:trialPlanetHit(m,ax,trialPlanetReach());trialPlanetBurn(x,r==null?null:tv.add(m,ax,r),ax,s.dur||0);if(r!=null){ground=r;s={...s,distance:r};}}
- if(s.mode==='beam'){const e=trial.swfx.find(e=>e.from===a.id&&e.i===s.i&&e.mode==='beam');if(e){e.life=SPACE_RULES.step*1.6;e.to=s.to[0];e.free=!s.to.length;e.distance=s.distance;e.axis=s.axis;e.planet=ground!=null;return;}}
- const life=s.mode==='bolt'?(s.dur||20):s.mode==='beam'?SPACE_RULES.step*1.6:s.mode==='pulse'?.7:2.2;trial.swfx.push({from:a.id,i:s.i,k:s.k,mode:s.mode,bolt:s.bolt,to:s.mode==='ring'?s.to:s.to[0],free:!s.to.length,distance:s.distance,axis:s.axis,planet:ground!=null,life,max:life,age:0});
+ if(s.mode==='beam'){const e=trial.swfx.find(e=>e.from===a.id&&e.i===s.i&&e.mode==='beam');if(e){e.life=swBeamLife(s);e.to=s.to[0];e.free=!s.to.length;e.distance=s.distance;e.axis=s.axis;e.planet=ground!=null;return;}}
+ const life=s.mode==='bolt'?(s.dur||20):s.mode==='beam'?swBeamLife(s):s.mode==='pulse'?.7:2.2;trial.swfx.push({from:a.id,i:s.i,k:s.k,mode:s.mode,bolt:s.bolt,to:s.mode==='ring'?s.to:s.to[0],free:!s.to.length,distance:s.distance,axis:s.axis,planet:ground!=null,life,max:life,age:0});
  const at=a.manual?trial.P:spaceWorld(a);sndAt(s.k==='hion'?sndPick('ion_cannon','ion_heavy'):s.k==='slaser'?sndPick('superlaser','turbolaser_heavy'):sndPick('turbolaser_heavy','turbolaser'),at,{gain:1.3,pitch:s.k==='hion'||s.k==='slaser'?1:s.mode==='pulse'?.6:.75,near:Math.max(3000,a.p.len*2),far:120000});
  if(a.manual)trial.flash=Math.min(1,(trial.flash||0)+.5);
 }
@@ -16370,7 +16372,7 @@ const slaserBeamAxis=(e,dish)=>e.axis&&!e.solo&&trial.battle?tv.norm(trialApply(
 // The bounded point sprites below add glow; they do not define the beam's line.
 function trialSwBeamLines(){
  const pos=[],col=[],B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P;
- for(const e of trial.swfx||[]){if(e.mode!=='beam'||e.k!=='sbeam'&&e.k!=='slaser'||!(e.life>0))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),range=C.swRange(u,w),distance=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);if(!(distance>1))continue;const origin=tv.sub(m,P);
+ for(const e of trial.swfx||[]){if(e.mode!=='beam'||e.k!=='sbeam'&&e.k!=='slaser'||!(e.life>0))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),range=e.planet?Math.max(C.swRange(u,w),trialPlanetReach()):C.swRange(u,w),distance=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);if(!(distance>1))continue;const origin=tv.sub(m,P);
   if(e.k==='slaser'){const F=slaserFx(e,w,m,axis),g=[190,255,200,255];for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P);pos.push(...a0,...tv.add(a0,tv.sub(origin,a0),F.tr[j]));col.push(...g,...g);}if(F.main>0){pos.push(...origin,...tv.add(origin,slaserBeamAxis(e,axis),distance*F.main));col.push(...g,...g);}continue;}
   pos.push(...origin,...tv.add(origin,axis,distance));col.push(255,226,205,255,255,226,205,255);}
  return {pos:new Float32Array(pos),col:new Uint8Array(col)};

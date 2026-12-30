@@ -40,6 +40,10 @@ test('a ship in a battle fires the chosen share, and its ship shot where none is
  const run=flight();run(`const fire=(o)=>{const u=board();const n=C.superweaponCommand(u,'all',{free:true,...o});let e=0;for(let i=0;i<40;i++)for(const s of C.superweaponStep(u,.25,{foes:[],all:[u],time:i*.25,damage:1,sys:C.fleetSystems(u)}))e+=s.energyTT||0;return [n.queued,e];}`);
  const [q,e]=run('fire({})'),[p,f]=run('fire({share:15/53})');assert.equal(q,1);assert.equal(p,1);assert.ok(e/2e9>.95&&e/2e9<=1.0001,'2 ZT: '+e);assert.ok(f/1.5e10>.95&&f/1.5e10<=1.0001,'15 ZT: '+f);
 });
+test('a beam stays one beam between its reports, and its line reaches the planet',()=>{
+ const run=flight();run(`{const u=board();trial.battle={E:identity,O:[0,0,0],me:u,plan:{targets:true},b:{units:[u]}};u.sw[0].beamEnergyTT=5e9;for(let i=0;i<4;i++){swShotFx({from:'me',i:0,k:'slaser',mode:'beam',to:[],free:true,axis:[1,0,0],distance:2e6,dur:.5,started:!i},new Map([['me',u]]));for(let k=0;k<10;k++)swFxPoints(.05);}}`);
+ assert.equal(run('trial.swfx.length'),1);assert.ok(run('trial.swfx[0].age')>1.9);const L=run('[...trialSwBeamLines().pos]').slice(-6);assert.ok(Math.hypot(L[3]-L[0],L[4]-L[1],L[5]-L[2])>1e7,'the line: '+L);
+});
 test('its size goes by the cube root of the energy, and is as many metres on any world',()=>{
  const m=gfx.match(/const strikeSize = (.*?), STRIKE_LONG/);assert.ok(m);const size=vm.runInNewContext('('+m[1]+')');assert.ok(Math.abs(size(16,6.4e6)/size(2,6.4e6)-2)<1e-9);assert.ok(Math.abs(size(2,3.2e6)/size(2,6.4e6)-2)<1e-9);
 });
