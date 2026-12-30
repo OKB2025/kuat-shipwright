@@ -3,16 +3,17 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const context = vm.createContext({console, structuredClone, performance});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/user-examples.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(read(f), context, {filename: f});
-const {R, G, F} = vm.runInContext('({R:Rts,G:Ground,F:YardFleetData})', context), plain = v => JSON.parse(JSON.stringify(v));
+const {C, R, G, F} = vm.runInContext('({C:Core,R:Rts,G:Ground,F:YardFleetData})', context), plain = v => JSON.parse(JSON.stringify(v));
 // A howitzer 0.3 m wide and 6.6 m long (docs/railcannon-shells-2026-12-27.md) on the hull of an AAT.
 const GUN = {name: '重砲', kt: 1.79e6, cycle: 10, range: 5184, n: 1, pen: 400, dmg: 347, mps: 864, lob: [76200, 1525]}, body = F.blueprints.aat.ground, design = (ref, o = {}, faction = 'cis') => R.registerDesignVehicle({ref, name: ref, faction, ground: {...plain(body), guns: [{...GUN, ...o}]}});
 const RIDGE = {at: (x, y) => [y > 900 && y < 1100 ? 160 : 0, null]}, FLAT = {at: () => [0, null]};
 const field = (land, near, far, more = {}) => { const b = G.createBattle({seed: 9, planet: {kind: 6}, land, field: [3000, 4000], sides: [{faction: 'cis', role: 'attack', forces: near.map((f, i) => ({name: 'n' + i, ...f}))}, {faction: 'empire', role: 'defend', forces: far.map((f, i) => ({name: 'f' + i, obj: 0, ...f}))}], ...more});for (const s of b.sides) s.ai = false;G.start(b);for (const u of b.units) { u.landed = true;u.n = u.n || u.pending;u.pending = 0; }return b; };
 
 test('how a shell flies: it comes down where it is aimed, steeper the nearer; neither too near nor too far', () => {
- const w = {lob: GUN.lob, mps: GUN.mps}, g = G.LOB.g;for (const d of [1530, 2000, 5000, 20000, 60000, 76000]) { const p = G.lobWay(w, d);assert.ok(p, String(d));assert.ok(Math.abs(p.v ** 2 * Math.sin(2 * p.th) / g - d) < d * 1e-6 && p.v <= GUN.mps * 1.001);assert.ok(Math.abs(p.T - 2 * p.v * Math.sin(p.th) / g) < 1e-9); }
- assert.equal(G.lobWay(w, 1400), null);assert.equal(G.lobWay(w, 77000), null);assert.ok(G.lobWay(w, 1600).th > G.lobWay(w, 5000).th);assert.equal(G.lobWay({mps: 800}, 3000), null);
- const low = {...w, elev: 30};assert.ok(G.lobWay(low, 20000).th <= Math.PI / 6 + 1e-9);assert.equal(G.lobWay(low, 70000), null, 'its mount does not turn up so far');
+ const w = {lob: GUN.lob, mps: GUN.mps, size: [.3, 1.2], shell: 'proton'}, q = C.shellBySize(w.size, w.shell), far = C.shellReach(q, w.mps, null, 75 * Math.PI / 180).D;/* 2026-12-30 through the air, over a round world (docs/railgun-reach-2026-12-30.md) */
+ for (const d of [1530, 2000, 5000, .5 * far, .97 * far]) { const p = G.lobWay(w, d);assert.ok(p, String(d));const f = C.shellFly(q, p.v, p.th);assert.ok(Math.abs(f.D - d) < d * .01 && p.v <= GUN.mps * 1.001, `${d}: ${f.D}`);assert.ok(Math.abs(p.T - f.T) < .02 * f.T); }
+ assert.equal(G.lobWay(w, .4 * w.lob[1]), null);assert.equal(G.lobWay(w, 1.02 * far), null);assert.ok(G.lobWay(w, 1600).th >= G.lobWay(w, 5000).th);assert.equal(G.lobWay({mps: 800}, 3000), null);
+ const low = {...w, elev: 30};assert.ok(G.lobWay(low, .5 * far).th <= Math.PI / 6 + 1e-9);assert.equal(G.lobWay(low, .97 * far), null, 'its mount does not turn up so far');
 });
 
 test('a gun that throws hits what another of its side sees over a ridge; without anyone to see it, or with a gun that does not throw, nothing is fired', () => {

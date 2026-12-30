@@ -73,7 +73,7 @@ test('a reactor or cell out of use, or one without fuel, counts in no path: stat
  const w=smallWalker(C),f=w.s.fits.find(f=>f.id===w.low[0]);f.fire={mode:'beam',burnS:2,feed:true};powered(w);const gens=w.s.parts.filter(p=>p.k==='gen');C.placePart(w.s,'gen',J(gens[0].c),.5,{allowOverlap:true,autoFit:false});C.placePart(w.s,'gen',J(gens[0].c),.5,{allowOverlap:true,autoFit:false});settled(C,w.s);
  const S=C.computeStats(w.s),raw=C.deserialize(J(C.serialize(w.s)));C.syncBeamFeed(raw,{beamFeed:S.beamFeed});assert.deepEqual(J(raw.fits.find(x=>x.fire?.feed)._feed||{tt:0,W:0}),J(f._feed||{tt:0,W:0}));
  const v=J(C.serialize(w.s));v.parts=v.parts.filter(p=>p.k!=='fuel');const dry=C.deserialize(v);C.syncBeamFeed(dry);assert.equal(dry.fits.find(x=>x.fire?.feed)._feed,undefined,'before any statistics too');
- for(const [file,want] of [['js/gfx.js',/trialTurrets\(model,put,ranges,opts\)/],['js/engine.js',/beamFeed: \(stats \|\| displayStats\)\.beamFeed/]])assert.match(fs.readFileSync(path.join(root,file),'utf8'),want);
+ for(const [file,want] of [['js/gfx.js',/trialTurrets\(model,put,ranges,opts\)/],['js/engine.js',/beamFeed: \(stats \|\| displayStats\)\?\.beamFeed/]])assert.match(fs.readFileSync(path.join(root,file),'utf8'),want);/* 2026-12-29 (#459): the engine hands it to builtModels, that keeps the models across releases */
 });
 
 test('two barrels, two guns, one that does not bear: together never more than the store',()=>{

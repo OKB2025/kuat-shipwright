@@ -9,13 +9,13 @@ run(`var R=Rts,GD=Ground,gdUnitVisible=()=>true,fxCount={},voy={w:null},GV={sel:
 run(cut('// The ground battle in 3D (2026-12-26','// v26 PLAN-007 ground combat').replace(/\/\/ =+\s*$/,''));
 Object.assign(view,{gl:{},drawLand(){},land:null,setFigures(l){x.figures=l;},dropWorld(){},setPuffs(){},setShocks(){},renderScale:.8,fleetCache:new Map(),pruneFleet(){}});view.canvas.getBoundingClientRect=()=>({left:0,top:0,width:900,height:600});view.cam={target:[1,2,3],th:.4,ph:1.2,r:500,fov:.7};
 Object.assign(run('SYSTEMS'),{endor:{key:'endor',planet:{kind:8,radius:flight.RADIUS},sun:[.8,.4,.4],floor:0}});
-const battle=(kind,o={})=>{x.o=o;x.kind=kind;return run(`(()=>{const land=gsLand(kind,o.seed||24);return GD.createBattle({seed:o.seed||24,planet:{kind,name:'試験'},...(o.land&&land?{land}:{}),sides:[{faction:'empire',ai:false,role:'attack',forces:[{kind:'veh',key:'atst',n:2},{kind:'inf',name:'歩兵中隊',troops:144}],air:{sorties:0},lift:o.lift||null},{faction:'rebel',ai:true,role:'defend',forces:GD.garrison('rebel',2)}]});})()`);};
+const battle=(kind,o={})=>{x.o=o;x.kind=kind;return run(`(()=>{const land=gsLand(kind,o.seed||24);return GD.createBattle({seed:o.seed||24,planet:{kind,name:'試験'},...(o.land&&land?{land:{...land,free:false}}:{}),sides:[{faction:'empire',ai:false,role:'attack',forces:[{kind:'veh',key:'atst',n:2},{kind:'inf',name:'歩兵中隊',troops:144}],air:{sorties:0},lift:o.lift||null},{faction:'rebel',ai:true,role:'defend',forces:GD.garrison('rebel',2)}]});})()`);};
 const near=(a,b,e,t)=>assert.ok(Math.abs(a-b)<=e,`${t||''}: ${a} ≠ ${b}`);
 
 test('every world with a ground has fields that are dry and can be walked over; a gas giant has none and the city its level deck',()=>{
  assert.equal(run('gsLand(3,5)'),null);assert.deepEqual(plain(run('gsLand(0,5).at(700,900)')),[0,null]);
  for(const k of [1,2,4,5,6,7,8,9]){const n=run(`GS_SITES[${k}].length`);assert.ok(n>=4,'fields on '+k);
-  for(let s=0;s<n;s++){x.k=k;x.s=s;const q=plain(run('(()=>{const g=gsLand(k,s);let wet=0,steep=0,n=0;for(let a=100;a<3000;a+=200)for(let b=100;b<2000;b+=200){const p=g.at(a,b),e=g.at(a+16,b)[0]-p[0],f=g.at(a,b+16)[0]-p[0];n++;if(p[1]!=null)wet++;if(Math.hypot(e,f)/16>Math.tan(.42))steep++;}return [wet/n,steep/n];})()'));assert.ok(q[0]<.03,`${k}/${s}: ${q[0]} under water`);assert.ok(q[1]<.12,`${k}/${s}: ${q[1]} too steep`);}
+  for(let s=0;s<n;s++){x.k=k;x.s=s;const q=plain(run('(()=>{const g=gsLand(k,s);let wet=0,steep=0,n=0;for(let a=100;a<3000;a+=200)for(let b=100;b<2000;b+=200){const p=gsFloor(g,a,b),e=gsFloor(g,a+16,b)[0]-p[0],f=gsFloor(g,a,b+16)[0]-p[0];n++;if(p[1]!=null)wet++;if(Math.hypot(e,f)/16>Math.tan(.42))steep++;}return [wet/n,steep/n];})()'));assert.ok(q[0]<.03,`${k}/${s}: ${q[0]} under water`);assert.ok(q[1]<.12,`${k}/${s}: ${q[1]} too steep`);}
   // On the corners of its grid the ground is the land's own, and it is the same every time.
   const uv=plain(run(`gsLand(${k},1).site.uv`)),X=Math.ceil(uv[0]/16)*16,Z=Math.ceil(uv[1]/16)*16;near(run(`gsLand(${k},1).at(${X-uv[0]+1500},${Z-uv[1]+1000})[0]`),G.landAt(k,X,Z,16*.8),1e-6,'land '+k);}
 });
@@ -42,6 +42,16 @@ test('a vehicle that stands for a design walks on that design’s own legs, each
  run('gsCamera(.02);gsNearest()');const g=run('gs').figs.get(u.id),f=g.list[0];assert.ok(f.walk?.w,'on its own legs');const a=[f.x,f.y];u.pos=[u.pos[0],u.pos[1]-60];let far=0;
  for(let i=0;i<400;i++){run('gsMove(.1)');far=Math.max(far,Math.hypot(f.x-a[0],f.y-a[1]));}
  assert.ok(far>20,'it has gone '+far+' m');assert.ok(Math.hypot(f.x-u.pos[0],f.y-u.pos[1])<40,'and is where its unit is');x.f=f;const h=C.len(f.walk.G)-flight.RADIUS-run('gsGround(f.x,f.y)');assert.ok(Math.abs(h)<2,'its body stays over the level the feet reach: '+h);assert.ok(f.P.every(Number.isFinite)&&f.R.every(Number.isFinite));assert.equal(trial.walk,'mine');trial.walk=null;run('gsClose()');
+});
+// 2026-12-30 user「レールガン等砲身と旋回台を砲塔のように回転させれるようにしてほしい」: a vehicle on repulsors, which has no legs, is its own design too when near, and its turntables follow what it fires at.
+test('a vehicle on repulsors whose guns stand on turntables hangs over the ground as its own design, and its turntables turn to what it fires at',()=>{
+ const s=C.deserialize(JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'data/examples/sabre_tank/design.json.gz'))))),geo=G.fleetGeometry(s,{trial:true}),mounts=geo.rig.links.map((l,i)=>l.kind==='mount'?i:-1).filter(i=>i>=0);assert.ok(mounts.length&&!C.Motion.walker(geo.rig),'turntables, no legs');
+ x.asset={key:'gs:sabre',geometry:geo,p:null};const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount()');const u=b.units.find(q=>q.side===0&&q.kind==='veh'),foe=b.units.find(q=>q.side===1&&q.kind!=='fort'),B=geo.bounds;u.prof={...u.prof,ref:'sabre',dims:[B[3]-B[0],B[5]-B[2],B[4]-B[1]]};run('gs').assets.set('sabre',x.asset);u.pos=[1500,1100];u.target=foe.id;x.foe=foe;
+ const g=run('gs').figs.get(u.id);for(const f of g.list){f.x=1500;f.y=1100;f.hy=null;}run('gs.focus=[1500,1100];gsCamera(.02);gsNearest()');const f=x.f=g.list[0];assert.ok(f.rig&&!f.walk&&f.P&&f.R,'its own design');
+ const yaw=()=>mounts.map(i=>f.rig.state[i]?.yaw||0),seen=[];for(const a of [1.2,-1.2]){for(let i=0;i<150;i++){const F=run('gs').figs.get(foe.id);foe.pos=[f.x+260*Math.cos(f.h+a),f.y+260*Math.sin(f.h+a)];for(const q of F?.list||[]){q.x=foe.pos[0];q.y=foe.pos[1];}run('gsHover(f,.1);gsAim(f,.1)');}seen.push(yaw());}
+ assert.ok(mounts.some((_,i)=>Math.abs(seen[0][i]-seen[1][i])>.8),'they follow it from one side to the other: '+JSON.stringify(seen));
+ const low=C.len(f.P)-flight.RADIUS-run('gsGround(f.x,f.y)')-(geo.center[1]-B[1]);assert.ok(low>.1&&low<2,'over the ground, not in it: '+low);
+ run('gs.dt=0;gsFigures()');const units=run('gsFigures()').filter(q=>q.id==='g'+f.id);assert.equal(units.length,1,'drawn once, as the design');assert.ok(units[0].links?.length);run('gsClose()');
 });
 // 2026-12-26 user「航空機の編隊をまとめるのと同じ仕組みが車両、ウォーカーの小隊に使えないか」 (docs/ground-platoon-2026-12-26.md)
 test('on the real land every vehicle of a platoon is drawn where the battle has it, with few pictures a second as with many, through a change of formation and a loss',()=>{

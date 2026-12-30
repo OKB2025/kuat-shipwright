@@ -4,7 +4,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rea
 const cx=vm.createContext({console,performance});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),cx,{filename:f});
 const {C,R,GD,D}=vm.runInContext('({C:Core,R:Rts,GD:Ground,D:YardFleetData.designs})',cx),plain=v=>JSON.parse(JSON.stringify(v));
 const memo=new Map(),design=row=>{const k=String(row.key||row.src);if(!memo.has(k)){const b=k.startsWith('save:')?R.CAMPAIGN_OPENING.design:k.split('#')[0],f=path.join(root,'data/examples',b),p=fs.existsSync(path.join(f,'prepared.json.gz'))?JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(f,'prepared.json.gz')))).profile:JSON.parse(fs.readFileSync(path.join(f,'combat.json'),'utf8')).p;memo.set(k,{key:k,name:D[b].name,p:k.startsWith('save:')?{...p,trac:2}:p,info:D[b].info});}return memo.get(k);};
-const at=stage=>{const st=R.campaignNew(1);while(st.stage!==stage)R.campaignAdvance(st,st.stage);return st;},ours=w=>[...w.units.values()].filter(u=>u.side===0&&u.id!==w.campaign.base&&u.id!==w.campaign.unknown);
+const at=stage=>{const st=R.campaignNew(1);while(st.stage!==stage)R.campaignAdvance(st,st.stage);return st;},ours=w=>[...w.units.values()].filter(u=>u.side===0&&!u.fixed&&u.id!==w.campaign.unknown);
 const run=(w,s,f,step=()=>{})=>{const t=w.time+s;while(w.time<t){R.step(w,.25,400);step();if(f?.())return true;}return false;};
 
 test('every stage of the opening and the free duty can be played, in the order of the plan',()=>{
@@ -36,7 +36,7 @@ test('the patrol goes out over three branch lanes, a stop at each, to a barren s
 test('the capture: it fires first, ours lose nobody, it stops whole, is boarded and towed home',{timeout:240000},()=>{
  const st=at('capture');for(const s of R.campaignShips(st).filter((_,i)=>i%2===0))s.key=s.src='save:x';const w=R.campaignWorld(st,'capture',design),t=R.campaignUnknown(w),own=ours(w),g=w.groups.get(own[0].group),watch=()=>R.campaignWatch(w);let hit=0,first=null;
  run(w,10);assert.equal(R.campaignMeet(w),true);run(w,10);assert.ok(own.every(u=>u.shield===u.shieldMax&&u.shieldMax>0),'shields up at the meeting');w.onHit=(u,rec)=>{first??=u.side;if(u.side===0)hit=w.time;};
- assert.equal(R.campaignWatch(w),false,'it cannot be stopped before it has fired');R.campaignHail(w);assert.ok(run(w,90,()=>hit),'it answers the warning with its guns');assert.equal(first,0);R.campaignAnswer(w);R.orderGroup(w,g.id,{type:'attack',target:t.id});
+ assert.equal(R.campaignWatch(w),false,'it cannot be stopped before it has fired');R.campaignHail(w);assert.ok(run(w,90,()=>hit||own.some(u=>u.underFire)/* 2026-12-29 or on a field that stops all of it: w.onHit tells of what reaches the hull only, and a ship whose bow comes round to the unknown takes the first shots on its field */),'it answers the warning with its guns');assert.ok(first==null||first===0);R.campaignAnswer(w);R.orderGroup(w,g.id,{type:'attack',target:t.id});
  assert.ok(run(w,900,()=>w.campaign.stopped,watch),'stopped');assert.equal(t.dead,false);assert.equal(t.out,'航行不能');assert.equal(w.result,null);assert.ok(own.every(u=>!u.dead&&!u.out),'ours are all whole');
  const u=own.filter(u=>u.p.trac>0).sort((a,b)=>C.len(C.sub(a.pos,t.pos))-C.len(C.sub(b.pos,t.pos)))[0];assert.equal(R.orderTractor(w,u.id,'capture',t.id).ok,true);assert.ok(run(w,900,()=>t.captured,watch),'taken');assert.equal(t.side,0);
  R.campaignCharge(w);assert.equal(R.orderJump(w,g.id,w.campaign.route[1]).ok,true);assert.ok(run(w,600,()=>g.transit&&t.sys==null),'it goes along in tow');

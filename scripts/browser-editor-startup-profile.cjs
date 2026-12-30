@@ -38,7 +38,7 @@ function profileSummary(profile){
   localStorage.clear();localStorage.setItem('yard.language','ja');
   if(draft){localStorage.setItem('yard.draft3',JSON.stringify(draft));localStorage.setItem('yard.draft3.meta',JSON.stringify({name:draft.name,L:draft.hull?.L,savedAt:Date.now()}));}
   window.__startupProfile={longTasks:[],workerEvents:[],uiEvents:[]};
-  document.addEventListener('click',event=>{const b=event.target.closest?.('button');if(!b)return;const control=Object.hasOwn(b.dataset,'titleStart')?'new':b.dataset.titleExample?'example:'+b.dataset.titleExample:b.dataset.title==='continue'?'continue':null;if(control)window.__startupProfile.uiEvents.push({type:'nativeClick',control,timeMs:performance.now(),genBefore:window.__yard?.eng.gen||0,hasShipBefore:!!window.__yard?.ship,geometryReadyBefore:!!window.__yard?.ship&&window.__yard.eng.geoGen>=window.__yard.eng.gen});},true);
+  document.addEventListener('click',event=>{const b=event.target.closest?.('button');if(!b)return;const control=Object.hasOwn(b.dataset,'titleStart')?'new':b.dataset.designOpen?'example:'+b.dataset.designOpen:b.dataset.title==='continue'?'continue':null;if(control)window.__startupProfile.uiEvents.push({type:'nativeClick',control,timeMs:performance.now(),genBefore:window.__yard?.eng.gen||0,hasShipBefore:!!window.__yard?.ship,geometryReadyBefore:!!window.__yard?.ship&&window.__yard.eng.geoGen>=window.__yard.eng.gen});},true);
   let seenGeometry=-1,seenStats=-1;
   setInterval(()=>{const Y=window.__yard;if(!Y?.ship||!Y.eng.gen)return;const gen=Y.eng.gen;if(Y.eng.geoGen>=gen&&seenGeometry!==gen){seenGeometry=gen;window.__startupProfile.uiEvents.push({type:'geometryAdopted',gen,timeMs:performance.now()});requestAnimationFrame(()=>{const v=Y.view(),modelIndexCount=['hull','struct','refHull','refStruct','parts','fits','refFits'].reduce((n,k)=>n+(v?.meshes?.[k]?.count||0),0);window.__startupProfile.uiEvents.push({type:'geometryAnimationFrame',gen,timeMs:performance.now(),modelIndexCount,titleHidden:document.querySelector('#title')?.hidden,busyHidden:document.querySelector('#busy')?.hidden});});}if(Y.eng.statsGen>=gen&&seenStats!==gen){seenStats=gen;window.__startupProfile.uiEvents.push({type:'statisticsAdopted',gen,timeMs:performance.now()});}},20);
   new PerformanceObserver(list=>window.__startupProfile.longTasks.push(...list.getEntries().map(e=>({startMs:e.startTime,durationMs:e.duration})))).observe({type:'longtask',buffered:true});
@@ -70,7 +70,7 @@ function profileSummary(profile){
   await page.locator('.tbig[data-title-mode="sandbox"]').click();await page.locator('.tbig[data-title-mode="design"]').click();mark('designMenu');
   if(kind==='continue')await page.locator('[data-title="continue"]').click({noWaitAfter:true});
   else if(kind==='new'){await page.locator('[data-title="new"]').click();mark('newForm');await page.locator('[data-title-start]').click({noWaitAfter:true});}
-  else{await page.locator('[data-title="load"]').click();mark('loadMenu');await page.locator(`[data-title-example="${kind}"]`).click({noWaitAfter:true});}
+  else{await page.locator('[data-title="load"]').click();mark('loadMenu');await page.locator(`[data-design-open="${kind}"]`).click({noWaitAfter:true});}
   mark('clicked');
   await page.waitForFunction(()=>{const Y=window.__yard;return document.querySelector('#title')?.hidden&&Y.ship&&Y.eng.geoGen>=Y.eng.gen;},null,{timeout:180000});mark('firstGeometryReady');
   if(args.includes('--pan-before-stats')){

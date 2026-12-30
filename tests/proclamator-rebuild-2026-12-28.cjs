@@ -42,3 +42,14 @@ test('56 craft go out of the four hangars and come home, none lost, with the shi
   assert.ok(until(()=>S.every(s=>s.state==='docked'),300),'all home: '+S.map(s=>s.state));assert.equal(flown(),all,'none lost');};
  fly([[V,12],[V,12],[V,12],[V,12],[T,4],[T,4]]);for(const m of p.mouths)fly([[V,12]],[m]);
 });
+// 2026-12-30 (user「これは砲には見えない。フラップの支持部では？」): the twelve things on the trailing edge are the drives of its flaps, not guns; the twelve
+// four-barrelled guns stand where the pictures have four barrels, and the 27 light twins where they have a pair of thin ones (docs/proclamator-flaps-2026-12-30.md).
+test('no gun on the trailing edge: flaps and their drives there, the four-barrelled guns beside the tower, on the corners and under the trench',()=>{
+ const line=(x,z)=>{const L=Math.hypot(84.4,144.7);return ((x-168.6)*144.7-(Math.abs(z)-122.8)*84.4)/L;};/* metres forward of the trailing edge */
+ for(const f of d.fits){const z=Math.abs(f.p[2]);assert.ok(!(f.p[1]>90&&z>122&&z<262&&line(f.p[0],z)<60),`${f.k} ${f.id} at ${f.p} is on the trailing edge`);}
+ for(const a of ['（右）','（左）']){const P=d.parts.filter(q=>q.label==='フラップの作動部'+a||q.label==='後縁・フラップの板'+a);assert.equal(P.length,2,a);assert.ok(!d.parts.some(q=>/^後縁・砲座/.test(q.label||'')));}
+ const Q=d.fits.filter(f=>f.k==='quad200'),n=t=>Q.filter(t).length;assert.equal(n(f=>Math.abs(f.p[2])<40&&f.p[1]>145),6,'beside the tower');assert.equal(n(f=>Math.abs(f.p[2])>250&&f.n[1]>.9),2,'on the corners');assert.equal(n(f=>f.n[1]<-.9),4,'hung under the trench');
+ for(const f of d.fits.filter(f=>Math.abs(f.p[2])>.01)){const t=d.fits.find(q=>q.id===f.tw);assert.ok(t&&t.k===f.k&&Math.abs(t.p[0]-f.p[0])<.01&&Math.abs(t.p[2]+f.p[2])<.01,'a pair: '+f.id);}
+ {const q=C.deserialize(J(d));C.remount(q,{keepFitPose:true});assert.deepEqual(q.fits.filter(f=>f.float).map(f=>f.id),[],'every gun stands on something');assert.equal(Object.values(p.modules).filter(m=>m.k==='weapon').length,45,'all 45 count in battle');}
+ assert.ok(d.fits.filter(f=>f.k==='triple40').every(f=>!f.assetYaw),'the main guns rest pointing at the bow');
+});

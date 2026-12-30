@@ -35,7 +35,7 @@ function setup(){
  const bind=app.slice(app.indexOf('function bind()'));
  run(section("  $('#panel').addEventListener('click', e => {",'  // HUD',bind));
  run('const trenchArmamentInput=()=>false,designPlacementActive=()=>false;');
- run(section("  $('#panel').addEventListener('input',e=>{\n    if(trenchArmamentInput(e.target))return;","  $('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-reference]')"));
+ run(section("  $('#panel').addEventListener('input',e=>{\n    if(trenchArmamentInput(e.target))return;","  window.addEventListener('pagehide',"));
  run(section('function editorPickShip(','const editorEngineBounds'));
  run(section('function seatFit(','function dragItemEnd('));
  // New guns are placed with the options tapHit passes (the shared tapHit harness above is currently broken

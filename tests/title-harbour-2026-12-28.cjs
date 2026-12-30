@@ -3,11 +3,18 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8'), app = read('js/app.js'), html = read('index.html');
 const part = (a, b) => { const i = app.indexOf(a), j = app.indexOf(b, i + a.length); assert.ok(i >= 0 && j > i, a); return app.slice(i, j); };
 
-test('every way in is on the first screen, and nothing asks for the old sandbox page', () => {
+// (later on 2026-12-28 the user put 編成 and 艦隊戦 side by side in サンドボックス: docs/formations-sandbox-2026-12-28.md)
+test('every way in is on the first screen, the fleet battle by way of the sandbox', () => {
   const top = html.slice(html.indexOf('data-tgroup="top"'), html.indexOf('data-tgroup="', html.indexOf('data-tgroup="top"') + 20));
-  for (const k of ['data-title="sortie"', 'data-title-mode="design"', 'data-title-mode="campaign"', 'data-gnd="drill"', 'data-title="examples"', 'data-title-mode="learn"', 'data-title-mode="voyage"']) assert.ok(top.includes(k), k);
-  assert.ok(!/data-(tgroup|title-mode)="sandbox"/.test(html));
+  for (const k of ['data-title-mode="sandbox"', 'data-title-mode="design"', 'data-title-mode="campaign"', 'data-gnd="drill"', 'data-title="examples"', 'data-title-mode="learn"', 'data-title-mode="voyage"']) assert.ok(top.includes(k), k);
+  const box = html.slice(html.indexOf('data-tgroup="sandbox"'), html.indexOf('data-tgroup="learn"')); for (const k of ['data-title="units"', 'data-title="sortie"']) assert.ok(box.includes(k), k);
   for (const k of ['data-tut="start"', 'data-vtut="start"']) assert.ok(html.includes(k), k);
+});
+
+test('nothing of the design screen shows through the title', () => {
+  const css = read('js/design-ui.css'), hid = [...css.matchAll(/html body\.title-open :is\(([^)]+)\)(?:,html body\.trial-on :is\([^)]+\))?\{display:none!important\}/g)].flatMap(m => m[1].split(','));
+  const made = [...new Set(app.slice(app.indexOf('class="ds-facts"') - 200).match(/class="ds-(?:facts|rail|hint|pop|gizmo|menu|nav|shelf)\b/g).map(x => '.' + x.slice(7)))]; assert.ok(made.length >= 6, made.join());
+  for (const k of [...made, '#inspBar']) assert.ok(hid.includes(k), k);
 });
 
 test('the picture is moved over the screen without looking askew', () => {
@@ -53,5 +60,5 @@ test('the example pictures are small webp files', () => {
 
 test('the new words have English', () => {
   const c = vm.createContext({navigator: {language: 'en-US'}, localStorage: {getItem: () => null, setItem() {}}, CustomEvent: class {}, dispatchEvent() {}}); for (const f of ['js/lang-en.js', 'js/i18n.js']) vm.runInContext(read(f), c);
-  for (const k of ['作例の艦', '前の続き', '同じ条件でもう一度出撃', '練習', '弱い', '同じ', '強い', '艦隊を編成する', '詳しい条件', '押すと右の部隊に入る', '左の艦を押すと入ります', '戦力', '自軍 1 : 敵 1.19', 'ほか 2 種', '敵が優勢']) assert.doesNotMatch(c.KSI18n.t(k), /[ぁ-んァ-ヶ一-龠]/, k);
+  for (const k of ['艦の一覧', '前の続き', '同じ条件でもう一度出撃', '練習', '弱い', '同じ', '強い', '艦隊を編成する', '詳しい条件', '押すと右の部隊に入る', '左の艦を押すと入ります', '戦力', '自軍 1 : 敵 1.19', 'ほか 2 種', '敵が優勢']) assert.doesNotMatch(c.KSI18n.t(k), /[ぁ-んァ-ヶ一-龠]/, k);
 });

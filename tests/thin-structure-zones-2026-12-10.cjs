@@ -18,7 +18,7 @@ test('a filled structure thinner than the grid holds its exact volume and serves
  for(const [name,c] of Object.entries(PLACES)){const {filled}=pair(c,'command'),z=zoneOf(filled,2);assert.ok(z,name);assert.equal(z.kind,'command');assert.equal(z.thin,true,name+': no cell\'s centre stands in it (the case of this test)');
   near(z.volume,2400,1e-6*2400,name+': its exact volume (was 0)');const rooms=C.serviceZoneRooms(filled,'command');assert.equal(rooms.length,1,name+': one command room (was none)');near(C.partVolume(rooms[0]),2400,1e-6*2400,name);
   // The room stands where the structure does, not a grid cell wide.
-  const r=rooms[0];for(let i=0;i<3;i++){near(r.c[i],c[i],1e-3,name+' centre '+i);near(r.room[i],[30,4,20][i],1e-3,name+' room '+i);}}
+  const r=rooms[0];for(let i=0;i<3;i++){near(r.c[i],c[i],1e-3,name+' centre '+i);near(r.room[i],[30,20,4][i]/* 2026-12-28 (expectation changed): length, beam, height, as every room's; a zone's had height and beam exchanged (docs/hangar-links-2026-12-28.md) */,1e-3,name+' room '+i);}}
 });
 
 test('what it takes of cells another zone counted is taken off that zone: no room is counted twice',()=>{

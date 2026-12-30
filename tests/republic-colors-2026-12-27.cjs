@@ -62,8 +62,8 @@ test('the worker opens and prepares them from the shared files: their own name, 
  const b=await ask({type:'build',key:'arquitens_republic'}),s=JSON.parse(b.state);assert.equal(s.name,OF.arquitens_republic[1]);assert.equal(s.faction,'republic');assert.equal(s.livery.marks.length,1);
 });
 test('a copy kept among the player\'s own ships is in the Republic\'s colours too',async()=>{
- const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('  async design(key) {'),j=app.indexOf('  // Copy an example into',i);assert.ok(i>0&&j>i);
- const make=new Function('LocalDB','C','YardFleetData','return {'+app.slice(i,j)+'}'),L=make({get:async(_,k)=>({key:k,name:B[k].listing.name,blob:new Blob([fs.readFileSync(path.join(root,B[k].url))])})},G.C,data);
- for(const k of KEYS){const {design}=await L.design(k);assert.equal(design.faction,'republic',k);assert.equal(design.paint,'republic');assert.ok(design.livery.marks.length>0,k);if(OF[k])assert.equal(design.name,OF[k][1]);}
- assert.equal((await L.design('tector')).design.faction,'empire');
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),i=app.indexOf('  async design(key) {'),j=app.indexOf('  // Copy one into',i);assert.ok(i>0&&j>i);
+ const make=new Function('KSAssetCache','C','YardFleetData','return {asset:k=>YardFleetData.blueprints[k],'+app.slice(i,j)+'}'),L=make({getBlob:async url=>new Blob([fs.readFileSync(path.join(root,url))])}/* 2026-12-30 the one cache of the files (docs/one-design-list-2026-12-30.md) */,G.C,data);
+ for(const k of KEYS){const design=await L.design(k);assert.equal(design.faction,'republic',k);assert.equal(design.paint,'republic');assert.ok(design.livery.marks.length>0,k);if(OF[k])assert.equal(design.name,OF[k][1]);}
+ assert.equal((await L.design('tector')).faction,'empire');
 });
