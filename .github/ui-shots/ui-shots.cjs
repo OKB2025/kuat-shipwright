@@ -38,7 +38,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
   for(const [n,th,ph] of [['front',.55,1.15],['belly',.7,2.3]]){await cam(th,ph);await m.wait(2000);await m.shot(k+'-'+n);}
   if(k==='zeta_cargo_shuttle'||k==='tie_striker'){await cam(.55,1.15);await m.page.keyboard.press('o');await m.wait(6000);await m.shot(k+'-stowed');await m.page.keyboard.press('o');await m.wait(3000);}});
  const all=['tie_striker','tie_reaper','tie_rc','zeta_cargo_shuttle'];
- for(const k of group==='desk'?all:group==='desk2'?[]:['tie_striker'])await show(k);
+ for(const k of group==='desk'?all:group==='desk2'?[]:['tie_reaper','tie_rc','zeta_cargo_shuttle'])await show(k);
  const fly=async k=>m.step('trial-'+k,async()=>{await m.js(k=>__yard.openExample(k),k);await m.js(()=>__yard.title.hide());await ready();await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on,300000);await m.settle();await m.wait(5000);await m.shot('trial-'+k+'-0');say('FN',await m.page.evaluate("typeof trialFoilCommand"));await m.page.evaluate("typeof trialFoilCommand==='function'&&trialFoilCommand('open')").catch(e=>say('foil',e.message));await m.wait(4000);await m.shot('trial-'+k+'-1');});
  if(group==='desk2'){for(const k of ['tie_striker','tie_reaper'])await fly(k);}
  await browser.close();
