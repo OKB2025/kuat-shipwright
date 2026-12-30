@@ -41,7 +41,7 @@ test('the names are the ten roles of the sheet in katakana, and the faction is t
  assert.equal(run("C.doctrineText(C.EXAMPLE_DOCTRINES.venator)"),'ライト・デストロイヤー　ハンター／キャリア');
  // (the nine ships of the user's files come in a change of their own)
  const later=['secutor','gladiator','provocator','arquitens_546','ton_falk','republic_sd','nebula','kontos','proclamator'];
- for(const k of plain(run('Object.keys(C.EXAMPLE_DOCTRINES)'))){assert.ok(later.includes(k)||run(`!!D.${k}`),k);assert.deepEqual(plain(run(`C.cleanDoctrine(C.EXAMPLE_DOCTRINES.${k})`)),plain(run(`C.EXAMPLE_DOCTRINES.${k}`)),k);}
+ for(const k of plain(run('Object.keys(C.EXAMPLE_DOCTRINES)'))){assert.ok(later.includes(k)||run(`!!D.${k}`)||run(`!!YardFleetData.blueprints.${k}?.ground`)/* 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md): vehicles as their files have it */,k);assert.deepEqual(plain(run(`C.cleanDoctrine(C.EXAMPLE_DOCTRINES.${k})`)),plain(run(`C.EXAMPLE_DOCTRINES.${k}`)),k);}
 });
 test('what the roles chosen make a ship do',()=>{
  const of=roles=>run(`R.shipConduct({info:{doctrine:${JSON.stringify(roles?{roles}:null)}}})`);

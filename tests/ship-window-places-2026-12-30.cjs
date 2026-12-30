@@ -15,6 +15,7 @@ const CASES={ // [no windows, windows as before]
  gr75:[/コンテナ/,/外殻（主船体）|^下部外殻$|^船橋ポッド/],
  gozanti:[/^主翼・|エンジン・外殻/,/^船体・(後部|中央部|前部|艦首)外殻|^下部船体・外殻/],
  dp20:[/^噴射筒の根元環/,/船体|外板・主板/],
+ consolidator:[/^主機・|^補機・/,/^主船体|^艦尾・(中央体|部材1・中)|^竜骨/],
  imperial:[null,/^後部肩の段|^後甲板/],
  lucrehulk:[null,/環状船体/]};
 for(const [k,[no,yes]] of Object.entries(CASES))test(k+': no windows on engines, containers and wing edges; the hull keeps its own',()=>{
