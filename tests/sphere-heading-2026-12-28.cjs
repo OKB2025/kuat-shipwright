@@ -85,8 +85,12 @@ test('hulls with their bows up are met as they lie: over and under each other th
  const L=[C.dot(z.pos,F.f),C.dot(z.pos,F.up),C.dot(z.pos,F.z)];delete a.climb;delete z.climb;z.pos=L;near(C.hullTiltGap(a,z),10,1);
 });
 test('the enemy\'s command follows a fleet that climbs away, and an attack is carried up to one that stands high over it',()=>{
- const b=world({own:['venator','venator','arquitens_republic','arquitens_republic'],foe:['munificent','munificent','munificent','munificent'],foeAt:[90000,0,20000]});R.orderGroup(b.w,b.g[0].id,{type:'course',hdg:.6,climb:.6});b.run(150);assert.ok(b.mine[0].pos[1]>15000,'up '+b.mine[0].pos[1]);assert.ok(Math.max(...b.his.map(u=>u.pos[1]))>4000,'after it');
+ const b=world({own:['venator','venator','arquitens_republic','arquitens_republic'],foe:Array(8).fill('munificent')/* 2026-12-30 (docs/missile-strength-2026-12-30.md) it was four, taken to be the stronger side by the weight of their hulls and one salvo; by the fire they keep up and their shields it takes eight. Four go home: the test below */,foeAt:[90000,0,20000]});R.orderGroup(b.w,b.g[0].id,{type:'course',hdg:.6,climb:.6});b.run(150);assert.ok(b.mine[0].pos[1]>15000,'up '+b.mine[0].pos[1]);assert.ok(Math.max(...b.his.map(u=>u.pos[1]))>4000,'after it');
  const c=world({own:['venator','venator'],foe:['munificent','munificent'],form:'abreast',foeAt:[60000,40000,0]});R.orderGroup(c.w,c.g[0].id,{type:'attack',target:c.his[0].id});c.run(110);assert.ok(c.mine[0].pos[1]>12000,'up to it '+c.mine[0].pos[1]);
+});
+test('2026-12-30 four Munificents, the weaker side against two Venators and two Arquitens, do not go after a fleet that climbs away: they draw off, all of them, and none is lost',()=>{
+ const b=world({own:['venator','venator','arquitens_republic','arquitens_republic'],foe:['munificent','munificent','munificent','munificent'],foeAt:[90000,0,20000]}),gap=()=>Math.min(...b.his.map(u=>Math.hypot(...u.pos.map((v,i)=>v-b.mine[0].pos[i])))),d0=gap();R.orderGroup(b.w,b.g[0].id,{type:'course',hdg:.6,climb:.6});b.run(120);
+ assert.ok(b.his.reduce((n,u)=>n+R.unitStrength(u),0)<b.mine.reduce((n,u)=>n+R.unitStrength(u),0));for(const u of b.his){assert.equal(u.runOff,true);assert.ok(R.alive(u));}assert.ok(gap()>d0*2,'farther than they began '+gap());
 });
 // 2026-12-28 what the independent reviews of the first version found
 test('a jump: the bows come level before the drives burst, the ships come out level, and the course stays behind in the system it was given in',()=>{
