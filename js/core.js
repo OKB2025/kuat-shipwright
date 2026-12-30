@@ -29788,9 +29788,10 @@ function missileLeft(u, whole = false/* its magazines taken as full */) {
 //  - a ship of an eighth of that is worth a quarter to a third, more than its square and less than its root;
 //  - several times it is worth no more than about two: it is turned to one side only, and what comes in at another goes past its shield;
 //  - every armed ship is worth something for the same reason, down to a corvette whose fire no longer tells (armed: TT/s at close range).
-const LINE_WORTH = Object.freeze({at: 10000, near: 5000, fire: 960, shield: 23855, whole: 3770, small: .17, armed: 1, bend: .9, rounds: 60});
+// 2026-12-30 (docs/auto-fleet-strength-2026-12-30.md) and what its guns have stored when the firing starts: the salvo it can turn to one side, spread over `open` seconds (★). Home One's class, 12,267 TT at once and half an Imperial II's fire after it, holds 0.8 of one; it was counted as a half.
+const LINE_WORTH = Object.freeze({open: 10, at: 10000, near: 5000, fire: 1080, shield: 23855, whole: 3770, small: .17, armed: 1, bend: .9, rounds: 60});
 const lineFires = new WeakMap();
-function lineFire(p) { let f = lineFires.get(p);if (!f) { const rate = Math.max(p.gunRateBest || 0, (p.gunBest || 0) / C.K.cycle);f = p.gunBands ? {at: C.bandFireAt(p, LINE_WORTH.at) || 0, near: C.bandFireAt(p, LINE_WORTH.near) || 0} : {at: rate * .45, near: rate * .6}/* a profile without its bands */;lineFires.set(p, f); }return f; }
+function lineFire(p) { let f = lineFires.get(p);if (!f) { const rate = Math.max(p.gunRateBest || 0, (p.gunBest || 0) / C.K.cycle);const lands = x => x * (1 + (p.gunRateBest > 0 ? (p.gunBest || 0) / LINE_WORTH.open / p.gunRateBest : 0));f = p.gunBands ? {at: lands(C.bandFireAt(p, LINE_WORTH.at) || 0), near: lands(C.bandFireAt(p, LINE_WORTH.near) || 0)} : {at: rate * .45, near: rate * .6}/* a profile without its bands */;lineFires.set(p, f); }return f; }
 function lineWorth(fire, near, shield) { const L = LINE_WORTH, q = Math.max(0, fire) / L.fire * Math.max(0, shield) / L.shield, a = Math.max(0, near) / L.armed;return L.small * a * a / (1 + a * a) + (1 - L.small) * 2 * q / (1 + Math.pow(q, L.bend)); }
 function unitStrength(u, dry = false/* reckoned without its guns */, whole = false/* its magazines taken as full: the ship is supplied again */) {
  const p = u.p, sx = C.fleetSystems(u), health = unitStruct(u) * (u.out ? .15 : 1);
@@ -32471,13 +32472,13 @@ const GROUPING = Object.freeze({
 });
 const groupLine = f => (isCustomFaction(f) && factionDef(f)?.fleet?.perTg) || 0;/* 任務群あたりの主力艦 of a made faction */
 const GROUP_MAX = 8, GROUP_LIGHTS = 5/* so many light ships left and more spare another group to scout */, GROUP_WIDE = 16, GROUP_GIANT = 3000/* m ★ */, GROUP_LINE = 4/* 2026-12-30 user「インペリアル級は居ても4隻セットで2〜4では？」: no more than four ships to a group of the line */;
-// What a ship is to the dealing-out: {id, key, len, str, top, hyper, type, roles, main, light, air, train, inter}. e: {id, key, info, p, craft} (craft: fighters and bombers aboard).
+// What a ship is to the dealing-out: {id, key, len, str, top, hyper, type, roles, main, light, air, train, inter, flag}. e: {id, key, info, p, craft} (craft: fighters and bombers aboard).
 function groupRow(e) {
  const {info = {}, p = {}} = e, d = info.doctrine || {}, roles = d.roles || [], armed = (p.gunBest || 0) + (p.ionBest || 0) + (p.msl || 0) > 0, fire = (p.gunBest || 0) + .5 * (p.ionBest || 0) + .01 * (p.msl || 0), craft = e.craft || 0, len = p.len || info.len || 0;
  const train = ['transport', 'support'].includes(roles[0]) || !roles.length && !armed && !(craft > 0), inter = !train && roles.includes('interdictor'), air = !train && !inter && (roles[0] === 'carrier' || roles.length > 0 && !(servesCapital(info) && roles.includes('line'))/* 2026-12-30 user「通商連合はルクレハルクどこ行った」: chosen for the line it is the middle of it, whatever it carries */ && craft >= STAFF.airN && craft * 2 >= 4 * fire);
  // (a design nobody chose a use for goes by its length: 600 m and more with guns to match fights in the line)
  const main = !train && !inter && (roles[0] === 'escort' ? false : roles.some(k => ['line', 'siege'].includes(k)) || servesCapital(info) || !roles.length && !d.type && len >= 600 && fire >= 100/* ★ */);
- return {id: e.id, key: String(e.key || '').split('#')[0], len, str: e.str ?? 0, w: fire + .5 * craft/* what it weighs in the line: its missiles are gone after a few salvoes, and unitStrength counts them in full */, big: servesCapital(info), top: p.maxSpeed || 0, hyper: info.hyper ?? 9, type: d.type || null, roles, main, light: !train && !inter && !main && !air, air, train, inter, craft};
+ return {id: e.id, key: String(e.key || '').split('#')[0], flag: main && !!info.flag, len, str: e.str ?? 0, w: fire + .5 * craft/* what it weighs in the line: its missiles are gone after a few salvoes, and unitStrength counts them in full */, big: servesCapital(info), top: p.maxSpeed || 0, hyper: info.hyper ?? 9, type: d.type || null, roles, main, light: !train && !inter && !main && !air, air, train, inter, craft};
 }
 // What looks for the enemy: a ship of 100 to 500 m ★ first, then the boats below that, a large one only where there is nothing else.
 const fitScout = r => r.len >= 500 ? 2 : r.len < 100 ? 1 : 0;
@@ -32505,7 +32506,9 @@ function dealGroups(list, o = {}) {
   return made;
  };
  // (a ship of 3 km and more, a Lucrehulk or a super star destroyer, is a task group by herself, and the others are put round her)
- const giant = rows.filter(r => (r.main || r.air) && r.len >= GROUP_GIANT).sort(order).map(r => group(r.air ? 'air' : 'line', [r], {giant: true})), main = [...giant.filter(g => g.role === 'line'), ...squads(rows.filter(r => r.main && !r.air && r.len < GROUP_GIANT), G.line, 'line')];squads(rows.filter(r => r.air && r.len < GROUP_GIANT), G.line, 'air');
+ // 2026-12-30 (user「複数隻のホームワンを置いてたりしない？」, docs/auto-fleet-strength-2026-12-30.md) A flagship (info.flag) that is the only one of her class is a group by herself in the same way; two and more of them are ships of the line like any other.
+ const own = r => r.len >= GROUP_GIANT || r.flag && rows.filter(x => x.key === r.key).length === 1;
+ const giant = rows.filter(r => (r.main || r.air) && own(r)).sort(order).map(r => group(r.air ? 'air' : 'line', [r], {giant: true})), main = [...giant.filter(g => g.role === 'line'), ...squads(rows.filter(r => r.main && !r.air && !own(r)), G.line, 'line')];squads(rows.filter(r => r.air && !own(r)), G.line, 'air');
  // Light ships: those with the quickest drive scout, the rest screen the line, raid or guard the supply line, in turn. A navy that has none gives up to half of its lightest class to it.
  let light = rows.filter(r => r.light);
  // A navy without small ships looks for the enemy with its craft (markScoutAir); only one that has none of those either spares a frigate or two for it.
