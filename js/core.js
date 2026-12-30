@@ -17234,7 +17234,7 @@ function airAt(P,pos){return P?.center&&P.radius>0&&P.air!==false/* one that is 
 // (Not u.air: that is the number of a ship's craft that are out.)
 function airMark(u,P,pos=u?.pos){const a=P?airAt(P,pos):0;if(a>0)u.inAir={share:a,up:len(sub(pos,P.center))-P.radius,center:P.center,radius:P.radius,...(P.atm?{atm:P.atm}:{})};else if(u&&u.inAir!==undefined){delete u.inAir;delete u.borne;delete u.sinks;}return a;}
 // The rate (1/s) at which the air takes the speed v (m/s) off: density × speed ÷ reachM, so the force grows with the square of the speed. A hull that falls without its lift falls freely, as it did (planetFall): the share of its lift.
-function airDragRate(u,v){const a=u?.inAir?.share;return a>0&&v>0?a*v/AIR.reachM*airWallOf(u)(v)*(Number.isFinite(u.lift)?clamp(u.lift,0,1):1):0;}
+function airDragRate(u,v){const a=u?.inAir?.share;return a>0&&v>0?a*airScale(u)*v/AIR.reachM*airWallOf(u)(v)*(Number.isFinite(u.lift)?clamp(u.lift,0,1):1):0;}
 // The share of that square law which the flow about a hull makes at the speed v: little of it in smooth flow, steeply more toward the speed of sound.
 function airWall(v){return v>0?AIR.slip+Math.min(AIR.wallMax,Math.pow(v/AIR.wallMps,AIR.wallN)):AIR.slip;}
 // The same for a unit whose S-foils stand as they do now (FOIL_AIR): one that has none meets airWall. Nothing known of them: closed, as they fly.
@@ -17244,7 +17244,7 @@ function airWallOf(u){
 }
 // The speed at which the thrust acceleration a (m/s²) is used up by the resistance k (1/s) and the air a unit is in: a = k·v + (air ÷ reachM)·airWall(v)·v². The right side grows with v throughout, so there is one.
 function airTopSpeed(u,a,k=0){
- const q=u?.inAir?.share>0?u.inAir.share/AIR.reachM:0;if(!(a>0))return 0;if(!(q>0))return k>0?a/k:Infinity;
+ const q=u?.inAir?.share>0?u.inAir.share*airScale(u)/AIR.reachM:0;if(!(a>0))return 0;if(!(q>0))return k>0?a/k:Infinity;
  const wall=airWallOf(u),at=s=>(Math.sqrt(k*k+4*a*q*s)-k)/(2*q*s),bend=AIR.wallMps*airSound(u)*(u?.p?.foils?.length?1+FOIL_AIR.clean:1)*Math.pow(AIR.wallMax,1/AIR.wallN),fast=at(wall(bend*2));if(fast>=bend)return fast;
  let lo=0,hi=bend;for(let i=0;i<50;i++){const v=(lo+hi)/2;if(k*v+q*wall(v)*v*v<a)lo=v;else hi=v;}return (lo+hi)/2;
 }
@@ -17252,7 +17252,7 @@ function airTopSpeed(u,a,k=0){
 // in normal travel (the trial's trialTopSpeed) long before the air stops it.
 function airCruiseThrust(u){
  const a=propulsionMotion(u).acc0;if(!(u?.inAir?.share>0)||!(a>0))return 0;
- const k=hullDragRate(u,[0,0,0]),v=AIR.cruise*Math.min(airTopSpeed(u,a,k),cruising(u)&&normalTopSpeed(u)||Infinity);return clamp((k*v+u.inAir.share/AIR.reachM*airWallOf(u)(v)*v*v)/a,0,1);
+ const k=hullDragRate(u,[0,0,0]),v=AIR.cruise*Math.min(airTopSpeed(u,a,k),cruising(u)&&normalTopSpeed(u)||Infinity);return clamp((k*v+u.inAir.share*airScale(u)/AIR.reachM*airWallOf(u)(v)*v*v)/a,0,1);
 }
 // What is left of the flown ship's speed when it has turned by rad in the air: the turn costs way as it does the ships flown for it (TURN_BLEED), in full where the air is thick (AIR.holdShare), fading out above to nothing in space.
 function airTurnKeep(u,rad){const s=u?.inAir?.share;return s>0&&rad>0?Math.exp(-.5*TURN_BLEED.energy*Math.min(1,s/AIR.holdShare)*rad):1;}
@@ -17914,7 +17914,10 @@ function integratePropulsionMotionPlain(unit,velocity,acceleration,dt,options={}
 // with the shield deployed, and to craft. (2026-12-07 it asked the engines for the tactical acceleration alone: about 0.2% of
 // their rating at full ahead.) A solve records the scale it was asked on (motionScale) and the motion reads the acceleration back on
 // that scale, held to the present state's full figure when the state changed since, so a step that changes state reads its own solve.
-function motionScaleOf(u){return cruising(u)?1:FLEET_RULES.accelScale;}/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stowed is on the physical scale as a ship */
+// 2026-12-30 (docs/air-by-world-2026-12-30.md) In the air a cruising hull comes over to the battle's scale as the air grows thick (all of it from AIR.holdShare on, about 58 km up), without a step: the air's resistance (AIR.reachM) is fitted on that scale, and so are the speeds near the ground that the
+// user gave. Between the two the resistance counts on the scale the hull moves on (airScale), so what comes in fast from space is slowed from the outermost air inward, by as much as its own engines could at the least.
+function motionScaleOf(u){if(!cruising(u))return FLEET_RULES.accelScale;const a=u.inAir?.share;return a>0?Math.pow(FLEET_RULES.accelScale,Math.min(1,a/AIR.holdShare)):1;}
+const airScale=u=>motionScaleOf(u)/FLEET_RULES.accelScale;/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a craft stowed is on the physical scale as a ship */
 function propulsionMotion(u,load=1){
  const model=u?.p?.propulsion,result=u?.propulsion,scale=motionScaleOf(u);
  const valid=model?.version===PROPULSION_MODEL_VERSION&&Number.isFinite(model.massKg)&&model.massKg>0&&Number.isFinite(model.ratedAccelMps2)&&model.ratedAccelMps2>0,rated=valid?model.ratedAccelMps2:0,limit=Number.isFinite(model?.accelerationLimitMps2)?Math.max(0,model.accelerationLimitMps2):0,loadK=Number.isFinite(load)?Math.max(0,load):0;
