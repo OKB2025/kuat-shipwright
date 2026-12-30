@@ -45,7 +45,7 @@ test('a real change of a table still changes the key',()=>{
 test('an example whose stored figures are not good is flown on figures worked out',async()=>{
  const app=read('js/app.js'),from=app.indexOf('async function fleetAsset('),to=app.indexOf('async function fleetAdd(');assert.ok(from>0&&to>from);
  const run=async answers=>{const asked=[],cx=vm.createContext({console,Map,fleet:{assets:new Map(),saves:[]},view:null,C:{},Rts:{CRAFT:{}},YardFleetData:{designs:{ship:{p:{catalogOnly:true}}}},YardEngineClient:{request:async(type,p)=>{asked.push({...p});return answers[asked.length-1];}}});
-  vm.runInContext(app.slice(from,to),cx);let a=null,error=null;try{a=await vm.runInContext("fleetAsset('ship',fleetExampleOptions('ship'))",cx);}catch(e){error=e.message;}return {asked,a,error};};
+  vm.runInContext("const LocalExamples={kept:new Set(),sha:()=>'',check:async()=>true,said:async(k,e)=>e};/* 2026-12-30 the marks of what is on the device */"+app.slice(from,to),cx);let a=null,error=null;try{a=await vm.runInContext("fleetAsset('ship',fleetExampleOptions('ship'))",cx);}catch(e){error=e.message;}return {asked,a,error};};
  const profile={mass:1},stats={m:1},ok=await run([{design:{},geometry:{},profile:null},{profile,stats}]);assert.equal(ok.error,null);assert.equal(ok.a.p,profile);assert.equal(ok.a.stats,stats);
  assert.deepEqual(ok.asked.map(q=>[q.key,q.lite,!!q.statsOnly]),[['ship',true,false],['ship',false,true]]);
  const good=await run([{design:{},geometry:{},profile,stats}]);assert.equal(good.a.p,profile);assert.equal(good.asked.length,1);

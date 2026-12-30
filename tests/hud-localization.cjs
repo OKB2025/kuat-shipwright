@@ -86,10 +86,10 @@ test('every hyperspace phase translates its composed destination, speed and coun
     assert.equal(translated(vm.runInContext("trialHyperText(jump,'コルサント',12)", c)), 'Hyperdrive Acceleration · 6.7% of Light Speed / 50% — Entering Hyperspace', phase);
   }
   // v24 A drive that is still charging from spare power waits in the spool phase.
-  // v27 A massless profile needs only the jump field (10 s of Dj = 1e10 J), so 4e9 J is still 40%; the time left is a duration
+  // v27 A massless profile needs only the jump field (10 s of Dj = 1e10 J, of which the drive pays HYPER_CHARGE.inertia since 2026-12-30), so 40% of that is still 40%; the time left is a duration
   // (trialDurText) under the 'ハイパードライブ充電 {0}% · {1}へ あと約 {2}' key.
   for (const hyper of [2e9, 0]) {
-    c.hyperUnit = {p:{grid:{P:1e12,Dj:1e9},modules:[]},hyperE:4e9,pw:{hyper}};
+    c.hyperUnit = {p:{grid:{P:1e12,Dj:1e9},modules:[]},hyperE:4e9*vm.runInContext('Core.HYPER_CHARGE.inertia', c),pw:{hyper}};
     vm.runInContext('var trialSystemsUnit=()=>hyperUnit', c);
     c.jump = {phase:'spool',t:9};
     const text = vm.runInContext("trialHyperText(jump,'コルサント',Infinity)", c);
@@ -99,7 +99,7 @@ test('every hyperspace phase translates its composed destination, speed and coun
   // v27 The charge now holds the burst's kinetic energy ((gamma-1)Mc^2 at 0.5c), so a Death Star charging at its idle spare waits minutes.
   {
     const Core = vm.runInContext('Core', c), p = vm.runInContext('YardFleetData.designs.deathstar.p', c), M = Core.motionMassKg(p), r = Core.hyperChargeNominalW(p);
-    const need = 10 * p.grid.Dj + (1 / Math.sqrt(.75) - 1) * 299792458 ** 2 * M, s = Math.ceil(.595 * need / r);
+    const need = Core.HYPER_CHARGE.inertia/* 2026-12-30 (expectation changed; user「ハイパードライブが艦が軽かった時の式を使ってるのでチャージ時間が長い」, docs/hyper-charge-weight-2026-12-30.md): the drive pays HYPER_CHARGE.inertia of both halves */ * (10 * p.grid.Dj + (1 / Math.sqrt(.75) - 1) * 299792458 ** 2 * M), s = Math.ceil(.595 * need / r);
     assert.ok(Math.abs(Core.hyperChargeNeedJ(p) / need - 1) < 1e-9, 'charge need = jump field + relativistic KE at half light speed');
     assert.ok(s >= 10 && s < 3600, `${s} s`);/* 28 s on the regenerated Death Star (idle spare 3.3e32 W) */
     c.hyperUnit = {p,hyperE:.405 * need,pw:{hyper:r}};

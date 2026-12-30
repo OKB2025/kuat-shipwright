@@ -15,7 +15,7 @@ function setup(realAsset=false){
  for(const k of ['venator','dreadnaught','dreadnaught_vwing'/* 2026-12-27 the tutorial's Republic Dreadnought */,'munificent','unused'])voy.designs.set(k,example(k));
  voy.designs.set('manual',{key:'manual',src:'save',p:{name:'Manual'},info:{}});
  `);
- if(realAsset)run(section('async function fleetAsset(','async function fleetAdd('));
+ if(realAsset)run("const LocalExamples={kept:new Set(),sha:()=>'',check:async()=>true,said:async(k,e)=>e};/* 2026-12-30 the marks of what is on the device */"+section('async function fleetAsset(','async function fleetAdd('));
  run(section('function voyProfileStale(','const voyShort ='));return{run,cx};
 }
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};

@@ -39,7 +39,7 @@ test('the figures follow from the settings',()=>{
  {const d=gun(.28,8,{mode:'rail',charge:.25}),r=d.gunRule.rail;assert.equal(r.shell.kg,kg);assert.ok(r.mps<q.mps&&d.gunRule.rangeM<base.gunRule.rangeM&&r.kgms<q.kgms&&r.eff>q.eff&&d.power<base.power/3,'a smaller charge');rel(d.mass,base.mass);}
  {const d=gun(.28,8,{mode:'rail',everyS:3});rel(d.power,2*base.power);assert.equal(gun(.28,8,{mode:'rail',everyS:.5}).gunRule.rail.everyS,.5);}
  // A howitzer throws far with more, near with less; the shell is the same.
- const h=k=>gun(.3,6.6,{mode:'howitzer',charge:k}).gunRule.rail;rel(h(4).lob.rangeM,4*h(1).lob.rangeM,.05);assert.ok(h(.25).lob.rangeM<.3*h(1).lob.rangeM);assert.equal(h(4).shell.kg,h(1).shell.kg);
+ const h=k=>gun(.3,6.6,{mode:'howitzer',charge:k}).gunRule.rail;assert.ok(h(4).lob.rangeM>2.5*h(1).lob.rangeM&&h(.25).lob.rangeM<.6*h(1).lob.rangeM);/* 2026-12-30 through the air, over a round world (docs/railgun-reach-2026-12-30.md) */assert.equal(h(4).shell.kg,h(1).shell.kg);
 });
 
 test('the charge is kept with the design and in the records of the battles; a gun without it is what it was',()=>{
