@@ -6740,7 +6740,7 @@ function dsThumbDraw(it){
  const b=xfUnion(bs),size=Math.max(.2,...[0,1,2].map(i=>b[i+3]-b[i]));
  try{
   Object.assign(R,{meshes:{},lines:{},points:{},noShadow:true,districtSets:null,surfaceSelection:null,_surfaceSelection:null,off:[0,1,2].map(i=>-(b[i]+b[i+3])/2)});for(const k of keys)if(mesh[k])R.upload(k,mesh[k]);
-  const c=R.canvas,w=c.width,h=c.height,cw=Math.min(w,h*1.5),ch=cw/1.5;R.cam={...keep.cam,ortho:false,frame:null,th:.85,ph:1.05,min:.01,near:0,target:[0,0,0],r:size*2.1*h/ch};
+  R.resize?.();/* 2026-12-30 its size now, not that of the last frame: the first picture after a design opened was cut from beside the ship's canvas and stayed black */const c=R.canvas,w=c.width,h=c.height,cw=Math.min(w,h*1.5),ch=cw/1.5;R.cam={...keep.cam,ortho:false,frame:null,th:.85,ph:1.05,min:.01,near:0,target:[0,0,0],r:size*2.1*h/ch};
   if(R.draw({mode:'normal',paint:ship.paint,lights:C.hullLights(ship),hullLength:size,noStars:true})===false)return null;
   const out=dshelf.canvas||(dshelf.canvas=document.createElement('canvas'));out.width=240;out.height=160;out.getContext('2d').drawImage(c,(w-cw)/2,(h-ch)/2,cw,ch,0,0,240,160);return out.toDataURL('image/jpeg',.82);
  }finally{for(const k of Object.keys(R.meshes))R.drop?.(k);for(const k of names)R[k]=keep[k];}
