@@ -31,10 +31,10 @@ test('the fleet battles offer them to their own side; the automatic fleets and t
 const duel=(mine,foe)=>{const d=J(D[mine]),e=J(D[foe]);d.key='A';e.key='B';
  const w=R.createWorld({mode:'test',region:'kuat',seed:11,sensors:false,designs:[d,e],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[]}],[{design:'B',air:[]}]]}),us=[...w.units.values()],a=us.find(u=>u.side===0),b=us.find(u=>u.side===1);
  w.groups.get(b.group).sys=a.sys;b.sys=a.sys;b.pos=C.add(a.pos,[6000,0,500]);R.orderGroup(w,a.group,{type:'attack',target:b.id});R.orderGroup(w,b.group,{type:'attack',target:a.id});assert.ok(a.shieldMax>0,mine);
- return{a,b,until(t,done){for(let s=0;s<t&&!done();s+=.5)R.tick(w,.5);for(const u of [a,b])for(const v of [u.shield,u.shieldMax,u.dmgDone,...u.pos])assert.ok(Number.isFinite(v),`${mine}: ${v}`);}};};
+ return{w,a,b,until(t,done){for(let s=0;s<t&&!done();s+=.5)R.tick(w,.5);for(const u of [a,b])for(const v of [u.shield,u.shieldMax,u.dmgDone,...u.pos])assert.ok(Number.isFinite(v),`${mine}: ${v}`);}};};
 test('in the computed battle the armed ships wound a Gozanti, the unarmed ones do not fire, and none stands before a Dreadnaught',()=>{
  for(const k of Object.keys(SHIPS)){const g=duel(k,'gozanti');g.until(120,()=>g.a.dmgDone>0);assert.equal(g.a.dmgDone>0,!UNARMED.includes(k),k);
-  const x=duel(k,'dreadnaught');x.until(60,()=>x.a.dead);assert.ok(x.b.dmgDone>0&&x.a.dead,`${k} is lost to a cruiser`);}
+  const x=duel(k,'dreadnaught');if(UNARMED.includes(k))R.orderGroup(x.w,x.a.group,{type:'hold'});/* 2026-12-30 (fixture changed, docs/shot-size-2026-12-30.md): an unarmed one stood there only as long as it took a cruiser's fire to come in shots of no size, some of which always struck; in the shots of its guns, three struck a Nubian of 77 m before it was away at 2 km/s. It is told to stay */x.until(60,()=>x.a.dead);assert.ok(x.b.dmgDone>0&&x.a.dead,`${k} is lost to a cruiser`);}
 });
 test('each craft goes up from a carrier as a picked squadron and comes back whole',()=>{
  for(const k of Object.keys(CRAFT)){const d=J(D.venator);d.key='A';const e=J(D.gozanti);e.key='B';const q=R.exampleCraftKeys[k],w=R.createWorld({mode:'test',region:'kuat',seed:5,sensors:false,designs:[d,e],sides:[{faction:'republic',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[{craft:q,n:4}]}],[{design:'B',air:[]}]]});

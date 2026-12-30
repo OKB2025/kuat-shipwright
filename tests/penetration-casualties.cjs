@@ -32,12 +32,12 @@ test('per shot: each shot kills min(1, its TT) of those left; a fraction of a sh
 });
 test('fleet fire carries TT per shot: anti-ship energy weights it, point defence and old profiles fall back',()=>{
  const p={modules:[{k:"weapon",size:350.05,shotW:350,bolt:175},{k:"weapon",size:120.2,shotW:120,bolt:40},{k:"weapon",size:3,shotW:1e-6,bolt:1e-7}]};
- near(C.fleetShotTT({p}),(350+120+1e-6)/(2+3+10),1e-9);
+ p.modules[2].pd=true;/* 2026-12-30 (docs/shot-size-2026-12-30.md) point defence fires on no ship: its 10 tiny shots were 10 of the 15 counted */near(C.fleetShotTT({p}),(350+120)/(2+3),1e-9);
  near(C.fleetShotTT({p:{modules:[{k:'weapon',size:350},{k:'weapon',size:120}]}}),470/2,1e-12);
  assert.equal(C.fleetShotTT({p:{modules:[{k:'bridge',size:1}]}}),0);
  assert.equal(C.fleetBoltTT({tt:120,barrels:3}),40);assert.equal(C.fleetBoltTT({tt:350,boltTT:175}),175);assert.equal(C.fleetBoltTT({tt:350,ion:350,barrels:2}),175);assert.equal(C.fleetBoltTT({tt:0,ion:350,barrels:2}),0);
  const inc=C.combatIncoming(),t={pos:[0,0,0],p:{}};C.combatAdd(inc,t,null,{hull:10,shot:5});C.combatAdd(inc,t,null,{hull:1,shot:.01});C.combatAdd(inc,t,null,{direct:4});
- near(C.combatShotTT(inc),11/(2+100),1e-12);assert.equal(C.combatShotTT(C.combatIncoming()),0);
+ near(C.combatShotTT(inc),11/(2+100),1e-12);/* a step's fire strikes in the shots of one kind, drawn by its share */assert.equal(C.combatShotPick(inc,()=>.5),5);assert.equal(C.combatShotPick(inc,()=>.99),.01);assert.equal(C.combatShotTT(C.combatIncoming()),0);
 });
 test('a penetration judges each compartment by what one shot still carries into it',()=>{
  const mk=()=>{const u=unit();u.p.modules=[{k:'quarters',name:'a',crew:1000,share:0,vol:1e30,w:1,at:.5,y:0,z:0}];u.mods=[1];u.crew=1000;return u;};
