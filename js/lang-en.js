@@ -10505,6 +10505,8 @@ Object.assign(root.KS_EN.messages,{
  "書き出しを取りやめました":"Export cancelled",
  "この端末には保存できません":"Cannot save on this device",
  "ファイルを読めませんでした":"Could not read the file",
+ "この形は取り込めませんでした。面の少ないファイルで試してください":"This shape could not be imported. Try a file with fewer faces",
+ "保存し直した設計を読めないため、前の性能で出撃します":"The re-saved design could not be read, so its earlier performance is used",
  "頂点 {0}・面 {1} · 選択":"Vertices {0} · Faces {1} · Selected",
  "頂点編集 （カッター）":"Vertex Editing (Cutter)","頂点編集 （構造物）":"Vertex Editing (Structure)",
  "{0} 頂点を同時に動かす（m）":"Move {0} vertices together (m)",
