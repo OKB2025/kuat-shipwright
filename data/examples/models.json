@@ -1,0 +1,365 @@
+{
+ "aat": {
+  "sha256": "73b9a4eaa823bdff1e2cbd3777147aea52f25771a8be4b2c650670765a52808a",
+  "of": "c48805152a6e7d28b0798a11cd5ce0a20a7021a8c82db9b9a09a7c1d38104fee",
+  "picture": true
+ },
+ "acclamator": {
+  "sha256": "c88cd0c682157e5db9ddae15f4afad5f20ac5feed57b110fedf6a054b73d4e8d",
+  "shape": "49fa55ecb68a6532"
+ },
+ "allegiance": {
+  "sha256": "bb33558aad49c56b85b7830ed18178a3c81799605abc2db8a29ac82868fc8215",
+  "shape": "38b5dcc101c5ae0d"
+ },
+ "arquitens_546": {
+  "sha256": "b01c5946b774c71b389c6abd5f4a697648d7ad62fec3ee74356e63d145d30f5b",
+  "shape": "d5f14e88095d4474"
+ },
+ "arquitens_republic": {
+  "sha256": "cf14af78849795caf2595a582b42f89a474b573f4557b48cacb9346441c269d4",
+  "shape": "1f071faf350318ba"
+ },
+ "at_at": {
+  "sha256": "0719d3e2bbcb8211ae8be979741a69daa2993aab4ba241fb314692eea40135cb",
+  "of": "91b0a437b355b0b3fa5299e30751abe15ae2c46eaf45ea9fc25315f7a5990127",
+  "picture": true
+ },
+ "at_te": {
+  "sha256": "511b25f6604caa0447f98f688e84d66e5c68247a6d7a18d5a74892555016b1ad",
+  "of": "9ee591fa247937122b474045f298f13c2d88923baa6ce112863e0800a9d36078",
+  "picture": true
+ },
+ "barc_speeder": {
+  "sha256": "e515c5ef1a117fa929f2c52d4e64a0df14fe0cadae0d0375a0d5f3e5703511d4",
+  "of": "e8200e21607d537d57d723b5b234d611c5887054dac75c120cc8b2ca703b69c3",
+  "picture": true
+ },
+ "brahatok": {
+  "sha256": "e23c710ec62ee61436d383581d76d50b41396de3d7afe518bdabebfbed95d7df",
+  "shape": "a1ee5fb4e89b6c50"
+ },
+ "broadsword_mavr": {
+  "sha256": "f758c2650b79f1c6d8134485c09f7b36b126ca506bd658ef7715663b4cc8a1fe",
+  "of": "1989402bdd795f3e83f7f0551ff5492fb0d7f458921a2012207592ba9db51379",
+  "picture": true
+ },
+ "broadsword_mavr_aa": {
+  "sha256": "591707bee0e8dfa84077f9f9874669ca207dc92e41fa29a55234c2cfe2ffa4dd",
+  "of": "4d680cf7c2b92fb8f9775c6f1d71db930245c849546713557c7302b6563409fc",
+  "picture": true
+ },
+ "broadsword_mavr_howitzer": {
+  "sha256": "bee33ce10589ea4c7181759f7ad4a5712a2d3a034f6eb403f5d7224ba3882f26",
+  "of": "b2e558e3aca57bfbff2c375fee14b715aacf8e2866b231acfd989c6ae2575ed0",
+  "picture": true
+ },
+ "broadsword_mavr_missile": {
+  "sha256": "90365b1dab8110b48df590fa90c7bbec554621e78916f6d4336f04eb670f323c",
+  "of": "ffe9665e5e43c263e9301defbf9a0ac73c66ac008c0cc2ed587e302f0964698a",
+  "picture": true
+ },
+ "broadsword_mavr_rail": {
+  "sha256": "69455c84c09032e9532dee37e105271c47b4566f0a10ed2b0c064b76469ac544",
+  "of": "700358847dcf0f7b2e940cd32e15e283f415b56daa8e26b3239edbc4ee4730c6",
+  "picture": true
+ },
+ "charger_c70": {
+  "sha256": "36db21d61a01945006465b9be2709d1e16641cf0abe5554288a11582d0ab6dd0",
+  "shape": "ac9bd19cf023e19d"
+ },
+ "chariot_lavr_turret": {
+  "sha256": "f758321379e7c1cd49b2a5dc8750d0f59fcb4a7cdb69a49fe05c8eb90c6f9b86",
+  "of": "52a17adc91fe34c41bfdac6b59340c63d248de874871e14eced7784e4ce4df9b",
+  "picture": true
+ },
+ "cr90": {
+  "sha256": "3589ac59cf76ed792101ec7fa37916b84b5383c8404093b92947acb6949688b2",
+  "shape": "1c8b92f836c6901a"
+ },
+ "defender_cruiser": {
+  "sha256": "fdfc14aa7aae0eb473feac2ceede444acd4f6cac4e6139e8cfd7aba44ee97db7",
+  "shape": "54297ad5fe1ab605"
+ },
+ "dh_omni": {
+  "sha256": "42d349ba43b9a031044d564b7f924deadace31a9f2e8a02bb2fbdf2186a8821a",
+  "shape": "64eced37da8cfd66"
+ },
+ "dp20": {
+  "sha256": "9e0b54311259992ce97d0ef69800fd2db9c2aa4b2e9ab7990498e51dcfb1cf28",
+  "shape": "24b21446e66d48b9"
+ },
+ "dreadnaught": {
+  "sha256": "b3a22b1174e9eae600b88e7916f1e0d7ba860245868502127094d3a48faf5860",
+  "shape": "bd0435fadff03d5e"
+ },
+ "dreadnaught_vwing": {
+  "sha256": "65bbae8b5bf01718f32565a62a38fc24a536286ab4816b25a8604f1c0f2e7813",
+  "shape": "517c8f632646b2b1"
+ },
+ "droch_boarder": {
+  "sha256": "2c9bbd941b6011fe2b14f9ab66000004399f0ce355bcf2c503c7fd944611bab7",
+  "of": "10d10661b7002d5e79daea71c9db05ed0334e9bacdae2b22562f6248ee6db515",
+  "picture": true
+ },
+ "enforcer": {
+  "sha256": "85bc52a77cc83a26e0a4aae84e75e9bd3de251e47c897069d6f3123cb2657156",
+  "shape": "01e6b122961860ec"
+ },
+ "gamma_transport": {
+  "sha256": "db13619a2540ee26f4fadd841e0b44a8c9f060c1f93237e3d7f589591666a8d6",
+  "of": "6c1373396a53e436c8435ec5fb39118897ae5a88d3a1d33e3e51275d989b016c",
+  "picture": true
+ },
+ "gladiator": {
+  "sha256": "ca306202b2ed402fea2a8507771b6eb3b66e79546a5a47eaf27b271118db60d6",
+  "shape": "939d5fc98bb8f045"
+ },
+ "gozanti": {
+  "sha256": "6d6abaf50685ccf67e6bd70d434819401a8f426e563ef0d005cfce2f84fd1473",
+  "shape": "371c70b7854cac6c"
+ },
+ "gr75": {
+  "sha256": "4ee9786d7ad7d82b9af1dabe128136e6a16402e015c5f4fdc383851dc7a46160",
+  "shape": "8052339aa23be0b2"
+ },
+ "hag_m": {
+  "sha256": "ae0652d34f3df03003ca690170d880637ef45a09e69d0601b90f3a3da368cc38",
+  "of": "37e0bf34bfaf2bf6a7cb763602b6b405415b1caccffcc268032452a07741a573",
+  "picture": true
+ },
+ "hammerhead": {
+  "sha256": "f95cc58e11614b7714529b9115ac0c41dda490b85b6fe540ebc9ba7f7c29753b",
+  "shape": "69a557b939ef0011"
+ },
+ "havw_a6": {
+  "sha256": "631107c1408abc041804cc39c63035a3026bac759469629ff97f0efb42c09135",
+  "of": "1b1b7579c28562750031d25db42a78617cccaab012d24672b6cf134d8bbc542e",
+  "picture": true
+ },
+ "imperator": {
+  "sha256": "3338ec0d8242366d99abb3db3dccc13a8ad4818e83bce7ba4c46218674b88a33",
+  "shape": "3db2e3e1d564a498"
+ },
+ "imperial": {
+  "sha256": "8c02c4283edfbc0990376c890b00fffcc40925114d29aaed1cbf02bd339de584",
+  "shape": "cda0daaae21ac028"
+ },
+ "imperial2_new_republic": {
+  "sha256": "efaff77c1b434e3f3a1e9ecd6bcb43a163210fd7b0f25e646b2657396dd25e87",
+  "shape": "8b1a5fd7688e0c5d"
+ },
+ "interior_shuttle": {
+  "sha256": "e6ccac58677e73bfb956f73dee180dabfedcd527fadf07a3df75910c7c5ebcae",
+  "of": "63d14b1f85b336200b5b22a1a13c6659199f77f3bb20fb7898847b0cf93c4fb5",
+  "picture": true
+ },
+ "jv7_shuttle": {
+  "sha256": "6242ab055de0485695ca4d3b6e2d83282deb781391bb0ab89309a3c93b98751d",
+  "of": "0228eafc3aa8aa7edea1bc1f4e5309ba555d749a5f534254e35aad11aea47df7",
+  "picture": true
+ },
+ "kappa_shuttle": {
+  "sha256": "4410a0dc16de972314b75807fd5b0644295135020d691759f75a720f05c14ccc",
+  "of": "c5caa2ef59868f7e46715d8b8336d90ec6b00c089554fc0b9ae0eab603922743",
+  "picture": true
+ },
+ "kontos": {
+  "sha256": "3e402fb352fff6c21f79b32bdf5d56d7b29689414a618f3c78a6ab956796e1c6",
+  "shape": "ea3ffb5fe8ff2a08"
+ },
+ "laat_i_gunship": {
+  "sha256": "3c8f5820a42692d90d09648eb16b6cddbaf2a6322363a386309d60c266a5d18c",
+  "of": "998c2e3c7cdf990893502df6eac98a269571f9d97d2596e8366109da0fed0dbd",
+  "picture": true
+ },
+ "laav_i": {
+  "sha256": "b532ce0ada845dd51cad092a2e97ae0993c94a565cc39a2226c9073693aaa136",
+  "of": "e173a52cf095789e6ed08ca39c47707ca5c7de128a67b8308999fb66a32808e4",
+  "picture": true
+ },
+ "lambda_shuttle": {
+  "sha256": "334caec70caa6cad5adc8f7f2c0646dac1e73f8d621b82718b1e49341499ebf5",
+  "of": "ab50cca0261743ebd297bb1da0323ba6ce7032139847ea289f4a74e2b0e7ca14",
+  "picture": true
+ },
+ "lucrehulk": {
+  "sha256": "cda8d075b27141549d640bb003cb625efc86d4e486bb870db4b35752b54453e5",
+  "shape": "0c9c5d04feedc027"
+ },
+ "mc75": {
+  "sha256": "0f0d403d1640ff3010cd592840d1fd086a11b538ec06f060dbd663e094fd8603",
+  "shape": "7b1b31a54d3a4726"
+ },
+ "mc75a": {
+  "sha256": "75705a8c85a3ded29260addd706c922f5279ade538944fdc80c2979fa8990411",
+  "shape": "7c384132c6f1e07f"
+ },
+ "mc75b": {
+  "sha256": "c463143fc5402f665dd14643fdda7bbcd9c29136fbfbedd012979a16ce165f02",
+  "shape": "a8a5a7d4858a7289"
+ },
+ "mc75c": {
+  "sha256": "6d1250678688ea838db7c12a8b1a0dceaa6c91e84aad312d88b7c6ff122dd955",
+  "shape": "f0470ea0440759dc"
+ },
+ "mc75d": {
+  "sha256": "5b644d578470c2f880a54a22232a5f19c0093b60454a4ee6329755a215c14fc8",
+  "shape": "5ae72994b7afff89"
+ },
+ "mc80_liberty_winged": {
+  "sha256": "e4f7528ee42036cf770895627833386ff2973d162bd289e9f1755336b88c6862",
+  "shape": "08d739b4b38b4c1c"
+ },
+ "mc80_liberty_wingless": {
+  "sha256": "376ff154fc910485ece00db3f3117ac0a117fa1159ba3d492441b86e31131e04",
+  "shape": "84a4fcef1ef377a7"
+ },
+ "mc80home": {
+  "sha256": "21c403f76ddaaa3c03a03181e6e8bab0c2e5cda533a40950c575912fadfecaf7",
+  "shape": "b15da9136b49a722"
+ },
+ "mc90": {
+  "sha256": "207b4258e5a5529db23b34d1cb818ef7584dd9bf17f8b06f5326956a88b0792f",
+  "shape": "ef02d7806c3ea75b"
+ },
+ "mon_mothma": {
+  "sha256": "41107365610bb26fb89cdc1262d81389253749dd2fbcf77a13b87a4dbcfe0e31",
+  "shape": "c4c8f3942d6df9e8"
+ },
+ "mtt": {
+  "sha256": "5498816930d644df4e1a557fffa0b4705a7267dd012c588f6d1b5dd152da357a",
+  "of": "5448934753ea85f5bc069e3ae39622e6ac07c109137a43e7f1309fece08933fe",
+  "picture": true
+ },
+ "munificent": {
+  "sha256": "c8e2646efd377f1611ef0c3c901a040d10bfc122d3b9c2f3cb1086163a928c0c",
+  "shape": "03fca3ff609aa436"
+ },
+ "nebula": {
+  "sha256": "1e9eb0c4a44ac65df4b4211800f95585266cdf9e20bdc868e5b725d7c133d85f",
+  "shape": "a0091650188cc211"
+ },
+ "nebulon_b": {
+  "sha256": "925071fa3531bc1dff7841d012662f19339f3c731389ce8a7bb823526b53879d",
+  "shape": "1eb33ead8e9f3b9c"
+ },
+ "nu_shuttle": {
+  "sha256": "22b58bd74786cea95158b671a27924227cbce317be1db9d68c0ad108c6d20275",
+  "of": "45789a594fbe306b03d03237185080008c4fe382dafe1344e6f1e2de2165cef4",
+  "picture": true
+ },
+ "proclamator": {
+  "sha256": "a5ee0f0950f6813246ea0aeaa4e5d0bfd6b41c6897f52eb89764ba4ab4ce358e",
+  "shape": "db7a651168c1f275"
+ },
+ "procursator": {
+  "sha256": "1afeeb9f34357ca3e5279089c71efa366de9027b41a00fe2a525ea56b1aac576",
+  "shape": "064e15f2d4c3e4dd"
+ },
+ "providence": {
+  "sha256": "7b63f0e2795eae83a44d89db16ae8cd49e60a52ec126913771d7c97df11fb41e",
+  "shape": "abb10f02642aecfb"
+ },
+ "provocator": {
+  "sha256": "13969a88f927dbeabcb91677d5efc8087d12aa990cd8772d579fd405faa8b547",
+  "shape": "96b76fe1ca460cd6"
+ },
+ "raider_ii": {
+  "sha256": "d3bfa1cbf0bb46cb48e7829f22ffd4fce0ccd0cbb4dbe4e9723ebf8cc9f431b4",
+  "shape": "7bd9d8581f01465e"
+ },
+ "recusant": {
+  "sha256": "239aca70416ca49a8941b0a4f5a476cb317d5bd81d0084d7f7cc9af514097a39",
+  "shape": "74e9aa135701df2e"
+ },
+ "republic_sd": {
+  "sha256": "074d2529d5371be6e8e6b99bc01352f7da3820442ada6e177f6d81f2f642ed16",
+  "shape": "117b252f1046e240"
+ },
+ "rho_shuttle": {
+  "sha256": "b28ea8bb379bd5cf97ced3e19bd7167438854b65b66ab5fb9e33bf7ab21a4544",
+  "of": "af4354355d77d179889d9ad1828cd8b905e66cc7f2b6c24601aa2816f1d007a9",
+  "picture": true
+ },
+ "scythe_havr": {
+  "sha256": "64799d912f33e0a3b53c16223b0724ffe72e5e1e5eb670476e77a1961abffc2e",
+  "of": "a37680f2f7daff787571a98d24f937367608e9cd39fb4aadf7ffab4787ceb4f4",
+  "picture": true
+ },
+ "scythe_havr_rail": {
+  "sha256": "f195781e9c431e540ca1f54abf7aef1ed4700dfe4cd11d3de7f73bc4afcc54f2",
+  "of": "28993388c353d14238045fe28c99b561c19b587ca473f914752b48091ee53155",
+  "picture": true
+ },
+ "secutor": {
+  "sha256": "1a180601a95edad4d19a2d18610d28c937f437d13c3a6ed247788784ba19a5e3",
+  "shape": "41e3e7d14d29d1ac"
+ },
+ "secutor_republic": {
+  "sha256": "78876037994a15c570293a49b46faa13f32fa08be5952eaf823981f949868827",
+  "shape": "04e0745ba4d9521c"
+ },
+ "sentinel_lander": {
+  "sha256": "16c26c07c9f68808da502c8fac7f4d3c52a140e13e016d666f62cb10890eab27",
+  "of": "fd506ddac5164619af13bef976c19e574e9e9b7dd6b401a821d5ac708d2e12ef",
+  "picture": true
+ },
+ "sheathipede_shuttle": {
+  "sha256": "1ad499f1af53bd2703cb236703cc963dd3a107b5817b29a8431e46da611b437a",
+  "of": "40f1a6ddaa58b101388f24b2128c2b777203f51ed22155985eae2ea2507a3a1c",
+  "picture": true
+ },
+ "spha_rail": {
+  "sha256": "d0d7dc11102b80c2a52987df2cb167b2b308c75549220c1d38fc45d382c0fc9e",
+  "of": "633ec21dc0829b87149b0774388683c0b11f1077886360570e49e8bd761f20b8",
+  "picture": true
+ },
+ "spha_t": {
+  "sha256": "2663adc01916e4f6cb084c2290b5953ea4603056dad17ae50bcb0134c0459cff",
+  "of": "d2c2eb9fcbbca0fda28d97eeb776ce7a2f7eed398a089bc5defdcdd337b463de",
+  "picture": true
+ },
+ "t2_apc": {
+  "sha256": "99d85b964829e8b690e19d7af735a847eaaaef460928b559a460cf4dcd60b0dc",
+  "of": "77bdd82c0542b7881b06604791345b768cfff1b1e40b19a5809c1fca5a8db27c",
+  "picture": true
+ },
+ "tector": {
+  "sha256": "2afaf76f4dbd439ad9c7ced5d153d0f4175771da24f0d91fd9288c0d2de26447",
+  "shape": "65f1e70e24a51f0a"
+ },
+ "tector_republic": {
+  "sha256": "b8279a221eb0b973463f657f365c7aaafc415378385278626276c23d73dbbb9e",
+  "shape": "094e5673e22883fd"
+ },
+ "ton_falk": {
+  "sha256": "5494d03db58796b09c9ab32f40b6f2bcdfc24a0e94a39b42c4e070097612b8c6",
+  "shape": "78ed2a646081e8e3"
+ },
+ "tx_130": {
+  "sha256": "e8c9316056f0af98f49a6c8b8bedad162e15602ecd79c11d7c3b7092dc5a76c9",
+  "of": "caf0a6e88df9cdc19b1362e4fd05046c869966485b4bcb2859210b607be548c0",
+  "picture": true
+ },
+ "venator": {
+  "sha256": "9b44056e6ca57f9936747ca475ee911da62a4ebcc43a5061bff0a8a2beee28fc",
+  "shape": "6c3f350c24c2d5de"
+ },
+ "victory": {
+  "sha256": "97757befd05e818b0d977ed0e02ab77d375bf2fadbaa4f00d1c5352847377082",
+  "shape": "4d3c8c28fbefb36c"
+ },
+ "victory_republic": {
+  "sha256": "94048aa1a25248bd306ecbbd09ea193adf242c5cd154b0e6636d50fe8c3e65ea",
+  "shape": "0c79bcff972c8d12"
+ },
+ "vigil": {
+  "sha256": "d4b2a8f253dacb3bfcff295b5863da6a4f1c33af1c5a365dedacb65a71c27268",
+  "shape": "2e054f241dd10814"
+ },
+ "vindicator": {
+  "sha256": "adf7fa5aaaae7fb8296b25c038f098187203e3983ed91dccf80419363d5a6f37",
+  "shape": "09b146b693b368ce"
+ }
+}
