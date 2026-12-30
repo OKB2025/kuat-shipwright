@@ -23137,7 +23137,7 @@ function planSign(ctx, q) {
 // The ship the view rides with stands clear of the deck at the foot of the screen, and with the map open in the middle of the part it leaves free.
 // 2026-12-31 (user「不自然にカメラ移動があるのは何故？」) As the deck comes up or goes the ship moves to her place over it in DECK_LEAN s: at the end of a ride through hyperspace she had jumped there in one picture, and was seen from the level instead of from above.
 const DECK_LEAN = 1.6;/* ★ */
-function planRide(c, dt = 0) { const on = deckOn() ? 1 : 0, was = trial.deckLean;trial.deckLean = was == null ? on : C.clamp(was + C.clamp(on - was, -dt / DECK_LEAN, dt / DECK_LEAN), 0, 1);const x = trial.deckLean, k = x * x * (3 - 2 * x);if (k > 0) c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT * (PLAN.open ? 1 : .7) * k));if (on && PLAN.open) deckRaise(c); }
+function planRide(c, dt) { const on = deckOn() ? 1 : 0, was = trial.deckLean;trial.deckLean = was == null || !(dt >= 0) ? on : C.clamp(was + C.clamp(on - was, -dt / DECK_LEAN, dt / DECK_LEAN), 0, 1);const x = trial.deckLean, k = x * x * (3 - 2 * x);if (k > 0) c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT * (PLAN.open ? 1 : .7) * k));if (on && PLAN.open) deckRaise(c); }
 function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760 && H > W) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
 
 // ---------- the operation plan before the battle (始める前の作戦図) ----------
