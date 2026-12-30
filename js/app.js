@@ -2124,11 +2124,26 @@ function sendEngineUpdate() {
   if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
   if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
-  eng.what.clear(); eng.reset = false;
+  if (eng.reset) pageStage('open');
+  eng.what.clear(); eng.reset = false;engineRenewSoon();
   (eng.sentStates ||= new Map()).set(msg.gen, msg.state); while (eng.sentStates.size > 3) eng.sentStates.delete(eng.sentStates.keys().next().value);/* 2026-12-28 for the answer that names its source (authoringGeometry) */
   YardEngineClient.post(msg);
 }
 function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfaces:{...s.surfaces,legacyArmor:s.surfaces.legacyArmor??(s.surfaces.armorOnly===1?undefined/* 2026-12-22 (review): such a record without a thickness of its own follows the hull plating's slider; written out here it came back from the engine and froze the faces at that thickness */:s.armor?.hull??0)}}:{}),armoredMaterial:undefined,structuralMaterial:undefined/* 2026-11-27 the structures' material record goes beside the state (msg.structuralRecord), never in it: the state is compared as public JSON (regression review) */,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value); }
+// 2026-12-30 (docs/trial-memory-2-2026-12-30.md) On a phone the Worker that has worked long is put away once its answers are here and nothing is being edited, and a new one takes the design over (YardEngineClient.renew): 1.2 GB less for an MC70.
+// Again before a trial, if it has worked since. eng.work: how long it has worked since the last time, ms.
+const RENEW_WORK=6000,RENEW_QUIET=3000;let renewTimer=0;
+function engineRenewSoon(){if(typeof heavyPage!=='function'||!heavyPage())return;clearTimeout(renewTimer);renewTimer=setTimeout(async()=>{if(eng.waiting||eng.statsGen<eng.gen||eng.interior?.early||live.active){engineRenewSoon();return;}if((eng.work||0)<RENEW_WORK||typeof trial!=='undefined'&&(trial.on||trial.busy)||document.hidden)return;await engineRenew();},RENEW_QUIET);}
+// What a phone's page was about when its browser ended it (no event tells the page): the heavy stage it is in, written to this tab and read when the page is back (pageStageRead), with the version it was. The same stages tell the loading screen
+// how far the wait is (loadShare, js/app.js 「loading screen」; /mnt/project-files/loading-screen/hook.md). null: nothing heavy is going on.
+const PAGE_STAGE='yard.pageStage',PAGE_STAGES={open:['設計の形を作っている',.05],figures:['設計の性能を計算している',.6],renew:['計算の後片付けをしている',.1],model:['公試用の3Dモデルを作っている',.3],draw:['公試の最初の画面を描いている',.9],targets:['公試の標的を用意している',1]};let pageStageNow=null;
+const pageVersion=()=>String(window.KS_FILES?.hashes?.['js/app.js']||'').slice(0,6);
+function pageStage(s){pageStageNow=s;try{if(s&&typeof loadShare==='function')loadShare(PAGE_STAGES[s][1]);const tab=window.sessionStorage;if(!s)tab.removeItem(PAGE_STAGE);else if(heavyPage())tab.setItem(PAGE_STAGE,JSON.stringify({s,name:ship?.name||'',v:pageVersion()}));}catch(e){}}
+function pageStageRead(){let q=null;try{q=JSON.parse(window.sessionStorage.getItem(PAGE_STAGE)||'null');}catch(e){}pageStage(null);addEventListener('pagehide',()=>pageStage(null));const w=q&&PAGE_STAGES[q.s];return w?`前回、「${esc(q.name||'設計')}」の${w[0]}時にページが閉じました。設計は残っています。（版 ${esc(q.v||'不明')}${q.v&&q.v!==pageVersion()?' → '+esc(pageVersion()):''}）`:'';}
+async function engineRenew(){
+  if(!YardEngineClient.renew||!ship||dragSnap||eng.waiting||eng.uploading||eng.scheduled||eng.error||eng.sentGen!==eng.gen||eng.statsGen!==eng.gen||eng.adoptedGen!==eng.gen||eng.geoGen!==eng.gen||(eng.work||0)<RENEW_WORK/3)return false;
+  const was=pageStageNow;pageStage('renew');try{const ok=await YardEngineClient.renew(eng.gen);eng.work=0;return ok;}finally{if(pageStageNow==='renew')pageStage(was);}
+}
 function enginePending() { return eng.adoptedGen < eng.gen; }
 function engineStatus() {
   const el = $('#engineStatus'); if (!el) return;
@@ -2289,7 +2304,7 @@ function onEngineGeometry(msg) {
   else if(msg.gen===eng.gen&&meshStore.pendingGeometry){const pending=meshStore.pendingGeometry;meshStore.pendingGeometry=null;msg={...pending,...msg,geos:{...pending.geos,...msg.geos}};}
   const ready=applied=>{
     if(!applied||dragSnap||msg.gen!==eng.gen){retainGeometry(msg);return;}
-    eng.geoGen=msg.gen;eng.ms=msg.totalMs;
+    eng.geoGen=msg.gen;eng.ms=msg.totalMs;eng.work=(eng.work||0)+(msg.totalMs||0);if(typeof pageStageNow!=='undefined'&&pageStageNow==='open')pageStage('figures');
     if((live.active||live.queued)&&st.foilView!=='stow')clearPreview();
     const statsGeometry=meshStore.pendingStatsGeometry;if(statsGeometry?.gen===msg.gen){meshStore.pendingStatsGeometry=null;applyGeometry(statsGeometry);}
     const surfaces=meshStore.pendingSurfaceGeometry;if(surfaces?.gen===msg.gen)meshStore.pendingSurfaceGeometry=null;
@@ -2358,7 +2373,7 @@ function onEngineStats(msg) {
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
-  eng.statsGen = msg.gen;
+  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.statsMs||0);if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'))pageStage(null);
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.early?{early:true,S,zones:null,decks:null,key:null}/* 2026-12-30 a bundled ship's shipped figures: the tables of its zones and decks come with the Worker's own */:msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
@@ -7398,7 +7413,7 @@ function start(hot) {
   // player has not selected. Continue starts its preparation when requested.
   if (draft) { boot?.step('draft', 'skip'); setShip(draft, {keepHistory: true,deferPreparation:!!(boot||hot?.title)}); }
   else boot?.step('draft', 'skip');
-  if (trialMarkRead()) { toast('前回、公試の準備中にページが閉じました。設計は残っています。次の公試は軽い表示で始めます。'); clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').hidden = true; }, 9000); }/* 2026-12-30 */
+  const stageWas = pageStageRead(), trialWas = trialMarkRead(); if (trialWas || stageWas) { const said = [stageWas || '前回、公試の準備中にページが閉じました。設計は残っています。', trialWas ? '次の公試は軽い表示で始めます。' : ''].filter(Boolean).map(t => '<span>' + t + '</span>').join(''), p = $('#pageEnded'); if (p) { p.innerHTML = said; p.hidden = false; }/* the title covers the notices: it is said there, for as long as the page stands */ toast(said, 9000); }/* 2026-12-30 */
   if (boot || hot?.title) showTitle(); else if (!draft) openBlankDesign()/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): a blank hull (it opened the Venator example) */;
 }
 
@@ -11081,8 +11096,11 @@ function trialTargetsHud(hud){
  const on=String(trialTargetsOn()),w=b.querySelector('[data-th="tgtq"]'),text=on==='true'?'標的あり':'標的なし';if(b.getAttribute('aria-checked')!==on)b.setAttribute('aria-checked',on);if(w&&sourceText(w)!==text)w.textContent=text;
 }
 function trialTargetsWanted(started=true){return (trial.on||!started)&&!trial.rts&&!trial.pat&&!trial.spectate&&trial.returnTo!=='title'&&(trial.mode==='trial'||!!trial.battlePlan?.targets);}
+// One thing at a time on a phone (user「負荷の高いところで流し込む処理を時間がかかってでも少なくする」): the target ship, which the Worker may have to build from its design, is asked for once the flown ship is there and has been drawn a while. false: another flight has begun.
+async function trialCalm(gen,ms=4000){if(!heavyPage())return true;for(let i=0;i<1200&&trial.resetGen===gen&&!(trial.on&&performance.now()-trial.startedAt>ms);i++)await new Promise(r=>setTimeout(r,100));return trial.resetGen===gen;}
 async function trialTargetsBattle(asked=false/* by the switch, in flight */){
  if(!trialTargetsWanted(false))return/* called from the reset, before the flight is on */;const gen=trial.resetGen;let a=null;
+ if(trialTargetsOn()&&typeof trialCalm==='function'&&!fleet.assets.has(TRIAL_TARGET.key)&&!await trialCalm(gen))return;
  if(trialTargetsOn())try{a=trial.p?.cls?.ground?await fleetAsset('at_at').catch(()=>trial.asset)/* 2026-12-27 before a building stand walkers, which give its size */:trial.ground||!fleetExampleData(TRIAL_TARGET.key)?trial.asset/* #181 copies of the vehicle itself; 2026-12-25 of the ship itself too when the target ship is not bundled with the game (the trial had no targets at all since the 26 designs) */:await fleetAsset(TRIAL_TARGET.key,fleetExampleOptions(TRIAL_TARGET.key));}catch(e){console.error(e);toast('標的艦を出せません：'+esc(e.message||e));return;}
  if(a?.p&&trial.resetGen===gen)trial.targetAsset=a/* also for a ship that arrives from a jump before the wait below is over */;if(asked&&trial.jump)toast('標的は、ジャンプを終えた所で出します');
  for(let i=0;i<2400&&(!trial.on||trial.jump)&&trial.resetGen===gen;i++)await new Promise(r=>setTimeout(r,50))/* the flight comes on once the reset has finished; a jump begun meanwhile is waited out (high-effort review 2026-11-24: the targets never came) */;if(!a?.p&&trialTargetsOn()/* switched on since: that call brings them */||asked&&!trialTargetsOn()||!trialTargetsWanted()||trial.resetGen!==gen||trial.jump)return;
@@ -11193,6 +11211,7 @@ async function trialStart(opts={}){
  if(ground){if(!trialReactorOn()){toast('電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。');return;}}
  else if(!opts.design&&!watch){const f=trialFigures(trialProfile());if(!f.ok&&!(typeof trialStands==='function'&&trialStands(S?{skyGate:S.skyGate,cls:S.cls}:null))){toast(S?.runningGear&&S.engN===0?S.runningGear.actuator?'ノズルがないため公試を行えません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試を行えません。車輪で走る公試は、「車両」として作った設計で行えます。'/* 2026-12-24 */:'加速度が 0 G のため公試を行えません');return;}}
  trial.busy=true;trialMark(true);if(!watch)loadShow(opts.battle||opts.rts?'艦隊戦の準備中…（旗艦の砲塔と射界を計算）':opts.patrol?'パトロールの準備中…（砲塔の旋回軸と射界を計算）':'公試の準備中…（砲塔の旋回軸と射界を計算）',opts.rts?'操艦準備':opts.battle?'艦隊戦':opts.patrol?'パトロール':'公試');
+ if(!opts.design&&!watch&&typeof engineRenew==='function'&&heavyPage()){trialPark();await engineRenew().catch(()=>false);}if(typeof pageStage==='function')pageStage('model');/* 2026-12-30 what the design screen drew and what the Worker let lie go first, then the trial's model is made */
  // v13 LOAD A ship of a fleet battle that is an example flies with the battle's precomputed profile; its figures
  // (seconds for a large ship) follow in the background (turret charge, hyperdrive class, craft systems).
  const exKey=opts.rts&&opts.design?opts.rts.w?.units?.get(opts.rts.uid)?.design:null,ex=exKey?fleetExampleData(exKey):null;
@@ -11209,7 +11228,7 @@ async function trialStart(opts={}){
   if(opts.escorts?.length){$('#lsText').textContent='随伴艦の3Dモデルを準備中…';for(const k of opts.escorts)await fleetAsset(k,{lite:true});}
   if(opts.patrol&&typeof patrolPortKey==='function'){const k=patrolPortKey(opts.system);if(k){$('#lsText').textContent='宇宙港の3Dモデルを準備中…';try{await patrolLoad(k);}catch(e){console.warn('patrol: no port',e);}}}}}
  catch(e){console.error(e);toast('公試を開始できません：'+esc(e.message||e));}finally{trial.busy=false;hideBusyOverlay();}
- const off=()=>{loadHide();trialMark(false);if(!trial.on)try{YardEngineClient.post({type:'trialEnd'});/* what the Worker put off for it goes on */}catch(e){}};
+ const off=()=>{loadHide();trialMark(false);if(typeof pageStage==='function')pageStage(null);if(!trial.on&&trial.parked)trialUnpark();if(!trial.on)try{YardEngineClient.post({type:'trialEnd'});/* what the Worker put off for it goes on */}catch(e){}};
  if(!a||trial.on||fleet.mode!=='design'){off();return;}
  if(!ground&&!(a.p.accel>0&&a.p.maxSpeed>0)&&!(typeof trialStands==='function'&&trialStands(a.p))){off();toast('加速度が 0 G のため公試を行えません');return;}
  trial.paused=false;trial.rts=opts.rts||null;trial.spectate=!!opts.rts?.spectate;trial.specCam='chase';trial.frameMs=0;trial.scaleAt=0;if(view)view.renderScale=trialLight()?.5:1;trial.mode=opts.battle||opts.rts?'battle':'trial';trial.battlePlan=opts.battle||null;trial.returnTo=opts.returnTo||null;trial.escortKeys=!opts.battle&&!opts.rts?(opts.escorts||[]).filter(k=>fleet.assets.has(k)):[];if(opts.system&&SYSTEMS[opts.system])trial.sysKey=opts.system;trial.sysKey=trial.sysKey||'coruscant';
@@ -11220,14 +11239,14 @@ async function trialStart(opts={}){
  trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
  view.off=[0,0,0];view.cam={...view.cam,target:[0,0,0],ortho:false};trialReset();
- trial.on=true;trialPark();trialMarkT=setTimeout(()=>trialMark(false),20000);trial.startedAt=performance.now();document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
+ trial.on=true;trialPark();if(typeof pageStage==='function')pageStage('draw');trialMarkT=setTimeout(()=>{trialMark(false);if(typeof pageStage==='function'&&pageStageNow==='draw')pageStage(null);},20000);trial.startedAt=performance.now();document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
  if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.feet=null;trial.keyFeet=trial.padFeet=0;trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
- trialMark(false);trialUnpark();trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
+ trialMark(false);if(typeof pageStage==='function')pageStage(null);trialUnpark();trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
  if(view)view.setLines('trialBeams',{pos:new Float32Array(0),col:new Uint8Array(0)});
  Object.assign(trial,{air0:0,low:false,land:null,landFold:null,yardWas:null,landUV:null,chart:null,ruins:null,cityThru:null,field:null});if(view)view.dropWorld?.();/* 2026-12-25 the ground, its city and their buffers go with the flight */
  if(view)view.setPuffs?.('trialPuffs',[]);
