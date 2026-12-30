@@ -1,0 +1,86 @@
+# 作例の数字を作り直すだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 作例の作り直し（一時）
+on:
+  push:
+    branches: ['gen/**']
+permissions:
+  contents: read
+concurrency:
+  group: gen-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gen:
+    name: 組 ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 0
+            keys: impellor,ground_spaceport,tx_130,rho_shuttle,barc_speeder,victory,at_ar,space_yacht,starspeeder_3000
+            shapes: impellor,ground_spaceport,tx_130,rho_shuttle,barc_speeder,victory,at_ar,space_yacht,starspeeder_3000,victory_republic
+          - n: 1
+            keys: orbital_spaceport,allegiance,laat_c_carrier,hag_m,tector,j_1,t2c_laser,interior_shuttle,firespray31
+            shapes: orbital_spaceport,allegiance,laat_c_carrier,hag_m,tector,j_1,t2c_laser,interior_shuttle,firespray31,tector_republic
+          - n: 2
+            keys: bulk_freighter,vindicator,scythe_havr_rail,scythe_havr,providence,at_sw,dreadnaught,t2_b,yt_950,starspeeder_1000
+            shapes: bulk_freighter,vindicator,scythe_havr_rail,scythe_havr,providence,at_sw,dreadnaught,t2_b,yt_950,starspeeder_1000
+          - n: 3
+            keys: proclamator,laav_i,freighter_spacecraft,lambda_shuttle,btl_a4,c9979_lander,broadsword_mavr_aa,at_st_a,consular,yt2400
+            shapes: proclamator,laav_i,freighter_spacecraft,lambda_shuttle,btl_a4,c9979_lander,broadsword_mavr_aa,at_st_a,consular,yt2400
+          - n: 4
+            keys: at_te,recusant,u_wing,procursator,at_rt,arc_170,kuat_harbor_control,acclamator,lm_432,jtype327
+            shapes: at_te,recusant,u_wing,procursator,at_rt,arc_170,kuat_harbor_control,acclamator,lm_432,jtype327
+          - n: 5
+            keys: gamma_transport,lucrehulk,sheathipede_shuttle,imperial,kuat_harbor_tier_m,gozanti,chariot_lavr,dp20,gr75,hwk290
+            shapes: gamma_transport,lucrehulk,sheathipede_shuttle,imperial,kuat_harbor_tier_m,gozanti,chariot_lavr,dp20,gr75,hwk290,imperator
+          - n: 6
+            keys: container_transport,immobilizer418,at_ap,invisible_hand,provocator,nu_shuttle,chariot_lavr_turret,tie_avenger_prototype,yt1300,vulture_droid_remodel
+            shapes: container_transport,immobilizer418,at_ap,invisible_hand,provocator,nu_shuttle,chariot_lavr_turret,tie_avenger_prototype,yt1300,vulture_droid_remodel
+          - n: 7
+            keys: nebulon_b_imperial,ig_227,raider_ii,nebula,blade_wing,kuat_ring_gate,tie_in_remodel,tie_d,vcx100,st70
+            shapes: nebulon_b_imperial,ig_227,raider_ii,nebula,blade_wing,kuat_ring_gate,tie_in_remodel,tie_d,vcx100,st70
+          - n: 8
+            keys: chi_dropship,at_st,marauder,hcvw_a6,ground_shield_gate,b2_heavy_gun,t2c_railgun,chariot_lavr_apc,t2_apc,hyena_bomber_remodel
+            shapes: chi_dropship,at_st,marauder,hcvw_a6,ground_shield_gate,b2_heavy_gun,t2c_railgun,chariot_lavr_apc,t2_apc,hyena_bomber_remodel
+          - n: 9
+            keys: munificent_container,spha_t,jv7_shuttle,og_9,at_ha,aril_freighter,tie_sa,cargo_spaceship,a_sf_01_b_wing,kontos
+            shapes: munificent_container,spha_t,jv7_shuttle,og_9,at_ha,aril_freighter,tie_sa,cargo_spaceship,a_sf_01_b_wing,kontos
+          - n: 10
+            keys: mc70,aat,sentinel_lander,at_se,at_act,btl_b,dreadnaught_vwing,gladiator,x_wing_remodel,trade_light_freighter
+            shapes: mc70,aat,sentinel_lander,at_se,at_act,btl_b,dreadnaught_vwing,gladiator,x_wing_remodel,trade_light_freighter
+          - n: 11
+            keys: golan_m3185,laat_i_gunship,at_sp,venator,kuat_harbor_tier_l,broadsword_mavr_howitzer,sabre_tank,cr90,ton_falk,clone_z_95_remodel
+            shapes: golan_m3185,laat_i_gunship,at_sp,venator,kuat_harbor_tier_l,broadsword_mavr_howitzer,sabre_tank,cr90,ton_falk,clone_z_95_remodel
+          - n: 12
+            keys: secutor,nebulon_b,enforcer,mtt,kappa_shuttle,kuat_harbor_tier_xl,theta_barge,k7_nubian,a_wing_remodel,v_wing_remodel
+            shapes: secutor,nebulon_b,enforcer,mtt,kappa_shuttle,kuat_harbor_tier_xl,theta_barge,k7_nubian,a_wing_remodel,v_wing_remodel,secutor_republic
+          - n: 13
+            keys: hmp_gunship,compellor,spha_rail,at_at,mon_mothma,broadsword_mavr_rail,broadsword_mavr_missile,arquitens_546,droid_tri_fighter,v_19_torrent_remodel
+            shapes: hmp_gunship,compellor,spha_rail,at_at,mon_mothma,broadsword_mavr_rail,broadsword_mavr_missile,arquitens_546,droid_tri_fighter,v_19_torrent_remodel,arquitens_republic
+          - n: 14
+            keys: droch_boarder,dominator,zeta_carryall,lucrehulk_transport,imperial2,broadsword_mavr,at_pt,republic_sd,hammerhead,brahatok
+            shapes: droch_boarder,dominator,zeta_carryall,lucrehulk_transport,imperial2,broadsword_mavr,at_pt,republic_sd,hammerhead,brahatok
+          - n: 15
+            keys: vigil,munificent,havw_a6,hag,consolidator,av_7,dsd1,tie_ln_remodel,charger_c70,skipray
+            shapes: vigil,munificent,havw_a6,hag,consolidator,av_7,dsd1,tie_ln_remodel,charger_c70,skipray
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/refresh-examples.cjs --jobs 3 --keys ${{ matrix.keys }}
+      - run: node scripts/example-shapes.cjs --jobs 3 --keys ${{ matrix.shapes }}
+        if: always()
+      - run: |
+          mkdir out; cp data/examples/manifest.json out/; for k in $(echo ${{ matrix.keys }} | tr , ' '); do cp -r data/examples/$k out/; done
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: g${{ matrix.n }}
+          path: out
+          retention-days: 3
