@@ -604,6 +604,16 @@ root.KS_EN={
  "2880TT 3連装超重ターボレーザー": "2880 TT Triple Super-heavy Turbolaser",
  "2880TT 3連装": "2880 TT Triple",
  "R24 20。3門×2880 TT。": "R24 sheet 20. 3 × 2880 TT.",
+ // 2026-12-30 the Mon Calamari ships' ball guns
+ "182kt 3連装球状点防御軽ターボレーザー（円座）": "Triple 182 kt Spherical Point-Defense Light Turbolaser (round mount)",
+ "182kt 球状PD 3連装 円座": "182 kt ball PD triple, round",
+ "円い受け座に載せた小型の球状砲塔。上に照準器を持つ。3門×182 kt、砲身2.22 m。球体ごと旋回・俯仰し、対艦射撃と艦載機・ミサイルの迎撃を兼ねる。": "A small ball turret on a round mount, with a sight on top. 3 × 182 kt, barrels of 2.22 m. The whole ball trains and elevates; it fires on ships and takes on craft and missiles.",
+ "200TT 6連装シャッター式ターボレーザー": "200 TT Sextuple Shutter Turbolaser",
+ "200TT シャッター6連装": "200 TT shutter sextuple",
+ "船体の面の下に据え、面をそのまま扉にする6連装砲塔。撃つときに扉が船体の曲面に沿って開き、砲が向き、撃ち終わると戻って閉じる。扉は付けた所の船体の形になる。6門×200 TT、砲身9.8 m。": "A six-gun turret set in under the hull's face, with that face as its door. To fire, the door opens along the hull's curve and the guns train; afterwards they turn back and it shuts. The door takes the shape of the hull where it is fitted. 6 × 200 TT, barrels of 9.8 m.",
+ "200TT 4連装球状ターボレーザー": "200 TT Quad Ball Turbolaser",
+ "200TT 球4連装": "200 TT ball quad",
+ "円い受け座に載せた直径15 mの球状砲塔に、長い砲身を上下2門ずつ並べる。球体ごと旋回・俯仰する。4門×200 TT、砲身17.2 m。": "A ball turret 15 m across on a round mount, with long barrels in two pairs, one above the other. The whole ball trains and elevates. 4 × 200 TT, barrels of 17.2 m.",
  // 2026-12-27 the small-ship weapons S01-S11 (docs/small-ship-weapons-2026-12-27.md)
  "200MT 単装軽ターボレーザー（小型艦）": "200 MT Single Light Turbolaser (small ships)",
  "200MT 単装 小型": "200 MT Single Small",
