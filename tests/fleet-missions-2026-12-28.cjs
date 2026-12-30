@@ -98,7 +98,7 @@ const CASES={
  scout_first:[()=>{const b=battle({A:[['victory'],['arquitens_546']],B:[['munificent']],d:200});for(const u of b.w.units.values())if(u.side===1)u.warp={};return b;},()=>battle({A:[['victory'],['vindicator']],B:[['munificent']],d:60})],
  rear_guard:[()=>battle({A:[['vindicator'],['vindicator']],B:[['providence']],d:60}),()=>battle({A:[['victory'],['victory']],B:[['munificent']],d:60})],
  charge_cover:[()=>{const b=battle({A:[['imperial2'],['arquitens_546']],B:[['providence']],d:40});const u=b.u('imperial2-A00');u.underFire=true;u.raised=b.w.battles.get(5).t0;u.shield=u.shieldMax*.2;return b;},()=>battle({A:[['imperial2'],['arquitens_546']],B:[['providence']],d:40})],
- delay:[()=>{const b=battle({A:[['victory']],B:[['nebula']],d:50,air:false});R.orderStance(b.w,0,{kind:'defend'},'ai');return b;},()=>battle({A:[['victory']],B:[['nebula']],d:50,air:false})]/* 2026-12-30 was a Providence, the same */,
+ delay:[()=>{const b=battle({A:[['victory']],B:[['republic_sd']],d:50,air:false});R.orderStance(b.w,0,{kind:'defend'},'ai');return b;},()=>battle({A:[['victory']],B:[['republic_sd']],d:50,air:false})]/* 2026-12-30 was a Providence, the same */,
  screen:[()=>battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:30}),()=>battle({A:[['venator'],['victory']],B:[['munificent']],fa:'republic',d:120})]
 };
 test('every card has its case here',()=>assert.deepEqual(Object.keys(CASES).sort(),Object.keys(R.ACTION_CARDS).sort()));
