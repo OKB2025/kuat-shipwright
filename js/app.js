@@ -2285,7 +2285,7 @@ function finishEngineAdoption(msg,applied){
   if(st.foilView==='stow')foilPreview(true);
   if(eng.fitOnGeometry){eng.fitOnGeometry=false;fitCamera(eng.keepCam);}
   if(st.plateFace&&ship._geoProxy?.surfaces)plateFaceShow(st.plateFace.id,st.plateFace.face);/* 2026-12-23 its outline follows the structure to its new place and shape: as soon as the list of faces is in, which mostly comes with the second answer (onEngineSurfaceGeometry) */
-  hideBusyOverlay();refreshOverlay();renderPanelInfo();updateAviationUI();refreshDerivedPanel();autosave();if(typeof pendingSave!=='undefined'&&pendingSave)completePendingSave();
+  hideBusyOverlay(true);refreshOverlay();renderPanelInfo();updateAviationUI();refreshDerivedPanel();autosave();if(typeof pendingSave!=='undefined'&&pendingSave)completePendingSave();
   if(titleVisible())titleStatus();
   engineStatus();
 }
@@ -2400,7 +2400,7 @@ function onEngineStats(msg) {
 }
 function onEngineError(msg) {
   console.error('engine:', msg.message, msg.stack);
-  if (msg.job === 'update') { eng.waiting = false; if (msg.gen === eng.gen) { eng.error=msg.message;eng.geoGen = eng.statsGen = eng.adoptedGen = msg.gen; hideBusyOverlay(); } engineStatus(); toast('計算できませんでした：' + esc(msg.message)); if (eng.gen > eng.sentGen) kickEngine();
+  if (msg.job === 'update') { eng.waiting = false; if (msg.gen === eng.gen) { eng.error=msg.message;eng.geoGen = eng.statsGen = eng.adoptedGen = msg.gen; hideBusyOverlay(true); } engineStatus(); toast('計算できませんでした：' + esc(msg.message)); if (eng.gen > eng.sentGen) kickEngine();
     /* 2026-12-22 the windows that were waiting for these figures say that none are coming, and are not left at 計算中 */
     if (msg.gen === eng.gen && ship && !dragSnap) { if (st.tab === 'systems' || designUI.drawer && ['decks', 'zones'].includes(designUI.layout)) renderPanel(); else { refreshZoneList(); if (typeof refreshArmorList === 'function') refreshArmorList(); } if (typeof refreshZoneOverlay === 'function') refreshZoneOverlay(); } }
 }
@@ -2522,8 +2522,9 @@ function liveHidden() {
   return out;
 }
 let busyT = 0;
-function showBusyOverlay(text, background = false, kind = 'design') { const el = $('#busy'); if (!el || titleVisible() || background && (eng.failed || eng.error)/* 2026-12-30 nothing is being worked out: the card stayed for good */) return; if (typeof loadWait === 'function' && loadWait(text || '設計を展開中…', kind, background ? loadOpening : null)) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
-function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; if (typeof loadWaitEnd === 'function') loadWaitEnd(); }
+function showBusyOverlay(text, background = false, kind = 'design') { const el = $('#busy'); if (!el || titleVisible()) return; if (background && (eng.failed || eng.error)) { if (typeof loadWaitEnd === 'function') loadWaitEnd(); return; }/* 2026-12-30 nothing is being worked out: the card stayed for good */ if (kind === 'open' && eng.failed) return; if (background !== 'away'/* the draft goes on being worked out behind a fleet: the small card only */ && typeof loadWait === 'function' && loadWait(text || '設計を展開中…', kind, background === true ? loadOpening : null)) return; el.classList.toggle('background', !!background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
+// worked: a design has been worked out, which is not the end of the wait for another one that is being read, or for a battle.
+function hideBusyOverlay(worked) { if (worked === true && typeof load === 'object' && load.mine) return; clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; if (typeof loadWaitEnd === 'function') loadWaitEnd(); }
 // ---------- loading screen (v17; 2026-12-30 user「その間の読み込みに実際のいい感じに撮った映画風の写真や動かし方のコツなどを流すとか」, docs/loading-screen-2026-12-30.md) ----------
 // Every change of scene (a flight, a battle, the 3D view of a fleet battle, a large design) loads behind it: pictures taken by the game itself
 // (data/loading/<key>.webp), a tip on how to handle things, and how far the loading is. One picture is in memory, two while one gives way to the next, none once the screen is gone.
@@ -2579,37 +2580,42 @@ const LOAD_TIPS=[
  '「透視」を押すと、船体の中の部品と区画が見えます。'
 ],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',10],['地上戦','ground',6],['設計','design',5]];
 const LOAD_AT={pic:7000,plate:700,wait:1000};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by; how long a wait with a small card goes on before the screen takes its place */
-const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0,leave:0,leaving:false};
+const load={on:false,timer:0,late:0,wait:0,byWait:false,hold:false,mine:false,said:[],kind:'',pics:[],tips:[],share:null,seq:0,leave:0,leaving:false};
 // What is waited for, by the words of its title: which pictures and tips suit it.
 const loadKindOf=title=>/設計/.test(title||'')?'design':/地上/.test(title||'')?'ground':/艦隊/.test(title||'')?'battle':'space';
 // Those that suit it first, each lot in an order of its own; the picture seen last comes last.
 function loadDeal(list,kind,suits){const mix=l=>{for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]];}return l;},fit=q=>suits(q).split(' ').includes(kind);return [...mix(list.filter(fit)),...mix(list.filter(q=>!fit(q)))];}
 function loadTipList(){let i=0;return LOAD_TIP_GROUPS.flatMap(([head,suits,n])=>LOAD_TIPS.slice(i,i+=n).map(text=>({head,suits,text})));}
 function loadShow(text,title,kind){
- const el=$('#loadScreen');if(!el)return;load.byWait=false;load.leave++;load.leaving=false;clearTimeout(load.wait);{const out=$('#lsOut');if(out)out.hidden=true;}$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
+ const el=$('#loadScreen');if(!el)return;load.byWait=false;load.leave++;load.leaving=false;load.hold=load.mine=false;clearTimeout(load.wait);{const out=$('#lsOut');if(out)out.hidden=true;}$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
  if(load.on)return;load.on=true;hideBusyOverlay();load.kind=kind||loadKindOf(title);load.seq++;load.pics=loadDeal(LOAD_PICS,load.kind,q=>q[1]);load.tips=loadDeal(loadTipList(),load.kind,q=>q.suits);
  {const last=LS.get(LOAD_LAST),i=load.pics.findIndex(q=>q[0]===last);if(i>=0)load.pics.push(...load.pics.splice(i,1));}
  loadShare(null);el.classList.remove('out','late','soft');el.hidden=false;clearTimeout(load.late);load.late=setTimeout(()=>{if(!load.on)return;el.classList.add('late');loadNext();},LOAD_AT.plate);
 }
 // A wait that starts with the small card (a design that opens, a battlefield's vehicles): after a second the screen takes the card's place, and it goes as the wait ends. True: the screen is up and says the text.
-const LOAD_WAITS={design:'設計',battle:'艦隊戦',ground:'地上戦'};
-// free: the wait of something that may be used meanwhile (a design being worked out), as a question whether the screen may still come; it then has a way out (loadOut).
+const LOAD_WAITS={design:'設計',open:'設計',list:'艦隊',battle:'艦隊戦',ground:'地上戦'};
+// A design that opens has the screen from the first picture on, before the one it leaves is taken away (2026-12-30 user「設計を開く時に一瞬別の画面が出てくる」: the design screen stood there half set up, or with
+// the design before): kind 'open' while it is read, then free, the question whether it is that design which is being worked out. While it is worked out it may be used all the same: there is a way out (loadOut).
+// So has a battle that is made ready with no screen of its own behind it yet (at once).
 function loadWait(text,kind='design',free=null,still=null){
- clearTimeout(load.wait);
+ clearTimeout(load.wait);load.mine=kind==='open'||kind==='battle';const open=kind==='open'||!!free&&free(),at=open||kind==='battle'&&!voy.open&&!trial.on;
  if(load.on){
   if(!load.byWait&&!load.leaving)return false;/* a flight's own screen */
-  if(free&&(load.leaving||!free(true))){loadWaitEnd();return false;}
-  load.byWait=true;load.leave++;load.leaving=false;/* one wait after the other: the same screen goes on */$('#lsText').textContent=text;$('#lsOut').hidden=!free;return true;
+  if(free&&!open){loadWaitEnd();return false;}
+  load.byWait=true;load.leave++;load.leaving=false;/* one wait after the other: the same screen goes on */load.hold=true;$('#lsText').textContent=text;$('#lsOut').hidden=!free;return true;
  }
+ if(free&&!open)return false;
  const come=()=>{
-  if(load.on||document.hidden||free&&!free(false)||still&&!still())return;
-  loadShow(text,LOAD_WAITS[kind]||'準備',kind);if(!load.on)return;load.byWait=true;clearTimeout(load.late);$('#lsOut').hidden=!free;$('#loadScreen').classList.add('late','soft');loadNext();
+  if(load.on||document.hidden&&!at||still&&!still())return;const mine=load.mine;
+  loadShow(text,LOAD_WAITS[kind]||'準備',kind==='open'?'design':kind==='list'?'battle':kind);if(!load.on)return;load.byWait=true;load.mine=mine;load.hold=true;$('#lsOut').hidden=!free;
+  if(!at){clearTimeout(load.late);$('#loadScreen').classList.add('late','soft');loadNext();}/* at once: a dark ground first, the pictures after LOAD_AT.plate, so that a short wait shows none */
  };
+ if(at){come();return load.on;}
  load.wait=setTimeout(come,LOAD_AT.wait);return false;
 }
-function loadWaitEnd(){clearTimeout(load.wait);if(load.byWait&&load.on){load.byWait=false;loadHideSoon();}}
-// Whether a design that was just opened may have the screen while it is worked out: not a lesson's, not once the player is elsewhere, not after an error. on: the screen is up from the reading of the design.
-const loadOpening=on=>!!eng.opening&&eng.ready&&!eng.error&&(on||eng.adoptedGen!==eng.gen)&&fleet.mode==='design'&&!voy.open&&!trial.on&&!titleVisible()&&!document.body.classList.contains('tut-on')&&!camp.edit&&!(typeof gsOn==='function'&&gsOn());
+function loadWaitEnd(){clearTimeout(load.wait);load.mine=false;if(load.byWait&&load.on){load.byWait=false;loadHideSoon();}}
+// Whether it is a design being worked out, with the design screen under it, that is waited for.
+const loadUnworked=s=>!s._geoProxy||eng.adoptedGen<eng.designGen/* a draft put back after a lesson keeps the shapes of before */,loadOpening=()=>!!ship&&loadUnworked(ship)&&!ship._deferredPreparation&&!eng.failed&&!eng.error&&fleet.mode==='design'&&!voy.open&&!trial.on&&!titleVisible()&&!(typeof gsOn==='function'&&gsOn());
 // The way out: the design as far as it is, with the small card until it is done.
 function loadOut(){if(!load.on||!load.byWait)return;load.byWait=false;loadHide();const el=$('#busy');if(el&&!eng.error&&eng.adoptedGen!==eng.gen){el.classList.add('background');el.hidden=false;}}
 // How far it is, 0 to 1, as the loading says (never back); null: not known, the bar only shows that it goes on.
@@ -2618,7 +2624,8 @@ function loadShare(k){
  load.share=Math.max(load.share||0,C.clamp(+k,0,1));bar.classList.remove('any');bar.style.setProperty('--k',load.share.toFixed(3));bar.setAttribute('aria-valuenow',String(Math.round(load.share*100)));if(n)n.textContent=Math.round(load.share*100)+'%';
 }
 function loadHide(){
- const el=$('#loadScreen');if(!el||!load.on)return;load.on=false;load.byWait=false;load.leaving=false;load.seq++;clearInterval(load.timer);clearTimeout(load.late);el.classList.add('out');
+ const el=$('#loadScreen');if(!el||!load.on)return;load.on=false;load.byWait=false;load.leaving=false;load.hold=load.mine=false;load.seq++;clearInterval(load.timer);clearTimeout(load.late);el.classList.add('out');
+ {const l=load.said.splice(0),say=()=>{if(load.on){load.said.unshift(...l);return;}if(l.length){toast(...l.shift());if(l.length)setTimeout(say,2700);}};say();}/* what was said meanwhile, one after the other */
  setTimeout(()=>{if(load.on)return;el.hidden=true;el.classList.remove('out','late','soft');loadClear();},320);
 }
 const loadDrop=f=>{const i=f?.querySelector?.('img');if(i)i.removeAttribute('src');/* the browser lets its pixels go at once, not when it next clears up */f?.remove();};
@@ -2728,7 +2735,7 @@ function setShip(s, opts) {
   // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): the windows of the design before (区画割, 甲板, 性能 …) close with it, before the panel is drawn. They were closed
   // after it: the zone window left open drew itself for the new ship first, and a large one opened from the title then stopped the screen for 8-22 s.
   if(typeof designUI!=='undefined'&&designUI.source!==s){designUI.drawer=false;designUI.layout=null;}if(st.tab==='systems')st.tab='edit';
-  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.opening=opts?.opening===true;eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
+  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
@@ -3665,7 +3672,7 @@ function partInfoHTML(pt) {
 
 // ---------- toast ----------
 let toastT = 0;
-function toast(msg, ms = 2600) { const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
+function toast(msg, ms = 2600) { if (typeof load === 'object' && load.on && load.hold) { load.said.push([msg, ms]); return; }/* something opens under the loading screen: said when that has gone */ const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
 function toastDiff(label, a, b) {
   const items = [];
   const pct = (x, y) => x > 0 ? (y - x) / x : 0;
@@ -4467,13 +4474,13 @@ function openBlankDesign(hullKey = 'wedge') {
   return s;
 }
 async function openExample(key) {
-  showBusyOverlay('設計を準備中…');
+  showBusyOverlay('設計を準備中…', false, 'open');
   if (!await LocalExamples.need(key)) { hideBusyOverlay(); if (!ship || ship._deferredPreparation) showTitle('load'); return null; }
   try {
     const r = await YardEngineClient.request('build', {key, doctrine: voyDoctrineOf(key) || null}/* 2026-12-27; 2026-12-30 put in by the Worker, whose own copy then stays the design that is opened */);
     const s = JSON.parse(r.state);
     st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
-    setShip(s, {busyText: '設計を展開中…', opening: true}); autosave();
+    setShip(s, {busyText: '設計を展開中…'}); autosave();
     toast(`「${esc(s.name)}」を開きました`);
     return s;
   } catch (e) { console.error(e); hideBusyOverlay(); toast('開けませんでした：' + esc((await LocalExamples.said(key, e)).message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); return null; }
@@ -4645,7 +4652,7 @@ const LocalExamples = {
   // The file is brought here if it is not: false when it cannot be, and the reason is said.
   async need(key) {
     const a = this.asset(key); if (!a || this.kept.has(a.sha256) || !window.caches) return true; await this.scanned; if (this.kept.has(a.sha256)) return true;
-    let t; toast(`「${esc(exampleOf(key)?.name || key)}」をダウンロード中…`);
+    let t; { const text = `「${exampleOf(key)?.name || key}」をダウンロード中…`; if (typeof load === 'object' && load.hold) $('#lsText').textContent = text; else toast(esc(text)); }
     try { await Promise.race([this.fetch(a.url, a.sha256), new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('still downloading'), {name: 'SlowError'})), 45000); })]); return true; }
     catch (e) { console.warn('design not downloaded', key, e?.message); toast(esc(this.why(key, e))); return false; } finally { clearTimeout(t); }
   },
@@ -4756,23 +4763,23 @@ async function designRowPress(b, leave, again) {
 }
 const openDesign = src => src.startsWith('save:') ? loadSaved(src.slice(5)) : openExample(src);
 const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
-const saveConverted = s => SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);/* what was changed in it is told once, in a notice: no loading screen comes over that (2026-12-30) */
 async function loadSaved(id) {
+  showBusyOverlay('設計を準備中…', false, 'open');
   try {
-    const found = await Store.find(id); if (!found) throw new Error('見つかりません'); const {stale, ...rec} = found;
+    const slow = setTimeout(hideBusyOverlay, 15000)/* an account that does not answer does not hold the screen */, found = await Store.find(id).finally(() => clearTimeout(slow)); if (!found) throw new Error('見つかりません'); const {stale, ...rec} = found;
     const s = C.deserialize(await unpack(rec.data),{deferPlacementGeometry:true}); s.saveId = rec.guest ? newSaveId() : rec.id;/* 2026-12-28 a design that came with a challenge stays as it came: a save of it is the player's own, a new one */
     // 2026-12-16 #116 (user「変換したらそれで保存して次は出さない」): a save converted on load is written back to its own record at once, so
     // the next load reads the converted design and shows no notice again. Only the record's design data is replaced: its class, length,
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
-    const converted = saveConverted(s);
-    setShip(s, {opening: !converted}); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
+    setShip(s); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
       catch (e) { console.warn('converted save not written back', e?.message); }
     }, 0);
-  } catch (e) { toast('開けませんでした：' + esc(e.message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); }
+  } catch (e) { hideBusyOverlay(); toast('開けませんでした：' + esc(e.message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); }
 }
 async function exportDesign() {
   const json = JSON.stringify(typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship));
@@ -4789,7 +4796,7 @@ async function exportDesign() {
   toast('下の欄の文字列をコピーして保管してください');
 }
 function importText(txt) {
-  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s, {opening: !saveConverted(s)}); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
+  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
   catch (e) { toast('読み込めませんでした：' + esc(e.message || '形式を確認してください')); return false; }
 }
 function openSheet() { $('#sheet').hidden = false; $('#sheetBg').hidden = false; $('#nameInput').value = ship.name; renderSaves(); }
@@ -5954,9 +5961,10 @@ function designUIPanel(){
  const dock=$('#dock');if(!dock)return;
  const active=!!ship&&fleet.mode==='design'&&!trial.on&&!voy.open;
  if(designUI.source!==ship){delete st.newTechGen;delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
- const layout=designUI.layout||'new';
+ const layout=designUI.layout||'new',enter=active&&!document.body.classList.contains('designer-ui');if(enter)dock.classList.add('still');/* 2026-12-30 its drawer is shut as the screen comes, it does not shut before the eye (after a trial it stood there for a fifth of a second) */
  document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
  dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&['edit','list','performance','zones','gunsys'].includes(layout));dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
+ if(enter){void dock.offsetWidth;dock.classList.remove('still');}
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
@@ -7533,6 +7541,11 @@ const TITLE_FIELDS = ['cls', 'hull', 'zoning', 'L', 'W', 'H', 'name'], titleOthe
 const titleVehicle = () => titleState.cls === 'vehicle';
 function titleKind(vehicle) { if (titleVehicle() !== vehicle) for (const k of TITLE_FIELDS) [titleState[k], titleOther[k]] = [titleOther[k], titleState[k]]; }
 const titleApi = {show: () => showTitle(), hide: () => hideTitle(), get visible() { return !$('#title')?.hidden; }};
+// The saved designs for the screen the title gives way to, read while it still stands; null: something else has been pressed meanwhile. A list that takes its time has the loading screen.
+async function titleSaves(none = []) {
+  const at = openTurn, was = titleVisible(); loadWait('保存した設計を準備しています', 'list'); let list; try { list = await Store.list(); } catch (e) { list = none; } finally { loadWaitEnd(); }
+  return at === openTurn && was === titleVisible() ? list : null;
+}
 function titleVisible() { const t = $('#title'); return !!t && !t.hidden; }
 // 2026-12-30 (user「母港のホログラムは固定で…代表的艦艇をランダムで出す形(動画)で」, docs/title-film-2026-12-30.md) Beside the menu stands the hologram of one of these ships, another one each time the harbour opens. It is a film
 // recorded by the game's own renderer (scripts/film/), not drawn here: nothing of the 3D view is made ready or drawn for the title. Its files: data/title/holo/<key>.webp (the still picture), .mp4 and -av1.mp4.
@@ -7551,10 +7564,11 @@ function showTitle(panel) {
   hideBusyOverlay(); if (panel === 'voyage' || panel === 'design' || panel === 'sandbox') { titleState.mode = panel; titleState.panel = null; } else if (panel === 'missions' || panel === 'msn') { titleState.mode = 'voyage'; titleState.panel = panel; } else { titleState.panel = panel || null; if (panel) titleState.mode = 'design'; } renderTitle();
   if (!window.matchMedia?.('(pointer: coarse)').matches) setTimeout(() => t.querySelector('.tmenu:not([disabled])')?.focus?.({preventScroll: true}), 30);
 }
-function hideTitle() {
-  const t = $('#title'); if (!t) return; if (typeof designPics === 'object') designPics.stop();
+// away: it gives way to another screen (a fleet, a mission), not to the design screen.
+function hideTitle(away) {
+  const t = $('#title'); if (!t) return; if (away !== true && ship && !document.body.classList.contains('designer-ui') && typeof designUIPanel === 'function') designUIPanel();/* 2026-12-30 set up before it is seen */ if (typeof designPics === 'object') designPics.stop();
   t.hidden = true; document.body.classList.remove('title-open'); titleHoloShow();
-  if (ship && !ship._geoProxy && !ship._deferredPreparation/* 2026-12-22: a draft that was not opened is not being worked out: the card stayed for good beside a fleet or a mission */) showBusyOverlay('設計を展開中…',true);
+  if (ship && (!ship._geoProxy || eng.adoptedGen < eng.designGen) && !ship._deferredPreparation/* 2026-12-22: a draft that was not opened is not being worked out: the card stayed for good beside a fleet or a mission */) showBusyOverlay('設計を展開中…',away===true?'away':true);
   requestDraw(); renderSpecTargets();
 }
 function draftMeta() { try { return JSON.parse(LS.get('yard.draft3.meta') || 'null'); } catch (e) { return null; } }
@@ -7583,7 +7597,7 @@ function titleHomeRender(meta) {
 }
 // The last fleet battle's setup once more: its page opens and the fleet sails as soon as its ships are ready, unless the player touches the page first.
 async function titleAgain() {
-  hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', 'sortie'); const s = voy.setup, box = $('#voySetup'), ON = ['pointerdown', 'keydown', 'change', 'click']; let stop = false, gone = false; const off = e => { if (!e.repeat) stop = true; }, done = () => ON.forEach(k => window.removeEventListener(k, off, true));
+  const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true); voyOpen('setup', 'sortie'); const s = voy.setup, box = $('#voySetup'), ON = ['pointerdown', 'keydown', 'change', 'click']; let stop = false, gone = false; const off = e => { if (!e.repeat) stop = true; }, done = () => ON.forEach(k => window.removeEventListener(k, off, true));
   await new Promise(r => setTimeout(r, 0)); ON.forEach(k => window.addEventListener(k, off, true)); toast('同じ条件で出撃します。画面に触れると止まります');
   for (let i = 0; i < 240 && !stop; i++) { await new Promise(r => setTimeout(r, 250)); if (!voy.open || voy.screen !== 'setup' || voy.setup !== s) { gone = true; break; } const b = box?.querySelector('[data-voy="start"]'); if (i > 3 && b && !b.disabled && !stop) { done(); b.click(); return; } }
   done(); if (!gone) toast(stop ? '自動の出撃を止めました' : 'まだ出撃できません。艦隊と条件を確かめてください');
@@ -7872,7 +7886,7 @@ function bindTitle() {
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { const was = savesMark(); missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null); savesRead().then(() => { if (titleState.panel === 'missions' && savesMark() !== was) missionSideRender(); }); return; }
     if (d.mmMode) { mm.mode = d.mmMode === 'fleet' ? 'fleet' : 'patrol'; mmSave(); missionMapRender(); gmCenter('mission', mmSel()); return; }
     if (d.mmFleet === 'go') { missionFleetGo(); return; }
-    if (d.title === 'orbat') { hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', d.title === 'orbat' ? 'orbat' : 'sortie'); return; }
+    if (d.title === 'orbat') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true);/* once the next screen can stand there: the design screen showed between them */ voyOpen('setup', d.title === 'orbat' ? 'orbat' : 'sortie'); return; }
     if (d.titlePatrol) { voyPatrol(d.titlePatrol); return; }
     if (d.patrolSys) { if (SYSTEMS[d.patrolSys]) { patrolOpt.sys = d.patrolSys; patrolSave(); renderTitle(); } return; }
     if (d.patrolCiv != null) { patrolOpt.civ = +d.patrolCiv; patrolSave(); renderTitle(); return; }
@@ -7881,8 +7895,8 @@ function bindTitle() {
     if (e.target.closest('[data-patrol-more]')) { const k = e.target.closest('[data-patrol-more]').dataset.patrolMore; if (patrolOpt.escorts.length < PATROL_ESCORTS) patrolOpt.escorts.push(k); else toast(`随伴艦は ${PATROL_ESCORTS} 隻までです`); patrolSave(); renderTitle(); return; }
     if (d.patrolEsc) { const k = d.patrolEsc, i = patrolOpt.escorts.indexOf(k); if (i >= 0) patrolOpt.escorts = patrolOpt.escorts.filter(x => x !== k); else if (patrolOpt.escorts.length < PATROL_ESCORTS) patrolOpt.escorts.push(k); else toast(`随伴艦は ${PATROL_ESCORTS} 隻までです`); patrolSave(); renderTitle(); return; }
     if (d.title === 'continue') { if (ship) {prepareDeferredDraft();hideTitle();} return; }
-    if (d.title === 'sortie') { hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', 'sortie'); voy.home = true; voyRenderSetup(); return; }
-    if (d.title === 'units') { hideTitle(); voy.saves = await Store.list().catch(() => []); vfm.back = null; voyUnitsOpen(); return; }
+    if (d.title === 'sortie') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true); voyOpen('setup', 'sortie'); voy.home = true; voyRenderSetup(); return; }
+    if (d.title === 'units') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true); vfm.back = null; voyUnitsOpen(); return; }
     if (d.title === 'examples') { titleState.panel = 'examples'; renderTitle(); const was = savesMark(); savesRead().then(() => { if (titleState.panel === 'examples' && savesMark() !== was) titleGalleryRender(); }); return; }
     if (d.title === 'new' || d.title === 'load' || d.title === 'vehicle') { titleState.panel = titleState.panel === d.title ? null : d.title; renderTitle(); return; }
     if (d.titleVehicle) { const v = C.VEHICLE_TYPES[d.titleVehicle]; if (v) { Object.assign(titleState, {L: v.dims[0], W: v.dims[1], H: v.dims[2]}); renderTitle(); } return; }
@@ -13765,7 +13779,7 @@ function missionSideRender(){
  else side.innerHTML=gmSysCardHTML(sel,`<p class="gm-mission"><b>パトロール · ${esc(g.name)}から出発</b>民間船の往来 ${lvl(reg.traffic||1,.8,1.15)} · 敵の出現 ${lvl(reg.threat||1,.8,1.15)}（${esc(reg.name||'')}）。星図からほかの星系へジャンプできます。</p>`)+titlePatrolBody()+gmLegendHTML()+gmListHTML('data-mm-pick');
  side.scrollTop=top;}
 async function missionFleetGo(){
- const key=mm.fleetSys;hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;
+ const key=mm.fleetSys,saves=await titleSaves();if(!saves)return;voy.saves=saves;hideTitle(true);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;
  if(Rts.REGIONS[key]){if(s.region!==key&&s.siege)s.siege.sys=null;/* 2026-12-30 a planet of the area before */s.region=key;}const bt=Galaxy.BATTLES[key];if(bt){if(s.own!==bt.own){s.own=bt.own;s.sel={};voyEnsureDesigns(voyOb(s.own));}s.foe=bt.foe;}voyRenderSetup();}
 
 // ---------- space battle ----------
@@ -19601,7 +19615,7 @@ async function roomPress(d, b) {
 // A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
 function roomFromAddress() {
  const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
- if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle();voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1]);room.tab = 'enter';roomSheet(); } return true;
+ if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle(true);voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1]);room.tab = 'enter';roomSheet(); } return true;
 }
 function bindRoom() {
  document.addEventListener('click', e => { const b = e.target.closest?.('[data-room]');if (!b || b.disabled) return;e.preventDefault();e.stopPropagation();roomPress(b.dataset.room, b).catch(roomFail); }, true);
@@ -23281,7 +23295,7 @@ function vtutDisable() {
  (u.p.modules || []).forEach((m, i) => { if (m.k === 'reactor') u.mods[i] = 0; });u.out = '電源喪失';u.order = {...u.order, type: 'hold'};voyNote(`${u.name}：電源喪失で航行不能（チュートリアル）`);
 }
 async function voyTutStart() {
- hideTitle();
+ hideTitle(true);
  voy.setup = voy.setup || voyNewSetup();
  const need = ['venator', 'dreadnaught_vwing', 'munificent'];if (need.some(k => !voy.designs.has(k))) voyEnsureExamples();if (need.some(k => !voyDesign(k))) { toast('艦を準備できません'); showTitle('voyage'); return; }
  if(voyProfilesStale(need)&&!await voyRequireProfiles(need)){showTitle('voyage');return;}
@@ -23470,7 +23484,7 @@ document.addEventListener('keydown', e => { if (!['Shift', 'Control', 'Alt', 'Me
 // ---------- patrol (one ship, the trial flight) ----------
 async function voyPatrol(source) {
  const opt = {returnTo: 'title', system: SYSTEMS[patrolOpt.sys] ? patrolOpt.sys : 'kuat', escorts: patrolOpt.escorts.slice(0, PATROL_ESCORTS), patrol: true};
- loadShow('艦を準備中…（大型艦は時間がかかります）', 'パトロール');hideTitle();
+ loadShow('艦を準備中…（大型艦は時間がかかります）', 'パトロール');hideTitle(true);
  try {
   const mine = opt.escorts.filter(k => k.startsWith('save:'));if (mine.length) { fleet.saves = await Store.list();for (const k of mine) fleet.assets.delete(k);opt.escorts = opt.escorts.filter(k => !k.startsWith('save:') || fleet.saves.some(r => 'save:' + r.id === k)); }/* the player's own escorts as they are saved now */
   if (source === 'current') { if (!ship) throw new Error('設計中の艦がありません'); prepareDeferredDraft(); await waitStats(); await trialStart(opt); }
@@ -24603,7 +24617,7 @@ function msContinue() {
 // ---------- the fleet organisation (the order of battle screen on the mission's fleet) ----------
 function msSetupFor(st) { const s = msUI.setup || (msUI.setup = {foeMode: 'match', scale: 'standard', tab: 'orbat', sel: {}, editing: null, sheetTab: 'air', seed: 1}); s.own = st.faction; s.foe = st.foe; s.region = st.home; s.tab = 'orbat'; return s; }
 async function msOpenEditor() {
- const st = MS;if (!st) return;msEnsureDesigns();hideTitle();voy.saves = await Store.list().catch(() => []);
+ const st = MS;if (!st) return;msEnsureDesigns();const saves = await titleSaves();if (!saves || MS !== st) return;voy.saves = saves;hideTitle(true);
  voyOpen('setup', 'orbat', {st, setup: msSetupFor(st)});
 }
 function msFactionOptions(cur) { return [...Object.keys(MS_HOME), ...R.customFactions().map(d => d.id)].map(f => `<option value="${f}" ${f === cur ? 'selected' : ''}>${R.isCustomFaction(f) ? '★ ' : ''}${esc(voyFacName(f))}（${R.isCustomFaction(f) ? R.factionDef(f).eras.map(msEraName).join('／') : msEraName(msEraOf(f))}・母港 ${esc(msSysName(msHome(f)))}）</option>`).join(''); }
@@ -24699,11 +24713,11 @@ function campDesign(row) {
 const campFixed = R.CAMPAIGN_DOCK.designs;
 function campBaseDesign() { for (const k of campFixed) { const d = voyExampleDesigns(k)[0];if (d && !voy.designs.has(k)) voyRegister(d); } }
 // A bundled ship is taken with the figures stored with it (fleetExampleOptions): working a great station's out on the device takes minutes, and only its 3D model is wanted.
-async function campLite(k) { const d = voyDesign(k);if (!d?.p?.catalogOnly) return;showBusyOverlay('基地を準備中…');try { const a = await fleetAsset(k, fleetExampleOptions(k)), p = a.p && !a.p.catalogOnly ? C.emptyDesignProfile(a.p) : null;if (p && !p.catalogOnly) voy.designs.set(k, {...d, p}); } finally { hideBusyOverlay(); } }
+async function campLite(k) { const d = voyDesign(k);if (!d?.p?.catalogOnly) return;showBusyOverlay('基地を準備中…', false, 'battle');try { const a = await fleetAsset(k, fleetExampleOptions(k)), p = a.p && !a.p.catalogOnly ? C.emptyDesignProfile(a.p) : null;if (p && !p.catalogOnly) voy.designs.set(k, {...d, p}); } finally { hideBusyOverlay(); } }
 async function campOpen(slot, st, stage) {
  if (camp.busy || !CAMP_STAGES[stage]) return;const run = camp.runs = (camp.runs || 0) + 1;camp.busy = true;/* until the stage is on: from then on it may be left or begun again */
  try {
-  hideTitle();voyEnsureExamples();campBaseDesign();if (stage === 'patrol' && st.stage === stage) { const back = R.campaignYardReturn(st); if (back.length) toast(`工廠から ${esc(back.join('、'))} が戻りました`); }
+  hideTitle(true);showBusyOverlay('艦を準備中…', false, 'battle');/* 2026-12-30 until the stage's own screen stands: the design screen showed between the steps */voyEnsureExamples();campBaseDesign();if (stage === 'patrol' && st.stage === stage) { const back = R.campaignYardReturn(st); if (back.length) toast(`工廠から ${esc(back.join('、'))} が戻りました`); }
   await campPrepare(st);const patrol = stage === 'patrol' || stage === 'capture', home = stage !== 'mock'/* the base is there wherever the stage begins or ends at home */, need = [...new Set(st.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.map(sh => sh.key || sh.src).filter(k => !k.startsWith('save:')).map(k => k.split('#')[0]))).concat(R.CAMPAIGN_OPENING.design, patrol ? R.CAMPAIGN_PATROL.design : [], home ? campFixed : []))];
   if (need.some(k => !voyDesign(k))) { toast('艦を準備できません'); campTitle(); return; }
   if (home) for (const k of campFixed) await campLite(k);
@@ -24714,9 +24728,9 @@ async function campOpen(slot, st, stage) {
   voy.w = w;voy.speed = 1;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
   voyOpen('ops');voy.camp = camp;voyShow('ops');vtut.foeSys = w.campaign.field;
   clearInterval(camp.timer);camp.timer = setInterval(campTick, 200);
-  if (voyCan3D()) await voyEnter3D();if (voy.w !== w) return;
+  if (voyCan3D()) await voyEnter3D();hideBusyOverlay();if (voy.w !== w) return;
   camp.busy = false;await CAMP_STAGES[stage](w);
- } catch (e) { console.error(e); if (camp.runs === run) { toast('キャンペーンを始められません：' + esc(e.message || e)); campLeave(); } }
+ } catch (e) { console.error(e); hideBusyOverlay();if (camp.runs === run) { toast('キャンペーンを始められません：' + esc(e.message || e)); campLeave(); } }
  finally { if (camp.runs === run) camp.busy = false; }
 }
 function campLeave(title = true) {
@@ -24851,7 +24865,7 @@ function campFitTool(k) { st.tab = 'mod';st.group = 'weapons';st.fit = k;st.fitT
 // The designs of the fleet that are the player's own: worked out before a stage's world is made. One that is gone from this device sails as the class it was refitted from.
 async function campPrepare(st) {
  for (const sh of R.campaignShips(st)) { const k = sh.src || sh.key;if (!String(k).startsWith('save:')) continue;
-  try { showBusyOverlay('改修した艦を準備中…'); const d = await voyPrepare(k); sh.key = sh.src = k; if (!voy.designs.get(k)) voy.designs.set(k, d); } catch (e) { console.warn('campaign design not ready', k, e.message); toast('改修の設計図を読めないため、元のドレッドノート級で出撃します'); sh.key = sh.src = R.CAMPAIGN_OPENING.design; } finally { hideBusyOverlay(); } }
+  try { showBusyOverlay('改修した艦を準備中…', false, 'battle'); const d = await voyPrepare(k); sh.key = sh.src = k; if (!voy.designs.get(k)) voy.designs.set(k, d); } catch (e) { console.warn('campaign design not ready', k, e.message); toast('改修の設計図を読めないため、元のドレッドノート級で出撃します'); sh.key = sh.src = R.CAMPAIGN_OPENING.design; } finally { hideBusyOverlay(); } }
 }
 
 // ---- 新造艦の設計と予算要求 (PLAN-024) ----
@@ -25466,7 +25480,7 @@ async function msPatrolStart() {
  const st = MS, t = st && voyObTgs(st.ob).find(x => x.id === msUI.tg);if (!t || trial.on) return;
  const ready = msReadyShips(t);if (!ready.length) { toast('出撃できる艦がいません'); return; }
  const flag = ready[0], from = msAt(st, t.id);let escorts = ready.slice(1, 1 + ESCORT_SLOTS.length);
- loadShow('パトロールの準備中…（大型艦は時間がかかります）', 'パトロール');hideTitle();
+ loadShow('パトロールの準備中…（大型艦は時間がかかります）', 'パトロール');hideTitle(true);
  let a = null;
  try {
   voy.saves = await Store.list().catch(() => voy.saves || []);a = await fleetAsset(flag.src, LITE);
@@ -25586,7 +25600,7 @@ async function msBattleGo() {
  if(plans.some(x=>x.plan.next!==f.sys)){msAdvance(st,eta,f.id);st.navigation||={};for(const {t,plan}of plans){st.at[t.id]=plan.next;if(plan.next!==f.sys)st.navigation[t.id]={version:1,final:f.sys,stop:plan.next,remaining:plan.stops.slice(1),waiting:true};else delete st.navigation[t.id];}msLog(st,'必須停止星系に到着しました。次の航程は改めて指示してください');msSave();msScreenRender();return;}
  const foeOb=msFoeOrbat(f),required=voyProfileKeys([...ready,...voyObShips(foeOb)]);
  if(voyProfilesStale(required)&&!await voyRequireProfiles(required)||MS!==st)return;
- hideTitle();voy.saves = await Store.list().catch(() => voy.saves || []);
+ const saves = await titleSaves(voy.saves || []);if (!saves || MS !== st) return;voy.saves = saves;hideTitle(true);
  // The ships ready now sail (one whose repair ends on the way stays behind); the clock runs on by the longest passage
  // (the enemy fleet waits for them).
  const pick = new Set(tgs.map(t => t.id)), obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), made: R.tgMade(t), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};for (const t of voyObTgs(obF)) if (t.made) R.markMade(t, t.made);/* 2026-12-29 (a ship in dock does not make the group the player's own) */const stance0 = voyObStance({ctgs: [{tgs: voyObTgs(obF).filter(t => t.ships.length)}]});
