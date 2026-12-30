@@ -30176,7 +30176,7 @@ function yardShare(w) {
 function yardLead(w) {
  const Z = w.siege, Y = Z.yard, side = Z.attacker, gs = [...w.groups.values()].filter(g => g.side === side && !g.convoy && !beltGroup(w, g));if (w.result || Y.aim === 'berth') { for (const g of gs) delete g.strike;return; }
  const us = systemUnits(w, Z.sys), here = gs.filter(g => g.sys === Z.sys && !g.transit && !g.spool && g.order.type === 'auto' && g.units.some(id => fighting(w.units.get(id) || null))).map(g => { const l = g.units.map(id => w.units.get(id)).filter(u => u && fighting(u) && u.sys === Z.sys);return {g, l, s: l.reduce((n, u) => n + fightStrength(u), 0), fire: l.reduce((n, u) => n + lineFire(u.p).at, 0), at: l.length ? scale(l.reduce((a, u) => add(a, u.pos), [0, 0, 0]), 1 / l.length) : [0, 0, 0]}; }).filter(q => q.l.length);
- const own = us.reduce((n, u) => n + (u.side === side && fighting(u) && !u.warp ? fightStrength(u) : 0), 0), theirs = us.reduce((n, u) => n + (u.side === side || u.belt || u.warp || u.convoy || !alive(u) || seenDown(w, side, u) ? 0 : seenForce(w, side, u)), 0), q = yardShare(w), marks = yardMarks(w, side), clock = w.time / Z.timeLimit;Y.alone = !(theirs > 0);
+ const own = us.reduce((n, u) => n + (u.side === side && fighting(u) && !u.warp ? fightStrength(u) : 0), 0), theirs = us.reduce((n, u) => n + (u.side === side || u.belt || u.warp || u.convoy || !alive(u) || seenDown(w, side, u) ? 0 : seenForce(w, side, u)), 0), q = yardShare(w), marks = yardMarks(w, side), clock = w.time / Z.timeLimit;Y.alone = !(theirs > 0);if (!Y.alone) for (let i = here.length; i--;) if (['out', 'next', 'wait', 'leave'].includes(reliefOn(w, here[i].g)?.st)) here.splice(i, 1);/* one that is behind the line is not called out of there for a dock */
  for (const g of gs) if (!here.some(x => x.g === g) || !marks.some(m => m.id === g.strike)) delete g.strike;
  const mid = here.length ? scale(here.reduce((a, x) => add(a, x.at), [0, 0, 0]), 1 / here.length) : [0, 0, 0], rank = m => len(sub(m.pos, mid)) - (m.id === Y.next ? 15000 : 0);marks.sort((a, b) => rank(a) - rank(b));Y.next = marks[0]?.id ?? null;
  // How many turn to the docks: all, once no enemy that can fight is known here; else as many, the heaviest guns first, as the rest can spare; and one at least when time runs short.
@@ -32218,7 +32218,7 @@ const CARD_CUE = Object.freeze({strike_all: '敵はまだ砲の外', hold_fighte
 const RELIEF_CUE = Object.freeze({in: '', next: '味方と交代する', out: '損害か補給のため', wait: '予備', cover: '味方の撤退を助ける', leave: '劣勢'});
 // One group's reason in a few words: what it is doing it for. '' where there is nothing to say.
 function groupCue(w, g, m) {
- const R = reliefOn(w, g)?.st;if (R && R !== 'wait' && RELIEF_CUE[R]) return RELIEF_CUE[R];if (!m) return '';
+ const R = reliefOn(w, g)?.st;if (R && R !== 'wait' && RELIEF_CUE[R]) return RELIEF_CUE[R];if (g.strike) return w.siege?.yard?.aim === 'ships' ? '建造中の艦を撃つ' : 'ドックを攻める';/* 2026-12-30 */if (!m) return '';
  if (m.from === 'card') return CARD_CUE[m.card] || '';if (m.from === 'player') return '';
  if (m.state === 'wait') return {fires: '味方の砲撃を待つ', falls: '目標が倒れるのを待つ', loss: '味方の損害を待つ', near: '敵を待つ', hand: '合図を待つ'}[m.start.on] || '';
  const air = airPhase(w, g.side, g.sys);if (m.kind === 'keep') return m.stand ? '艦載機で戦う' : m.now === '目標へ移動中' ? '場所へ移動中' : '場所を守る';
