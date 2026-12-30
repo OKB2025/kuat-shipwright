@@ -4,6 +4,7 @@ body.designer-ui .main{position:relative;display:block;min-height:0}
 body.designer-ui .viewport{position:absolute;inset:0;min-height:0}
 body.designer-ui #specSide{display:none}
 body.designer-ui #dock{position:absolute;z-index:24;left:max(10px,var(--sa-left));right:max(10px,var(--sa-right));bottom:calc(68px + var(--sa-bottom));width:auto;max-height:min(66cqh,670px);border:1px solid var(--line-2);border-radius:16px 16px 8px 8px;box-shadow:0 -12px 60px #0008;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);transform:translateY(18px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .18s,opacity .18s,visibility .18s}
+body.designer-ui #dock.still{transition:none}
 body.designer-ui #dock.design-open{transform:translateY(0);opacity:1;visibility:visible;pointer-events:auto}
 body.designer-ui #dock .panel{display:block;min-height:0;overflow:auto;padding:14px 18px}
 body.designer-ui #statstrip{display:none}
