@@ -6158,9 +6158,17 @@ function enableSurfaceMode(ship,strict=true,options={}){if(!strict)return {ok:fa
 // 2026-12-30 What this holds of a ship beside the ship itself, for the Worker that takes it over (engine.js handOver): the survey of its faces, which is some 15 s of work for an MC70, and which an edit goes on from. A face cut into parts holds how it is cut,
 // which cannot be sent: such a survey is made again.
 function deckKept(ship){return DECK_CELLS.get(ship?._surfaceSource||ship)||null;}
+// WORK_HELD: the shafts, feeds, machine rooms and charge rooms of the ship as its figures are worked out (surfaceWorkingShip), each with the key it was found for. The working ship is made again where the ship is taken over, and began without them: every
+// Worker laid the shafts through every gun's room once more, for the trial's model only to know the bounds of the ship (the Subjugator: 28 s and 7.4 GB of what is let go), some skin came out otherwise than where one Worker does it all, and the charge
+// rooms no longer knew that they had their place (_allocationReady). The rooms of the guns (_turretRooms) stay behind: 50 MB of them, and they are asked for by the figures alone. A room names the ship it lies in, which is another one there.
+const WORK_HELD=['_engines4','_engineDriveRoutes','_engineTransmission','_capacitors','_cells'];
+function workLines(ship,work){
+ const own=q=>Object.fromEntries(Object.entries(q).filter(([,v])=>v!==work&&v!==ship));
+ return Object.fromEntries(WORK_HELD.filter(k=>work[k]?.key).map(k=>[k,k==='_capacitors'||k==='_cells'?{...work[k],parts:work[k].parts.map(own)}:work[k]]));
+}
 function shipHeld(ship){
  const of=q=>{const s=q&&surfaceCache.get(q);return s&&!s.from.some(f=>f.cut)?s:null;},work=surfaceWorkCache.get(ship)?.ship;
- return {surface:of(ship),begun:surveyBegun.has(ship),work:work&&work!==ship&&!surfaceDataCache.get(ship)?.parts.length?of(work):null/* the ship as its figures are worked out (surfaceWorkingShip); with devices on its faces it holds parts that the ship itself does not */,deck:DECK_CELLS.get(ship)||null,faces:heldFaces([ship,work]),solids:SOLID_SHARED.get(ship)||null/* the arrays its bodies are told by: the same triangles come in 32 and in 64 bits, and the weld goes by which came first (solidMeshMade, first) */};
+ return {surface:of(ship),begun:surveyBegun.has(ship),work:work&&work!==ship&&!surfaceDataCache.get(ship)?.parts.length?of(work):null/* the ship as its figures are worked out (surfaceWorkingShip); with devices on its faces it holds parts that the ship itself does not */,deck:DECK_CELLS.get(ship)||null,faces:heldFaces([ship,work]),lines:work&&work!==ship?workLines(ship,work):null,solids:SOLID_SHARED.get(ship)||null/* the arrays its bodies are told by: the same triangles come in 32 and in 64 bits, and the weld goes by which came first (solidMeshMade, first) */};
 }
 // What has been found out about each body's faces (surfaceOpenTriangles: which stay open beside which others; solidOuter: the union of all) goes by the numbers its triangles were given (surfaceMeshId). The triangles are made again where the
 // ship is taken over, so a body has its numbers back where it comes out the same.
@@ -6177,7 +6185,8 @@ function holdFaces(ships,held){
 }
 function shipHold(ship,held){
  if(held?.deck)DECK_CELLS.set(ship,held.deck);if(held?.solids)SOLID_SHARED.set(ship,new Map(held.solids));if(held?.surface)surfaceCache.set(ship,held.surface);if(held?.begun)surveyBegun.add(ship);
- let work=null;if(held?.work){work=surfaceWorkingShip(ship);if(work===ship)work=null;else if(!surfaceCache.has(work))surfaceCache.set(work,held.work);}holdFaces([ship,work],held?.faces);
+ let work=null;if(held?.work){work=surfaceWorkingShip(ship);if(work===ship)work=null;else if(!surfaceCache.has(work))surfaceCache.set(work,held.work);}
+ if(held?.lines){const to=work||surfaceWorkingShip(ship);if(to!==ship)for(const k of WORK_HELD)if(held.lines[k]&&!to[k])to[k]=held.lines[k];}holdFaces([ship,work],held?.faces);
 }
 function surfaceInvalidate(ship){ship._cache=null;delete ship._feed;surfaceCache.delete(ship);surfaceStructuralCache.delete(ship);}
 // Face armor is an inward material budget; the original visible skin remains unchanged.
