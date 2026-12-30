@@ -38,10 +38,13 @@ test('the judgement has a group back off only where it is behind, outruns the en
  assert.equal(C.fightLosing(at('recusant',2,3000,1,0),Z),false);assert.equal(C.fightLosing(at('recusant',2,3000,.6,0),at('venator',2,0,.5,1)),false);
  assert.equal(look(at('imperial2',2,3000,.7,0),at('imperial2',2,0,1,1)).open,false,'as fast as he is: nothing to be won');assert.equal(look(at('lucrehulk',1,4000,.5,0),at('venator',2,0,1,1)).open,false,'slower than he is');
 });
+// 2026-12-30 Measured with the long exchange off (docs/long-battles-2026-12-30.md): in it the Venator does not press in, she draws off herself.
 test('fleet battle: a Providence hard pressed by a Venator at 4 km draws off with its bow to her, and lives',()=>{
+ const was=R.LONG.on;R.LONG.on=false;try{
  const {w,A,B,mid,gap}=battle('providence',1,'venator',1,4000);let far=0,bow=1,way=0;
  while(w.time<50&&!w.result){R.tick(w,.25);if(gap()>far)far=gap();for(const u of A)if(ahead(u)<-100){way=Math.min(way,ahead(u));bow=Math.min(bow,bowTo(u,mid(B)));}}
  assert.ok(far>9500,`${far}`);assert.ok(way<-300,`${way}`);assert.ok(bow>.9,`${bow}`);assert.ok(A.every(u=>!u.dead&&!u.out&&u.shield>.6*u.shieldMax));
+ }finally{R.LONG.on=was;}
 });
 test('fleet battle: three Venators beaten by three Imperial II withdraw astern, their bows to them while in gun range',()=>{
  const {w,A,B,mid}=battle('venator',3,'imperial2',3,4000);let bow=1,way=0,n=0;
