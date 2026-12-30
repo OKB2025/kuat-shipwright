@@ -2124,7 +2124,8 @@ function sendEngineUpdate() {
   if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
   if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
-  if (eng.reset) { pageStage('open');if(typeof openShare==='function')openShare(msg.state.length); if (YardEngineClient.renew && heavyPage()) msg.apart = true;/* 2026-12-30 the Worker is changed between its long pieces of work (onEngineApart) */ }
+  if (YardEngineClient.renew && heavyPage()) { msg.apart = eng.reset || 'figures';/* 2026-12-30 the Worker is changed between its long pieces of work (onEngineApart) */ msg.pace = eng.pace = designPace(msg.state.length, ship.fits.length, designCare(ship)); if (!eng.reset && msg.stats !== false && !pageStageNow) pageStage('edit'); }
+  if (eng.reset) { pageStage('open');if(typeof openShare==='function')openShare(msg.state.length); }
   eng.what.clear(); eng.reset = false;engineRenewSoon();
   (eng.sentStates ||= new Map()).set(msg.gen, msg.state); while (eng.sentStates.size > 3) eng.sentStates.delete(eng.sentStates.keys().next().value);/* 2026-12-28 for the answer that names its source (authoringGeometry) */
   YardEngineClient.post(msg);
@@ -2132,23 +2133,36 @@ function sendEngineUpdate() {
 function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfaces:{...s.surfaces,legacyArmor:s.surfaces.legacyArmor??(s.surfaces.armorOnly===1?undefined/* 2026-12-22 (review): such a record without a thickness of its own follows the hull plating's slider; written out here it came back from the engine and froze the faces at that thickness */:s.armor?.hull??0)}}:{}),armoredMaterial:undefined,structuralMaterial:undefined/* 2026-11-27 the structures' material record goes beside the state (msg.structuralRecord), never in it: the state is compared as public JSON (regression review) */,saveId:undefined},(key,value)=>key.startsWith('_')?undefined:value); }
 // 2026-12-30 (docs/trial-memory-2-2026-12-30.md) On a phone the Worker that has worked long is put away once its answers are here and nothing is being edited, and a new one takes the design over (YardEngineClient.renew): 1.2 GB less for an MC70.
 // Again before a trial, if it has worked since. eng.work: how long it has worked since the last time, ms.
-const RENEW_WORK=6000,RENEW_QUIET=3000;let renewTimer=0;
-function engineRenewSoon(){if(typeof heavyPage!=='function'||!heavyPage())return;clearTimeout(renewTimer);renewTimer=setTimeout(async()=>{if(eng.waiting||eng.statsGen<eng.gen||eng.interior?.early||live.active){engineRenewSoon();return;}if((eng.work||0)<RENEW_WORK||typeof trial!=='undefined'&&(trial.on||trial.busy)||document.hidden)return;await engineRenew();},RENEW_QUIET);}
+const RENEW_WORK=6000,RENEW_QUIET=3000;
+// 2026-12-30 (user「重さに合わせて読み込み速度を下げる」, docs/pace-by-weight-2026-12-30.md) How fast a design of this weight may be worked out on a phone. What the page and a fresh Worker hold of it goes by its text and its guns; what is left up to PACE_PEAK is for
+// what the work lets lie, some 60 MB a second. ms: how long one Worker works before another goes on.
+const PACE_PEAK=2000/* ★ MB: a page of an iPhone 17 Pro is ended at about 2,500 */,PACE_PAGE=1000,PACE_TEXT=110/* for a million letters */,PACE_GUN=.35,PACE_WASTE=.06/* for a millisecond */;
+function designPace(text,guns,care=0){const held=Math.round(PACE_PAGE+text/1e6*PACE_TEXT+guns*PACE_GUN);return {held,care,ms:Math.round(C.clamp((PACE_PEAK-held)/PACE_WASTE,4000,16000)*[1,.8,.6][care]),rest:[600,1200,2500][care]/* ms before each change, for what the page and the Worker let go of */};}
+function onEngineWorked(msg){eng.work=msg.ms;engineRenewSoon();}
+let renewTimer=0;
+function engineRenewSoon(){if(typeof heavyPage!=='function'||!heavyPage())return;clearTimeout(renewTimer);renewTimer=setTimeout(async()=>{if(eng.waiting||eng.statsGen<eng.gen||eng.interior?.early||live.active){engineRenewSoon();return;}if((eng.work||0)<(eng.pace?eng.pace.ms*.45:RENEW_WORK)||typeof trial!=='undefined'&&(trial.on||trial.busy)||document.hidden)return;await engineRenew();},RENEW_QUIET);}
 // What a phone's page was about when its browser ended it (no event tells the page): the heavy stage it is in, written to this tab and read when the page is back (pageStageRead), with the version it was. The same stages tell the loading screen
 // how far the wait is (loadShare, js/app.js 「loading screen」; /mnt/project-files/loading-screen/hook.md). null: nothing heavy is going on.
-const PAGE_STAGE='yard.pageStage',PAGE_STAGES={open:['設計の形を作っている',.05],figures:['設計の性能を計算している',.6],renew:['計算の後片付けをしている',.1],model:['公試用の3Dモデルを作っている',.3],draw:['公試の最初の画面を描いている',.9],targets:['公試の標的を用意している',1]};let pageStageNow=null;
+const PAGE_STAGE='yard.pageStage',PAGE_STAGES={open:['設計の形を作っている',.05],figures:['設計の性能を計算している',.6],edit:['編集の後の性能を計算している'],renew:['計算の後片付けをしている',.1],model:['公試用の3Dモデルを作っている',.3],draw:['公試の最初の画面を描いている',.9],targets:['公試の標的を用意している',1]};let pageStageNow=null;
 const pageVersion=()=>String(window.KS_FILES?.hashes?.['js/app.js']||'').slice(0,6);
-function pageStage(s){pageStageNow=s;try{if(s&&typeof loadShare==='function')loadShare(PAGE_STAGES[s][1]);const tab=window.sessionStorage;if(!s)tab.removeItem(PAGE_STAGE);else if(heavyPage())tab.setItem(PAGE_STAGE,JSON.stringify({s,name:ship?.name||'',v:pageVersion()}));}catch(e){}}
-function pageStageRead(){let q=null;try{q=JSON.parse(window.sessionStorage.getItem(PAGE_STAGE)||'null');}catch(e){}pageStage(null);addEventListener('pagehide',()=>pageStage(null));const w=q&&PAGE_STAGES[q.s];return w?`前回、「${esc(q.name||'設計')}」の${w[0]}時にページが閉じました。設計は残っています。（版 ${esc(q.v||'不明')}${q.v&&q.v!==pageVersion()?' → '+esc(pageVersion()):''}）`:'';}
+// A design in whose making the page was ended (pageStageRead) is worked out more carefully from then on, 2: the shortest stretches, the longest rests, no draft of it first; once it has been opened well, 1, and so it stays while the game is this version.
+const CARE_KEY='yard.careful';
+const careList=()=>{try{const q=JSON.parse(localStorage.getItem(CARE_KEY)||'null');return q&&q.v===pageVersion()&&q.of&&typeof q.of==='object'?q:{v:pageVersion(),of:{}};}catch(e){return {v:pageVersion(),of:{}};}};
+const careNames=s=>[s?.saveId&&'#'+s.saveId,s?.name&&'='+s.name].filter(Boolean);
+function careSet(names,n){if(!names.length)return;const q=careList();for(const k of names)q.of[k]=n;const all=Object.keys(q.of);for(const k of all.slice(0,Math.max(0,all.length-60)))delete q.of[k];try{localStorage.setItem(CARE_KEY,JSON.stringify(q));}catch(e){}}
+function designCare(s){if(typeof heavyPage!=='function'||!heavyPage())return 0;const of=careList().of;return Math.min(2,Math.max(0,...careNames(s).map(k=>+of[k]||0)));}
+
+function pageStage(s){pageStageNow=s;try{if(s&&PAGE_STAGES[s][1]!=null&&typeof loadShare==='function')loadShare(PAGE_STAGES[s][1]);const tab=window.sessionStorage;if(!s)tab.removeItem(PAGE_STAGE);else if(heavyPage())tab.setItem(PAGE_STAGE,JSON.stringify({s,name:ship?.name||'',id:ship?.saveId||'',v:pageVersion()}));}catch(e){}}
+function pageStageRead(){let q=null;try{q=JSON.parse(window.sessionStorage.getItem(PAGE_STAGE)||'null');}catch(e){}pageStage(null);addEventListener('pagehide',()=>pageStage(null));const w=q&&PAGE_STAGES[q.s];if(w)careSet(careNames({saveId:q.id,name:q.name}),2);return w?`前回、「${esc(q.name||'設計')}」の${w[0]}時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 ${esc(q.v||'不明')}${q.v&&q.v!==pageVersion()?' → '+esc(pageVersion()):''}）`:'';}
 // While a design opens, how far the wait is moves on by itself: quickly at first, ever more slowly the longer it takes, and never to its end. How long it may take goes by the length of the design's text (MC70: 1.5 million letters, about a minute with a change
 // of Worker and half of it without). Each change of Worker brings it to its own share at least.
 const OPEN_SHARE=.92,OPEN_MS=text=>Math.max(3000,text/1e6*(YardEngineClient.renew&&heavyPage()?40000:20000));/* ★ */
 let openShareT=0;
-function openShare(text){clearInterval(openShareT);if(typeof loadShare!=='function')return;const t0=performance.now(),ms=OPEN_MS(text);openShareT=setInterval(()=>{if(pageStageNow!=='open')return clearInterval(openShareT);loadShare(.05+(OPEN_SHARE-.05)*(1-Math.exp(-1.8*(performance.now()-t0)/ms)));},400);}
+function openShare(text){if(typeof loadShare!=='function')return;clearInterval(openShareT);const t0=performance.now(),ms=OPEN_MS(text);openShareT=setInterval(()=>{if(pageStageNow!=='open')return clearInterval(openShareT);loadShare(.05+(OPEN_SHARE-.05)*(1-Math.exp(-1.8*(performance.now()-t0)/ms)));},400);}
 // Between two long pieces of the Worker's work on a design that was opened: another Worker goes on, or the same one where there can be none.
 const APART_REST=600;/* ★ ms the Worker rests first: its engine clears some of what the work let go of, before the ship is written down on top of it */
 const APART_SHARE={skin:.25,shapes:.75,figures:OPEN_SHARE};
-async function onEngineApart(msg){if(msg.gen===eng.gen&&typeof loadShare==='function'&&pageStageNow)loadShare(APART_SHARE[msg.next]);if(msg.gen===eng.gen)await new Promise(r=>setTimeout(r,APART_REST));if(msg.gen===eng.gen&&eng.sentGen===eng.gen)await YardEngineClient.renew(msg.gen).catch(()=>false);YardEngineClient.post({type:'goOn',gen:msg.gen});}
+async function onEngineApart(msg){if(msg.gen===eng.gen&&typeof loadShare==='function'&&pageStageNow)loadShare(APART_SHARE[msg.next]);if(msg.gen===eng.gen)await new Promise(r=>setTimeout(r,eng.pace?.rest||APART_REST));if(msg.gen===eng.gen&&eng.sentGen===eng.gen&&await YardEngineClient.renew(msg.gen).catch(()=>false))eng.work=0;YardEngineClient.post({type:'goOn',gen:msg.gen});}
 async function engineRenew(){
   if(!YardEngineClient.renew||!ship||dragSnap||eng.waiting||eng.uploading||eng.scheduled||eng.error||eng.sentGen!==eng.gen||eng.statsGen!==eng.gen||eng.adoptedGen!==eng.gen||eng.geoGen!==eng.gen||(eng.work||0)<RENEW_WORK/3)return false;
   const was=pageStageNow;pageStage('renew');try{const ok=await YardEngineClient.renew(eng.gen);eng.work=0;return ok;}finally{if(pageStageNow==='renew')pageStage(was);}
@@ -2382,7 +2396,7 @@ function onEngineStats(msg) {
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
-  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.statsMs||0);if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'))pageStage(null);
+  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.statsMs||0);if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'||pageStageNow==='edit')){if(pageStageNow!=='edit'&&eng.pace?.care===2)careSet(careNames(ship),1);pageStage(null);}
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.early?{early:true,S,zones:null,decks:null,key:null}/* 2026-12-30 a bundled ship's shipped figures: the tables of its zones and decks come with the Worker's own */:msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
@@ -2433,6 +2447,7 @@ function engineHello(mode) {
   YardEngineClient.on('structureGeometry', onEngineStructureGeometry);
   YardEngineClient.on('stats', onEngineStats);
   YardEngineClient.on('apart', onEngineApart);
+  YardEngineClient.on('worked', onEngineWorked);
   YardEngineClient.on('error', onEngineError);
   // 2026-11-28 (regression review): a restarted engine (a fresh worker, or the inline engine) holds no design; the whole design is sent again.
   YardEngineClient.on('restart', () => { eng.waiting = false; eng.scheduled = false; eng.reset = true; eng.what.add('all'); eng.sentGen = eng.gen - 1; kickEngine(); engineStatus(); });
@@ -2490,6 +2505,7 @@ function clearPreview() {
 }
 function previewDraft() {
   if (!view || !ship) return;
+  if (typeof designCare === 'function' && designCare(ship) === 2) { bounds = editorDirectBounds(); fitCamera(eng.keepCam); return; }/* its finished shapes only */
   bounds = editorDirectBounds();
   queuePreview('parts', ship.parts); queuePreview('fits', ship.fits);
   fitCamera(eng.keepCam);

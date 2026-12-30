@@ -658,28 +658,32 @@ async function handleUpdate(job) {
   }
   const d = await deriveState(job);
   if (!d) return;
-  await latePasses(job, job.apart ? 'skin' : 'shapes', t0, {d, f: shipped});
+  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: shipped});
 }
 // 2026-12-30 (docs/open-memory-2026-12-30.md) job.apart (a phone opens a design): to settle a great ship's rooms and mounts, its shapes, the survey of its skin and its figures are four long pieces of work, and what each lets go of stays with the
 // Worker (passShipOn). Between two of them the page is told, has another Worker take the ship over where it can, and says when to go on (goOn).
-const APART_MS = 6000/* ★ a Worker that has worked less goes on by itself */, SKIN_REST = 1500/* ★ ms before it, for the page: it has just taken in the shapes that are picked, and clears 0.4 GB as soon as it is left alone */, SKIN_REST_TEXT = 1e6/* ★ letters of a design from which on it is worth the wait (MC70 2.5 million, with its rooms) */, SKIN_FIRST = 1500/* ★ of the survey for the Worker that has settled the rooms as well */, SKIN_MS = 9000/* ★ and for one that has just taken over: it began 1 GB lower and gains some 70 MB a second (MC70) */;
+// 2026-12-30 (user「重さに合わせて読み込み速度を下げる」, docs/pace-by-weight-2026-12-30.md) How long one Worker may work before another goes on is given with the edit (job.pace, js/app.js designPace): ms, from what the page already holds of a design of
+// this weight and what such work lets lie a second. worked: how long this one has, whatever it did.
+let busyMs = 0, busyFrom = 0;
+const worked = () => busyMs + (busyFrom ? now() - busyFrom : 0), PACE_MS = 13000, paceOf = job => job.pace?.ms ?? PACE_MS;
+const SKIN_REST = 1500/* ★ ms before it, for the page: it has just taken in the shapes that are picked, and clears 0.4 GB as soon as it is left alone */, SKIN_REST_TEXT = 1e6/* ★ letters of a design from which on it is worth the wait (MC70 2.5 million, with its rooms) */, SKIN_FIRST = 1500/* ★ of the survey for the Worker that has settled the rooms as well, and the least that is done at a time */;
 let passOwed = null, apartFrom = 0;
-async function passApart(job, next, t0, more = null, least = APART_MS) {
-  if (!job.apart || now() - Math.max(t0, apartFrom) < (job.apartMs ?? least) || queue.some(j => j.type === 'update')) return false;
+async function passApart(job, next, t0, more = null, share = job.pace?.care === 2 ? .1 : .45/* ★ of its time: one that has worked less goes on by itself */) {
+  if (!job.apart || worked() < (job.apartMs ?? paceOf(job) * share) || queue.some(j => j.type === 'update')) return false;
   passOwed = {job, next, spent: now() - t0, more}; post({type: 'apart', gen: job.gen, next}); return true;
 }
 async function goOn(gen) {
   const owed = passOwed; if (!owed || owed.job.gen !== gen || stateGen !== gen || queue.some(j => j.type === 'update')) return;/* a newer edit takes up what is owed (handleUpdate) */
-  passOwed = null;
+  passOwed = null; busyMs = 0;/* another Worker, or this one after its rest */ busyFrom = now();
   apartFrom = now(); await latePasses(owed.job, owed.next, now() - owed.spent, owed.more);
 }
 // What of the skin is open to view is the longest part of the shapes and lets go of the most: it is found first, a stretch at a time, and the shapes are made and sent by the next Worker, or the page would take them in on top of all of it.
 async function skinPass(job, t0, more) {
   more.f = more.f && await more.f; if (!Object.values(more.d.flags).some(Boolean)) return true;
-  if (!apartFrom && !(job.apartMs >= 0) && job.state.length >= SKIN_REST_TEXT) { await new Promise(r => setTimeout(r, SKIN_REST)); if (queue.some(j => j.type === 'update')) { supersede(job); return false; } }
+  if (!apartFrom && !(job.apartMs >= 0) && job.state.length >= SKIN_REST_TEXT) { await new Promise(r => setTimeout(r, Math.max(SKIN_REST, job.pace?.rest || 0))); if (queue.some(j => j.type === 'update')) { supersede(job); return false; } }
   for (let whole = false; !whole;) {
-    C.syncCompartments(ship); whole = C.withDesignHeld(ship, () => C.surveySkin(ship, job.skinMs ?? (apartFrom ? SKIN_MS : SKIN_FIRST))); await phaseYield();
-    if (await passApart(job, whole ? 'shapes' : 'skin', t0, more, whole ? APART_MS : 0)) return false;
+    C.syncCompartments(ship); whole = C.withDesignHeld(ship, () => C.surveySkin(ship, job.skinMs ?? (apartFrom ? Math.max(SKIN_FIRST, paceOf(job) * .7 - worked()) : SKIN_FIRST), job.skinMs == null && !!apartFrom)); await phaseYield();
+    if (await passApart(job, whole ? 'shapes' : 'skin', t0, more, whole ? undefined : 0)) return false;
     if (queue.some(j => j.type === 'update')) { supersede(job); return false; }
   }
   return true;
@@ -731,11 +735,13 @@ let figuresOwed = null;
 const TRIAL_ASKS = job => shippedStats?.gen === shipGen && queue.some(j => j.type === 'fleet' && j.trial) && (figuresOwed = job, true);
 async function figuresOwedPass() { const job = figuresOwed; figuresOwed = null; if (job && job.gen === stateGen && !queue.some(j => j.type === 'update')) await figuresPass(job); }
 async function figuresPass(job) {
-  const stop = () => EDIT_WAITS() || TRIAL_ASKS(job);
+  // The decks are the longest part of a great ship's figures and stay with it (Core.deckKept): once they are found and the Worker has worked its time, another takes them up and goes on from there.
+  const decks = job.apart && C.deckKept(ship), over = () => job.apart && !passOwed && worked() > (job.apartMs ?? paceOf(job) * 1.6) && C.deckKept(ship) !== decks && !!C.deckKept(ship);
+  const stop = () => EDIT_WAITS() || TRIAL_ASKS(job) || over();
   if (stop()) { abandonedAt(job, 'stats'); return; }
   const t1 = now();
   const S = await inSteps(C.statsWork(ship, {settleHeat: true}), stop);
-  if (!S) { abandonedAt(job, 'stats'); return; }
+  if (!S) { abandonedAt(job, 'stats'); if (over()) await passApart(job, 'figures', t1, null, 0); return; }
   const statsMs = now() - t1;
   // An edit that arrived during the calculation makes these figures obsolete: never post them.
   await phaseYield();
@@ -1510,6 +1516,7 @@ async function pump() {
   if (running) return; running = true;
   try {
     while (queue.length) {
+      const from = busyFrom = now();
       await runJob(queue.shift(), async job => {
         if (job.type === 'update') await handleUpdate(job);
         else if (job.type === 'build') await handleBuild(job);
@@ -1527,6 +1534,7 @@ async function pump() {
         else if (job.type === 'goOn') await goOn(job.gen);
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       });
+      busyMs += now() - from; busyFrom = 0; if (now() - from > 1000) post({type: 'worked', ms: worked()});/* the page puts a Worker away that has worked long, whatever it was (engineRenewSoon) */
     }
     C.solidRest?.();/* 2026-12-30 nothing is asked: the solids' library gives its memory back */
   } finally { running = false; }

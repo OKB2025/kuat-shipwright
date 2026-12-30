@@ -4402,12 +4402,13 @@ root.KS_EN={
  },
  "messages": {
  // 2026-12-30 what a page that the browser ended says when it is back
-  "前回、「{0}」の設計の形を作っている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and its shape was being built. The design is kept. (version {1})",
-  "前回、「{0}」の設計の性能を計算している時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and its performance was being worked out. The design is kept. (version {1})",
-  "前回、「{0}」の計算の後片付けをしている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and finished calculations were being cleared away. The design is kept. (version {1})",
-  "前回、「{0}」の公試用の3Dモデルを作っている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and its 3D model for the trial was being made. The design is kept. (version {1})",
-  "前回、「{0}」の公試の最初の画面を描いている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and the first view of the trial was being drawn. The design is kept. (version {1})",
-  "前回、「{0}」の公試の標的を用意している時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and the trial's targets were being prepared. The design is kept. (version {1})",
+  "前回、「{0}」の設計の形を作っている時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and its shape was being built. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
+  "前回、「{0}」の設計の性能を計算している時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and its performance was being worked out. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
+  "前回、「{0}」の編集の後の性能を計算している時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and its performance was being worked out after an edit. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
+  "前回、「{0}」の計算の後片付けをしている時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and finished calculations were being cleared away. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
+  "前回、「{0}」の公試用の3Dモデルを作っている時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and its 3D model for the trial was being made. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
+  "前回、「{0}」の公試の最初の画面を描いている時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and the first view of the trial was being drawn. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
+  "前回、「{0}」の公試の標的を用意している時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 {1}）": "Last time the page closed while “{0}” was open and the trial's targets were being prepared. The design is kept. From now on this design is worked out slowly and carefully. (version {1})",
   "前回、公試の準備中にページが閉じました。設計は残っています。": "Last time the page closed while a trial was being prepared. The design is kept.",
   "次の公試は軽い表示で始めます。": "The next trial starts with a lighter display.",
  // 2026-12-27 the text review, 2nd edition
