@@ -469,6 +469,12 @@
    "source_sha256": "5faebc715942458ea9447eecd92187fe5cb5c6c54efd7f1734473a5070449c9d",
    "source_bytes": 696719
   },
+  "imperial2_new_republic": {
+   "file": "assets/source/examples/imperial2_new_republic.json.gz",
+   "gzip_sha256": "556d4355e1b9a6ecc2c478cf0ad156223b0d8b27b14aa5320050cebb21c3de5e",
+   "source_sha256": "4264ac1b923a3fca6df942c97f2ee85c77c77b4a878e700089a422fb95c41bd3",
+   "source_bytes": 748080
+  },
   "interior_shuttle": {
    "file": "assets/source/examples/interior_shuttle.json.gz",
    "gzip_sha256": "a556a539d7e09cf27f442a5eaab6da71a969ea5b9010b85c8cd59c8b2f0a5d1a",
