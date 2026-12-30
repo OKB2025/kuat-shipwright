@@ -2689,7 +2689,6 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // paste of an older clipboard (save-format review 2026-12-05).
 function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', lifeSupport: '生命維持装置→廃止部品（居住区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, maneuver: '姿勢制御スラスター→廃止部品（構造物の面にスラスターを置いてください）'/* 2026-12-08 #81 */, ejectSeat: '射出座席・脱出装置→廃止部品（座席に含まれます）', bridges: '艦橋（小型・塔型・大型司令塔）→構造物＋指揮所', bridgesDropped: '変換できない艦橋（削除）'/* 2026-12-09 #88 */, integratedBridge: '大型統合艦橋→同じ形の構造物（中は指揮区画）'/* 2026-12-24 #209 */, inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: '上限を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */, zoneEmpty: '空き区画（箱）→削除（区画割の空き区画と同じで働きがないため）'/* 2026-12-10 */, zoneCrew: '乗員区画の箱→削除（乗員は甲板の空きへ自動で割り当てます）', zoneHeat: '熱変換区画の箱→削除（熱変換は甲板の空きへ自動で割り当てます）'/* 2026-12-16 #135 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
-  const told=SAVE_CONVERSION_FLAGS.some(k=>s[k]!=null&&s[k]!==false&&s[k]!==0);/* 2026-12-30 a notice of what was changed in it is shown once: no loading screen over it */
   if(ship&&typeof shpSettle==='function')shpSettle();
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
@@ -2714,7 +2713,7 @@ function setShip(s, opts) {
   // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): the windows of the design before (区画割, 甲板, 性能 …) close with it, before the panel is drawn. They were closed
   // after it: the zone window left open drew itself for the new ship first, and a large one opened from the title then stopped the screen for 8-22 s.
   if(typeof designUI!=='undefined'&&designUI.source!==s){designUI.drawer=false;designUI.layout=null;}if(st.tab==='systems')st.tab='edit';
-  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.opening=opts?.opening===true&&!told;eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
+  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.opening=opts?.opening===true;eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
@@ -4738,6 +4737,7 @@ async function designRowPress(b, leave, again) {
 }
 const openDesign = src => src.startsWith('save:') ? loadSaved(src.slice(5)) : openExample(src);
 const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
+const saveConverted = s => SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);/* what was changed in it is told once, in a notice: no loading screen comes over that (2026-12-30) */
 async function loadSaved(id) {
   try {
     const found = await Store.find(id); if (!found) throw new Error('見つかりません'); const {stale, ...rec} = found;
@@ -4746,8 +4746,8 @@ async function loadSaved(id) {
     // the next load reads the converted design and shows no notice again. Only the record's design data is replaced: its class, length,
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
-    const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    setShip(s, {opening: true}); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    const converted = saveConverted(s);
+    setShip(s, {opening: !converted}); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
@@ -4770,7 +4770,7 @@ async function exportDesign() {
   toast('下の欄の文字列をコピーして保管してください');
 }
 function importText(txt) {
-  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s, {opening: true}); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
+  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s, {opening: !saveConverted(s)}); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
   catch (e) { toast('読み込めませんでした：' + esc(e.message || '形式を確認してください')); return false; }
 }
 function openSheet() { $('#sheet').hidden = false; $('#sheetBg').hidden = false; $('#nameInput').value = ship.name; renderSaves(); }

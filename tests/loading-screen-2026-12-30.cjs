@@ -59,7 +59,7 @@ test('what can be used while it is worked out is covered only while a design ope
  p.cx.loadWait('読む','design');await p.pass(1100);assert.equal(p.cx.loadWait('計算','design',()=>false),false);await p.pass(500);assert.ok(!on());
  let there=true;p.cx.loadWait('車両','ground',null,()=>there);there=false;await p.pass(3000);assert.ok(!on(),'gone elsewhere meanwhile');
 });
-test('no card and no screen for a design that is not being worked out',()=>{assert.match(app,/background && \(eng\.failed \|\| eng\.error\)/);assert.match(app,/eng\.failed = true; hideBusyOverlay\(\);/);assert.equal((app.match(/opening: true/g)||[]).length,3,'an example, a save, a file');assert.match(app,/eng\.opening=opts\?\.opening===true&&!told/,'a notice about the design is not covered');});
+test('no card and no screen for a design that is not being worked out',()=>{assert.match(app,/background && \(eng\.failed \|\| eng\.error\)/);assert.match(app,/eng\.failed = true; hideBusyOverlay\(\);/);assert.match(app,/opening: true\}\); autosave\(\);/,'an example');assert.match(app,/opening: !converted\}\); closeSheet/,'a save: a notice about the design is not covered');assert.match(app,/opening: !saveConverted\(s\)\}\); closeSheet/,'a file');});
 test('the screen has its places and moves only what costs nothing to move',()=>{
  for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar','lsOut'])assert.ok(html.includes(`id="${id}"`),id);
  const css=[...html.matchAll(/@keyframes (ls[\w-]*)\{([\s\S]*?\})\s*\}/g)];assert.ok(css.length);for(const [,name,body] of css)for(const [,prop] of body.matchAll(/[{;]\s*([a-z-]+)\s*:/g))assert.ok(['opacity','transform'].includes(prop),`${name}: ${prop}`);
