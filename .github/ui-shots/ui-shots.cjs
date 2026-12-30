@@ -360,6 +360,12 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  };
  Object.assign(G,require('./old.js')({open,camp,say}));
  Object.assign(G,{
+  async sz(){for(const size of ['land','port']){const q=await open(size);const P=async(sel,ms=900)=>{const ok=await q.js(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);e?.click();return !!e;},sel);say('PRESS',sel,ok);await q.wait(ms);};const S=n=>q.shot(size+'-'+n);
+   await q.step(size,async()=>{await q.js(()=>__yard.openExample('dreadnaught_vwing'));await q.until(()=>__yard.ship&&__yard.stats,240000);await q.js(()=>__yard.title.hide());await q.settle();await q.wait(1500);
+    await P('[data-ds-nav="list"]',5000);await S('1-list');await P('[data-ds-nav="performance"]',1500);await P('[data-hx-axis="defense"],[data-hex-axis="defense"]',900);await S('5-six');
+    await P('[data-ds-nav="planned"]',2500);await P('.dsm-card',900);await P('[data-dsm="swap"]',4000);await P('[data-dsm^="put:"]',9000);await P('[data-dsz-end="keep"]',800);await S('4-load');
+    await P('[data-ds-nav="zones"]',2500);for(let i=0;i<3;i++)await P('.dsz-step [data-dsz-zone]:last-child',600);await q.settle();await S('2-zone');await P('[data-dsz-kind="storage"]',12000);await S('2-storage');await P('[data-dsz-tab="cut"]',1500);await S('3-cut');await P('[data-dsz-tab="decks"]',6000);await S('3-deck');await P('[data-ds-nav="list"]',2500);await S('6-list-after');});await q.context.close();}}});
+ Object.assign(G,{
   async sn(){for(const size of ['land','port']){const q=await open(size);const P=async(sel,ms=900)=>{const ok=await q.js(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);e?.click();return !!e;},sel);say('PRESS',sel,ok);await q.wait(ms);};
    const S=async n=>{say('OVER',size,n,await q.js(()=>JSON.stringify([...document.querySelectorAll('#panel *')].filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&!e.closest('svg')&&!e.matches('.ds-cats,.ds-name *,small')).map(e=>e.className+':'+e.textContent.trim().slice(0,20)+' '+e.scrollWidth+'>'+e.clientWidth).slice(0,8))));await q.shot(size+'-'+n);};const down=()=>q.js(()=>{document.querySelector('.dsp-body').scrollTop+=170;});
    await q.step(size,async()=>{await q.js(()=>__yard.openExample('dreadnaught_vwing'));await q.until(()=>__yard.ship&&__yard.stats,240000);await q.js(()=>__yard.title.hide());await q.settle();await q.wait(1500);
