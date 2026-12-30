@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{n: t1, g: title, ref: claude/passphrase-title-2026-12-31, o: 'landApp,landSaf,l844,portApp'}, {n: room2, g: room, ref: claude/passphrase-title-2026-12-31}]
+        j: [{n: t2, g: title, ref: claude/passphrase-title-2026-12-31, o: 'landApp,landSaf,l844,portApp'}]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
