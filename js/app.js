@@ -25647,7 +25647,7 @@ document.addEventListener('change', e => {
  if (t.dataset.msnpick) { msUI.pick[t.dataset.msnpick] = t.checked; msSideRender(); }
 });
 // (tests) the mission from outside
-window.__msn = {get st() { return MS; }, ui: msUI, save: msSave, advance: (dt, keep) => { if (MS) { msAdvance(MS, dt, keep); msSave(); msScreenRender(); } }, spawn: () => MS && msSpawnFoe(MS), damage: R.mendDamage, mend: msMend, toSlip: msToSlip, hurtHTML: msHurtHTML, jumpSecs: msJumpSeconds, owners: msOwners, side: msSideDir, ownStart: msOwnStart, reload: () => { msLoaded = false; msLoading = null; MS = null; msLoad(); return msLoading; }, flush: () => msWrite()};
+window.__msn = {get st() { return MS; }, ui: msUI, save: msSave, advance: (dt, keep) => { if (MS) { msAdvance(MS, dt, keep); msSave(); msScreenRender(); } }, spawn: () => MS && msSpawnFoe(MS), damage: R.mendDamage, mend: msMend, toSlip: msToSlip, hurtHTML: msHurtHTML, ships: () => MS ? voyObShips(MS.ob) : [], design: voyShipDesign, jumpSecs: msJumpSeconds, owners: msOwners, side: msSideDir, ownStart: msOwnStart, reload: () => { msLoaded = false; msLoading = null; MS = null; msLoad(); return msLoading; }, flush: () => msWrite()};
 // FACTION-001 the player's factions are entered before anything draws a faction list (the app starts after this file).
 voyFactionsBoot();voyDoctrineApply();
 
