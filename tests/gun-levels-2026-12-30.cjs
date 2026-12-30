@@ -49,6 +49,20 @@ test('the coarse models belong to the gun models that are there now: every one w
  assert.ok(n>=82,n+' models');
 });
 
+// how far p is from the triangle a b c, and how many of the closed bodies of these triangles it lies in (the angle they fill, seen from it)
+const apart=(p,a,b,c)=>{const s=C.sub,d=C.dot,ab=s(b,a),ac=s(c,a),ap=s(p,a),bp=s(p,b),cp=s(p,c),d1=d(ab,ap),d2=d(ac,ap),d3=d(ab,bp),d4=d(ac,bp),d5=d(ab,cp),d6=d(ac,cp),on=(o,e,t)=>C.len(s(s(p,o),C.mul(e,Math.min(1,Math.max(0,t))))),vc=d1*d4-d3*d2,vb=d5*d2-d1*d6,va=d3*d6-d5*d4;
+ if(va>0&&vb>0&&vc>0){const n=C.cross(ab,ac);return Math.abs(d(n,ap))/C.len(n);}return Math.min(on(a,ab,d1/d(ab,ab)),on(a,ac,d2/d(ac,ac)),on(b,s(c,b),d(s(c,b),bp)/d(s(c,b),s(c,b))));};
+const within=(p,T)=>{let w=0;for(const t of T){const [a,b,c]=t.map(q=>C.sub(q,p)),x=C.len(a),y=C.len(b),z=C.len(c);w+=2*Math.atan2(C.dot(a,C.cross(b,c)),x*y*z+C.dot(a,b)*z+C.dot(b,c)*x+C.dot(c,a)*y);}return w/(4*Math.PI);};
+test('each part of a coarse gun that turns by itself stands no farther from its own part of the model than is stated',()=>{
+ let seen=0;for(const [id,a]of Object.entries(C.REFERENCE_ASSETS)){if(!a.lod||!a.paletteCodes)continue;const l=C.referenceCoarse(id),near=C.decodeReference(id),span=Math.max(...a.size),lim=l.errorM*1.001;
+  const parts=(g,q,n)=>{const cut=[0,q.traverseIndexStart||0,q.elevationIndexStart||0,n];return [0,1,2].map(k=>Array.from({length:Math.max(0,(cut[k+1]-cut[k])/3)},(_,t)=>[0,1,2].map(j=>{const v=g.idx[cut[k]+t*3+j]*3;return [0,1,2].map(i=>g.pos[v+i]*a.size[i]);})));};
+  const full=parts(near,a,a.faces*3),few=parts(l.mesh,l,l.faces*3);for(let k=0;k<3;k++){if(!full[k].length){assert.equal(few[k].length,0,id);continue;}assert.ok(few[k].length,`${id}: part ${k} has no body`);
+   const points=T=>[...new Map(T.flat().map(p=>[p.map(v=>Math.round(v/span*2e3)).join(),p])).values()],far=(p,T)=>{for(const t of T)if(apart(p,...t)<=lim)return false;return true;};
+   for(const p of points(full[k])){seen++;if(far(p,few[k]))assert.ok(within(p,few[k])>.5,`${id}: part ${k} of the model reaches more than ${l.errorM} m out of its bodies`);}
+   for(const t of few[k]){const p=C.mul(C.add(C.add(t[0],t[1]),t[2]),1/3);if(far(p,full[k]))assert.ok(within(p,few[k])>1.25||within(p,full[k])>.5,`${id}: a body of part ${k} stands more than ${l.errorM} m off the model`);}}}
+ assert.ok(seen>2e4,seen+' points');
+});
+
 test('one call for many guns puts every point where a call for each gun puts it',()=>{
  const sent=[],X={vertexAttribDivisorANGLE(){},drawArraysInstancedANGLE(){},drawElementsInstancedANGLE(...a){sent.push(['draw',...a]);}};let atts=['aPos','aNor','aUv','aCol','aI0','aI1','aI2','aI3','aI4','aI5'];
  const gl=new Proxy({UNSIGNED_INT:5125,getExtension:n=>n==='ANGLE_instanced_arrays'?X:null,getParameter:()=>16,getShaderParameter:()=>true,getProgramParameter:(p,k)=>k==='attributes'?atts.length:k==='link'||0,ACTIVE_ATTRIBUTES:'attributes',LINK_STATUS:'link',ACTIVE_UNIFORMS:'uniforms',getActiveAttrib:(p,i)=>({name:atts[i]}),getAttribLocation:(p,n)=>atts.indexOf(n),bufferData:(t,a)=>{if(a?.length)sent.push(['data',Array.from(a)]);}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&/^[A-Z0-9_]+$/.test(k)?k:()=>({})});
@@ -100,6 +114,33 @@ test('a leaner mesh is the same surface: walls lose the cuts inside them, edges,
  const tube=new Set();for(const [s,n]of model.parts[2].spans.struct)for(let i=s;i<s+n;i++){const v=now.idx[i]*3;if(now.pos[v+1]>10)tube.add([0,1,2].map(k=>Math.round(now.pos[v+k]*1e3)+0).join());}assert.equal(tube.size,48);
  // where a point lies, there the picture is what it was: u = x/48, v = z/48 on the wall
  for(const [s,n]of model.parts[0].spans.struct)for(let i=s;i<s+n;i++){const v=now.idx[i];assert.ok(Math.abs(now.uv[v*2]-now.pos[v*3]/48)<1e-6&&Math.abs(now.uv[v*2+1]-now.pos[v*3+2]/48)<1e-6);}
+});
+
+test('a triangle that is there twice goes once, but not where the two are of different parts',()=>{
+ const g=new G.Geo(8);for(const p of [[0,0,0],[0,0,4],[4,0,0]])g.v(...p,0,1,0,0,0,[90,90,90],255);g.tri(0,1,2);g.tri(1,2,0);
+ for(const [label,left]of [[null,1],[[1,1],1],[[1,2],2]])assert.equal(G.leanGeo(g,{label}).geo.ni/3,left,JSON.stringify(label));
+});
+
+test('what a battle measures on a ship is measured on all of its points: its map, what it stands on, how it falls and breaks',async()=>{
+ const got=[],scope={postMessage:m=>{if(m.type!=='ready')got.push(structuredClone(m));}};E.listenWorker(scope);let id=100;
+ for(const key of ['x_wing_remodel','at_st']){
+  const d=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,data.blueprints[key].url)))));C.remount(d,{keepFitPose:true});C.syncCompartments(d);
+  const design=plain(C.serialize(d)),ask=async trial=>{const n=++id;scope.onmessage({data:{type:'fleet',id:n,design,trial,statsKnown:true}});for(let i=0;i<9000;i++){const m=got.find(q=>q.id===n&&(q.type==='fleet'||q.type==='error'));if(m){assert.equal(m.type,'fleet',m.message);return m;}await new Promise(r=>setTimeout(r,10));}throw Error('no answer');};
+  const model=await ask(false),flown=await ask(true);
+  // the same model before a point of it has gone
+  const F=G.fleetGeometry(d,d.surfaces?{variants:true,center:model.geometry.center}:{center:model.geometry.center}),whole=d.surfaces?F.model:F,T=[];
+  for(const [n,m]of Object.entries(whole.meshes)){if(/^(gen|shield|hyper|hangar|hatchOpen|hatchRay|trialTarget)$|^(turMin|gunFar|gunMin)/.test(n)||!m.geo?.ni)continue;const g=G.standingGeo(m);for(let i=0;i<g.ni;i++)for(let k=0;k<3;k++)T.push(g.pos[g.idx[i]*3+k]);}
+  const map=C.hullRadialMap(T,whole.center,model.profile.len),bits=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
+  for(const m of [model,flown]){assert.equal(m.geometry.radial,undefined,'the page has it once');assert.ok(bits(m.radial.r)===bits(map.r),key+': its map');assert.deepEqual(plain(m.geometry._bodyBox),plain(G.bodyBox(whole)),key+': the box of its body');if(whole.links?.length)assert.deepEqual(plain(m.geometry._bodyKeel),plain(G.bodyKeel(whole)),key+': its underside as it falls');}
+  const faces=g=>Object.values(g.meshes).reduce((n,m)=>n+(m.geo?.ni||0)/3,0);assert.ok(faces(model.geometry)<faces(whole),'the model itself is a leaner one');
+  // a ship with legs stands on a grid of its lowest points
+  const legs={...whole,rig:{...whole.rig,gear:{legs:[{}]}},_bodyUnder:undefined},under=plain(G.bodyUnder({meshes:whole.meshes,links:whole.links}));assert.ok(under.length>20);G.leanModel(legs);assert.deepEqual(plain(G.bodyUnder(legs)),under);
+ }
+});
+
+test('the coarse meshes of the guns count in nothing that is measured on a ship',()=>{
+ for(const trial of [true,false]){const F=G.fleetGeometry(guns(),{trial}),less={...F,meshes:Object.fromEntries(Object.entries(F.meshes).filter(([n])=>!/^(turMin|gunFar|gunMin)/.test(n)))};assert.ok(Object.keys(less.meshes).length<Object.keys(F.meshes).length);
+  for(const f of ['bodyBox','bodyKeel','bodyUnder'])assert.deepEqual(plain(G[f]({...F})),plain(G[f]({...less})),f);assert.deepEqual(plain(G.wreckParts(F)),plain(G.wreckParts(less)));}
 });
 
 test('a finished ship: no point without a place in its texture, faces in 16 bits where they fit, and every part’s surface as it was',()=>{

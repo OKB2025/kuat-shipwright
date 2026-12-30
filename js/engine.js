@@ -254,7 +254,7 @@ function waitForStats(ms) {
 // Built once per model and kept for the session (the Death Star's takes a few seconds; an ordinary ship far less).
 const RADIAL_CACHE_MAX = 24, radialCache = new Map(), RADIAL_SKIP = /^(gen|shield|hyper|hangar|hatchOpen|hatchRay|trialTarget)$|^(turMin|gunFar|gunMin)/;
 // (every solid mesh of the model: hull, structures and plates, engines and nozzles, fittings, turrets; not the interior
-// machinery drawn in cutaways, the open hatches, the trial's target marker or a gun's coarse meshes; 2026-12-30)
+// machinery drawn in cutaways, the open hatches, the trial's target marker or the coarse meshes that guns got on 2026-12-30: the map is the one it was)
 const radialMeshes = geometry => Object.keys(geometry.meshes).filter(name => !RADIAL_SKIP.test(name));
 function geometryRadial(geometry, len) {
   if (!geometry?.meshes || typeof C.hullRadialMap !== 'function') return null;
@@ -265,6 +265,7 @@ function geometryRadial(geometry, len) {
 }
 // 2026-12-28 (docs/kept-hit-maps-2026-12-28.md) The map goes with the model it was made from: kept on the device beside it (a record of its own, 'h|' and the model's id, known by the same design), so that the
 // next visit reads it. It was worked out again in every session, about 0.5 s a class, before a battle could begin.
+// 2026-12-30 A model that is made here has its map within it (builtModels: from all of its points, before some go), and that one is taken; this is for a model that came without one.
 async function keptRadial(gid, identity, geometry, len, keep, shape = null) {
   const id = 'h|' + gid, design = designHash(identity), kept = shape ? await shapeGet(shape.key, shape.kind + 'h') : await diskGet(id);
   if (kept?.design === design && kept.len === (len ?? null) && kept.map) return kept.map;
@@ -1223,28 +1224,31 @@ function handleCraftPrice(job){
  const stats=C.computeStats(d);post({type:'craftPrice',id:job.id,price:{...C.designCost(stats),costBy:stats.costBy,crewCount:stats.crew,version:C.COST_MODEL.version,...(stats.olderSolids?{olderSolids:true}:{})}});
 }
 // All of a finished model that the page draws, made from a prepared design: {asked, other: the variant that comes with it, for a design with surfaces}. The prints of the bundled ships are taken over this (exampleShape).
-function builtModels(d, {surfaces, trial, picture, offset, beamFeed}, transfer) {
+// len: the profile's length, for the map of the hull.
+function builtModels(d, {surfaces, trial, picture, offset, beamFeed, len}, transfer) {
   // A surface design's model and trial variants come from one build (they share their meshes); the other
   // variant is stored with this one, so flying the ship later does not build its whole model again.
   const center = {...(offset ? {center: offset} : {}), ...(beamFeed ? {beamFeed} : {})}, built = surfaces && !picture ? G.fleetGeometry(d, {variants: true, ...center}) : {model: null, trial: null};
   const asked = (trial ? built.trial : built.model) || G.fleetGeometry(d, {trial: !!trial, ...center});
   // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page; the same for both variants, whose meshes, parts and links are the same.
   let plan = null; for (const g of new Set([asked, built.trial, built.model])) if (g?.parts) { try { g.wreck = plan || (plan = G.wreckParts(g)); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
-  // 2026-12-30 (docs/memory-2026-12-30.md) Only then the points and cuts that nothing needs go: the spans of the plan, the parts and the links are rewritten with them.
-  G.leanModel(asked);
+  // 2026-12-30 (docs/memory-2026-12-30.md) Only then the points and cuts that nothing needs go: the spans of the plan, the parts and the links are rewritten with them. What a battle measures on a model is measured before,
+  // on all of its points, and both variants carry it from here: where another hull meets it (radial, its map: see keptRadial), and what a walker falls on and a landed ship stands on (Gfx.measured).
+  const other = built.trial ? (trial ? built.model : built.trial) : null, radial = picture ? null : geometryRadial(asked, len);
+  if (radial) asked.radial = radial; G.leanModel(asked); if (other) Object.assign(other, radial ? {radial} : {}, G.measured(asked));
   const out = new Map(); for (const m of Object.values(asked.meshes)) { if (!out.has(m.geo)) out.set(m.geo, geoOut(m.geo, transfer)); m.geo = out.get(m.geo); }/* a shape that several guns share (Gfx.gunShape) stays one */
-  return {asked, other: built.trial ? (trial ? built.model : built.trial) : null};
+  return {asked, other};
 }
 // The print of a bundled ship: over everything the page is given of it but its figures. d: its design loaded, mounted and compartmented as the fleet job does; figures: exampleFigures' {profile, displayStats}.
 function exampleShape(d, figures) {
-  const parts = [], serial = C.serialize(d), o = {surfaces: !!serial.surfaces, offset: figures.profile.surface?.offset}, put = v => {
+  const parts = [], serial = C.serialize(d), o = {surfaces: !!serial.surfaces, offset: figures.profile.surface?.offset, len: figures.profile.len}, put = v => {
     if (ArrayBuffer.isView(v)) { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let a = 2166136261, c = 5381; for (let i = 0; i < b.length; i++) { a = Math.imul(a ^ b[i], 16777619); c = Math.imul(c, 33) ^ b[i]; } parts.push(b.length + ':' + (a >>> 0).toString(16) + (c >>> 0).toString(16)); }
     else if (Array.isArray(v)) { parts.push('['); for (const x of v) put(x); parts.push(']'); }
     else if (v && typeof v === 'object') { parts.push('{'); for (const k of Object.keys(v).sort()) if (v[k] !== undefined) { parts.push(k); put(v[k]); } parts.push('}'); }
     else parts.push(typeof v === 'number' ? String(v) : JSON.stringify(v) ?? 'null');
   };
   const m = builtModels(d, o), t = o.surfaces ? m.other : builtModels(d, {...o, trial: true}).asked;
-  put(serial); put(m.asked); put(t); put(geometryRadial(m.asked, figures.profile.len)); return parts.join('\n');
+  put(serial); put(m.asked); put(t); return parts.join('\n');/* the map of the hull is in the model */
 }
 // A bundled ship whose finished model is kept is answered from it, without its design being opened: {design, geometry, radial} as the job below answers them, with the figures that ship with the game. False: the job goes on.
 async function keptModel(job, t0) {
@@ -1256,8 +1260,8 @@ async function keptModel(job, t0) {
   const surfaces = !!exampleRow(job.key)?.model?.surface, needStats = !job.statsKnown && !(job.lite && !surfaces), known = job.profileKnown && !needStats, figures = known ? null : await exampleFigures(job.key, surfaces);
   if (!known && (!figures || needStats && !figures.displayStats)) return false;
   const kept = await shapeGet(job.key, 'm'); if (!kept?.geometry || !kept.identity) return false;
-  const design = JSON.parse(kept.identity), transfer = [], gid = 'g|k:' + job.key + '|m';
-  let radial = radialCache.get(gid); if (radial === undefined) { radial = await keptRadial(gid, kept.identity, kept.geometry, (figures?.profile || exampleRow(job.key)?.p)?.len, !C.solidFault(), {key: job.key, kind: 'm'}); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); }
+  const design = JSON.parse(kept.identity), transfer = [], gid = 'g|k:' + job.key + '|m', own = kept.geometry.radial; delete kept.geometry.radial;/* it goes beside the model */
+  let radial = radialCache.get(gid); if (radial === undefined) { radial = own || await keptRadial(gid, kept.identity, kept.geometry, (figures?.profile || exampleRow(job.key)?.p)?.len, !C.solidFault(), {key: job.key, kind: 'm'}); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); }
   handOver(kept.geometry, transfer);
   const how = surfaces ? 'prepared' : true;
   post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : figures?.displayStats || null, profile: job.profileKnown ? null : figures.profile, exampleProfile: how, geometry: kept.geometry, design, ms: now() - t0, cached: false, src: 'kept', geoCached: true, cacheSaved: true, profileSrc: job.lite && !surfaces ? null : surfaces ? 'prepared' : 'record'}, transfer);
@@ -1360,7 +1364,7 @@ async function fleetJob(job) {
     geometry = stored && stored.geometry || null;
     if (geometry) handOver(geometry, transfer);
     else {
-      const tg = now(), built = builtModels(recShip(rec), {surfaces: rec.surfaces, trial: !!job.trial, picture: !!job.picture, offset: profile?.surface?.offset, beamFeed: (stats || displayStats)?.beamFeed}, transfer);
+      const tg = now(), built = builtModels(recShip(rec), {surfaces: rec.surfaces, trial: !!job.trial, picture: !!job.picture, offset: profile?.surface?.offset, beamFeed: (stats || displayStats)?.beamFeed, len: (profile || rec.profile)?.len}, transfer);
       geometry = built.asked;
       const ms = Math.round(now() - tg);
       const other = built.other;
@@ -1389,7 +1393,7 @@ async function fleetJob(job) {
   else if (job.statsOnly) post({type: 'fleet', id: job.id, stats: inSpace?.displayStats || displayStats, profile: job.profileKnown ? null : inSpace?.profile || profile, design: doctrine ? {...serial, doctrine} : serial, ms: now() - t0, src, cacheSaved, profileSrc});
   else {
   // Not for a preparation (a save prepares both models and discards the reply). The cache keeps the most recent models.
-  let radial = null; if (geometry && gid && !job.prepareOnly && !job.picture) { radial = radialCache.get(gid); if (radial === undefined) { radial = await keptRadial(gid, identity, geometry, (profile || rec.profile)?.len, keep && !C.solidFault(), shape); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
+  let radial = null; const own = geometry?.radial; if (own) delete geometry.radial;/* 2026-12-30 it goes beside the model */ if (geometry && gid && !job.prepareOnly && !job.picture) { radial = radialCache.get(gid); if (radial === undefined) { radial = own || await keptRadial(gid, identity, geometry, (profile || rec.profile)?.len, keep && !C.solidFault(), shape); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
   post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : inSpace?.displayStats || displayStats, profile: lite && !exampleProfile || job.profileKnown ? null : inSpace?.profile || profile, exampleProfile, geometry, design: doctrine ? {...serial, doctrine} : serial, ms: now() - t0, cached: src === 'memory', src, geoCached: !!stored, cacheSaved, profileSrc}, transfer); }
   // A trial also reuses its cached machinery graph for its turret-ray context.
   if (job.trial && !job.statsOnly && !job.prepareOnly) { const rays = trialSurfaceShip(recShip(rec)); trialHold = {ship: rays, ctx: C.turretRayContext(rays), fits: new Map(rays.fits.map(f => [f.id, f]))}; }

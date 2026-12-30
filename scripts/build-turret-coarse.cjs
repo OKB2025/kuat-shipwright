@@ -3,8 +3,8 @@
 // A gun a few pixels long was still drawn with the 200 to 1,150 faces of its distant-view model (lod in data/reference.js). Here each of its three parts that turn apart (the fixed base, the
 // housing, the barrels) becomes a few convex bodies in the model's own colours, about a quarter of those faces. How far they stand from the full model is measured both ways, and the game draws them,
 // as it does the distant-view model, only where that is less than half a pixel (errorM, metres at scale 1; js/gfx.js, turretFarMesh). errorM is never less than 8 % of the gun's greatest measure: the
-// coarse model takes over at 6 pixels of gun or less, where its picture differs from the full model's as little as the distant-view model's does where that one takes over (rms 11 and 9 of 255 grey levels
-// over the 82 guns; by the measured distance alone, at 10 pixels, 15).
+// coarse model takes over at 6 pixels of gun or less, where its picture differs from the full model's about as little as the distant-view model's does where that one takes over (rms 11 and 9 of 255 grey
+// levels over the 82 guns: docs/benchmarks/gun-levels-2026-12-30.json).
 //
 //   node scripts/build-turret-coarse.cjs --out FILE [--only ID,ID] [--jobs N]    makes them and writes the block to FILE
 //   node scripts/build-turret-coarse.cjs --write [--jobs N]                      … and puts it into data/reference.js (then: node scripts/update-asset-manifest.cjs)
@@ -108,8 +108,8 @@ const tone = (a, code) => { const h = code ? a.palette[code - 1] : '#c8ccd0'; re
 
 // → {errorM, bodies: [{part, code, P, F}]}
 function coarse(C, id, share = SHARE) {
-  const a = C.REFERENCE_ASSETS[id], span = Math.max(...a.size), E = span * share, full = pieces(C, id, false).flatMap(c => c.T), near = nearTo(full, Math.max(span / 24, E * .5)), G = grid(span, 60), out = [];
-  const bulge = B => { if (B.bulge === undefined) { B.bulge = 0; for (const p of sprinkle(B.T, E * .6)) { B.bulge = Math.max(B.bulge, near(p, E * 1.02)); if (B.bulge > E) break; } } return B.bulge; };
+  const a = C.REFERENCE_ASSETS[id], span = Math.max(...a.size), E = span * share, full = pieces(C, id, false), near = [0, 1, 2].map(part => nearTo(full.filter(c => c.part === part).flatMap(c => c.T), Math.max(span / 24, E * .5))), G = grid(span, 60), out = [];
+  const bulge = (B, part) => { if (B.bulge === undefined) { B.bulge = 0; for (const p of sprinkle(B.T, E * .6)) { B.bulge = Math.max(B.bulge, near[part](p, E * 1.02)); if (B.bulge > E) break; } } return B.bulge; };
   const apart = (p, q) => len(sub(tone(a, p), tone(a, q))) > 75, most = m => [...m].sort((p, q) => q[1] - p[1])[0][0], measure = c => { c.B = simple(c.V, c.cover, E); c.size = c.B ? c.B.T.length : 99; return c; };
   const all = pieces(C, id, true).map((c, i) => { const P = c.T.flat(), on = G.draw(c.T), cover = G.area(on); return measure({id: String(i), part: c.part, V: corners(P), on, cover, colours: new Map([[c.code, cover]]), lo: [0, 1, 2].map(k => Math.min(...P.map(p => p[k]))), hi: [0, 1, 2].map(k => Math.max(...P.map(p => p[k])))}); });
   // Two become one where few faces are lost by it: they touch or nearly do, their colours are alike or one shows little beside the other, and the hull round both is hardly larger in the picture than they are.
@@ -124,7 +124,7 @@ function coarse(C, id, share = SHARE) {
       const rows = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const p = list[i], q = list[j]; if (Math.hypot(...[0, 1, 2].map(k => Math.max(0, p.lo[k] - q.hi[k], q.lo[k] - p.hi[k]))) > E) continue; const k = p.id + '|' + q.id; let m = seen.get(k); if (m === undefined) seen.set(k, m = join(p, q));
         if (!m?.B || m.bad || m.B.miss > E) continue; const gain = p.size + q.size - m.size - m.B.miss / E; if (gain > 0) rows.push([gain, p, q, m]); }
-      rows.sort((x, y) => y[0] - x[0]); const hit = rows.find(r => { r[3].bad = bulge(r[3].B) > E; return !r[3].bad; }); if (!hit) break; list = list.filter(c => c !== hit[1] && c !== hit[2]); list.push(hit[3]);
+      rows.sort((x, y) => y[0] - x[0]); const hit = rows.find(r => { r[3].bad = bulge(r[3].B, part) > E; return !r[3].bad; }); if (!hit) break; list = list.filter(c => c !== hit[1] && c !== hit[2]); list.push(hit[3]);
     }
     list = list.filter(c => c.B && !list.some(o => o !== c && o.B && o.cover > c.cover && c.B.P.every(p => outside(o.B, p) <= 1e-6)))/* what lies within another is not seen */;
     for (const c of list) { const used = [...new Set(c.B.F.flat())]; out.push({part, code: most(c.colours), P: used.map(i => c.B.P[i]), F: c.B.F.map(f => f.map(i => used.indexOf(i)))}); }
@@ -133,11 +133,15 @@ function coarse(C, id, share = SHARE) {
   for (const b of out) b.P = b.P.map(p => p.map((v, k) => Math.round(v / a.size[k] * UNIT) / UNIT * a.size[k]));
   return {errorM: Math.ceil(Math.max(E, a.lod.errorM/* never before the distant view */, stray(full, out, E * .5)) * 1e4) / 1e4, bodies: out};
 }
-// How far the bodies and the full model stand apart: the greater of what any place on the one is from the other. What lies within a body is not seen.
+// How far the bodies and the full model stand apart: the greater of what any place on the one is from the other, each of the three parts by itself, for they turn apart (as one whole and at rest, a barrel's
+// root within the housing counted for nothing: 23 of the 82 guns stood up to 1.8 times as far off as was stated). What lies within another body of its part is not seen. full: pieces(…); a part without a body: all of it.
 function stray(full, bodies, step) {
-  const B = bodies.map(b => body(b.P, b.F)), T = B.flatMap(b => b.T), span = Math.max(...[0, 1, 2].map(k => Math.max(...full.map(t => t[0][k])) - Math.min(...full.map(t => t[0][k])))), near = nearTo(full, span / 24); let m = 0;
-  for (const p of sprinkle(full, step)) { let d = Infinity; for (const b of B) { d = Math.min(d, outside(b, p)); if (d <= m) break; } m = Math.max(m, d); }
-  B.forEach((b, i) => { for (const p of sprinkle(b.T, step)) if (!B.some((o, j) => j !== i && o.planes.every(q => dot(q, p) - q[3] < -1e-6))) m = Math.max(m, near(p, span)); }); return T.length ? m : span;
+  return Math.max(...[0, 1, 2].map(part => {
+    const T = full.filter(c => c.part === part).flatMap(c => c.T), B = bodies.filter(b => b.part === part).map(b => body(b.P, b.F)); if (!T.length) return 0;
+    const P = T.flat(), span = Math.max(...[0, 1, 2].map(k => P.reduce((m, p) => Math.max(m, p[k]), -Infinity) - P.reduce((m, p) => Math.min(m, p[k]), Infinity))), near = nearTo(T, span / 24); if (!B.length) return span; let m = 0;
+    for (const p of sprinkle(T, step)) { let d = Infinity; for (const b of B) { d = Math.min(d, outside(b, p)); if (d <= m) break; } m = Math.max(m, d); }
+    B.forEach((b, i) => { for (const p of sprinkle(b.T, step)) if (!B.some((o, j) => j !== i && o.planes.every(q => dot(q, p) - q[3] < -1e-6))) m = Math.max(m, near(p, 2 * span)); }); return m;
+  }));
 }
 
 function pack(a, {errorM, bodies}) {
