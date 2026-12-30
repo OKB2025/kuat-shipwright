@@ -150,6 +150,16 @@ test('on a ship drawn out by its jump a gun keeps the model until what the coars
  assert.equal(kinds(1,d),'gunFar_'+g.id);assert.equal(kinds(6,d),g.mesh);assert.equal(kinds(6,d*6),'gunFar_'+g.id);assert.equal(kinds(1,d*6),'gunMin_'+g.id);
 });
 
+test('seen without perspective a gun goes by the measure of the picture, however far below the middle of it its ship lies',()=>{
+ const F=G.fleetGeometry(guns()),B=G.breakUp(F,G.wreckParts(F)),focal=1000/(2*Math.tan(.36)),g=F.guns[0],r=Math.sqrt(g.lod.errorM*g.lod.min.errorM)*focal/.5/* between the two coarser levels */;
+ const names=(cam,down,more={},unit={})=>board({a:F},{cam:{fov:.72,target:[0,0,0],th:Math.PI/2,ph:.0006,...cam},...more})([{key:'a',pos:[0,-down,0],rot:null,...unit}]).map(q=>q[0]).filter(n=>n.endsWith('_'+g.id));
+ for(const down of [0,3*r,30*r])assert.deepEqual(names({r,ortho:true},down),['gunFar_'+g.id],down+' m below');assert.deepEqual(names({r:r/1e3,ortho:true},3*r),[g.mesh],'a close look at a ship far below');
+ assert.deepEqual(names({r,ortho:false},3*r),['gunMin_'+g.id],'with perspective it is as small as it is far');
+ // the same for a gun that the program of wrecks draws (on a piece that the fire eats): there or not
+ const burnt=(cam,down)=>names(cam,down,{wreckProgram:()=>({})},{wreck:true,piece:{B,i:B.guns[g.mesh]??B.lists[g.mesh].runs.findIndex(q=>q[1]||q[3]),heat:.5,gone:.4}}).length,far=2*g.lod.size*focal/.5;
+ assert.equal(burnt({r,ortho:true},far),1);assert.equal(burnt({r,ortho:false},far),0);assert.equal(burnt({r:far,ortho:true},0),0);
+});
+
 test('two ships whose guns share a shape: it stays while one of them is there, and nothing is left when both have gone',()=>{
  const own=new Set(),r=Object.assign(Object.create(G.Renderer.prototype),{u32:true,meshes:{},ownedTextures:new Set(),gunBatch:()=>null,gl:new Proxy({createBuffer:()=>{const b={};own.add(b);return b;},deleteBuffer:b=>{if(b)assert.ok(own.delete(b),'a buffer given back twice');}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&/^[A-Z0-9_]+$/.test(k)?k:()=>({})})});
  const b=hull();place(b,'quad500',200,0);const A=G.fleetGeometry(guns()),D=structuredClone(plainGeo(G.fleetGeometry(b)));const count=x=>{const o={};for(const m of Object.values(x.meshes))if(m.stand)o[m.geo.shape]=(o[m.geo.shape]||0)+1;return o;},users=()=>Object.fromEntries([...r.gunShapes].map(([k,e])=>[k,e.users])),ca=count(A),cb=count(D);
@@ -236,6 +246,14 @@ test('what a battle measures on a ship is measured on all of its points: its map
   // a ship with legs stands on a grid of its lowest points
   const legs={...whole,rig:{...whole.rig,gear:{legs:[{}]}},_bodyUnder:undefined},under=plain(G.bodyUnder({meshes:whole.meshes,links:whole.links}));assert.ok(under.length>20);G.leanModel(legs);assert.deepEqual(plain(G.bodyUnder(legs)),under);
  }
+});
+
+test('how far the folded wings of a ship on the ground reach under it is measured on all of their points and kept with both variants',async()=>{
+ // a hull with a wing on either side that stands up and folds down past the keel, with a foot at its tip
+ const make=turn=>{const s=C.newShip({...C.HULLS.block,L:40,W:12,H:8},'畳む翼','smallcraft');C.ensurePrimaryHull(s,{newDesign:true});const [cx,cy]=s.parts[0].c;for(const z of [1,-1]){const id=s.nextId++,foot=s.nextId++,box={taper:0,form:'box',yaw:0,offsetX:0,offsetZ:0};
+   s.parts.push({id:foot,k:'struct',label:'足',c:[cx,cy+14,z*7.5],s:[1,1,1],...box},{id,k:'wing',c:[cx,cy+8,z*7.2],s:[10,.4,14],...box,wing:{thermal:'low',feed:0,reinf:0,foil:true,land:true,axis:'x',stow:turn,open:0,T:4,pivot:[cx,cy+1,z*7.2],members:{parts:[foot],fits:[]}}});}return C.deserialize(plain(C.serialize(s)));};
+ const got=[],scope={postMessage:m=>got.push(m)};E.listenWorker(scope);let id=0;const ask=async(d,trial)=>{const n=++id;scope.onmessage({data:{type:'fleet',id:n,design:plain(C.serialize(d)),trial,statsKnown:true}});for(;;){const m=got.find(q=>q.id===n&&(q.type==='fleet'||q.type==='error'));if(m){assert.equal(m.type,'fleet',m.message);return m.geometry;}await new Promise(r=>setTimeout(r,10));}};
+ for(const [turn,under]of [[150,true],[20,false]]){const d=make(turn),whole=G.fleetGeometry(d),low=G.foldLow({...whole});assert.equal(whole.landRise.y[8],0);assert.ok(under?low<-3:Math.abs(low)<1e-6,turn+'°: '+low+' m');for(const trial of [false,true])assert.equal((await ask(d,trial))._foldLow,low,turn+'°, '+(trial?'in a trial':'in a battle'));}
 });
 
 test('the linkages keep the skin of their drawing in a battle’s model, triangle by triangle, while the walls about them lose their cuts',async()=>{

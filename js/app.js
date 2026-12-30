@@ -26055,8 +26055,7 @@ function gsShip(L, l, a, box, dt) {
 const GS_WINGS = Object.freeze({first: 2, last: 1.5, air: 1/* m left under the tips */});
 // How much higher its lowest point lies with them folded (m); below 0 for legs or claws that come out under the hull as they do.
 function gsRise(G) {
- const up = landRiseAt(G.landRise?.y, 1); if (up > 0 || !G.landRise) return up; if (G._foldLow != null) return G._foldLow; let low = 0;
- for (const f of G.foils) if (f.land) { const T = Gfx.foilTransform(f, 0); for (const n of f.meshes) { const g = G.meshes?.[n]?.geo; if (g?.pos) for (let i = 0; i < g.n * 3; i += 3) low = Math.min(low, T.point([g.pos[i], g.pos[i + 1], g.pos[i + 2]])[1] - G.bounds[1]); } } return G._foldLow = low;
+ const up = landRiseAt(G.landRise?.y, 1); return up > 0 || !G.landRise ? up : Gfx.foldLow(G);
 }
 function gsWings(l, G, clear) {
  const F = (G?.foils || []).filter(f => f.land); if (!F.length) return null; const T = Math.max(.1, ...F.map(f => f.T || 1)), q = G.landRise?.y, full = gsRise(G);

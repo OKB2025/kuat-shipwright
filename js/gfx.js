@@ -7051,6 +7051,8 @@ function meshFoilFitPreview(ship, groups, fraction) {
 // 2026-12-30 The same rule for the coarse mesh (lod.min) and, where the whole gun is smaller than half a pixel (lod.size), for nothing at all (null).
 const LOD_SWITCH_PX=.5;
 function turretFarMesh(asset,name,dist,focal){return gunLevel(asset,name,LOD_SWITCH_PX*Math.max(1,dist)/focal);}
+// The distance that says how large a thing at a place is drawn: without perspective (seen from right above) all things are as large as what lies where the camera looks, however far off they are.
+function sightDist(r,at,eye){return r.cam.ortho?r.cam.r:Math.hypot(at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]);}
 // The last level of a gun's part (by the name of its near mesh) that stands less than `within` metres from the model.
 function gunLevel(asset,name,within){let out=name;for(const [mesh,errorM]of gunLevels(asset).get(name)||[])if(errorM<within)out=mesh;return out;}
 function gunLevels(asset){
@@ -7131,9 +7133,15 @@ function bodyUnder(geometry,n=28){
    for(let u=0;u<=k;u++)for(let v=0;v<=k-u;v++){const p=u/k,q=v/k,r=1-p-q;put(P[A]*r+P[B]*p+P[C]*q,P[A+1]*r+P[B+1]*p+P[C+1]*q,P[A+2]*r+P[B+2]*p+P[C+2]*q);}}}
  const out=[];for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(low[j*nx+i]<Infinity)out.push([b[0]+(i+.5)*s,low[j*nx+i],b[2]+(j+.5)*s]);return geometry._bodyUnder=out;
 }
-// 2026-12-30 What a battle measures on a model's points (how a walker falls, how a ship stands on its legs), worked out while it has them all (leanModel) and kept with it: {name: figure}.
+// How far its lowest point comes to lie under the hull as built once the wings are folded that it folds for a landing: below 0 where legs or claws come out under it as they do (where it does not rise by it: landRise).
+function foldLow(geometry){
+ if(geometry._foldLow!==undefined)return geometry._foldLow;let low=0;
+ for(const f of geometry.foils||[])if(f.land){const T=foilTransform(f,0);for(const n of f.meshes){const g=geometry.meshes?.[n]?.geo;if(g?.pos)for(let i=0;i<g.n*3;i+=3)low=Math.min(low,T.point([g.pos[i],g.pos[i+1],g.pos[i+2]])[1]-geometry.bounds[1]);}}
+ return geometry._foldLow=low;
+}
+// 2026-12-30 What a battle measures on a model's points (how a walker falls, how a ship stands on its legs or on its folded wings), worked out while it has them all (leanModel) and kept with it: {name: figure}.
 function measured(geometry){
- bodyBox(geometry);if(geometry.links?.length)bodyKeel(geometry);if(geometry.rig?.gear?.legs?.length)bodyUnder(geometry);const out={};for(const k of ['_bodyBox','_bodyKeel','_bodyUnder'])if(geometry[k]!==undefined)out[k]=geometry[k];return out;
+ bodyBox(geometry);if(geometry.links?.length)bodyKeel(geometry);if(geometry.rig?.gear?.legs?.length)bodyUnder(geometry);if(geometry.landRise&&!(geometry.landRise.y[8]>0))foldLow(geometry);const out={};for(const k of ['_bodyBox','_bodyKeel','_bodyUnder','_foldLow'])if(geometry[k]!==undefined)out[k]=geometry[k];return out;
 }
 // Points spread over a model's skin, as built, each with the link it moves with (-1: none): where flames stand and blasts break out.
 function skinPoints(geometry,most=360){
@@ -7881,7 +7889,7 @@ class GunBatch{
 function drawFleetGuns(r,m,a,u,R,center,list,maps=false){
  if(!list.length)return;const tile=r.shTile,keep={off:r.off,modelCenter:r.modelCenter,modelRot:r.modelRot},eye=r.eye(),focal=r.canvas.height/(2*Math.tan((r.cam.fov||.72)/2)),many=a.shared&&!r.unitScl?r.gunBatch?.():null,of=n=>(a.turrets||[]).find(q=>q.mesh===n||q.bodyMesh===n||q.baseMesh===n);
  for(const t of list){
-  if(!t.still&&holed(u.burns,t.pivot))continue;const X=t.still&&r.unitScl/* a ship drawn out by its jump: these go with it */,c=X?keep.modelCenter:center,shift=[t.pivot[0]*(X?X[0]:1)-c[0],t.pivot[1]-c[1],t.pivot[2]-c[2]],q=mat3Point(R,shift),at=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]],name=turretFarMesh(a,t.mesh,Math.hypot(at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]),X?focal*Math.max(...X):focal);if(name===null)continue;
+  if(!t.still&&holed(u.burns,t.pivot))continue;const X=t.still&&r.unitScl/* a ship drawn out by its jump: these go with it */,c=X?keep.modelCenter:center,shift=[t.pivot[0]*(X?X[0]:1)-c[0],t.pivot[1]-c[1],t.pivot[2]-c[2]],q=mat3Point(R,shift),at=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]],name=turretFarMesh(a,t.mesh,sightDist(r,at,eye),X?focal*Math.max(...X):focal);if(name===null)continue;
   if(X)Object.assign(r,keep);else{r.off=at;r.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;r.modelRot=mat3Mul(R,t.rot);}
   if(maps&&(tile?.linkM||tile?.foilM)){const g=of(t.mesh),M=tile.linkM?tile.linkM[g?.link]:tile.foilM[g?.foilId];r.shTile=M?{...tile,M}:tile;}
   const mm=many&&r.meshes[name];if(!mm?.shape||r.hidden?.[name]){r.drawMesh(name,m,1);continue;}if(mm.count&&!meshOutsideView(r,mm,m))many.put(mm,name,r.shTile,t.rot,r.modelCenter,shift);
@@ -7895,7 +7903,7 @@ function drawStillGuns(r,m,a,u,R,center,list,maps=false){
  if(!list.length)return;const W=r.piece,O=W?(r.wreckProgram()?W.B.O:null):r.hurt,all=W?.gone>0||O&&(u.hot||!(a.shared&&r.gunBatch?.())),eye=r.eye(),focal=r.canvas.height/(2*Math.tan((r.cam.fov||.72)/2)),rest=[];
  for(const t of list){
   if(!all&&!W?.B.lists[t.mesh]&&!(O&&holeAt(u.burns,r.meshes[t.mesh]?.bb))){rest.push(t);continue;}
-  const q=mat3Point(R,t.pivot.map((v,i)=>v-center[i]));if(turretFarMesh(a,t.mesh,Math.hypot(...q.map((v,i)=>u.pos[i]+v-eye[i])),focal)!==null)r.drawMesh(t.mesh,m,1);
+  const q=mat3Point(R,t.pivot.map((v,i)=>v-center[i]));if(turretFarMesh(a,t.mesh,sightDist(r,q.map((v,i)=>u.pos[i]+v),eye),focal)!==null)r.drawMesh(t.mesh,m,1);
  }
  r.piece=null;r.hurt=null;r.soot=O;try{drawFleetGuns(r,m,a,u,R,center,rest,maps);}finally{r.soot=null;}
 }
@@ -9223,6 +9231,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {linkSpans, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
