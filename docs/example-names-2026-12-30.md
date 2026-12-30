@@ -49,6 +49,7 @@
 | siege-ui-2026-12-26 | 積める艦の案内の3隻が英語名 | 同じ |
 | compellor-impellor-2026-12-28、proclamator-rebuild-2026-12-28 | 機体を探す名前が英語 | 同じ |
 | chariot-apc-2026-12-28 | 一覧の行に短い名前が付く | names.json を重ねるため |
+| new-republic-vehicles-2026-12-30 | T2C の一覧の名前が (Railcannon) | ほかの4両の書き方に合わせた |
 | ground-missions-2026-12-27 | `kanaName` を `shortName` に | 関数の名前が変わったため |
 
 ## 見ていない所
