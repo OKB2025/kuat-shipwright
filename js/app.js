@@ -10554,7 +10554,7 @@ function trialFoilProgress(){
 function trialFoilLimit(){
  const u=trialFoilShip(),q=u&&trial.air0>0&&!trial.ground&&typeof C.foilSafeSpeed==='function'?C.foilSafeSpeed(u):null;if(!q)return null;const v=tv.len(trial.V),F=u.p.foils,d=u.fo?.d||[],open=q.now<Infinity,still=F.every((f,i)=>!f.air||d[i]===(u.fo?.want?.[i]??0)||u.fo?.jam?.[i]),kmh=x=>Math.floor(x*3.6/10)*10;
  if(q.move==null&&!open)return null;const top=still&&open?q.now:Math.min(q.move??Infinity,q.now),far=v>top?2:v>top*.93?1:0;
- return {top:kmh(top),level:still&&!open?Math.min(1,far)/* closed and at rest: nothing is at risk yet */:far,open,moving:!still,text:q.move==null?`固着：時速${kmh(q.now)} kmまで`:open&&still?`開いたままは時速${kmh(q.now)} km、開閉は時速${kmh(q.move)} kmまで`:`開閉は時速${kmh(q.move)} kmまで`};
+ return {top:kmh(top),level:still&&!open?Math.min(1,far)/* closed and at rest: nothing is at risk yet */:far,open,moving:!still,text:q.move==null?`固着：時速${kmh(q.now)} kmまで`:open&&still?`開閉${kmh(q.move)}・開${kmh(q.now)} km/hまで`/* short: it stands in one line on a phone */:`開閉は時速${kmh(q.move)} kmまで`};
 }
 function trialFoilButtonHTML(kind='hud'){
  if(!trialHasFoils())return '';const open=trialFoilTarget(),action=open?'Sフォイルを収納':'Sフォイルを展開',attr=kind==='shot'?'data-shot="foil"':'data-trial-cmd="foil"';
