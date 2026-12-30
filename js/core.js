@@ -31103,7 +31103,9 @@ function forceOf(w, B, sd, ours, foe, foes) {
 // The moment for the reserve: stronger, it is kept until the others are worn; between equals, once the lines are in each other's fire (2026-12-30, docs/reserve-comes-2026-12-30.md: it was when the shields of ours were down to .6 on the mean; but a field holds while its generators keep pace with the fire on it, and is gone in seconds once they do not: the ships in front were lost before the word was given); weaker, at once, to strike at him while the others go.
 function decisive(w, st, front, worth, top) {
  if (!front.length || worth < top * RELIEF.worn + 1e-9) return true;if (st === 'strong') return false;
- if (!front.some(u => u.firingAt || u.underFire)) return false;return true;
+ if (!front.some(u => u.firingAt || u.underFire)) return false;
+ // 2026-12-30 In a long exchange (LONG) the ships in front do not go in a minute, they fall back by themselves: the reserve waits till they are worn, or there is no fresh group left when the first goes to the tankers.
+ const l = front.filter(u => u.shieldMax > 0);return !longOn(w) || worth < top * RELIEF.fell || l.length > 0 && l.reduce((n, u) => n + shieldFrac(u), 0) / l.length < RELIEF.moment;
 }
 // 2026-12-30 (docs/reserve-comes-2026-12-30.md) The reserve is in the line now, and nobody waits to change places: a group whose shields are worn down goes back all the same when the others can carry on without it, one at a time, and is the reserve
 // when it is whole again. front: the groups that fight; others there who shoot, no more than RELIEF_SPARE of the strength in the fight goes with it, and what is left is not under half of his.
