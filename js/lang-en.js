@@ -5183,6 +5183,7 @@ root.KS_EN={
   "射撃管制装置（ISD 型）": "Fire-Control Device (ISD Type)",
   "第{0}飛行隊": "Air Wing {0}",
   "第{0}ストームトルーパー連隊": "Stormtrooper Regiment {0}",
+  "第{0}連隊": "Regiment {0}",
   "第{0}クローン連隊": "Clone Regiment {0}",
   "連隊を追加（{0}）": "Add Regiment ({0})",
   "{0}の艦隊": "{0} Fleet",
