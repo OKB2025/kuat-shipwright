@@ -4022,7 +4022,7 @@ class Renderer {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if (!opt.holo && this.holo) this.holoDrop();
     if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
-    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); }/* 2026-12-28 the title's ship */
+    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); }/* 2026-12-28 the title's ship; since 2026-12-30 only for its recording, scripts/film/ */
     if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);

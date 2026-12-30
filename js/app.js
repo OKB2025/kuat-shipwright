@@ -2271,7 +2271,7 @@ function finishEngineAdoption(msg,applied){
   if(eng.fitOnGeometry){eng.fitOnGeometry=false;fitCamera(eng.keepCam);}
   if(st.plateFace&&ship._geoProxy?.surfaces)plateFaceShow(st.plateFace.id,st.plateFace.face);/* 2026-12-23 its outline follows the structure to its new place and shape: as soon as the list of faces is in, which mostly comes with the second answer (onEngineSurfaceGeometry) */
   hideBusyOverlay();refreshOverlay();renderPanelInfo();updateAviationUI();refreshDerivedPanel();autosave();if(typeof pendingSave!=='undefined'&&pendingSave)completePendingSave();
-  if(titleVisible()){titleStatus();titleShipView();}
+  if(titleVisible())titleStatus();
   engineStatus();
 }
 // A newer edit may touch only parts after an older hull rebuild. Keep the
@@ -2651,12 +2651,11 @@ function loop(now=performance.now()) {
     try {
       flushLivePreview();refreshSymmetryPlanes();
       if (dirty.overlay) { dirty.overlay = false; refreshOverlay(); }
-      if (titleCam.base) titleOrbit(now);
       if(typeof motionTick==='function')motionTick(now);
       if (designPics.want) designPics.step();
-      if (dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) {
+      if ((dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) && !titleVisible()/* 2026-12-30 the title lies over it: nothing is drawn that is not seen */) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
-        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(titleCam.base?{holo:{t:now/1000,still:titleStill()},noStars:true,mode:'solid'}:null)/* 2026-12-28 the menu's ship is a hologram */,...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
+        dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
         if(drawn!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
         dsGizmo();shpDraw();/* 2026-12-28 */
       }
@@ -7520,38 +7519,26 @@ const titleVehicle = () => titleState.cls === 'vehicle';
 function titleKind(vehicle) { if (titleVehicle() !== vehicle) for (const k of TITLE_FIELDS) [titleState[k], titleOther[k]] = [titleOther[k], titleState[k]]; }
 const titleApi = {show: () => showTitle(), hide: () => hideTitle(), get visible() { return !$('#title')?.hidden; }};
 function titleVisible() { const t = $('#title'); return !!t && !t.hidden; }
-// The title orbits the prepared design beside the menu. 2026-12-28 (user「母港で、表示される艦は縁取りでスターウォーズのホログラムで下から映し出される風に」): it stands there as a hologram over its projector (Renderer.drawHolo, js/gfx.js).
-const titleCam = {base: null, last: 0, keep: 0}, titleStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-function titleShipView() {
-  const on = titleVisible() && !!ship && !!ship._geoProxy && fleet.mode === 'design';
-  document.body.classList.toggle('title-ship', on);
-  if (on && view && !titleCam.base) { fitCamera(false); titleCam.base = [0, 0, 0]; titleCam.box = null; view.cam.ph = 1.24; view.cam.th = .72; }
-  requestDraw();
-}
-// Where the ship and its projector stand: in the free part of the screen, right of the buttons (above them on a narrow one), whole at every turn.
-function titleFrame() {
-  const X = view.holoBox?.(), cw = view.canvas.clientWidth, ch = view.canvas.clientHeight; if (!X || !cw || !ch) return null; const wide = cw > 760 || cw > ch, m = $('#titleMenu'), side = m && wide ? Math.min(.55, (m.offsetLeft + m.offsetWidth) / cw) : 0;/* (layout sizes: a turned page keeps them) */
-  const css = m && getComputedStyle(m.closest('.title-inner')), pad = css ? parseFloat(css.paddingRight) / cw || 0 : 0, low1 = ch < 480, x0 = wide ? side + .01 : .02, x1 = wide ? 1 - Math.max(.02, pad * .75) : .98, y0 = wide ? low1 ? .05 : .09 : .07, y1 = wide ? low1 ? .81 : .86 : .50, t = Math.tan(view.cam.fov / 2), asp = cw / ch, top = X.b[4], low = X.y - X.rim, h = top - low, half = Math.max(X.A * X.table, (X.b[3] - X.b[0]) / 2) * 1.04;
-  const w = (x1 - x0) * asp * t, d = Math.max(half * Math.sqrt(1 + 1 / (w * w))/* the bow stays inside when it swings toward the eye */, (h * .97 + 2 * X.A * X.table * .34) / 2 / ((y1 - y0) * t) + half * .5);
-  return {d, at: [X.x, (top + low) / 2, X.z], px: (x0 + x1) / 2 * 2 - 1, py: 1 - (y0 + y1) / 2 * 2, t, asp};
-}
-function titleOrbit(now) {
-  if (!titleCam.base || !view || !document.body.classList.contains('title-ship')) return;
-  if (titleCam.last && now - titleCam.last < (titleStill() ? 400 : 30)) return;/* thirty pictures a second are enough for a slow turn, and half the work on a phone */
-  const dt = titleCam.last ? Math.min(.1, (now - titleCam.last) / 1000) : 0; titleCam.last = now; if (!titleStill()) view.cam.th += dt * .10;
-  const F = titleFrame(); if (F) { view.cam.r = F.d; view.cam.target = F.at; view.cam.shift = [F.px, F.py]; }
-  if (!titleStill() || F && titleCam.box !== F.d + F.at.join()) { titleCam.box = F && F.d + F.at.join(); dirty.draw = true; }
+// 2026-12-30 (user「母港のホログラムは固定で…代表的艦艇をランダムで出す形(動画)で」, docs/title-film-2026-12-30.md) Beside the menu stands the hologram of one of these ships, another one each time the harbour opens. It is a film
+// recorded by the game's own renderer (scripts/film/), not drawn here: nothing of the 3D view is made ready or drawn for the title. Its files: data/title/holo/<key>.webp (the still picture), .mp4 and -av1.mp4.
+const TITLE_HOLO = Object.freeze(['imperial2', 'victory', 'venator', 'republic_sd', 'acclamator', 'munificent', 'lucrehulk', 'providence', 'mc70', 'nebulon_b']), titleHolo = {key: null};
+function titleHoloPick() { const last = LS.get('yard.holo'), l = TITLE_HOLO.filter(k => k !== last), k = l[Math.floor(Math.random() * l.length)]; LS.set('yard.holo', k); return k; }
+// It runs while the harbour is seen with no window open over it; leaving the title gives its memory back.
+function titleHoloShow() {
+  const box = $('#titleHolo'), v = box?.querySelector('video'), F = window.KSFilm; if (!box || !v || !F) return;
+  if (!titleVisible()) { F.stop(v); titleHolo.key = null; box.hidden = true; return; } if (!F.entered) { F.after(titleHoloShow); return; }
+  const at = titleHolo.key ? null : `data/title/holo/${titleHolo.key = titleHoloPick()}`; box.hidden = !!titleState.panel;
+  if (at) { box.style.backgroundImage = `url("${at}.webp")`; box.dataset.ship = titleHolo.key; if (!box.hidden) F.play(v, at); } else if (box.hidden) v.pause?.(); else if (v.firstChild) F.resume(v); else F.play(v, `data/title/holo/${titleHolo.key}`);
 }
 function showTitle(panel) {
   const t = $('#title'); if (!t) return;
-  t.hidden = false; document.body.classList.add('title-open'); titleCam.base = null; titleCam.last = 0; if (view) view.cam.shift = null; titleShipView();
+  t.hidden = false; document.body.classList.add('title-open');
   hideBusyOverlay(); if (panel === 'voyage' || panel === 'design' || panel === 'sandbox') { titleState.mode = panel; titleState.panel = null; } else if (panel === 'missions' || panel === 'msn') { titleState.mode = 'voyage'; titleState.panel = panel; } else { titleState.panel = panel || null; if (panel) titleState.mode = 'design'; } renderTitle();
   if (!window.matchMedia?.('(pointer: coarse)').matches) setTimeout(() => t.querySelector('.tmenu:not([disabled])')?.focus?.({preventScroll: true}), 30);
 }
 function hideTitle() {
   const t = $('#title'); if (!t) return; if (typeof designPics === 'object') designPics.stop();
-  t.hidden = true; document.body.classList.remove('title-open', 'title-ship');
-  if (titleCam.base && view) { titleCam.base = null; view.cam.shift = null; fitCamera(false); }
+  t.hidden = true; document.body.classList.remove('title-open'); titleHoloShow();
   if (ship && !ship._geoProxy && !ship._deferredPreparation/* 2026-12-22: a draft that was not opened is not being worked out: the card stayed for good beside a fleet or a mission */) showBusyOverlay('設計を展開中…',true);
   requestDraw(); renderSpecTargets();
 }
@@ -7594,7 +7581,7 @@ function renderTitle() {
   const meta = draftMeta();
   for (const b of $$('#titleMenu .tmenu')) b.disabled = false;
   for (const g of $$('#titleMenu [data-tgroup]')) g.hidden = g.dataset.tgroup !== (titleState.mode || 'top');
-  titleHomeRender(meta);
+  titleHomeRender(meta); titleHoloShow();
   const cont = $('#titleMenu [data-title="continue"]');
   if (cont) {
     const actual=ship?actualShipDimensions():null;
