@@ -15336,20 +15336,25 @@ function spaceMountPose(a){
  const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key)):null,rig=asset?.geometry?.rig;if(!rig?.links?.some(l=>l.kind!=='joint'))return null;
  let q=spaceMounts.get(a);if(q?.rig!==rig){q={rig,center:asset.geometry.center,state:[],T:[],at:null,t:0,shots:new Map(),volleys:0};C.Motion.place(rig,q.T,q.state);spaceMounts.set(a,q);}return q;
 }
-// 2026-12-30 (docs/mobile-dock-2026-12-30.md) The arms of a dock in a fleet battle. Laid along the walls for a ship that comes in or goes out; at a ship that lies there going to and fro with its supplies as long as it takes any, a load each time (Rts.craneSupply), then holding it; parked as built when nobody is about.
-// Seen only: what they hand over is worked out in Rts.craneSupply. ★ far: m from which they make way; speed: m/s of their claws at most, a ship's own when it is drawn in (Core.MOOR.speed).
-const DOCK_ARMS=Object.freeze({far:6000,lie:.97,sag:.08,back:.45}),dockArms=new WeakMap();
+// 2026-12-30 (docs/mobile-dock-2026-12-30.md; user「アームの動きが若干怪しい」) The arms of a dock in a fleet battle: folded up along the walls, and at a ship that lies there going to and fro between the dock's stores and the ship with a container each time (Core.dockWork, dockArmTime; Rts.craneSupply hands over what the hand has put in).
+// Seen only: → {links: a place for each piece, loads: the containers in the hands and the ports they go into}. ★ far: m from the eye beyond which they are drawn at rest; catch: how much faster than its own pace an arm catches up where the battle's state has jumped (a crane shot away, a ship torn loose).
+const DOCK_ARMS=Object.freeze({far:60000,catch:1.6}),dockArms=new WeakMap();
 function dockArmLinks(u){
- const w=trial.rts?.w,asset=u.p?.cranes?.length&&w?fleet.assets.get(u.key):null,g=asset?.geometry,A=g?.arms;if(!A?.length||u.out)return null;const c=g.center,here=R.mooringTaken(w,u),about=here.filter(({x})=>x.moored||tv.len(tv.sub(x.pos,u.pos))<DOCK_ARMS.far);
- let q=dockArms.get(u);if(q&&q.A!==A)q=null;if(!q){if(!about.length)return null;dockArms.set(u,q={A,at:w.time,arms:A.map(()=>null)});}
- const dt=C.clamp(w.time-q.at,0,5);q.at=w.time;let still=true;
- A.forEach((a,i)=>{const k=u.p.cranes.findIndex(r=>r.id===a.id),J=a.joints[0],long=a.l*(a.joints.length-1)+a.over;let to=a.tip;
-  const at=about.find(({x})=>x.moored?.phase==='held'&&x.moored.cranes?.includes(k));
-  if(at){const s=C.mooringSeat(u.p,u.p.berths[at.i],at.x.p),r=s&&C.dockReach(u.p,s,at.x.p).find(r=>r.i===k);if(r){const hold=tv.add(r.at,c),go=!at.x.moored.done&&!at.x.moored.hoses&&at.x.moored.since!=null;if(go){const f=(1+Math.cos(Math.PI*(w.time-at.x.moored.since)/u.p.cranes[k].trip))/2;to=tv.add(hold,tv.sub(J,hold),f*DOCK_ARMS.back);}else to=hold;}}
-  else if(about.length){const wall=A.filter(b=>b!==a&&Math.abs(b.joints[0][2]-J[2])<long*.2),room=s=>Math.min(...wall.map(b=>(b.joints[0][0]-J[0])*s).filter(v=>v>0),(s>0?g.bounds[3]-J[0]:J[0]-g.bounds[0])),s=room(1)>room(-1)?1:-1;to=[J[0]+s*long*DOCK_ARMS.lie,J[1]-long*DOCK_ARMS.sag,J[2]];}
-  const p=q.arms[i]||(q.arms[i]=[...a.tip]),d=tv.sub(to,p),D=tv.len(d),step=Math.min(D,Math.min(C.MOOR.speed,2+D*.35)*dt);if(D>1e-6)q.arms[i]=tv.add(p,d,step/D);if(about.length||tv.len(tv.sub(q.arms[i],a.tip))>.5)still=false;});
- if(still){dockArms.delete(u);return null;}
- const links=Array.from({length:g.links.length},()=>null);A.forEach((a,i)=>C.cranePose(a,q.arms[i]).forEach((T,k)=>{links[a.link+k]=T;}));return links;
+ const w=trial.rts?.w,asset=u.p?.cranes?.length&&w?fleet.assets.get(u.key):null,g=asset?.geometry,A=g?.arms;if(!A?.length)return null;const c=g.center;
+ let q=dockArms.get(u);if(!q||q.A!==A){const rests=C.dockRests(u.p),ids=A.map(a=>u.p.cranes.findIndex(r=>r.id===a.id));if(ids.includes(-1))return null;const lie=A.map((a,i)=>C.cranePose(a,C.dockArmPose(C.dockArm(u.p.cranes[ids[i]]),rests[ids[i]]),c)),still=Array.from({length:g.links.length},()=>null);A.forEach((a,i)=>lie[i].forEach((T,k)=>{still[a.link+k]=T;}));dockArms.set(u,q={A,ids,at:w.time,lie,still,x:A.map(()=>0),way:A.map(()=>null),fine:new Map()});}
+ if(u.out)return q.last||{links:q.still,loads:[]};const dt=C.clamp(w.time-q.at,0,5);q.at=w.time;const here=R.mooringTaken(w,u).filter(({x})=>x.moored?.since!=null);if(!here.length&&!q.x.some(x=>x>0)||tv.len(tv.sub(spaceWorld(u),trial.P))>DOCK_ARMS.far){if(!here.length){q.fine.clear();q.x.fill(0);}return q.last={links:q.still,loads:[]};}
+ const links=q.still.slice(),loads=[];
+ A.forEach((a,i)=>{const k=q.ids[i],crane=u.p.cranes[k],m=C.dockArm(crane),at=here.find(({x})=>x.moored.cranes?.includes(k)),s=at&&R.moorSeat(u,u.p.berths[at.i],at.x.p),way=s&&dockArmWay(q,u,k,at,s);let to={x:0,load:0};if(way){q.way[i]=way;to=C.dockArmTime(at.x.moored,crane.trip,w.time);}
+  const most=dt/crane.trip*DOCK_ARMS.catch;if(Math.abs(to.x-q.x[i])>Math.max(.12,most)){to={x:q.x[i]+Math.sign(to.x-q.x[i])*most,load:0};}q.x[i]=to.x;const W=q.way[i];if(!W||!(to.x>0))return;
+  const P=C.dockArmPose(m,C.dockArmAt(m,W,to.x));C.cranePose(a,P,c).forEach((T,j)=>{links[a.link+j]=T;});
+  if(to.load){const L=C.dockLoadAt(m,P,to.slide==null?0:to.put?to.slide*m.grip*1.04:(1-to.slide)*m.grip*1.04);loads.push({mesh:a.load,R:L.R,t:tv.add(L.t,c)});}
+  if(way&&W.port.door!==1){const n=tv.scale(W.u,-1),x=W.s;loads.push({mesh:a.port,R:[...x,...n,...tv.cross(x,n)],t:tv.add(tv.add(W.at,W.u,m.grip),c)});}});
+ return q.last={links,loads};
+}
+// The way of the crane k to a ship at a seat, its place there found on the ship's own model.
+function dockArmWay(q,u,k,at,s){
+ const key=at.x.id+':'+k;let e=q.fine.get(key);if(e&&e.s===s)return e.w;let w=C.dockWork(u.p,s,at.x.p)[k];const G=fleet.assets.get(at.x.key)?.geometry;if(w&&w.port.door!==1){if(!G)return w;const o=tv.add(tv.add(w.port.p,G.center),w.port.n,60),hit=Gfx.skinAt(G,o,tv.scale(w.port.n,-1),130);if(hit){const n=tv.dot(hit.n,w.port.n)>.8?hit.n:w.port.n;w=C.dockWorkAt(u.p,s,at.x.p,k,{p:tv.sub(hit.p,G.center),n,s:tv.norm(tv.sub(w.port.s,tv.scale(n,tv.dot(n,w.port.s))))});}}
+ q.fine.set(key,{s,w});return w;
 }
 function spaceMountStep(a,dt){
  const q=spaceMountPose(a);if(!q)return;const B=trial.battle,t=a.firingAt!=null&&!a.out?B.b.units.find(t=>t.id===a.firingAt&&!t.dead)||spaceSkyMark(a):null;q.t+=dt;
@@ -15637,7 +15642,7 @@ function spaceDrawUnits(){
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
-  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;const arms=turned||!B.rts?null:dockArmLinks(u);out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:arms?{id:'b'+u.id,links:arms}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)||spaceSkyMark(u)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),char:hurtChar(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});if(stretch===1&&hurtOf.get(u)?.hang)out.push(...hurtHang(hurtOf.get(u),{key:u.key,g:wreckGeometry(u.key),pos:tv.sub(w,trial.P),R,vel:spaceVel(u)}));}   // Carriers use the actual launch/landing door state, including the piloted ship.
+  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;const arms=turned||!B.rts?null:dockArmLinks(u);out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:arms?{id:'b'+u.id,links:arms.links,loads:arms.loads}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)||spaceSkyMark(u)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),char:hurtChar(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});if(stretch===1&&hurtOf.get(u)?.hang)out.push(...hurtHang(hurtOf.get(u),{key:u.key,g:wreckGeometry(u.key),pos:tv.sub(w,trial.P),R,vel:spaceVel(u)}));}   // Carriers use the actual launch/landing door state, including the piloted ship.
  // Ships that jumped out, seen from outside: stretched along their heading and gone.
  for(const g of B.ghosts||[]){const t=g.t,stretch=g.burstDone?13:1+25*t*t;out.push({key:g.key,pos:tv.sub(g.burstDone?g.w:tv.add(g.w,g.f,g.L*40*(t/.8)**3),trial.P),rot:g.rot,glow:.55,hatchOpen:0,dead:false,stretch,flash:C.clamp((stretch-1)/16,0,.45)});}
   if(!j&&typeof trialPortDraw==='function')out.push(...trialPortDraw());/* 2026-12-28 */
