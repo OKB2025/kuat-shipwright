@@ -16017,7 +16017,7 @@ Object.assign(root.KS_EN.terms,{
   "長さと高さに骨組みを張ります。幅は骨の奥行きです。重さと当たり判定は骨だけで、間は通り抜けられます。": "Bars are laid over its length and height; the width is the bars' depth. Only the bars weigh and are struck, and craft can pass between them.",
   "目の大きさ（m）": "Mesh size (m)",
   "骨の太さ（m）": "Bar width (m)",
-  "縦 {0} 段・横 {1} 目": "{0} rows, {1} columns",
+  "縦 {0} 段・横 {1} 目（{2} m）": "{0} rows, {1} columns ({2} m)",
   "この構造物は格子にできません": "This structure cannot be a lattice",
   "クレーンの腕": "Crane arm",
   "腕の長さ": "Arm length",

@@ -188,7 +188,7 @@ function resolvePlacementSurface(candidate, part, request, list, parentId) {
   const point = request.hit.p, normal = request.hit.n;
   if (![point, normal].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) || C.len(normal) < 1e-12) return {request};
   const parent = candidate.parts.find(p => p.id === parentId);
-  if (!parent) return {request};
+  if (!parent || C.isTruss(parent)/* 2026-12-30 a lattice has bars and no faces: Core takes the bar that was tapped */) return {request};
   const bounds = C.partAABB(parent), extent = Math.max(...[0, 1, 2].map(i => bounds[i + 3] - bounds[i]));
   const tolerance = C.PLACEMENT_TOLERANCES, reach = Math.max(tolerance.coordinate, extent * tolerance.relativeCoordinate) * 64;
   const n = C.norm(normal), origin = C.add(point, C.mul(n, reach)), patches = C.surfacePatches(candidate, true, false, new Set(['p' + parentId]));
