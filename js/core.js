@@ -38970,8 +38970,8 @@ function gather(b, sd) {
 function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && (sd.only || f.owner !== sd.id)) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1]) : some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
 const MUSTER = 600;/* s ★ */
 // Two echelons on one axis. The first breaks in with its men aboard; the second follows and goes through it to the next objective when that one falls or the first is worn down, and the first becomes the second.
-// lee ★: m that the thinner walkers of a storm keep behind the foremost of the heavy ones.
-const STORM = Object.freeze({lee: 150});
+// lee ★: m that the thinner walkers of a storm keep behind the foremost of the heavy ones; stuck: s without getting on after which they go by themselves for twice as long.
+const STORM = Object.freeze({lee: 150, stuck: 60});
 function leadDeep(b, sd, mine, vis) {
  const objs = b.map.objectives, late = pastHq(b, sd), veh = mine.filter(u => u.kind === 'veh'), all = b.units.filter(u => u.side === sd.id && u.kind === 'inf' && u.n > 0 && u.landed && !(u.lies && u.hq) && (sd.ai || !u.byHand) && (!b.depth || led(b, u))), wait = gather(b, sd);
  // Each platoon has its echelon, by turns within a type; the men that of what they ride in.
@@ -39022,7 +39022,8 @@ function leadDeep(b, sd, mine, vis) {
  // 2026-12-30 On a field without an edge the first echelon opens out before the other's reach and waits there, no longer than MUSTER s, until most of it is up: platoon by platoon they would be shot one after another.
  if (MAP.free && sd.off && sd.mustered !== o.id && sd.way !== 'storm'/* they go straight on: whoever stands still is shelled */) { const up = F.filter(u => leftTo(b, u, o.pos) < 2.6 * MAP.plan.R).length;sd.gather = up > 0 && how !== 'line' && van > 1.6 * MAP.plan.R || up > 0 && up < F.length * .7 ? sd.gather || b.time : null;if (up >= F.length * .7 || sd.gather && b.time - sd.gather > MUSTER) { sd.mustered = o.id;sd.gather = null; } }
  // The walkers with the thickest armour go first and draw the fire, the others in their lee.
- const thick = sd.way === 'storm' && sd.off ? F.reduce((n, u) => Math.max(n, u.prof.armor.front), 0) : 0, lee = thick ? F.filter(u => u.prof.armor.front >= thick * .8).reduce((n, u) => Math.min(n, leftTo(b, u, o.pos)), Infinity) : null;
+ const lead_ = sd.way === 'storm' && sd.off ? F.filter(u => !u.fixed && !u.noway) : [], thick = lead_.reduce((n, u) => Math.max(n, u.prof.armor.front), 0);let lee = thick ? lead_.filter(u => u.prof.armor.front >= thick * .8).reduce((n, u) => Math.min(n, leftTo(b, u, o.pos)), Infinity) : null;
+ if (lee != null) { const L = sd.leeWay ||= {t: b.time, d: lee};if (Math.abs(lee - L.d) > 40) { L.t = b.time;L.d = lee; }const s = b.time - L.t;if (s > STORM.stuck) lee = null;/* the heavy ones do not get on, perhaps because of those who wait before them: all of them go */if (s > STORM.stuck * 3) L.t = b.time; }
  const holdUp = v => sd.gather && F.includes(v) && leftTo(b, v, o.pos) < 2 * MAP.plan.R && !vis.some(e => gap(v, e) < maxRange(v));
  const filed = v => { if (how !== 'file' || !v.co) return false;const c = K.find(c => c.id === v.co), all = ofCo(b, sd, c).filter(u => !wait.has(u.id));if (!all.some(u => u.id === c.file?.[0])) {/* those farthest forward go first, and it stays so */c.trail = [];const far = new Map(all.map(u => [u.id, leftTo(b, u, o.pos)]));c.file = all.sort((p, q) => !!p.apc - !!q.apc || far.get(p.id) - far.get(q.id)).map(u => u.id); }
   const L = c.file.map(id => all.find(u => u.id === id)).filter(Boolean), k = L.indexOf(v), n = L.filter(u => !u.apc).length;if (k < 1) return false;const p = inFile(c, L[0], (v.apc && n ? k - n + 1.5 : k) * march().gap);
