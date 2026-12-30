@@ -11,7 +11,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
   await page.addInitScript(({size,store})=>{for(const [k,v] of Object.entries(store))try{if(localStorage.getItem(k)==null)localStorage.setItem(k,v);}catch(e){}
    const css=size==='se'?'':size==='land'?'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}':size==='port'?'html:root{--sa-top:62px!important;--sa-bottom:34px!important;--sa-left:0px!important;--sa-right:0px!important} html:root.ks-rot{--sa-left:62px!important;--sa-right:34px!important;--sa-top:0px!important;--sa-bottom:0px!important}':'';
    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=css+(size==='land'?'':'');document.head.appendChild(s);});},{size,store});
-  page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));
+  page.on('console',m=>{if(['error','warning'].includes(m.type()))say('CONSOLE',m.type(),m.text().slice(0,300));});page.on('worker',w=>say('WORKER',w.url().slice(-60)));page.on('crash',()=>say('CRASH'));page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));
   await page.goto(url);
   const q={page,context,
    js:(f,a)=>page.evaluate(f,a),wait:ms=>page.waitForTimeout(ms),until:(f,ms=60000,a=null)=>page.waitForFunction(f,a,{timeout:ms,polling:400}),
@@ -31,14 +31,16 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
 
 
 
- const m=await open(group==='phone'?'land':'desk');
+ const m=await open(group.startsWith('phone')?'land':'desk');
  const ready=async()=>{await m.until(()=>{const y=__yard,e=y.eng;return y.ship?._geoProxy&&y.meshStore.bounds&&e.geoGen>=e.gen&&!e.uploading;},600000);await m.until(()=>__yard.stats,300000);await m.settle();};
  const cam=(th,ph,k=1)=>m.js(([th,ph,k])=>{const c=__yard.view().cam;c.th=th;c.ph=ph;if(!window.__r0||k===0)window.__r0=c.r||c.dist||0;const f=c.r!=null?'r':'dist';if(k>0&&c[f])c[f]=window.__r0*k;dispatchEvent(new Event('resize'));},[th,ph,k]);
  const mem=()=>m.js(()=>{const p=performance.memory;return p?Math.round(p.usedJSHeapSize/1e6)+' MB':'?';});
  const openIt=async k=>{const t=Date.now();await m.js(k=>__yard.openExample(k),k);await m.js(()=>__yard.title.hide());await m.until(()=>{const y=__yard,e=y.eng;return y.ship?._geoProxy&&y.meshStore.bounds&&e.geoGen>=e.gen&&!e.uploading;},600000);const a=Date.now()-t;await m.until(()=>__yard.stats,300000);await m.settle();say('OPEN',k,'shown',(a/1000).toFixed(1),'s all',((Date.now()-t)/1000).toFixed(1),'s',await mem());};
- await m.step('venator',async()=>{await openIt('venator');});
- await m.step('endurance',async()=>{await openIt('endurance');await m.js(()=>{window.__r0=0;});say('ERR',await m.js(()=>JSON.stringify({n:__yard.ship.name,air:(__yard.ship.plannedAir||[]).map(r=>r.name+' '+r.count),w:(__yard.stats?.warnings||[]).map(w=>w.lv+' '+w.text.slice(0,50))})));
-  for(const [n,th,ph,z] of [['front',.65,1.05,1],['stern',2.6,1.05,1],['mouth',.2,1.35,.45],['side',1.5,1.45,1]]){await cam(th,ph,z);await m.wait(2500);await m.shot('endurance-'+n);if(group==='phone'&&n==='stern')break;}});
+ const state=()=>m.js(()=>{const y=__yard,e=y.eng,o={};for(const [k,v] of Object.entries(e||{}))if(typeof v!=='object'&&typeof v!=='function')o[k]=v;else if(v&&typeof v==='object')o[k]='{'+(v.size??Object.keys(v).length)+'}';return JSON.stringify({eng:o,ship:y.ship?.name,proxy:!!y.ship?._geoProxy,bounds:!!y.meshStore.bounds,stats:!!y.stats,mem:performance.memory&&Math.round(performance.memory.usedJSHeapSize/1e6),load:document.querySelector('#splash,.load,.loading')?.className}).slice(0,1500);});
+ const slow=async(k)=>{let on=true;const t=Date.now();const p=openIt(k).finally(()=>{on=false;});p.catch(()=>{});while(on&&Date.now()-t<420000){await new Promise(r=>setTimeout(r,30000));if(on)say('STATE',k,await state().catch(e=>String(e.message).slice(0,200)));}if(on)throw Error('stuck '+k);await p;};
+ if(group==='phone')await m.step('venator',()=>slow('venator'));
+ await m.step('endurance',()=>slow('endurance'));await m.shot('endurance');
+ if(group==='phoneb')await m.step('again',async()=>{await slow('imperial2');await slow('endurance');});
  await m.step('trial',async()=>{await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on,300000);await m.settle();await m.wait(5000);await m.shot('trial');say('TRIAL',await mem());});
  await browser.close();
 })().catch(e=>{say('FAILED all',String(e.message).slice(0,500));process.exit(1);});
