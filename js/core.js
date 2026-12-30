@@ -3596,6 +3596,8 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  dominator:'lineDestroyer hunter interdictor',
  // the star cruiser and the fleet carrier on its hull (docs/compellor-impellor-2026-12-28.md)
  compellor:'lightCruiser hunter wing line',impellor:'lightCruiser carrier hunter wing line',
+ // the New Republic era's Imperial ship from Fractalsponge's pictures (docs/turbulent-2026-12-31.md); the type and roles as those of the Imperial II
+ turbulent:'lineDestroyer hunter wing line',
  // the Imperial Army's own ship (docs/consolidator-2026-12-28.md); the sheet has it as a Logistics Vessel, which is none of SHIP_TYPES: no type (-)
  consolidator:'- transport support'
 }).map(([k,v])=>{const [type,...roles]=v.split(' ');return [k,Object.freeze({...(type==='-'?{}:{type}),roles:Object.freeze(roles)})];})),
