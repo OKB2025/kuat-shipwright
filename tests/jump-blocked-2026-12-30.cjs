@@ -1,0 +1,40 @@
+// 2026-12-30 (user「ハイパースペースに入る時、出る時に未発見の敵や出てきた敵に阻止された場合このように停止してシールドも消失した状態になるように」): docs/jump-blocked-2026-12-30.md.
+// A fleet in the way of a ship that goes into hyperspace, or comes out of it, halts it short of itself with its shield gone; one that turns up after the burst has begun does so as well.
+const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),H=R.HYPER_SPACE;
+const profile=()=>JSON.parse(JSON.stringify(require('./helpers/user-dreadnought.cjs').design(C).profile));
+function world(n=1,sensors=true){
+ const info={capital:false,sensor:1,hyper:1},own=k=>({design:k,air:[],ground:[],troops:0});
+ const w=R.createWorld({region:'kuat',seed:5,sensors,designs:[{key:'own',name:'Own',p:profile(),info},{key:'enemy',name:'Enemy',p:profile(),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[Array.from({length:n},()=>own('own'))].flat(),[own('enemy')]]});
+ const us=[...w.units.values()].filter(u=>u.side===0),e=[...w.units.values()].find(u=>u.side===1),g=w.groups.get(us[0].group),h=w.groups.get(e.group),S=w.sector.systems,home=S.findIndex(s=>s.gal==='kuat'),other=S[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
+ const a=S[home].pos,b=S[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]);return {w,us,u:us[0],e,g,h,home,other,v,right:[-v[2],0,v[0]]};
+}
+const put=(g,u,sys,pos)=>{g.sys=sys;g.transit=null;g.inbound=null;g.order={type:'hold',fire:false};Object.assign(u,{sys,pos,velocity:[0,0,0],warp:null,jump:null});u.order={...u.order,fire:false};};
+const at=(v,t,right,off)=>[v[0]*t+right[0]*off,0,v[2]*t+right[2]*off],short=(u,e)=>(u.p.len+e.p.len)/2+H.shortOf;
+function halted(w,u){const h=C.heatOf(u);assert.equal(u.emergencyStop!=null,true,'stopped');assert.equal(C.len(u.velocity),0,'at rest');assert.equal(u.shield,0,'its shield is gone');assert.ok((u.localFieldTT||[]).every(x=>x===0),'the local fields too');assert.equal(u.hyperE,0,'its charge is spent');assert.ok(Math.abs(h.qJ/h.capacityJ-H.heat)<.01,'heat '+h.qJ/h.capacityJ);}
+const start=(w,g,us,other)=>{for(const u of us)u.hyperE=C.hyperUnitNeedJ(u);assert.equal(R.orderJump(w,g.id,other).ok,true);g.spool.t=g.spool.need;for(let i=0;i<4*900&&g.spool&&!g.spool.burstStarted;i++)R.tick(w,.05);assert.ok(g.spool?.burstStarted,'the burst has begun');};
+test('coming out: an enemy its side does not know of halts it short of him, its shield gone; the shield comes back from nothing, for a ship held at rest too',()=>{
+ for(const type of ['hold','auto']){const {w,u,e,g,h,home,other,v,right}=world();put(g,u,other,[0,0,0]);put(h,e,home,at(v,2e6,right,5000));
+  g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=C.dot(u.pos,v);
+  assert.ok(Math.abs(t-(2e6+short(u,e)))<200,'short of him by both half lengths and 3 km: '+t);halted(w,u);assert.equal(u.hyperImpact,undefined,'no collision');assert.ok(w.events.some(q=>/緊急離脱し、急減速して停止。シールドが消失/.test(q.text)));
+  // Held still, a ship that had been hot once had no power for its shield, nor for its guns, for good.
+  g.order={type,fire:false};let s=0;for(;s<90&&!(u.shield>=u.shieldMax*.99);s+=.25){R.tick(w,.25);if(s<10)assert.equal(u.shield,0,'not at once');}assert.ok(s<60,`${type}: full again after ${s} s`);assert.ok(C.heatGovernor(u).weapon>.9,type+': its guns too');}
+});
+test('going in: an enemy on the line halts it short of him; one on its very line it runs into',()=>{
+ for(const off of [5000,0]){const {w,u,e,g,h,home,other,v,right}=world(1,false);put(g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);put(h,e,home,at(v,3e6,right,off));start(w,g,[u],other);
+  for(let i=0;i<60&&!u.emergencyStop;i++)R.tick(w,.05);assert.equal(g.sys,home,'it did not leave');const t=C.dot(u.pos,v);
+  if(off){halted(w,u);assert.ok(Math.abs(t-(3e6-short(u,e)))<1500,'short of him: '+t);assert.equal(g.spool,null);assert.ok(w.events.some(q=>/突入を中止し、急減速して停止。シールドが消失/.test(q.text)));}
+  else assert.ok(Math.abs(t-3e6)<1500,'at him: '+t);}
+});
+test('one that turns up in its way after the burst has begun halts it at once; without him it leaves',()=>{
+ for(const comes of [true,false]){const {w,u,e,g,h,home,other,v,right}=world(1,false);put(g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);put(h,e,home,at(v,3e7,right,1e6));start(w,g,[u],other);assert.equal(g.spool.block??null,null,'the way is clear as it begins');
+  let k=0;for(;k<200&&g.spool&&(u.hyperBurst?.t??0)<.4;k++)R.tick(w,.05);assert.equal(u.emergencyStop,undefined);
+  if(comes){const p=C.dot(u.pos,v)+2e7/* further than it runs in one step, inside the system */;put(h,e,home,at(v,p,right,5000));R.tick(w,.05);halted(w,u);assert.equal(g.sys,home);assert.equal(g.spool,null);assert.ok(Math.abs(C.dot(u.pos,v)-(p-short(u,e)))<1500,'short of him');}
+  else{for(let i=0;i<200&&g.spool;i++)R.tick(w,.05);assert.notEqual(u.sys,home,'it left');}}
+});
+test('of a group of which one is gone already, the ship he bars stays behind as a group of its own; the other goes on',()=>{
+ const {w,us,e,g,h,home,other,v,right}=world(2,false);assert.ok(us.every(u=>u.group===g.id));us.forEach((u,i)=>{put(g,u,home,at(v,0,right,i*40000));u.yaw=Math.atan2(v[2],v[0]);});put(h,e,home,at(v,3e7,right,-2e6));start(w,g,us,other);
+ for(let i=0;i<2000&&us.every(u=>u.sys!=null);i++)R.tick(w,.05);const left=us.find(u=>u.sys==null),stay=us.find(u=>u.sys!=null);assert.ok(left&&stay,'one is gone, one is not');for(let i=0;i<400&&!stay.hyperBurst;i++)R.tick(w,.05);assert.ok(stay.hyperBurst,'the other bursts');
+ const lat=C.dot(stay.pos,right);put(h,e,home,at(v,C.dot(stay.pos,v)+4e6,right,lat+5000));R.tick(w,.05);halted(w,stay);assert.notEqual(stay.group,left.group);const q=w.groups.get(stay.group);assert.equal(q.sys,home);assert.deepEqual([...q.units],[stay.id]);assert.equal(q.spool,null);
+ for(let i=0;i<200&&w.groups.get(left.group)?.spool;i++)R.tick(w,.05);const gone=w.groups.get(left.group);assert.ok(gone.transit,'the other is on its way');assert.deepEqual([...gone.units],[left.id]);
+});

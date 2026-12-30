@@ -40,7 +40,7 @@ test('arriving: a convoy in the way that the group does not know of stops it the
   const o=R.arrivalOptions(w,g.id,home);if(known){assert.ok(Math.abs(o.min-(2e6+R.HYPER_SPACE.shortOf))<1,'the stop cannot be chosen beyond a known convoy: '+o.min);}else assert.equal(o.min,0,'an unknown convoy is not shown as a limit');
   R.setArrival(w,g.id,{stop:70000});g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=u.pos[0]*dir[0]+u.pos[2]*dir[2],heat=C.heatOf(u);
   if(known){assert.ok(t>2e6+R.HYPER_SPACE.shortOf-2000&&t<4e6,'comes out short of the known convoy: '+t);/* 2026-12-27 (expectation changed; this file ran again): since 2026-12-09 #97 it comes out short of its stop by the way it still runs on (ARRIVE_RUN), 572 km here; was within 2 km of the stop */assert.equal(u.emergencyStop,undefined);assert.ok(heat.qJ<heat.capacityJ*.5);}
-  else{assert.ok(Math.abs(t-2e6)<2000,'stops among the convoy, not before it: '+t);assert.equal(u.emergencyStop,w.time);assert.ok(Math.abs(heat.qJ/heat.capacityJ-.85)<1e-9);assert.ok(C.len(u.velocity)>0);assert.ok(w.events.some(v=>/緊急離脱し、急減速/.test(v.text)));}
+  else{assert.ok(Math.abs(t-2e6)<2000,'stops at the convoy (its line runs through his hull), not before it: '+t);assert.equal(u.emergencyStop,w.time);assert.ok(Math.abs(heat.qJ/heat.capacityJ-.85)<1e-9);assert.equal(C.len(u.velocity),0);assert.equal(u.shield,0,'its shield is gone');assert.ok(w.events.some(v=>/緊急離脱し、急減速/.test(v.text)));}
  }
 });
 test('a group at rest on the primary\'s side that is ordered to jump makes for the other half and leaves (an AI\'s too)',()=>{
@@ -97,7 +97,7 @@ test('a group of three at rest on the primary\'s side gets away together',()=>{
   assert.equal(jump(w,g.id,other).ok,true);let left=false;for(let i=0;i<4*1500&&!left;i++){R.tick(w,.25);left=g.transit!=null||g.sys!==home;}
   assert.ok(left,region+' (into '+into(other).toFixed(2)+'): '+JSON.stringify({t:w.time,spool:g.spool&&{t:Math.round(g.spool.t),need:Math.round(g.spool.need),reason:g.spool.readiness?.reason,barred:g.spool.readiness?.units?.map(q=>q.barred||'-')}}));}
 });
-test('leaving: a fleet in the way of the departure cuts the burst short; the ship stops among it, its charge spent and its heat at 85%',()=>{
+test('leaving: a fleet in the way of the departure cuts the burst short; the ship halts short of it, its charge spent and its heat at 85%',()=>{
  // handoff 2026-11-20 §4.5: 離脱する方向に敵艦隊がいる場合も同じことが起きる。判定はマップの端まで。止まる位置は相手の手前ではない。
  for(const blocked of [true,false]){const {w,u,e,g,h,home}=world('kuat');const other=w.sector.systems[home].links.map(i=>w.sector.edges[i]).map(q=>q.a===home?q.b:q.a)[0];
   const a=w.sector.systems[home].pos,b=w.sector.systems[other].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]),side=[-v[2],0,v[0]];put(w,g,u,home,[0,0,0]);u.yaw=Math.atan2(v[2],v[0]);
@@ -105,7 +105,7 @@ test('leaving: a fleet in the way of the departure cuts the burst short; the shi
   put(w,h,e,home,blocked?[v[0]*3e6+side[0]*5000,0,v[2]*3e6+side[2]*5000]:[v[0]*3e6+side[0]*1e5,0,v[2]*3e6+side[2]*1e5]);h.order={type:'hold',fire:false};g.order={type:'hold',fire:false};
   assert.equal(!!R.departureWarning(w,g.id,other),blocked,'the order\'s warning (sensors off: the side sees all)');
   assert.equal(jump(w,g.id,other).ok,true);let left=false,stopped=false;for(let i=0;i<4*900&&!left&&!stopped;i++){R.tick(w,.25);left=g.transit!=null||g.sys!==home;stopped=u.emergencyStop!=null;}
-  if(blocked){assert.ok(stopped&&!left,'it did not get away');const t=C.dot(C.sub(u.pos,[0,0,0]),v),heat=C.heatOf(u);assert.ok(Math.abs(t-3e6)<20000,'it stops level with that ship, not short of it: '+t);assert.ok(heat.qJ/heat.capacityJ>.8,'heat '+heat.qJ/heat.capacityJ);
+  if(blocked){assert.ok(stopped&&!left,'it did not get away');const t=C.dot(C.sub(u.pos,[0,0,0]),v),heat=C.heatOf(u);assert.ok(Math.abs(t-(3e6-((u.p.len+e.p.len)/2+R.HYPER_SPACE.shortOf)))<1500,'it halts short of that ship: '+t);/* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): it halts short of him by both half lengths and 3 km, its shield gone; was among him at 150 m/s */assert.ok(heat.qJ/heat.capacityJ>.8,'heat '+heat.qJ/heat.capacityJ);
    assert.equal(u.hyperE,0,'the charge is spent');assert.equal(g.spool,null);assert.equal(u.hyperBurst,undefined);assert.equal(u.jump,null);assert.ok(w.events.some(q=>/離脱の進路上/.test(q.text)));assert.ok(C.len(u.velocity)<=R.HYPER_SPACE.residual+1e-6);}
   else{assert.ok(left,'a clear way: it leaves');assert.equal(u.emergencyStop,undefined);}}
 });
@@ -121,7 +121,7 @@ test('arriving: judged ship by ship — only the ship whose own line meets the u
  // widen the two ships' lines beyond the corridor by placing the convoy far to one side of the first ship's line
  const off=lat[0]+(lat[0]>=lat[1]?1:-1)*(R.HYPER_SPACE.corridor-1000);h.sys=home;h.transit=null;h.inbound=null;h.order={type:'hold',fire:false};Object.assign(foe,{sys:home,pos:[dir[0]*1e6+right[0]*off,0,dir[2]*1e6+right[2]*off],velocity:[0,0,0],warp:null,jump:null});
  g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const t=own.map(u=>u.pos[0]*dir[0]+u.pos[2]*dir[2]),hit=own.map(u=>u.emergencyStop!=null),far=own.map((u,i)=>Math.abs((u.pos[0]*right[0]+u.pos[2]*right[2])-off));
- assert.equal(hit[0],true,'the ship within the corridor of the convoy stops: '+JSON.stringify({lat,off,far}));assert.ok(Math.abs(t[0]-1e6)<2000,'among it: '+t[0]);
+ assert.equal(hit[0],true,'the ship within the corridor of the convoy stops: '+JSON.stringify({lat,off,far}));assert.ok(Math.abs(t[0]-(1e6+(own[0].p.len+foe.p.len)/2+R.HYPER_SPACE.shortOf))<200,'short of it: '+t[0]);/* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): it halts short of him by both half lengths and 3 km, its shield gone; was among him at 150 m/s */
  for(let i=0;i<2;i++)assert.equal(hit[i],far[i]<=R.HYPER_SPACE.corridor,'ship '+i+' judged by its own line: '+JSON.stringify({far,hit}));
  if(!hit[1])assert.ok(Math.abs(t[1]-70000)<3000,'the other goes on to its place: '+t[1]);
 });

@@ -14078,7 +14078,7 @@ function trialBattleWorld(u){const B=trial.battle;return tv.add(B.O,trialApply(B
 // 「離脱の側の緊急停止」, handoff 2026-11-20 §4.5). As the burst begins, each ship (the flown ship, each escort) looks along the jump line for a ship
 // of another side within HYPER_SPACE.corridor (±15 km ★) ahead of it, at its true place; with one, HYPER_SPACE.cancelAfter (0.5 s ★) into the
 // burst it is cut short. A ship with a fleet in its way stops among it, at its distance along the line from where its burst began (not short
-// of it), at HYPER_SPACE.residual m/s, its charge spent and its heat brought to HYPER_SPACE.heat of its capacity ('hyper-emergency'); a ship
+// of it; 2026-12-30: short of it), at HYPER_SPACE.residual m/s, its charge spent and its heat brought to HYPER_SPACE.heat of its capacity ('hyper-emergency'); a ship
 // whose way is clear has its burst undone and refunded where it began. The jump is off; it has to be ordered again. Not in the fleet
 // battle's pilot view (trial.rts), whose ships the fleet game moves.
 function trialDepartureFoe(from,dir){const B=trial.battle;if(!B?.b||trial.rts||!Array.isArray(from))return null;const H=R.HYPER_SPACE;let best=null;
@@ -14108,8 +14108,9 @@ function trialHyperImpact(u,w,f,foe){
 function trialEmergencyDeparture(j){
  const H=R.HYPER_SPACE,unit=trialSystemsUnit(),foes=j.block.foes;let first=null;
  const half=q=>(q.p.width||q.p.len*.4)/2;
- const stop=(u,f,set)=>{const w=tv.add(f.from,j.dir,f.t);set(w,tv.scale(j.dir,H.residual));if(u){u.hyperE=0;delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*H.heat)C.shipHeatAdd(u,h.capacityJ*H.heat-h.qJ,null,'hyper-emergency');
-   const foe=trial.battle?.b?.units.find(x=>x.id===f.id);if(u.p&&foe?.p&&!foe.dead&&f.lat<=half(foe)+half(u))f.impact=trialHyperImpact(u,w,j.dir,foe);}first=first||f;};
+ /* 2026-12-30 (docs/jump-blocked-2026-12-30.md) as in the fleet game: it halts short of him, its shield and local fields gone; at him where its line runs through his hull */
+ const stop=(u,f,set)=>{const foe=trial.battle?.b?.units.find(x=>x.id===f.id),through=!!(u?.p&&foe?.p&&!foe.dead&&f.lat<=half(foe)+half(u)),w=tv.add(f.from,j.dir,R.haltAt(u||{p:{}},foe,f.t,through));set(w,tv.scale(j.dir,H.residual));if(u){u.hyperE=0;C.shieldStowSet(u,false);C.shieldStowSet(u,true);delete u.hyperBurst;const h=C.heatOf(u);if(h&&h.qJ<h.capacityJ*H.heat)C.shipHeatAdd(u,h.capacityJ*H.heat-h.qJ,null,'hyper-emergency');
+   if(through)f.impact=trialHyperImpact(u,w,j.dir,foe);}first=first||f;};
  const undo=(u,b,from,set)=>{if(!b)return;C.hyperspaceBurstRefund(u,b);set(Array.isArray(from)?from.slice():null,b.startVelocity.slice());if(u?.hyperBurst===b)delete u.hyperBurst;};
  const me=foes.get('me'),setMe=(P,V)=>{if(P)trial.P=P;trial.V=V;};
  if(me&&j.burst)stop(unit,me,setMe);else undo(unit,j.burst,j.burstFrom,setMe);
@@ -14117,7 +14118,7 @@ function trialEmergencyDeparture(j){
  for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e),f=foes.get(e),set=(P,V)=>{if(P)e.pos=P;e.V=V;};if(f&&e.burst)stop(eu,f,set);else undo(eu,e.burst,e.burstFrom,set);e.burst=null;e.burstFrom=null;e.stretch=1;}
  if(j.departed&&trial.battle?.b)for(const u of trial.battle.b.units)if(j.departed.includes(u.id)&&!u.dead){u.absent=false;u.hidden=false;delete u.depart;}/* the ships of our side that had begun to leave are back where they were (their way not judged: they leave with the flown ship) */
  trial.jump=null;trial.navigation=null;if(trial.battle?.jumpCarry)trialTargetsRestore(false)/* the trial's targets come back, as on a cancel */;
- toast(first?`離脱の進路上に敵艦隊を確認。突入を中止し、急減速（蓄熱 ${Math.round(H.heat*100)}%）`:'離脱の進路上に艦隊があり、突入を取り消し');
+ toast(first?`離脱の進路上に敵艦隊を確認。突入を中止し、急減速して停止。シールドが消失（蓄熱 ${Math.round(H.heat*100)}%）`:'離脱の進路上に艦隊があり、突入を取り消し');
 }
 function trialHyperspaceReadiness(){
  const unit=trialSystemsUnit(),dir=trial.jump?.dir||trialCol(trial.R,0),status=C.hyperspaceReadiness(unit,trial.V,dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass(),requireCharge:true}),escorts=(trial.escorts||[]).map(e=>C.hyperspaceReadiness(escortSystemsUnit(e),e.V,dir,{forwardDirection:e.f||trialCol(e.R,0),hyperClass:e.p?.hyperClass??e.p?.hyper,requireCharge:true})),waiting=escorts.find(e=>!e.ready);
@@ -14198,6 +14199,7 @@ function trialJumpStep(dt){
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
  else if(j.phase==='enter'){
   if(!j.follow&&!j.burst){next('spool');return;}
+  if(bursting&&!j.block){const b=trialDepartureBlock(j.dir);if(b)j.block={...b,at:j.t};}/* 2026-12-30 one that comes in the way after the burst has begun stops it at once */
   if(bursting&&j.block&&j.t>=j.block.at-1e-9){trialEmergencyDeparture(j);return;}/* X-3 */
   if(bursting&&!C.hyperspaceReadiness(unit,trial.V,j.dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()}).powerReady){trialCancelJump(true);return;}
   if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
