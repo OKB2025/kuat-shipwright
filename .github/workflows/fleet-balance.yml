@@ -1,0 +1,31 @@
+# 艦隊戦の釣り合いを測るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 艦隊戦の釣り合い（一時）
+on:
+  push:
+    branches: ['shots/fleet-balance']
+permissions:
+  contents: read
+concurrency:
+  group: fleet-balance
+  cancel-in-progress: true
+jobs:
+  bal:
+    name: 釣り合い ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          sed -n "$(( ${{ matrix.n }} * 3 + 1 )),$(( ${{ matrix.n }} * 3 + 3 ))p" .github/ui-shots/bal.jobs | xargs -P 3 -L 1 sh -c 'KS=$PWD WALL=1500 T=14400 TAG=bal RES=/tmp/bal.out node .github/ui-shots/bal.cjs $0 $1 $2 >/dev/null 2>>/tmp/err.log' || true
+          tail -c 600 /tmp/err.log || true
+          sed 's/^/@@BAL /' /tmp/bal.out
