@@ -17496,6 +17496,8 @@ function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (
     if(way>0)low=Math.max(low,v[1]+short*HULL_CLEAR.rise);else high=Math.min(high,v[1]-short*HULL_CLEAR.rise);}
    if(d2>r*r)continue;}
   if(gap>m)continue;
+  // 2026-12-30 (docs/field-distance-2026-12-30.md) Over or under a mate that is close by seen from above, it comes nearer to its height only as fast as there is way left: making room for one below it, a Gladiator climbed at 300 m/s into the belly of its Imperial.
+  if(mate){const left=Math.abs(dy)-h[1]-hx[1]-20;if(left>-20){const most=left*HULL_CLEAR.rise;if(dy>0)low=Math.max(low,v[1]-most);else high=Math.min(high,v[1]+most);}}
   const d=Math.sqrt(d2)||1,k=clamp((m-gap)/(2*m),0,1);
   up+=(Math.abs(dy)>1?Math.sign(dy):String(u.id)<String(x.id)?1:-1)*k*(1-Math.abs(dy)/clear);
   const toward=-(dx*f[0]+dz*f[1])/d;if(toward>0)slow=Math.max(slow,k*toward);}
