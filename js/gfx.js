@@ -2026,15 +2026,15 @@ function yardPortFree(p) { const P = YARD_PORT, K = P.works, x = p[0] - P.x, y =
 // for a planet with docks yardOf gives a Y whose stretches are the docks, each in a frame of its own (Yards: y away from the planet, a slip's bow to the middle).
 let docksNow = null;
 // The nearest dock to a place: [its number, how far the ball about it is (0 in it)].
-function dockNear(Y, p) { let i = 0, by = Infinity; for (let k = 0; k < Y.n; k++) { const d = Y.docks[k], q = d.p, x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], e = Math.sqrt(x * x + y * y + z * z) - d.r; if (e < by) { by = e; i = k; } } return [i, Math.max(0, by)]; }
+function dockNear(Y, p) { let i = 0, by = Infinity; const n = p[1] > 0 && p[0] * p[0] + p[2] * p[2] < 1.6e11 ? Y.own : Y.n;/* the others lie 500 km and more from the middle */ for (let k = 0; k < n; k++) { const d = Y.docks[k], q = d.p, x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], e = Math.sqrt(x * x + y * y + z * z) - d.r; if (e < by) { by = e; i = k; } } return [i, Math.max(0, by)]; }
 function docksOf(planet) {
   const l = typeof Yards === 'undefined' ? null : Yards.list(planet.docks, planet.radius); if (!l) return null; const key = 'docks:' + planet.docks + ':' + planet.radius; if (docksNow?.key === key) return docksNow;/* they do not go round with the ground (planet.turn): they stand about the place of the battles */
-  return docksNow = {key, R: planet.radius, r0: 0, n: l.length, L: Infinity, mode: '', held: null, docks: l, parts: [], fits: new Map()};
+  return docksNow = {key, R: planet.radius, r0: 0, n: l.length, own: l.own || l.length, L: Infinity, mode: '', held: null, docks: l, parts: [], fits: new Map()};
 }
-const dockKinds = new Map(), DOCK_KINDS = 3/* so many of a kind, no two alike */, DOCK_CELL = 500/* m */, DOCK_FROM = 6e4/* m: nearer than this a dock is drawn whole */;
+const dockKinds = new Map(), DOCK_KINDS = 2/* so many of a kind, no two alike */, DOCK_KEPT = 5/* lists of bodies, near buffers: no more are kept than these and what is in the picture */, DOCK_DOT = 2.5e5/* m: farther than this a dock is a few boxes */, DOCK_CELL = 500/* m */, DOCK_FROM = 4e4/* m: nearer than this a dock is drawn whole */; let dockLast = '';
 // The bodies of a dock. big: seen from afar; far: only from afar, in the place of what is small (near).
 function yardDock(kind, seed) {
-  seed %= DOCK_KINDS; const id = kind + ':' + seed; if (dockKinds.has(id)) return dockKinds.get(id); const K = Yards.KINDS[kind], [r0, r1, r2] = Yards.RIM, D = Math.PI / 180, out = []; let n = 0; const rnd = () => cityRand(seed * 7 + kind.length, n++, 1201), pick = (...l) => l[Math.floor(rnd() * l.length)];
+  seed %= DOCK_KINDS; const id = kind + ':' + seed, was = dockKinds.get(id); if (was) { if (dockLast !== id) { dockKinds.delete(id); dockKinds.set(dockLast = id, was); } return was; } const K = Yards.KINDS[kind], [r0, r1, r2] = K.rim, D = Math.PI / 180, out = []; let n = 0; const rnd = () => cityRand(seed * 16 + Object.keys(Yards.KINDS).indexOf(kind), n++, 1201), pick = (...l) => l[Math.floor(rnd() * l.length)];
   const BLUE = {m: 1}, WARM = {m: 2}, YEL = {m: 5}, STEEL = {m: 6}, RUST = {m: 7}, B = {big: true};
   const put = (x, y, z, hx, hy, hz, o = {}) => { const q = {p: [x, y, z], h: [hx, hy, hz], s: 0, d: 0, m: 8, big: false, seed: rnd(), bare: true, ...o}; if (q.yaw) { const c = Math.abs(Math.cos(q.yaw)), v = Math.abs(Math.sin(q.yaw)); q.b = [hx * c + hz * v, hy, hz * c + hx * v]; } out.push(q); return q; };
   // a block at the bearing a (degrees) from the radius q0 to q1, w to each side, y0 to y1, set off by `off` m across the ray
@@ -2063,7 +2063,7 @@ function yardDock(kind, seed) {
       // ---- the ends: a dark face with its lamps, a boom
       for (const e of [0, 1]) { const u = e ? b : a, s = e ? 1 : -1; for (let r = r0 + 120; r < r1 - 60; r += 170) { ray(u, r - 60, r + 60, 9, low + 30, 70, {...STEEL, nc: true}); if (rnd() < .7) ray(u + s * .3, r - 26, r + 26, 9, -40, -30, {...WARM, nc: true}); } }
       // under it: the machines
-      for (let k = 0; k < Math.max(2, Math.round((b - a) / 26)); k++) { const u = a + (b - a) * (k + .5) / Math.max(2, Math.round((b - a) / 26)), t = u * D, r = 2060; put(Math.sin(t) * r, low - 190, Math.cos(t) * r, 170, 150, 170, {s: 3}); put(Math.sin(t) * r, low - 420, Math.cos(t) * r, 58, 110, 58, {s: 1, d: 1}); }
+      for (let k = 0; k < Math.max(2, Math.round((b - a) / 26)); k++) { const u = a + (b - a) * (k + .5) / Math.max(2, Math.round((b - a) / 26)), t = u * D, r = r1 - 580; put(Math.sin(t) * r, low - 190, Math.cos(t) * r, 170, 150, 170, {s: 3}); put(Math.sin(t) * r, low - 420, Math.cos(t) * r, 58, 110, 58, {s: 1, d: 1}); }
     }
     // ---- the quays between the slips: slabs of plating whose outer edge is not even, higher blocks along the slips
     let dish = 0; for (const [a, b] of Yards.quays(kind)) {
@@ -2084,7 +2084,7 @@ function yardDock(kind, seed) {
     const yard = ['imperial2', 'imperial2', 'victory', 'imperial2', 'venator', 'imperial2']/* what goes through the cranes' rings */; K.slips.forEach((a, k) => {
       ray(a, r1 - 90, r1 + 70, 330, -170, 120, B); ray(a, r1 + 60, r1 + 74, 240, -30, -16, {...WARM, nc: true}); ray(a, r1 + 60, r1 + 74, 190, 60, 72, {...BLUE, nc: true}); for (const s of [1, -1]) { ray(a, r1 - 60, r1 + 190, 60, -150, 190, {s: 1}, s * 330); ray(a, r1 - 40, r1 + 60, 30, 186, 300, {}, s * 330); }
       const key = yard[(k + seed) % yard.length], stage = [0, 1, 0, 2, 0, 3, 1][(k * 3 + seed) % 7], empty = (k * 2 + seed) % 9 === 4, L = empty ? 1600 : YARD_HULLS[key][0], W = empty ? 975 : YARD_HULLS[key][1];
-      if (!empty) ship(key, a, Yards.BOW, 30, stage);
+      if (!empty) ship(key, a, K.bow, 30, stage);
       // rust-red booms: a pair over the deck, three thin ones side by side to one side, each a step higher than the last
       for (const s of [1, -1]) { const far = .62 + .2 * rnd(); const x = 170 + W * .16 * (1 + rnd()), y = 236 + (s > 0 ? 34 : 0), r = r1 - 30 + L * far; ray(a, r1 - 90, r, 15, y - 15, y + 15, {...RUST, big: true}, s * x); ray(a, r1 - 90, r1 - 30 + L * far * .62, 24, y - 40, y - 12, {...RUST, big: true}, s * x); for (let q = r1 + 90; q < r - 60; q += 130) ray(a, q, q + 14, 27, y - 44, y + 20, {...STEEL, nc: true}, s * x); ray(a, r - 26, r + 40, 34, y - 26, y + 40, YEL, s * x); ray(a, r - 6, r + 6, 4, 120, y - 20, {...STEEL, nc: true}, s * x); }
       const s = k % 2 ? 1 : -1, x0 = 455; for (let q = 0; q < 3; q++) { ray(a, r1 + 20, r1 + 760 + 150 * ((q + k) % 3), 14, -62 - 52 * q, -36 - 52 * q, {...RUST, big: !q}, s * (x0 + 14 + q * 34)); ray(a, r1 + 730 + 150 * ((q + k) % 3), r1 + 790 + 150 * ((q + k) % 3), 26, -72 - 52 * q, -28 - 52 * q, STEEL, s * (x0 + 14 + q * 34)); } for (let q = r1 + 180; q < r1 + 760; q += 190) ray(a, q, q + 16, 62, -176, -30, {...STEEL, nc: true}, s * (x0 + 48));
@@ -2094,14 +2094,17 @@ function yardDock(kind, seed) {
       // plates and frames waiting beside a hull in the making
       if (stage) for (let q = 0; q < 5; q++) ray(a, r1 + 300 + q * 190, r1 + 400 + q * 190, 40, -190, -150, q % 2 ? RUST : {}, -s * (240 + q * 42)); });
     // ---- three arms of a ring are held together: bridges of girders with a way between them
-    if (K.arms.length > 1) for (let k = 0; k < K.arms.length; k++) { const a = K.arms[k][1], b = K.arms[(k + 1) % K.arms.length][0] + (k + 1 === K.arms.length ? 360 : 0); for (const [q, w, y] of [[1700, 40, -80], [2040, 70, -40], [2380, 40, -80]]) band(a - 1, b + 1, q - w, q + w, y - 34, y + 34, {...(w > 50 ? {} : STEEL), ...B}, 5.5); for (let u = a + 1; u < b; u += 2.6) ray(u, 1680, 2400, 12, -100, -76, {...STEEL, nc: true}); band(a, b, 2030, 2050, -4, 2, {...WARM, nc: true}, 5.5); }
+    if (K.arms.length > 1) for (let k = 0; k < K.arms.length; k++) { const a = K.arms[k][1], b = K.arms[(k + 1) % K.arms.length][0] + (k + 1 === K.arms.length ? 360 : 0); for (const [q, w, y] of [[r1 - 940, 40, -80], [r1 - 600, 70, -40], [r1 - 260, 40, -80]]) band(a - 1, b + 1, q - w, q + w, y - 34, y + 34, {...(w > 50 ? {} : STEEL), ...B}, 5.5); for (let u = a + 1; u < b; u += 2.6) ray(u, r1 - 960, r1 - 240, 12, -100, -76, {...STEEL, nc: true}); band(a, b, r1 - 610, r1 - 590, -4, 2, {...WARM, nc: true}, 5.5); }
     // small stations that keep the ships off its middle
-    for (let k = 0; k < 3; k++) { const a = rnd() * 6.283, r = 420 + 700 * rnd(), y = (rnd() - .5) * 500; put(Math.sin(a) * r, y, Math.cos(a) * r, 74, 7, 74, {s: 3}); put(Math.sin(a) * r, y + 16, Math.cos(a) * r, 26, 12, 26, {s: 3}); put(Math.sin(a) * r, y, Math.cos(a) * r, 60, 9, 5, {...STEEL, nc: true}); }
+    for (let k = 0; k < 3; k++) { const a = rnd() * 6.283, r = r0 * (.28 + .46 * rnd()), y = (rnd() - .5) * 500; put(Math.sin(a) * r, y, Math.cos(a) * r, 74, 7, 74, {s: 3}); put(Math.sin(a) * r, y + 16, Math.cos(a) * r, 26, 12, 26, {s: 3}); put(Math.sin(a) * r, y, Math.cos(a) * r, 60, 9, 5, {...STEEL, nc: true}); }
   }
   // What can be met, by the square (DOCK_CELL m) of the dock's plane it lies in.
   out.cells = new Map(); for (const q of out) if (!q.nc) { const h = q.b || q.h, C = DOCK_CELL; for (let x = Math.floor((q.p[0] - h[0]) / C); x <= Math.floor((q.p[0] + h[0]) / C); x++) for (let z = Math.floor((q.p[2] - h[2]) / C); z <= Math.floor((q.p[2] + h[2]) / C); z++) { const k = x * 64 + z, l = out.cells.get(k); if (l) l.push(q); else out.cells.set(k, [q]); } }
-  dockKinds.set(id, out); return out;
+  if (dockKinds.size >= DOCK_KEPT) dockKinds.delete(dockKinds.keys().next().value); dockKinds.set(dockLast = id, out); return out;
 }
+// A dock from very far: its body in a few boxes.
+function dockDot(kind) { const K = Yards.KINDS[kind], out = [], put = (x, y, z, hx, hy, hz, yaw = 0) => out.push({p: [x, y, z], h: [hx, hy, hz], s: 0, d: 0, m: 8, seed: .5, bare: true, yaw, big: true}), D = Math.PI / 180; if (kind === 'port') { put(0, 0, 0, 6800, 190, 190); for (let k = 0; k < 6; k++) put(Math.sin(k * 60 * D) * 2380, 0, Math.cos(k * 60 * D) * 2380, 1330, 190, 260, k * 60 * D); return out; }
+  for (const [a, b] of K.arms) { const n = Math.max(1, Math.round((b - a) / 45)), e = (b - a) / n; for (let k = 0; k < n; k++) { const t = (a + (k + .5) * e) * D, r = (K.rim[0] + K.rim[2]) / 2, h = (K.rim[2] - K.rim[0]) / 2; put(Math.sin(t) * r, -60, Math.cos(t) * r, Math.tan(e / 2 * D) * r, 210, h * .92, t); } } return out; }
 // The orbital spaceport as it is seen from farther off than its own model (the design orbital_spaceport: the same sizes, tests/fondor-docks-2026-12-30.cjs).
 const DOCK_PORT = Object.freeze({ring: [2230, 2530], berth: 2610, pier: [2470, 3700], spine: 6800, small: [5600, 455, 672], disc: 560, ball: [-400, 215]});
 function dockPort(put, ray, band, ship, rnd, {BLUE, WARM, YEL, STEEL, B}) {
@@ -2128,6 +2131,8 @@ function dockAbout(l, lo, hi, each) {
   return false;
 }
 // A dock seen from the eye: how far off its middle is, and whether the ball about it lies in the picture.
+// Behind the planet.
+function dockHid(Y, p, E, far) { const t = -(E[0] * (p[0] - E[0]) + E[1] * (p[1] - E[1]) + E[2] * (p[2] - E[2])) / (far * far || 1); if (!(t > 0 && t < 1)) return false; let r = 0; for (let k = 0; k < 3; k++) r += (E[k] + (p[k] - E[k]) * t) ** 2; return r < (Y.R * .998) ** 2; }
 function dockSeen(d, E, m, fov, wide) { const c = d.p.map((v, k) => v - E[k] + m.eye[k]), V = m.V, at = k => V[k] * c[0] + V[4 + k] * c[1] + V[8 + k] * c[2] + V[12 + k], t = Math.tan(fov / 2), z = -at(2), side = (v, t) => (Math.abs(v) - z * t) / Math.hypot(1, t) < d.r; return z > -d.r && side(at(0), t * wide) && side(at(1), t); }
 // The bodies of a stretch: {p: middle, h: half sizes, s: shape, d: its way up, m: what it is made of (0 plating, 1 blue light, 2 yellow light, 3 a hull on the stocks), big: seen from space}.
 function yardParts(Y, i) {
@@ -3913,11 +3918,11 @@ class Renderer {
   // The shipyards that stand by themselves (planet.docks). What the ships' picture reaches is in it; what lies farther off comes before, by depths of its own. Only what is in sight, and of a far one only its great bodies.
   drawDocks(m, planet, air, p, Y, E) {
     const gl = this.gl, X = this.inst, Q = this.yard && this.yard.key === Y.key ? this.yard : (this.dropYard(), this.yard = {key: Y.key, mesh: [], whole: true, docks: new Map()}), wide = this.canvas.width / Math.max(1, this.canvas.height), pix = 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height), end = Math.max(this.cam.far || this.cam.r * 8 + 6000, this._fleetFar || 0), seen = [];
-    for (const [i, d] of Y.docks.entries()) { const far = Math.hypot(d.p[0] - E[0], d.p[1] - E[1], d.p[2] - E[2]); if (d.r < far * pix * .6 || !dockSeen(d, E, m, this.cam.fov, wide)) continue; seen.push({i, d, far, near: far < DOCK_FROM}); } this.yardDrawn = 0; this.docksDrawn = seen.length; if (!seen.length) return;
-    const setOf = (d, near) => { const id = d.kind + d.seed % DOCK_KINDS + (near ? 'n' : ''); let S = Q.docks.get(id); if (!S) Q.docks.set(id, S = this.yardSet({n: 1, L: 0, r0: 0}, 0, yardDock(d.kind, d.seed).filter(q => near ? !q.far : q.big && !q.near).map(q => [0, q, near && !q.big ? q.reach || 6000 + Math.max(...q.h) * 60 : 0]))); return S; };
+    for (const [i, d] of Y.docks.entries()) { const far = Math.hypot(d.p[0] - E[0], d.p[1] - E[1], d.p[2] - E[2]); if (d.r < far * pix * .6 || !dockSeen(d, E, m, this.cam.fov, wide)) continue; if (dockHid(Y, d.p, E, far)) continue; seen.push({i, d, far, near: far < DOCK_FROM ? 'n' : far > DOCK_DOT ? 'f' : ''}); } this.yardDrawn = 0; this.docksDrawn = seen.length; if (!seen.length) return;
+    const setOf = (d, near) => { const id = near === 'f' ? d.kind + near : d.kind + d.seed % DOCK_KINDS + near; let S = Q.docks.get(id); if (!S) { if (near && near !== 'f') for (const [k, o] of Q.docks) if (o.whole && Q.near >= DOCK_KEPT && o.at !== Q.shot) { gl.deleteBuffer(o.b); Q.docks.delete(k); Q.near--; } S = this.yardSet({n: 1, L: 0, r0: 0}, 0, near === 'f' ? dockDot(d.kind).map(q => [0, q, 0]) : yardDock(d.kind, d.seed).filter(q => near ? !q.far : q.big && !q.near).map(q => [0, q, near && !q.big ? q.reach || 6000 + Math.max(...q.h) * 60 : 0])); S.whole = near === 'n'; if (S.whole) Q.near = (Q.near || 0) + 1; Q.docks.set(id, S); } S.at = Q.shot; return S; }; Q.shot = (Q.shot || 0) + 1;
     gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); const a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = ['aI', 'aJ', 'aK'];
     gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uC, E.map(v => v / Y.R)); gl.uniform1f(p.u.uR, Y.R); gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform1f(p.u.uPix, pix); gl.uniform1f(p.u.uAir, air);
-    const put = q => { const S = setOf(q.d, q.near), F = q.d.F; for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1); gl.uniform3fv(p.u.uX, F[0]); gl.uniform3fv(p.u.uY, F[1]); gl.uniform3fv(p.u.uZ, F[2]); gl.uniform3fv(p.u.uO, q.d.p.map((v, k) => v - E[k]));
+    const put = q => { const S = setOf(q.d, q.near), k1 = q.near === 'f' ? Math.max(1, 3 * pix * q.far / q.d.r) : 1/* from the far side of the orbit still some points of light */, F = k1 > 1 ? q.d.F.map(v => v.map(x => x * k1)) : q.d.F; for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1); gl.uniform3fv(p.u.uX, F[0]); gl.uniform3fv(p.u.uY, F[1]); gl.uniform3fv(p.u.uZ, F[2]); gl.uniform3fv(p.u.uO, q.d.p.map((v, k) => v - E[k]));
       for (const [s, first, n] of S.sets) { const M = Q.mesh[s] || (Q.mesh[s] = this.yardBody(s)); gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); many.forEach((k, j) => gl.vertexAttribPointer(a[k], 4, gl.FLOAT, false, 48, first * 48 + j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.yardDrawn += M.n / 3 * n; } };
     const back = seen.filter(q => air > 0 || q.far + q.d.r > end), front = air > 0 ? [] : seen.filter(q => q.far - q.d.r < end);
     if (back.length) { gl.uniformMatrix4fv(p.u.uVP, false, M4.mul(M4.persp(this.cam.fov, wide, Math.max(20, Math.min(...back.map(q => q.far - q.d.r)) * .9), Math.max(...back.map(q => q.far + q.d.r)) * 1.01), m.V)); const go = () => { for (const q of back) put(q); };

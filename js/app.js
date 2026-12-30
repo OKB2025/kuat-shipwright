@@ -12970,7 +12970,9 @@ function trialYardFleetEye(c){
 // Its circle in planet radii: the middle of the band the map shows; 0 where there is none. It is felt where it is drawn. Nothing of it can be shot away.
 const trialYardR=s=>Array.isArray(s?.planet?.ring)&&s.planet.ring[0]>1&&!s.noBody?(s.planet.ring[0]+s.planet.ring[1])/2:0;
 // 2026-12-30 (user「造船のリング型ドックをそのまま複数宇宙に並べる」, docs/fondor-docks-2026-12-30.md) Or the shipyards that stand by themselves over it (Core Yards, Gfx yardDock): the name of their table, or null. Felt, struck and seen by the same functions as the ring; only the words differ.
-const trialDocks=s=>typeof Yards!=='undefined'&&s&&!s.noBody&&!trialYardR(s)&&Yards.of(s.key)?s.key:null,trialYardName=Y=>Y?.docks?'造船ドック':'造船リング';
+// Which of the places about the planet it is (Yards.site): the battle's own, or in a flight without one the place it began at; every start before the docks goes on to the next.
+const trialDockKey=s=>trial.rts?.w&&R.dockKey?.(trial.rts.w,trial.rts.sys)||s.key+'#'+(trial.dockSite||0);
+const trialDocks=s=>typeof Yards!=='undefined'&&s&&!s.noBody&&!trialYardR(s)&&Yards.of(s.key)?trialDockKey(s):null,trialYardName=Y=>Y?.docks?'造船ドック':'造船リング';
 // 2026-12-28 The naval harbour and the yard in it, which are there only where the campaign has its home (Rts.ringBerth, Gfx.YARD_PORT): what Gfx.yardOf is told of them.
 function trialPort(){const w=trial.rts?.w,q=w?.sector?.systems?.[trial.rts.sys]?.berth?w.port:null;return q?{port:q.war?'war':'peace',portHeld:q.held}:null;}
 // The tiers of its tower that are no units of the battle (w.port.scene): their models, each made ready the first time the view is near.
@@ -13057,9 +13059,9 @@ function trialYardStart(s){
  for(let i=0;i<Y.n;i++){if(i%15!==5)continue;/* two stretches before one of the great hubs */const F=Gfx.yardFrame(Y,i),u=tv.dot(F[2],sun),v=-Math.abs(u-.42)+.25*tv.dot(F[0],sun);if(!best||v>best.v)best={v,i,F};}
  const {i,F}=best,P=Gfx.yardOut(Y,i,[-2e4,9500+L,86000]);return {P,R:trialFrame(tv.norm(tv.add(F[0],F[2],-.12)),F[1])};
 }
-// The start among the docks (Core Yards: they lie scattered about the place of the battles): beside one of them and a little over it, where the most others are in sight behind it.
+// The start among the docks (Core Yards: they lie scattered about the place of the battles): beside one of them and a little over it, where the most others are in sight behind it. Each start is at the next of the places about the planet.
 function trialDocksStart(s){
- const l=trialDocks(s)?Yards.list(s.key,s.planet.radius):null;if(!l)return null;const L=trial.p.len,wayOf=(a,b)=>{const d=tv.sub(b,a),n=tv.len(d);return [tv.scale(d,1/n),n];};let best=null;
+ if(trialDocks(s))trial.dockSite=((trial.dockSite??-1)+1)%Yards.RULES.sites;const l=trialDocks(s)?Yards.list(trialDocks(s),s.planet.radius):null;if(!l)return null;const L=trial.p.len,wayOf=(a,b)=>{const d=tv.sub(b,a),n=tv.len(d);return [tv.scale(d,1/n),n];};let best=null;
  for(const d of l)if(d.by&&d.kind!=='port')for(let k=0;k<8;k++){const a=k*Math.PI/4,up=tv.norm(d.p),out=tv.add(tv.scale(d.F[0],Math.sin(a)),d.F[2],Math.cos(a)),P=tv.add(tv.add(d.p,out,d.r*1.75+L*2),up,2100+L*.3),[f]=wayOf(P,tv.add(d.p,up,900));
   if(l.some(q=>tv.len(tv.sub(q.p,P))<q.r+1500+L))continue;let v=0;for(const q of l)if(q!==d){const [e,n]=wayOf(P,q.p);if(tv.dot(e,f)>.9&&n<15e4)v+=3e4/(3e4+n);}v+=.6*tv.dot(out,tv.norm(s.sun));if(!best||v>best.v)best={v,P,f,up};}
  return best?{P:best.P,R:trialFrame(tv.norm(tv.add(best.f,best.up,-tv.dot(best.f,best.up)*.6)),best.up)}:null;
@@ -19733,11 +19735,11 @@ function voyTacSwArcs(ctx, P, us, sel, shipSel, label, font) {
 const VOY_LANE = {trunk: 'rgba(120,200,255,.55)', branch: 'rgba(120,170,200,.4)', name: 'rgba(150,210,245,.9)', well: 'rgba(196,170,255,.8)', cast: 'rgba(176,140,255,.45)', bad: 'rgba(255,170,120,.85)'};
 // 2026-12-30 (docs/fondor-docks-2026-12-30.md) The shipyards that stand by themselves over the planet (Core Yards), as they lie: the body, the quays, the slips left open; a port as its ring and its spine. Farther out than those of the battle too, as long as they are wide enough to be seen.
 function voyDocks(ctx, P, w, sys, k) {
- const s = w.sector?.systems?.[sys], l = s?.gal && !s.berth && typeof Yards !== 'undefined' ? Yards.list(s.gal, s.planet?.radius || 0) : null;if (!l || 2600 * k < 1.5) return;const D = Math.PI / 180, W = ctx.canvas.width, H = ctx.canvas.height;ctx.save();ctx.setLineDash([]);
+ const s = w.sector?.systems?.[sys], l = s?.gal && !s.berth && typeof Yards !== 'undefined' ? Yards.list(R.dockKey(w, sys), s.planet?.radius || 0) : null;if (!l || 2600 * k < 1.5) return;const D = Math.PI / 180, W = ctx.canvas.width, H = ctx.canvas.height;ctx.save();ctx.setLineDash([]);
  for (const d of l) { const c = P(d.p);if (d.p[1] < 0 || c[0] < -d.r * k || c[1] < -d.r * k || c[0] > W + d.r * k || c[1] > H + d.r * k) continue;const at = (a, q) => { const x = Math.sin(a) * q, z = Math.cos(a) * q;return P([d.p[0] + d.F[0][0] * x + d.F[2][0] * z, 0, d.p[2] + d.F[0][2] * x + d.F[2][2] * z]); };
   const arc = (a, b, q, wide, col) => { ctx.strokeStyle = col;ctx.lineWidth = Math.max(1, wide * k);ctx.beginPath();const n = Math.max(2, Math.ceil(Math.abs(b - a) / 9));for (let i = 0; i <= n; i++) { const p = at((a + (b - a) * i / n) * D, q);if (i) ctx.lineTo(p[0], p[1]);else ctx.moveTo(p[0], p[1]); } ctx.stroke(); };
   if (d.kind === 'port') { arc(0, 360, 2380, 300, 'rgba(158,184,204,.55)');ctx.lineWidth = Math.max(1, 380 * k);ctx.beginPath();const a = at(90 * D, 6800), b = at(-90 * D, 6800);ctx.moveTo(a[0], a[1]);ctx.lineTo(b[0], b[1]);ctx.stroke(); }
-  else { for (const [a, b] of Yards.KINDS[d.kind].arms) arc(a, b, (Yards.RIM[0] + Yards.RIM[1]) / 2, Yards.RIM[1] - Yards.RIM[0], 'rgba(158,184,204,.5)');for (const [a, b] of Yards.quays(d.kind)) arc(a, b, (Yards.RIM[1] + Yards.RIM[2]) / 2, Yards.RIM[2] - Yards.RIM[1], 'rgba(158,184,204,.32)'); } }
+  else { const [q0, q1, q2] = Yards.KINDS[d.kind].rim;for (const [a, b] of Yards.KINDS[d.kind].arms) arc(a, b, (q0 + q1) / 2, q1 - q0, 'rgba(158,184,204,.5)');for (const [a, b] of Yards.quays(d.kind)) arc(a, b, (q1 + q2) / 2, q2 - q1, 'rgba(158,184,204,.32)'); } }
  ctx.restore();
 }
 function voyLaneLayer(ctx, P, w, sys, ships, ring, text) {
