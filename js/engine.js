@@ -701,10 +701,30 @@ function openedFigures(job) {
   const o = openedExample; openedExample = null;
   return o && job.reset && job.stats !== false && job.state === o.state ? o.figures : null;
 }
+// 2026-12-31 (docs/calculation-stops-2026-12-31.md) The figures of a design that took long are kept on the device, with all that goes with them, by what the design is: opened again as it was, it has them with its shape and nothing is worked out again, until it is edited.
+// Kept under what was sent and under what the design is once its figures are settled, which is what is saved. Only for this version of the game (DISK), and among its records: the oldest go first.
+const OWN_MS = 3000;/* ★ of work, from which on they are worth keeping */
+function ownPrint(s) {
+  const sorted = v => { if (Array.isArray(v)) return v.map(sorted); if (!v || typeof v !== 'object') return v; const o = {}; for (const k of Object.keys(v).sort()) o[k] = sorted(v[k]); return o; };
+  const {nextId, saveId, ...design} = JSON.parse(C.publicJSON(s)), t = JSON.stringify(sorted(design)); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  return 'f:' + (a >>> 0).toString(36) + (b >>> 0).toString(36) + ':' + t.length;
+}
+async function ownFigures(job) {
+  if (!job.reset || job.stats === false || inlineHost || C.solidFault() || DISK.off) return null; const id = job.own = ownPrint(ship), rec = await diskGet(id); return rec?.figures ? {...rec.figures, own: true} : null;
+}
+function ownKeep(job, msg) {
+  if (DISK.off || inlineHost || msg.provisional || !(msg.statsMs > OWN_MS) || C.solidFault()) return; const {stats, armoredRecord, profile, placementDraftStatus, statsMs, deckHeatM3, interior} = msg, id = ownPrint(C.deserialize(JSON.parse(JSON.stringify(C.serialize(JSON.parse(C.publicJSON(ship)))))))/* as it is when it has been saved and is opened again: what is found anew at each opening (where a gun stands on its body and the like) is not in it */;
+  diskPutMany([{id, figures: {displayStats: stats, armoredRecord, profile, placementDraftStatus, statsMs, deckHeatM3, interior, info: lastInfo}}, ...(job.own && job.own !== id ? [{id: job.own, alias: id}] : [])]).catch(() => {});
+}
+function ownPost(job, f) {
+  if (f.deckHeatM3 > 0) ship.deckHeatM3 = f.deckHeatM3; else delete ship.deckHeatM3;
+  lastStats = {S: null, displayStats: f.displayStats, profile: f.profile, gen: shipGen, own: job.gen};
+  postEdit({type: 'stats', gen: job.gen, stats: f.displayStats, armoredRecord: f.armoredRecord, profile: f.profile, provisional: false, placementDraftStatus: f.placementDraftStatus, statsMs: f.statsMs, kept: true, deckHeatM3: f.deckHeatM3, interior: f.interior});
+}
 
 async function handleUpdate(job) {
   const t0 = now(), shipped = openedFigures(job); if (passOwed?.next === 'skin' || passOwed?.next === 'shapes') job.what = [...new Set(['all', ...(job.what || [])])];/* the shapes of the design that was opened were not sent yet */ figuresOwed = passOwed = null; apartFrom = 0;
-  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
+  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId; const own = await ownFigures(job); if (own && supersede(job)) return;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
   if (typeof C.refreshPlacementGeometry === 'function') placementResolution(job, C.refreshPlacementGeometry(ship));
@@ -729,7 +749,7 @@ async function handleUpdate(job) {
   }
   const d = await deriveState(job);
   if (!d) return;
-  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: shipped});
+  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: own || shipped});
 }
 // 2026-12-30 (docs/open-memory-2026-12-30.md) job.apart (a phone opens a design): to settle a great ship's rooms and mounts, its shapes, the survey of its skin and its figures are four long pieces of work, and what each lets go of stays with the
 // Worker (passShipOn). Between two of them the page is told, has another Worker take the ship over where it can, and says when to go on (goOn).
@@ -765,7 +785,7 @@ async function latePasses(job, from, t0, more) {
  if (from === 'skin') { if (!await skinPass(job, t0, more)) return; from = 'shapes'; }
  const deferSurfaces = job.view?.deferSurfaces === true;
  if (from === 'shapes') {
-  const {d, f: shipped} = more, any = Object.values(d.flags).some(Boolean);
+  const {d, f} = more, shipped = f && await f, any = Object.values(d.flags).some(Boolean); if (shipped?.own) lastInfo = shipped.info;/* which parts overlap, for their color */
   if (any || d.touched || job.reset) {
     const keys = [hullKey, lastOverlap], out = await inSteps(geometryPass(job, d.flags), EDIT_WAITS);
     if (out) await phaseYield();
@@ -775,7 +795,7 @@ async function latePasses(job, from, t0, more) {
     const transfer = out.transfer; delete out.transfer;
     postEdit(out, transfer);
     lastStructureHullKey = structureHullKey(ship);
-    if (shipped) { const f = await shipped; if (queue.some(j => j.type === 'update')) return; if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
+    if (shipped) { const f = shipped; if (queue.some(j => j.type === 'update')) return; if (f.own) ownPost(job, f); else if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
   } else {
     post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
@@ -790,10 +810,10 @@ async function latePasses(job, from, t0, more) {
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     postEdit(out);
-    if (job.stats !== false && await passApart(job, 'figures', t0)) return;
+    if (job.stats !== false && lastStats?.own !== job.gen && await passApart(job, 'figures', t0)) return;
   }
   if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
-  if (job.stats === false) return;
+  if (job.stats === false || lastStats?.own === job.gen && lastStats.gen === shipGen) return;
   // Stats wait for a short quiet period so continuous edits keep the
   // geometry responsive. A newer edit cancels this run.
   const delay = job.statsDelay == null ? 220 : job.statsDelay;
@@ -832,7 +852,7 @@ async function figuresPass(job) {
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
     msg.glow = m.glow; msg.ranges = m.ranges || null; lastOverlap = overlapSig(lastInfo);
   }
-  postEdit(msg, transfer);
+  const keep = msg.statsMs > OWN_MS && !DISK.off; postEdit(msg, keep ? [] : transfer);/* what is kept is not given away */ if (keep) try { ownKeep(job, msg); } catch (e) { console.warn('the figures were not kept:', e?.message); }
 }
 
 // 2026-12-30 (docs/fleet-own-design-2026-12-30.md) A great design of the player's own is made for a battle (YardEngineClient.request, 'fleet') as one is opened: its rooms, what of its skin is open and its figures by one Worker after another, each putting its
