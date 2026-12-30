@@ -71,6 +71,12 @@ test('a fleet that comes in comes out at the edge of the well, without heat',()=
  const x=world(),{w,g,eg,u,e,put,dest}=x;put(eg,e,dest,[1e4,0,5e4]);e.order.well='on';run(w,75);charge(u);R.orderJump(w,g.id,dest);const heat=u.ht?.qJ||0;run(w,900,()=>g.sys===dest);assert.equal(g.sys,dest);
  const d=C.len(C.sub(u.pos,e.well.at));assert.ok(d>4.6e6&&d<5.6e6,'about 5,000 km out: '+d);assert.equal(u.emergencyStop,undefined);assert.ok(C.heatOf(u).qJ<C.heatOf(u).capacityJ*.1,'no emergency heat '+heat);assert.ok(says(w,/重力井戸により手前で通常空間に出ました/));
 });
+// 2026-12-31 (user「インターディクターも同様に警告を出す」, docs/jump-blocked-2026-12-30.md)
+test('a well its side knows of is told before the jump, on the way out and where it comes out; one it does not know of is not',()=>{
+ for(const [where,known] of [['arrive',true],['arrive',false],['leave',true]]){const x=world(),{w,g,eg,u,e,put,dest}=x;const S=w.sector.systems,a=S[x.sys].pos,b=S[dest].pos,v=C.norm([b[0]-a[0],0,b[1]-a[1]]);
+  if(where==='arrive')put(eg,e,dest,[1e4,0,5e4]);else put(eg,e,x.sys,C.add(u.pos,v.map(q=>q*2e7)));e.order.well='on';run(w,75);assert.ok(e.well?.at);if(where==='leave')put(g,u,x.sys,C.add(e.well.at,v.map(q=>-q*1.5e7)));/* the well ahead of it, not on it */w.sensors=true;for(const s of w.sides)s.tc=s.tc||new Map();if(known)w.sides[g.side].tc.set(e.id,{id:e.id,sys:e.sys,st:5,since:w.time,next:Infinity,snr:{},est:e.pos.slice(),err:0,low:0,at:w.time,seen:w.time,observed:true});else w.sides[g.side].tc.delete(e.id);
+  const q=R.jumpWarnings(w,g.id,dest).filter(q=>q.kind==='well');assert.equal(q.length,known?1:0,where+' '+known+' '+JSON.stringify(q));if(known){assert.deepEqual([q[0].at,q[0].id,q[0].sys],[where,e.id,where==='arrive'?dest:x.sys]);if(where==='arrive'){const out=q[0].t+C.dot(e.well.at,v);assert.ok(out>4.5e6&&out<5.6e6,'where it is brought out, about 5,000 km short of the well\'s middle: '+out);}}}
+});
 test('a found fleet that passes on a major lane is brought out by the well laid on its way; one nobody has found passes, no well being raised for it',()=>{
  // 2026-12-28 (expectation changed): without a contact the well stays down on automatic. A well that stands on the way brings out a fleet nobody has found too (tests/well-projection-2026-12-28.cjs); one off the way brings out none.
  for(const found of [true,false]){const x=world(),{w,g,eg,u,e,put}=x,S=w.sector;let way=null;for(const a of S.systems)for(const b of S.systems){if(way||a===b)continue;const s=R.routeItinerary(S,a.id,b.id)?.segments?.[0];if(s?.path.length>=4)way=s.path;}assert.ok(way);
