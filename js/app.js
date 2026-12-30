@@ -11860,10 +11860,10 @@ async function trialStart(opts={}){
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
  view.off=[0,0,0];view.cam={...view.cam,target:[0,0,0],ortho:false};trialReset();
  trial.on=true;trialPark();if(typeof pageStage==='function')pageStage('draw');trialMarkT=setTimeout(()=>{trialMark(false);if(typeof pageStage==='function'&&pageStageNow==='draw')pageStage(null);},20000);trial.startedAt=performance.now();document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
- requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
+ requestAnimationFrame(()=>{requestDraw();});if(!trial.opening?.on)loadHideSoon();/* 2026-12-30 the opening of a battle takes it away itself (openingRun) */
 }
 function trialStop(){
- if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.feet=null;trial.keyFeet=trial.padFeet=0;trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
+ if(!trial.on)return;if(trial.opening)openingEnd(false);if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.feet=null;trial.keyFeet=trial.padFeet=0;trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
  trialMark(false);if(typeof pageStage==='function')pageStage(null);trialUnpark();trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
@@ -12575,6 +12575,7 @@ function trialSetCam(mode){
  else{if(was==='cockpit'&&trial.chaseR)c.r=trial.chaseR;c.th=Math.PI;c.ph=TRIAL_CAM_PH;delete c.near;}
 }
 function trialCamera(dt){
+ if(trial.opening?.end)Object.assign(view.cam,trial.opening.end);/* 2026-12-30 while a battle opens the usual view is worked out as ever, and the eye is then set on its way there (openingEye) */
  const a=trialAttitude(),eye=trialCockpitEye();let F;
  if(trial.walk){F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */if(eye&&trial.walk.w.hill){const h=trial.walk.w.hill,M=C.Motion;F=m3Mul(F,M.mat(M.turn([0,0,1],h.pitch),M.turn([1,0,0],h.roll)));}/* 2026-12-26 from the seat it leans as the body is held on the slope, without the sway of the walk */if(trial.landUV&&!eye)F=trialFrame(tv.add(trialCol(F,0),a.up,-tv.dot(trialCol(F,0),a.up)),a.up);/* 2026-12-25 and from outside it stands level: one sees the slope, and the lean on it */}
  else if(trial.camMode==='ship'||eye)F=trial.R;
@@ -12598,9 +12599,10 @@ function trialCamera(dt){
  // 2026-12-02 The fleet view (handoff 2026-11-20 §10: 味方艦隊全体を俯瞰する操作可能なカメラ視点): the orbit centre is the middle of the player's ships in the
  // system, not the followed ship; a drag turns it and the wheel or a pinch zooms it, as in every other view.
  else if(trial.spectate&&trial.specCam==='fleet'&&!trial.jump?.follow){const f0=voyFleetView(),f=typeof deckLook==='function'?deckLook(f0):f0/* 2026-12-28 brought to a part of the fleet, or to a place */;if(f){trial.fleetSpan=f0.span;const k=typeof deckOn==='function'&&deckOn()?3:2.6;if(trial.fleetFit){trial.fleetFit=false;c.r=trialCamRange(Math.max(f.span*k,trial.camLen*3||0,1500));c.ph=.8;trial.fleetHeld0=f.span;}else if(f.span>trial.fleetHeld&&c.r>=trial.fleetHeld*k*.8)c.r=Math.max(c.r,trialCamRange(f.span*k*(1+.3*C.clamp(f.span/trial.fleetHeld0-1,0,1))));/* a view that held all of them goes on holding them as they draw apart, clear of the deck at its foot; one brought nearer by hand stays as it was put */trial.fleetHeld=f.span;/* fitted here, on the first frame: the reset that opens the view sets the camera after the battle is made */c.target=tv.sub(f.c,trial.P);if(typeof deckRaise==='function')deckRaise(c);if(typeof trialYardFleetEye==='function')trialYardFleetEye(c);c.far=Math.max(c.far,(c.r+f.span)*14);}}
+ if(trial.opening?.on)openingEye(c);
 }
 // The middle of the player's ships in the watched system (all ships there when none is the player's) and how far they reach from it.
-function voyFleetView(){const B=trial.battle;if(!B?.spectate||!trial.rts)return null;const {w,sys}=trial.rts,all=R.systemUnits(w,sys).filter(u=>R.alive(u)&&!R.pendingWarp(u)),own=all.filter(u=>u.side===0&&!(u.fixed&&u.id!==w.campaign?.base)/* the gates of the harbour are not of it */),us=own.length?own:all;if(!us.length)return null;
+function voyFleetView(){const B=trial.battle;if(!B?.spectate||!trial.rts)return null;const {w,sys}=trial.rts,all=R.systemUnits(w,sys).filter(u=>R.alive(u)&&(!R.pendingWarp(u)||B.came?.has(u.id))),own=all.filter(u=>u.side===0&&!(u.fixed&&u.id!==w.campaign?.base)/* the gates of the harbour are not of it */),us=own.length?own:all;if(!us.length)return null;
  const ps=us.map(u=>spaceWorld(u)),c=ps.reduce((a,p)=>tv.add(a,p,1/ps.length),[0,0,0]);return {c,span:Math.max(...us.map((u,i)=>tv.len(tv.sub(ps[i],c))+u.p.len)),n:us.length};}
 // Enter the fleet view: pulled back to hold the whole fleet, looking down at it from behind.
 function voyFleetCam(){trial.specCam='fleet';trial.fleetFit=true;}
@@ -12662,7 +12664,7 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=trialHudRect(hud),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0&&!B.came?.has(u.id)||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${voySqLabel(s)}${x.team?' ·':''} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);if(typeof seaYardMark==='function')seaYardMark(items);
@@ -16678,11 +16680,11 @@ function spaceDrawUnits(){
  if(j&&!j.arrived)return out;const skip=j?j.with:null;
  for(const u of B.b.units){if(u.manual||u.dead||u.hidden||skip?.has(u.id))continue;
   // (in a fleet battle, a ship whose turn to come out of hyperspace has not yet come is not there)
-  if(B.rts&&u.warp&&u.warp.t<0)continue;
+  if(B.rts&&u.warp&&u.warp.t<0&&!B.came?.has(u.id))continue;
   if(B.rts&&B.spectate&&!voy3DSeen(u))continue;if(B.rts&&B.standAt!==trial.last&&voyStandIn(u))B.standAt=trial.last;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
-  const aw=B.rts?B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
+  const aw=B.rts?trial.opening&&openingArrive(u)||B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
   if(tt!=null&&tt<.9){if(tt<0)continue;const k=warpLook(tt,u.p.len,B.rts?aw?.run:0);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
@@ -18549,6 +18551,7 @@ const PAD_HOST = {
       return false;
     }
     if (ctx === 'spectate') {
+      if (trial.opening?.on) { if (!repeat) openingSkip(); return true; }
       if (padHudMenu() && ['confirm', 'up', 'down', 'left', 'right'].includes(a)) return false;
       const cmd = {prev: 'prev', next: 'next', mode: 'cam', action: 'side'}[a];
       if (cmd) { voySpectateCmd(cmd); return true; }
@@ -20479,8 +20482,8 @@ async function voyStartBattle() {
  // 2026-12-30 The way there runs over the preparation (diveStart); where the battle is ready first, it is seen as soon as the way ends.
  const dive = typeof diveStart === 'function' ? diveStart(voy.w.sector, voyLeadShip()?.sys ?? voy.w.field?.sys ?? 0) : null;if (dive) await new Promise(y => requestAnimationFrame(() => requestAnimationFrame(y)));
  // Where the battle is not ready when the way ends, the loading screen takes over until it is.
- let waits = false;const w = voy.w;if (dive && typeof load !== 'undefined' && load.on) $('#lsText').textContent = '艦隊戦の準備中…';/* still up under the way from the ships' figures */if (dive) dive.ready(() => { if (voy.loading && voy.w === w && typeof loadShow === 'function') { waits = true;loadShow('艦隊戦の準備中…', '艦隊戦', 'battle'); } });
- if (voyCan3D()) voyEnter3D().then(ok => { if (waits) loadHideSoon();const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (dive) dive.ready(say);else say(); warm(); });else warm();
+ let waits = false;const w = voy.w;if (dive && typeof load !== 'undefined' && load.on) $('#lsText').textContent = '艦隊戦の準備中…';/* still up under the way from the ships' figures */const open = typeof openingArm === 'function' ? openingArm(w) : null, cover = () => { if ((voy.loading || open && trial.opening === open && !open.ready) && voy.w === w && typeof loadShow === 'function') { waits = true;loadShow('艦隊戦の準備中…', '艦隊戦', 'battle'); } };if (dive) dive.ready(cover);else if (open) cover();
+ if (voyCan3D()) voyEnter3D().then(ok => { const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (ok && open?.on && trial.opening === open) openingRun(dive, say);else { if (open && trial.opening === open) trial.opening = null;if (waits) loadHideSoon();if (dive) dive.ready(say);else say(); } warm(); });else warm();
 }
 // v13 LOAD The battle's units carry the examples' precomputed profiles: only their 3D models are prepared here.
 const LITE = {lite: true};
@@ -20770,7 +20773,7 @@ function voyLoop(now) {
 // One step of the world on the shared clock, from the maps or from the 3D
 // view. 2026-12-01 (user「プレイヤーが倍率を選ぶ」): the clock is the player's; a battle of ours no longer holds it at 16×.
 function voyTick(real) {
- const w = voy.w;if (!w || typeof DIVE !== 'undefined' && DIVE.now) return;/* the clock stands until the way there is over */
+ const w = voy.w;if (!w || typeof DIVE !== 'undefined' && DIVE.now || trial.opening?.w === w) return;/* the clock stands until the way there and the opening (openingRun) are over */
  voySim(w, real, voy.speed);
  voyEvents();
  if (w.result && !voy.result) voyShowResult();
@@ -24164,6 +24167,7 @@ function voySpectateInit(snap = true) {
  for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0) B.arrive.set(u.id, {t: Math.min(.9, u.warp.t), run: u.warp.run || 0});
  trial.battle = B;trial.targets = [];trial.vbolts = [];trial.hatchBeams = null;trial.foeCraft = [];trial.ownCraft = [];trial.foeMissiles = [];
  voySpectateFollow(f, snap);spaceRefresh();if (typeof deck !== 'undefined') Object.assign(deck, {at: null, off: [0, 0], pop: null, multi: false});
+ if (trial.opening) { if (snap && trial.opening.w === w) openingBegin(f);else openingEnd(); }/* 2026-12-30 */
  if (snap) voyFleetCam();/* 2026-12-02 the battle opens on the whole fleet (handoff 2026-11-20 §10) */
 }
 // The camera sits on the followed ship: its position, motion and heading.
@@ -24183,7 +24187,7 @@ function voySpectateRebase(u) {
 }
 // Follow u wherever it is: in this system, another one, or in hyperspace.
 function voySpectateSwitch(u) {
- const B = trial.battle;if (!B?.spectate || !u || !R.alive(u)) return;B.followSq = null;
+ const B = trial.battle;if (!B?.spectate || !u || !R.alive(u)) return;if (trial.opening) openingEnd();B.followSq = null;
  if (trial.jump?.follow) trial.jump = null;
  if (u.sys == null) { if (u.side === 0) voyFollowTransit(u); return; }
  if (u.sys !== trial.rts.sys) voySpectateRebase(u);
@@ -24290,12 +24294,13 @@ function voyGhost(u) { const B = trial.battle, p = spaceWorld(u); B.ghosts.push(
 // Ships coming out of hyperspace, each when its turn comes (warp.t from 0), timed on the screen's clock;
 // and the streaks of ships that jumped out, fading.
 function voyWarpFx(B, w, sys, dt, skip) {
- for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0, run: u.warp.run || 0}); if (B.spectate && !voy3DSeen(u)) continue; sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
+ for (const u of R.systemUnits(w, sys)) if (u.warp && u.warp.t >= 0 && !B.arrive.has(u.id) && !B.came?.has(u.id) && !skip?.(u)) { B.arrive.set(u.id, {t: 0, run: u.warp.run || 0}); if (B.spectate && !voy3DSeen(u)) continue; sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
+ if (B.came?.size) for (const id of B.came) if (!w.units.get(id)?.warp) B.came.delete(id);/* in its place: when it comes back from elsewhere it is seen to come */
  for (const [id, a] of B.arrive) { a.t += dt; if (a.t > 1.2 && !w.units.get(id)?.warp) B.arrive.delete(id); }
  for (const g of B.ghosts) g.t += dt;B.ghosts = B.ghosts.filter(g => g.t < (g.burstDone?.15:.8));
 }
 function voySpectateStep(dt) {
- const B = trial.battle;if (!B?.spectate) return;const w = trial.rts.w, sys = trial.rts.sys, here = R.systemUnits(w, sys), before = new Map(here.map(u => [u.id, {dead: u.dead, seen: voy3DSeen(u)}])), t0 = w.time;
+ const B = trial.battle;if (!B?.spectate) return;if (trial.opening?.on) openingStep(dt);const w = trial.rts.w, sys = trial.rts.sys, here = R.systemUnits(w, sys), before = new Map(here.map(u => [u.id, {dead: u.dead, seen: voy3DSeen(u)}])), t0 = w.time;
  voyTick(dt);if (!trial.on || trial.battle !== B) return;B.acc = w.acc;B.woundT = (B.woundT || 0) + dt;if (w.time > t0) { fxWounds(Math.min(B.woundT, w.time - t0));B.woundT = 0; }/* however fast the battle runs, fires burst at the pace of the clock on the wall. 2026-12-27 what breaks and burns inside the units shows here too (before: only in a battle of the trial) */
  const j0 = trial.jump?.follow ? trial.jump : null, away = j0 && !j0.arrived;
  // Ships that left: a followed ship of ours takes the camera with its task group; the rest streak away.
@@ -24339,6 +24344,67 @@ function voySpectateStep(dt) {
  if (voyFight(s2)) { B2.hadBattle = true;B2.over = false; }
  else if (B2.hadBattle && !B2.over) { B2.over = true; toast('この星系の交戦は終わりました'); }
 }
+// ---------- 2026-12-30 the battle opens: our ships come out of hyperspace, and the same eye draws back into the usual view ----------
+// User「艦隊戦を開始したらまずジャンプアウトしてくる味方艦艇を見る視点からそこからそのまま操作画面につなげる」 (docs/jump-out-opening-2026-12-30.md).
+// Seen only: the clock of the battle stands until it is over (voyTick) and nothing is written to the world, so that a battle goes as it would without it, and the ships come out where they stand anyway.
+// trial.opening: {w, on: the 3D view has begun, t: s since the first moment (null: under the cover of the loading), at: unit id → when it comes out, …}.
+const OPENING = {lead: .55/* s until the first ship is there */, gap: .6, near: 4/* so many of the larger ones about the first come out one by one, close up */, spread: 2.2/* s for all the rest */, stay: 1.5/* s the eye stays with the last of the close ones */, pull: [2.6, 4.4]/* s to draw back */, hud: .7/* s before the end the controls come up */, wait: 20000/* ms at most for the models of those seen close up */};
+function openingArm(w) { return trial.opening = w && !w.result && !(w.time > 0) && !voy.camp && !gmStill() && voyCan3D() ? {w, on: false, t: null} : null; }
+// The ships that come out: ours at the place the battle opens at. What stands there for good does not; what is held by another ship comes with it.
+function openingBegin(f) {
+ const o = trial.opening, {w, sys} = trial.rts, us = R.systemUnits(w, sys).filter(u => u.side === 0 && R.alive(u) && !u.fixed && !u.moored && !u.manual), by = u => u.docked?.host ?? u.towedBy ?? null, l = us.filter(u => by(u) == null);
+ if (!l.length || !view) { trial.opening = null;return; }
+ trial.battle.came = new Set(us.filter(u => u.warp).map(u => u.id));for (const u of us) trial.battle.arrive.delete(u.id);/* in a siege the world itself has them arrive in its first seconds: what was seen here is not shown a second time */
+ Object.assign(o, {on: true, sys, ships: l, us, by, frames: 0});openingOrder(l.includes(f) ? f : l[0]);const hud = $('#trialHud');hud.classList.remove('opened');hud.classList.add('opening');hud.inert = true;
+}
+// Who comes out when: the one the eye stands by first, then those that look largest from it, one after another; the rest follow, from the near to the far, while the eye draws back.
+function openingOrder(lead) {
+ const o = trial.opening, L = lead.p.len, d = u => tv.len(tv.sub(u.pos, lead.pos)), by = f => (a, b) => f(a) - f(b) || (a.id > b.id ? 1 : -1), all = o.ships.filter(u => u !== lead), near = all.filter(u => d(u) < L * 14 && u.p.len > L * .25).sort(by(u => d(u) / u.p.len)).slice(0, OPENING.near), l = [lead, ...near, ...all.filter(u => !near.includes(u)).sort(by(d))], k = near.length, t1 = OPENING.lead + k * OPENING.gap, rest = l.length - 1 - k;
+ o.lead = lead;o.close = near;o.at = new Map(l.map((u, i) => [u.id, i <= k ? OPENING.lead + i * OPENING.gap : t1 + OPENING.spread * (i - k) / rest]));for (const u of o.us) { const h = o.by(u);if (h != null && o.at.has(h)) o.at.set(u.id, o.at.get(h)); }
+ o.t1 = t1 + OPENING.stay - (rest ? 1 : 0)/* with more to come the eye sets off sooner */;o.t2 = null;o.from = null;
+}
+// A ship's way out of hyperspace on the opening's clock, as spaceDrawUnits takes it; null: it stands in its place.
+function openingArrive(u) { const o = trial.opening;if (!o?.on || o.t == null) return null;const at = o.at.get(u.id);return at == null || o.t - at > .9 ? null : {t: o.t - at, run: 0}; }
+// Under the cover: the ships that will be seen close up get their models, the first of them above all; after OPENING.wait those that are ready must do.
+async function openingReady(o) {
+ const all = [o.lead, ...o.close], keys = [...new Set(all.map(u => u.design))], end = performance.now() + OPENING.wait;voy.warmFirst = [...new Set([...keys, ...(voy.warmFirst || [])])];
+ for (let i = 0; i < keys.length; i++) { const left = end - performance.now();if (left > 0) await Promise.race([fleetAsset(keys[i], LITE).catch(e => console.warn('model not ready', keys[i], e.message)), new Promise(r => setTimeout(r, left))]);if (trial.opening !== o) return;if (load.on) loadShare((i + 1) / (keys.length + 1)); }
+ if (!fleet.assets.has(o.lead.key)) { const u = all.concat(o.ships).find(u => fleet.assets.has(u.key));if (u) openingOrder(u);else o.plain = true; }
+ // drawn a few times where they stand, still unseen: the pictures of the first moments wait for nothing
+ for (const n = o.frames + 2 + keys.length, t = performance.now() + 4000; trial.opening === o && o.frames < n && performance.now() < t;) await new Promise(r => setTimeout(r, 30));
+}
+async function openingRun(dive, after) {
+ const o = trial.opening, gone = () => { if (trial.opening === o) return false;if (load.on && !trial.opening && !voy.loading) loadHideSoon();return true; }/* left under the cover: it does not stay behind */;o.after = after;await openingReady(o);if (gone()) return;o.ready = true;if (dive && !dive.over) await new Promise(r => dive.ready(r));if (gone()) return;
+ if (load.on) loadHideSoon();o.t = 0;const el = document.createElement('div');el.id = 'openingSkip';el.setAttribute('role', 'button');el.setAttribute('aria-label', T('場面を飛ばす'));el.addEventListener('pointerdown', e => { e.preventDefault();e.stopPropagation();openingSkip(); });$('#trialHud').after(el);
+}
+function openingStep(dt) {
+ const o = trial.opening;o.frames++;if (o.t == null) return;const was = o.t;o.t += dt;let n = 0;
+ for (const u of o.ships) { const at = o.at.get(u.id);if (was < at && o.t >= at && !n++) sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); }
+ if (o.t2 != null) { if (o.t >= o.t2 - OPENING.hud) openingHud(true);if (o.t >= o.t2) openingEnd(); }
+}
+function openingHud(show) { const hud = $('#trialHud');if (!hud) return;if (show && hud.classList.contains('opening')) hud.classList.add('opened');hud.classList.remove('opening');hud.inert = false;setTimeout(() => hud.classList.remove('opened'), 900); }
+// A tap, a key or a button of the gamepad passes over it, once there is something to see.
+function openingSkip() { if (trial.opening?.t != null) openingEnd(); }
+// Over, or passed over: the usual view as it stands, the controls, and the clock.
+function openingEnd(show = true) {
+ const o = trial.opening;if (!o) return;if (o.end && view) Object.assign(view.cam, o.end);trial.opening = null;$('#openingSkip')?.remove();openingHud(show);if (show && voy.w === o.w) { voySpectateHudUpdate(true);o.after?.(); }
+}
+// The eye: low behind the quarter of the first ship, the others beyond it; then straight back, ever faster and softly to rest, into the view the controls belong to.
+function openingEye(c) {
+ const o = trial.opening;o.end = {r: c.r, ph: c.ph, th: c.th, target: c.target, far: c.far};const put = u => tv.sub(spaceWorld(u), trial.P);
+ if (!o.from) {
+  const u = o.lead, L = u.p.len, F = trial.camF, f = trialCol(spaceRotU(trial.battle.E, u), 0), loc = trialApplyT(F, f), a = Math.atan2(loc[2], loc[0]), s = trialApply(F, [-Math.sin(a), 0, Math.cos(a)]), p = put(u), near = o.close.map(x => tv.sub(put(x), p)), m = near.reduce((n, d) => tv.add(n, d, 1 / near.length), [0, 0, 0]), lat = tv.dot(m, s), side = Math.abs(lat) > L * .2 ? -Math.sign(lat)/* the others beyond it */ : Math.sign(tv.dot(trialSys().sun || s, s)) || 1/* alone: from the lit side */, asp = (view.canvas.clientWidth || 16) / (view.canvas.clientHeight || 9);
+  let th = a + Math.PI - side * OPENING_EYE.th;while (th - c.th > Math.PI) th -= 2 * Math.PI;while (th - c.th < -Math.PI) th += 2 * Math.PI;
+  o.from = {th, ph: OPENING_EYE.ph, r: Math.max(L * OPENING_EYE.r * C.clamp(1.3 / asp, 1, 1.8) * (o.plain ? 3 : 1) + 40, 60), mid: Math.min(L * 5, 1.7 * Math.max(0, ...near.map(d => tv.len(d)))) * C.clamp(1.3 / asp, 1, 1.8), p: tv.add(tv.add(p, f, L * .12), m, tv.len(m) > 0 ? Math.min(.25, L * .5 / tv.len(m)) : 0)};
+  o.t2 = o.t1 + C.clamp(Math.log(Math.max(1, c.r / o.from.r)) * .85, ...OPENING.pull);
+ }
+ // The distance, on one even curve: slowly back while the close ones come out, far enough for them all, then away; its logarithm runs through the three places with no corner (a monotone cubic).
+ const q = o.from, t = C.clamp(o.t ?? 0, 0, o.t2), y0 = Math.log(q.r), y2 = Math.log(c.r), y1 = C.clamp(Math.log(q.mid || 1), y0 + .12 * Math.sign(y2 - y0), Math.max(y0, y2 - .3)), A = (y1 - y0) / o.t1, Z = (y2 - y1) / (o.t2 - o.t1), sl = A * Z > 0 ? 2 * A * Z / (A + Z) : 0, one = t < o.t1, h = one ? o.t1 : o.t2 - o.t1, x = one ? t / h : (t - o.t1) / h, [a, b, sa, sb] = one ? [y0, y1, 0, sl] : [y1, y2, sl, 0];
+ const y = a * (1 + 2 * x) * (1 - x) ** 2 + sa * h * x * (1 - x) ** 2 + b * x * x * (3 - 2 * x) + sb * h * x * x * (x - 1), r = Math.exp(y), v = Math.abs(y2 - y0) < .05 ? t / o.t2 : C.clamp((y - y0) / (y2 - y0), 0, 1), e = v * v * (3 - 2 * v), k = Math.abs(c.r / q.r - 1) < .05 ? e : C.clamp((r - q.r) / (c.r - q.r), 0, 1);
+ const mix = (a, b) => a + (b - a) * e;c.far = Math.max(c.far, r * 14, ...o.ships.map(u => tv.len(put(u)) * 1.3));c.target = tv.add(q.p, tv.sub(o.end.target, q.p), k);c.th = mix(q.th, o.end.th);c.ph = mix(q.ph, o.end.ph);c.r = r;
+ if (e < 1) { if (typeof trialYardEye === 'function') trialYardEye(c);if (typeof trialPortEye === 'function') trialPortEye(c); }
+}
+const OPENING_EYE = {th: .6/* from right astern */, ph: 1.4, r: 1.3/* lengths of the ship */};
 function voySpectateCmd(c) {
  const B = trial.battle;if (!B?.spectate) return;const {w} = trial.rts;
  if (c.startsWith('speed:') || c.startsWith('cam:')) deck.pop = null;/* 2026-12-28 a choice made shuts its list */
@@ -24361,6 +24427,7 @@ function voySpectateCmd(c) {
 // Keys in the 3D view: Space pauses, 1–5 set the clock, M (or Esc) opens the
 // maps, ←/→ step through the ships, V switches the camera, H takes a picture.
 function voySpectateKey(e) {
+ if (trial.opening?.on) { openingSkip();return true; }
  if (voy.camp && (camp.fly || !$('#campSheet')?.hidden && $('#campSheet'))) return false;
  if (typeof deckKey === 'function' && deckKey(e)) return true;
  const k = e.code;
@@ -26966,7 +27033,8 @@ async function msBattleGo() {
  const first = [...w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id;
  voyShow('ops');const side = msSideName(f.sys, f.faction, st.era);
  voyNote(`任務：${w.sector.name}で${msFoeName(f)}と交戦。${eta ? `自軍の航行時間は${msDur(eta)}です。` : ''}敵艦隊は${side || '敵の勢力圏'}から宙域に進入したとみられます。現在位置は不明です。`);
- if (voyCan3D()) voyEnter3D().then(ok => { if (ok) toast('番号札か艦をタップして選びます'); voyWarm(keys); });else voyWarm(keys);
+ const open = typeof openingArm === 'function' ? openingArm(w) : null;if (open) loadShow('艦隊戦の準備中…', '艦隊戦', 'battle');
+ if (voyCan3D()) voyEnter3D().then(ok => { const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (ok && open?.on && trial.opening === open) openingRun(null, say);else { if (open) { if (trial.opening === open) trial.opening = null;loadHideSoon(); }say(); } voyWarm(keys); });else voyWarm(keys);
 }
 // The fleet battle's result sheet and its 終了 sheet in a mission: back to the galaxy map, the outcome settled.
 function msBattleSheet(el, res) {
