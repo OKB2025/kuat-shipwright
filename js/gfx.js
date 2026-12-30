@@ -1708,7 +1708,7 @@ void main(){
  vec4 a4=uInv*vec4(vP,-1.0,1.0),b4=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b4.xyz/b4.w-a4.xyz/a4.w),o=(uEye-uPC)/uR;float B=dot(o,rd),oo=dot(o,o),H=B*B-oo+1.0,tp=H>=0.0&&B<=0.0?-B-sqrt(H):1e9;
  grow=max(0.02,1.0-exp(-max(0.0,uT-1.5)/15.0));vec3 lsun=vec3(dot(uSun,uA),dot(uSun,uN),dot(uSun,uB)),acc=vec3(0.0);float al=0.0,foot0=uPix/uK,cool=0.30+0.70*exp(-uT/420.0);
  // The murk: a layer of the air as high as hm over the whole world, that rolls out from the place behind the wave. Mh: its top on this ray.
- float hm=min(0.0125,0.19*uK),Rm=1.0+hm,Hm=B*B-oo+Rm*Rm,Mh=oo<Rm*Rm?0.0:Hm>=0.0&&B<=0.0?-B-sqrt(Hm):1e9,air=mix(0.55,1.0,uAir),mt=max(0.0,uT-7.0)*uS,mf=3.4*(1.0-exp(-mt/60.0)),mh0=air*smoothstep(0.0,14.0,mt);
+ float hm=min(0.0125,0.19*uK),Rm=1.0+hm,Hm=B*B-oo+Rm*Rm,Mh=oo<Rm*Rm?0.0:Hm>=0.0&&B<=0.0?-B-sqrt(Hm):1e9,air=mix(0.55,1.0,uAir),mt=max(0.0,uT-13.0)*uS,mf=3.4*(1.0-exp(-mt/60.0)),mh0=air*smoothstep(0.0,14.0,mt);
  // The ball of fire inside the crown: layers of burning gas, gold, then red; it is gone when the wall stands.
  float fr=uK*(0.07+0.15*(1.0-exp(-uT/2.2))),ff=exp(-uT*uT/75.0);if(ff>0.004){vec3 oc=o-uN*(1.0+0.12*fr);float fb=dot(oc,rd),fh=fb*fb-dot(oc,oc)+fr*fr;if(fh>0.0){float s=sqrt(fh),t0=max(0.0,-fb-s),t1=min(-fb+s,tp);if(t1>t0){vec3 m=normalize(oc+rd*t0+rd*1e-5);float my=dot(m,uN),nb=0.40*v3(m*4.0+vec3(uQ,-uT*0.25,0.0))+0.25*v3(m*10.0+vec3(0.0,-uT*0.4,uQ))+0.35*v3(vec3(m.x*1.6,my*11.0,m.z*1.6)+uQ),L=(t1-t0)/fr,T=clamp(0.72*exp(-uT/6.0)+1.5*(nb-0.5)*min(1.0,uT/0.8+0.3),0.0,1.2);
   vec3 c=mix(mix(vec3(0.10,0.055,0.04),vec3(0.95,0.27,0.06),smoothstep(0.02,0.30,T)),mix(vec3(1.7,0.88,0.33),vec3(3.6,2.9,2.0),smoothstep(0.60,0.98,T)),smoothstep(0.25,0.62,T));float a=(1.0-exp(-L*(1.5+4.0*nb)))*ff;acc+=c*a;al+=a;}}}
@@ -1751,7 +1751,7 @@ void main(){
    // The land round it, red and brown, and lit by the fire.
    float hz=0.62*exp(-r*0.42)*(1.0-exp(-uT/3.0));vec3 hc=vec3(0.52,0.30,0.21)*lit*(0.7+0.5*v2(g*5.0))+vec3(0.80,0.33,0.10)*exp(-uT/13.0)*exp(-r*0.9);c=mix(c,hc,hz/max(1e-4,hz+a*(1.0-hz)));a=a+hz*(1.0-a);
    // Broken ground: lumps of pale rubble thrown outward, plates that have come loose and dark cracks at their edge, the open mantle in the middle.
-   float far=2.5*(1.0-exp(-uT/9.0))*(0.86+0.32*v2(g*1.4+uQ*2.0))*(0.86+0.24*v2(g*5.0+uQ)+0.10*v2(g*19.0)),br=smoothstep(far,far-0.16,r);
+   float far=2.7*(1.0-exp(-uT/9.0)),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.26*(v2(g*8.0+uQ)-0.5)+0.22*(v2(g*21.0)-0.5)));
    if(br>0.0){float fine=1.0-smoothstep(0.02,0.12,foot);vec2 wg=g+0.16*vec2(v2(g*2.6+uQ)-0.5,v2(g*2.6+uQ+9.0)-0.5),pl=plates(wg*3.6+uQ),lp=lsun.xz*0.05;float out0=smoothstep(far*0.35,far*0.95,r),ck=(1.0-smoothstep(0.0,0.03+0.10*v2(g*7.0),pl.x))*mix(0.35,1.0,out0);
     float ra=v2(vec2(atan(g.y,g.x)*9.0,r*2.2)+uQ),l1=0.55*lumps(wg*7.0+uQ)+0.45*lumps(wg*19.0),l2=0.55*lumps((wg+lp)*7.0+uQ)+0.45*lumps((wg+lp)*19.0),rl=clamp((l1-l2)*2.0,-0.70,0.9);
     vec3 gr=mix(vec3(0.27,0.20,0.17),vec3(0.80,0.68,0.59),clamp(l1*1.25-0.15+0.5*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr*=1.0-0.82*ck;

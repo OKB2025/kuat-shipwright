@@ -16222,6 +16222,8 @@ function trialPlanetBurn(x,at,axis,spent){
  if(!at){x.planetBurn=0;return;}x.planetBurn=(x.planetBurn||0)+spent;const tt=x.shotTT??x.beamEnergyTT??0;
  if(tt>=C.SW_COMBAT.slaser.breakTT){if(x.planetBurn>=SLASER_FX.main+PLANET_BLAST.hold)trialPlanetDestroy(at,axis);}else if(tt>0&&!x.planetHit&&x.planetBurn>=SLASER_FX.main+SLASER_FX.run){x.planetHit=true;trialPlanetStrike(at,tt/1e9);}
 }
+// The strike comes when the beam is seen to reach the ground, where the calculation has not told of it yet.
+function trialPlanetSeen(x,at){const tt=x.shotTT??x.beamEnergyTT??0;if(x.planetHit||!(tt>0)||tt>=C.SW_COMBAT.slaser.breakTT)return;x.planetHit=true;trialPlanetStrike(at,tt/1e9);}
 const trialSwZT=zt=>zt>=1?`${+zt.toFixed(zt<10?1:0)} ZT`:zt>=1e-3?`${+(zt*1e3).toFixed(zt<.01?1:0)} ET`:`${+(zt*1e6).toFixed(0)} PT`;
 function trialPlanetStrike(point,zt){
  const s=trialSys();(trial.strikes||(trial.strikes=[])).push({key:s.key,n:tv.norm(point),t:0,zt,seed:1+Math.random()*40});if(trial.strikes.length>STRIKES)trial.strikes.splice(1,1);/* the first one's murk hangs over the whole world: it stays, and the next oldest goes */trial.flash=Math.min(1,(trial.flash||0)+.6);
@@ -16381,7 +16383,7 @@ window.__trialSw={step:dt=>trialSwSoloStep(dt),solo:()=>trialSwSolo(),scan:w=>tr
 // focus swells, and the main beam leaves it toward the target. m: the focus (the weapon's muzzle), dish: the dish's
 // axis, ax: the beam's line (the dish's axis, or the line laid on a target inside the cone); all in world space.
 // Returns the emitters, how far each tributary has reached (0..1), the focus' glow and the main beam's reach (0..1).
-const SLASER_FX={lead:.09,grow:.25,main:1,run:.12};
+const SLASER_FX={lead:.09,grow:.25,main:1,run:.12,fade:.12};
 function slaserFx(e,w,m,dish){
  const a=(w.d||54720)/2,d=tv.norm(dish),v=tv.norm(Math.abs(d[1])<.9?tv.cross(d,[0,1,0]):tv.cross(d,[1,0,0])),v2=tv.cross(d,v),c=tv.add(m,d,-a*.62),em=[],tr=[];
  for(let j=0;j<8;j++){const an=(j+.5)/8*Math.PI*2;em.push(tv.add(c,tv.add(tv.scale(v,Math.cos(an)*a*.8),tv.scale(v2,Math.sin(an)*a*.8))));tr.push(clamp01((e.age-j*SLASER_FX.lead)/SLASER_FX.grow));}
@@ -16389,11 +16391,12 @@ function slaserFx(e,w,m,dish){
 }
 const slaserBeamAxis=(e,dish)=>e.axis&&!e.solo&&trial.battle?tv.norm(trialApply(trial.battle.E,e.axis)):tv.norm(dish);
 // The superlaser's main beam as one bar of light from the focus to where it ends: whole from any distance, a planet's side included.
-const slaserLit=e=>e.mode==='beam'&&e.k==='slaser'&&e.life>0;
+// 2026-12-31 (user「照射はもっと短くていい」) The picture of a shot ends by its own clock: where the calculation runs behind the pictures, a beam of half a second stood for a second and a half.
+const slaserEnd=e=>clamp01((C.SW_COMBAT.slaser.beamT+SLASER_FX.run+SLASER_FX.fade-e.age)/SLASER_FX.fade),slaserLit=e=>e.mode==='beam'&&e.k==='slaser'&&e.life>0&&slaserEnd(e)>0;
 const slaserReach=(e,u,w)=>{const range=e.planet?Math.max(C.swRange(u,w),trialPlanetReach()):C.swRange(u,w);return C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);};
 function slaserBars(){
  const B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P,out=[];
- for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1){const b=tv.add(o,slaserBeamAxis(e,axis),L),f=.95+.05*Math.sin(e.age*37),bar=(r,k,col)=>({a:o,b,ra:F.a*r*f,rb:F.a*r*f,ka:k,kb:k,col});out.push(bar(.16,.3,[0,190,60]),bar(.08,.75,[20,255,85]),bar(.03,1,[170,255,190]));}}
+ for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1){const b=tv.add(o,slaserBeamAxis(e,axis),L),f=(.95+.05*Math.sin(e.age*37))*slaserEnd(e),bar=(r,k,col)=>({a:o,b,ra:F.a*r*f,rb:F.a*r*f,ka:k,kb:k,col});out.push(bar(.16,.3,[0,190,60]),bar(.08,.75,[20,255,85]),bar(.03,1,[170,255,190]));}}
  return out;
 }
 // Two vertices per beam keep the luminous core continuous at every view distance.
@@ -16433,14 +16436,14 @@ function swFxPoints(dt){
    // each ship the pulse washes over crackles with it (the battle's log of the bolt; the solo flight's strikes sound on their own)
    if(!e.solo&&b.log&&b.log.length>(e.heard||0)){for(const h of b.log.slice(e.heard||0)){const t=byId?.get(h.id);if(t)sndAt(sndPick('ion_wash','ion'),t.manual?trial.P:spaceWorld(t),{gain:1.2,near:Math.max(2500,(t.p.len||300)*2),far:80000});}e.heard=b.log.length;}
    continue;}
-  if(e.mode==='beam'&&w.k==='slaser'){const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=e.planet?Math.max(C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),trialPlanetReach()):C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
+  if(e.mode==='beam'&&w.k==='slaser'){if(!slaserLit(e))continue;const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=e.planet?Math.max(C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),trialPlanetReach()):C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
    // the tributaries: a bright thread from each emitter to the focus, and a glow at the emitter
    for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P),d=tv.sub(f,a0);out.push([a0,[150,255,170,230],a*.09*fl]);for(let q=1;q<=16;q++){const k=q/16;if(k>F.tr[j])break;out.push([tv.add(a0,d,k),[205,255,210,235],a*.022*fl],[tv.add(a0,d,k),[40,255,90,120],a*.07*fl]);}}
    // the focus: it swells as the tributaries arrive and stays lit under the beam
    out.push([f,[235,255,235,Math.round(255*F.focus)],a*(.1+.16*F.focus)*fl],[f,[60,255,110,Math.round(170*F.focus)],a*(.3+.5*F.focus)*fl]);
    // the main beam: dense near the station, sparser far out, then the strike
    if(F.main>0&&L>1){const Lm=L*F.main,n=360;/* cubic spacing: close together by the station, each sprite as wide as the gap to the next */for(let j=1;j<=n;j++){const k=j/n,k0=(j-1)/n,q=tv.add(f,u,Lm*k*k*k),gap=Lm*(k*k*k-k0*k0*k0),sz=Math.max(a*.05,gap*1.3);if(sz>a*.12)break;/* farther out it is a bar of light (slaserBars): these stood apart as beads */out.push([q,[215,255,220,255],sz*fl]);if(j%2===0)out.push([q,[40,255,95,140],Math.max(a*.17,gap*2.6)*fl]);}
-    if(e.planet&&F.main>=1){const g=clamp01((e.age-SLASER_FX.main-SLASER_FX.run)/PLANET_BLAST.hold),hit=tv.add(f,u,L);out.push([hit,[240,255,240,255],a*(.3+1.2*g)*fl],[hit,[90,255,130,170],a*(.9+3.5*g)*fl],[hit,[255,255,255,Math.round(200*g)],a*(.5+2*g)]);}
+    if(e.planet&&F.main>=1){const x=(e.solo?trial.swSolo:byId?.get(e.from))?.sw?.[e.i];if(x)trialPlanetSeen(x,tv.add(m,u,L));const g=clamp01((e.age-SLASER_FX.main-SLASER_FX.run)/PLANET_BLAST.hold),hit=tv.add(f,u,L);out.push([hit,[240,255,240,255],a*(.3+1.2*g)*fl],[hit,[90,255,130,170],a*(.9+3.5*g)*fl],[hit,[255,255,255,Math.round(200*g)],a*(.5+2*g)]);}
     const t=e.to!=null?tgt(e,e.to):null;if(t&&F.main>=1)out.push([tv.add(f,u,L),[235,255,235,255],Math.max(600,t.L*.5)*fl],[tv.add(f,u,L),[80,255,120,160],Math.max(1500,t.L*1.4)*fl]);}
    continue;}
   if(e.mode==='beam'||e.mode==='pulse'){const t=e.to!=null?tgt(e,e.to):null,range=C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),to=tv.add(m,ax,L);if(!(L>1))continue;const u=tv.norm(ax),n=Math.min(420,Math.max(40,Math.round(L/45))),k=e.mode==='pulse'?Math.max(0,e.life/e.max):1,fl=.8+.2*Math.sin(e.age*40);
