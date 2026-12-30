@@ -100,7 +100,7 @@ function flip(w) {
 // What a player may tell his fleet, each with whose it is (the first word names a ship, a group…) and what the call answers when it cannot be. An order not named here is no order: the landing of troops,
 // flying a ship by hand and the guns' hand controls are left out of these battles.
 const no = why => ({ok: false, why}), ORDERS = {orderUnit: ['units', false], orderGroup: ['groups', false], orderCtg: ['ctgs', false], orderCtgJump: ['ctgs', no], orderJump: ['groups', no], cancelJump: ['groups', false], setArrival: ['groups', false], orderTractor: ['units', no], orderBoard: ['units', no], orderBoardRecall: ['units', no],
- orderHatch: ['units', no], orderHatchFire: ['units', false], orderDetach: ['units', no], orderScuttle: ['units', no], orderRecover: ['units', no], orderDock: ['units', no], orderCarried: ['units', no], orderWing: ['wings', false], orderRaid: ['wings', no], splitGroup: ['groups', null], mergeGroups: ['groups', false], requestConvoy: ['groups', no]};
+ orderHatch: ['units', no], orderHatchFire: ['units', false], orderDetach: ['units', no], orderScuttle: ['units', no], orderRecover: ['units', no], orderDock: ['units', no], orderCarried: ['units', no], orderWing: ['wings', false], orderRaid: ['wings', no], splitGroup: ['groups', null], mergeGroups: ['groups', false], requestConvoy: ['groups', no], orderRelief: ['groups', false]/* 2026-12-30 */};
 const NOW = '命令はターンの始めに出します', SET = '命令は確定してあります。変えるときは「命令を直す」を押します', MAX_ORDERS = 2000;
 // As the other device will read it: what goes through JSON. A missing last word stays missing (some have a value of their own for it).
 const plain = a => { a = a.slice(); while (a.length && a[a.length - 1] === undefined) a.pop(); return JSON.parse(JSON.stringify(a)); };
@@ -127,8 +127,11 @@ function listen(b) {
   const made = f(w, ...p), ok = typeof say === 'function' ? made?.ok : made;if (ok) { const id = k === 'splitGroup' ? made.id : k === 'orderDetach' ? w.units.get(p[0])?.group : null;live.list.push(id ? [k, p, id] : [k, p]);live.onOrder?.(); }
   return made;
  }; }
+ // 2026-12-30 (code audit) What the adjutant proposes is written down as the order to each group that it comes to: the other device has no need to work out the same proposal.
+ Rts.takeAdvice = (w, side, sys, gid = null) => { if (!live || w !== live.w) return ADVICE(w, side, sys, gid);let n = 0;for (const m of Rts.advise(w, side, sys)?.moves || []) if ((gid == null || m.group === gid) && Rts.orderRelief(w, m.group, m.do)) n++;return n; };
 }
-function hush() { live = null;for (const k of Object.keys(ORDERS)) Rts[k] = CALL[k]; }
+const ADVICE = Rts.takeAdvice;
+function hush() { live = null;Rts.takeAdvice = ADVICE;for (const k of Object.keys(ORDERS)) Rts[k] = CALL[k]; }
 for (const k of Object.keys(ORDERS)) CALL[k] = Rts[k];
 
 // ---------- one battle by turns ----------

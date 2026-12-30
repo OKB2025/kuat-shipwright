@@ -74,7 +74,7 @@ test('in the ground battle the ship is its own landing craft: all its men and ve
 });
 test('it waits in orbit while an enemy ship could shoot at it, and where it cannot stand the landing craft go alone',()=>{
  const b=battle(unit(),{down:false});for(let i=0;i<200;i++)GD.step(b,1);assert.ok(!b.landers.some(l=>l.exits));assert.ok(b.units.some(u=>u.side===0&&u.pending>0));b.sides[0].shipsDown=true;let came=false;for(let i=0;i<200&&!came;i++){GD.step(b,1);came=b.landers.some(l=>l.exits);}assert.ok(came,'as soon as the sky is clear');
- const rough=battle(unit(),{at:X=>[.12*X,null]});assert.equal(GD.shipSpot(rough,rough.sides[0],{stand:record,dims:[200,110,40]},[]),null);for(let i=0;i<60;i++)GD.step(rough,1);assert.ok(!rough.landers.some(l=>l.exits));assert.ok(rough.log.some(l=>/平らな場所がない/.test(l.text)));
+ const rough=battle(unit(),{at:X=>[.12*X,null]});assert.equal(GD.shipSpot(rough,rough.sides[0],{stand:record,dims:[200,110,40]},[]),null);for(let i=0;i<60;i++)GD.step(rough,1);assert.ok(!rough.landers.some(l=>l.exits));assert.ok(rough.log.some(l=>/着陸できる平地がない/.test(l.text)/* 2026-12-30 the proofread line (docs/text-review-3-2026-12-30.md) */));
 });
 test('it does not land where it cannot: too high, without legs enough, over a gas giant',()=>{
  fly(shipOn(FOUR).s);const say=()=>H.notes.at(-1);run('trial.low=false;trialLandCommand()');assert.equal(trial.land,null);assert.match(say(),/高度 30 km/);run('trial.low=true');fly(shipOn([[30,12],[90,-12]]).s);run('trialLandCommand()');assert.equal(trial.land,null);assert.match(say(),/3 本以上/);

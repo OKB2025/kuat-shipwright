@@ -45,7 +45,7 @@ test('the figures come from the model by the rules of the other guns: barrel len
 });
 
 test('a gun added later leaves the stored figures of every design made without it in use',()=>{
- const old=C.storedKinds({}),now=C.modelKinds();assert.ok(!old.includes('|'));assert.deepEqual(now.split('|')[1].split(',').sort(),[...KEYS,...C.SMALL_FIT_KEYS,'ball960Ion','monCal70'/* 2026-12-30 the MC70's 70 TT ball */,...C.SCALED_GUN_KEYS].sort()/* 2026-12-27 the small-ship weapons S01-S11 are later fittings too (old: the sixteen guns alone), and so is the single ball ion gun (#313) and the frigate-size 25 TT triple */);
+ const old=C.storedKinds({}),now=C.modelKinds();assert.ok(!old.includes('|'));assert.deepEqual(now.split('|')[1].split(',').sort(),[...KEYS,...C.SMALL_FIT_KEYS,'ball960Ion','monCal70'/* 2026-12-30 the MC70's 70 TT ball */,...C.MON_CAL_SHIP_GUN_KEYS/* and the Mon Calamari ships' three (docs/mon-cal-ships-2026-12-30.md) */,...C.SCALED_GUN_KEYS].sort()/* 2026-12-27 the small-ship weapons S01-S11 are later fittings too (old: the sixteen guns alone), and so is the single ball ion gun (#313) and the frigate-size 25 TT triple */);
  const mark=C.profileModelKey(old),cost=C.costModelSignature(old),keep=C.FITS.twin1;assert.ok(mark&&mark!==C.profileModelKey());
  C.FITS.twin1={...keep,mass:keep.mass*2,cost:keep.cost*2};assert.equal(C.profileModelKey(old),mark);assert.equal(C.costModelSignature(old),cost);C.FITS.twin1=keep;
  assert.equal(C.profileModelKey(now+',goneGun'),null,'a gun that is gone ends a row that knew it');
@@ -61,7 +61,7 @@ test('each stands on a deck (the side batteries on a wall alone), is saved and r
   const l=C.deserialize(plain(C.serialize(s)));assert.equal(l.fits[0].k,k);const g=C.authoredTurretGeometry(l.fits[0]),J=asset(k).jointLimits;assert.equal(g.muzzles.length,d.barrels,k);assert.equal(!!g.housingFixed,!!d.wallOnly,k);
   near(g.limits.lo,J.lo,1e-9,k);near(g.limits.hi,J.hi,1e-9,k);if(d.wallOnly)near(g.limits.yaw,40*D,1e-9,k);
   // nothing of the elevating part goes under the deck at the lowest aim, fore, aft and abeam
-  if(!d.wallOnly){const F=G.fleetGeometry(l,{trial:true}),geo=F.meshes[F.turrets[0].mesh].geo;for(const yaw of [0,90,180]){const p=C.aimAuthoredTurret(g,yaw*D,g.limits.lo),R=p.rotation;let low=1e9;for(let i=0;i<geo.n;i++){const q=[0,1,2].map(j=>geo.pos[i*3+j]-g.elevationPivot[j]);low=Math.min(low,p.elevationPivot[1]+R[1]*q[0]+R[4]*q[1]+R[7]*q[2]);}assert.ok(low>=l.fits[0].p[1]-.02,`${k} at ${yaw}°: ${(low-l.fits[0].p[1]).toFixed(2)} m`);}}}
+  if(!d.wallOnly){const F=G.fleetGeometry(l,{trial:true}),geo=(G.standingGeo||(m=>m.geo))(F.meshes[F.turrets[0].mesh])/* 2026-12-30 the shape that its type shares, where this gun stands */;for(const yaw of [0,90,180]){const p=C.aimAuthoredTurret(g,yaw*D,g.limits.lo),R=p.rotation;let low=1e9;for(let i=0;i<geo.n;i++){const q=[0,1,2].map(j=>geo.pos[i*3+j]-g.elevationPivot[j]);low=Math.min(low,p.elevationPivot[1]+R[1]*q[0]+R[4]*q[1]+R[7]*q[2]);}assert.ok(low>=l.fits[0].p[1]-.02,`${k} at ${yaw}°: ${(low-l.fits[0].p[1]).toFixed(2)} m`);}}}
 });
 
 test('the shots leave from the mouths of the drawn barrels, wherever the gun is trained',()=>{

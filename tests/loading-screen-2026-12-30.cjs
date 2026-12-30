@@ -9,7 +9,7 @@ function page({decode=()=>Promise.resolve()}={}){
   append(...x){for(const c of x){c.parentElement=e;e.children.push(c);}},remove(){const p=e.parentElement;if(p)p.children.splice(p.children.indexOf(e),1);e.parentElement=null;},setAttribute(k,v){e.attrs[k]=v;},removeAttribute(k){if(k==='src')e.src=null;delete e.attrs[k];},querySelector:q=>e.children.find(c=>c.tag===q)||null,decode:()=>decode(e),get firstElementChild(){return e.children[0]||null;},get lastElementChild(){return e.children.at(-1)||null;},get offsetWidth(){return 1;}};made.push(e);return e;};
  const els={};for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar','lsOut','busy'])els['#'+id]=node();const plate=node();els['#lsTip'].parentElement=plate;els['#loadScreen'].hidden=true;
  let at=0,n=0;const timers=new Map(),store={};
- const cx=vm.createContext({Math,JSON,Number,String,Promise,console,document:{hidden:false,createElement:node},Image:function(){return node('img');},$:q=>els[q]||null,LS:{get:k=>store[k]??null,set:(k,v)=>{store[k]=v;}},C:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v))},esc:s=>String(s),
+ const cx=vm.createContext({voy:{open:true},trial:{on:false},Math,JSON,Number,String,Promise,console,document:{hidden:false,createElement:node},Image:function(){return node('img');},$:q=>els[q]||null,LS:{get:k=>store[k]??null,set:(k,v)=>{store[k]=v;}},C:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v))},esc:s=>String(s),
   hideBusyOverlay(){els['#busy'].hidden=true;cx.end?.();},requestAnimationFrame:f=>cx.setTimeout(f,16),setTimeout:(f,ms=0)=>{timers.set(++n,{f,at:at+ms});return n;},clearTimeout:i=>timers.delete(i),setInterval:(f,ms)=>{timers.set(++n,{f,at:at+ms,every:ms});return n;},clearInterval:i=>timers.delete(i)});
  vm.runInContext(code+';globalThis.end=loadWaitEnd;Object.assign(globalThis,{loadShow,loadHide,loadHideSoon,loadShare,loadNext,loadWait,loadWaitEnd,loadOut,loadKindOf,loadDeal,load,LOAD_PICS,LOAD_TIPS,LOAD_TIP_GROUPS,LOAD_AT});',cx);
  const pass=async ms=>{const to=at+ms;for(;;){const q=[...timers].filter(([,t])=>t.at<=to).sort((a,b)=>a[1].at-b[1].at)[0];if(!q)break;at=q[1].at;if(q[1].every)q[1].at+=q[1].every;else timers.delete(q[0]);q[1].f();for(let i=0;i<6;i++)await null;}at=to;for(let i=0;i<6;i++)await null;};
@@ -50,16 +50,45 @@ test('a wait right after another keeps the screen, and a flight that starts then
  const p=page(),on=()=>!p.els['#loadScreen'].hidden;p.cx.loadWait('一','battle');await p.pass(1100);p.cx.loadWaitEnd();await p.pass(20);assert.equal(p.cx.loadWait('二','battle'),true);await p.pass(900);assert.ok(on(),'it goes on');assert.equal(p.els['#lsText'].textContent,'二');p.cx.loadWaitEnd();await p.pass(500);assert.ok(!on());
  p.cx.loadWait('一','battle');await p.pass(1100);p.cx.loadWaitEnd();await p.pass(20);p.cx.loadShow('公試の準備中','公試');await p.pass(900);assert.ok(on());p.cx.loadHideSoon();await p.pass(500);assert.ok(!on());
 });
-test('what can be used while it is worked out is covered only while a design opens, and with a way out',async()=>{
- const p=page(),on=()=>!p.els['#loadScreen'].hidden;p.cx.loadWait('x','design',()=>false);await p.pass(3000);assert.ok(!on(),'a lesson, a fleet, an error: the card');
- p.cx.loadWait('x','design',()=>true);await p.pass(1100);assert.ok(on());assert.equal(p.els['#lsOut'].hidden,false);
+test('a design that opens has the screen from the first picture on, dark at first, with a way out once it is worked out',async()=>{
+ const p=page(),on=()=>!p.els['#loadScreen'].hidden,late=()=>p.els['#loadScreen'].classList.contains('late');
+ assert.equal(p.cx.loadWait('読む','open'),true);assert.ok(on(),'at once, not after a second');assert.ok(!late());assert.equal(p.pics().length,0);assert.equal(p.els['#lsTitle'].textContent,'設計');
+ assert.equal(p.cx.loadWait('計算','design',()=>true),true);assert.equal(p.els['#lsOut'].hidden,false);p.cx.loadWaitEnd();await p.pass(450);assert.ok(!on(),'a quick one: the dark ground only');assert.equal(p.kept(),0);await p.pass(3000);assert.equal(p.kept(),0);
+ p.cx.loadWait('読む','open');await p.pass(800);assert.ok(late());assert.equal(p.pics().length,1);p.cx.loadWait('計算','design',()=>true);
  p.cx.eng={error:null,adoptedGen:1,gen:2};p.cx.loadOut();await p.pass(500);assert.ok(!on());assert.equal(p.els['#busy'].hidden,false,'the card says that it goes on');p.els['#busy'].hidden=true;
- // from the reading of the design to the working out: the same screen, or none where it may not stay
- p.cx.loadWait('読む','design');await p.pass(1100);assert.equal(p.els['#lsOut'].hidden,true);assert.equal(p.cx.loadWait('計算','design',()=>true),true);assert.equal(p.els['#lsOut'].hidden,false);p.cx.loadWaitEnd();await p.pass(500);assert.ok(!on());
- p.cx.loadWait('読む','design');await p.pass(1100);assert.equal(p.cx.loadWait('計算','design',()=>false),false);await p.pass(500);assert.ok(!on());
+ // no such design: the card, and a screen that stood for the reading of it goes
+ assert.equal(p.cx.loadWait('計算','design',()=>false),false);await p.pass(3000);assert.ok(!on());p.cx.loadWait('読む','open');assert.equal(p.cx.loadWait('計算','design',()=>false),false);await p.pass(500);assert.ok(!on());
  let there=true;p.cx.loadWait('車両','ground',null,()=>there);there=false;await p.pass(3000);assert.ok(!on(),'gone elsewhere meanwhile');
 });
-test('no card and no screen for a design that is not being worked out',()=>{assert.match(app,/background && \(eng\.failed \|\| eng\.error\)/);assert.match(app,/eng\.failed = true; hideBusyOverlay\(\);/);assert.match(app,/opening: true\}\); autosave\(\);/,'an example');assert.match(app,/opening: !converted\}\); closeSheet/,'a save: a notice about the design is not covered');assert.match(app,/opening: !saveConverted\(s\)\}\); closeSheet/,'a file');});
+test('a battle made ready with no screen behind it yet has the screen at once, one from its own page after a second',async()=>{
+ const p=page(),on=()=>!p.els['#loadScreen'].hidden;p.cx.voy.open=true;p.cx.loadWait('x','battle');assert.ok(!on());await p.pass(1100);assert.ok(on());p.cx.loadWaitEnd();await p.pass(500);assert.ok(!on());
+ p.cx.voy.open=false;p.cx.loadWait('x','battle');assert.ok(on());p.cx.loadWaitEnd();await p.pass(500);assert.ok(!on());
+});
+test('what is said while a design opens is said when the screen has gone, one after the other',async()=>{
+ const p=page(),said=[];p.cx.said=said;p.cx.toastT=0;p.els['#toast']={hidden:true,set innerHTML(v){said.push(v);}};vm.runInContext(cut('function toast(msg','function toastDiff('),p.cx);
+ p.cx.loadWait('読む','open');p.cx.toast('甲板に変えました');p.cx.toast('開きました');await p.pass(900);assert.deepEqual(said,[]);p.cx.loadWaitEnd();await p.pass(200);assert.deepEqual(said,['甲板に変えました']);await p.pass(3000);assert.deepEqual(said,['甲板に変えました','開きました']);
+ p.cx.loadShow('準備中','公試');p.cx.toast('公試の知らせ');assert.equal(said.length,3,'not in a flight');p.cx.loadHide();
+ p.cx.loadWait('読む','open');for(const m of ['一','二'])p.cx.toast(m);p.cx.loadWaitEnd();await p.pass(500);p.cx.loadWait('読む','open');await p.pass(4000);assert.equal(said.at(-1),'一');p.cx.loadWaitEnd();await p.pass(500);assert.equal(said.at(-1),'二','the rest waits for the screen that came between');
+});
+test('every way into the design screen goes through it, and what goes elsewhere says so',()=>{
+ assert.match(app,/background && \(eng\.failed \|\| eng\.error\)\) \{ if \(typeof loadWaitEnd === 'function'\) loadWaitEnd\(\); return; \}/);assert.match(app,/eng\.failed = true; hideBusyOverlay\(\);/);
+ for(const f of ['async function openExample(key) {','async function loadSaved(id) {'])assert.ok(app.includes(f+"\n  showBusyOverlay('設計を準備中…', false, 'open');"),f);
+ assert.match(cut('async function loadSaved(id)','async function exportDesign'),/catch \(e\) \{ hideBusyOverlay\(\);/,'a save that cannot be read takes the screen away');
+ assert.equal((app.match(/await titleSaves\(/g)||[]).length,7);assert.doesNotMatch(app,/hideTitle\(\); ?voy(?:\.saves|Open|EnsureExamples)/,'the title goes when the next screen can stand there');
+ const say=[],el={classList:{toggle(){}},hidden:true},cx=vm.createContext({loadWaitEnd(){say.push('end');},$:()=>el,titleVisible:()=>false,eng:{},loadOpening:()=>true,loadWait:(t,k,f)=>{say.push([k,!!f]);return true;},clearTimeout(){},setTimeout(){}});vm.runInContext('let busyT=0;'+cut('function showBusyOverlay(','function hideBusyOverlay(')+';showBusyOverlay("a",true);showBusyOverlay("a","away");showBusyOverlay("a",false,"open");',cx);
+ assert.equal(JSON.stringify(say),JSON.stringify([['design',true],['open',false]]));
+ vm.runInContext('eng.failed=true;showBusyOverlay("a",true);showBusyOverlay("a",false,"open");',cx);assert.equal(JSON.stringify(say.slice(2)),'["end"]','no engine: nothing is worked out, the screen of the reading goes');
+});
+test('the design before being worked out does not take away the screen of the one that is read, nor of a battle',async()=>{
+ const p=page(),on=()=>!p.els['#loadScreen'].hidden;p.cx.busyT=0;vm.runInContext(cut('function hideBusyOverlay(worked)','// ---------- loading screen'),p.cx);const hide=q=>vm.runInContext(`hideBusyOverlay(${q})`,p.cx);
+ for(const kind of ['open','battle']){p.cx.voy.open=false;p.cx.loadWait('読む',kind);hide(true);await p.pass(600);assert.ok(on(),kind);hide('');await p.pass(600);assert.ok(!on(),kind);}
+ p.cx.loadWait('読む','open');p.cx.loadWait('計算','design',()=>true);hide(true);await p.pass(600);assert.ok(!on(),'its own');assert.equal((app.match(/hideBusyOverlay\(true\)/g)||[]).length,2);
+});
+test('the title gives way to a fleet only once its list is read and nothing else was pressed',async()=>{
+ const run=async meanwhile=>{const cx=vm.createContext({openTurn:1,title:true,titleVisible(){return cx.title;},loadWait(){},loadWaitEnd(){cx.ended=(cx.ended||0)+1;},Store:{list:async()=>{meanwhile(cx);return ['a'];}}});vm.runInContext(cut('async function titleSaves(','function titleVisible()'),cx);const r=await cx.titleSaves();assert.equal(cx.ended,1);return r&&[...r];};
+ assert.deepEqual(await run(()=>{}),['a']);assert.equal(await run(c=>{c.openTurn++;}),null);assert.equal(await run(c=>{c.title=false;}),null);
+});
+test('the drawer does not shut before the eye as the design screen comes',()=>{assert.match(app,/if\(enter\)dock\.classList\.add\('still'\)/);assert.match(app,/if\(enter\)\{void dock\.offsetWidth;dock\.classList\.remove\('still'\);\}/);assert.match(read('js/design-ui.css'),/body\.designer-ui #dock\.still\{transition:none\}/);assert.match(html,/\.ls:not\(\.late\) \.ls-out\{display:none\}/);});
 test('the screen has its places and moves only what costs nothing to move',()=>{
  for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar','lsOut'])assert.ok(html.includes(`id="${id}"`),id);
  const css=[...html.matchAll(/@keyframes (ls[\w-]*)\{([\s\S]*?\})\s*\}/g)];assert.ok(css.length);for(const [,name,body] of css)for(const [,prop] of body.matchAll(/[{;]\s*([a-z-]+)\s*:/g))assert.ok(['opacity','transform'].includes(prop),`${name}: ${prop}`);

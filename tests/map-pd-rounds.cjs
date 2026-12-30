@@ -34,7 +34,7 @@ test('a single round within reach is given the fleet battle\'s expected hits: bo
 
 test('a packet of rounds loses the expected hits, no more than it has, and nothing is drawn about it',()=>{
  const a=tick([{n:8,pos:[1000,0,0]}]),b=tick([{n:8,pos:[1000,0,0]}]);const m=a.ms[0],want=fleetRule(a.u,m);
- assert.ok(Math.abs(m.downed-Math.min(8,want))<=want*1e-9,`${m.downed} = ${want}`);assert.equal(m.downed,b.ms[0].downed,'the same each time');assert.ok(Math.abs(m.n-(8-m.downed))<1e-9);});
+ assert.ok(Math.abs(m.downed-Math.min(8,want))<=want*1e-9,`${m.downed} = ${want}`);assert.equal(m.downed,b.ms[0].downed,'the same each time');const rest=8-m.downed;assert.ok(Math.abs(m.n-(rest<.5?0:rest))<1e-9);/* 2026-12-30 expectation changed (docs/point-defence-rate-2026-12-30.md): one mount at its set pace brings down 7.6 of the 8 in the step (it was all of them many times over), and what is left under half a round is gone, as the rule has it */});
 
 test('two rounds share the step\'s output; one beyond the reach is not engaged',()=>{
  const {u,ms,given,asked}=tick([{n:1,pos:[1000,0,0]},{n:1,pos:[1200,0,0]},{n:1,pos:[24500,0,0]}]);/* 2026-12-18 #152 expectation changed (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the far round was at 4.5 km, beyond 3 km; it is now beyond 20 km */
