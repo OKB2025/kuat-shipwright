@@ -56,6 +56,6 @@ test('a drag under way is finished before it is dropped, so that it too can be b
 });
 test('every state of the shelf shows the pair: it stands beside what is drawn anew, and shaping has its own way back', () => {
   assert.match(app, /id="dsBody"><\/div><div class="ds-ends" id="dsEnds"/); assert.match(app, /ends\.hidden=!q/); assert.doesNotMatch(app, /class="ds-x"/); assert.match(app, /class="ds-back" data-shp="out"/);
-  assert.match(app, /k==='cancel'\)dsCancel\(\)/); assert.match(app, /k==='deselect'\)dsDeselect\(\)/);
+  assert.match(app, /k==='cancel'\)\{const back=dshelf\.back;dsCancel\(\)/); assert.match(app, /k==='deselect'\)\{const back=dshelf\.back;dsDeselect\(\)/);/* and back to the list the part was opened from */
   for (const t of ['決定', '開いてからの変更を捨てて、元に戻す', '変更を残して閉じる', '置くのをやめました', '開く前に戻しました', '輪ごと', 'つかむ所を選び直す']) assert.ok(en.includes(`"${t}": "`), t);
 });

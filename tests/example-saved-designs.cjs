@@ -29,7 +29,9 @@ const REF_HASHES=Object.fromEntries(['data/reference.js','data/imperial2.js'].ma
 const IMPERIAL2_KEY='e3b4ce3e6575fdea';
 // The derived-cache key starts with the model key and the reference files' hashes; the display-projection part
 // (a hash of engine.js's statsOut source) follows before the '|'.
-const modelPrefix=C=>'m'+C.profileModelKey()+'.r'+REF_HASHES['data/reference.js'].slice(0,16)+'.i'+IMPERIAL2_KEY+'.d';
+// 2026-12-30 (docs/memory-2026-12-30.md): the coarse gun models at the end of data/reference.js are for drawing alone, so the key takes the hash of the file without their block.
+const MODELS_HASH=createHash('sha256').update(read('data/reference.js').replace(/\n\/\/ BEGIN COARSE TURRET MODELS\n[^]*\n\/\/ END COARSE TURRET MODELS\n$/,'')).digest('hex');
+const modelPrefix=C=>'m'+C.profileModelKey()+'.r'+MODELS_HASH.slice(0,16)+'.i'+IMPERIAL2_KEY+'.d';
 function engine({idb=null,stamp='0123456789abcdef0123',reads=[],readAsset=null,refs=REF_HASHES}={}){
  const cx=vm.createContext({console,performance,setTimeout,clearTimeout,structuredClone,importScripts(){},...(idb?{indexedDB:idb}:{}),KS_SOURCE_STAMP:stamp,KS_SOURCE_SHA256:refs,...reader(root,{reads,read:readAsset})});
  for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js','js/gfx.js'])vm.runInContext(read(f),cx,{filename:f});
