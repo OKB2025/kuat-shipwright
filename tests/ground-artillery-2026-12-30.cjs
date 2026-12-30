@@ -49,7 +49,7 @@ test('who is shelled and has nobody to fight steps aside; men in their holes sta
 test("the division's guns answer a landing, once they have been called", () => {
  const cfg = G.clashConfig('empire', 'cis', {seed: 7, kind: 2, land: PLAIN, mission: 'assault', armies: ['empire', 'cis']});assert.deepEqual([...cfg.sides[1].fires].map(q => q.level), ['division']);assert.ok(cfg.sides[1].onCall);assert.ok(!cfg.sides[0].fires);
  assert.ok(!G.clashConfig('empire', 'cis', {seed: 7, kind: 2, land: BOX, mission: 'assault', armies: ['empire', 'cis']}).sides[1].fires, 'not on a field with an edge');
- const b = G.createBattle(cfg);G.start(b);let seen = null, first = null;for (let i = 0; i < 3600 && first == null && !b.result; i++) { G.step(b, 1);if (seen == null && b.sides[1].vis.size) seen = b.time;if (b.sides[1].fires.shots) first = b.time; }assert.ok(seen != null);assert.ok(first == null || first - seen >= 290, `${seen} ${first}`);
+ const b = G.createBattle(cfg);G.start(b);let seen = null, first = null;for (let i = 0; i < 3900 && first == null && !b.result; i++) { G.step(b, 1);if (seen == null && b.sides[1].vis.size) seen = b.time;if (b.sides[1].fires.shots) first = b.time; }assert.ok(seen != null);assert.ok(first == null || first - seen >= 590, `${seen} ${first}`);
 });
 
 test('told to attack or to take an objective, the guns behind fire at the place and stay where they are', () => {

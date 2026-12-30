@@ -38882,7 +38882,7 @@ function dodge(b, sd, mine, vis) {
   if (!to) continue;u.order = {type: 'move', to};u.dig = 0;u.under = undefined;u.dodge = T + d / Math.max(.5, u.kind === 'inf' ? u.P.speed : u.prof.speedMs) + DODGE.stay;mine.splice(i, 1);
  }
 }
-const CALLED = 300;/* s ★ from the first enemy seen until the division's guns, which looked for no attack here, are laid on it */
+const CALLED = 600;/* s ★ from the first enemy seen until the division's guns, which looked for no attack here, are laid on it */
 const HEARD = 150;/* s ★ for which a battery is looked for where it fired from */
 const SHIFT = Object.freeze({volleys: 3, under: 450, by: Object.freeze([500, 900]), long: 200, lay: 30, back: Object.freeze([.6, 1.9]), sup: .7});
 const gunBack = w => level => Math.min(FAR_FIRES.most, Math.max(2 * (w.lob[1] || 0), throwOf(w) * FAR_FIRES[level]));
