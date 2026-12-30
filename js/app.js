@@ -13514,7 +13514,7 @@ function gmSkyPaint(cv,vb,W,H,dense){
  const g=cv.getContext?.('2d');if(!g)return false;const d=dense||Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
  const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#050811';g.fillRect(0,0,W,H);
  // Deep in, the picture is no more than a wash of colour: it sinks back, and without the picture its table of light gives the same.
- const deep=gmFar(k*.45);g.globalAlpha=.30+.70*deep;
+ const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.45+.55*deep);
  if(!GM_PIC.ok&&deep<.5&&GM_PIC.lum){const [l,b]=gmSkyAt(vb[0]+vb[2]/2,vb[1]+vb[3]/2),q=l*120;g.fillStyle=`rgb(${Math.round(q*(1-b*.7)+4)},${Math.round(q+6)},${Math.round(q*(1+b*.7)+12)})`;g.fillRect(0,0,W,H);}
  if(GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
