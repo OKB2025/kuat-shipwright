@@ -1743,7 +1743,7 @@ float mass(vec3 q,out float n,out float hot,out float s){n=0.5;hot=0.0;s=9.0;if(
  if(uT<62.0&&a<0.90)hot=smoothstep(0.66,0.40,a+0.45*(e2-0.5))*smoothstep(0.22,0.46,s)*smoothstep(1.25,0.75,s)*smoothstep(0.42,0.56,0.62*v3(vec3(d*5.5+uQ*1.7)+s*vec3(2.6,3.1,2.2))+0.38*e2+0.30*(n-0.5));
  float fl=smoothstep(-0.105,-0.034,q.y/t-0.5*GR*t);/* what falls fast is drawn out: the foot opens first */return clamp(m*(0.25+0.75*fl)*(smoothstep(th,th+w,n-0.30*(1.0-fl)+0.55*(m-0.55)*(1.0-0.6*open))+0.04*open*m*fl),0.0,1.0)*(0.55+0.9*exp(-2.2*s));}
 float shade(vec2 g,vec3 l,float n){float s=0.0,z=0.96*room()/float(SHADE);for(int i=1;i<=SHADE;i++)s+=thick(vec3(g.x,0.03,g.y)+l*(float(i)-n)*z);return s*6.0/float(SHADE)*min(1.0,thin()*0.06);}
-float blocks(vec2 g,float big,float b){return 0.46*b*mix(lumps(g*6.5+uQ),lumps(g*2.3+uQ),big)+0.42*(1.2-b)*lumps(g*13.0)+0.26*lumps(g*31.0);}
+float blocks(vec2 g,vec2 o,float big,float b){return 0.50*b*mix(lumps(g*6.5+uQ+o),lumps(g*2.3+uQ+o),big)+0.36*(1.2-b)*lumps(g*14.3+o)+0.16*lumps(g*33.0+o)+0.16*v2(g*4.1+o*0.6)+0.10*v2(g*61.0+o);}
 // What hangs in the air at n: billows, large ones and small ones on them.
 float murk(vec3 n,vec3 w){vec3 p=n+w*0.12;return clamp(0.50*v3(p*3.6+uQ)+0.27*v3(p*9.0+w*0.5+uQ)+0.15*v3(p*23.0+w*0.8)+0.08*v3(p*61.0+w*1.0),0.0,1.0);}
 float rw0(float y,float rc){return rc+y*0.60;}
@@ -1800,11 +1800,11 @@ void main(){
    // The land round it, red and brown, and lit by the fire.
    float hz=0.62*exp(-r*0.42)*(1.0-exp(-uT/3.0));vec3 hc=vec3(0.52,0.30,0.21)*lit*(0.7+0.5*v2(g*5.0))+vec3(0.80,0.33,0.10)*exp(-uT/13.0)*exp(-r*0.9);c=mix(c,hc,hz/max(1e-4,hz+a*(1.0-hz)));a=a+hz*(1.0-a);
    // Broken ground: lumps of pale rubble thrown outward, plates that have come loose and dark cracks at their edge, the open mantle in the middle.
-   float far=max(0.02,3.9*(1.0-exp(-uT/19.0-uT*uT/900.0))),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.26*(v2(g*8.0+uQ)-0.5)+0.22*(v2(g*21.0)-0.5)));
+   float far=max(0.02,3.9*(1.0-exp(-uT/19.0-uT*uT/900.0))),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.20*(v2(vec2(g.x*0.8+g.y*0.6,g.y*0.8-g.x*0.6)*8.0+uQ)-0.5)+0.24*(v3(vec3(g/max(1e-4,r)*5.4,r*1.3)+uQ)-0.5)+0.10*(v2(vec2(g.x*0.6-g.y*0.8,g.y*0.6+g.x*0.8)*27.0)-0.5)));
    if(br>0.0){float fine=1.0-smoothstep(0.02,0.12,foot);vec2 wg=g+0.16*vec2(v2(g*2.6+uQ)-0.5,v2(g*2.6+uQ+9.0)-0.5),pl=plates(wg*3.6+uQ),lp=lsun.xz*0.05;float out0=smoothstep(far*0.35,far*0.95,r),ck=(1.0-smoothstep(0.0,0.03+0.10*v2(g*7.0),pl.x))*mix(0.35,1.0,out0);
-    float az=atan(g.y,g.x),ra=0.55*v2(vec2(az*7.0,r*0.8)+uQ)+0.45*v2(vec2(az*23.0,r*1.9)+uQ),big=smoothstep(0.38,0.62,v2(g*0.83+uQ*2.7)),fd=smoothstep(0.30,0.70,0.5*v2(g*1.15+uQ*4.1)+0.3*v2(g*3.3+uQ)+0.45*(ra-0.5)+0.12);
-    vec2 g1=wg+0.05*vec2(v2(g*6.3),v2(g*6.3+4.0)),g2=g1+lp;float pt=smoothstep(0.30,0.62,0.55*v2(g*1.7+uQ*5.0)+0.30*v2(g*5.3+uQ)+0.15*v2(g*15.0)+0.34*smoothstep(2.4,0.9,r)-0.10),b1=v2(g*4.7+uQ),l1=blocks(g1,big,b1),l2=blocks(g2,big,b1),rl=clamp((l1-l2)*2.4,-0.70,0.9)*(0.30+0.70*pt)*mix(0.22,1.0,fd);
-    vec3 gr=mix(vec3(0.26,0.19,0.155),vec3(0.80,0.63,0.51),clamp(l1*1.35*mix(0.45,1.0,fd)-0.05+0.9*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr=mix(vec3(0.33,0.185,0.13)*(0.65+0.7*v2(g*9.0+uQ))*lit*(1.0+rl),gr,pt);gr*=1.0-0.62*ck*smoothstep(0.35,0.65,v2(g*1.9+uQ*1.9));
+    vec2 gd=g/max(1e-4,r);float ra=0.55*v3(vec3(gd*2.3,r*0.8)+uQ)+0.45*v3(vec3(gd*7.4,r*1.9)+uQ),big=smoothstep(0.38,0.62,v2(g*0.83+uQ*2.7)),fd=smoothstep(0.30,0.70,0.5*v2(g*1.15+uQ*4.1)+0.3*v2(g*3.3+uQ)+0.45*(ra-0.5)+0.12);
+    vec2 g1=wg+0.05*vec2(v2(g*6.3),v2(g*6.3+4.0));float pt=smoothstep(0.30,0.62,0.55*v2(g*1.7+uQ*5.0)+0.30*v2(g*5.3+uQ)+0.15*v2(g*15.0)+0.34*smoothstep(2.4,0.9,r)-0.10),b1=v2(g*4.7+uQ),l1=blocks(g1,vec2(0.0),big,b1),l2=blocks(g1,lsun.xz*0.30,big,b1),rl=clamp((l1-l2)*3.2,-0.70,0.9)*(0.30+0.70*pt)*mix(0.22,1.0,fd);
+    vec3 gr=mix(vec3(0.26,0.19,0.155),vec3(0.80,0.63,0.51),clamp(l1*1.35*mix(0.45,1.0,fd)-0.05+0.9*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr=mix(vec3(0.33,0.185,0.13)*(0.65+0.7*v2(g*9.0+uQ))*lit*(1.0+rl),gr,pt);gr*=1.0-0.50*ck*smoothstep(0.35,0.65,v2(g*1.9+uQ*1.9));
     float lava=smoothstep(0.75,0.20,r)*(0.35+0.9*v2(g*9.0))*(0.45+0.55*exp(-uT/300.0));gr+=mix(vec3(0.95,0.17,0.02),vec3(1.0,0.62,0.22),clamp(lava-0.45,0.0,1.0))*lava*1.7;gr*=1.0-0.75*day*(1.0-exp(-sw*0.8))*smoothstep(0.45,1.15,r);
     float ba=br*0.96;c=mix(c,gr,ba/max(1e-4,ba+a*(1.0-ba)*0.35));a=ba+a*(1.0-ba);}}
   // The murk itself: rubble and cooled drops in billows with a lit and a dark side; the open mantle shines through from below, red and without an outline.
