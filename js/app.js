@@ -2771,6 +2771,7 @@ function setShip(s, opts) {
   if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${m.crewZones} 区画` : '', m.heatZones ? `熱変換区画 ${m.heatZones} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${m.crewBoxes} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${m.heatBoxes} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${m.fills} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${C.shipZoning(s) === 'parts' ? '（この設計は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
   if (s.retiredCraftRows) { const n = s.retiredCraftRows; delete s.retiredCraftRows; setTimeout(() => toast(`廃止した組み込みの機種（戦闘機・爆撃機）に該当する${n}行を想定搭載から外しました。代わりの機体を、ゲームに同梱された作例か、自分で保存した設計から選んでください`), 440); }/* 2026-12-20 #163 C */
   if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
+  if (s.resizedGuns) { const n = s.resizedGuns; delete s.resizedGuns; setTimeout(() => toast(`25TT 3連装ターボレーザー ${n} 基を、長さ53 mの物から34 mの物へ置き換えました。場所と向きは同じです`), 420); }/* 2026-12-31 */
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`廃止された居住区・兵員室を ${n} 区画外しました。乗員の収容人数は、甲板の居住区画と座席の数から計算します`), 400); }
   if (s.troopBays) { const n = s.troopBays; delete s.troopBays; setTimeout(() => toast(`兵員室 ${n} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）`), 700); }
   if (s.vehicleBays) { const n = s.vehicleBays; delete s.vehicleBays; setTimeout(() => toast(`車両格納区画 ${n} 区画を、航空機と車両で共用する格納区画に変更しました。ハッチか、ハッチにつながる格納区画に接するように配置してください`), 700); }
@@ -4847,7 +4848,7 @@ async function designRowPress(b, leave, again) {
   delConfirm = null; try { await Store.remove(d.designDel); if (typeof designPics === 'object') designPics.drop(d.designDel); toast('削除しました'); } catch (e) { toast('削除できませんでした'); } again();
 }
 const openDesign = src => src.startsWith('save:') ? loadSaved(src.slice(5)) : openExample(src);
-const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
+const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'resizedGuns', 'vehicleBays', 'troopBays'];
 async function loadSaved(id) {
   showBusyOverlay('設計を準備中…', false, 'open');
   try {
