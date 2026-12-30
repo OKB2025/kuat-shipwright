@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        g: [design, phone]
+        g: [turbulent, imperial2, procursator, republic_sd, compellor, victory]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
@@ -26,4 +26,4 @@ jobs:
       - run: |
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" PART=${{ matrix.g }} node s/.github/ui-shots/turb.cjs http://127.0.0.1:8765/
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" PART=time KEYS=${{ matrix.g }} node s/.github/ui-shots/turb.cjs http://127.0.0.1:8765/
