@@ -4713,7 +4713,7 @@ async function saveCurrent() {
   try {
     // Capture both content and destination before compression/storage yields.
     // The editor can switch designs or undo in place while either is pending.
-    const design = typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), id = ship.saveId, saved = ship, step = designPics.mark();
+    const design = typeof designUISavedDesign==='function'?designUISavedDesign():C.serialize(ship), id = ship.saveId, saved = ship, pics = typeof designPics === 'object' ? designPics : null, step = pics?.mark();
     const stage=C.placementDraftStatus?.(ship),provisional=!S||stage?.ready===false||eng.adoptedGen<eng.gen||eng.statsGen<eng.gen;
     // (faction: its 所属陣営, read by the fleet screens without unpacking the design; FACTION-001)
     const rec = {id, kind: 'ship', name: design.name, savedAt: Date.now(), cls: provisional?(stage?.failed?.length?'計算失敗':'計算中'):(S.cls.roleText || S.cls.role) + '／' + S.cls.name, len: Math.round(provisional?(typeof autosaveShipLength==='function'?autosaveShipLength():design.designEnvelope?.L??design.hull?.L??0):S.hullLen), faction: design.faction || 'any', ...(provisional?{provisional:true}:{})};
@@ -4722,7 +4722,7 @@ async function saveCurrent() {
     const data = await pack(design);
     if (data.length > 2000000) throw new Error('設計が大きすぎて保存できません。書き出しを使ってください。');
     const where = await Store.save({...rec, data});
-    st.carrySaves = null;st.craftSaves = null;if (ship === saved) designPics.ask(id, rec.savedAt, step);/* 2026-12-30 its picture for the lists */
+    st.carrySaves = null;st.craftSaves = null;if (ship === saved) pics?.ask(id, rec.savedAt, step);/* 2026-12-30 its picture for the lists */
     toast(where === 'cloud' ? '保存しました（あなたのアカウント）' : '保存しました（この端末）');
     renderSaves();
     // Prepare the saved snapshot, not whichever design the editor opens next.
@@ -4775,7 +4775,7 @@ async function loadSaved(id) {
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
     const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    setShip(s); closeSheet(); if (!rec.guest && !exampleOf(rec.example) && !(designPics.fresh(rec.id, rec.savedAt) && designPics.has(rec.id))) designPics.ask(rec.id, rec.savedAt); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    setShip(s); closeSheet(); if (typeof designPics === 'object' && !rec.guest && !exampleOf(rec.example) && !(designPics.fresh(rec.id, rec.savedAt) && designPics.has(rec.id))) designPics.ask(rec.id, rec.savedAt); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
