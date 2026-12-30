@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{n: before-title, g: title, ref: main}, {n: before-room, g: room, ref: main}]
+        j: [{n: before-room, g: room, ref: main}, {n: after-title, g: title, ref: claude/passphrase-title-2026-12-31}, {n: after-room, g: room, ref: claude/passphrase-title-2026-12-31}, {n: after-title-webkit, g: title, ref: claude/passphrase-title-2026-12-31, b: webkit}, {n: before-title, g: title, ref: main}]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
