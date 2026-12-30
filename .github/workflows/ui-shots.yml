@@ -1,0 +1,40 @@
+# 画面の写真を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 画面の写真（一時）
+on:
+  push:
+    branches: ['shots/**']
+permissions:
+  contents: read
+concurrency:
+  group: ui-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    name: 写真 ${{ matrix.job }} ${{ matrix.worlds }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {job: map, worlds: ''}
+          - {job: space, worlds: 'falleen,bestine,tibrin,vassek,ortoplutonia'}
+          - {job: space, worlds: 'gwori,balmorra,antar,sluisvan,clakdor'}
+          - {job: space, worlds: 'nexusortai,maridun,queel,yout,agomar'}
+          - {job: ground, worlds: 'falleen,maridun,queel'}
+          - {job: ground, worlds: 'vassek,ortoplutonia,clakdor'}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
+      - run: |
+          git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
+          (python3 -m http.server --directory ../before 8764 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          (python3 -m http.server --directory . 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          for v in $([ ${{ matrix.job }} = map ] && echo before:8764) after:8765; do timeout 800 env NODE_PATH="$RUNNER_TEMP/pw/node_modules" JOB=${{ matrix.job }} WORLDS=${{ matrix.worlds }} VER=${v%%:*} node .github/ui-shots/worlds.cjs http://127.0.0.1:${v##*:}/ || true; done
