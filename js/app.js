@@ -19083,8 +19083,8 @@ async function voyEnsureDesigns(ob) {
  if (!ob) return;/* 2026-12-25 #225 a side left to お任せ has no order of battle yet (a draft read at the start) */
  voyRefreshFleetPrices(ob);
  const miss = voyObShips(ob).flatMap(sh=>[sh,...(sh.carried||[])]).filter(sh => !voyShipDesign(sh)||voyProfileStale(voyShipDesign(sh))||voyShipAgain(sh));if (!miss.length) return;
- const from=new Map(miss.map(sh=>[sh,voyShipAgain(sh)||voyShipDesign(sh)?.key||sh.src||sh.key])),source=sh=>from.get(sh);let own=0;/* 2026-12-30 (code audit) a design saved again went on sailing with the figures of before */
- for (const src of [...new Set(miss.map(source).filter(Boolean))]) { try { const d = await voyPrepare(src); for (const sh of miss) if (source(sh)===src) { if (d.src==='save'&&sh.key!==d.key) own++;sh.key = d.key; } } catch (e) { console.warn('design not ready', src, e.message); } }
+ const again=new Map(miss.map(sh=>[sh,voyShipAgain(sh)])),from=new Map(miss.map(sh=>[sh,again.get(sh)||voyShipDesign(sh)?.key||sh.src||sh.key])),source=sh=>from.get(sh);let own=0;/* 2026-12-30 (code audit) a design saved again went on sailing with the figures of before */
+ for (const src of [...new Set(miss.map(source).filter(Boolean))]) { try { const d = await voyPrepare(src); for (const sh of miss) if (source(sh)===src) { if (d.src==='save'&&again.get(sh)) own++;sh.key = d.key; } } catch (e) { console.warn('design not ready', src, e.message); } }
  if (own) voy.poolGen++;/* an enemy fleet put together from the designs is made again */if (voy.screen === 'setup') voyRenderSetup();
 }
 // 2026-12-30 (code audit) Before the battle: no ship of the two fleets sails as its design was before it was saved again. False when the player has gone elsewhere meanwhile.
