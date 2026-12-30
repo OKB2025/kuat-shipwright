@@ -16224,7 +16224,7 @@ function trialPlanetBurn(x,at,axis,spent){
 }
 const trialSwZT=zt=>zt>=1?`${+zt.toFixed(zt<10?1:0)} ZT`:zt>=1e-3?`${+(zt*1e3).toFixed(zt<.01?1:0)} ET`:`${+(zt*1e6).toFixed(0)} PT`;
 function trialPlanetStrike(point,zt){
- const s=trialSys();(trial.strikes||(trial.strikes=[])).push({key:s.key,n:tv.norm(point),t:0,zt,seed:1+Math.random()*40});trial.strikes=trial.strikes.slice(-STRIKES);trial.flash=Math.min(1,(trial.flash||0)+.6);
+ const s=trialSys();(trial.strikes||(trial.strikes=[])).push({key:s.key,n:tv.norm(point),t:0,zt,seed:1+Math.random()*40});if(trial.strikes.length>STRIKES)trial.strikes.splice(1,1);/* the first one's murk hangs over the whole world: it stays, and the next oldest goes */trial.flash=Math.min(1,(trial.flash||0)+.6);
  sndAt(sndPick('explosion_large','ship_breakup'),trial.P,{gain:1.3,pitch:.4,near:1e9,far:2e9});setTimeout(()=>{if(trial.on)sndAt(sndPick('wreck_boom','explosion_large'),trial.P,{gain:1.1,pitch:.3,near:1e9,far:2e9});},1600);
  toast(`${s.name||'惑星'}に着弾（${trialSwZT(zt)}）`);
 }
