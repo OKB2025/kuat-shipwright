@@ -15,9 +15,9 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 5
       matrix:
-        group: [before, land, port, take]
+        group: [land, take0, take1, take2, take3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,4 +32,4 @@ jobs:
           (python3 -m http.server --directory $D 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.group }} PIC_LOG=1
-          if [ $GROUP = take ]; then node scripts/ship-pictures.cjs --out out --take t2_b,victory,x_wing_remodel,t2_apc,t2c_laser,t2c_railgun,b2_heavy_gun,chariot_lavr_apc,consolidator,compellor,impellor,mc70,lucrehulk,lucrehulk_transport; else node .github/ui-shots/flow.cjs http://127.0.0.1:8765/; fi
+          case $GROUP in take*) node scripts/ship-pictures.cjs --out out --take all --part ${GROUP#take}/4;; *) node .github/ui-shots/flow.cjs http://127.0.0.1:8765/;; esac
