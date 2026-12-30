@@ -14062,6 +14062,8 @@ function ppDo(a){
 function ppFrom(s){
  if(Galaxy.BY[s.region]||ppTheater(s.region))mm.fleetSys=s.region;mm.mode=s.siege&&!s.siege.yard?'siege':'fleet';mm.view='map';mm.own=s.own;mm.role=s.siege?s.siege.attacker?'def':'att':'';if(R.FACTIONS[s.own])mm.era=ppTheater(s.region)?.era||Galaxy.eraOf([s.own,s.foe]);
  if(ppTheater(mm.fleetSys)){if(mm.mode==='siege')mm.fleetSys=ppBest(ppKeys('','siege'));else mm.kind='theater';}else if(!ppKeys().includes(mm.fleetSys))mm.kind='';if(mm.mode==='siege'&&!ppKeys().includes(mm.fleetSys)){mm.kind='';if(!ppKeys().includes(mm.fleetSys))mm.fleetSys=ppBest(ppKeys());}mmSave();}
+// The side set on the battle's page is the one the map offers next.
+function ppKeep(s){mm.own=s.own;if(s.siege)mm.role=s.siege.attacker?'def':'att';mmSave();}
 // The last battle's page as it was left, nothing changed.
 async function ppAgain(){mm.view='kinds';hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');}
 // ---- the page ----
@@ -14077,14 +14079,14 @@ function missionMapRender(){
  if(!el.dataset.ready){el.innerHTML=`<div class="mm-map">${galMapHTML('mission')}</div><header class="pp-top"></header><div class="pp-chips" role="group" aria-label="星をしぼる"></div><section class="pp-list" aria-label="星の一覧"></section><aside class="mm-side pp-card" id="mmSide" aria-label="選んだ星"></aside><section class="pp-kinds" aria-label="戦いの形"></section>`;el.dataset.ready='1';
   el.addEventListener('input',e=>{if('ppFind' in e.target.dataset){mm.q=e.target.value;ppListRender();}});el.querySelector('.gm').insertAdjacentHTML('beforeend','<div class="gm-pins" aria-hidden="true"></div>');
   gmBind('mission',el.querySelector('.gm'));Object.assign(st,{cx:ppSpot(sel)[0],cy:ppSpot(sel)[1]});}
- if(el.hidden){gmGlideEnd('mission');if(st.z>14){st.z=3.4;[st.cx,st.cy]=ppSpot(sel);}}/* it was left deep in the last battle's area */
+ let deep=false;if(el.hidden){gmGlideEnd('mission');deep=st.z>14;}/* it was left deep in the last battle's area */
  el.hidden=false;el.classList.remove('go');el.dataset.mode=mm.mode;el.dataset.view=mm.view;if(st.root?.dataset.era!==era)gmSetEra('mission',era);
  const all=!mm.kind&&mm.mode!=='siege',keys=mm.view==='kinds'?[]:ppKeys();gmFilter('mission',all?null:keys);st.onTap=mm.kind==='theater'?ppTapTheater:null;el.dataset.kind=mm.kind;
- ppBar();ppChips();if(mm.view==='kinds')ppKindsRender();if(mm.view==='list')ppListRender(true);missionSideRender();gmMark('mission');requestAnimationFrame(()=>{ppPad('mission');gmApply('mission');});}
+ ppBar();ppChips();if(mm.view==='kinds')ppKindsRender();if(mm.view==='list')ppListRender(true);missionSideRender();gmMark('mission');requestAnimationFrame(()=>{ppPad('mission');if(deep){Object.assign(st,gmAim(st,...ppSpot(sel),3.4));if(mm.kind)ppFrame(null,1);}gmApply('mission');});}
 function ppBar(){
  const el=$('#missionMap .pp-top');if(!el)return;const kinds=mm.view==='kinds',seg=(attr,list,on,label)=>`<div class="seg pp-seg" role="group" aria-label="${label}">${list.map(([k,n])=>`<button type="button" data-pp="${attr}:${k}" aria-pressed="${k===on}">${n}</button>`).join('')}</div>`,era=seg('era',[['cw','クローン戦争'],['gcw','銀河内戦']],ppEra(),'時代');
  const again=typeof voy==='object'&&!voy.msn&&(voy.setup||voy.draft)?`<button type="button" class="fm-b pp-again" data-pp="again">前回の続き</button>`:'';
- el.innerHTML=`<button type="button" class="fm-b ic" data-pp="back" aria-label="戻る">${fmIc('back')}</button>`+(kinds?`<h2>どんな戦いにする？</h2><span class="sp"></span>${era}${again}<button type="button" class="fm-b" data-pp="map">${ppIc('map')}<span>地図から選ぶ</span></button>`:`${seg('mode',PP_MODES,mm.mode,'遊び方')}${era}<span class="sp"></span>${typeof MS==='object'&&MS?.started?`<button type="button" class="fm-b" data-pp="msn">任務</button>`:''}<button type="button" class="fm-b pp-l" data-pp="list" aria-pressed="${mm.view==='list'}">${ppIc(mm.view==='list'?'map':'find')}<span>${mm.view==='list'?'地図':'一覧'}</span></button>`);}
+ el.innerHTML=`<button type="button" class="fm-b ic" data-pp="back" aria-label="戻る">${fmIc('back')}</button>`+(kinds?`<h2>どんな戦いにする？</h2><span class="sp"></span>${era}${again}<button type="button" class="fm-b" data-pp="map">${ppIc('map')}<span>地図から選ぶ</span></button>`:`${seg('mode',PP_MODES,mm.mode,'遊び方')}${era}<span class="sp"></span>${typeof MS==='object'&&MS?.started?`<button type="button" class="fm-b" data-pp="msn">任務</button>`:''}<button type="button" class="fm-b pp-l" data-pp="list">${ppIc(mm.view==='list'?'map':'find')}<span>${mm.view==='list'?'地図':'一覧'}</span></button>`);}
 function ppChips(){
  const el=$('#missionMap .pp-chips');if(!el)return;const at=el.scrollLeft,row=Object.entries(PP_KINDS).filter(([k])=>k===mm.kind||k!=='open'&&(k!=='theater'||mm.mode==='fleet')).map(([k,[n]])=>[k,n,ppKeys(k).length]).filter(r=>r[2]||r[0]===mm.kind);
  el.innerHTML=[['','すべて',ppKeys('').length],...row].map(([k,n,c])=>`<button type="button" class="pp-chip" data-pp="kind:${k}" aria-pressed="${k===mm.kind}"><span>${n}</span><small>${c}</small></button>`).join('');el.scrollLeft=at;const on=el.querySelector('[aria-pressed="true"]');if(on&&(on.offsetLeft<at||on.offsetLeft+on.offsetWidth>at+el.clientWidth))el.scrollLeft=on.offsetLeft-8;}
@@ -19451,7 +19453,7 @@ function voyBindSetup() {
  });
  root.addEventListener('click', async e => {
   const b = e.target.closest('button');if (!b || b.disabled) return;const s = voy.setup, d = b.dataset;if (!s) return;
-  if (d.voy === 'back') { const home = voy.home && !voy.msn; voyClose(); if (home) showTitle('sandbox'); else showTitle('missions'); return; }
+  if (d.voy === 'back') { const home = voy.home && !voy.msn; if (!voy.msn) ppKeep(s); voyClose(); if (home) showTitle('sandbox'); else showTitle('missions'); return; }
   if (d.voy?.startsWith('begin:')) { s.field = d.voy === 'begin:face' ? s.field || R.normalizeField({}) : null; voyDraftSave(); voyRenderSetup(); return; }/* 2026-12-29 */
   if (d.voy?.startsWith('foescale:')) { s.foeScale = +d.voy.slice(9); s.foeMode = 'match'; voyDraftSave(); voyRenderSetup(); return; }
   if (d.voy === 'map') { ppFrom(s); voyClose(); showTitle('missions'); ppGo(mmSel()); return; }
