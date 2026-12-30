@@ -27,3 +27,9 @@ test('the main bodies are measured without the scouts and screens that run ahead
  const row=(role,x,light=false)=>({g:{role},c:[x,0,0],light}),cl=(s,x)=>({s,l:[{p:[x,0,0]}]});
  assert.equal(R.bodiesApart([row('line',0),row('recon',8e5)],[cl(10,1e6),cl(1,2e5)]),1e6);assert.equal(R.bodiesApart([row('recon',8e5)],[cl(10,1e6)]),2e5,'a fleet of scouts alone has no other body');assert.equal(R.bodiesApart([row('line',0)],[]),Infinity);
 });
+// 2026-12-30 On the way in from 1,000 km two Munificents passed over their own Lucrehulk, whose bow stood up, and came down on it (Empire v Separatists, seed 1, 236 s: both lost). Their places as they were 1.5 s before.
+test('a ship that passes over the raised bow of another of its side does not come down on it, and the one below keeps its way',()=>{
+ const ship=(id,k,pos,velocity,yaw,climb)=>({id,p:J(D[k]).p,side:0,team:0,pos,velocity,yaw,climb}),low=ship('B','lucrehulk',[409698,-779,135837],[-100,-62,-33],-2.8,.183),high=ship('A','munificent',[409217,256,136572],[-399,-129,-135],-2.82,0),l=[high,low];
+ assert.ok(C.hullAvoid(high,l,[-623,-284,-207])[1]>high.velocity[1]+20,'it stops coming down');assert.deepEqual(J(C.hullAvoid(low,l,low.velocity.slice())),low.velocity,'the one below does not sink before it');
+ high.velocity=[-399,-62,-135];assert.deepEqual(J(C.hullAvoid(high,l,high.velocity.slice())),high.velocity,'one that keeps its height above it is left alone, as before');
+});
