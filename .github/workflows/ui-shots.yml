@@ -9,14 +9,10 @@ concurrency:
   group: ui-shots-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  shots:
-    name: 写真 ${{ matrix.part }}
+  pick:
+    name: 案
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ['0/3', '1/3', '2/3']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,7 +22,14 @@ jobs:
           node-version: 22
       - run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q pillow numpy
       - run: |
           (python3 -m http.server --directory . 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
-          timeout 1200 env NODE_PATH="$RUNNER_TEMP/pw/node_modules" PART=${{ matrix.part }} node .github/ui-shots/planets.cjs http://127.0.0.1:8765/
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          mkdir -p /tmp/planets
+          timeout 600 node .github/ui-shots/planets.cjs http://127.0.0.1:8765/ | cut -c1-300 || true
+          "$RUNNER_TEMP/v/bin/python" .github/ui-shots/crop.py || true
+          ls .github/ui-shots/planets | wc -l
+          cd .github/ui-shots/planets && for f in $(ls /tmp/planets); do echo "@@PIC p-${f%.jpg} 0 1 $(base64 -w0 $f 2>/dev/null)"; done; cd - >/dev/null
+          timeout 600 node .github/ui-shots/pick.cjs http://127.0.0.1:8765/

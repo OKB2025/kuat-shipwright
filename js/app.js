@@ -27291,5 +27291,6 @@ function voyLandingAfter(w) {
 // (tests) the ground screens from outside
 window.__gnd = {GV, show3D: gd3D, draw: gdDraw, landing: voyLandingShow, scene: () => typeof gs === 'undefined' ? null : gs, drill: gdDrillSetup, battle: gdBattle, close: gdClose, landingInfo: msLandingInfo, landingStart: msLandingStart};
 
+window.__gm = {GMAP, gmApply, gmMark, gmP, gmCenter, open: missionMapOpen};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
