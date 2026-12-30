@@ -198,7 +198,7 @@ function resolvePlacementSurface(candidate, part, request, list, parentId) {
     if (hit && C.dot(hit.n, n) > .5) matches.push({patch, distance: C.len(C.sub(hit.p, point))});
   }
   matches.sort((a, b) => a.distance - b.distance || a.patch.id.localeCompare(b.patch.id));
-  if (!matches.length) return {failure: {ok: false, code: 'surface-missing', error: '指定した取付先の実形状に取付面がありません。面を選び直してください'}};
+  if (!matches.length) return {failure: {ok: false, code: 'surface-missing', error: '選んだ部品には、この位置に取り付けられる面がありません。別の面を選んでください'}};
   // Do not snap the point or relax Core's contact tolerance: the original
   // authored-mesh hit undergoes the same strict shape/contact checks below.
   return {request: {...request, hostSurfaceId: matches[0].patch.id}};
@@ -632,7 +632,7 @@ function openedFigures(job) {
 }
 
 async function handleUpdate(job) {
-  const t0 = now(), shipped = openedFigures(job); figuresOwed = null;
+  const t0 = now(), shipped = openedFigures(job); if (passOwed?.next === 'skin' || passOwed?.next === 'shapes') job.what = [...new Set(['all', ...(job.what || [])])];/* the shapes of the design that was opened were not sent yet */ figuresOwed = passOwed = null; apartFrom = 0;
   applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
@@ -658,8 +658,37 @@ async function handleUpdate(job) {
   }
   const d = await deriveState(job);
   if (!d) return;
-  const any = Object.values(d.flags).some(Boolean);
-  const deferSurfaces = job.view?.deferSurfaces === true;
+  await latePasses(job, job.apart ? 'skin' : 'shapes', t0, {d, f: shipped});
+}
+// 2026-12-30 (docs/open-memory-2026-12-30.md) job.apart (a phone opens a design): to settle a great ship's rooms and mounts, its shapes, the survey of its skin and its figures are four long pieces of work, and what each lets go of stays with the
+// Worker (passShipOn). Between two of them the page is told, has another Worker take the ship over where it can, and says when to go on (goOn).
+const APART_MS = 6000/* ★ a Worker that has worked less goes on by itself */, SKIN_REST = 1500/* ★ ms before it, for the page: it has just taken in the shapes that are picked, and clears 0.4 GB as soon as it is left alone */, SKIN_REST_TEXT = 1e6/* ★ letters of a design from which on it is worth the wait (MC70 2.5 million, with its rooms) */, SKIN_FIRST = 1500/* ★ of the survey for the Worker that has settled the rooms as well */, SKIN_MS = 9000/* ★ and for one that has just taken over: it began 1 GB lower and gains some 70 MB a second (MC70) */;
+let passOwed = null, apartFrom = 0;
+async function passApart(job, next, t0, more = null, least = APART_MS) {
+  if (!job.apart || now() - Math.max(t0, apartFrom) < (job.apartMs ?? least) || queue.some(j => j.type === 'update')) return false;
+  passOwed = {job, next, spent: now() - t0, more}; post({type: 'apart', gen: job.gen, next}); return true;
+}
+async function goOn(gen) {
+  const owed = passOwed; if (!owed || owed.job.gen !== gen || stateGen !== gen || queue.some(j => j.type === 'update')) return;/* a newer edit takes up what is owed (handleUpdate) */
+  passOwed = null;
+  apartFrom = now(); await latePasses(owed.job, owed.next, now() - owed.spent, owed.more);
+}
+// What of the skin is open to view is the longest part of the shapes and lets go of the most: it is found first, a stretch at a time, and the shapes are made and sent by the next Worker, or the page would take them in on top of all of it.
+async function skinPass(job, t0, more) {
+  more.f = more.f && await more.f; if (!Object.values(more.d.flags).some(Boolean)) return true;
+  if (!apartFrom && !(job.apartMs >= 0) && job.state.length >= SKIN_REST_TEXT) { await new Promise(r => setTimeout(r, SKIN_REST)); if (queue.some(j => j.type === 'update')) { supersede(job); return false; } }
+  for (let whole = false; !whole;) {
+    C.syncCompartments(ship); whole = C.withDesignHeld(ship, () => C.surveySkin(ship, job.skinMs ?? (apartFrom ? SKIN_MS : SKIN_FIRST))); await phaseYield();
+    if (await passApart(job, whole ? 'shapes' : 'skin', t0, more, whole ? APART_MS : 0)) return false;
+    if (queue.some(j => j.type === 'update')) { supersede(job); return false; }
+  }
+  return true;
+}
+async function latePasses(job, from, t0, more) {
+ if (from === 'skin') { if (!await skinPass(job, t0, more)) return; from = 'shapes'; }
+ const deferSurfaces = job.view?.deferSurfaces === true;
+ if (from === 'shapes') {
+  const {d, f: shipped} = more, any = Object.values(d.flags).some(Boolean);
   if (any || d.touched || job.reset) {
     const keys = [hullKey, lastOverlap], out = await inSteps(geometryPass(job, d.flags), EDIT_WAITS);
     if (out) await phaseYield();
@@ -673,7 +702,9 @@ async function handleUpdate(job) {
   } else {
     post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
-  if (deferSurfaces) {
+  if (deferSurfaces) from = 'surfaces';
+ }
+  if (from === 'surfaces') {
     await yieldGeometry();
     if (queue.some(j => j.type === 'update')) return;
     const started = now(), out = {type: 'surfaceGeometry', gen: job.gen};
@@ -682,6 +713,7 @@ async function handleUpdate(job) {
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     postEdit(out);
+    if (job.stats !== false && await passApart(job, 'figures', t0)) return;
   }
   if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
   if (job.stats === false) return;
@@ -903,9 +935,10 @@ function derivedOpen() {
 async function derivedId(job, djson) {
   const model = derivedModel(); if (!model) return null;
   const wells = on => on ? '#w' + C.GRAVITY_WELL.version : '';/* 2026-12-28 a design with gravity well projectors: its figures go by their law too */
-  if (job.key) { const asset = exampleAsset(job.key); return asset ? model + 'k:' + asset.jsonSha256 + wells(!!exampleRow(job.key)?.p?.gravityWell) + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key + ':' + exampleVariant(job.key).name/* 2026-12-30 the name too: figures kept on the device under an earlier one are not taken */ : '')/* its figures carry its own name */ : null; }
+  const air = on => on ? '#a' + C.WING_AIR.version + '.' + C.FOIL_AIR.version : '';/* 2026-12-28 one with wings: what they make of the air is told by the profile */
+  if (job.key) { const asset = exampleAsset(job.key), base = String(job.key).split('#')[0]; return asset ? model + 'k:' + asset.jsonSha256 + air(!!exampleRow(job.key)?.p?.wingAir || Object.hasOwn(YardFleetData.blueprints || {}, base)/* a craft: it has no row that says so */) + wells(!!exampleRow(job.key)?.p?.gravityWell) + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key + ':' + exampleVariant(job.key).name/* 2026-12-30 the name too: figures kept on the device under an earlier one are not taken */ : '')/* its figures carry its own name */ : null; }
   if (!djson || typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') return null;
-  return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson)) + wells(djson.includes('"gravityWell')) + (djson.includes('"moncal_pod_') ? '#p1' : '')/* 2026-12-28 a design with Mon Calamari gun pods: they count as closed bodies round a gun (Core.podWhole) */ + (/"type":"(?:laat|laatc|lambda|sentinel|barge|itt|apc)"/.test(djson) ? '#t1' : '')/* 2026-12-28 an older design that plans one of the craft or carriers that are designs now (Core.FORMER_CRAFT_TYPES) */ + (/"ref":"walker_landing_craft"/.test(djson) ? '#l1' : '')/* 2026-12-29 one that plans the Walker Landing Craft (Core.RETIRED_LANDERS) */;
+  return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson)) + wells(djson.includes('"gravityWell')) + air(/"k":"(wing|solarPanel)"|"wing":\{/.test(djson)) + (djson.includes('"moncal_pod_') ? '#p1' : '')/* 2026-12-28 a design with Mon Calamari gun pods: they count as closed bodies round a gun (Core.podWhole) */ + (/"type":"(?:laat|laatc|lambda|sentinel|barge|itt|apc)"/.test(djson) ? '#t1' : '')/* 2026-12-28 an older design that plans one of the craft or carriers that are designs now (Core.FORMER_CRAFT_TYPES) */ + (/"ref":"walker_landing_craft"/.test(djson) ? '#l1' : '')/* 2026-12-29 one that plans the Walker Landing Craft (Core.RETIRED_LANDERS) */;
 }
 async function derivedGet(id) {
   const db = id && await derivedOpen(); if (!db) return null;
@@ -1144,11 +1177,11 @@ const handDB = () => new Promise(resolve => {
 });
 const handRun = (db, mode, fn) => new Promise(resolve => { try { const tx = db.transaction('rec', mode); let out = null; fn(tx.objectStore('rec'), v => { out = v; }); tx.oncomplete = () => resolve({out}); tx.onerror = tx.onabort = e => { e?.preventDefault?.(); resolve(null); }; } catch (e) { resolve(null); } });
 async function passShipOn(job) {
-  const t0 = now(), idle = () => !!ship && !queue.length && !trialHold && !figuresOwed && stateGen === job.gen && lastStats?.gen === shipGen && !!lastStats.profile && !C.solidFault(); let ok = false;
+  const t0 = now(), idle = () => !!ship && !queue.length && !trialHold && !figuresOwed && stateGen === job.gen && lastStats?.gen === shipGen && !!lastStats.profile && !passOwed && !C.solidFault() || !!passOwed && passOwed.job.gen === job.gen && stateGen === job.gen && !!ship && !queue.length && !trialHold && !figuresOwed && !C.solidFault(); let ok = false;
   const db = idle() && !ship._surfaceSource ? await handDB() : null;
   if (db) try {
     if (idle()) {
-      const big = []; let rec; ship._hand = {info: lastInfo, held: C.shipHeld(ship), figures: lastStats.displayStats || statsOut(lastStats.S, ship), profile: lastStats.profile, lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view};
+      const big = []; let rec; ship._hand = {info: lastInfo, held: C.shipHeld(ship), ...(passOwed ? {owed: {...passOwed, job: {...passOwed.job, sent: undefined}}, shipped: shippedStats?.gen === shipGen ? shippedStats.f : null} : {figures: lastStats.displayStats || statsOut(lastStats.S, ship), profile: lastStats.profile}), lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view};
       try { rec = {key: job.key, state: C.publicJSON(ship), caches: C.withDesignHeld(ship, () => packCaches(ship, {runtime: true, whole: true, big}))}; } finally { delete ship._hand; }
       ok = !!await handRun(db, 'readwrite', s => s.clear()); rec.pieces = 0;
       for (let i = 0; ok && i < big.length;) { const at = i, list = []; for (let n = 0; i < big.length && (n < HAND_PIECE || i === at); i++) { const v = big[i], plain = Array.isArray(v); list.push(plain ? {n: Float64Array.from(v)} : v); n += plain ? v.length * 8 : v.byteLength; } ok = !!await handRun(db, 'readwrite', s => s.put({at, list}, 'p' + rec.pieces)); rec.pieces++; }
@@ -1165,7 +1198,8 @@ async function takeShipOver(job) {
       const big = []; let whole = true; for (let k = 0; whole && k < rec.pieces; k++) { const q = await take('p' + k); if (!q || q.at !== big.length) whole = false; else for (const v of q.list) big.push(v?.n ? Array.from(v.n) : v); }
       const s = whole ? JSON.parse(rec.state) : null;
       if (s && !ship && restoreCaches(s, rec.caches, true, big) && s._hand) {
-        const h = s._hand; delete s._hand; ship = s; shipGen++; lastInfo = h.info || null; C.shipHold(ship, h.held); ({lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view} = h); stateGen = job.gen; lastStats = {S: null, displayStats: h.figures, profile: h.profile, gen: shipGen}; ok = true;
+        const h = s._hand; delete s._hand; ship = s; shipGen++; lastInfo = h.info || null; C.shipHold(ship, h.held); ({lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view} = h); stateGen = job.gen; ok = true;
+        if (h.owed) { passOwed = h.owed; if (view.wire && !inlineHost) passOwed.job.sent = sentState(passOwed.job.state); if (h.shipped) shippedStats = {f: h.shipped, gen: shipGen}; } else lastStats = {S: null, displayStats: h.figures, profile: h.profile, gen: shipGen};
       }
     }
     await handRun(db, 'readwrite', s => s.clear());
@@ -1491,6 +1525,7 @@ async function pump() {
         else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
         else if (job.type === 'handOver') await passShipOn(job);
         else if (job.type === 'takeOver') await takeShipOver(job);
+        else if (job.type === 'goOn') await goOn(job.gen);
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       });
     }
@@ -1637,10 +1672,10 @@ function fail() {
 }
 // 2026-12-30 One Worker for another, with the ship on the stocks taken over (passShipOn, takeShipOver above): true when the new one stands where the old one stood. What is posted meanwhile waits and is then done by whichever is there.
 // Not while an answer is owed, nor where there is no store on the device: then nothing has changed. A new Worker that finds no record is sent the whole design, as after a restart.
-let renewing = false;
+let renewing = false, renewLost = false/* a new Worker once found no record: no more of it on this page */;
 async function renew(gen) {
   const factory = globalThis.KSBoot?.createBackgroundWorker;
-  if (mode !== 'worker' || restarting || renewing || waiting.size || !worker || !(factory || sources)) return false;
+  if (mode !== 'worker' || restarting || renewing || renewLost || waiting.size || !worker || !(factory || sources)) return false;
   renewing = true; const old = worker, sendOld = send, held = [], hold = (m, tr) => { held.push([m, tr]); }, key = Math.random().toString(36).slice(2) + Date.now().toString(36); send = hold;
   const ask = (w, m, ms) => new Promise(resolve => { const id = nextId++, t = setTimeout(() => { waiting.delete(id); resolve(null); }, ms), end = r => { clearTimeout(t); resolve(r); }; waiting.set(id, {resolve: end, reject: () => end(null)}); w.postMessage({...m, id, key, gen}); });
   const flush = () => { renewing = false; for (const [m, tr] of held.splice(0)) send(m, tr); };
@@ -1658,7 +1693,7 @@ async function renew(gen) {
   restarting = false;
   if (!w || worker !== w) { renewing = false; held.length = 0; fail(); return false; }
   send = (m, tr) => w.postMessage(m, tr || []);
-  if (!took?.ok) handlers.restart?.();
+  if (!took?.ok) { renewLost = true; handlers.restart?.(); }
   flush(); return !!took?.ok;
 }
 function placementFail(error) {
