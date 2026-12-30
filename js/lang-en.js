@@ -12676,6 +12676,8 @@ Object.assign(root.KS_EN.messages,{
  "フラップドアのハッチが無いと、兵員と車両を自分で降ろせません": "Without a flap-door hatch, troops and vehicles cannot be put down by this vessel",
  "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。高い所の扉なら、兵はロープでも降りられます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch. From a door high up, troops can go down ropes as well.",
  "運用甲板に兵員を乗せる": "Seat troops on the operations deck",
+"席の数の上限（空欄は部屋いっぱい、通路は 0）": "Most seats (empty: as many as fit; 0 for a passage)",
+"兵員の席の数の上限": "Limit of troop seats",
  "運用甲板の兵員をやめる": "Stop seating troops on the operations deck",
  "運用甲板（旧兵員室）": "Operations Deck (former troop cabin)",
 });

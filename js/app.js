@@ -2907,7 +2907,7 @@ const placementDraftPartCache=new WeakMap();
 let editorMountCache = null;
 function editorPublicKey(v){return JSON.stringify(v,(k,x)=>k.startsWith('_')?undefined:x&&typeof x==='object'&&!Array.isArray(x)&&!ArrayBuffer.isView(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);}
 // Hatch settings and bay roles do not change the compartment's requested solid.
-function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,troopSeats/* 2026-12-16 #116 seats only, no shape */,...geometry}=p;return editorPublicKey(geometry);}
+function editorPartGeometryKey(p){const {label,airRole,aviationSurfaces,seatMax,troopSeats/* 2026-12-16 #116 seats only, no shape */,...geometry}=p;return editorPublicKey(geometry);}
 function editorGeometryContext(s){const bays=new Set((s.hatches||[]).map(h=>h.bay));return editorPublicKey([s.hull,s.hullSkin,s.hullBands,s.reference,s.cuts,s.subs,s.trenches,s.solidCuts,s.hatches,(s.parts||[]).filter(p=>bays.has(p.id)),(s.fits||[]).filter(f=>C.isShipLauncher?.(f)&&f.launcherEmbedded!==false||C.assetLauncherSunk?.(f))]);}
 const editorContext={ship:null,gen:-1,revision:-1,key:''};
 function currentEditorGeometryContext(){if(editorContext.ship!==ship||editorContext.gen!==eng.gen||editorContext.revision!==editorPartsRevision){Object.assign(editorContext,{ship,gen:eng.gen,revision:editorPartsRevision,key:editorGeometryContext(ship)});}return editorContext.key;}
@@ -2944,7 +2944,7 @@ function requestedPart(p) {
     for (const [k,v] of Object.entries(authored)) if (JSON.stringify(part[k]) !== JSON.stringify(v)) part[k] = v;
     if(!sameGeometry)for (const k of ['_packing','_clip','_placementGeometry','_solidGeometry','_pierced']) delete part[k];
     if(!old&&!placementCurrent)delete part._placementGeometry;
-    const needsGeometry=C.isShapePart?.(p)&&((ship.solidCuts?.length&&!p._solidGeometry)||(ship.hatches?.some(h=>!h.hullOwner)&&!p._apertures));
+    const needsGeometry=C.isShapePart?.(p)&&((ship.solidCuts?.length&&!p._solidGeometry)||(ship.hatches?.some(h=>!h.hullOwner||h.leaf==='parts')&&!p._apertures));
     old = {...old,part,key,geometryKey,geometryContext:old?old.geometryContext:p._editorGeometryContext??(needsGeometry?null:currentEditorGeometryContext())}; requestedParts.records.set(p.id,old);
   }
   old.part._solidCutShip=ship;
@@ -3668,7 +3668,7 @@ function partInfoHTML(pt) {
   if (C.gravityWellKind(pt.k)) h += `<div class="ins-row" data-equipment-performance>井戸の半径 ${num(C.gravityWellReach(V, 1, pt.k) / 1000)} km（この装置だけ）<br>働いている間の電力 ${fW(C.gravityWellPowerW(pt, V))}</div>${S?.gravityWell ? `<div class="ins-row" data-well-total>艦全体 ${S.gravityWell.n} 基で半径 ${num(S.gravityWell.radiusM / 1000)} km・${fW(S.gravityWell.powerW)}（反応炉の ${fPct(S.gravityWell.powerW / Math.max(1, S.power || 0))}）</div>` : ''}<div class="ins-row">艦から井戸の半径の ${C.GRAVITY_WELL.castK} 倍（${num(C.gravityWellReach(V, 1, pt.k) * C.GRAVITY_WELL.castK / 1000)} km）先まで投射できます。展開に ${C.GRAVITY_WELL.riseS} 秒かかり、範囲の中では敵も味方もジャンプできません。</div>`;/* 2026-12-27 */
   if (['engine','engineCore'].includes(pt.k)) h += `<div class="ins-row" data-equipment-performance>${enginePerformance(pt)}</div>`;
   if (pt.k === 'hangar') h += `<div class="ins-row">${esc(C.AVIATION_ROLES[pt.airRole]||'格納・発着兼用')} · 容量 ${C.hangarCapacity(pt).toFixed(2)} サイズ${inf ? (inf.cut ? '・格納区画につながっていません' : inf.acc ? '・発着路接続' : '・発着路未接続') : ''}</div>`;
-  if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
+  if (pt.k === 'hangar' && !pt._zone) h += `<label class="field-label"><input type="checkbox" data-troop-seats="${pt.id}" ${pt.troopSeats ? 'checked' : ''}> 兵員を乗せる（船体内の ${C.TROOP_SEAT_M3} m³ に 1 名 · ${num(Math.floor(V / C.TROOP_SEAT_M3 + 1e-9))} 名）</label>${pt.troopSeats ? `<label class="field"><span>席の数の上限（空欄は部屋いっぱい、通路は 0）</span><input type="number" data-seat-max="${pt.id}" min="0" max="1000000" step="1" value="${pt.seatMax ?? ''}"></label><div class="ins-row">${S && S.troopRamp ? 'フラップドアのハッチから兵員と車両を降ろせます' : 'フラップドアのハッチが無いと、兵員と車両を自分で降ろせません'}</div>` : ''}`;
   if(['engine','engineCore'].includes(pt.k)){const r=C.plantFor(ship,pt);h+=`<div class="ins-row">${!r?C.storePlant(ship).length?'電源に未接続':'炉に未接続':C.isReactor(r)?'接続炉 #'+r.id:`電源：${esc(C.partLabel(r))}`}</div>`;}
   if(['chargeStore','zoneCharge'].includes(pt.k)){const rm=S?.mainCharge?.rooms?.find(r=>r.id===pt.id||r.id===C.ZONE_ID_BASE+C.ZONE_STRUCT_BASE+pt.id);if(rm)h+=`<div class="ins-row" data-charge-output>蓄電量 ${fTT(rm.tt)}</div>${S.storeRun?`<div class="ins-row">電源として出せる電力 ${fW(rm.tt*C.TT/C.STORE_RUN.fullPowerS)}（全出力で ${fuelHoursText(C.STORE_RUN.fullPowerS)}）</div>`:''}`;}/* 2026-12-23 #192 */
   if (pt.k === 'engine' && inf) h += `<div class="ins-row">${inf.vent ? '噴射口が開いています' : '噴射口が塞がり推力ゼロ'}</div>`;
@@ -5573,7 +5573,15 @@ function bind() {
       const p = ship.parts.find(q => q.id === +t.dataset.troopSeats), on = !!t.checked;
       if (!p || p.k !== 'hangar' || p._zone) return;
       const vt = st.vmirror && p.vt != null ? ship.parts.find(q => q.id === p.vt) : null, peers = new Set([p, st.mirror ? twinOfItem('parts', p) : null, vt, vt && st.mirror ? twinOfItem('parts', vt) : null].filter(q => q && q.k === 'hangar' && !q._zone));
-      mutate(on ? '運用甲板に兵員を乗せる' : '運用甲板の兵員をやめる', () => { for (const q of peers) { if (on) q.troopSeats = true; else delete q.troopSeats; } }, 'view');
+      mutate(on ? '運用甲板に兵員を乗せる' : '運用甲板の兵員をやめる', () => { for (const q of peers) { if (on) q.troopSeats = true; else { delete q.troopSeats; delete q.seatMax; } } }, 'view');
+      renderPanelInfo(); return;
+    }
+    if ('seatMax' in t.dataset) {
+      // 2026-12-30 how many of the deck's places are seats: a hold or a passage behind a wide door is floor to walk over
+      const p = ship.parts.find(q => q.id === +t.dataset.seatMax), v = t.value.trim() === '' ? null : Math.max(0, Math.min(1e6, Math.floor(+t.value)));
+      if (!p || !p.troopSeats || v != null && !Number.isFinite(v)) return;
+      const vt = st.vmirror && p.vt != null ? ship.parts.find(q => q.id === p.vt) : null, peers = new Set([p, st.mirror ? twinOfItem('parts', p) : null, vt, vt && st.mirror ? twinOfItem('parts', vt) : null].filter(q => q && q.k === 'hangar' && q.troopSeats));
+      mutate('兵員の席の数の上限', () => { for (const q of peers) { if (v == null) delete q.seatMax; else q.seatMax = v; } }, 'view');
       renderPanelInfo(); return;
     }
     if ('shipclass' in t.dataset) {
