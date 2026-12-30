@@ -28990,11 +28990,30 @@ function unitLoadTonnes(w,u){let t=0;const wing=[];for(const id of u.squads||[])
  // 2026-12-21 #170 (user「想定搭載として組み込まれるものも重量として加算して」): the design's mass already holds its planned load; a battle goes by what the ship actually carries (docs/planned-load-2026-12-11.md), so the plan comes out as that goes in — less aboard than planned is a lighter ship.
  return t-((UNIT_BASE_PROFILE.get(u)||u.p)?.plannedLoadT||0);}
 function applyUnitLoad(w,u){const t=unitLoadTonnes(w,u);if(u.loadTonnes===t)return u;const base=UNIT_BASE_PROFILE.get(u)||u.p;UNIT_BASE_PROFILE.set(u,base);u.loadTonnes=t;u.p=C.loadedShipProfile(base,t);return u;}
-function unitStrength(u, dry = false/* reckoned without its guns */) {
+// 2026-12-30 (docs/missile-strength-2026-12-30.md) What a ship's missiles count for: the yield of the rounds it still has, less what point defence brings down on the way. The profile's figure (p.msl, 20 s of launches however few
+// rounds the tubes hold: a Victory's 34,636 TT out of 72 rounds of 29 TT) stood for them, spent or not, with 2 to 1.5 of the guns' weight, so three Victories were two thirds of an Imperial fleet's strength and two such fleets made up "even" were not.
+// leak: ★ the share that lands. Of the rounds of six battles of 15 to 20 ships a side none did; a pair of missile ships against one or two ships gets some through.
+const MISSILE_WORTH = Object.freeze({leak: .05});
+const missileTubes = new WeakMap();
+function missileLeft(u, whole = false/* its magazines taken as full */) {
+ const p = u.p;let l = missileTubes.get(p);if (!l) { l = [];(p.modules || []).forEach((m, i) => { if (m.k === 'launcher' && m.stock > 0) l.push([i, m.stock, C.isConcussionLauncher(m.missileKind) && m.tt > 0 ? m.tt : RULES.missileTT, !!m.ion]); });missileTubes.set(p, l); }
+ let blast = 0, ion = 0;for (const [i, stock, tt, isIon] of l) { const e = Math.max(0, Math.min(stock, whole || !Number.isFinite(u.ammo?.[i]) ? stock : u.ammo[i])) * (whole ? 1 : u.mods?.[i] ?? 1) * tt;if (isIon) ion += e;else blast += e; }
+ return {blast, ion, tubes: l.length};
+}
+// 2026-12-30 (docs/missile-strength-2026-12-30.md) What a ship is worth in a battle line: the fire its reactor keeps up (Core.bandFireAt, at the distance the lines stand at) by the shield it has to be shot through. It was one volley of its guns and the mass
+// of its hull: but a hull lasts seconds once the shield is gone, and a volley is fired once. Fitted (★) to how many of each of 20 classes hold two Imperial IIs, x² being fire by shield over the Imperial II's:
+//  - a ship of an eighth of that is worth a quarter to a third, more than its square and less than its root;
+//  - several times it is worth no more than about two: it is turned to one side only, and what comes in at another goes past its shield;
+//  - every armed ship is worth something for the same reason, down to a corvette whose fire no longer tells (armed: TT/s at close range).
+const LINE_WORTH = Object.freeze({at: 10000, near: 5000, fire: 960, shield: 23855, whole: 3770, small: .17, armed: 1, bend: .9, rounds: 60});
+const lineFires = new WeakMap();
+function lineFire(p) { let f = lineFires.get(p);if (!f) { const rate = Math.max(p.gunRateBest || 0, (p.gunBest || 0) / C.K.cycle);f = p.gunBands ? {at: C.bandFireAt(p, LINE_WORTH.at) || 0, near: C.bandFireAt(p, LINE_WORTH.near) || 0} : {at: rate * .45, near: rate * .6}/* a profile without its bands */;lineFires.set(p, f); }return f; }
+function lineWorth(fire, near, shield) { const L = LINE_WORTH, q = Math.max(0, fire) / L.fire * Math.max(0, shield) / L.shield, a = Math.max(0, near) / L.armed;return L.small * a * a / (1 + a * a) + (1 - L.small) * 2 * q / (1 + Math.pow(q, L.bend)); }
+function unitStrength(u, dry = false/* reckoned without its guns */, whole = false/* its magazines taken as full: the ship is supplied again */) {
  const p = u.p, sx = C.fleetSystems(u), health = unitStruct(u) * (u.out ? .15 : 1);
- const fire = (dry ? 0 : (p.gunBest || 0) + .5 * (p.ionBest || 0) + .2 * (p.aa || 0) * C.K.cycle)/* 2026-12-17 aa is a rate (TT/s, the gun's own output); a standard cycle of it, as gunBest is a volley */ + 2 * (p.msl || 0) + 1.5 * (p.imsl || 0);
- const tough = Math.sqrt(Math.max(1, C.hullBulk(p)) * Math.max(1, (p.shieldBuffer ?? p.D * 10) + 1)) * .02;
- return Math.sqrt(Math.max(1, fire * sx.weapon) * tough) * health + assignedAircraft(u) * 4 * (sx.hangar ?? 1);
+ const M = p.msl > 0 || p.imsl > 0 ? missileLeft(u, whole) : null, rounds = !M ? 0 : (M.tubes ? (2 * M.blast + 1.5 * M.ion) : (2 * (p.msl || 0) + 1.5 * (p.imsl || 0))/* a profile without its launchers told one by one */) * MISSILE_WORTH.leak / LINE_WORTH.rounds;
+ const f = lineFire(p), aa = .2 * (p.aa || 0), k = dry ? 0 : sx.weapon, shield = p.shieldBuffer ?? (p.D || 0) * 10;
+ return Math.max(1, lineWorth(f.at * k + rounds, (f.near + aa) * k + rounds, shield) * LINE_WORTH.whole) * health + assignedAircraft(u) * 4 * (sx.hangar ?? 1);
 }
 // 2026-12-28 What it is worth in a fight just now: its laser gas spent, no gun of it fires. (What a side has left, on which the battle is decided, counts the ship all the same: it is whole and can be supplied.)
 const fightStrength = u => unitStrength(u, u.laserGas === 0);
@@ -29055,7 +29074,7 @@ function createWorld(opts) {
    if (!ctg.tgs.length) w.ctgs.delete(ctg.id);else if(ctg.formation)deployCtgFormation(w,ctg);
   });
   for (const u of w.units.values()) if (u.side === i) applyUnitLoad(w, u);
-  sd.initial = [...w.units.values()].filter(u => u.side === i).reduce((n, u) => n + unitStrength(u), 0);
+  sd.initial = [...w.units.values()].filter(u => u.side === i).reduce((n, u) => n + unitStrength(u, false, true), 0);
  }
  if (w.staffed) for (const sd of w.sides) if (sd.staff && sd.stance) regroup(w, sd.id);/* 2026-12-29 */
  for (const sd of w.sides) seeSystem(w, sd.id, sd.start);
@@ -30673,7 +30692,7 @@ const known = (w, side, u, st) => contactStage(w, side, u) >= st;
 // radar's cross-section), whether it is still under power and whether its field is up (both show in what it radiates); 識別 (5) its class and its state. A side's own ships, and
 // everything with the sensor rules off, are fully known, as before. ★ The numbers are all by hand.
 const GUESS = Object.freeze({
- size: 6200, pow: 1.28,                          // the strength (unitStrength) to be expected of a cross-section of 1e6 m², and its power of the cross-section: fitted to the 15 ships of the examples
+ size: 3500, pow: .8,                           // the strength (unitStrength) to be expected of a cross-section of 1e6 m², and its power of the cross-section: fitted to the ships of the examples (48 classes). 2026-12-30 was 6200 and 1.28, by one volley, the mass of the hull and what their missiles counted then: a fleet without missiles took one it knew by size alone for the stronger, and ran from its equal unfought
  off: Object.freeze([1, 1, 1, .8, .5]),          // how far off such a guess may be, by stage (natural log: .5 is a factor of 1.6 either way)
  faint: .5,                                      // the weight of a faint return (there may be nothing)
  capital: 1.4e5,                                 // m²: what shows this large is taken for a capital ship
@@ -30695,7 +30714,7 @@ function seenShield(w, side, u) { const st = contactStage(w, side, u), k = shiel
 const sizeForce = (u, off = 0) => GUESS.size * Math.pow(unitSigma(u) / 1e6, GUESS.pow) * Math.exp(off);
 // Its strength: that of its class in its state once identified, else what its size leads one to expect, the same guess for as long as the stage stands.
 // sure: the least it may be taken for, by how far off the guess may be: what a fleet breaks off a battle for (it does not run from a guess; two fleets that knew each other by size only both ran).
-function seenForce(w, side, u, sure = false) { const st = contactStage(w, side, u);if (st >= 5) return unitStrength(u);if (st < 1 || seenDown(w, side, u)) return 0;return sizeForce(u, (hashJit(u.id, side, 3) - (sure ? 1 : 0)) * GUESS.off[st]) * (st < 2 ? GUESS.faint : 1); }
+function seenForce(w, side, u, sure = false) { const st = contactStage(w, side, u);if (st >= 5) return unitStrength(u, false, true)/* its class and its state are known, not how many rounds it has left */;if (st < 1 || seenDown(w, side, u)) return 0;return sizeForce(u, (hashJit(u.id, side, 3) - (sure ? 1 : 0)) * GUESS.off[st]) * (st < 2 ? GUESS.faint : 1); }
 const seenCapital = (w, side, u) => { const st = contactStage(w, side, u);return st >= 5 ? !!u.info?.capital : st >= 4 ? unitSigma(u) >= GUESS.capital : null; };
 // A stand-in for an enemy ship not identified yet, for the judgements that read a profile: the side's own ship nearest to it in size, fresh, where the enemy is held.
 const FRESH = new WeakMap();
@@ -31192,7 +31211,7 @@ function orderMission(w, gid, list, from = 'player') {
 // The player gives the cue (start 'hand').
 function cueMission(w, gid) { const m = missionNow(w.groups.get(gid));if (!m || m.state !== 'wait') return false;m.start = {on: 'now'};return true; }
 // How much of the most it had in this battle a group still has.
-function groupLeft(w, g, note = true) { const B = w.battles.get(g.sys), k = B ? B.t0 : null;let now = 0, top = 0;for (const id of g.units) { const u = w.units.get(id);if (!u || u.status === 'withdrawn' || u.status === 'carried') continue;const v = fighting(u) ? unitStrength(u) : 0;const most = Math.max(u.hadS?.b === k ? u.hadS.v : 0, v);if (note) u.hadS = {b: k, v: most};now += v;top += most; }return top > 0 ? now / top : 0; }
+function groupLeft(w, g, note = true) { const B = w.battles.get(g.sys), k = B ? B.t0 : null;let now = 0, top = 0;for (const id of g.units) { const u = w.units.get(id);if (!u || u.status === 'withdrawn' || u.status === 'carried') continue;const v = fighting(u) ? unitStrength(u, false, true)/* rounds fired are no loss */ : 0;const most = Math.max(u.hadS?.b === k ? u.hadS.v : 0, v);if (note) u.hadS = {b: k, v: most};now += v;top += most; }return top > 0 ? now / top : 0; }
 function missionDue(w, g, m, c, foes) {
  const s = m.start, h = s.gid != null ? w.groups.get(s.gid) : null;if (['draft', 'ai'].includes(m.from) && ['fire', 'rush'].includes(m.kind)/* a place is held from the first */ && airPhase(w, g.side, g.sys)) return false;m.tw ??= w.time;if (s.most > 0 && w.time - m.tw > s.most) return true;
  if (s.on === 'now') return true;if (s.on === 'hand') return false;
@@ -35811,7 +35830,7 @@ function checkResult(w) {
  // Ships at the yards count for half of what they will bring back.
  const rear = u => u.status === 'rear' && !u.dead, aboard = u => u.status === 'carried' && !u.dead;
  // Ships docked in a carrier are its strength still.
- const now = w.sides.map(sd => [...w.units.values()].filter(u => u.side === sd.id && !u.convoy && !u.fixed && (fighting(u) || rear(u) || aboard(u))).reduce((n, u) => n + unitStrength(u) * (rear(u) ? .5 : 1), 0));
+ const now = w.sides.map(sd => [...w.units.values()].filter(u => u.side === sd.id && !u.convoy && !u.fixed && (fighting(u) || rear(u) || aboard(u))).reduce((n, u) => n + unitStrength(u, false, true)/* 2026-12-30 rounds fired are no loss: it is supplied again, as with its gas */ * (rear(u) ? .5 : 1), 0));
  w.sides.forEach((sd, i) => sd.now = now[i]);
  // SBOX The victory conditions (w.victory): a side is broken below breakAt of its fighting value at the start (0.25 as
  // before; 0 = to the last ship), or with no ship left able to fight. The last side unbroken wins (any number of sides).
@@ -37001,7 +37020,7 @@ function campaignPlace(w, g, to, yaw) {
 // The harbour's units where they belong.
 function campaignHome(w, war, designOf) {
  const own = [...w.units.values()].filter(u => u.side === 0 && campaignFixture(u)), b = own.find(u => u.name === CAMPAIGN_DOCK.name);if (!b) return null;
- w.campaign.base = b.id;for (const u of own) { const q = RING_UNITS.find(q => q.name === u.name);u.fixed = true;u.pos = [...q.at];u.yaw = q.yaw;u.velocity = [0, 0, 0];w.sides[0].initial -= unitStrength(u); }ringKeep(w, war, designOf);return b;
+ w.campaign.base = b.id;for (const u of own) { const q = RING_UNITS.find(q => q.name === u.name);u.fixed = true;u.pos = [...q.at];u.yaw = q.yaw;u.velocity = [0, 0, 0];w.sides[0].initial -= unitStrength(u, false, true); }ringKeep(w, war, designOf);return b;
 }
 // The group before the gate, bows to it; the ships' tubes part empty.
 function campaignBerth(w) {
@@ -37125,7 +37144,7 @@ return {troopCarrier, carrierRows, CADRE_KINDS, cadreCopy, cadreSig, normalizeCa
  GROUPING, GROUP_FORM, markScoutAir, SCOUT_AIR, groupLine, nearKind, groupOrder4, groupRow, dealGroups, tgSig, tgMade, markMade, regroup,
  stowBays, shipStow, stir, MISSION, missionGive, missionEnd, missionOn, missionState, afterStep, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, SKY_GUN, skyGunSpec, skyGunLeft, airBaseAdd, airBaseHit, airBaseOpen, AIR_BASE, homeOf, skyGunAdd, skyGunLose, skyGunMarks, skyGunInfo, skyEye, sightFree, sightBall, skyShieldInit, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldGate, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, skyTarget, skyShoot, skyShieldStrike, SKY_FIRE, skyGasShare, orderSky, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
   FO_MISSION, MISSIONS, MISSION_CUES, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, STANCES, DOCTRINE_PICKS, FLEET_DOCTRINES, STAFF, ACTION_CARDS, FLOW, FLOW_WHENS, FLOW_IFS, FLOW_DOES, FLOW_PORTS, flowKeys, flowDoName, flowNum, flowLink, flowLoose, flowSample, flowOf, cleanFlow, flowTick, cleanFleetDoctrine, fleetDoctrineOf, orderStance, stances: stancesOf, setStance, stanceInfo, setAct, staffFacts, staffTick, draftMissions, cards: cardsOf, playCard, passCard, flankPlace, foeClusters,
- shipDoes, fightWon, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, SPHERE, CLIMB, sphereAim, sphereRadius, courseTo, aimHeld, dirVec, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ shipDoes, fightWon, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, missileLeft, MISSILE_WORTH, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, SPHERE, CLIMB, sphereAim, sphereRadius, courseTo, aimHeld, dirVec, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, LOITER, LOITER_PACE: TF.margin * SPEEDS.cruise, loiterStays, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, madeFor, armyShip, plannedGround, regimentOf, AIR_FIGHT, squadPlaces, launchRail, launchSpeed, launchTrack, trackAt, launchLead, launchCraft, joinT, LAUNCH, sameLane, laneGap, laneOut, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
