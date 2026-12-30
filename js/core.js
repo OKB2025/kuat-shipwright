@@ -486,7 +486,7 @@ const CREW_COMMAND_SHARE=.21;
 // ★ HAND_DOOR_M2: the largest such opening. Below every hatch of the examples before the T2's (the smallest, the Nu shuttle's, is 1.92 m²). docs/new-republic-vehicles-2026-12-30.md
 const HAND_DOOR_M2=1.8,hatchLeafM2=h=>Array.isArray(h.a)&&Array.isArray(h.b)?Math.hypot(...h.a.map((v,i)=>v-h.b[i]))*(h.w||0):Infinity;
 // ★ VEHICLE_DOOR_M2: on a ground vehicle the door its men go out by, up to this size, is let down from the driver's seat. Larger ones (the MTT's, 11.9 m²) keep their hands. docs/doors-that-open-2026-12-30.md
-const VEHICLE_DOOR_M2=6;
+const VEHICLE_DOOR_M2=8;
 // 2026-12-30 (飾りだけの扉, docs/doors-that-open-2026-12-30.md) A hatch whose leaf is what the design has there, in the colours and the thickness of its parts (h.leaf 'parts'), not a ship's armoured leaf: any design may choose it; a man's door without a colour of its own is one as it is.
 const drawnLeaf=h=>h?.leaf==='parts'||!h?.paint&&hatchLeafM2(h)<=HAND_DOOR_M2;
 const CREW_PROFILES=Object.freeze({

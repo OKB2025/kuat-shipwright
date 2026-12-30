@@ -22,6 +22,6 @@ test('any design may choose it: a door is made of the ship\'s own leaf till it i
  delete h.leaf;assert.equal(C.drawnLeaf(h), C.hatchLeafM2(h) <= C.HAND_DOOR_M2 && !h.paint);h.paint = '#ffffff';assert.equal(C.drawnLeaf(h), false, 'a leaf with a colour of its own is a plate of that colour');h.leaf = 'parts';assert.equal(C.drawnLeaf(h), true);
  const o = C.serialize(s);o.hatches[0].leafM = -3;assert.equal(C.deserialize(JSON.parse(JSON.stringify(o))).hatches[0].leafM, undefined);
 });
-test('on a ground vehicle the door its men use is let down from the driver\'s seat, up to 6 m2; on a ship a door that large has its hands', () => {
+test('on a ground vehicle the door its men use is let down from the driver\'s seat, up to 8 m2; on a ship a door that large has its hands', () => {
  const s = design('broadsword_mavr'), h = s.hatches[0];C.computeStats(s);assert.ok(C.hatchLeafM2(h) > C.HAND_DOOR_M2 && C.hatchLeafM2(h) < C.VEHICLE_DOOR_M2);assert.equal(C.VEHICLE_DOOR_M2, 6);
 });
