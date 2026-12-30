@@ -8,6 +8,6 @@ test('a fleet battle without a planet assault offers no landing, before its end 
 });
 test('a planet assault keeps its landing',()=>assert.match(card('{sys:0,attacker:0,defender:1}'),/data-vact="land">揚陸作戦（陸戦兵力 6,912 名）/));
 test('the result window has no landing in it',()=>{
- assert.ok(!/data-vresult="land|地上へ降りられます|voyLandingAfter/.test(src));const i=src.indexOf('aria-label="艦隊戦の結果"');assert.ok(i>0&&src.slice(i,i+1500).includes('編成画面へ'));
+ assert.ok(!/data-vresult="land|地上へ降りられます|voyLandingAfter/.test(src));const i=src.indexOf("label: '艦隊戦の結果'");assert.ok(i>0&&src.slice(i,i+1500).includes('編成を直す'));
 });
 test('a mission still takes a world from its map',()=>assert.match(src,/data-msn="land:\$\{esc\(sys\)\}">揚陸作戦/));

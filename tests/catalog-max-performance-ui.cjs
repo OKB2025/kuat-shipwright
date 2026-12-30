@@ -37,6 +37,6 @@ test('catalogue acceleration respects both rated and structural limits and the e
 // 2026-12-28 expectation changed (user「性能の六角形のグラフは今のシステムに即してないのでは？」, 「この形で作る」): scores(S) and its axis 耐久 are gone; the hexagon reads the design's battle profile (tests/stat-hexagon-2026-12-28.cjs). What this
 // test kept, that the figures shown do not follow the thrust the editor happens to run at, is checked on the hexagon's own.
 test('the performance hexagon reads the battle profile, not the thrust the editor runs at',()=>{
- const run=setup();assert.match(run('hexHTML()'),/計算しています/,'no profile yet: no figures are made up');run(`const eng={profile:C.fleetProfile(S,ship.name,ship),profileGen:1,statsGen:1},R=Rts,YardEngineClient={request:()=>new Promise(()=>{})};`);
+ const run=setup();assert.match(run('hexHTML()'),/計算しています/,'no profile yet: no figures are made up');run(`const listedSaves=[],savesSeen=true,undoStack=[],LS={get:()=>null,set(){}},eng={profile:C.fleetProfile(S,ship.name,ship),profileGen:1,statsGen:1},R=Rts,YardEngineClient={request:()=>new Promise(()=>{})};`);
  const expected=plain(run('hexModel().mine'));run('S.aThrust=1e99;S.thrustG=1e99;S.accelG=1e99;HEX.rec.p=null;');assert.deepEqual(plain(run('hexModel().mine')),expected);
 });
