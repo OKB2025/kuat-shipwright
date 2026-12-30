@@ -256,12 +256,16 @@ const RADIAL_CACHE_MAX = 24, radialCache = new Map(), RADIAL_SKIP = /^(gen|shiel
 // (every solid mesh of the model: hull, structures and plates, engines and nozzles, fittings, turrets; not the interior
 // machinery drawn in cutaways, the open hatches, the trial's target marker or the coarse meshes that guns got on 2026-12-30: the map is the one it was)
 const radialMeshes = geometry => Object.keys(geometry.meshes).filter(name => !RADIAL_SKIP.test(name));
+const RADIAL_STRETCH = 3 * 400000;/* points: 400,000 triangles, 14 MB; a ship with fewer is one stretch, as before */
 function geometryRadial(geometry, len) {
   if (!geometry?.meshes || typeof C.hullRadialMap !== 'function') return null;
   const names = radialMeshes(geometry); let n = 0; for (const name of names) { const g = geometry.meshes[name]?.geo; if (g?.pos && g?.idx) n += (g.ni ?? g.idx.length); }
-  if (!n) return null; const T = new Float32Array(n * 3); let k = 0;
-  for (const name of names) { const g = G.standingGeo(geometry.meshes[name])/* a gun that shares its shape: its points where it stands */; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; } }
-  try { return C.hullRadialMap(T, geometry.center || [0, 0, 0], len); } catch (e) { return null; }
+  if (!n) return null;
+  // Stretch by stretch: the triangles of a thousand standing guns are 100 MB when they all lie side by side.
+  const T = new Float32Array(Math.min(n, RADIAL_STRETCH) * 3), walk = part => { let k = 0;
+  for (const name of names) { const g = G.standingGeo(geometry.meshes[name])/* a gun that shares its shape: its points where it stands */; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; if (k === T.length) { part(T); k = 0; } } }
+  if (k) part(T.subarray(0, k)); };
+  try { return C.hullRadialMap(walk, geometry.center || [0, 0, 0], len); } catch (e) { return null; }
 }
 // 2026-12-28 (docs/kept-hit-maps-2026-12-28.md) The map goes with the model it was made from: kept on the device beside it (a record of its own, 'h|' and the model's id, known by the same design), so that the
 // next visit reads it. It was worked out again in every session, about 0.5 s a class, before a battle could begin.

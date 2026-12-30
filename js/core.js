@@ -2023,12 +2023,13 @@ function baseRayPart(o, d, pt) {
 function buildBVH(T) {
   const n = T.length / 9, idx = new Int32Array(n), cx = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { idx[i] = i; for (let a = 0; a < 3; a++) cx[i * 3 + a] = (T[i * 9 + a] + T[i * 9 + 3 + a] + T[i * 9 + 6 + a]) / 3; }
-  const bb = [], L = [], R = [], S = [], C = [];
+  // the tables of the boxes at their most (a box that is halved holds more than 6, so an end holds 3 or more), cut to size at the end: a list for each box was most of what a tree left behind
+  const most = Math.max(1, Math.floor(n / 3) * 2 + 1), bb = new Float32Array(most * 6), L = new Int32Array(most), R = new Int32Array(most), S = new Int32Array(most), C = new Int32Array(most), b = new Float64Array(6); let made = 0;
   const mk = (s, e) => {
-    const id = L.length; L.push(-1); R.push(-1); S.push(s); C.push(e - s);
-    const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    const id = made++; L[id] = -1; R[id] = -1; S[id] = s; C[id] = e - s;
+    b[0] = b[1] = b[2] = Infinity; b[3] = b[4] = b[5] = -Infinity;
     for (let q = s; q < e; q++) { const i = idx[q]; for (let v = 0; v < 3; v++) for (let a = 0; a < 3; a++) { const x = T[i * 9 + v * 3 + a]; if (x < b[a]) b[a] = x; if (x > b[a + 3]) b[a + 3] = x; } }
-    bb.push(b);
+    bb.set(b, id * 6);
     if (e - s > 6) {
       let ax = 0, ext = -1; for (let a = 0; a < 3; a++) if (b[a + 3] - b[a] > ext) { ext = b[a + 3] - b[a]; ax = a; }
       const m = (s + e) >> 1;
@@ -2048,8 +2049,7 @@ function buildBVH(T) {
     return id;
   };
   mk(0, n);
-  const B = new Float32Array(bb.length * 6); bb.forEach((b, i) => B.set(b, i * 6));
-  return {B, L: Int32Array.from(L), R: Int32Array.from(R), S: Int32Array.from(S), C: Int32Array.from(C), idx, T};
+  return {B: bb.slice(0, made * 6), L: L.slice(0, made), R: R.slice(0, made), S: S.slice(0, made), C: C.slice(0, made), idx, T};
 }
 // own, skip: the body each triangle belongs to, and the one whose triangles are not met (null: all are)
 // One list of the boxes still to look into serves every ray (nothing is called from inside the walk): the figures of a large ship cast tens of millions of rays, and each made its own.
@@ -17054,12 +17054,19 @@ function hullPairs(list,pad=0){
 // or a dish whose floor that line meets. Maps are built from the ship's render meshes (the Worker, per model) and kept by
 // the unit's key; a ship without one keeps its hull box.
 const HULL_RADIAL={lon:360,lat:180,bigLen:20000,bigLon:720,bigLat:720},HULL_RADIAL_MAPS=new Map();/* a large station: 0.5° in longitude, 0.25° in latitude (the Death Star's equatorial trench is 1.4° wide) */
+// 2026-12-30 (docs/great-guns-2-2026-12-30.md) tris may also be a walk: tris(part) calls part with one stretch of the triangles after the other, each good only until the next, and is called twice. The
+// nearest face of all stretches is the nearest face of the ship; a ship of a thousand guns has 100 MB of triangles, and a tree over all of them took 160 MB more. Only a line that runs exactly along an edge
+// (the ship's plane of symmetry) may find another of the faces that meet there than one tree would: 5 of the Subjugator's 64,800.
 function hullRadialMap(tris,center,len){
- const T=tris instanceof Float32Array?tris:Float32Array.from(tris||[]);if(T.length<9)return null;const c=center||[0,0,0];let R=0;
- for(let i=0;i<T.length;i+=3)R=Math.max(R,Math.hypot(T[i]-c[0],T[i+1]-c[1],T[i+2]-c[2]));if(!(R>0))return null;R=R*1.01+1;
- const big=Math.max(len||0,2*R)>=HULL_RADIAL.bigLen,nLon=big?HULL_RADIAL.bigLon:HULL_RADIAL.lon,nLat=big?HULL_RADIAL.bigLat:HULL_RADIAL.lat,r=new Float32Array(nLon*nLat),bvh=buildBVH(T);
- for(let i=0;i<nLat;i++){const lat=-Math.PI/2+(i+.5)*Math.PI/nLat,cl=Math.cos(lat),sl=Math.sin(lat);
-  for(let j=0;j<nLon;j++){const lon=j*2*Math.PI/nLon,d=[cl*Math.cos(lon),sl,cl*Math.sin(lon)],h=rayBVH(bvh,[c[0]+d[0]*R,c[1]+d[1]*R,c[2]+d[2]*R],[-d[0],-d[1],-d[2]],R);r[i*nLon+j]=h?Math.max(0,R-h.t):0;}}
+ let all=null;if(typeof tris!=='function'){all=tris instanceof Float32Array?tris:Float32Array.from(tris||[]);if(all.length<9)return null;}
+ const walk=all?part=>part(all):tris,c=center||[0,0,0];let R=0;
+ walk(T=>{for(let i=0;i<T.length;i+=3)R=Math.max(R,Math.hypot(T[i]-c[0],T[i+1]-c[1],T[i+2]-c[2]));});if(!(R>0))return null;R=R*1.01+1;
+ const big=Math.max(len||0,2*R)>=HULL_RADIAL.bigLen,nLon=big?HULL_RADIAL.bigLon:HULL_RADIAL.lon,nLat=big?HULL_RADIAL.bigLat:HULL_RADIAL.lat,r=new Float32Array(nLon*nLat),near=new Float64Array(nLon*nLat).fill(R),lons=[],o=[0,0,0],way=[0,0,0];
+ for(let j=0;j<nLon;j++){const lon=j*2*Math.PI/nLon;lons.push(Math.cos(lon),Math.sin(lon));}
+ walk(T=>{const bvh=buildBVH(T);
+  for(let i=0;i<nLat;i++){const lat=-Math.PI/2+(i+.5)*Math.PI/nLat,cl=Math.cos(lat),sl=Math.sin(lat);
+   for(let j=0;j<nLon;j++){const x=cl*lons[j*2],z=cl*lons[j*2+1],k=i*nLon+j;o[0]=c[0]+x*R;o[1]=c[1]+sl*R;o[2]=c[2]+z*R;way[0]=-x;way[1]=-sl;way[2]=-z;const h=rayBVH(bvh,o,way,near[k]);if(h)near[k]=h.t;}}});
+ for(let k=0;k<r.length;k++)r[k]=near[k]<R?Math.max(0,R-near[k]):0;
  return {nLon,nLat,R,r};
 }
 // The outer surface's distance from the centre along local unit direction d (bilinear over the map).
