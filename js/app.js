@@ -7568,7 +7568,7 @@ function showTitle(panel) {
   if (!window.matchMedia?.('(pointer: coarse)').matches) setTimeout(() => t.querySelector('.tmenu:not([disabled])')?.focus?.({preventScroll: true}), 30);
 }
 function hideTitle() {
-  const t = $('#title'); if (!t) return;
+  const t = $('#title'); if (!t) return; if (typeof designPics === 'object') designPics.stop();
   t.hidden = true; document.body.classList.remove('title-open', 'title-ship');
   if (titleCam.base && view) { titleCam.base = null; view.cam.shift = null; fitCamera(false); }
   if (ship && !ship._geoProxy && !ship._deferredPreparation/* 2026-12-22: a draft that was not opened is not being worked out: the card stayed for good beside a fleet or a mission */) showBusyOverlay('設計を展開中…',true);
@@ -7673,9 +7673,9 @@ const shipPic = (key, cls = '') => String(key).startsWith('save:') ? designPics.
 // docs/ship-pictures-2026-12-30.md. A design saved in the design screen is taken from the 3D view as it stands there: the ship is not made a second time, one more frame of it is drawn. A save without a picture (from before, or brought in from
 // elsewhere) gets one when it is opened, or while the list of pictures is on the screen: one at a time, in a Worker of its own that is ended after each, and never a very heavy one (a phone's browser ends a page that takes too much memory).
 // They are kept on this device beside the saves, in a store of their own: a save never waits for its picture and never fails with it.
-const PIC = {W: 320, H: 160, th: .74, ph: 1.13, fx: .92, fy: .88/* how much of the picture the ship fills */, data: 300000, fits: 300, parts: 600/* a save above any of these is not made only for its picture */, wait: 90000, again: 80, tries: 60/* a picture with pieces still to be made is drawn again, so often */};
+const PIC = {W: 320, H: 160, th: .74, ph: 1.13, fx: .92, fy: .88/* how much of the picture the ship fills */, data: 300000, fits: 300, parts: 600, long: 100/* m: above it none with armour over its hull, nor with more data or fittings than */, far: 200000, guns: 50/* : such a save is not made only for its picture. Measured in the iPhone's kind of browser, docs/ship-pictures-2026-12-30.md */, wait: 90000, rest: 12000, again: 80, tries: 60/* a picture with pieces still to be made is drawn again, so often */};
 const designPics = {
-  map: new Map()/* id → {id, at: the save's time, u: the picture, '' where it could not be made} */, db: null, want: null, job: null, timer: null, tried: new Set(), warned: false, loaded: false,
+  map: new Map()/* id → {id, at: the save's time, u: the picture, '' where it could not be made} */, db: null, want: null, job: null, timer: null, rest: 0/* until then nothing is made: a Worker that has ended gives its memory back some seconds later */, tried: new Set(), warned: false, loaded: false,
   open() {
     return this.db ||= new Promise(res => { try { if (typeof indexedDB === 'undefined') return res(null); const q = indexedDB.open('ks-pics', 1); q.onupgradeneeded = () => q.result.createObjectStore('pics', {keyPath: 'id'}); q.onsuccess = () => res(q.result); q.onerror = q.onblocked = () => res(null); } catch (e) { res(null); } });
   },
@@ -7709,24 +7709,25 @@ const designPics = {
     if (u) this.put(q.id, this.toned() ? null : q.at, u); else if (u === null && (q.n = (q.n || 0) + 1) < PIC.tries) this.want = Object.assign(q, {next: performance.now() + PIC.again});
   },
   // The view shows wings, solar panels, struts and wheels in their kind's colour (部品色): such a picture stands only until the list has made one in the ship's own colours.
-  toned() { return !!st.coded && !this.heavy('', ship)/* (the list makes none of these) */ && ship.parts.some(p => /^(wing|solarPanel|strut|cockpit|wheel|leg)$/.test(p.k)); },
+  toned() { return !!st.coded && !this.heavy('', ship, Math.max(S?.hullLen || 0, ship.hull?.L || 0))/* (the list makes none of these) */ && ship.parts.some(p => /^(wing|solarPanel|strut|cockpit|wheel|leg)$/.test(p.k)); },
   // ---- from the list ----
   listed: () => titleVisible() && titleState.panel === 'examples' && !document.hidden,
   idle: () => !!view && renderHealth.mode === 'webgl' && !renderHealth.lost && !trial.on && !trial.busy && !eng.waiting && !eng.uploading && !(ship && !ship._deferredPreparation && (eng.geoGen < eng.gen || eng.statsGen < eng.gen) && !eng.error),
   // (while one is being made the preparation of the other ships waits: two Workers never build side by side)
-  get busy() { return !!this.job; },
+  get busy() { return !!this.job || this.rest > performance.now(); },
   pump() {
-    clearTimeout(this.timer); if (!this.listed()) { this.stop(); return; } this.timer = setTimeout(() => this.pump(), 400); if (this.job || !this.loaded || !this.idle() || !window.KSBoot?.createBackgroundWorker) return;
+    clearTimeout(this.timer); if (!this.listed()) { this.stop(); return; } this.timer = setTimeout(() => this.pump(), 400); if (this.busy || !this.loaded || !this.idle() || !window.KSBoot?.createBackgroundWorker) return;
     const r = listedSaves.find(r => !r.provisional && !exampleOf(r.example) && r.here && !this.fresh(r.id, r.savedAt) && !this.tried.has(r.id + '@' + r.savedAt)); if (!r) return;
-    this.tried.add(r.id + '@' + r.savedAt); const job = this.job = {worker: null, off: false}; this.make(r, job).catch(e => console.warn('picture not made', r.name, e?.message)).finally(() => { job.worker?.terminate(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} if (this.job === job) this.job = null; if (job.off) this.tried.delete(r.id + '@' + r.savedAt); });
+    if (window.KSPreload?.state?.phase === 'preparing') { window.KSPreload.interrupt(); this.rest = performance.now() + PIC.rest; return; }
+    this.tried.add(r.id + '@' + r.savedAt); const job = this.job = {worker: null, off: false}; this.make(r, job).catch(e => console.warn('picture not made', r.name, e?.message)).finally(() => { job.worker?.terminate(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} if (this.job === job) this.job = null; if (job.made) this.rest = performance.now() + PIC.rest; if (job.off) this.tried.delete(r.id + '@' + r.savedAt); });
   },
   stop() { const j = this.job; if (j) { j.off = true; j.worker?.terminate(); j.end?.(new Error('left')); } },
-  heavy: (data, d) => data.length > PIC.data || (d?.fits?.length || 0) > PIC.fits || (d?.parts?.length || 0) > PIC.parts,
+  heavy: (data, d, len = 0) => data.length > PIC.data || len > PIC.long && (data.length > PIC.far || !!d?.surfaces || (d?.fits?.length || 0) > PIC.guns) || (d?.fits?.length || 0) > PIC.fits || (d?.parts?.length || 0) > PIC.parts,
   async make(r, job) {
-    const rec = Store.local === 'idb' && !Store.db ? await LocalDB.get('saves', r.id) : await Store.find(r.id); if (!rec?.data || this.heavy(rec.data)) return;
-    const design = await unpack(rec.data); if (this.heavy('', design) || job.off) return;
+    const rec = Store.local === 'idb' && !Store.db ? await LocalDB.get('saves', r.id) : await Store.find(r.id); if (!rec?.data || this.heavy(rec.data, null, r.len)) return;
+    const design = await unpack(rec.data); if (this.heavy('', design, r.len) || job.off) return;
     window.KSPreload?.interrupt?.(); try { sessionStorage.setItem('yard.picture', JSON.stringify({id: r.id, at: r.savedAt})); } catch (e) {}
-    const w = await window.KSBoot.createBackgroundWorker(); if (job.off) { w.terminate(); return; } job.worker = w;
+    const w = await window.KSBoot.createBackgroundWorker(); if (job.off) { w.terminate(); return; } job.worker = w; job.made = true;
     const geometry = await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('took too long')), PIC.wait), end = f => v => { clearTimeout(t); f(v); }; job.end = end(rej); w.onerror = e => job.end(new Error(e?.message || 'worker')); w.onmessage = e => { const m = e.data; if (m?.id !== 1) return; if (m.type === 'fleet') end(res)(m.geometry); else if (m.type === 'error') job.end(new Error(m.message)); }; w.postMessage({type: 'fleet', id: 1, design, picture: true}); });
     w.terminate(); job.worker = null; while (live.pointerActive && !job.off) await new Promise(res => setTimeout(res, 120)); if (job.off || !geometry) return;
     const key = 'picture:' + r.id, wait = geometry.decalImages ? 600 : 0;
@@ -7736,7 +7737,8 @@ const designPics = {
     finally { view.pruneFleet(new Set([...view.fleetCache?.keys() || []].filter(k => k !== key))); if (ship) requestDraw(); else if (view.gl) { view.gl.clearColor(0, 0, 0, 0); view.gl.clear(view.gl.COLOR_BUFFER_BIT); }/* nothing else is drawn there */ }
   },
 };
-addEventListener('pagehide', () => { try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
+addEventListener('pagehide', () => { designPics.stop(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
+document.addEventListener?.('visibilitychange', () => { if (document.hidden) designPics.stop(); else designPics.pump(); });
 // One picture (the examples' are taken with it too, by scripts/ship-pictures.cjs): the finished ship from ahead and to one side, whole. key: a model that was loaded for it; without one, the ship on the design screen.
 // It is drawn over the view's own canvas, whose next frame puts the view back. A device that cannot write webp gives jpeg. '' where there is nothing to be seen, null where it cannot be taken just now (the view is lost, or squares of a great ship's surface are still to be made).
 function designPicture(key) {
@@ -7768,7 +7770,7 @@ function titleGalleryHTML() {
   <div class="gal-grid">${list.map(e => `<button type="button" class="gal-card" data-design-open="${esc(e.src)}"${e.on ? ' aria-current="true"' : ''}>${e.pic ? shipPic(e.pic) : ''}${dlIcon(e)}<span><b${e.own ? ' data-l10n-skip' : ''}>${esc(e.name)}</b><small>${fLen(e.len)} · ${esc(e.when || classWord(e.cls))}</small></span></button>`).join('') || '<p class="muted">当てはまる艦がありません。</p>'}</div>`;
 }
 function titleGalleryRender() {
-  if (titleState.panel === 'examples') designPics.pump();
+  if (titleState.panel === 'examples') designPics.pump(); else designPics.stop();
   const t = $('#title'); let el = $('#titleGallery'); if (titleState.panel !== 'examples') { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('section'); el.id = 'titleGallery'; el.className = 'gal'; el.setAttribute('aria-label', '艦の一覧'); el.dataset.dlList = ''; t.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('[data-gal-faction],[data-gal-kind]'); if (!b) return; if (b.dataset.galFaction) galState.faction = b.dataset.galFaction; else galState.kind = b.dataset.galKind; galState.top = 0; titleGalleryRender(); });
