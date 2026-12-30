@@ -39331,7 +39331,7 @@ const dutyOf = u => u.kind === 'veh' ? R.VEHICLES[u.key]?.duty || R.VEHICLES['dv
 const INONE = Object.freeze({wide: 1.9, veh: 1.1, most: .9, longer: 2400}), waitsAt = u => (u.kind === 'veh' ? INONE.veh : INONE.wide) * MAP.plan.R;
 function inOne(b, sd, o) {
  if (!MAP.free || b.goal || !sd.lift?.craft || !ferries(b, sd) || sd.blow === o.id) return false;let all = 0, here = 0;
- for (const u of b.units) { if (u.side !== sd.id || u.fixed || u.kind === 'fort') continue;const n = u.n + (u.hop ? u.pending : 0);if (!(n > 0)) continue;const v = unitValue(u, n);all += v;if (u.landed && u.n > 0 && !u.lift && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < waitsAt(u) + 100) here += v; }
+ for (const u of b.units) { if (u.side !== sd.id || u.fixed || u.kind === 'fort') continue;const n = u.n + (u.hop ? u.pending : 0);if (!(n > 0)) continue;const t = sd.tasks?.[unitBn(u)];if (t && !(t.act === 'go' && t.obj === o.id)) continue;/* 2026-12-31 by a plan: those it sends there, not the reserve or who goes elsewhere */const v = unitValue(u, n);all += v;if (u.landed && u.n > 0 && !u.lift && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < waitsAt(u) + 100) here += v; }
  if (here > all * .5) sd.half ??= b.time;else sd.half = null;if (here < all * INONE.most && !(sd.half != null && b.time - sd.half > INONE.longer)) return true;sd.blow = o.id;sd.half = null;return false;
 }
 function thinkLand(b, sd, mine, vis) {
@@ -42463,7 +42463,7 @@ function leadPlan(b, sd, mine, vis) {
   const o = b.map.objectives[t.obj];if (!o) { free.push(...us);continue; }for (const u of us) delete u.sentTo;
   if (k === main && b.map.land) { sd.focus = o.id;sd.only = sd.off = true;lead(b, sd, us, vis);sd.forces[k] = {};continue; }/* the Separatists' line: the largest of the forces draws up in it */for (const u of us) if (u.rank) { u.rank = null;u.order = {type: 'hold'}; }
   const q = Object.assign(Object.create(sd), sd.forces[k], {focus: o.id, off: true, only: true});if (b.map.land) thinkLand(b, q, us, vis);else thinkFlat(b, us, vis, o);
-  sd.forces[k] = {van: q.van ?? null, rear: q.rear ?? null, ...(MAP.free ? {on: q.on, in: q.in} : {})};
+  sd.forces[k] = {van: q.van ?? null, rear: q.rear ?? null, ...(MAP.free ? {on: q.on, in: q.in, half: q.half ?? null, blow: q.blow ?? null/* 2026-12-31 (inOne) forgotten from second to second they would wait for `most` without end: 4,700 men stood an hour before a fortress */} : {})};
  }
  for (const k of Object.keys(sd.forces)) if (!force.has(k)) delete sd.forces[k];return free;
 }

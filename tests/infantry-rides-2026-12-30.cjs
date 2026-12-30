@@ -101,3 +101,10 @@ test('the MTTs that were down before any droids go with the droids\' lines, not 
  const q=js(`const b=clash('cis','republic');while(b.time<1500&&!b.result)Ground.step(b,1);const sd=b.sides[0];return {own:sd.lines.some(L=>L.k==='-'),of:b.units.filter(u=>u.side===0&&u.kind==='veh'&&u.n>0&&u.withLine!=null).map(u=>sd.lines[u.withLine].k)};`);
  assert.equal(q.own,true,'the case is there');assert.ok(q.of.length>2&&q.of.every(k=>k!=='-'),JSON.stringify(q));
 });
+
+test('by a plan too, those flown from place to place wait for the rest no longer than they should, and the reserve is not waited for (2026-12-31)',()=>{
+ const q=js(`const G=Ground,b=clash('republic','cis'),sd=b.sides[0];while(b.time<900)G.step(b,1);const bn=u=>u.src.tag+'/'+u.src.ri+'/'+(u.bn??u.src.bi),o=b.map.objectives[0],own=()=>b.units.filter(u=>u.side===0&&u.src&&u.n>0),tags=[...new Set(own().map(bn))];sd.tasks=Object.fromEntries(tags.map((k,i)=>[k,i===tags.length-1?{act:'stay'}:{act:'go',obj:0}]));const away=()=>{for(const u of b.units)if(u.side===1){u.pos=[o.pos[0]+9000,o.pos[1]+9000];u.order={type:"hold"};}};
+const D=b.map.plan.R,put=()=>own().forEach((u,i)=>{const r=D*(bn(u)===tags.at(-1)?6:i%4?1:3);u.pos=[o.pos[0]+Math.cos(i)*r,o.pos[1]+Math.sin(i)*r];u.path=null;for(const c of u.line||[]){c.x=u.pos[0];c.y=u.pos[1];}}),go=n=>{for(let i=0;i<n;i++){put();away();G.step(b,1);}return own().filter(u=>u.order.type==='capture').length;};
+  go(6);const f=()=>sd.forces?.o0||{},half=f().half??null,first=go(6),kept=f().half===half;if(half!=null)f().half-=2401;return {half,first,kept,last:go(6),n:own().length,blow:f().blow??null};`);
+ assert.ok(q.half>0,'the clock runs');assert.equal(q.kept,true,'and is not started again every second');assert.ok(q.first<q.n/2,`${q.first} of ${q.n} go before the time`);assert.ok(q.last>q.n*.75,`${q.last} of ${q.n} go when it is over`);assert.equal(q.blow,0);
+});
