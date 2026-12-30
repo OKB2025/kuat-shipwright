@@ -13360,6 +13360,7 @@ function escortsStep(dt){
   e.V=next.velocity;e.pos=tv.add(e.pos,next.displacement);
   // The bow follows the way it moves (the flagship's heading when it is nearly still), turning at its own rate.
   const sp=tv.len(e.V);e.lvl=motion.acc>0?C.engineLevel(unit):0;const tf=sp>25&&!astern?tv.norm(e.V):trialCol(trial.R,0),k=(1-Math.exp(-dt*Math.max(0,(e.p.turnRate||0)*6)))*motion.turn;e.f=tv.norm(tv.add(e.f,tv.sub(tf,e.f),k));
+  if(e.p?.cls?.craft){let f0=e.leanF||e.f;if(tv.dot(e.f,f0)<.9){f0=e.f;e.lean=null;}/* put about by a jump */const b=e.lean||(e.lean={});craftFlyStep(b,{f:e.f,w:tv.scale(tv.sub(e.f,f0),1/dt),v:sp,up0,len:e.p.len},dt);e.leanF=e.f;if(motion.turn>0)e.R=trialFrame(b.f,b.up);}/* 2026-12-30 a craft leans into its turns */else
   if(motion.turn>0)e.R=trialFrame(e.f,tv.add(tv.scale(up0,.85),trialCol(trial.R,1),.15));
  }
  escortsDropLost();/* the same frame, before the jump step reads them */
