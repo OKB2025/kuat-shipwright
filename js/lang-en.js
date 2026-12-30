@@ -13549,9 +13549,12 @@ Object.assign(root.KS_EN.terms,{
  "縦深作戦": "Deep Operations",
  "戦列": "Line of Battle",
  "特殊作戦": "Special Operations",
+ "ゲリラ戦": "Guerrilla War",
+ "新共和国兵": "New Republic Soldier",
  "{0}（縦深作戦）": "{0} (Deep Operations)",
  "{0}（戦列）": "{0} (Line of Battle)",
  "{0}（特殊作戦）": "{0} (Special Operations)",
+ "{0}（ゲリラ戦）": "{0} (Guerrilla War)",
  "{0}：第2梯団が前へ出て突破を続ける": "{0}: the 2nd echelon goes through and presses on",
  "{0}：第2梯団を投入": "{0}: the 2nd echelon is committed",
  "{0}：中隊ごとの縦隊で進む": "{0}: the companies advance in column",
@@ -13628,6 +13631,9 @@ Object.assign(root.KS_EN.terms,{
  "戦闘団どうしの戦い": "Battle Groups in Combat",
  "攻撃側の陣営": "Attacker's Faction",
  "攻撃側の戦闘団": "Attacking Battle Group",
+ "攻撃側の動き方": "How the Attacker Fights",
+ "防御側の動き方": "How the Defender Fights",
+ "戦闘団に合わせる": "As its battle group does",
  "防御側の陣営": "Defender's Faction",
  "防御側の戦闘団": "Defending Battle Group",
  "防御側の規模": "Defender's Size",
@@ -13642,6 +13648,7 @@ Object.assign(root.KS_EN.terms,{
  "歩兵は車両に乗って前進します。第1梯団が敵の防衛線を突破し、第2梯団がその突破口から進出します。": "The infantry rides forward in its vehicles. The first echelon breaks the enemy line and the second goes on through the gap.",
  "各中隊は横隊で前進し、停止して一斉射撃します。兵力は豊富ですが、戦術ドロイドを失うと一時的に前進が止まり、射撃の効果も低下します。": "Each company advances in line, halts and fires volleys. There are many of them, but when the tactical droid is lost they stand still for a while and their fire is less effective.",
  "小部隊に分かれて敵に気づかれないように接近し、航空支援を要請します。敵の防御が手薄な地点を一斉に攻撃し、損害を受けると離脱します。": "Small teams close in unseen and call for air support. They strike together where the defence is thin and break off when they take losses.",
+ "小部隊に分かれて隠れ、敵が近づくまで撃ちません。離れた敵の小部隊、砲、司令部を集まって襲い、敵の応援が来る前に離れます。": "Small bands lie hidden and hold their fire until the enemy is close. They gather to strike his stray platoons, guns and headquarters, and are gone before help reaches him.",
  "全部": "All of it"
 });
  // A vehicle's name with a number after it (the list of what a battle group has).
@@ -14431,6 +14438,9 @@ Object.assign(root.KS_EN.terms,{
  "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
  "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
  "{0}：特殊部隊が敵の砲へ飛ぶ": "{0}: special forces fly to the enemy guns",
+ "{0}：{1}を襲う": "{0}: a raid on {1}",
+ "{0}：司令部が見当たらず、周りを探す": "{0}: the headquarters is not there; searching around",
+ "{0}：司令部を見つけられず、引き揚げる": "{0}: could not find the headquarters and is going home",
  "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
  "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は6時間。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation. It has six hours.",
  "攻撃側が揚陸艇で降り、3つの目標を次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn. Air-mobile troops board their craft again after each one and fly on to the next."
