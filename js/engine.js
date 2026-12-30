@@ -256,7 +256,7 @@ const RADIAL_CACHE_MAX = 24, radialCache = new Map(), RADIAL_SKIP = /^(gen|shiel
 // (every solid mesh of the model: hull, structures and plates, engines and nozzles, fittings, turrets; not the interior
 // machinery drawn in cutaways, the open hatches, the trial's target marker or the coarse meshes that guns got on 2026-12-30: the map is the one it was)
 const radialMeshes = geometry => Object.keys(geometry.meshes).filter(name => !RADIAL_SKIP.test(name));
-const RADIAL_STRETCH = 3 * 400000;/* points: 400,000 triangles, 14 MB; a ship with fewer is one stretch, as before */
+const RADIAL_STRETCH = 3 * 1000000;/* points: 1,000,000 triangles, 36 MB; a ship with fewer is one stretch, as before (the largest of the bundled ones, the Secutor, has 970,000) */
 function geometryRadial(geometry, len) {
   if (!geometry?.meshes || typeof C.hullRadialMap !== 'function') return null;
   const names = radialMeshes(geometry); let n = 0; for (const name of names) { const g = geometry.meshes[name]?.geo; if (g?.pos && g?.idx) n += (g.ni ?? g.idx.length); }
