@@ -14,14 +14,14 @@ test('it is bundled as the Empire\'s vehicle, of the same generation as the othe
  assert.equal(fs.existsSync(path.join(root,F.combatPath(APC))),false);assert.ok(fs.existsSync(path.join(root,b.battle.url)));
 });
 test('a squad of ten rides: three seats for the crew, seven or more for the men, by the game\'s own rule',()=>{
- const room=A.s.parts.filter(p=>p.k==='hangar'&&p.troopSeats),n=Math.floor(C.partVolume(room[0])/C.TROOP_SEAT_M3+1e-9);assert.equal(room.length,1);
+ const room=A.s.parts.filter(p=>p.k==='hangar'&&p.troopSeats).sort((a,b)=>b.c[0]-a.c[0]),n=Math.floor(room.reduce((v,p)=>v+C.partVolume(p),0)/C.TROOP_SEAT_M3+1e-9);assert.equal(room.length,2,'the room and the way out behind its door (2026-12-30, docs/doors-that-open-2026-12-30.md)');
  assert.equal(A.S.seats,3);assert.equal(A.S.crew,3,'nobody else is asked for');assert.equal(A.S.seatTroops,n);assert.ok(n>=7,`${n} seats`);
  const v=R.VEHICLES['dv_'+APC],p=G.vehicleProfile('dv_'+APC);assert.deepEqual([v.crew,v.seats,p.crew,p.troops],[3,n,3,n]);assert.ok(v.crew+v.seats>=10);
  assert.ok(apc.parts.some(q=>q.k==='cockpit'&&/分隊長/.test(q.label)),'the commander is the squad leader');
  // the room lies right behind the boarding door, with nothing of the machinery between them, and reaches the commander's seat
- const r=room[0],x0=r.c[0]-r.room[0]/2,x1=r.c[0]+r.room[0]/2,door=part(apc,tur.parts.find(q=>q.label==='艇尾・乗降扉').id),lead=apc.parts.find(q=>/車長席/.test(q.label));
- assert.ok(x0-(door.c[0]+door.s[0]/2)<.1,'door');assert.ok(lead.c[0]-lead.room[0]/2-x1<.3,'commander');
- for(const q of apc.parts)if(q.room&&q!==part(apc,r.id)&&q.k!=='cockpit'){const hit=[0,1,2].every(i=>{const e=[0,2,1][i];return Math.abs(q.c[i]-r.c[i])<(q.room[e]+r.room[e])/2-1e-6;});assert.ok(!hit,q.label+' stands in the room');}
+ const r=room[0],out=room[1],x0=out.c[0]-out.room[0]/2,x1=r.c[0]+r.room[0]/2,door=part(apc,tur.parts.find(q=>q.label==='艇尾・乗降扉').id),lead=apc.parts.find(q=>/車長席/.test(q.label));
+ assert.ok(x0-(door.c[0]+door.s[0]/2)<.1,'door');assert.ok(r.c[0]-r.room[0]/2-(out.c[0]+out.room[0]/2)<.05,'one way through');assert.ok(lead.c[0]-lead.room[0]/2-x1<.6/* .2 till the door took its share of the room */,'commander');
+ for(const q of apc.parts)if(q.room&&q!==part(apc,r.id)&&q!==part(apc,out.id)&&q.k!=='cockpit'){const hit=[0,1,2].every(i=>{const e=[0,2,1][i];return Math.abs(q.c[i]-r.c[i])<(q.room[e]+r.room[e])/2-1e-6;});assert.ok(!hit,q.label+' stands in the room');}
 });
 test('the turret and its gun are gone, the belly gun is as it was',()=>{
  for(const id of turret)assert.equal(part(apc,id),undefined,part(tur,id).label);for(const id of gun)assert.ok(!apc.fits.some(f=>f.id===id));
@@ -31,7 +31,7 @@ test('the turret and its gun are gone, the belly gun is as it was',()=>{
 });
 test('every other piece of the body is the turret version\'s own, and none is added',()=>{
  const shape=p=>['struct','traverse'].includes(p.k),body=tur.parts.filter(p=>shape(p)&&!turret.has(p.id));assert.deepEqual(apc.parts.filter(shape).map(p=>p.id),body.map(p=>p.id));for(const p of body)assert.deepEqual(part(apc,p.id),p,p.label);
- assert.deepEqual(apc.armor,tur.armor);assert.deepEqual(apc.hatches,[]);assert.ok(apc.parts.every(p=>part(tur,p.id)),'no part of its own');
+ assert.deepEqual(apc.armor,tur.armor);assert.deepEqual(apc.hatches,tur.hatches);assert.deepEqual(apc.hatches.map(h=>[h.face,h.door,h.leaf]),[['aft','flap','parts']]);assert.ok(apc.parts.every(p=>part(tur,p.id)),'no part of its own');
  // moved or resized inside: the men's room and the main cell, which keeps its volume
  const moved=apc.parts.filter(p=>JSON.stringify([p.c,p.room])!==JSON.stringify([part(tur,p.id).c,part(tur,p.id).room])).map(p=>p.k).sort();assert.deepEqual(moved,['chargeStore','hangar']);
  assert.ok(Math.abs(A.S.mainCharge.m3/T.S.mainCharge.m3-1)<.01);
