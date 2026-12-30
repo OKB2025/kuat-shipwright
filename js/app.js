@@ -2136,8 +2136,21 @@ function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfac
 const RENEW_WORK=6000,RENEW_QUIET=3000;
 // 2026-12-30 (user「重さに合わせて読み込み速度を下げる」, docs/pace-by-weight-2026-12-30.md) How fast a design of this weight may be worked out on a phone. What the page and a fresh Worker hold of it goes by its text and its guns; what is left up to PACE_PEAK is for
 // what the work lets lie, some 60 MB a second. ms: how long one Worker works before another goes on.
-const PACE_PEAK=2000/* ★ MB: a page of an iPhone 17 Pro is ended at about 2,500 */,PACE_PAGE=1000,PACE_TEXT=110/* for a million letters */,PACE_GUN=.35,PACE_WASTE=.06/* for a millisecond */;
-function designPace(text,guns,care=0){const held=Math.round(PACE_PAGE+text/1e6*PACE_TEXT+guns*PACE_GUN);return {held,care,ms:Math.round(C.clamp((PACE_PEAK-held)/PACE_WASTE,4000,16000)*[1,.8,.6][care]),rest:[600,1200,2500][care]/* ms before each change, for what the page and the Worker let go of */};}
+const PACE_PEAK=2000/* ★ MB: a page of an iPhone 17 Pro is ended at about 2,500; never more than this, on any device */,PACE_PAGE=1000,PACE_TEXT=110/* for a million letters */,PACE_GUN=.35,PACE_WASTE=.06/* for a millisecond */,PACE_LEAST=4000,PACE_LONGEST=16000/* ms */;
+// 2026-12-30 (user「落ちるメモリ量を計測してから端末によって変えるということはできない？」, docs/device-limit-2026-12-30.md) Safari tells a page neither how much memory the device has nor how much the page uses, so what a device bears is learned from what happened on it:
+// {limit: how high the work may go by the estimate of designPace; good: works that went well near it since it last moved; ok: the highest that went well since the page was last ended; bad: where that was, stage, at: when; times}. All in the MB of that estimate.
+// A page that was ended brings the limit well below where it was; works that go well raise it again by small steps, never near to `bad` while that is remembered (a week, twice as long each time it happens again).
+const LIMIT_KEY='yard.pageLimit',LIMIT_START=1800/* ★ a device of which nothing is known */,LIMIT_LEAST=1200,LIMIT_FALL=.85,LIMIT_BELOW=.9,LIMIT_STEP=1.05,LIMIT_GOOD=3,LIMIT_DAYS=7;
+const limitStart=()=>{const gb=typeof navigator!=='undefined'?+navigator.deviceMemory:NaN;/* a first hint, where the browser gives one (not Safari) */return gb>0?C.clamp(gb*300,LIMIT_LEAST,LIMIT_START):LIMIT_START;};
+function limitRead(){let q=null;try{q=JSON.parse(localStorage.getItem(LIMIT_KEY)||'null');}catch(e){}if(!q||!Number.isFinite(q.limit))q={limit:limitStart(),good:0,ok:0,bad:0,times:0};q.limit=C.clamp(q.limit,LIMIT_LEAST,PACE_PEAK);if(!(Date.now()-q.at<LIMIT_DAYS*864e5*2**Math.min(3,(q.times||1)-1)))q.bad=0;return q;}
+function limitWrite(q){try{localStorage.setItem(LIMIT_KEY,JSON.stringify(q));}catch(e){}}
+function limitPassed(load){if(!(load>0))return;const q=limitRead(),top=Math.min(PACE_PEAK,q.bad?q.bad*LIMIT_BELOW:PACE_PEAK);q.ok=Math.max(q.ok||0,load);if(load>=q.limit*.9&&q.limit<top&&++q.good>=LIMIT_GOOD){q.limit=Math.round(Math.min(top,q.limit*LIMIT_STEP));q.good=0;}limitWrite(q);}
+function limitBroken(load,stage){if(!(load>0))return;const q=limitRead(),odd=load<q.ok*.95/* more than this has gone well: something else on the device may have taken the room, so the place itself says little */;q.limit=Math.round(Math.max(LIMIT_LEAST,odd?q.limit*LIMIT_BELOW:Math.min(q.limit,load)*LIMIT_FALL));if(!odd)Object.assign(q,{ok:0,bad:load,times:(q.times||0)+1});Object.assign(q,{good:0,stage,at:Date.now()});limitWrite(q);}
+function designPace(text,guns,care=0){const held=Math.round(PACE_PAGE+text/1e6*PACE_TEXT+guns*PACE_GUN),limit=limitRead().limit,within=top=>C.clamp((top-held)/PACE_WASTE,PACE_LEAST,PACE_LONGEST);
+ return {held,care,ms:Math.round(care?Math.min(within(limit),within(LIMIT_START)*(care>1?.6:.8)):within(limit)),since:Date.now(),most:held,rest:care?care>1?2500:1200:held+PACE_LEAST*PACE_WASTE>limit?900/* heavier than the device bears even in the shortest stretches */:600/* ms before each change, for what the page and the Worker let go of */};}
+// How high this work has gone by that estimate: what the design takes, and what the Worker that is at it has let lie since it began (paceAnew: another one goes on). A light design that is done in a moment says nothing about the device.
+function paceLoad(){const p=typeof eng!=='undefined'&&eng.pace;if(!p?.since)return 0;return p.most=Math.max(p.most,Math.round(p.held+C.clamp(Date.now()-p.since,0,p.ms)*PACE_WASTE));}
+function paceAnew(){if(eng.pace?.since){paceLoad();eng.pace.since=Date.now();}}
 function onEngineWorked(msg){eng.work=msg.ms;engineRenewSoon();}
 let renewTimer=0;
 function engineRenewSoon(){if(typeof heavyPage!=='function'||!heavyPage())return;clearTimeout(renewTimer);renewTimer=setTimeout(async()=>{if(eng.waiting||eng.statsGen<eng.gen||eng.interior?.early||live.active){engineRenewSoon();return;}if((eng.work||0)<(eng.pace?eng.pace.ms*.45:RENEW_WORK)||typeof trial!=='undefined'&&(trial.on||trial.busy)||document.hidden)return;await engineRenew();},RENEW_QUIET);}
@@ -2152,8 +2165,14 @@ const careNames=s=>[s?.saveId&&'#'+s.saveId,s?.name&&'='+s.name].filter(Boolean)
 function careSet(names,n){if(!names.length)return;const q=careList();for(const k of names)q.of[k]=n;const all=Object.keys(q.of);for(const k of all.slice(0,Math.max(0,all.length-60)))delete q.of[k];try{localStorage.setItem(CARE_KEY,JSON.stringify(q));}catch(e){}}
 function designCare(s){if(typeof heavyPage!=='function'||!heavyPage())return 0;const of=careList().of;return Math.min(2,Math.max(0,...careNames(s).map(k=>+of[k]||0)));}
 
-function pageStage(s){pageStageNow=s;try{if(s&&PAGE_STAGES[s][1]!=null&&typeof loadShare==='function')loadShare(PAGE_STAGES[s][1]);const tab=window.sessionStorage;if(!s)tab.removeItem(PAGE_STAGE);else if(heavyPage())tab.setItem(PAGE_STAGE,JSON.stringify({s,name:ship?.name||'',id:ship?.saveId||'',v:pageVersion()}));}catch(e){}}
-function pageStageRead(){let q=null;try{q=JSON.parse(window.sessionStorage.getItem(PAGE_STAGE)||'null');}catch(e){}pageStage(null);addEventListener('pagehide',()=>pageStage(null));const w=q&&PAGE_STAGES[q.s];if(w)careSet(careNames({saveId:q.id,name:q.name}),2);return w?`前回、「${esc(q.name||'設計')}」の${w[0]}時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 ${esc(q.v||'不明')}${q.v&&q.v!==pageVersion()?' → '+esc(pageVersion()):''}）`:'';}
+function pageStage(s){pageStageNow=s;try{if(s&&PAGE_STAGES[s][1]!=null&&typeof loadShare==='function')loadShare(PAGE_STAGES[s][1]);const tab=window.sessionStorage;if(!s)tab.removeItem(PAGE_STAGE);else if(heavyPage())tab.setItem(PAGE_STAGE,JSON.stringify(stageMark={s,name:ship?.name||'',id:ship?.saveId||'',v:pageVersion(),t:Date.now(),...(typeof document!=='undefined'&&document.hidden?{away:1}:{}),load:LIMIT_STAGES.includes(s)&&typeof paceLoad==='function'?paceLoad():0}));}catch(e){}stageBeat(s);}
+// Whether the browser ended the page or the user left it: the note tells when the page last ran, every other second, and whether it was out of sight then. The browser puts a page that it ended up again at once; one that was swiped away, or ended behind
+// another app, comes back later or was out of sight.
+const STAGE_BEAT=2000,STAGE_GAP=30000,LIMIT_STAGES=['open','figures','edit','renew'];let stageMark=null,stageBeatT=0;
+function stageNote(){if(!stageMark||!pageStageNow)return;stageMark.t=Date.now();if(stageMark.load&&pageStageNow!=='renew')stageMark.load=paceLoad();if(document.hidden)stageMark.away=1;else delete stageMark.away;try{window.sessionStorage.setItem(PAGE_STAGE,JSON.stringify(stageMark));}catch(e){}}
+function stageBeat(s){if(typeof setInterval!=='function'||typeof document==='undefined')return;clearInterval(stageBeatT);if(!s){stageMark=null;return;}if(!heavyPage())return;stageBeatT=setInterval(stageNote,STAGE_BEAT);if(!stageBeat.on){stageBeat.on=true;document.addEventListener('visibilitychange',stageNote);}}
+const stageLeft=q=>!!q.away||q.t>0&&(typeof performance!=='undefined'&&performance.timeOrigin||Date.now())-q.t>STAGE_GAP;
+function pageStageRead(){let q=null;try{q=JSON.parse(window.sessionStorage.getItem(PAGE_STAGE)||'null');}catch(e){}pageStage(null);addEventListener('pagehide',()=>pageStage(null));const w=q&&!stageLeft(q)&&PAGE_STAGES[q.s];if(w){careSet(careNames({saveId:q.id,name:q.name}),2);if(typeof limitBroken==='function')limitBroken(q.load,q.s);}return w?`前回、「${esc(q.name||'設計')}」の${w[0]}時にページが閉じました。設計は残っています。この設計は、次からゆっくり慎重に計算します。（版 ${esc(q.v||'不明')}${q.v&&q.v!==pageVersion()?' → '+esc(pageVersion()):''}）`:'';}
 // While a design opens, how far the wait is moves on by itself: quickly at first, ever more slowly the longer it takes, and never to its end. How long it may take goes by the length of the design's text (MC70: 1.5 million letters, about a minute with a change
 // of Worker and half of it without). Each change of Worker brings it to its own share at least.
 const OPEN_SHARE=.92,OPEN_MS=text=>Math.max(3000,text/1e6*(YardEngineClient.renew&&heavyPage()?40000:20000));/* ★ */
@@ -2162,7 +2181,7 @@ function openShare(text){if(typeof loadShare!=='function')return;clearInterval(o
 // Between two long pieces of the Worker's work on a design that was opened: another Worker goes on, or the same one where there can be none.
 const APART_REST=600;/* ★ ms the Worker rests first: its engine clears some of what the work let go of, before the ship is written down on top of it */
 const APART_SHARE={skin:.25,shapes:.75,figures:OPEN_SHARE};
-async function onEngineApart(msg){if(msg.gen===eng.gen&&typeof loadShare==='function'&&pageStageNow)loadShare(APART_SHARE[msg.next]);if(msg.gen===eng.gen)await new Promise(r=>setTimeout(r,eng.pace?.rest||APART_REST));if(msg.gen===eng.gen&&eng.sentGen===eng.gen&&await YardEngineClient.renew(msg.gen).catch(()=>false))eng.work=0;YardEngineClient.post({type:'goOn',gen:msg.gen});}
+async function onEngineApart(msg){if(msg.gen===eng.gen&&typeof loadShare==='function'&&pageStageNow)loadShare(APART_SHARE[msg.next]);if(msg.gen===eng.gen)await new Promise(r=>setTimeout(r,eng.pace?.rest||APART_REST));if(msg.gen===eng.gen&&eng.sentGen===eng.gen&&await YardEngineClient.renew(msg.gen).catch(()=>false)){eng.work=0;if(typeof paceAnew==='function')paceAnew();}YardEngineClient.post({type:'goOn',gen:msg.gen});}
 async function engineRenew(){
   if(!YardEngineClient.renew||!ship||dragSnap||eng.waiting||eng.uploading||eng.scheduled||eng.error||eng.sentGen!==eng.gen||eng.statsGen!==eng.gen||eng.adoptedGen!==eng.gen||eng.geoGen!==eng.gen||(eng.work||0)<RENEW_WORK/3)return false;
   const was=pageStageNow;pageStage('renew');try{const ok=await YardEngineClient.renew(eng.gen);eng.work=0;return ok;}finally{if(pageStageNow==='renew')pageStage(was);}
@@ -2396,7 +2415,7 @@ function onEngineStats(msg) {
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
-  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.statsMs||0);if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'||pageStageNow==='edit')){if(pageStageNow!=='edit'&&eng.pace?.care===2)careSet(careNames(ship),1);pageStage(null);}
+  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.statsMs||0);if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'||pageStageNow==='edit')){if(pageStageNow!=='edit'&&eng.pace?.care===2)careSet(careNames(ship),1);if(typeof limitPassed==='function')limitPassed(paceLoad());pageStage(null);}
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.early?{early:true,S,zones:null,decks:null,key:null}/* 2026-12-30 a bundled ship's shipped figures: the tables of its zones and decks come with the Worker's own */:msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
@@ -2767,6 +2786,8 @@ function setShip(s, opts) {
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
   if (typeof keptResults !== 'undefined') keptResults.clear();/* 2026-12-28 */
+  // 2026-12-30 (code audit) Nothing is asked for a design that is put back unopened, so an answer still under way for the one before had the newest number and was taken into it, and saved with it.
+  if(s._deferredPreparation&&eng.gen){eng.gen++;eng.sentGen=eng.geoGen=eng.statsGen=eng.adoptedGen=eng.gen;}
   eng.designGen = eng.gen + 1; eng.reset = true; eng.fitOnGeometry = true; eng.keepCam = !!(opts && opts.keepCam);
   meshStore.geos = {}; meshStore.ranges = null; meshStore.bounds = null; meshStore.dims = null; meshStore.districts = null; view?.dropDistricts?.(view); meshStore.pendingGeometry = null; meshStore.pendingSurfaceGeometry = null; meshStore.plates = null; if (view) { if (view.lines?.armorPlates) view.lines.armorPlates.count = 0; for (const k of Object.keys(view.meshes || {})) if (view.meshes[k]) view.meshes[k].count = 0; }
   if(!s._deferredPreparation){showBusyOverlay(opts?.busyText,true);touch('all');if(view)previewDraft();}
@@ -2791,6 +2812,7 @@ function newSaveId() {
   return 'ship-' + (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)));
 }
 function restore(json) {
+  if (typeof stepText === 'function') json = stepText(json);
   // Undo keeps the editor's objects (and their caches) and patches the design.
   const kept = typeof keptResults !== 'undefined' ? keptResults.get(json) : null, before = view && !kept ? JSON.parse(JSON.stringify(ship,(key,value)=>key.startsWith('_')?undefined:value)) : null;
   const state = JSON.parse(json);let src;
@@ -2837,7 +2859,7 @@ function snapDecksAfterEdit(before){try{if(before!==undefined&&before===deckBoxe
 const KEPT_BYTES = 96e6, KEPT_STEPS = 12, KEPT_PHONE = 24e6/* 2026-12-30 on a phone, where the page is ended for taking too much: what weighs more than this is worked out again */, keptResults = new Map();
 const privatesOf = o => { const out = {}; for (const k of Object.keys(o)) if (k[0] === '_') out[k] = o[k]; return out; };
 function resultsNow() {
-  if (!ship?._client || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
+  if (!ship?._client || ship._deferredPreparation || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
   const kept = {ship: privatesOf(ship), items: {}, mesh: {...meshStore, geos: {...meshStore.geos}}, bytes: eng.genBytes?.gen === eng.gen ? eng.genBytes.n : 16e6, S: null};
   for (const k of ['pendingGeometry', 'pendingSurfaceGeometry', 'pendingStatsGeometry', 'pendingPlacementResolution', 'plates']) delete kept.mesh[k];
   for (const list of ['parts', 'fits', 'hatches']) kept.items[list] = new Map((ship[list] || []).map(o => [o.id, {o, own: privatesOf(o)}]));
@@ -2846,8 +2868,8 @@ function resultsNow() {
 }
 function keepResults(step, kept) {
   if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
-  let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
-  const phone = heavyPage(); for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= q.bytes; }
+  const phone = heavyPage(), weight = (k, q) => q.bytes + (phone ? k.length * 2 : 0)/* 2026-12-30 the step's own text, held as the key */; let sum = 0; for (const [k, q] of keptResults) sum += weight(k, q);
+  for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= weight(k, q); }
 }
 // The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
 function showKept(kept) {
@@ -2893,8 +2915,30 @@ function endDrag() {
 function undo() { if(typeof shpSettle==='function')shpSettle();if(typeof designUIEditSession==='function'&&designUIEditSession()){endDrag();if(undoStack.length<=designUIEditSession().undo.length)return;} if (!undoStack.length) return; if (typeof stepAside === 'function') stepAside(redoStack); else redoStack.push(snap()); lastOp = '元に戻す'; const step = undoStack.pop(); if (typeof dsMarkUndone === 'function') dsMarkUndone(); restore(step); }
 function redo() { if(typeof shpSettle==='function')shpSettle();if (!redoStack.length) return; const clean = typeof dsDirty === 'function' && !dsDirty(); if (typeof stepAside === 'function') stepAside(undoStack); else undoStack.push(snap()); lastOp = 'やり直し'; const step = redoStack.pop(); if (typeof dsMarkRedone === 'function') dsMarkRedone(clean); restore(step); }
 function stepAside(stack) { const had = resultsNow(), now = snap(); stack.push(now); keepResults(now, had); }
+// 2026-12-30 (docs/undo-weight-2026-12-30.md) Every step is the whole design as text: 2.6 MB for an MC-70 (two bytes a letter as soon as one of them is Japanese), 150 MB for the 60 steps that are kept. All but the last STEP_WHOLE of a stack are therefore put
+// by as what is different from the step before (to: that one; a, b: how many letters at its beginning and at its end are the same; own: what stands between them, as bytes, for a piece cut out of a text would keep the whole of it), or, every STEP_CHAIN
+// steps and where little is the same, as the whole text in bytes. stepText gives the text of either.
+const STEP_WHOLE = 2, STEP_CHAIN = 8, STEP_LEAST = 50000/* letters: a small design's steps stay as they are */;
+let stepLast = null;/* the step put by last, with its text: the next one is compared with it */
+function stepText(step) {
+  if (typeof step === 'string' || !step) return step; const chain = [], read = new TextDecoder(); let q = step; for (; typeof q !== 'string' && q.to; q = q.to) chain.push(q);
+  let text = typeof q === 'string' ? q : read.decode(q.own); while (chain.length) { const p = chain.pop(); text = text.slice(0, p.a) + read.decode(p.own) + text.slice(text.length - p.b); } return text;
+}
+function stepPacked(text, before) {
+  const pair = c => c >= 0xd800 && c < 0xe000/* half a letter: it is not cut there */; let q = null;
+  if (before && (before.depth || 0) < STEP_CHAIN) {
+    const was = stepLast?.step === before ? stepLast.text : stepText(before), n = Math.min(was.length, text.length); let a = 0, b = 0;
+    while (a < n && was.charCodeAt(a) === text.charCodeAt(a)) a++; while (b < n - a && was.charCodeAt(was.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
+    while (a > 0 && pair(text.charCodeAt(a - 1))) a--; while (b > 0 && pair(text.charCodeAt(text.length - b))) b--;
+    if (text.length - a - b < text.length / 3) q = {to: before, a, b, own: new TextEncoder().encode(text.slice(a, text.length - b)), depth: (before.depth || 0) + 1};
+  }
+  q ||= {own: new TextEncoder().encode(text), depth: 0}; if (stepText(q) !== text) return text; stepLast = {step: q, text}; return q;
+}
+// Where a step that somebody kept hold of (取消 in 区画, all faces at once) stands now: it may have been put by since, so what is not found as it is is looked for by its text, from the newest on. -1: nowhere.
+function stepFind(stack, held) { let i = stack.lastIndexOf(held); if (i >= 0 || held == null) return i; const text = stepText(held); for (i = stack.length - 1; i >= 0 && stepText(stack[i]) !== text; i--); return i; }
+function stepsPack(stack) { if (typeof TextEncoder === 'undefined') return; for (let i = 0; i < stack.length - STEP_WHOLE; i++) if (typeof stack[i] === 'string' && stack[i].length >= STEP_LEAST) stack[i] = stepPacked(stack[i], typeof stack[i - 1] === 'object' ? stack[i - 1] : null); }
 function undoTrim() { const step = undoStack.shift(); if (typeof dsMarkTrimmed === 'function') dsMarkTrimmed(step); }
-function updateUndo() { if (typeof dsMarkButton === 'function') dsMarkButton(); const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
+function updateUndo() { if (typeof stepsPack === 'function') { stepsPack(undoStack); stepsPack(redoStack); if (!undoStack.length && !redoStack.length) stepLast = null; } if (typeof dsMarkButton === 'function') dsMarkButton(); const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
 function updateName() { const el = $('#shipName'); el.textContent = ship.name; el.setAttribute('aria-label', T('艦名と設計図')); }
 // Performance figures arrive from the engine after each edit settles.
 function scheduleStats(delay) {
@@ -6158,7 +6202,7 @@ function designUIMetrics(){
 // reason: 直す selects it; 元に戻す takes back the edit that put it there or moved it, when that was the last one; after other edits only the part itself is taken off (外す). Saving and launching keep their rules.
 const designFault={shut:'',key:'',html:''};
 function designFaultText(item,list){return (list==='fits'?T(C.FITS[item.k]?.name||item.k):T(C.partLabel(item)))+' #'+item.id+'：'+T(C.placementFailureRecord?.(item)?.error||item._placementFailureMessage||'配置の計算で問題が見つかりました。位置や接続を修正してください。');}
-function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
+function designFaultLast(item,list){const step=undoStack[undoStack.length-1];if(!step)return false;try{const was=JSON.parse(typeof stepText==='function'?stepText(step):step)[list]?.find(q=>q.id===item.id);return !was||C.placementPendingInputKey(was)!==C.placementPendingInputKey(item);}catch(e){return false;}}
 function designFaultBar(stage){
  const el=$('#designFaultBar');if(!el)return;const rows=(stage.failed||[]).map(t=>({list:t.list,item:selFind(t.list,t.id)})).filter(r=>r.item),session=designUIEditSession(),on=rows.length>0&&fleet.mode==='design'&&!trial.on&&!session&&!titleVisible();
  const key=on?rows.map(r=>r.list+r.item.id+r.item.placement?.validationSourceKey).join():'';if(!on||designFault.shut===key){el.hidden=true;designFault.key='';return;}el.hidden=false;const at=key+'|'+undoStack.length;if(designFault.key===at)return;designFault.key=at;
@@ -6575,7 +6619,7 @@ function dsItemHTML(q){
 function dsMarkSync(q){
  if(!q){dshelf.mark=null;return;}/* closed, or a window over it: what is done there is not the part's */
  const ids=[q.list+q.it.id,...['parts','fits'].flatMap(l=>[...(st.multi?.[l]||[])].map(id=>l+id))],m=dshelf.mark,came=dshelf.came;dshelf.came=null;if(m&&m.ship===ship&&m.ids.some(id=>ids.includes(id))){m.ids=ids;if(m.at>undoStack.length)m.at=undoStack.length;return;}
- let at=undoStack.length;if(came){const has=s=>!s.endsWith(`"_historySaveId":${JSON.stringify(ship.saveId)}}`)/* the design that was open before this one */||new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(undoStack[i])){at=i;break;}}
+ let at=undoStack.length;if(came){const has=s=>!s.endsWith(`"_historySaveId":${JSON.stringify(ship.saveId)}}`)/* the design that was open before this one */||new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(typeof stepText==='function'?stepText(undoStack[i]):undoStack[i])){at=i;break;}}
  dshelf.mark={ship,ids,at,past:0,before:null,made:at<undoStack.length};
 }
 // The part now open is one that was put on or copied a moment ago.
@@ -6890,7 +6934,7 @@ function dspFold(panel){
 // ---- 区画: the ship's inside, one compartment, one partition, one deck at a time ----
 // The buttons and sliders carry the names the zone windows' own handlers know (bindZones): what they do, and the undo steps, are theirs.
 function dszMark(P=dsPages.zones){// what 取消 goes back to: the design as it was when the page was opened, or at the last 決定
- if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,at=m.top===undefined?(undoStack.length>=m.n?m.n:0):undoStack.lastIndexOf(m.top)+1;
+ if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,i=m.top===undefined?-1:typeof stepFind==='function'?stepFind(undoStack,m.top):undoStack.lastIndexOf(m.top),at=m.top===undefined?(undoStack.length>=m.n?m.n:0):i+1;if(i>=0)m.top=undoStack[i];/* found at once the next time */
  return {at,dirty:undoStack.length>at};
 }
 function dszEnd(keep,P=dsPages.zones){const {at,dirty}=dszMark(P);P.mark=null;if(!keep&&dirty){if(dragSnap)endDrag();undoStack.length=at+1;undo();}renderPanel();refreshZoneOverlay(true);}
@@ -7579,7 +7623,7 @@ function dsetClick(b){
 // The thickness or density of all faces at once goes to each of them; one press, one step back.
 function dsetWrite(el,v,done,typed){
  const a=el.dataset.structureFaceArmor!=null?'structureFaceArmor':el.dataset.structureFaceDens!=null?'structureFaceDens':null;if(!a||dset.face!=='all'){if(a&&!done)return;dsetPut(el,v,done,typed);return;}if(!done)return;
- const keep=undoStack[undoStack.length-1],faces=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].map(e=>e.dataset[a]);for(const f of faces){const e=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].find(x=>x.dataset[a]===f);if(e)dsetPut(e,v,true);}const from=keep===undefined?1:undoStack.lastIndexOf(keep)+2;if(undoStack.length>from){undoStack.splice(from);updateUndo();}
+ const keep=undoStack[undoStack.length-1],faces=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].map(e=>e.dataset[a]);for(const f of faces){const e=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].find(x=>x.dataset[a]===f);if(e)dsetPut(e,v,true);}const from=keep===undefined?1:(typeof stepFind==='function'?stepFind(undoStack,keep):undoStack.lastIndexOf(keep))+2;if(undoStack.length>from){undoStack.splice(from);updateUndo();}
 }
 function dsetInput(t,done){
  const el=dsetFind(t.dataset.set);if(!el)return;if(t.type==='range'||t.type==='number'){const v=Number(t.value);if(t.value===''||!Number.isFinite(v)){if(!done)return;if(t.type==='number'&&el.type==='number'&&el.placeholder&&el.value!==''){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();}else shelfSync();return;}const s=dsetSpan(el),to=t.type==='range'&&s.hi>s.lo?+(Math.round(v/(s.step/10||1))*(s.step/10||1)).toPrecision(10):v;
@@ -8094,9 +8138,10 @@ const titleVehicle = () => titleState.cls === 'vehicle';
 function titleKind(vehicle) { if (titleVehicle() !== vehicle) for (const k of TITLE_FIELDS) [titleState[k], titleOther[k]] = [titleOther[k], titleState[k]]; }
 const titleApi = {show: () => showTitle(), hide: () => hideTitle(), get visible() { return !$('#title')?.hidden; }};
 // The saved designs for the screen the title gives way to, read while it still stands; null: something else has been pressed meanwhile. A list that takes its time has the loading screen.
-async function titleSaves(none = []) {
+// here: what has to hold for the reading to count, where it is not 'nothing else was pressed'.
+async function titleSaves(none = [], here = null) {
   const at = openTurn, was = titleVisible(); loadWait('保存した設計を準備しています', 'list'); let list; try { list = await Store.list(); } catch (e) { list = none; } finally { loadWaitEnd(); }
-  return at === openTurn && was === titleVisible() ? list : null;
+  return (here ? here() : at === openTurn) && was === titleVisible() ? list : null;
 }
 function titleVisible() { const t = $('#title'); return !!t && !t.hidden; }
 // 2026-12-30 (user「母港のホログラムは固定で…代表的艦艇をランダムで出す形(動画)で」, docs/title-film-2026-12-30.md) Beside the menu stands the hologram of one of these ships, another one each time the harbour opens. It is a film
@@ -16813,8 +16858,14 @@ const fleetPending=new Map();
 // the engine's: the engine loads its model without computing its figures again (the Imperial II's took 44 s); with another
 // key, or a surface design, the figures are computed as before.
 const fleetExampleOptions=source=>fleetExampleData(source)?{lite:true}:{};
+// Of the two lists the one read last knows the newer save.
+function newestSave(source){let vs=null;try{vs=voy.saves;}catch(e){}const a=findSave(fleet.saves,source),b=findSave(vs,source);return a&&b?b.savedAt>a.savedAt?b:a:a||b;}
+// The key of 'save:<id>' as it is saved now, or null.
+function saveKeyNow(source){let vs=null,at=-Infinity;try{vs=voy.saves;}catch(e){}for(const r of [...(fleet.saves||[]),...(vs||[])])if('save:'+r.id===source&&r.savedAt>at)at=r.savedAt;return at>-Infinity?source+'-'+at:null;}
 async function fleetAssetLoad(source,opts={}){
- const cached=fleet.assets.get(source);
+ let cached=fleet.assets.get(source);
+ // 2026-12-30 (code audit) 'save:<id>' is the design as it is saved now: the one made ready before it was saved again stays under its own key only.
+ if(cached&&source.startsWith('save:')){const now=saveKeyNow(source);if(now&&cached.key!==now)cached=null;}
  if(cached?.p?.catalogOnly){for(const [key,a]of fleet.assets)if(a===cached){fleet.assets.delete(key);view?.fleetCache?.delete(key);C.setHullRadial?.(key,null);}}
  else if(cached)return cached.stats||opts.lite?cached:fleetAssetStats(cached);
  let payload=null,key=source,alias=null;
@@ -16822,8 +16873,7 @@ async function fleetAssetLoad(source,opts={}){
  // An embarked design is a snapshot, independent of the current draft or the source save.
  else if(Rts.CRAFT[source]?.blueprint){payload={design:Rts.CRAFT[source].blueprint};}
  else if(source.startsWith('save:')){
-  let vs=null;try{vs=voy.saves;}catch(e){}
-  let rec=findSave(fleet.saves,source)||findSave(vs,source)||(typeof roomRec==='function'?roomRec(source):null)/* 2026-12-28 a design of the battle by turns, held in memory only */;
+  let rec=newestSave(source)||(typeof roomRec==='function'?roomRec(source):null)/* 2026-12-28 a design of the battle by turns, held in memory only */;
   if(!rec){try{const all=await Store.list();fleet.saves=all;rec=findSave(all,source);}catch(e){}}
   if(!rec)throw new Error('保存艦が見つかりません');
   key='save:'+rec.id+'-'+rec.savedAt;if(source!==key)alias=source;
@@ -18011,7 +18061,7 @@ function bindUserParts(){
 st.importRaw=null;st.importOpt={unit:'m',scale:1,up:'y',forward:'x'};let importCache=null;
 function importResult(){
  const r=st.importRaw;if(!r)return null;const key=JSON.stringify(st.importOpt);if(importCache?.raw===r&&importCache.key===key)return importCache.res;
- const res=C.meshImportPart(r.parsed,st.importOpt);importCache={raw:r,key,res};return res;
+ let res;try{res=C.meshImportPart(r.parsed,st.importOpt);}catch(e){console.error(e);res={error:'この形は取り込めませんでした。面の少ないファイルで試してください'};}/* 2026-12-30 a shape that fails says so; the panel and the 3D view go on */importCache={raw:r,key,res};return res;
 }
 function importCardHTML(){
  const o=st.importOpt,r=st.importRaw,res=importResult(),sel=(k,opts)=>`<select data-impopt="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(o[k])===v?' selected':''}>${l}</option>`).join('')}</select>`;
@@ -18620,19 +18670,24 @@ async function voyExampleFigures(previous,source){
  if(voyProfileStale(d))return null;fleet.figures.set(source,f.profile);return d;
 }
 // 2026-12-30 One of the player's own that was saved again since it was made ready: the design of before.
-function voySaveStale(source,d){const r=d.src==='save'&&/^save:/.test(source)?findSave(voy.saves,source):null;return !!r&&d.key!==voySaveKey(r);}
-async function voyPrepare(source) {
+// The source to make a ship's design ready from again: its save, or the drawing board while the same design lies there; null while it is the newest there is.
+function voyShipAgain(sh){const d=voyShipDesign(sh);if(d?.src==='save'){const r=newestSave('save:'+d.saveId);return r&&voySaveKey(r)!==d.key?'save:'+r.id:null;}return d?.src==='current'&&voyBoardStale(d)&&d.board===ship.saveId?'current':null;}
+let voyBoardKept=null;
+const voyBoardKey=()=>{if(voyBoardKept?.ship!==ship){voyBoardKept={ship,key:voyPlainKey(ship)};Promise.resolve().then(()=>{voyBoardKept=null;});}return voyBoardKept.key;};/* written out once for all that ask in one go: some 50 ms for a large ship */
+const voyBoardStale=d=>!!(d?.plain&&typeof ship!=='undefined'&&ship&&d.plain!==voyBoardKey());
+function voySaveStale(source,d){if(source==='current')return voyBoardStale(d);const r=d.src==='save'&&/^save:/.test(source)?newestSave(source):null;return !!r&&d.key!==voySaveKey(r);}
+async function voyPrepare(source, again = false) {
  // source: 'current' | 'save:<id>' | example key
  const previous=voy.designs.get(source);
  // (the ship on the drawing board, whose doctrine was changed since it was prepared: the same ship, used as it says now)
  if (source==='current'&&previous?.plain&&ship&&previous.plain===voyPlainKey(ship)){previous.info=R.withDoctrine(previous.info,ship.doctrine);previous.doctrineSet=!!C.cleanDoctrine(ship.doctrine);}
  if (previous&&!voyProfileStale(previous)&&!voySaveStale(source,previous)) return previous;
- if (voy.pending.has(source)) return voy.pending.get(source);
+ if (voy.pending.has(source)) { const d = await voy.pending.get(source);return !again && voySaveStale(source, d) ? voyPrepare(source, true) : d; }/* the job may have begun before the design was saved once more */
  const job = (async () => {
   // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) An example's figures ship with the game: a battle takes them without its 3D model, which is made in the background (it used to wait
   // for the model of every class, one after another).
   if(previous?.src==='example'&&!previous.paint&&typeof fleetExampleData==='function'&&fleetExampleData(source)&&!fleet.assets.get(source)?.stats){const d=await voyExampleFigures(previous,source);if(d){voy.designs.set(source,d);return d;}}
-  const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, a = await fleetAsset(source), S = a.stats, p = C.emptyDesignProfile(a.p);
+  const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, board = plain?ship.saveId:null;let a = await fleetAsset(source);if(typeof saveKeyNow==='function'){const now=saveKeyNow(source);if(now&&a.key!==now)a = await fleetAsset(source);}const S = a.stats, p = C.emptyDesignProfile(a.p);
   if(p.catalogOnly||previous?.src==='example'&&p.profileVersion!==C.FLEET_PROFILE_VERSION){
    // fleetAsset has already cached this response and uploaded its geometry.
    // Remove every alias too, so a retry can request the current worker result.
@@ -18642,7 +18697,7 @@ async function voyPrepare(source) {
   // (a design of a made faction this device does not know serves every faction, as 全陣営 does)
   const df = C.DESIGN_FACTIONS[a.design?.faction] && a.design.faction !== 'any' && a.design.faction !== 'civil'/* 2026-12-27 no side's own */ ? a.design.faction : null, sv = /^save:(.+)-\d+$/.exec(a.key);
   const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(R.designInfo(S, p), example ? voyDoctrineOf(previous.base || source) : a.design?.doctrine) : R.designInfo(S, p), doctrineSet: example ? !!previous.doctrineSet : !!a.design?.doctrine, model: voyModelNow(p), loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design)), ...(a.design?.shipClass === 'vehicle' ? {vehicle: true} : {})} : {})};
-  if(plain)d.plain=plain;voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
+  if(plain){d.plain=plain;d.board=board;}voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
  })();
  voy.pending.set(source, job);try { return await job; } finally { voy.pending.delete(source); }
 }
@@ -19074,11 +19129,19 @@ function voyDefaultCarried(d) { const out = []; for (const r of d.loadPreset?.ai
 async function voyEnsureDesigns(ob) {
  if (!ob) return;/* 2026-12-25 #225 a side left to お任せ has no order of battle yet (a draft read at the start) */
  voyRefreshFleetPrices(ob);
- const miss = voyObShips(ob).flatMap(sh=>[sh,...(sh.carried||[])]).filter(sh => !voyShipDesign(sh)||voyProfileStale(voyShipDesign(sh)));if (!miss.length) return;
- const source=sh=>voyShipDesign(sh)?.key||sh.src||sh.key;
- for (const src of [...new Set(miss.map(source).filter(Boolean))]) { try { const d = await voyPrepare(src); for (const sh of miss) if (source(sh)===src) sh.key = d.key; } catch (e) { console.warn('design not ready', src, e.message); } }
- if (voy.screen === 'setup') voyRenderSetup();
+ const miss = voyObShips(ob).flatMap(sh=>[sh,...(sh.carried||[])]).filter(sh => !voyShipDesign(sh)||voyProfileStale(voyShipDesign(sh))||voyShipAgain(sh));if (!miss.length) return;
+ const again=new Map(miss.map(sh=>[sh,voyShipAgain(sh)])),from=new Map(miss.map(sh=>[sh,again.get(sh)||voyShipDesign(sh)?.key||sh.src||sh.key])),source=sh=>from.get(sh);let own=0,failed=false;/* 2026-12-30 (code audit) a design saved again went on sailing with the figures of before */
+ for (const src of [...new Set(miss.map(source).filter(Boolean))]) { try { const d = await voyPrepare(src); for (const sh of miss) if (source(sh)===src) { if (d.src==='save'&&again.get(sh)) own++;sh.key = d.key; } } catch (e) { failed = true;console.warn('design not ready', src, e.message); } }
+ if (own) voy.poolGen++;/* an enemy fleet put together from the designs is made again */if (voy.screen === 'setup') voyRenderSetup();return failed;
 }
+// 2026-12-30 (code audit) Before the battle: no ship of these fleets sails as its design was before it was saved again.
+async function voyNewestObs(obs) {
+ const old = () => obs.some(ob => voyObShips(ob).some(sh => [sh, ...(sh.carried || [])].some(voyShipAgain)));if (!old()) return;
+ let failed = false;if (typeof titleVisible === 'function' && titleVisible()) loadWait('艦艇の性能を更新中…', 'battle');/* (the small card does not come over the title) */else showBusyOverlay('艦艇の性能を更新中…', false, 'battle');try { for (const ob of obs) if (await voyEnsureDesigns(ob)) failed = true; } finally { hideBusyOverlay(); }
+ if (failed && old()) toast('保存し直した設計を読めないため、前の性能で出撃します');
+}
+// (false when the player has gone elsewhere meanwhile)
+async function voyNewestShips(s) { await voyNewestObs([0, 1].map(k => voySideOb(s, k)).filter(Boolean));return voy.setup === s && !!voy.open; }
 // People and materials a ship draws: crew, pilots and embarked troops; provisions
 // for them, stores by tonnage and a fixed allowance per hull.
 function voyShipDemand(sh, faction) {
@@ -19833,6 +19896,7 @@ async function voyDesignRecord(r, text = null, guest = '') {
 }
 // The file of what the player's side would sail with. left: the ships whose design could not be put in.
 async function voyChallengeExport(s) {
+ if (typeof voyNewestShips === 'function') await voyNewestShips(s);/* 2026-12-30 the design on the board goes as it stands now */
  const ob = voySideOb(s, 0), designs = [], refs = new Map();let left = 0;
  const own = async sh => {
   const src = String(sh.src || sh.key), at = refs.get(src);if (at !== undefined) return at;let ref = null;
@@ -20378,8 +20442,12 @@ function voyBattleOrbat(ob, tgs, faction) { return R.battleOrbat(ob, tgs.map(t =
 async function voyStartBattle() {
  if(voyCraftPricesBlocked()){toast('機体の価格を更新中です');return;}
  const s = voy.setup;let sc=voyScenarioOf(s);
+ if(voy.readying)return;voy.readying=true;/* a second press while the designs are read: it would put a second world in the place of the first */
+ try{
  // 2026-12-30 The base in the ring of asteroids, one of the player's own: made ready first, in the state it was last saved in.
  if(/^save:/.test(sc.siege?.base||'')){const k=sc.siege.base,r=findSave(voy.saves,k);let d=null;try{d=r&&await voyPrepare('save:'+r.id);}catch(e){console.warn('base not ready',k,e?.message||e);}if(voy.setup!==s||!voy.open)return;if(!d?.p?.cls?.station||d.p.cls.ground){s.siege=R.normalizeSiege({...s.siege,base:R.BELT.design});voyDraftSave();voyRenderSetup();toast('基地の設計図を読み込めません。基地をゴランに戻しました');return;}sc=voyScenarioOf(s);}
+ if(typeof voyNewestShips==='function'){if(!await voyNewestShips(s))return;sc=voyScenarioOf(s);}
+ }finally{voy.readying=false;}
  // Refresh only the ships that will sail. A changed friendly profile can also
  // change the automatically generated enemy, so resolve its final roster too.
  for(;;){
@@ -21933,9 +22001,9 @@ function voySidebarClick(e) {
   if (d.vact === 'cancel') { let late = false; for (const h of g ? [g] : voyCtgGroups(c)) { if (R.cancelJump(w, h.id) === false) late = true; else h.waitJump = null; } if (late) toast('艦が順にジャンプしている最中のため中止できません'); voyRenderSide(); return; }
   if (d.vact === 'split' && g) { if (!voy.split) { voy.split = true; voy.splitSel = new Set(); } else { const h = R.splitGroup(w, g.id, [...voy.splitSel], g.name + '分遣隊'); voy.split = false; if (h) { voySelect({group: h.id}); toast(`${esc(h.name)}を編成しました`); } else toast('分ける艦を選んでください（全艦は選べません）'); } voyRenderSide(); return; }
   if (d.vact === 'convoy' && g) { const r = R.requestConvoy(w, g.id); toast(r.ok ? `補給船団を派遣：資材 ${num(Math.round(r.cargo))} t・補給船 ${r.ships} 隻・護衛 ${r.escorts} 隻（到着まで約 ${voyClock(r.eta)}）` : esc(r.why)); voyRenderSide(); return; }
-  if ((d.vact === 'advice' || d.vact === 'adviceall') && g) { const n = R.takeAdvice(w, 0, g.sys, d.vact === 'advice' ? g.id : null);toast(n ? `${n} 個の任務群に命じました` : '今は命じることがありません');voyRenderSide(); return; }
+  if ((d.vact === 'advice' || d.vact === 'adviceall') && g) { if (typeof roomLocked === 'function' && roomLocked()) return;const n = R.takeAdvice(w, 0, g.sys, d.vact === 'advice' ? g.id : null);toast(n ? `${n} 個の任務群に命じました` : '今は命じることがありません');voyRenderSide(); return; }
   if ((d.vact === 'reliefin' || d.vact === 'reliefout') && g) { const back = d.vact === 'reliefout';if (R.orderRelief(w, g.id, back ? 'out' : 'in')) toast(back ? `${esc(g.name)}：後方へ下がります` : `${esc(g.name)}：前へ出ます`);voyRenderSide(); return; }
-  if (d.vact === 'convoyauto' && g) { g.noAutoConvoy = !g.noAutoConvoy; voyRenderSide(); return; }
+  if (d.vact === 'convoyauto' && g) { R.orderGroup(w, g.id, {autoConvoy: !!g.noAutoConvoy}); voyRenderSide(); return; }
   if (d.vact === 'nocmd') { voy.cmd = null; voyRenderSide(); return; }
   if (d.vact === 'nofoe') { voy.sel.foe = null; voyRenderSide(); return; }
   if (d.vact.startsWith('cmd:')) { const t = d.vact.slice(4); voy.cmd = voy.cmd?.type === t ? null : {type: t}; voyRenderSide(); return; }
@@ -25157,7 +25225,7 @@ window.__patrol = {get pat() { return trial.pat; }, force(sec = 0) { const P = t
 async function voyOpenWithCurrent() {
  voy.saves = await Store.list().catch(() => []);voyOpen('setup', 'orbat');if (!ship) return;if (C.shipClassOf(ship).ground) { toast('地上施設は艦隊に入りません');return; }/* 2026-12-27 */
  try {
-  const d = await voyPrepare('current'), s = voy.setup, ob = voyOb(s.own);
+  const d = await voyPrepare('current'), s = voy.setup, ob = voyOb(s.own);for (const sh of voyObShips(ob)) if (sh.src === 'current' && voyShipAgain(sh)) sh.key = d.key;/* 2026-12-30 this very design, in the fleet as it was before it was changed */
   if (voyObShips(ob).some(sh => sh.key === d.key)) return;
   let t = voyObTgs(ob).find(x => x.ships.length < TG_MAX);
   if (!t) { if (!ob.ctgs.length) ob.ctgs.push({id: voyUid(ob), name: '第1合同任務群', tgs: []}); const c = ob.ctgs[ob.ctgs.length - 1], n = ob.ctgs.indexOf(c) + 1; t = {id: voyUid(ob), name: `第${n}${c.tgs.length + 1}任務群`, formation: 'abreast', ships: []}; c.tgs.push(t); }
@@ -26730,14 +26798,22 @@ function msTagUnits(w, ob, tgs) {
  return map;
 }
 async function msBattleGo() {
- const st = MS, f = st?.foes.find(x => x.id === msUI.foe);if (!f) return;
+ const st = MS, f = st?.foes.find(x => x.id === msUI.foe);if (!f || msUI.readying) return;
+ // 2026-12-30 (code audit) The designs saved again since are taken first: how far the fleet jumps and how long it takes go by them too. A second press meanwhile does nothing, nor does it stop the first.
+ if (typeof voyNewestObs === 'function') {
+  msUI.readying = true;const here = () => MS === st && st.foes.includes(f) && msUI.foe === f.id && titleState.panel === 'msn' && titleVisible();
+  try {
+   const saves = await titleSaves(voy.saves || [], here);if (!saves) return;voy.saves = saves;
+   await voyNewestObs([st.ob, msFoeOrbat(f)]);if (!here()) return;
+  } finally { msUI.readying = false; }
+ }
  const tgs = msSortieTgs(st), ready = tgs.flatMap(msReadyShips);if (!ready.length) { toast('出撃できる艦がいません'); return; }
  const plans=tgs.map(t=>({t,plan:msSortiePlan(st,t,f.sys)}));if(plans.some(x=>!x.plan)){toast('航路がありません');return;}
  const eta = msSortieEta(st, tgs, f.sys), from = (() => { const n = {}; for (const t of tgs) { const k = msAt(st, t.id); n[k] = (n[k] || 0) + msReadyShips(t).length; } return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; })();
  if(plans.some(x=>x.plan.next!==f.sys)){msAdvance(st,eta,f.id);st.navigation||={};for(const {t,plan}of plans){st.at[t.id]=plan.next;if(plan.next!==f.sys)st.navigation[t.id]={version:1,final:f.sys,stop:plan.next,remaining:plan.stops.slice(1),waiting:true};else delete st.navigation[t.id];}msLog(st,'必須停止星系に到着しました。次の航程は改めて指示してください');msSave();msScreenRender();return;}
  const foeOb=msFoeOrbat(f),required=voyProfileKeys([...ready,...voyObShips(foeOb)]);
  if(voyProfilesStale(required)&&!await voyRequireProfiles(required)||MS!==st)return;
- const saves = await titleSaves(voy.saves || []);if (!saves || MS !== st) return;voy.saves = saves;hideTitle(true);
+ hideTitle(true);
  // The ships ready now sail (one whose repair ends on the way stays behind); the clock runs on by the longest passage
  // (the enemy fleet waits for them).
  const pick = new Set(tgs.map(t => t.id)), obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), made: R.tgMade(t), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};for (const t of voyObTgs(obF)) if (t.made) R.markMade(t, t.made);/* 2026-12-29 (a ship in dock does not make the group the player's own) */const stance0 = voyObStance({ctgs: [{tgs: voyObTgs(obF).filter(t => t.ships.length)}]});

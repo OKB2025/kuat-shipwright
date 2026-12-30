@@ -319,7 +319,6 @@ const overlapSig = (info) => info ? Object.keys(info).filter(k => info[k] && inf
 // markers, so the editor can re-point them at its own objects.
 const SHIP_SKIP = new Set(['_portalGeoFlat', '_lockedCache', '_building', '_aviationSyncing', '_clipEnvelope', '_geoProxy', '_client', '_armoredMaterial', '_armoredClosed']);
 const AUTHORING_SHIP_CACHES = new Set(['_cache', '_portalGeo', '_solidHull', '_referenceHull']);
-const HAND_BIG = 4096;/* bytes: with options.big a list this long is not copied but put there, for the caller to write down by itself ({$b: its place}) */
 function packCaches(s, options) {
   const refs = new Map([[s, {$r: 'ship'}]]);
   for (const l of ['parts', 'fits', 'hatches']) for (const it of s[l]) refs.set(it, {$r: l, id: it.id});
@@ -333,8 +332,7 @@ function packCaches(s, options) {
     if (!options?.runtime && v._surfaceSource === s) return {$r: 'ship'};
     const r = refs.get(v); if (r) return r;
     let o = memo.get(v); if (o) return o;
-    if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) { if (options?.big && v.byteLength >= HAND_BIG) { memo.set(v, o = {$b: options.big.push(v) - 1}); return o; } return v; }
-    if (options?.big && Array.isArray(v) && v.length * 8 >= HAND_BIG && v.every(x => typeof x === 'number')) { memo.set(v, o = {$b: options.big.push(v) - 1}); return o; }
+    if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return v;
     if (options?.authoring && key === '_cache') {
       o = {key: v.key, sec: new Map(), geo: null, hf: null, hfKey: ''}; memo.set(v, o);
       o.geo = conv(v.geo);
@@ -380,13 +378,12 @@ function packCaches(s, options) {
 
 // IndexedDB preserves typed arrays and cyclic graphs. Reconnect the cached
 // machinery/shape graph to this fresh design instead of surveying it again.
-function restoreCaches(s, packed, own = false/* the caller's own copy: no second one is made */, big = null) {
+function restoreCaches(s, packed) {
   if (!packed?.ship || !packed.items || typeof structuredClone !== 'function') return false;
-  const c = own ? packed : structuredClone(packed), ids = Object.fromEntries(['parts', 'fits', 'hatches'].map(k => [k, new Map((s[k] || []).map(p => [p.id, p]))])), seen = new Set();
+  const c = structuredClone(packed), ids = Object.fromEntries(['parts', 'fits', 'hatches'].map(k => [k, new Map((s[k] || []).map(p => [p.id, p]))])), seen = new Set();
   const fix = v => {
     if (!v || typeof v !== 'object') return v;
     if (v.$r) return v.$r === 'ship' ? s : ids[v.$r]?.get(v.id) || null;
-    if (big && v.$b !== undefined) return big[v.$b];
     if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer || seen.has(v)) return v;
     seen.add(v);
     if (Array.isArray(v) && v.every(x => !x || typeof x !== 'object')) return v;
@@ -398,6 +395,68 @@ function restoreCaches(s, packed, own = false/* the caller's own copy: no second
   fix(c); Object.assign(s, c.ship);
   for (const k of ['parts', 'fits', 'hatches']) for (const p of s[k] || []) Object.assign(p, c.items[k]?.[p.id] || {});
   return true;
+}
+
+// 2026-12-30 (docs/handover-pieces-2026-12-30.md) The same caches, all of them, for the Worker that takes the ship over: in pieces of some HAND_PIECE bytes, each made only when the one before it is written down, so that there is never a second copy of the
+// whole. What stands in several places goes over once: everything is numbered in the order it is met, by the one who writes (ownPieces) and by the one who reads (ownTaken) alike, and {$o} names the number. A list of HAND_LIST entries or more is only
+// named where it stands ({$q}: its number is the next one) and its entries follow later, so that one list may lie in several pieces; {$n}: a long list of plain numbers.
+const HAND_PIECE = 8e6, HAND_LIST = 256;
+function* ownPieces(s, more = {}/* beside what the ship has of its own */) {
+  const refs = new Map([[s, {$r: 'ship'}]]), met = Array.from({length: 17}, () => new Map())/* one table of a million entries doubles its room as it grows */, later = [];
+  for (const l of ['parts', 'fits', 'hatches']) for (const it of s[l]) refs.set(it, {$r: l, id: it.id});
+  let count = 0, room = 0, piece = [], run = null;
+  const conv = (v, key) => {
+    if (key === 'geoFlat') return undefined;
+    if (v === null || typeof v !== 'object') { room += typeof v === 'string' ? 6 + v.length : 9; return typeof v === 'function' ? undefined : v; }
+    const r = refs.get(v); if (r) return r;
+    const list = Array.isArray(v), table = met[list && typeof v[0] === 'number' ? Math.abs(v[0] * 1000) & 15 : 16], n = table.get(v); if (n !== undefined) return {$o: n};
+    table.set(v, count++); room += 9;
+    if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) { room += v.byteLength; return v; }
+    if (v instanceof Map && key === 'sec') return new Map();
+    const size = list ? v.length : v instanceof Map || v instanceof Set ? v.size : 0;
+    if (size >= HAND_LIST) {
+      if (list && v.every(x => typeof x === 'number')) { room += size * 8; return {$n: Float64Array.from(v)}; }
+      later.push([count - 1, v]); return {$q: list ? 'a' : v instanceof Map ? 'm' : 's'};
+    }
+    if (list) { const o = new Array(size); for (let i = 0; i < size; i++) o[i] = conv(v[i]); return o; }
+    if (v instanceof Map) { const o = new Map(); for (const [k, x] of v) { const a = conv(k); o.set(a, conv(x)); } return o; }
+    if (v instanceof Set) { const o = new Set(); for (const x of v) o.add(conv(x)); return o; }
+    const o = {}; for (const k of Object.keys(v)) { const x = v[k]; if (typeof x === 'function' || k === '_lockedCache') continue; room += 5; o[k] = conv(x, k); } return o;
+  };
+  const begin = at => { piece.push(run = {at, list: []}); };
+  function* full() { if (room < HAND_PIECE) return; const out = piece, at = run.at; piece = []; room = 0; run = null; yield out; begin(at); }
+  begin('ship'); for (const o of [s, more]) for (const k of Object.keys(o)) if (o === more || k[0] === '_' && !SHIP_SKIP.has(k)) { run.list.push(k, conv(o[k], k)); yield* full(); }
+  for (const l of ['parts', 'fits', 'hatches']) { begin(l); for (const it of s[l]) { let o = null; for (const k of Object.keys(it)) if (k[0] === '_') (o || (o = {}))[k] = conv(it[k], k); if (o) { run.list.push(it.id, o); yield* full(); } } }
+  for (let i = 0; i < later.length; i++) {
+    const [n, v] = later[i]; later[i] = null; begin(n);
+    if (v instanceof Map) for (const [k, x] of v) { const a = conv(k); run.list.push(a, conv(x)); yield* full(); } else for (const x of v) { run.list.push(conv(x)); yield* full(); }
+  }
+  yield piece;
+}
+// The other end of it: a function to be given the pieces one after the other, in their order; s is the ship as its text gives it.
+function ownTaken(s) {
+  const ids = Object.fromEntries(['parts', 'fits', 'hatches'].map(k => [k, new Map((s[k] || []).map(p => [p.id, p]))])), all = [];
+  const fix = v => {
+    if (!v || typeof v !== 'object') return v;
+    if (v.$r) return v.$r === 'ship' ? s : ids[v.$r]?.get(v.id) || null;
+    if (v.$o !== undefined) return all[v.$o];
+    if (v.$n) { const o = Array.from(v.$n); all.push(o); return o; }
+    if (v.$q) { const o = v.$q === 'a' ? [] : v.$q === 'm' ? new Map() : new Set(); all.push(o); return o; }
+    all.push(v); if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return v;
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x && typeof x === 'object') v[i] = fix(x); } return v; }
+    const kind = Object.prototype.toString.call(v);
+    if (kind === '[object Map]') { const entries = [...v]; v.clear(); for (const [k, x] of entries) { const a = fix(k); v.set(a, fix(x)); } }
+    else if (kind === '[object Set]') { const values = [...v]; v.clear(); for (const x of values) v.add(fix(x)); }
+    else for (const k of Object.keys(v)) { const x = v[k]; if (x && typeof x === 'object') v[k] = fix(x); }
+    return v;
+  };
+  return piece => {
+    for (const {at, list} of piece) {
+      if (at === 'ship') for (let i = 0; i < list.length; i += 2) s[list[i]] = fix(list[i + 1]);
+      else if (ids[at]) for (let i = 0; i < list.length; i += 2) { const p = ids[at].get(list[i]) || {}, o = list[i + 1]; for (const k of Object.keys(o)) p[k] = fix(o[k]); }
+      else { const o = all[at]; if (Array.isArray(o)) for (const x of list) o.push(fix(x)); else if (o instanceof Map) for (let i = 0; i < list.length; i += 2) { const a = fix(list[i]); o.set(a, fix(list[i + 1])); } else for (const x of list) o.add(fix(x)); }
+    }
+  };
 }
 
 // Exact authored pick geometry is useful before rooms, machinery routes and
@@ -1179,8 +1238,8 @@ async function handleBuild(job) {
 // 2026-12-30 (user「まだ再読み込みする」, MC-70 on an iPhone 17 Pro; docs/trial-memory-2-2026-12-30.md) The Worker that has worked a great ship out holds 1.6 GB on the iPhone's engine, of which 0.45 are in use: what is let go lies in pieces
 // between what is kept, and the engine does not give it back while the Worker lives. So a phone has the Worker write down what it knows (handOver), ends it, and a new one reads that (takeOver) and goes on where the other stood: the same
 // ship with the same caches, so neither its rooms nor its shapes are worked out again. It goes over in
-// pieces of HAND_PIECE bytes, one at a time, so that writing it down takes little room of its own; the first record is written last and taken out first.
-const HAND_DB = 'ks-handover', HAND_PIECE = 8e6;
+// pieces (ownPieces), one at a time, so that writing it down takes little room of its own; the record that says how many there are is written last and taken out first.
+const HAND_DB = 'ks-handover';
 const handDB = () => new Promise(resolve => {
   if (typeof indexedDB === 'undefined') { resolve(null); return; } let done = false; const fin = db => { if (done) { try { db?.close(); } catch (e) {} return; } done = true; resolve(db); }; setTimeout(() => fin(null), 4000);
   try { const rq = indexedDB.open(HAND_DB, 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('rec'); } catch (e) {} }; rq.onsuccess = () => fin(rq.result); rq.onerror = rq.onblocked = () => fin(null); } catch (e) { fin(null); }
@@ -1191,11 +1250,11 @@ async function passShipOn(job) {
   const db = idle() && !ship._surfaceSource ? await handDB() : null;
   if (db) try {
     if (idle()) {
-      const big = []; let rec; ship._hand = {info: lastInfo, held: C.shipHeld(ship), ...(passOwed ? {owed: {...passOwed, job: {...passOwed.job, sent: undefined}}, shipped: shippedStats?.gen === shipGen ? shippedStats.f : null} : {figures: lastStats.displayStats || statsOut(lastStats.S, ship), profile: lastStats.profile}), lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view};
-      try { rec = {key: job.key, state: C.publicJSON(ship), caches: C.withDesignHeld(ship, () => packCaches(ship, {runtime: true, whole: true, big}))}; } finally { delete ship._hand; }
-      ok = !!await handRun(db, 'readwrite', s => s.clear()); rec.pieces = 0;
-      for (let i = 0; ok && i < big.length;) { const at = i, list = []; for (let n = 0; i < big.length && (n < HAND_PIECE || i === at); i++) { const v = big[i], plain = Array.isArray(v); list.push(plain ? {n: Float64Array.from(v)} : v); n += plain ? v.length * 8 : v.byteLength; } ok = !!await handRun(db, 'readwrite', s => s.put({at, list}, 'p' + rec.pieces)); rec.pieces++; }
-      ok = ok && !!await handRun(db, 'readwrite', s => s.put(rec, 'ship')) && idle();
+      const hand = {info: lastInfo, held: C.shipHeld(ship), ...(passOwed ? {owed: {...passOwed, job: {...passOwed.job, sent: undefined}}, shipped: shippedStats?.gen === shipGen ? shippedStats.f : null} : {figures: lastStats.displayStats || statsOut(lastStats.S, ship), profile: lastStats.profile}), lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view};
+      ok = !!await handRun(db, 'readwrite', s => s.clear()); let pieces = 0;
+      for (const piece of ownPieces(ship, {_hand: hand})) { if (!ok) break; ok = !!await handRun(db, 'readwrite', s => s.put(piece, 'p' + pieces)) && idle(); pieces++; }
+      ok = ok && !!await handRun(db, 'readwrite', s => s.put({key: job.key, state: C.publicJSON(ship), pieces}, 'ship')) && idle();
+      if (!ok) await handRun(db, 'readwrite', s => s.clear());
     }
   } finally { db.close(); }
   post({type: 'handOver', id: job.id, ok, ms: now() - t0});
@@ -1205,9 +1264,8 @@ async function takeShipOver(job) {
   if (db) try {
     const rec = await take('ship');
     if (rec && rec.key === job.key && !ship) {
-      const big = []; let whole = true; for (let k = 0; whole && k < rec.pieces; k++) { const q = await take('p' + k); if (!q || q.at !== big.length) whole = false; else for (const v of q.list) big.push(v?.n ? Array.from(v.n) : v); }
-      const s = whole ? JSON.parse(rec.state) : null;
-      if (s && !ship && restoreCaches(s, rec.caches, true, big) && s._hand) {
+      const s = JSON.parse(rec.state), put = ownTaken(s); let whole = true; for (let k = 0; whole && k < rec.pieces; k++) { const piece = await take('p' + k); if (piece) put(piece); else whole = false; }
+      if (whole && !ship && s._hand) {
         const h = s._hand; delete s._hand; ship = s; shipGen++; lastInfo = h.info || null; C.shipHold(ship, h.held); ({lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view} = h); stateGen = job.gen; ok = true;
         if (h.owed) { passOwed = h.owed; if (view.wire && !inlineHost) passOwed.job.sent = sentState(passOwed.job.state); if (h.shipped) shippedStats = {f: h.shipped, gen: shipGen}; } else lastStats = {S: null, displayStats: h.figures, profile: h.profile, gen: shipGen};
       }
