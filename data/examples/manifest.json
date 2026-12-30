@@ -1568,16 +1568,16 @@
   },
   "imperial2_new_republic": {
    "combat": {
-    "sha256": "8f8b3f24895dca77c1acd167a57f74e7801ca4179dabcee945b4b76edb510bb7"
+    "sha256": "081a499a048f2909f837915a9685db7d8817143e7a241b4a79a4b308b3e1c3d2"
    },
    "design": {
-    "sha256": "978e95b6193a4ad70c26cb9319e61aa66b9d0bb247ceab707c48b416c71b24a7",
-    "jsonSha256": "66ea5df15b867605480fbc08540a353bac6b7298523f434f9f51a19f6c499834",
-    "blueprintSha256": "f19b2e4909279353445b36783982029eafd18b03f8fef8e0b91eaac2aac043ba"
+    "sha256": "c234d2f24bb42c97dce31e4ddd23b81341d2bb69c17516a614314ae850d99293",
+    "jsonSha256": "b8ec40e8885b0df552339381d9898b25325c4e561c46130f6ac4517b07fecaf6",
+    "blueprintSha256": "2cd09f3d9c89a2f3f44fd1b8f3d1b5ba3db699bfa5283a9f278ef6f4649f505a"
    },
    "prepared": {
-    "sha256": "fcda001c77b5a3254cf522c8b980f3a423974f12c82be4410b1a25cb693da50c",
-    "jsonSha256": "de6d866f15908ed2e914bccf26e89c07dcdc3ce001ebb248d6d39af5136db75e"
+    "sha256": "f365e23cb17858c8f946dc7952478d2978dcee3f94fd2e99532af2e2ba9c7ba5",
+    "jsonSha256": "d38c995842138ad972030d739b4f840dac2004dd6c018f17b7d047a8bf2b4925"
    },
    "listing": {
     "name": "Imperial II-class Star Destroyer (New Republic)",
@@ -2235,16 +2235,16 @@
   },
   "mon_mothma": {
    "combat": {
-    "sha256": "b4161d8307c7264762d01d73f09b3837bcf15d1b377293a7e7f75d75822bf525"
+    "sha256": "d9569c2ef4456a4b8d6e3c64b7a63c36c7193039a08add140848434907e5853c"
    },
    "design": {
-    "sha256": "6d916129918c63de384bad8dc6f16be3dd1e1a01accc4d6e509946f2e4737f6d",
-    "jsonSha256": "adbf0f549654c1dc873d6839f39e564352622c0fc836ac1c953c5b60b5bfc7c7",
-    "blueprintSha256": "0f4dd52006b050358fcd6e03509867114f0a33cbf63898b1ba2bab8bf7034b11"
+    "sha256": "74be928ab45063be35eb57797613fe611c8073d0d89e784fe125674b13ab5456",
+    "jsonSha256": "7ae933b0d913f3706eb7622b5ba5fb49443f15676738c73968b44dd72d25eeec",
+    "blueprintSha256": "46f93e721fa5591d3d7c1843fbad88014a02bf60d79e72720c7ed05e2c000749"
    },
    "prepared": {
-    "sha256": "dc724d1ae1f1b70ab8cbf60d9c9a3a663116998da33214dafb22f6f306576ce0",
-    "jsonSha256": "ec0ac8cef7c9b18da1234c9745881296a2d261705689ac336b5849dfcb4766cd"
+    "sha256": "fa490d9e871bac16ca2ba9fb02fd2eecf994db66eb16fb2fd4ed24cb57b82078",
+    "jsonSha256": "d7ca9bca36644f82d73c812c2ced97031a165a99a789a8fa1ce96184bc39b980"
    },
    "listing": {
     "name": "モン・モスマ（インペリアルII級、重力井戸内蔵）",
@@ -3673,7 +3673,7 @@
   "imperator": "3db2e3e1d564a498",
   "imperial": "cda0daaae21ac028",
   "imperial2": "b0905e93a5215fbb",
-  "imperial2_new_republic": "7be66297792f921a",
+  "imperial2_new_republic": "8b1a5fd7688e0c5d",
   "invisible_hand": "a6b9875ee5fd6699",
   "jtype327": "c3137dc19e107932",
   "kontos": "ea3ffb5fe8ff2a08",
@@ -3698,7 +3698,7 @@
   "mc80_liberty_wingless": "84a4fcef1ef377a7",
   "mc80home": "b15da9136b49a722",
   "mc90": "ef02d7806c3ea75b",
-  "mon_mothma": "c178ce0656b43426",
+  "mon_mothma": "c4c8f3942d6df9e8",
   "munificent": "03fca3ff609aa436",
   "munificent_container": "544f8758d785c5a7",
   "nebula": "a0091650188cc211",

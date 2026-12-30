@@ -471,9 +471,9 @@
   },
   "imperial2_new_republic": {
    "file": "assets/source/examples/imperial2_new_republic.json.gz",
-   "gzip_sha256": "556d4355e1b9a6ecc2c478cf0ad156223b0d8b27b14aa5320050cebb21c3de5e",
-   "source_sha256": "4264ac1b923a3fca6df942c97f2ee85c77c77b4a878e700089a422fb95c41bd3",
-   "source_bytes": 748080
+   "gzip_sha256": "d63cc4306e8272b63849d1606445ec84650cf85801cb91ff08c5fe5d1f4d059a",
+   "source_sha256": "859b25fa0212ab5ff018c6ebecd3ccbc052e8e9f50df607ca784a8ecf71b3a75",
+   "source_bytes": 657276
   },
   "interior_shuttle": {
    "file": "assets/source/examples/interior_shuttle.json.gz",
@@ -681,9 +681,9 @@
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
-   "gzip_sha256": "a9369bc36dee29a12afc1c458077cded537ac9f63631bbfc3a7a77db5c4098dc",
-   "source_sha256": "32243c99e9784e303065b6571cf68d39cc685fb0600d4cf0a0dcfbdd459d699c",
-   "source_bytes": 686520
+   "gzip_sha256": "9a50f7999237c1fcac9b145e86aa790bb24f1f9c7c551b02df236d879f0b48af",
+   "source_sha256": "9d4d222df6b8229b9b73ce4c78625b3d724571b4a5d324c1b662aee9bb8b9f3f",
+   "source_bytes": 575069
   },
   "mtt": {
    "file": "assets/source/examples/mtt.json.gz",
