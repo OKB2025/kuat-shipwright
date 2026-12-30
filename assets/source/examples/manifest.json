@@ -721,6 +721,12 @@
    "source_sha256": "e7d37ccf7b3b6befbefa46d43e0b7292835e2411135dbf8385463503c6a61384",
    "source_bytes": 827621
   },
+  "sea_shipyard": {
+   "file": "assets/source/examples/sea_shipyard.json.gz",
+   "gzip_sha256": "f543e970b68608b6a3790ea873988dc2553625f6058de88b38725ca9ded4c973",
+   "source_sha256": "d7fb7f81900c6b7d3a834a09462ebe9a0b08d45184863788c630d6df4955b20b",
+   "source_bytes": 529237
+  },
   "secutor": {
    "file": "assets/source/examples/secutor.json.gz",
    "gzip_sha256": "35771e79238009db6e52fcfef38001cd583b6300ad9653d068fa364945f57aab",
