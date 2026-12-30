@@ -2035,7 +2035,7 @@ const craftDesign = () => !!ship && editorCraftDesign();
 const weaponKeys = () => [...new Set((craftDesign() ? [...CRAFT_WEAPONS,...WEAPONS] : [...WEAPONS,...CRAFT_WEAPONS]).map(k=>C.canonicalWeaponKind?.(k)||k))].filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden);
 const weaponReplacementKeys = f => {const keys=weaponKeys();return f&&C.FITS[f.k]&&!keys.includes(f.k)?[f.k,...keys]:keys;};
 /* 2026-12-16 #135 (user「非区画の場合全部パーツ配置」): a craft without decks places the heat converter and the hold as parts, and has no zone boxes */
-const partOffered = k => !!C.PARTS[k]&&(!C.PARTS[k].catalogHidden||C.ZONE_ONLY_PARTS.includes(k)&&!C.PARTS[k].retired&&partsZoning())&&!(C.ZONE_BOX_PARTS[k]&&partsZoning())&&!['machinery','capacitor','gunTrunk','vls'].includes(k);/* 2026-12-16 #135 the parts list follows the design's zoning choice (on this line so the UI tests that lift partOffered get it too) */function partsZoning(){return !!ship&&C.shipZoning(ship)==='parts';}/* 2026-12-22 the design's own choice, whatever its size */
+const partOffered = k => !!C.PARTS[k]&&(!C.PARTS[k].catalogHidden||C.ZONE_ONLY_PARTS.includes(k)&&!C.PARTS[k].retired&&partsZoning())&&!(C.ZONE_BOX_PARTS[k]&&partsZoning())&&!['machinery','capacitor','gunTrunk','vls'].includes(k);/* 2026-12-16 #135 the parts list follows the design's zoning choice (on this line so the UI tests that lift partOffered get it too) */function partsZoning(){return !!ship&&C.shipZoning(ship)==='parts';}/* 2026-12-22 the design's own choice, whatever its size */const zoneEntry=k=>!!C.ZONE_BOX_PARTS&&Object.hasOwn(C.ZONE_BOX_PARTS,k),zoneEntryName=k=>C.ZONE_KINDS[C.ZONE_BOX_PARTS[k]].name;const zoneEntryNote=()=>'艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。';/* 2026-12-30 the zone boxes' entries, which lead to a structure's own zone (zoneGuide) */
 const smallPartSize = k => C.PARTS[k]?.group==='craft'||craftDesign()&&C.craftPart(k);
 function pSize(k){const v=smallPartSize(k)?st.sizeCraft?.[k]:st.size?.[k];return Number.isFinite(v)&&v>0?v:C.partLimits(ship,k).def;}
 function setPSize(k,v){const key=smallPartSize(k)?'sizeCraft':'size';(st[key]||(st[key]={}))[k]=v;}
@@ -3677,7 +3677,7 @@ function partInfoHTML(pt) {
 
 // ---------- toast ----------
 let toastT = 0;
-function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
 function toastDiff(label, a, b) {
   const items = [];
   const pct = (x, y) => x > 0 ? (y - x) / x : 0;
@@ -4128,7 +4128,7 @@ function silhouette(hp) {
 }
 function partCard(k, sel) {
   const d = C.PARTS[k];
-  return `<button type="button" class="part${sel ? ' on' : ''}" data-part="${k}" aria-pressed="${sel}"><i class="sw sh-${d.shape}" style="background:${rgb(d.col)}"></i><span class="pn">${d.name}</span><span class="pd">${esc(C.partDescription(k))}</span></button>`;
+  return `<button type="button" class="part${sel ? ' on' : ''}" data-part="${k}" aria-pressed="${sel}"><i class="sw sh-${d.shape}" style="background:${rgb(d.col)}"></i><span class="pn">${zoneEntry(k)?zoneEntryName(k):d.name}</span><span class="pd">${esc(zoneEntry(k)?zoneEntryNote():C.partDescription(k))}</span></button>`;
 }
 function isAeroKind(k){return k==='wing'||k==='solarPanel';}
 function aeroOutline(k){return (k==='solarPanel'?C.solarPanelPreset('hex').outline:(C.AERO_WING_OUTLINE||[[-.5,-.5],[.5,-.5],[.3,.5],[-.25,.5]])).map(p=>p.slice());}
@@ -5434,7 +5434,7 @@ function bind() {
     if (d.notchstructures) { st.notchStructures=d.notchstructures==='yes';renderPanel(); }
     else if (d.parttool) { if (d.parttool === 'place' && st.partTool !== 'place') carryToPlace(); st.partTool = d.parttool; renderPanel(); }
     else if (d.wheelform) { const hoop=d.wheelform.endsWith('hoop')?C.HOOP.def:0;/* 2026-12-27 */if(d.wheelform[0]==='s')st.wheelHoop=hoop;else mutate('車輪の形',()=>editSel(it=>{if(it.k!=='wheel'||!!it.hoop===!!hoop)return;if(hoop)it.hoop=hoop;else delete it.hoop;}),'parts');renderPanel();requestDraw(); }
-    else if (d.part) { selectPaletteDefinition('part',d.part); }
+    else if (d.part) { if(zoneEntry(d.part))zoneGuide(d.part);else selectPaletteDefinition('part',d.part); }
     else if (d.psize) { st.size.hangar = +d.psize; renderPanel(); }
     else if (d.hsize) { mutate('格納庫の大きさ', () => editSel(it => { it.d = +d.hsize; }), 'parts'); renderPanel(); }
     else if (d.selpart) { st.sel = {list: 'parts', id: +d.selpart}; st.partTool = 'select'; renderPanel(); }
@@ -5844,6 +5844,7 @@ function designNewRemember(){if(st.tab==='edit')return;const snap={category:desi
 function designNewRestore(){const snap=designUI.lastNew?.[designUI.space];if(!snap)return false;for(const k of DESIGN_NEW_KEYS){if(k in snap.st)st[k]=structuredClone(snap.st[k]);}designUI.category=snap.category;designUI.weaponType=snap.weaponType;designUI.weaponOutput=snap.weaponOutput;if(st.tab==='mod'&&st.group==='user'&&!userPartFind(st.userPart)){st.group=designUI.space==='exterior'?'shape':'support';designUI.category=designUI.space==='exterior'?'structure':'support';}return true;}
 // The catalogue entry a selected fitting or part is placed again from.
 function designNewCopySource(it,sel){
+ if(it&&zoneEntry(it.k))return null;/* 2026-12-30 no more zone boxes are placed */
  if(!it||!sel)return null;
  if(sel.list==='fits'){const d=C.FITS[it.k];if(!d||d.window)return null;return {type:'fit',key:C.canonicalWeaponKind?.(it.k)||it.k};}
  if(sel.list!=='parts'||!ship.parts.includes(it)||C.isHullStructure?.(it)||it.placement?.root)return null;
@@ -6465,6 +6466,7 @@ function dsFound(q){
 // ---- picking and placing ----
 // A picked picture stays in the hand: each tap on the ship puts one more there, on touch too (undo is one press away). Another press on the picture, 「やめる」 or Esc lets go.
 function dsPick(type,key){
+ if(type==='part'&&typeof zoneEntry==='function'&&zoneEntry(key)){zoneGuide(key);return;}/* before the selection goes: it leads to the structure selected */
  const held=designUI.quick&&dsCurrentKey()===`${type}:${key}`;designUIEditApply({close:true});designUICancel();if(held){st.tab='edit';renderPanel();return;}
  designUI.info=null;designUI.drawer=false;designUI.layout=null;designUI.context=null;designUI.mode=null;designUI.replaceId=null;designUI.replaceList=null;selClear();xfReset();st.lineYaw=st.linePitch=st.gunYaw=0;/* 2026-12-29 a newly picked gun or turret looks ahead */palettePick(type,key);dsArm();
 }
@@ -8644,7 +8646,7 @@ let paletteShip=null;
 function craftPaletteGuard(){
  if(!ship)return;const gs=layoutGroups();
  if(st.group!=='weapons'&&!gs.some(g=>g[0]===st.group))st.group=craftDesign()?'craft':'power';
- if(!partOffered(st.part))st.part=paletteParts(st.group)[0]||'struct';
+ if(!partOffered(st.part)||zoneEntry(st.part))st.part=paletteParts(st.group).find(k=>!zoneEntry(k))||'struct';
  const wk=weaponKeys();if(!wk.includes(st.fit))st.fit=wk[0];
  if(paletteShip!==ship){paletteShip=ship;
   /* 2026-11-26 (user「構造物の新規配置の既定サイズ：船体の大きさに合わせて小さくする」): a new structure's default size is brought down to the design when it is plainly too large for it (longer than 0.6 of the design, or wider or taller than 1.2 of it): 0.3 of its length and beam, 0.1 of its height, as craft designs already did. The 180 x 110 x 60 m default stood on a 150 m ship. */
@@ -9209,6 +9211,11 @@ function wingSummary(w){
  return `サイズ ${aviationSize(w.size)}${n}`;
 }
 // 2026-12-30 (user「隅も斜めにしてから」) The corners of an opening's mouth: square, or cut off on a slant by two sizes (Core.setHatchChamfer). Any design's hatch of either kind.
+// 2026-12-30 What the door is made of (h.leaf, h.leafM; Core.drawnLeaf): the ship's own leaf, or the structures that stand in the opening, which then move as the door.
+function doorLeafHTML(p,h,q){
+ const own=h.leaf==='parts'||C.hatchDoorStyle(ship,h)==='flap'&&C.drawnLeaf(h),at=`data-aviation-bay="${p.id}"`;
+ return `<label class="field"><span>扉板</span><select data-aviation-leaf="${q.face}" ${at}><option value="ship" ${own?'':'selected'}>艦の扉板</option><option value="parts" ${own?'selected':''}>置いた構造物をそのまま扉にする</option></select></label>${h.leaf==='parts'?`<label class="field"><span>扉板の厚さ (m)</span><input type="number" data-aviation-leafm="${q.face}" ${at} min="0.02" max="20" step="0.05" value="${h.leafM??''}" placeholder="開口の奥行き"></label><p class="note">開口の中にある構造物が、形も色もそのまま扉として動きます。外側の面から、この厚さまでが動きます。</p>`:''}${p.troopSeats?`<label class="field"><span>兵の降り方</span><select data-aviation-way="${q.face}" ${at}><option value="ramp" ${h.way==='rope'?'':'selected'}>扉板を渡る（フラップドア）</option><option value="rope" ${h.way==='rope'?'selected':''}>ロープで降りる</option></select></label>${h.way==='rope'?`<p class="note">高い所の扉から、ロープ ${C.ropesOf(h)} 本で 1 人ずつ滑り降ります。高いほど、人数が多いほど時間がかかり、その間、車両は止まり、降りる途中の兵は撃てません。車両は降ろせません。</p>`:''}`:''}`;
+}
 function hatchCornersHTML(p,h,q){
  const c=C.cleanHatchChamfer(h.chamfer),b=c&&C.openingBounds(ship,h),used=b&&C.openingChamfered(b)?[b[8],b[9]]:null,id=`data-aviation-corner-face="${q.face}" data-aviation-bay="${p.id}"`;
  const names=C.hatchChamferAxes(ship,h).map(a=>['前後','上下','左右'][a]),who=`${esc(C.partLabel(p))} ${esc(q.label)}`;
@@ -9220,7 +9227,7 @@ function aviationSurfacesHTML(p){
  const names={none:'ハッチ化しない',open:'開放型',ray:'シールド'},contacts=C.aviationSurfaceContacts(ship,p),kept=p._packing?.retained??p._clip?.retained??1;
  // A bay left entirely in a cut-away space has no volume to open from.
  const outside=!contacts.some(q=>q.contact)&&kept<.05?'<p class="note neg keep">この区画はほぼ全体が船体の外（切り取った空間など）にあり、使える容積がありません。区画の一部が切り取った面の奥（船体の内側）に入るよう、位置か寸法を調整してください。</p>':'';
- return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.filter(q=>q.face!=='bottom'||q.kind!=='none'/* 2026-12-06 the lower face is the runway: it is listed only while an older design's opening is still on it, to take that away */).map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option>${q.face==='bottom'?`<option value="${q.kind}" selected>${names[q.kind]}（以前の設計の開口。腹面には新しく開けられません）</option>`:`<option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option>`}</select></label>${q.contact&&q.kind!=='none'?(()=>{const h=ship.hatches.find(h=>h.bay===p.id&&h.face===q.face),style=h&&C.hatchDoorStyle(ship,h)||'none';return `<label class="field"><span>装甲扉</span><select data-aviation-door="${q.face}" data-aviation-bay="${p.id}">${[['none','扉なし'],['lr','左右開き'],['ud','上下開き'],['flap','フラップドア（直接降下用）']].map(([v,name])=>`<option value="${v}" ${style===v?'selected':''}>${name}</option>`).join('')}</select></label>${h&&!h.skinAsset?hatchCornersHTML(p,h,q):''}`;})():''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
+ return `<div class="aviation-surfaces"><h4>表面に接触した面の開口</h4><p class="note">運用甲板を船体・外装の表面まで広げ、接触した面（上面・左右・前後）の方式を選びます。下面は滑走路なので開口にできません。腹側から出入りさせるには、船体の腹面を切り抜き、その凹みの壁に接した面を開口にします。開口は区画の位置と大きさに追従します。</p>${outside}${contacts.filter(q=>q.face!=='bottom'||q.kind!=='none'/* 2026-12-06 the lower face is the runway: it is listed only while an older design's opening is still on it, to take that away */).map(q=>`<div class="aviation-surface ${q.contact?'':'inactive'}"><label>${esc(q.label)}<select data-aviation-surface="${q.face}" data-aviation-bay="${p.id}" ${q.contact?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(q.label)}の開口方式"><option value="none" ${q.kind==='none'?'selected':''}>ハッチ化しない</option>${q.face==='bottom'?`<option value="${q.kind}" selected>${names[q.kind]}（以前の設計の開口。腹面には新しく開けられません）</option>`:`<option value="open" ${q.kind==='open'?'selected':''}>開放型</option><option value="ray" ${q.kind==='ray'?'selected':''}>シールド</option>`}</select></label>${q.contact&&q.kind!=='none'?(()=>{const h=ship.hatches.find(h=>h.bay===p.id&&h.face===q.face),style=h&&C.hatchDoorStyle(ship,h)||'none';return `<label class="field"><span>装甲扉</span><select data-aviation-door="${q.face}" data-aviation-bay="${p.id}">${[['none','扉なし'],['lr','左右開き'],['ud','上下開き'],['flap','フラップドア（直接降下用）']].map(([v,name])=>`<option value="${v}" ${style===v?'selected':''}>${name}</option>`).join('')}</select></label>${h&&!h.skinAsset?hatchCornersHTML(p,h,q)+(style!=='none'?doorLeafHTML(p,h,q):''):''}`;})():''}<p class="note">${q.contact?'接触面積 '+num(q.area,1)+' m²':q.kind!=='none'?'未接触 · '+names[q.kind]+'の設定を保持。表面に再び接触すると開口が戻ります。':'船体・外装の表面に接触していません。区画の位置・寸法を調整すると選択できます。'}</p></div>`).join('')}</div>`;
 }
 /* The deck card's lines on its contact with the hangar zones: the worker's figure while it is of the latest state (written again by onEngineStats when it arrives). */
 function deckContactHTML(p){
@@ -9235,7 +9242,7 @@ function aviationPartHTML(p){
 }
 function aviationDoorHTML(h){
  const p=ship.parts.find(p=>p.id===h.bay);if(!p)return '';const active=!!C.openingBounds(ship,h),face=C.aviationSurfaceContacts(ship,p).find(q=>q.face===h.face)?.label||h.face;
- return `<div class="bay-control"><b>${esc(C.partLabel(p))} · ${esc(face)}</b><label>${({lr:'左右開き',ud:'上下開き',flap:'フラップドア'})[C.hatchDoorStyle(ship,h)]||''} 扉の開き <input type="range" data-door="${h.id}" min="0" max="100" value="${Math.round((h.open??0)*100)}" ${active?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(face)}の扉の開き"><output>${Math.round((h.open??0)*100)}%</output></label>${h.skinAsset?'':`<label>扉の色 <input type="color" data-doorpaint="${h.id}" value="${h.paint||'#aeb4b8'}"></label>${h.paint?`<button type="button" class="btn sm ghost" data-doorpaintclear="${h.id}">標準の色に戻す</button>`:''}`}${active?'':'<p class="note">表面に接触していないため、開口は無効です。</p>'}</div>`;
+ return `<div class="bay-control"><b>${esc(C.partLabel(p))} · ${esc(face)}</b><label>${({lr:'左右開き',ud:'上下開き',flap:'フラップドア'})[C.hatchDoorStyle(ship,h)]||''} 扉の開き <input type="range" data-door="${h.id}" min="0" max="100" value="${Math.round((h.open??0)*100)}" ${active?'':'disabled'} aria-label="${esc(C.partLabel(p))} ${esc(face)}の扉の開き"><output>${Math.round((h.open??0)*100)}%</output></label>${h.skinAsset||h.leaf==='parts'?'':`<label>扉の色 <input type="color" data-doorpaint="${h.id}" value="${h.paint||'#aeb4b8'}"></label>${h.paint?`<button type="button" class="btn sm ghost" data-doorpaintclear="${h.id}">標準の色に戻す</button>`:''}`}${active?'':'<p class="note">表面に接触していないため、開口は無効です。</p>'}</div>`;
 }
 // 2026-12-27 A door's own colour (h.paint; Gfx meshSlidingHatchPanel), of its mirrored twin too while both sides are edited together.
 function paintDoor(id,color){
@@ -9450,7 +9457,7 @@ st.recent=(()=>{try{const r=JSON.parse(LS.get('yard.recent1')||'[]');return Arra
 function paletteItems(){
  const out=[];
  const gname=g=>g==='command'?CMD_LABEL:C.GROUPS[g]||'';
- for(const k of PART_KEYS.filter(partOffered)){const d=C.PARTS[k];out.push({type:'part',key:k,name:d.name,sub:C.partDescription(k),col:d.col,shape:d.shape,group:gname(d.group)});}
+ for(const k of PART_KEYS.filter(partOffered)){const d=C.PARTS[k];out.push({type:'part',key:k,name:zoneEntry(k)?zoneEntryName(k):d.name,sub:zoneEntry(k)?zoneEntryNote():C.partDescription(k),col:d.col,shape:d.shape,group:gname(d.group)});}
  for(const d of Object.values(C.EQUIPMENT).filter(d=>!d.catalogHidden))out.push({type:'equipment',key:d.id,name:d.name,sub:C.GROUPS[d.group]||'',col:C.PARTS[d.k]?.col,shape:C.PARTS[d.k]?.shape,group:gname(d.group)});
  // v24 The craft weapons (固定式レーザー砲 and the rest) belong to the same catalogue.
  for(const k of (typeof weaponKeys==='function'?weaponKeys():WEAPONS.filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden)))out.push({type:'fit',key:k,name:C.FITS[k].name,sub:C.FITS[k].short||'',col:[214,120,90],shape:'fit',group:'武装'});
@@ -9470,7 +9477,7 @@ function paletteSearch(q){
  box.hidden=false;if(pal)pal.hidden=true;
  box.innerHTML=hits.length?hits.map(it=>`<button type="button" class="part pal-hit" data-palpick="${it.type}:${esc(it.key)}">${palIcon(it)}<span class="pn">${esc(it.name)}</span><span class="pd">${esc(it.group)}${it.sub?' · '+esc(it.sub):''}</span></button>`).join(''):'<p class="note keep">見つかりません。別の言葉で探してください。</p>';
 }
-function rememberPick(type,key){st.recent=[{type,key},...st.recent.filter(r=>!(r.type===type&&r.key===key))].slice(0,8);LS.set('yard.recent1',JSON.stringify(st.recent));}
+function rememberPick(type,key){if(type==='part'&&zoneEntry(key))return;/* nothing is placed by it */st.recent=[{type,key},...st.recent.filter(r=>!(r.type===type&&r.key===key))].slice(0,8);LS.set('yard.recent1',JSON.stringify(st.recent));}
 // Both catalogues invoke the same command. Selection must not depend on a
 // hidden legacy card remaining in the drawer DOM.
 function selectPaletteDefinition(type,key){
@@ -9487,8 +9494,17 @@ function selectPaletteDefinition(type,key){
  }
  renderPanel();
 }
+// 2026-12-30 (user「構造物の区画の設定へ移して、箱は置けなくする」「入口も案内に替える」) The zone boxes are no longer placed: a zone is a structure's own setting (構造物の区画), or the ship's division. Their entries in the lists stay
+// where they were and lead there: to the window of the structure that was selected, else to the ship, to tap one. A box in a saved design is opened, edited and counted as before.
+function zoneGuide(k){
+ const name=zoneEntryName(k),fits=p=>!!p&&!!structureZoneFillHTML(p),sel=selItem(),own=st.sel?.list==='parts'&&fits(sel)?sel:(ship?.parts||[]).find(p=>p.id===designUI.parentId),p=fits(own)?own:null;
+ st.palQuery='';st.template=null;st.equipmentId=null;
+ if(p){designUISpace('exterior');st.sel={list:'parts',id:p.id};designUI.mode=null;designUIOpen('edit');const box=$('#panel [data-structzone]');if(box){box.scrollIntoView?.({block:'center'});box.focus?.({preventScroll:true});}toast(T(`「構造物の区画」で「${name}」を選んでください`),6000);return p.id;}
+ designUIClose();designUISpace('exterior');toast(T(`艦の構造物をタップして「編集」を開き、「構造物の区画」で「${name}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます`),9000);return null;
+}
 function palettePick(type,key){
  if(type==='part'&&!partOffered(key))return;
+ if(type==='part'&&zoneEntry(key)){zoneGuide(key);return;}
  if(type==='part')st.weaponEntity='part';else if(type==='fit')st.weaponEntity='fit';
  st.palQuery='';
  if(type==='wing'){type='part';key='wing';}
@@ -15576,7 +15592,9 @@ function bindAviation(){
  const panel=$('#panel');
  panel.addEventListener('change',e=>{const t=e.target;
   if('airrole'in t.dataset&&Object.hasOwn(C.AVIATION_ROLES,t.value)){mutate('格納庫の用途',()=>editSel(p=>{if(p.k==='hangar')p.airRole=t.value;}),'parts');renderPanel();return;}
-  if(t.dataset.aviationDoor){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay);if(!p)return;const face=t.dataset.aviationDoor;const door=t.tagName==='SELECT'?t.value:t.checked?'keep':'none',on=door!=='none';mutate('装甲扉の種類',()=>{const targets=[{p,face}];const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)targets.push({p:twin,face:face==='port'?'stbd':face==='stbd'?'port':face});for(const q of targets){const h=ship.hatches.find(h=>h.bay===q.p.id&&h.face===q.face);if(h){const was=C.isSlidingHatch(ship,h);h.motion=on?'slide':'fixed';if(!on||!was)h.open=on?0:1;if(C.HATCH_DOORS.includes(door))h.door=door;else if(!on)delete h.door;}}},'all');renderPanel();return;}
+  if(t.dataset.aviationLeaf||t.dataset.aviationLeafm||t.dataset.aviationWay){const face=t.dataset.aviationLeaf||t.dataset.aviationLeafm||t.dataset.aviationWay,p=ship.parts.find(p=>p.id===+t.dataset.aviationBay);if(!p)return;const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null,hs=[[p,face],[twin,{port:'stbd',stbd:'port'}[face]||face]].map(([q,f])=>q&&ship.hatches.find(h=>h.bay===q.id&&h.face===f)).filter(Boolean);
+   mutate(t.dataset.aviationWay?'兵の降り方':t.dataset.aviationLeaf?'扉板の種類':'扉板の厚さ',()=>{for(const h of hs){if(t.dataset.aviationWay){if(t.value==='rope')h.way='rope';else delete h.way;}else if(t.dataset.aviationLeaf){if(t.value==='parts')h.leaf='parts';else{delete h.leaf;delete h.leafM;if(C.hatchDoorStyle(ship,h)==='flap'&&C.drawnLeaf(h))h.leaf='ship';}}else if(+t.value>0)h.leafM=Math.max(.02,Math.min(20,+t.value));else delete h.leafM;}},'all');renderPanel();return;}
+  if(t.dataset.aviationDoor){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay);if(!p)return;const face=t.dataset.aviationDoor;const door=t.tagName==='SELECT'?t.value:t.checked?'keep':'none',on=door!=='none';mutate('装甲扉の種類',()=>{const targets=[{p,face}];const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):null;if(twin)targets.push({p:twin,face:face==='port'?'stbd':face==='stbd'?'port':face});for(const q of targets){const h=ship.hatches.find(h=>h.bay===q.p.id&&h.face===q.face);if(h){const was=C.isSlidingHatch(ship,h);h.motion=on?'slide':'fixed';if(!on||!was)h.open=on?0:1;if(C.HATCH_DOORS.includes(door))h.door=door;else if(!on)delete h.door;if(!on){delete h.leaf;delete h.leafM;delete h.way;}}}},'all');renderPanel();return;}
   if(t.dataset.aviationCorner){const p=ship.parts.find(p=>p.id===+t.dataset.aviationBay),face=t.dataset.aviationCornerFace,what=t.dataset.aviationCorner,h=p&&ship.hatches.find(h=>h.bay===p.id&&h.face===face);if(!h)return;
    let next=null;if(what==='shape')next=t.value==='slant'?C.cleanHatchChamfer(h.chamfer)||hatchCornerStart(h):null;else{const v=Number(t.value),c=C.cleanHatchChamfer(h.chamfer);if(!c||t.value===''||!(v>=.1)){renderPanel();return;}c[+what]=v;next=c;}
    mutate('ハッチの口の隅',()=>{C.setHatchChamfer(ship,h,next);const twin=st.mirror&&p.tw?ship.parts.find(q=>q.id===p.tw):st.mirror&&(face==='port'||face==='stbd')?p:null,f=face==='port'?'stbd':face==='stbd'?'port':face,o=twin&&ship.hatches.find(q=>q!==h&&q.bay===twin.id&&q.face===f);if(o)C.setHatchChamfer(ship,o,next);},'all');renderPanel();return;}
@@ -22160,12 +22178,12 @@ function launchView(w, s, o, home, sh, i, tc, stand = null) {
 const DECK_RISE = 3/* ★ s to come up through the deck */, DECK_WAY = {a: 130/* ★ m/s²: from the speed across the deck to RULES.hatchV */};
 // The attitude in the ship's frame between how it stands (k 0: nose out along the deck, or across it) and flying along n (k 1): it turns on the spot, or tips over where the mouth opens up or down.
 function deckAtt(sh, bay, n, turn, k) {
- const f = [0, 0, 0];f[bay.ax] = bay.s;const g = turn ? [f[2], 0, -f[0]] : f;let h, up = [0, 1, 0];
+ const f = Core.deckDir(bay), g = turn ? [f[2], 0, -f[0]] : f;let h, up = [0, 1, 0];
  if (Math.abs(n[1]) > .7) { h = tv.norm(tv.add(tv.scale(g, 1 - k), n, k));up = tv.norm(tv.add([0, 1 - k, 0], g, n[1] > 0 ? -k : k)); } else { const a = Math.atan2(g[2], g[0]), z = Math.hypot(n[0], n[2]) > 0 ? Math.atan2(n[2], n[0]) : a, t = a + Math.atan2(Math.sin(z - a), Math.cos(z - a)) * k;h = [Math.cos(t), 0, Math.sin(t)]; }
  return {h: trialApply(sh.R, h), up: trialFrame(trialApply(sh.R, h), trialApply(sh.R, up)).slice(3, 6)};
 }
 // Which way the nose of a craft points as it stands (in the ship's frame); and its way on a runway until it runs up: over its place, at the height it hovers (Core.deckRun).
-const standFace = (bay, turn) => { const f = [0, 0, 0];f[bay.ax] = bay.s;return turn ? [f[2], 0, -f[0]] : f; };
+const standFace = (bay, turn) => { const f = Core.deckDir(bay);return turn ? [f[2], 0, -f[0]] : f; };
 function runUp(bay, m, q, dims) { const r = Core.deckRun(bay, m, q, dims);return {via: r.via, out: r.via, len: Core.DECK_RUN.t * Core.DECK_OPS.speed, t: r.t}; }
 function deckRiseY(bay, H, k) { return (bay.hang ? 1 : -1) * (H + 1) * (1 - smoothstep(k)); }
 function deckRail(w, s, o, m, sh, bay, X, off, home, bend/* the carrier, where the mouth's way turns */, V) {
@@ -25505,7 +25523,7 @@ function gsOpen(b, o = {}) {
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
  const own = at && SYSTEMS[at.planet.world], S = o.sys || (own?.planet?.kind === kind ? own : null) || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
  SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: at ? at.planet.look : S.planet.kind === kind ? S.planet.look : null, world: at ? at.planet.world : null, axis: at ? at.planet.axis : S.planet.axis, belt: S === like ? null : S.planet.belt || null, radius: at ? at.planet.radius : S.planet.radius}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
- Object.assign(gs, {on: true, b, land, parent: groundParent(at ? at.planet.world : S.planet?.world, at?.n, SYSTEMS.gs.sun), was, time: b.time + (b.acc || 0), last: 0, sweeps: null, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0, soldiers: !!view.canSoldiers?.(), ...gsAmple()});
+ Object.assign(gs, {on: true, b, land, parent: groundParent(at ? at.planet.world : S.planet?.world, at?.n, SYSTEMS.gs.sun), was, time: b.time + (b.acc || 0), last: 0, sweeps: null, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), rides: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0, soldiers: !!view.canSoldiers?.(), ...gsAmple()});
  Object.assign(trial, {ground: true, landUV: land.site.uv, landS: land.site.S || null, landBox: null, sysKey: 'gs', P: gsAt(1500, 1300, 0), t: 0, fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: [], bolts: [], vbolts: [], cbolts: [], missiles: [], battle: null, asset: null, field: land.site.uv ? null : {u: 0, v: 0, r: TRIAL_FIELD}, ruins: null, air0: 0, low: false, turrets: [], booms: [], wounds: [], chart: null, foeCraft: [], ownCraft: [], foeMissiles: [], craftGhosts: [], cord: [], targets: [], drones: []});
  view.off = [0, 0, 0]; view.renderScale = 1; view.cam = {...view.cam, target: [0, 0, 0], ortho: false, th: Math.PI / 2, ph: 1.12, r: 620}; delete view.cam.near; view.dropWorld?.(); document.body.classList.add('gnd-3d');
  gsModels(); gsStart(); return true;
@@ -25567,12 +25585,12 @@ function gsCount() {
  if (gs.soldiers && view.pman === null) { gs.soldiers = false; for (const [id, g] of gs.figs) if (g.u.kind === 'inf') gs.figs.delete(id); }/* a page that came back without them */
  const b = gs.b, phone = gsPhone(), all = b.units.reduce((n, u) => n + (u.kind === 'inf' && u.landed ? u.n : 0), 0), per = gs.soldiers ? gsShare(all / gs.cap) : Math.max(GS.men[phone ? 1 : 0], all / GS.most[phone ? 1 : 0]);
  gsBlades(); for (const u of b.units) {
-  let g = gs.figs.get(u.id); if (!u.landed && !u.sealed && !g) continue; if (u.in) { if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? GS_FORTS[gsFortKey(u)]?.[1] || [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
+  let g = gs.figs.get(u.id); if (!u.landed && !u.sealed && !g) continue; if (u.in) { gs.rides?.set(u.id, u.in); if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? GS_FORTS[gsFortKey(u)]?.[1] || [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
   if (u.line) { gsCars(g); continue; }
   const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0; let fell = g.army && g.per && g.per !== per ? Math.round(((g.men ?? u.n) - u.n) / per) : Infinity;/* of those that go when the share changes, only as many fall as were lost */
   while (g.list.length > want) { const cut = g.army ? gsFelled(g) : null, k = cut ? cut.i : u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0, f = g.list.splice(k, 1)[0]; if (fell-- > 0) { gsFall(g, f); if (cut) f.gone += cut.wait; } else { f.gone = trial.t; f.quiet = true; gs.dead.push(f); } }
   // (soldiers fall one by one as the count goes down, and the ranks close up behind them)
-  if (g.list.length < want) { const out = gsExit(u); while (g.list.length < want) { const f = gsNew(g, g.list.length, out); g.list.push(f); if (out?.n > 0) out.n++; } }
+  if (g.list.length < want) { const out = gsExit(u); while (g.list.length < want) { const f = gsNew(g, g.list.length, out); g.list.push(f); if (out?.n > 0) out.n++; } gs.rides?.delete(u.id); }
   g.per = per; g.men = u.n; g.lost = lost;
  }
  for (const [id, f] of gs.cars) if (f.car.gone != null) { gs.cars.delete(id); gs.downed.set(id, f); gsFall(f.g, f); }
@@ -25591,21 +25609,40 @@ let gsIds = 0;
 function gsNew(g, i, out, car = null) {
  const u = g.u, s = g.army ? gsRank(g, i) : gsSlot(u, i, g.dims), c = Math.cos(g.h), d = Math.sin(g.h), at = out ? out.place(gs.outs = (gs.outs || 0) + 1, g.dims) : car ? [car.x, car.y] : [g.at[0] + s[0] * c - s[1] * d, g.at[1] + s[0] * d + s[1] * c], f = {id: ++gsIds, g, x: at[0], y: at[1], h: out ? out.h : car ? car.h : g.h, v: 0, ph: Math.random() * 6.28, jx: gsRnd(-1.6, 1.6), jy: gsRnd(-1.6, 1.6), fall: 0, fade: 1, up: null, hy: null, seed: Math.random(), wait: out && u.kind === 'inf' ? Math.random() * 2 : 0};
  if (g.army) gsEnlist(g, f, i); if (out?.L) f.from = out.L;
- const own = !out && u.car && gs.cars.get(u.car); if (own && Math.hypot(own.x - f.x, own.y - f.y) < 60) { const D = own.g.dims, e = own.h + Math.PI, w = (i % 2 ? 1 : -1) * D[1] * .2; f.x = own.x + Math.cos(e) * D[0] * .5 - Math.sin(e) * w; f.y = own.y + Math.sin(e) * D[0] * .5 + Math.cos(e) * w; f.wait = Math.floor(i / 2) * .6; gsByDoor(own, f, i); }/* 2026-12-28 out of the back of its carrier, two by two; 2026-12-30 once its door is down */
+ let k = i; const own = !out && (u.car ? gs.cars.get(u.car) : gsRode(g, f, i, q => { k = q; })); if (own && Math.hypot(own.x - f.x, own.y - f.y) < 60) { const D = own.g.dims, e = own.h + Math.PI, w = (k % 2 ? 1 : -1) * D[1] * .2; f.x = own.x + Math.cos(e) * D[0] * .5 - Math.sin(e) * w; f.y = own.y + Math.sin(e) * D[0] * .5 + Math.cos(e) * w; f.wait = Math.floor(k / 2) * .6; gsByDoor(own, f, k); }/* 2026-12-28 out of the back of its carrier, two by two; 2026-12-30 once its door is down */
  return f;
 }
 // 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」, docs/new-republic-vehicles-2026-12-30.md) The flap door of a squad's carrier swings down for its men, stays down until the last of them is out, and for those who come back to get in.
 // ★ swing: s it takes, stay: s it stays down behind the last man, near: m from its back at which those who mount find it open, step: m of ground the men take from the leaf's end down.
 const GS_DOOR = {swing: 1.2, stay: 2.5, near: 14, step: .9};
+// 2026-12-30 Those who rode in a platoon's vehicles without one of their own (Ground: u.in) get out of them too, a share out of each that has a door (docs/doors-that-open-2026-12-30.md). at: the man's place among those of his vehicle.
+function gsRode(g, f, i, at) { const v = gs.rides?.get(g.u.id); if (!v || !g.army) return null; const L = [...gs.cars.values()].filter(c => c.g.u.id === v && c.car.gone == null && gsDoorOf(c) && Math.hypot(c.x - f.x, c.y - f.y) < 60); if (!L.length) return null; at(Math.floor(i / L.length)); return L[i % L.length]; }
+const gsDoorOf = own => { const A = gs.assets.get(own.g.u.prof?.ref), k = gsRopeWays(own)[0]?.id ?? A?.geometry?.doors?.find(d => d.flap)?.hatchId; return k != null && A.design?.hatches?.find(h => h.id === k) || null; };
 // The way out by it: over the leaf, then down to the ground (as a landing craft's ramp, gsRampAt); nobody is seen before the door is down.
 function gsByDoor(own, f, i) {
- const A = gs.assets.get(own.g.u.prof?.ref), G = A?.geometry, k0 = G?.doors?.find(d => d.flap)?.hatchId, d = k0 != null && A.design?.hatches?.find(h => h.id === k0); if (!d) return; own.out = Math.max(own.out || 0, trial.t + f.wait + GS_DOOR.swing + GS_DOOR.stay); if (!f.man) return;
- const c = Math.cos(own.h), s = Math.sin(own.h), x = (d.a[0] + d.b[0]) / 2 - G.center[0], z = (d.a[2] + d.b[2]) / 2 - G.center[2], h = own.h + Math.atan2(d.n[2], d.n[0]), wide = Math.hypot(...d.a.map((v, k) => v - d.b[k])), at = [own.x + x * c - z * s, own.y + x * s + z * c], b = (i % 2 ? 1 : -1) * wide * .22;
- f.from = {l: {at: [own.x, own.y], dims: [1], t3: Infinity}, at, h, sill: d.w * .85, foot: d.w * .85 + GS_DOOR.step, high: d.a[1] - d.w / 2 - G.bounds[1] + .25, wide}; f.x = at[0] + Math.cos(h) * .15 - Math.sin(h) * b; f.y = at[1] + Math.sin(h) * .15 + Math.cos(h) * b; f.h = h; f.inside = true; f.wait += GS_DOOR.swing;
+ const d = gsDoorOf(own), G = gs.assets.get(own.g.u.prof?.ref)?.geometry; if (!d) return; if (C.isRopeWay(d)) { gsByRope(own, f, i, d, G); return; } own.out = Math.max(own.out || 0, trial.t + f.wait + GS_DOOR.swing + GS_DOOR.stay); if (!f.man) return;
+ const c = Math.cos(own.h), s = Math.sin(own.h), x = (d.a[0] + d.b[0]) / 2 - G.center[0], z = (d.a[2] + d.b[2]) / 2 - G.center[2], h = own.h + Math.atan2(d.n[2], d.n[0]), wide = Math.hypot(...d.a.map((v, k) => v - d.b[k])), high = d.a[1] - d.w / 2 - G.bounds[1] + .25 + (own.lift != null ? Math.max(GS_HOVER.least, (G.bounds[4] - G.bounds[1]) * GS_HOVER.clear) : 0)/* 2026-12-30 over the ground it hovers above */, at = [own.x + x * c - z * s, own.y + x * s + z * c], b = (i % 2 ? 1 : -1) * wide * .22;
+ f.from = {l: {at: [own.x, own.y], dims: [Math.max(1, d.w)], t3: Infinity}, at, h, sill: d.w * .85, foot: d.w * .85 + Math.max(GS_DOOR.step, high * .8), high, wide}; f.x = at[0] + Math.cos(h) * .15 - Math.sin(h) * b; f.y = at[1] + Math.sin(h) * .15 + Math.cos(h) * b; f.h = h; f.inside = true; f.wait += GS_DOOR.swing;
 }
+// 2026-12-30 (user「ロープで降りる」) From a door that stands high they slide down ropes, one after another on each (Core.ROPE; Ground byRope keeps the unit and its vehicle where they are as long). The ropes hang clear of whatever of the vehicle stands out below the door.
+const GS_ROPES = new WeakMap();
+function gsRopes(own, d, G) {
+ const s = gs.assets.get(own.g.u.prof?.ref).design; let A = GS_ROPES.get(s); if (!A) GS_ROPES.set(s, A = {walk: C.ropeWalk(s), by: new Map()}); A = A.by; let q = A.get(d.id); if (q) return q; const o = C.ropeHang(s, d, GS_ROPES.get(s).walk); if (!o) return null; const n = C.ropesOf(d);
+ q = {...o, n, y: o.y - G.bounds[1], head: Math.min(2.1, o.top - o.y - .1), mid: (o.lo + o.hi) / 2, step: (o.hi - o.lo) / n, h: Math.atan2(d.n[2], d.n[0])}; A.set(d.id, q); return q;
+}
+function gsByRope(own, f, i, d, G) {
+ const U = f.g.u.rope, all = gsRopeWays(own), k0 = i + (U?.from || 0)/* after those who go before them */, e = all[k0 % Math.max(1, all.length)] || d, q = gsRopes(own, e, G); if (!q) return; const k = Math.floor(k0 / Math.max(1, all.length)), lane = k % q.n, row = Math.floor(k / q.n), high = q.y + (own.lift != null ? Math.max(GS_HOVER.least, (G.bounds[4] - G.bounds[1]) * GS_HOVER.clear) : 0), wait = Math.max(.05, C.ROPE.open + q.arm / C.ROPE.arm + row * C.ROPE.gap - (U ? gs.b.time - U.t : 0)), end = trial.t + wait + high / C.ROPE.mps;
+ own.out = Math.max(own.out || 0, end + GS_DOOR.stay); if (!f.man) return; const p = [0, 0, 0]; p[q.ax] = q.out * q.sg; p[q.w] = q.mid + (lane - (q.n - 1) / 2) * q.step; const c = Math.cos(own.h), s = Math.sin(own.h), x = p[0] - G.center[0], z = p[2] - G.center[2]; let top = gsGround(own.x, own.y) + high; f.x = own.x + x * c - z * s; f.y = own.y + x * s + z * c; if (own.P && own.R) { const W = tv.add(tv.add(tv.add(own.P, trialCol(own.R, 0), x), trialCol(own.R, 1), q.y + G.bounds[1] - G.center[1]), trialCol(own.R, 2), z); [f.x, f.y] = gsMap(W); top = tv.len(W) - gsR(); }/* a walker's body stands where its legs carry it */ f.h = own.h + q.h + Math.PI; f.wait = wait; f.inside = true; f.rope = {high, t: trial.t + wait, y: top};
+ const key = e.id + ':' + lane, L = own.ropes ||= new Map(); L.set(key, {x: f.x, y: f.y, top: f.rope.y + q.head, arm: q.arm, h: own.h + q.h, e: Math.max(L.get(key)?.e || 0, end + .8), t: L.get(key)?.t ?? trial.t + C.ROPE.open * .6});
+}
+// The doors its men go down ropes from: as Core has it (prof.drop), none where a ramp serves them.
+function gsRopeWays(own) { if (!own.g.u.prof?.drop) return []; const s = gs.assets.get(own.g.u.prof.ref)?.design, decks = new Set((s?.parts || []).filter(C.isTroopDeck).map(p => p.id)); return (s?.hatches || []).filter(h => h.portal && C.isRopeWay(h) && decks.has(h.bay)); }
+// How high over the ground he still is; null once he stands.
+function gsRopeAt(f) { const r = f.rope; if (!r) return null; const y = r.y - Math.max(0, trial.t - r.t) * C.ROPE.mps, g = gsGround(f.x, f.y); if (y > g) return y; f.rope = null; f.wait = .25; f.v = 0; return null; }
+function gsRopesPut() { for (const f of gs.cars.values()) if (f.ropes) for (const [k, r] of f.ropes) { if (trial.t > r.e || f.car.gone != null) { f.ropes.delete(k); continue; } if (trial.t < r.t) continue; const g = gsGround(r.x, r.y), ran = Math.min(1, (trial.t - r.t) * C.ROPE.arm / Math.max(.1, r.arm)), hang = C.clamp((trial.t - r.t - r.arm / C.ROPE.arm) / .5, 0, 1), y = r.top - (r.top - g) * hang, P = gsAt(r.x, r.y, y), up = tv.norm(P); if (hang > 0) gsPut('rope', P, [1, 0, 0], up, [.07, r.top - y, .07], [.32, .33, .30], 0); const F = trialFrame([Math.cos(r.h), 0, Math.sin(r.h)], up), long = (r.arm + .3) * ran, from = tv.add(gsAt(r.x, r.y, r.top), trialCol(F, 0), -r.arm - .3); if (r.arm > 0) gsPut('rope', from, up, trialCol(F, 0), [.16, long, .16], [.42, .43, .42], 0);/* the arm it hangs from, run out of the door */ } }
 function gsDoors(dt) {
  const come = gs.b.units.filter(u => u.car && !u.in && u.n > 0 && u.order.type === 'mount');
- for (const f of gs.cars.values()) { if (!f.g.u.apc) continue; const D = f.g.dims[0] / 2, x = f.x - Math.cos(f.h) * D, y = f.y - Math.sin(f.h) * D, on = f.car.gone == null && (trial.t < (f.out || 0) || come.some(u => u.car === f.car.id && Math.hypot(u.pos[0] - x, u.pos[1] - y) < GS_DOOR.near)); f.door = C.clamp((f.door || 0) + (on ? dt : -dt) / GS_DOOR.swing, 0, 1); }
+ for (const f of gs.cars.values()) { if (!f.g.u.apc && !(f.out > 0)) continue; const D = f.g.dims[0] / 2, x = f.x - Math.cos(f.h) * D, y = f.y - Math.sin(f.h) * D, on = f.car.gone == null && (trial.t < (f.out || 0) || come.some(u => u.car === f.car.id && Math.hypot(u.pos[0] - x, u.pos[1] - y) < GS_DOOR.near)); f.door = C.clamp((f.door || 0) + (on ? dt : -dt) / GS_DOOR.swing, 0, 1); }
 }
 // The landing craft a unit comes out of just now: its men and vehicles start in its hold and walk down the ramp.
 function gsExit(u, at = null) {
@@ -25667,7 +25704,7 @@ const gsFromAt = F => F.at || F.l.at, gsFromH = F => F.h ?? F.l.heading;
 function gsRampWay(f, tx, ty) { const l = f.from.l, o = gsFromAt(f.from), h = gsFromH(f.from), c = Math.cos(h), s = Math.sin(h), a = (f.x - o[0]) * c + (f.y - o[1]) * s, end = f.from.foot + f.g.dims[0] * .6; if (a >= end || gs.time > l.t3 + 60) { f.from = null; if (f.man && f.seed < .3) { f.hop = trial.t; f.wait = .9; f.v = 0; }/* some jump the last step */ return null; } const side = f.g.dims[0] > 4 && !f.from.at ? 0 : C.clamp(-(f.x - o[0]) * s + (f.y - o[1]) * c, -f.from.wide * .4, f.from.wide * .4), go = a + 30; return [o[0] + go * c - side * s, o[1] + go * s + side * c]; }
 // A light figure: it runs at its own pace and turns as fast as it may.
 function gsGo(f, tx, ty, dir, dt) {
- const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
+ const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (f.rope) { gsRopeAt(f); f.v = 0; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
  const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = Math.max(g.vmax, inf ? 1.4 : .5) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
  f.v += C.clamp(v - f.v, -dt * (inf ? 6 : 2), dt * (inf ? 4 : 1.5)); const s = Math.min(f.v * dt, d); f.x += Math.cos(f.h) * s; f.y += Math.sin(f.h) * s; const st = f.man ? gsStride(f) : Gfx.figureStep?.(g.shape, g.dims[2], Math.max(.25, Math.min(1, f.v / top))) || g.dims[2] * 1.2; f.ph += 2 * Math.PI * s / st;
 }
@@ -25900,7 +25937,7 @@ function gsBear(f, dt) {
   const moves = f.v > .3; if (!f.quiet && now > f.look) { f.look = now + GS_MEN.look * (.6 + .8 * Math.random()); const r = (f.seed * 7.13 + Math.floor(now / 11 + f.seed * 5) * .381) % 1, low = A.calm || f.man === 'droidHeavy' ? 1 : 1 - .75 * C.clamp(u.sup || 0, 0, 1); f.goal = fight ? r < A.up[0] * low ? 0 : r < A.up[1] * low || A.calm ? 1 : 2 : u.dig > .3 && !A.calm && r > .45 ? 1 : 0; if (/Lead|Heavy/.test(f.man)) f.goal = Math.min(1, f.goal) * (f.man === 'droidHeavy' ? 0 : 1);
    const foe = fight && u.target && gs.b.units.find(q => q.id === u.target); f.elTo = foe ? C.clamp(Math.atan2(gsGround(...foe.pos) - (f.hy ?? 0), Math.max(20, Math.hypot(foe.pos[0] - f.x, foe.pos[1] - f.y))), -GS_MEN.high, GS_MEN.high) : 0; }
   const to = moves || f.from || f.hop != null ? 0 : f.goal, rate = dt / (f.st > 1 || f.st === 1 && to > 1 ? T.prone.s : T.kneel.s); f.st = f.st < to ? Math.min(to, f.st + rate) : Math.max(to, f.st - rate * 1.3); const shoots = now - f.shot < T.shoot.s;
-  if (f.hop != null) { k = 'hop'; t = 1 - Math.max(0, f.wait) / .9; if (t >= 1) f.hop = null; } else if (f.st > 0 && f.st < 1) { k = 'kneel'; t = f.st; } else if (f.st > 1 && f.st < 2) { k = 'prone'; t = f.st - 1; }
+  if (f.rope) { k = 'rope'; t = now / 2 + f.seed; } else if (f.hop != null) { k = 'hop'; t = 1 - Math.max(0, f.wait) / .9; if (t >= 1) f.hop = null; } else if (f.st > 0 && f.st < 1) { k = 'kneel'; t = f.st; } else if (f.st > 1 && f.st < 2) { k = 'prone'; t = f.st - 1; }
   else if (blade && gsCutting(f, now)) { const c = T[f.cut.k], a = Gfx.bladeWay((now - f.cut.t) / (c.s * f.cut.q)); if (moves) { top = {k: f.cut.k, row: row(f.cut.k, a)}; k = f.gait || 'walk'; t = f.ph / (2 * Math.PI); } else { k = f.cut.k; t = a; } }
   else if (f.st >= 1) { const l = f.st >= 2; k = shoots ? l ? 'lieShoot' : 'lowShoot' : l ? 'lie' : 'low'; t = shoots ? (now - f.shot) / T.shoot.s : now / 4 + f.seed; } else if (moves) { k = f.gait || 'walk'; t = f.ph / (2 * Math.PI); }
   else if (fight && blade) { k = 'guard'; t = now / 4; } else if (fight) { k = shoots ? 'shoot' : 'aim'; t = shoots ? (now - f.shot) / T.shoot.s : now / 4 + f.seed; } else { const e = now / 16 + f.seed, s = (e - Math.floor(e)) * 16; k = /Lead/.test(f.man) && s < T.point.s ? 'point' : 'idle'; t = k === 'point' ? s / T.point.s : now / T.idle.s * (.8 + .4 * f.seed) + f.seed; }
@@ -25944,8 +25981,8 @@ function gsFelled(g) {
 function gsMusterSight(eye) { const v = view.canvas; return {eye, VP: view.matrices().VP, focal: v.height / (2 * Math.tan((view.cam.fov || .72) / 2)), dt: Math.max(0, gs.dt || 0)}; }
 function gsManPut(f, g, V) {
  if (f.inside) { if (f.wait > 0) return; f.inside = false; }/* 2026-12-30 its carrier's door is not down yet */
- const P0 = gsAt(f.x, f.y, f.hy ?? 0), d = tv.len(tv.sub(P0, V.eye)), far = d > 620; if (gsSpeck(P0, d, 1.9 * GS.men[gsPhone() ? 1 : 0], g)) return; gsBear(f, V.dt); const q = tv.sub(P0, trial.P), m = V.VP, w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15], e = w + 6; if (f.hy != null && (w < -3 || Math.abs(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) > e * 1.1 || Math.abs(m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) > e * 1.1)) return;
- if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
+ const hung = f.rope ? gsRopeAt(f) : null; if (hung != null) f.hy = hung; const P0 = gsAt(f.x, f.y, f.hy ?? 0), d = tv.len(tv.sub(P0, V.eye)), far = d > 620; if (gsSpeck(P0, d, 1.9 * GS.men[gsPhone() ? 1 : 0], g)) return; gsBear(f, V.dt); const q = tv.sub(P0, trial.P), m = V.VP, w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15], e = w + 6; if (f.hy != null && (w < -3 || Math.abs(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) > e * 1.1 || Math.abs(m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) > e * 1.1)) return;
+ if (hung != null) { f.N = null; f.sx = null; } else if (f.hy == null || f.sx == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
  const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P), l = f.lv = Gfx.soldierLevel(f.man, d, V.focal, f.lv, gs.coarse), fac = gsFac(gs.b.sides[g.u.side].faction); gsPut(f.man + ':' + l, P, [Math.cos(f.h), 0, Math.sin(f.h)], f.N || up, [Gfx.SOLDIERS[f.man].size * (.97 + .06 * f.seed), f.el, f.top == null ? 0 : Gfx.poseHips(f.row) - Gfx.poseHips(f.top)], g.u.men === 'commando' ? GS_COMMANDO_MARK : GS_MARK[fac] || [.60, .60, .55], f.row, f.was ?? f.row, f.part < 0 ? -f.mix : f.part > 0 && f.mix > 0 ? 1 + f.mix : f.mix, f.top == null ? 0 : f.top + 1, f.fade);
 }
 // Where pictures take too long, men are drawn coarser first, then fewer (never fewer than the light figures would be); with time to spare it goes back, and a device that is held at 30 pictures a second tries again now and then.
@@ -25991,8 +26028,8 @@ function gsFigures() {
   const P = gsAt(f.x, f.y, f.hy), up = f.up || tv.norm(P), kneel = inf && !f.gone && f.v < .25 && (g.u.dig > .3 || g.u.sup > .3) ? 1 : 0, col = (inf ? GS_SKIN : GS_HULL)[gsFac(b.sides[g.u.side].faction)] || (inf ? [.55, .60, .66] : [.56, .58, .58]), k = f.wreck ? .3 : 1; gsPut(g.shape, P, [Math.cos(f.h), 0, Math.sin(f.h)], up, [g.dims[0], g.dims[2], g.dims[1]], col.map(v => v * k), f.ph, Math.min(1, f.v / Math.max(.8, g.vmax)), kneel, f.fall, f.fade);
  };
  for (const g of gs.figs.values()) { if (hide(g.u)) continue; for (const f of g.list) { if (f.walk || f.rig) units.push({key: f.asset.key, id: 'g' + f.id, links: trialRigLinks(f.rig), pos: tv.sub(f.P, trial.P), rot: f.R, foils: undefined, turrets: f.turrets.flatMap(trialTurretDrawParts), glow: 0, hatchOpen: 0, dead: false, stretch: 1}); else if (!gsSitePut(f, g, eye, units)) put(f, g); } } for (const f of gs.dead) put(f, f.g);
- for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
- gsDoors(trial.frameS || 0); for (const f of gs.cars.values()) if (f.door > 0) { const q = units.find(q => q.id === 'g' + f.id); if (q) q.hatchOpen = f.door; }/* 2026-12-30 */
+ gsRopesPut(); for (const o of b.map.objectives) { const P = gsAt(o.pos[0], o.pos[1], gsGround(o.pos[0], o.pos[1], tv.len(tv.sub(gsAt(o.pos[0], o.pos[1], 0), eye)) > 620)); gsPut('mast', P, [1, 0, 0], tv.norm(P), [3, 16, 3], o.owner === 0 ? [.3, .72, .86] : o.owner === 1 ? [.9, .35, .3] : [.8, .8, .8], trial.t); }
+ gsDoors(trial.frameS || 0); for (const f of gs.cars.values()) if (f.door > 0) { const q = units.find(q => q.id === 'g' + f.id); if (!q) continue; const L = gsRopeWays(f); if (L.length) { q.hatchOpenById = Object.fromEntries(L.map(h => [h.id, f.door])); q.hatchLegacy = false; } else q.hatchOpen = f.door; }/* 2026-12-30 */
  gsScenery(eye); units.push(...gsLanders(gs.dt), ...gsFlights()); const l = Object.entries(gs.buf).filter(([, B]) => B.n > 0); view.setFigures(l.filter(([m]) => !m.includes(':')).map(([m, B]) => ({m, n: B.n, d: B.d}))); if (gs.soldiers) view.setSoldiers(l.filter(([m]) => m.includes(':')).map(([m, B]) => ({m: m.slice(0, -2), l: +m.slice(-1), n: B.n, d: B.d}))); return units;
 }
 // 2026-12-28 What stands in the woods of each country of a planet's map (World.BIOMES): m: the figure, n: how many to a square, S: its least size and what chance adds (m), c: its colour and what chance adds.

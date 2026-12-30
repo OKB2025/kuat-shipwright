@@ -4779,7 +4779,9 @@ function mouthCornerPlates(ship,h,b){
 }
 function roomMesh(ship,p,g,col){
   if(p.placement?.pendingGeometry||p.placement?.validationFailed){triangleMesh(g,C.structTriangles(C.roomShape(p)),col,36);return;}
-  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T,corners=[];for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b){T=C.subtractBoxMesh(T,C.openingSquare(b));if(C.openingChamfered(b))corners.push(...mouthCornerPlates(ship,h,b));}}
+  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));
+  for(const h of ship.hatches)if(h.bay===p.id&&h.leaf==='parts'&&h.leafM>0){const b=C.openingBounds(ship,h),k=[0,1,2].reduce((m,i)=>Math.abs(h.n[i])>Math.abs(h.n[m])?i:m,0);if(b){const q=b.slice(0,6).map((v,i)=>v+(i<3?-1:1));if(h.n[k]<0)q[k+3]=b[k]+h.leafM;else q[k]=b[k+3]-h.leafM;T=C.subtractBoxMesh(T,q);}}/* 2026-12-30 the room ends behind a door that is drawn: its floor and walls do not look out past the leaf's edges */
+  const T0=T,corners=[];for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b){T=C.subtractBoxMesh(T,C.openingSquare(b));if(C.openingChamfered(b))corners.push(...mouthCornerPlates(ship,h,b));}}
   let front=T,back=T;
   if(ship.hatches.some(h=>h.bay===p.id&&h.hullOwner)){
     // The clipped room and its owning hull share aperture walls. Retain the
@@ -4820,7 +4822,7 @@ function deckRunway(ship,p){
  for(const m of ship.hatches||[]){if(m.bay!==p.id||!m.n)continue;const a=Math.abs(C.dot(m.n,fr.fw)),b=Math.abs(C.dot(m.n,fr.rt));if(Math.max(a,b)>.5){along=a>=b?0:1;break;}}
  if(along==null)along=r[0]>=r[1]?0:1;
  const A=along?fr.rt:fr.fw,B=along?fr.fw:fr.rt,ha=along?h[2]:h[0],hb=along?h[0]:h[2],lanes=Math.max(1,Math.min(16,Math.round(2*hb/12))),w=Math.max(.3,Math.min(1.4,hb/40)),seg=Math.max(2,Math.min(12,ha/20)),ns=Math.max(1,Math.ceil(2*ha/seg)),lift=Math.max(.04,h[1]*.006),rects=[];
- for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes,e=Math.max(-hb+w,Math.min(hb-w,b));rects.push({a0:-ha,a1:ha,b0:e-w/2,b1:e+w/2,col:RUNWAY_EDGE});
+ if(!(p.troopSeats&&(ship.hatches||[]).some(m=>m.bay===p.id&&C.drawnLeaf(m))))/* 2026-12-30 men go out by such a door, no craft: no lines on its floor */for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes,e=Math.max(-hb+w,Math.min(hb-w,b));rects.push({a0:-ha,a1:ha,b0:e-w/2,b1:e+w/2,col:RUNWAY_EDGE});
   if(i<lanes){const m=b+hb/lanes;for(let k=0;k<ns;k+=2)rects.push({a0:-ha+2*ha*k/ns,a1:-ha+2*ha*(k+1)/ns,b0:m-w/2,b1:m+w/2,col:RUNWAY_CENTRE});}}
  return {fr,c,h,along,A,B,lift,rects};
 }
@@ -5595,11 +5597,11 @@ const doorCol=h=>typeof h.paint==='string'&&/^#[0-9a-f]{6}$/i.test(h.paint)?[1,3
 const doorScale=b=>{const s=[0,1,2].map(i=>b[i+3]-b[i]).sort((a,c)=>a-c)[1];return C.clamp(s/24,.05,1);};
 // 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」) The leaf of a man's door (Core HAND_DOOR_M2) without a colour of its own is what the design has there, in the colours of its parts and as thick as it is: a ship's leaf would stand .2 m out of so small a vehicle.
 function meshHandDoor(ship,h,panel,open){
- const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
+ const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);if(!panel.flap)q[panel.axis]+=panel.side*panel.travel*C.clamp(open||0,0,1);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
  for(const [id,n] of panel.by){const p=ship.parts.find(q=>q.id===id),col=doorCol({paint:p?.paint})||[174,180,184],end=at+n*9;for(;at<end;at+=9){triangleMesh(g,[0,3,6].flatMap(j=>turn(at+j,0)),col,42);triangleMesh(g,[0,6,3].flatMap(j=>turn(at+j,-.004)),col,42);}}return g;
 }
 function meshSlidingHatchPanel(ship,h,panel,open=0){
- if(panel.by&&!h.paint&&C.hatchLeafM2(h)<=C.HAND_DOOR_M2)return meshHandDoor(ship,h,panel,open);
+ if(panel.by&&(h.leaf==='parts'||panel.flap&&C.drawnLeaf(h)))return meshHandDoor(ship,h,panel,open);
   const own=doorCol(h),ob=own&&C.openingBounds(ship,h),sc=ob?doorScale(ob):1,shade=k=>own.map(v=>Math.round(v*k));
   const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
   const flap=panel.flap/* #87 a flap leaf turns about its hinge instead of sliding */,point=(i,lift)=>{const q=[T[i],T[i+1],T[i+2]].map((v,k)=>v+offset[k]+h.n[k]*lift);return flap?C.flapPoint(q,flap,open):q;},thick=flap&&T.length?C.sub(C.flapPoint(C.add([T[0],T[1],T[2]],h.n),flap,open),C.flapPoint([T[0],T[1],T[2]],flap,open)):h.n,key=p=>p.map(v=>Math.round(v*1000)).join(',');
@@ -7576,6 +7578,8 @@ const FIGURE_MAKERS = {
     K.round([0, 0, 0], [0, .35, 0], .55, .35, 6, T, 2); K.round([0, .3, 0], [0, 8, 0], .085, .05, 5, D, 2); K.run(.04, [5.7, 7.8, -.035, .035], 1.5, [5.85, 7.75, .02, .08], F, '1'); K.run(1.5, [5.85, 7.75, .02, .08], 3.1, [6.05, 7.55, -.06, -.02], [.9, 1], '0'); K.shadow(-.08, 0, -.08, .08, 8, .08); K.shadow(0, 5.8, -.05, 3.1, 7.7, .07); K.shadow(-.45, 0, -.45, .45, .3, .45);
     return K.out({mid: true, lie: [.1, .1]});
   },
+  // A rope from a door that stands high (2026-12-30, docs/doors-that-open-2026-12-30.md).
+  rope(K) { K.round([0, 0, 0], [0, 8, 0], .25, .25, 5/* drawn as thick as it is asked for */, [.35, 0], 0); return K.out({mid: true, lie: [.1, .1]}); },
   // What stands about on the field: a tree, a rock, a house (2026-12-26).
   tree(K) { K.hips(0); K.round([0, 0, 0], [0, 4.5, 0], .32, .22, 5, [.5, .15], 0); K.round([0, 2.6, 0], [.1, 6.2, .1], 1.5, 3.1, 7, [.62, .95], 1); K.round([.1, 6.2, .1], [-.1, 9.2, 0], 3.1, 2.3, 7, [.86, 1], 0); K.round([-.1, 9.2, 0], [0, 12, 0], 2.3, .35, 7, [1, 1], 2); K.shadow(-.3, 0, -.3, .3, 4, .3); K.shadow(-2.2, 3, -2.2, 2.2, 10.4, 2.2); K.shadow(-3, 4.6, -2, 3, 8.6, 2); K.shadow(-2, 4.6, -3, 2, 8.6, 3); K.shadow(-1, 10, -1, 1, 11.8, 1); return K.out({mid: true}); },
   rock(K) { K.hips(0); K.round([0, 0, 0], [0, 1.5, 0], 2.6, 2.2, 6, [.8, 1], 1); K.round([0, 1.5, 0], [.3, 2.7, -.2], 2.2, 1.0, 6, [1, 1], 2); K.round([-1.9, 0, 1.2], [-1.9, 1.1, 1.2], 1.2, .6, 5, [.86, 1]); K.shadow(-2.1, 0, -2.1, 2.3, 1.5, 2.1); K.shadow(-1.1, 1.4, -1.5, 1.7, 2.6, 1.2); return K.out({mid: true}); },
@@ -7738,7 +7742,8 @@ const manClips = () => {
     aim: [4, 1, breathe(aim, .6), 4], shoot: [8, 0, fire(aim), .42], kneel: [9, 0, manKeys([[0, stand], [.45, manWith(crouch, {p: [-.06, .72, .01]})], [1, kneel]]), .75], low: [4, 1, breathe(kneel, .6), 4], lowShoot: [8, 0, fire(kneel), .42], prone: [12, 0, manKeys([[0, kneel], [.45, manWith(prone, {p: [-.34, .40, .06], r: [6, 54, 0], c: [6, 50, 0], h: [0, 8, 0], fR: [-1.02, 0, .24, 66, 16], fL: [-.92, 0, -.13, 66, -10], kR: [.6, -.8, .3], kL: [.6, -.8, -.2], g: [.24, .56, .11, -4, -4, 0], L: [.36, .06, -.24], eL: [-.3, .1, -.9]})], [1, prone]]), 1.0], lie: [4, 1, breathe(prone, .5), 4], lieShoot: [8, 0, fire(prone), .42],
     back: [14, 0, manKeys([[0, stand], [.22, reel(-.08, -16)], [.62, halfBack, 1], [.86, back, 1], [1, back]]), 1.0], face: [14, 0, manKeys([[0, stand], [.25, reel(.06, 24)], [.60, knees, 1], [.88, face, 1], [1, face]]), 1.3], side: [14, 0, manKeys([[0, stand], [.24, reel(.02, 10, 1)], [.62, halfSide, 1], [.88, side, 1], [1, side]]), 1.1], sink: [14, 0, manKeys([[0, stand], [.20, reel(.03, 16)], [.48, knees, 1], [.62, knees], [.90, slid(face, .06), 1], [1, slid(face, .06)]]), 1.7],
     point: [10, 0, manKeys([[0, stand], [.25, point], [.45, manWith(point, {L: [.46, 1.48, -.26]})], [.70, point], [1, stand]]), 2.2], hop: [10, 0, manKeys([[0, crouch], [.22, air], [.50, manWith(air, {p: [0, .94, 0], fR: [-.05, 0, .15, 20, 8], fL: [.12, 0, -.13, 8, -6]})], [.70, drop, 1], [1, stand]]), .9],
-    guard: [4, 1, breathe(guard, .8), 4], cutA: [17, 0, manKeys([[0, guard], [.30, high], [.55, across, 1], [.80, left, 2], [1, manWith(left, {p: [.03, .86, 0]})]]), .72], cutB: [17, 0, manKeys([[0, manWith(left, {p: [.03, .86, 0]})], [.30, coil], [.55, sweep, 1], [.80, right, 2], [1, manWith(right, {p: [.03, .86, 0]})]]), .70], cutC: [22, 0, manKeys([[0, manWith(right, {p: [.03, .86, 0]})], [.30, over], [.55, fall, 1], [.80, low1, 2], [1, guard]]), .84]};
+    guard: [4, 1, breathe(guard, .8), 4], cutA: [17, 0, manKeys([[0, guard], [.30, high], [.55, across, 1], [.80, left, 2], [1, manWith(left, {p: [.03, .86, 0]})]]), .72], cutB: [17, 0, manKeys([[0, manWith(left, {p: [.03, .86, 0]})], [.30, coil], [.55, sweep, 1], [.80, right, 2], [1, manWith(right, {p: [.03, .86, 0]})]]), .70], cutC: [22, 0, manKeys([[0, manWith(right, {p: [.03, .86, 0]})], [.30, over], [.55, fall, 1], [.80, low1, 2], [1, guard]]), .84],
+    /* 2026-12-30 down a rope: both hands on it over his head, his feet round it, the rifle on his chest */rope: [4, 1, breathe(manWith(air, {p: [-.02, .96, 0], c: [-4, 0, 0], h: [0, 14, 0], R: [.22, 1.72, .03], L: [.22, 1.92, -.02], fR: [.16, .1, .05, 24, 10], fL: [.12, .06, -.04, 18, -8]}), .5), 2]};
 };
 // The poses, all in one table: at: each clip's {row, n, loop, s, L: metres a round}; data: rows of 3 texels a bone. A looping clip has its first pose once more at its end.
 let manTable = null;

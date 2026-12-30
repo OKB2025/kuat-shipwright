@@ -12671,7 +12671,7 @@ Object.assign(root.KS_EN.messages,{
  "兵員を乗せる（船体内の {0} m³ に 1 名 · {1} 名）": "Seat troops (one per {0} m³ inside the hull · {1})",
  "フラップドアのハッチから兵員と車両を降ろせます": "Troops and vehicles go down by the flap-door hatch",
  "フラップドアのハッチが無いと、兵員と車両を自分で降ろせません": "Without a flap-door hatch, troops and vehicles cannot be put down by this vessel",
- "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch.",
+ "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。高い所の扉なら、兵はロープでも降りられます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch. From a door high up, troops can go down ropes as well.",
  "運用甲板に兵員を乗せる": "Seat troops on the operations deck",
  "運用甲板の兵員をやめる": "Stop seating troops on the operations deck",
  "運用甲板（旧兵員室）": "Operations Deck (former troop cabin)",
@@ -12984,7 +12984,7 @@ Object.assign(root.KS_EN.messages,{
  "電源に接続されていないノズルが {0} 基あります。": "{0} nozzles are not connected to a power source.",
  "電源に接続されていないエンジンが {0} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。": "{0} engines are not connected to a power source and give no thrust. Choose \"Power Source\" again.",
  "充電区画（箱・構造物）が {0} 個ありますが、「区画化しない」設計では働きません。部品の「充電区画」に置き換えるか、区画割の「内部の扱い」で「甲板で区画化する」を選んでください。": "{0} charging zones (boxes or structures) do nothing in a design without zones. Replace them with the \"Charging zone\" part, or choose \"Decks and zones\" under Interior in the zone window.",
- "充電区画の部品が {0} 個ありますが、「甲板で区画化する」設計では電力を蓄えません。「充電区画（箱）」に置き換えてください。": "{0} \"Charging zone\" parts store no power in a design with decks and zones. Replace them with charging zone boxes.",
+ "充電区画の部品が {0} 個ありますが、「甲板で区画化する」設計では電力を蓄えません。構造物の「構造物の区画」で「充電区画」を選んでください。": "{0} \"Charging zone\" parts store no power in a design with decks and zones. Choose \"Charging Zone\" under \"Structure Zone\" on a structure.",
  "区画の箱が船内にかかっていません。船体か構造物の中に置いてください。": "The zone box does not reach into the ship. Place it inside the hull or a structure.",
  "主砲給電のための蓄電区画。1 m³ に 0.05 TT を蓄え、余った電力で充電されます。区画割・箱・甲板で作ります。反応炉のない設計では電源（バッテリー）になり、全出力で 1 時間分の電力を全ての設備へ送ります。": "A storage zone that feeds the main guns. It stores 0.05 TT per m³ and charges from spare power. Make it in Zones, with a box or on the decks. In a design without a reactor it is the power source (battery) and supplies everything aboard for one hour at full output.",
  "区画割の充電区画と同じ働きをする箱。置いた範囲のうち船内の部分が、1 つの充電区画になります（区画割より優先）。中に置いた部品の扱いや中身の規則は、区画割の充電区画と同じです。箱そのものには質量・費用・乗員・占有がありません。反応炉のない設計では電源（バッテリー）になります。": "A box that works as the zone editor's charging zone. The part of it inside the ship becomes one charging zone (it takes precedence over the zone partition). Parts placed in it and what it holds follow the same rules as a charging zone of the partition. The box itself has no mass, price, crew or occupied room. In a design without a reactor it is the power source (battery).",
@@ -16409,7 +16409,20 @@ Object.assign(root.KS_EN.terms,{
  "下ろす": "Lower",
  "張る": "Raise",
  "下ろしている": "Lowered",
- "敵の下ろしている": "Enemy · Lowered"
+ "敵の下ろしている": "Enemy · Lowered",
+ // 2026-12-30 doors made of the design's own structures (docs/doors-that-open-2026-12-30.md)
+ "扉板": "Door Leaf",
+ "艦の扉板": "The Ship's Own Leaf",
+ "置いた構造物をそのまま扉にする": "Placed Structures as the Door",
+ "扉板の厚さ (m)": "Door Leaf Thickness (m)",
+ "開口の奥行き": "Depth of the Opening",
+ "開口の中にある構造物が、形も色もそのまま扉として動きます。外側の面から、この厚さまでが動きます。": "The structures standing in the opening move as the door, in their own shape and colors, from the outer face down to this thickness.",
+ "扉板の種類": "Door Leaf Type",
+ "扉板の厚さ": "Door Leaf Thickness",
+ "兵の降り方": "How Troops Get Down",
+ "扉板を渡る（フラップドア）": "Over the Leaf (Flap Door)",
+ "ロープで降りる": "Down Ropes",
+ "高い所の扉から、ロープ {0} 本で 1 人ずつ滑り降ります。高いほど、人数が多いほど時間がかかり、その間、車両は止まり、降りる途中の兵は撃てません。車両は降ろせません。": "From a door high up they slide down {0} ropes one at a time. The higher it is and the more they are, the longer it takes; meanwhile the vehicle stands still and those on their way down do not fire. No vehicle goes down this way."
  });
 })(typeof window!=='undefined'?window:globalThis);
 // <trial-targets-switch-2026-12-30> The switch of the trial's targets (docs/trial-targets-switch-2026-12-30.md).
@@ -16460,4 +16473,11 @@ Object.assign(root.KS_EN.messages,{
  "ISD II の艦橋脇に並ぶ主砲。8門×40 TT、合計320 TT。": "The main guns beside the superstructure of the ISD II. 8 × 40 TT, 320 TT total.",
  "ヴェネター級の主砲。2門×70 TT、合計140 TT。": "The main guns of the Venator-class. 2 × 70 TT, 140 TT total."
 });
+})(typeof window!=='undefined'?window:globalThis);
+// <zone-by-structure-2026-12-30> the zone boxes' entries in the parts list lead to the structure's own zone
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。": "A setting of the ship's structures. Opens \"Structure Zone\".",
+ "「構造物の区画」で「{0}」を選んでください": "Choose \"{0}\" under \"Structure Zone\"",
+ "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it"
+ });
 })(typeof window!=='undefined'?window:globalThis);
