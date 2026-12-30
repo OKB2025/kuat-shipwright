@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{g: hx, ref: main}, {g: hx, ref: claude/hexagon-own-ships-2026-12-30}]
+        j: [{g: mend-side, ref: main}]
     steps:
       - uses: actions/checkout@v7
         with:
