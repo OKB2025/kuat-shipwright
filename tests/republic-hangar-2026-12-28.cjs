@@ -29,7 +29,7 @@ test('one mouth, in the after end of the forward belly plate, looking aft and do
 });
 test('the design has no complaint, all 44 planned craft can fly, and what the ship carries and weighs is what it was',()=>{
  const S=C.computeStats(s);assert.deepEqual(J(S.warnings.map(w=>w.text)),[]);const a=S.plannedAviation;assert.equal(a.embarkedCount,44);assert.equal(a.combatDeployable,44);
- near(a.capacity,285,6,'room for craft')/* 227 before 2026-12-30, the zone cut out of the hull to that size; what is planned stays 44 */;near(S.mass/936038169,1,.002,'mass');near(S.crew/11670,1,.03,'crew');assert.equal(s.fits.length,50);assert.equal(s.fits.some(f=>f.float),false);
+ near(a.capacity,208,6,'room for craft')/* 227 before 2026-12-30 (docs/coarse-zones-2026-12-30.md): the zone begins behind the charge room's one partition; what is planned stays 44 */;near(S.mass/936038169,1,.002,'mass');near(S.crew/11670,1,.03,'crew');assert.equal(s.fits.length,50);assert.equal(s.fits.some(f=>f.float),false);
  for(const q of s.parts)assert.notEqual(q.form,'reference');
 });
 test('the planned craft go out and come home, none lost, with the ship under way in a turn',()=>{
