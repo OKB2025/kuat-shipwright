@@ -5,7 +5,7 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),rea
 const c=vm.createContext({console,navigator:{language:'ja'},setTimeout,document:{addEventListener(){},querySelectorAll:()=>[]}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),c,{filename:f});
 {const a=app.indexOf('// ---------- the performance hexagon ----------'),b=app.indexOf('function designAccelerationG(S)',a);assert.ok(a>=0&&b>a);
- vm.runInContext(`const C=Core,R=Rts,esc=v=>String(v).replace(/[<>&"]/g,'');let ship=null,S=null,asked=[];const eng={profile:null,profileGen:1,statsGen:1},YardEngineClient={request:(type,o)=>{asked.push([type,o]);return Promise.resolve({out:R.launchMinute(o.record||YardFleetData.designs[o.key])?.out||0});}};`+app.slice(a,b),c);}
+ vm.runInContext(`const C=Core,R=Rts,esc=v=>String(v).replace(/[<>&"]/g,'');let ship=null,S=null,asked=[],listedSaves=[],savesSeen=true,kept={};const undoStack=[],LS={get:k=>kept[k]??null,set:(k,v)=>{kept[k]=v;return true;}},savesRead=()=>Promise.resolve(true),savedKind=r=>r.kind2||'ship',exampleOf=k=>YardFleetData.designs[k]?{key:k}:undefined,whenText=t=>'t'+t,shipFamily=()=>kin,designItems=()=>[...Object.keys(YardFleetData.designs).map(k=>({src:k,fam:C.exampleFamily(k)})),...listedSaves.map(r=>({src:'save:'+r.id,fam:r.family||'own:'+r.id}))];let kin='';const eng={profile:null,profileGen:1,statsGen:1,gen:1,adoptedGen:1},YardEngineClient={request:(type,o)=>{asked.push([type,o]);return Promise.resolve({out:R.launchMinute(o.record||YardFleetData.designs[o.key])?.out||0});}};`+app.slice(a,b),c);}
 const run=s=>vm.runInContext(s,c),D=run('YardFleetData');
 const open=k=>run(`{const d=YardFleetData.designs[${JSON.stringify(k)}];ship={faction:d.faction,hull:{L:d.p.len},parts:[],fits:[]};S={hullLen:d.p.len,aviation:{capacity:d.info.hangarCap,bays:d.info.stow?.bays?.map(b=>({dims:b.d,capacity:b.cap,connected:b.c,doors:b.doors,vol:b.vol}))},jumpOK:true};eng.profile=d.p;}`);
 const plain=v=>JSON.parse(JSON.stringify(v)),wait=async()=>{for(let i=0;i<200&&run('hexModel().mine.launch')===undefined;i++)await new Promise(r=>setTimeout(r,5));};
@@ -46,7 +46,7 @@ test('a class with fewer than three examples is measured with the nearest that h
 });
 test('a ship is laid over the other, on the scale of the one that is open',async()=>{
  run("HEX.cmp='venator'");const m=await model('imperial');run("HEX.cmp=''");assert.equal(m.cmp.key,'venator');assert.ok(m.cmp.r.launch>m.mine.launch);const V=await model('venator');for(let i=0;i<6;i++)assert.ok(Math.abs(m.cmp.v[i]-V.v[i])<1e-9);
- const html=run('hexHTML()');assert.match(html,/作例\d+隻中\d+位|どれよりも下/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+ const html=run('hexHTML()');assert.match(html,/\d+隻中\d+位|どれよりも下/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
 });
 test('counts lost with a Worker that was started again are asked for anew',async()=>{
  const good=await model('recusant');run("HEX.launch.clear();HEX.asked.clear();HEX.rec.p=null;var ask0=YardEngineClient.request;YardEngineClient.request=()=>Promise.reject(new Error('engine restarted'))");open('recusant');run('hexModel()');await new Promise(r=>setTimeout(r,20));run('YardEngineClient.request=ask0');
@@ -59,4 +59,23 @@ test('the craft of the first minute are counted by the battle\'s own launching',
  const b=run(`{const d=JSON.parse(JSON.stringify(YardFleetData.designs.imperial)),e=JSON.parse(JSON.stringify(d));d.key='A';e.key='B';const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d,e],sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],fleets:[[{design:'A',air:R.defaultAir(d.info,'empire').filter(q=>!R.CRAFT[q.craft].stay)}],[{design:'B',air:[]}]]}),[u,t]=[...w.units.values()];
   w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,[400000,0,0]);for(const x of [t,u])R.orderGroup(w,x.group,{type:'hold'});u.p={...u.p,airCtl:999};for(const g of w.wings.values())R.orderWing(w,g.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */);const ops=new Map();let t0=null;for(let i=0;i<300&&!(t0!=null&&w.time-t0>=60);i++){R.tick(w,.25);if(t0==null&&w.battles.has(u.sys))t0=w.time-.25;for(const s of w.squads.values())if(s.home===u.id&&!ops.has(s.id)&&s.ops?.k==='launch')ops.set(s.id,{a:s.ops.t0,per:s.ops.per,n:s.n});}
   let n=0;for(const o of ops.values())for(let i=0;i<o.n;i++)if(o.a+i*o.per-t0<=60)n++;n;}`),m=n('imperial').out;assert.ok(Math.abs(m/b-1)<.1,`${m} counted, ${b} in the battle`);
+});
+// 2026-12-30 (user「6角形のグラフを同じ等級の艦艇と比べる(作例や自作関わらず)に変えることはできる？」)
+const mine=(id,at,more={})=>({id,savedAt:at,name:id,len:1600,...more}),note=(id,at,k,f=q=>q)=>{const d=JSON.parse(JSON.stringify(D.designs[k]));d.p.len*=1.001;delete d.p.catalogOnly;f(d.p);c.__d={key:`save:${id}-${at}`,p:d.p,info:d.info};run('hexNoteFleet(__d)');};
+const saves=l=>{c.__l=l;run('listedSaves=__l');};
+test('the player\'s own designs of the kind are counted with the examples, by the figures noted at their save',async()=>{
+ const I=await model('imperial'),n=I.n;note('strong',5,'imperial',p=>{p.gunRateBest*=40;});saves([mine('strong',5),mine('old',9),mine('small',3,{len:150}),mine('guest',4,{guest:'x'})]);const m=plain(run('hexModel()'));
+ assert.equal(m.n,n+1);assert.equal(m.own,1);assert.ok(m.rows.some(e=>e.key==='save:strong'&&e.own));assert.ok(at(m,'火力')<at(I,'火力'),'a stronger one of the player\'s own sets the rim');assert.equal(m.wait,1,'one of this class has no figures yet: neither the corvette nor a friend\'s is spoken of');
+ const html=run('hexInner(true)');assert.match(html,new RegExp(`比べる相手：デストロイヤーの${n+1}隻（自分の設計1隻）`));assert.match(html,/ほかに自分の設計が1隻あります。一度開くと加わります。/);assert.match(html,/<optgroup label="自分の設計"><option value="save:strong"/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+ run("HEX.cmp='save:strong'");const o=plain(run('hexModel()'));run("HEX.cmp=''");assert.equal(o.cmp.key,'save:strong');assert.equal(at({axes:o.axes,v:o.cmp.v},'火力'),1);
+ saves([mine('strong',6)]);assert.equal(run('hexModel().n'),n,'saved again since: not by the figures of before');assert.equal(run('hexModel().wait'),1);
+});
+test('the same ship counts once, and the design on the screen is not measured with its own save',async()=>{
+ const I=await model('imperial'),n=I.n;note('a',1,'imperial',p=>{p.accel*=2;});note('b',2,'imperial',p=>{p.accel*=2;});note('copy',3,'imperial',p=>{p.len=D.designs.imperial.p.len;});note('own',4,'imperial',p=>{p.accel*=3;});
+ saves([mine('a',1),mine('b',2),mine('copy',3),mine('plain',7,{example:'imperial'}),mine('own',4)]);assert.equal(run('hexModel().n'),n+2,'a and own; b is a again, copy and plain are the example');run("ship={...ship,saveId:'own'}");assert.equal(run('hexModel().n'),n+1);assert.equal(run('hexModel().wait'),0);
+});
+test('the design on the screen is noted when it is saved, and not after an edit',async()=>{
+ await model('venator');run("kept={};HEX_NOTES.map=null;ship.saveId='v';hexNoteAsk('v',11)");const n=run("hexNotes().get('v')");assert.equal(n.at,11);assert.equal(n.k,'デストロイヤー');assert.ok(n.r.launch>0,'with the count of its launches');assert.ok(run("kept['yard.hex1']").length<400);
+ run("undoStack.push('edit');HEX.rec.p=null;eng.profile={...eng.profile,shieldBuffer:1};hexNoteStep()");assert.notEqual(run("hexNotes().get('v').r.shield"),1);assert.equal(run('HEX_NOTES.want'),null);
+ run("HEX_NOTES.map=null");assert.equal(run("hexNotes().get('v').r.last")>0||run("hexNotes().get('v').r.last")==='inf',true,'read back from the device');run("undoStack.length=0;listedSaves=[]");
 });

@@ -46,9 +46,9 @@ test('over a planet the Army waits aboard until the stormtroopers hold a place, 
  const storm=R.makeRegiment('empire','S',R.STORM_REGIMENT),army=R.makeRegiment('empire','A'),l=G.landingForces('empire',[{id:'a',ground:[army]},{id:'s',ground:[storm]}]);
  assert.ok(l.filter(q=>q.second).length&&l.filter(q=>!q.second).length);const k=l.findIndex(q=>q.second);assert.ok(l.slice(k).every(q=>q.second),'the stormtroopers are first');assert.ok(l.filter(q=>q.second).every(q=>q.src.tag==='a')&&!has(l.filter(q=>q.second),'atat')&&!has(l.filter(q=>!q.second),SCYTHE));
  for(const f of ['cis','republic','rebel'])assert.ok(G.landingForces(f,[{id:'x',ground:[R.makeRegiment(f,'x')]}]).every(q=>!q.second),f);
- const run=(forces,t)=>{const c=clash('assault');c.sides[0].forces=forces;c.sides[1].forces=[{kind:'inf',troops:10,n:1,obj:2}];delete c.mission;const b=G.createBattle(c);G.start(b);while(b.time<t&&!b.result){G.step(b,1);}return b;},down=b=>b.units.filter(u=>u.side===0&&u.second).reduce((n,u)=>n+u.n,0);
+ const run=(forces,t)=>{const c=clash('assault');c.sides[0].forces=forces;c.sides[1].forces=[{kind:'inf',troops:10,n:1,obj:2},{kind:'inf',troops:10,n:1,obj:1}/* 2026-12-30 a second post, or the battle is over before the next craft is down */];delete c.mission;const b=G.createBattle(c);G.start(b);while(b.time<t&&!b.result){G.step(b,1);}return b;},down=b=>b.units.filter(u=>u.side===0&&u.second).reduce((n,u)=>n+u.n,0);
  const inf={kind:'inf',troops:36,n:1},two=[...Array.from({length:6},()=>({...inf})),{...inf,second:true}];
- const a=run(two,300);assert.ok(a.units.some(u=>u.side===0&&u.n>0)&&a.map.objectives.every(o=>o.owner!==0));assert.equal(down(a),0,'nothing is held yet');const b=run(two,600);assert.ok(b.map.objectives[0].owner===0&&down(b)>0,'behind the place that is held');assert.ok(b.log.some(q=>/を拠点にし、陸軍の降下を始める/.test(q.text)));
+ const a=run(two,300);assert.ok(a.units.some(u=>u.side===0&&u.n>0)&&a.map.objectives.every(o=>o.owner!==0));assert.equal(down(a),0,'nothing is held yet');const b=run(two,1000/* 2026-12-30 they walk there (it was 600) */);assert.ok(b.map.objectives[0].owner===0&&down(b)>0,'behind the place that is held');assert.ok(b.log.some(q=>/を拠点にし、陸軍の降下を始める/.test(q.text)));
  const stuck=(()=>{const c=clash('assault');c.sides[0].forces=two;delete c.mission;const b=G.createBattle(c);G.start(b);while(b.time<900&&!b.result)G.step(b,1);return b;})();assert.ok(stuck.log.some(q=>/降りた場所を拠点にし、陸軍の降下を始める/.test(q.text)),'where they take no place it does not wait for ever');
  const alone=run([{...inf,second:true}],400);assert.ok(down(alone)>0);assert.ok(alone.log.some(q=>/先に降りる部隊が無く、陸軍だけで降下する/.test(q.text)));
 });
@@ -58,6 +58,6 @@ test('an AT-AT comes by the barge that is made for it, and what a ship of the Re
  const rep=R.landingCraftFor({},'republic',[R.makeRegiment('republic','R')],1e4).map(q=>R.CRAFT[q.craft].faction);assert.ok(rep.every(f=>f!=='empire'));
 });
 test('the screen says it, in English too',()=>{
- const app=read('js/app.js');assert.match(app,/data-vo="regadd">連隊を追加（\$\{esc\(R\.regimentOf\(voyEdFac\(voy\.setup\), R\.plannedGround\(d\)\)/);assert.match(app,/function voySiegeLoad[\s\S]{0,400}R\.regimentOf\(faction, R\.plannedGround\(d\)\)/);assert.match(app,/GD\.landingForces\(st\.faction, L\.ships\)/);
+ const app=read('js/app.js');/* 2026-12-30 (docs/battle-prep-2026-12-30.md) the button that added a regiment is gone: ground units are chosen from the 編成 menu */assert.match(app,/function voySiegeLoad[\s\S]{0,400}R\.regimentOf\(faction, R\.plannedGround\(d\)\)/);assert.match(app,/GD\.landingForces\(st\.faction, L\.ships\)/);
  for(const s of ['帝国：目標Aを拠点にし、陸軍の降下を始める','帝国：先に降りる部隊が無く、陸軍だけで降下する','帝国：降りた場所を拠点にし、陸軍の降下を始める',app.match(/const GD_BASE = '([^']+)'/)[1]]){const t=I.t(s);assert.ok(!/[぀-ヿ㐀-鿿]/.test(t),t);}
 });

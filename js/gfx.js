@@ -732,6 +732,20 @@ function liverySources(ship,sources){
  const shade=c=>/^#[0-9a-f]{6}$/i.test(c||'')?hex(c).reduce((a,v)=>a+v,0)/765:0,big=all.map(s=>[shade(parts.get(s.id)?.paint)||.75,(s.box[3]-s.box[0])*(s.box[5]-s.box[2])]).sort((a,b)=>a[0]-b[0]);let half=big.reduce((a,q)=>a+q[1],0)/2;const mid=(big.find(q=>(half-=q[1])<=0)||[.75])[0];/* the ship's own shade: the middle one by the deck each part covers */
  return all.filter(s=>{const size=Math.max(s.box[3]-s.box[0],s.box[4]-s.box[1],s.box[5]-s.box[2]),p=parts.get(s.id),c=p?.paint;if(size<least||p&&C.isRoundPart(p)&&size<least*5)return false;return size>=least*5||!shade(c)||shade(c)>mid-.28&&shade(c)<mid+.2;});
 }
+// 2026-12-30 The edges the decks fall away at (livery step): {a, b, i: inward across the deck, n: the deck's normal} for each source. An edge counts
+// where the deck's own surface ends there or turns down, and what lies beside it is lower by 0.75 % of the ship's length (tiles laid side by side make no line).
+function liveryRims(list,L){
+ const drop=L*.0075,up=.6,N=128,x0=Math.min(...list.map(s=>s.box[0])),x1=Math.max(...list.map(s=>s.box[3])),z0=Math.min(...list.map(s=>s.box[2])),z1=Math.max(...list.map(s=>s.box[5])),cx=(x1-x0)/N||1,cz=(z1-z0)/N||1,cell=new Map(),at=(v,o,c)=>C.clamp(Math.floor((v-o)/c),0,N-1);
+ for(const s of list){const T=s.tris;for(let i=0;i+8<T.length;i+=9)for(let a=at(Math.min(T[i],T[i+3],T[i+6]),x0,cx),A=at(Math.max(T[i],T[i+3],T[i+6]),x0,cx);a<=A;a++)for(let b=at(Math.min(T[i+2],T[i+5],T[i+8]),z0,cz),B=at(Math.max(T[i+2],T[i+5],T[i+8]),z0,cz);b<=B;b++){const k=a*N+b;let q=cell.get(k);if(!q)cell.set(k,q=[]);q.push(T,i);}}
+ // the highest surface at (x, z) that is no higher than y
+ const under=(x,z,y)=>{let h=-Infinity;const q=x<x0||x>x1||z<z0||z>z1?null:cell.get(at(x,x0,cx)*N+at(z,z0,cz));for(let e=0;q&&e<q.length;e+=2){const T=q[e],i=q[e+1],ax=T[i],az=T[i+2],bx=T[i+3]-ax,bz=T[i+5]-az,dx=T[i+6]-ax,dz=T[i+8]-az,D=bx*dz-bz*dx;if(Math.abs(D)<1e-9)continue;const px=x-ax,pz=z-az,u=(px*dz-pz*dx)/D,v=(bx*pz-bz*px)/D;if(u<-1e-6||v<-1e-6||u+v>1+1e-6)continue;const w=T[i+1]+u*(T[i+4]-T[i+1])+v*(T[i+7]-T[i+1]);if(w<=y&&w>h)h=w;}return h;};
+ const out=new Map(),key=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50)+','+Math.round(p[2]*50);
+ for(const s of list){const T=s.tris,E=new Map(),tri=[];for(let i=0;i+8<T.length;i+=9){const P=[0,3,6].map(e=>[T[i+e],T[i+e+1],T[i+e+2]]),nn=C.cross(C.sub(P[1],P[0]),C.sub(P[2],P[0])),l=C.len(nn);if(!(l>1e-9))continue;const n=C.mul(nn,1/l),t={P,n};tri.push(t);for(let e=0;e<3;e++){const a=key(P[e]),b=key(P[(e+1)%3]);if(a===b)continue;const k=a<b?a+'|'+b:b+'|'+a;let q=E.get(k);if(!q)E.set(k,q=[]);q.push(t);}}
+  const rims=[];for(const t of tri){if(t.n[1]<up)continue;for(let e=0;e<3;e++){const a=t.P[e],b=t.P[(e+1)%3],c=t.P[(e+2)%3],d=C.sub(b,a),l=C.len(d);if(l<L*.004)continue;const ka=key(a),kb=key(b);if((E.get(ka<kb?ka+'|'+kb:kb+'|'+ka)||[]).some(o=>o!==t&&o.n[1]>=up))continue;
+    const u=C.mul(d,1/l);let i=C.cross(t.n,u);if(C.dot(i,C.sub(c,a))<0)i=C.mul(i,-1);const free=[.2,.5,.8].filter(f=>{const m=C.add(a,C.mul(d,f)),x=m[0]-i[0]*L*.002,z=m[2]-i[2]*L*.002;return under(x,z,m[1]+drop*.25)<m[1]-drop&&under(x,z,m[1]+drop*3)<m[1]+drop*.25;}).length;if(free>=2)rims.push({a,b,u,l,i,n:t.n});}}
+  if(rims.length)out.set(s,rims);}
+ return out;
+}
 function meshLivery(ship,g,sources,ranges){
  const l=C.normalizeLivery(ship.livery);if(!l||!sources.length)return g;const list=liverySources(ship,sources);if(!list.length)return g;
  const lo=k=>Math.min(...list.map(s=>s.box[k])),hi=k=>Math.max(...list.map(s=>s.box[k+3])),X0=lo(0),X1=hi(0),Y0=lo(1),Y1=hi(1),L=X1-X0,Wm=Math.max(1e-6,hi(2),-lo(2)),col=hex(l.color),lift=C.clamp(L*.00025,.02,.5),[u,v]=decalSlotUV(DECAL_ATLAS.shapes.rect,.5,.5);
@@ -742,14 +756,17 @@ function meshLivery(ship,g,sources,ranges){
   /* aft of the widest station the line runs straight on, so a band leaves over the stern instead of turning in along it */const top=h.reduce((i,p,k)=>p[1]>h[i][1]+1e-6?k:i,0);if(top>0&&top+1<h.length){const [a,b]=[h[top],h[top+1]],t=h[0][0];h.splice(0,top,[t,a[1]+(b[1]-a[1])/(b[0]-a[0])*(t-a[0])]);}return h;};
  const put=(s,tri,n,planes)=>{let poly=tri;for(const f of planes){poly=clipPolygonByPlane(poly,f);if(poly.length<3)return;}g.room(poly.length,(poly.length-2)*3);const base=g.n;for(const p of poly){const q=C.add(p,C.mul(n,lift));g.v(q[0],q[1],q[2],n[0],n[1],n[2],u,v,col,248);}for(let k=1;k+1<poly.length;k++)g.tri(base,base+k,base+k+1);};
  const cells=[];for(const m of l.marks){const a=X0+m.from*L,b=X0+m.to*L;
+  if(m.k==='step')continue;/* below: by the edges of each part */
   if(m.k==='hoop')cells.push({a,b,ok:n=>Math.abs(n[0])<.8,planes:[]});
   else if(m.k==='side'){const y0=Y0+m.at*(Y1-Y0),y1=y0+m.w*(Y1-Y0);cells.push({a,b,ok:n=>Math.abs(n[2])>.45,planes:[p=>p[1]-y0,p=>y1-p[1]]});}
   else{const h=outline(m.from,m.to);for(let i=0;i+1<h.length;i++){const [t0,w0]=h[i],[t1,w1]=h[i+1],xa=X0+t0*L,xb=X0+t1*L,k=(w1-w0)/Math.max(1e-9,xb-xa),hw=x=>w0+k*(x-xa);
    if(m.k==='center')cells.push({a:xa,b:xb,ok:n=>n[1]>.35,planes:[p=>m.w*hw(p[0])-p[2],p=>p[2]+m.w*hw(p[0])]});
    else for(const s of [1,-1])cells.push({a:xa,b:xb,ok:n=>n[1]>.35,planes:[p=>hw(p[0])-m.at*Wm-s*p[2],p=>s*p[2]-hw(p[0])+(m.at+m.w)*Wm,p=>s*p[2]]});}}
  }
+ const steps=l.marks.filter(m=>m.k==='step'&&m.w>0),rims=steps.length?liveryRims(list,L):new Map();
  for(const s of list){const from=g.ni,T=s.tris;for(let i=0;i+8<T.length;i+=9){const P=[[T[i],T[i+1],T[i+2]],[T[i+3],T[i+4],T[i+5]],[T[i+6],T[i+7],T[i+8]]],nn=C.cross(C.sub(P[1],P[0]),C.sub(P[2],P[0])),nl=C.len(nn);if(!(nl>1e-12))continue;const n=C.mul(nn,1/nl),x0=Math.min(P[0][0],P[1][0],P[2][0]),x1=Math.max(P[0][0],P[1][0],P[2][0]);
-   for(const c of cells)if(x1>c.a&&x0<c.b&&c.ok(n))put(s,P,n,[p=>p[0]-c.a,p=>c.b-p[0],...c.planes]);}
+   for(const c of cells)if(x1>c.a&&x0<c.b&&c.ok(n))put(s,P,n,[p=>p[0]-c.a,p=>c.b-p[0],...c.planes]);
+   if(rims.has(s)&&n[1]>=.6)for(const m of steps){const a=X0+m.from*L,b=X0+m.to*L,w=m.w*Wm;for(const e of rims.get(s)){if(C.dot(n,e.n)<.94||x1<Math.min(e.a[0],e.b[0])-w||x0>Math.max(e.a[0],e.b[0])+w)continue;const o=e.a;if(P.every(p=>C.dot(C.sub(p,o),e.i)>w)||P.every(p=>C.dot(C.sub(p,o),e.u)<0)||P.every(p=>C.dot(C.sub(p,o),e.u)>e.l))continue;put(s,P,n,[p=>p[0]-a,p=>b-p[0],p=>w-C.dot(C.sub(p,o),e.i),p=>C.dot(C.sub(p,o),e.i)+w*1e-3,p=>C.dot(C.sub(p,o),e.u),p=>e.l-C.dot(C.sub(p,o),e.u)]);}}}
   if(ranges&&s.id!=null&&g.ni>from)(ranges[s.id]||(ranges[s.id]=[])).push(['decals',from,g.ni-from]);}
  return g;
 }
