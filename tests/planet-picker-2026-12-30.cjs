@@ -54,6 +54,24 @@ test('an area of several worlds, an old scenario and one without the mark meet w
  assert.equal(run("'world' in Rts.normalizeField({})"),false);assert.equal(run("Rts.normalizeScenario({region:'fondor',field:{world:true},sides:[]}).field.world"),true);
 });
 
+test('the place stays with the battle when its page is opened, and when it is fought again',()=>{
+ run(`var ${setup};mm.mode='fleet';mm.kind='yard';mm.era='cw';mm.fleetSys='fondor';mm.own='republic';mm.role='def';ppApply(voySetup0)`);
+ assert.deepEqual(run(`{let field=voySetup0.field;[1,2,3].map(()=>{const w=Rts.createWorld({region:'fondor',seed:77,field,sides:[{faction:'republic'},{faction:'cis'}],${FLEETS}});field=Rts.fieldState(w);return w.sector.systems[w.field.sys].gal;})}`),['fondor','fondor','fondor']);
+});
+
+test('a filter stays only where it means something, and what this page set by itself goes again',()=>{
+ for(const mode of ['patrol','siege'])assert.deepEqual(run(`ppKeys('theater','${mode}')`),[],mode);
+ run("mm.mode='fleet';mm.kind='theater';mm.fleetSys='th_ryloth';missionMapOpen('patrol')");assert.deepEqual(run('[mm.mode,mm.kind]'),['patrol','']);
+ let s=run("mm.mode='fleet';mm.kind='gas';mm.era='gcw';mm.fleetSys='endor';mm.face=false;voySetup0.siege=null;voySetup0.field=null;ppApply(voySetup0)");assert.equal(s.field.world,true);s=run("mm.kind='';mm.fleetSys='naboo';ppApply(voySetup0)");assert.equal(s.field,null,'looking for the enemy comes back');
+ s=run("mm.kind='rocks';mm.fleetSys='geonosis';voySetup0.rocks={where:'all',density:'dense'};ppApply(voySetup0)");assert.equal(s.rocks.where,'all','rocks the player set before stay as they are');s=run("mm.kind='';mm.fleetSys='naboo';ppApply(voySetup0)");assert.equal(s.rocks.where,'all');
+});
+
+test('an enemy put together by hand and the side chosen on the battle\'s page stay',()=>{
+ let s=run("mm.mode='fleet';mm.kind='';mm.era='gcw';mm.own='empire';mm.fleetSys='hoth';voySetup0.foe='cis';voySetup0.foeMode='manual';voy.setup=voySetup0;ppApply(voySetup0)");assert.deepEqual([s.own,s.foe],['empire','cis']);
+ s=run("voySetup0.foeMode='match';ppApply(voySetup0)");assert.equal(s.foe,'rebel');
+ run("voySetup0.own='republic';voySetup0.foe='cis';voySetup0.region='fondor';ppKeep(voySetup0)");assert.deepEqual(run('[mm.own,mm.era]'),['republic','cw']);run("voy.setup=null;mm.kind='';mm.own=''");
+});
+
 test('from the battle\'s page the map opens on the place it is set to',()=>{
  run(`${setup};voySetup0.region='hoth';voy.setup=voySetup0;ppFrom(voySetup0)`);assert.deepEqual(run('[mm.mode,mm.fleetSys,mm.era,mm.view]'),['fleet','hoth','gcw','map']);
  run("voySetup0.region='th_ryloth';voySetup0.own='republic';voySetup0.foe='cis';ppFrom(voySetup0)");assert.deepEqual(run('[mm.kind,mm.fleetSys,mm.era]'),['theater','th_ryloth','cw']);

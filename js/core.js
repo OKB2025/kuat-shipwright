@@ -30331,7 +30331,7 @@ function fieldLines(w, sys, us, groups, dt, joint) {
  }
  return out;
 }
-const fieldState = w => w.field ? JSON.parse(JSON.stringify({dist: w.field.dist, sides: w.field.sides})) : null;
+const fieldState = w => w.field ? JSON.parse(JSON.stringify({dist: w.field.dist, ...(w.field.world ? {world: true} : {}), sides: w.field.sides})) : null;
 // Before the first step: a side's form, its distance, one group's place. {ok, why}
 function setField(w, side, o) {
  const f = w.field, S = f?.sides[side];if (!f) return {ok: false, why: 'この戦いは相対した所から始まりません'};if (w.time > 0) return {ok: false, why: '戦いはもう始まっています'};

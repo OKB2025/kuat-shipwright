@@ -7855,7 +7855,7 @@ function bindTitle() {
     if (d.camp) { campTitleAct(d.camp, b); return; }
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { const was = savesMark(); missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null, 'voyage'); savesRead().then(() => { if (titleState.panel === 'missions' && savesMark() !== was) missionSideRender(); }); return; }
-    if (d.pp) { ppDo(d.pp); return; }
+    if (d.pp) { ppDo(d.pp); ppFocus(d.pp); return; }
     if (d.mmPick) { mmPick(d.mmPick); return; }
     if (d.title === 'orbat') { hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', d.title === 'orbat' ? 'orbat' : 'sortie'); return; }
     if (d.titlePatrol) { voyPatrol(d.titlePatrol); return; }
@@ -7894,7 +7894,7 @@ function bindTitle() {
     if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; return; }
     if (['tL', 'tW', 'tH'].includes(x.dataset.sl)) renderTitle();
   });
-  t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { delConfirm = null; openTurn++; titleState.panel = null; renderTitle(); } });
+  t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { delConfirm = null; openTurn++; if (titleState.panel === 'missions') { ppBack(); ppFocus('back'); return; } titleState.panel = null; renderTitle(); } });
 }
 const deg=v=>`${Math.round(v)}°`;
 function structureControls(p,selected){
@@ -13981,8 +13981,8 @@ function trialMapShow(on){
 // only its worlds lit, as pictures of themselves, and to a card of the one chosen. 「地図から選ぶ」 and the patrol open on the map at once. What is chosen here goes into the battle's setup when 「ここで戦う」 is pressed.
 const MM_KEY='yard.mission1',PP_MODES=[['fleet','艦隊戦'],['siege','惑星攻略'],['patrol','パトロール']];
 const mm=(()=>{let o=null;try{o=JSON.parse(LS.get(MM_KEY)||'null');}catch(e){}if(!o||typeof o!=='object')o={};const s=(v,l,d)=>l.includes(v)?v:d,key=k=>Galaxy.BY[k]||Rts.REGIONS[k]?.theater?k:'kuat';
- return {mode:s(o.mode,['fleet','siege','patrol'],'fleet'),fleetSys:key(o.fleetSys),kind:typeof o.kind==='string'?o.kind:'',tile:typeof o.tile==='string'?o.tile:'',era:s(o.era,['cw','gcw'],null),way:s(o.way,['kinds','map'],'kinds'),own:typeof o.own==='string'?o.own:'',role:s(o.role,['att','def'],''),goal:typeof o.goal==='string'?o.goal:'',rocks:!!o.rocks,view:'kinds',from:'voyage',prep:false,q:''};})();
-function mmSave(){const {mode,fleetSys,kind,tile,era,way,own,role,goal,rocks}=mm;LS.set(MM_KEY,JSON.stringify({mode,fleetSys,kind,tile,era,way,own,role,goal,rocks}));}
+ return {mode:s(o.mode,['fleet','siege','patrol'],'fleet'),fleetSys:key(o.fleetSys),kind:typeof o.kind==='string'?o.kind:'',tile:typeof o.tile==='string'?o.tile:'',era:s(o.era,['cw','gcw'],null),way:s(o.way,['kinds','map'],'kinds'),own:typeof o.own==='string'?o.own:'',role:s(o.role,['att','def'],''),goal:typeof o.goal==='string'?o.goal:'',rocks:!!o.rocks,face:!!o.face/* what this page put into the setup by itself: the rocks, the start face to face */,view:'kinds',from:'voyage',prep:false,leave:false,q:''};})();
+function mmSave(){const {mode,fleetSys,kind,tile,era,way,own,role,goal,rocks,face}=mm;LS.set(MM_KEY,JSON.stringify({mode,fleetSys,kind,tile,era,way,own,role,goal,rocks,face}));}
 // What the picker says of a world's ground: its kind (c city, s sea, i ice, d desert and waste, f woods) and the biomes that take up most of it (scripts/build-planet-picker.cjs works it out).
 const PP_LAND={coruscant:'c city',chandrila:'- grass forest mount',brentaal:'- grass steppe city',alderaan:'- grass mount forest',kuat:'- grass forest',corellia:'s grass forest mount',duro:'d barren rock',hosnianprime:'c city grass',abregado:'- grass steppe mount',byss:'- grass steppe mount',catoneimoidia:'- forest mount grass',quellor:'- grass forest mount',fondor:'d desert city rock',thyferra:'f jungle swamp',yagdhul:'d rock barren steppe',bilbringi:'d barren rock',jakku:'d desert rock',onderon:'f jungle mount',denon:'c city',umbara:'f gloom mount',mimban:'f swamp jungle mount',pasaana:'d desert rock',kashyyyk:'f giant forest mount',naboo:'- grass forest swamp',malastare:'- grass forest steppe',mandalore:'d desert rock',ordmantell:'- steppe rock mount',dathomir:'d rock barren forest',bothawui:'',takodana:'f forest mount',kijimi:'i mount ice',anaxes:'f forest grass mount',tatooine:'d desert rock',geonosis:'d rock barren',ryloth:'d rock desert steppe',rodia:'f jungle swamp',christophsis:'- crystal mount',kessel:'d barren forest rock',teth:'f jungle mount',nalhutta:'f swamp',toydaria:'f swamp jungle',hoth:'i ice mount',bespin:'',dagobah:'f swamp',mustafar:'- lava ash rock',utapau:'d rock desert steppe',endor:'f giant forest mount',yavin:'f jungle',lothal:'- grass mount steppe',scarif:'s jungle coast',felucia:'f fungus swamp',saleucami:'- steppe desert swamp',mygeeto:'- crystal ice mount',dantooine:'- grass steppe forest',malachor:'d barren rock',lianna:'c city grass',moncala:'s forest grass',eriadu:'- city mount jungle',sullust:'- ash lava rock',crait:'- salt rock',dqar:'f forest grass',terminus:'- grass forest mount',bonadan:'d rock desert city',ferrix:'d rock steppe desert',ajankloss:'f jungle mount',exegol:'d barren rock',csilla:'i ice mount',ilum:'i ice mount crystal',ahchto:'s grass mount',batuu:'f forest mount',bakura:'- forest grass mount',muunilinst:'- grass forest mount',serenno:'f forest grass mount',quell:'s grass forest mount',ringovinda:'d barren rock',jabiim:'f swamp steppe',florrum:'d rock desert salt',zygerria:'- steppe rock desert',raxus:'- grass mount forest',ruusan:'- grass forest mount',kaliida:'d barren rock',rishi:'d barren rock',hypori:'d rock barren',kamino:'s jungle grass coast',gwori:'- steppe rock city',yarille:'- grass steppe forest',janfathal:'- grass forest steppe',yout:'d barren rock',maridun:'- grass forest steppe',balmorra:'- grass steppe city',antar:'s grass steppe mount',lanos:'- grass forest mount',nexusortai:'- grass forest steppe',queel:'f swamp jungle',falleen:'- jungle grass mount',pastil:'d rock barren',ryndellia:'d barren rock',bestine:'s grass mount forest',vassek:'- rock mount tundra',tibrin:'s desert grass coast',agomar:'- grass forest steppe',clakdor:'f mount jungle swamp',sluisvan:'- steppe grass rock',ortoplutonia:'i ice mount'};
 // The worlds there is a picture of, in the order they stand in on the sheet of the small round ones (scripts/build-planet-pictures.py).
@@ -14006,7 +14006,7 @@ function ppEra(){if(!mm.era){const s=voy.setup||voy.draft;mm.era=s&&R.FACTIONS[s
 const ppOrder=(()=>{let l=null;return ()=>l||(l=Object.keys(Galaxy.REGIONS).flatMap(r=>Galaxy.SYSTEMS.filter(s=>s.region===r).map(s=>s.key)));})();
 // The worlds (or theatres) of the choice now: all that the mode can use, narrowed to the kind.
 function ppKeys(kind=mm.kind,mode=mm.mode,era=ppEra()){
- if(kind==='theater'&&mode==='fleet')return Galaxy.THEATERS.filter(t=>t.era===era&&R.REGIONS[t.key]).map(t=>t.key);
+ if(kind==='theater')return mode!=='fleet'?[]:Galaxy.THEATERS.filter(t=>t.era===era&&R.REGIONS[t.key]).map(t=>t.key);
  const f=PP_KINDS[kind]?.[1];return ppOrder().filter(k=>(mode!=='siege'||ppFact(k).siege)&&(!f||f(k,era)));}
 const ppTheater=key=>R.REGIONS[key]?.theater?Galaxy.THEATER_BY[key]:null,ppName=key=>ppTheater(key)?.name||Galaxy.BY[key]?.name||'';
 const ppSpot=key=>{const t=ppTheater(key);if(t){const b=Galaxy.theaterBox(t);return gmP([b.x0+b.span/2,b.y0+b.span/2]);}return gmP(Galaxy.BY[key].at);};
@@ -14017,13 +14017,15 @@ function ppSides(key){
  if(hold)return [{own:other(hold),foe:hold,role:'att'},{own:hold,foe:other(hold),role:'def'}];
  if(mm.mode==='siege'){const p=pair.includes(mine)?mine:pair[0];return [{own:p,foe:other(p),role:'att'},{own:p,foe:other(p),role:'def'}];}
  return pair.map(own=>({own,foe:other(own),role:''}));}
+// An enemy of the player's own making (a faction, a fleet put together by hand) stays the enemy wherever the battle is.
+const ppFoe=o=>{const s=voy.msn?voy.custom:voy.setup||voy.draft;return s&&R.FACTIONS[s.foe]&&s.foe!==o.own&&(s.foeMode==='manual'||R.isCustomFaction(s.foe))?s.foe:o.foe;};
 function ppSide(key){const l=ppSides(key),mine=mm.own||(voy.setup||voy.draft)?.own,bt=Galaxy.BATTLES[key]||ppTheater(key);return l.find(o=>o.own===mine&&(!o.role||o.role===mm.role))||l.find(o=>o.own===mine)||l.find(o=>o.own===bt?.own)||l[0];}
 // (the objectives at a shipyard come from the battle's rules when they have them: Rts.YARD_GOALS. Until then the card has no row for them.)
 const ppGoals=key=>mm.mode==='fleet'&&mm.kind==='yard'&&Array.isArray(R.YARD_GOALS)&&typeof R.yardWorldOk==='function'&&Galaxy.BY[key]&&R.yardWorldOk({gal:key,pop:Galaxy.BY[key].pop,planet:{kind:Galaxy.BY[key].v.k}})?R.YARD_GOALS:[];
 // ---- opening, leaving, choosing ----
 function missionMapOpen(mode,from='voyage'){
  mm.from=from;mm.prep=false;mm.q='';if(mode==='patrol'||mode==='siege'||mode==='fleet')mm.mode=mode;const s=voy.setup||voy.draft;if(s&&!voy.msn&&!mm.own)mm.own=s.own;
- mm.view=mm.mode==='patrol'||mm.way==='map'?'map':'kinds';mmSave();titleState.mode='voyage';titleState.panel='missions';renderTitle();if(mm.view==='map')ppFrame();}
+ if(mm.kind&&!ppKeys().length)mm.kind='';mm.view=mm.mode==='patrol'||mm.way==='map'?'map':'kinds';mmSave();titleState.mode='voyage';titleState.panel='missions';renderTitle();if(mm.view==='map')ppFrame();}
 function mmSel(){return mm.mode==='patrol'?(SYSTEMS[patrolOpt.sys]&&patrolOpt.sys!=='rts'?patrolOpt.sys:'kuat'):mm.fleetSys;}
 function ppSet(key){if(mm.mode==='patrol'){if(!Galaxy.BY[key])return;patrolOpt.sys=key;patrolSave();}else mm.fleetSys=key;mmSave();}
 function mmPick(key,quiet){
@@ -14048,10 +14050,11 @@ function ppTile(id){
  mm.way='kinds';mm.tile=id;mm.view='map';if(id==='any'){mm.mode='fleet';mm.kind='';const l=ppKeys('');mm.fleetSys=l[Math.floor(Math.random()*l.length)];const o=ppSides(mm.fleetSys),q=o[Math.floor(Math.random()*o.length)];mm.own=q.own;mm.role=q.role;mmSave();missionMapRender();ppFrame();return;}
  mm.mode=id==='siege'?'siege':'fleet';ppKindSet(id==='siege'?'':id);}
 function ppBack(){
+ if(GMAP.mission?.glide?.into){mm.leave=true;gmGlideEnd('mission');return;}/* not into the battle after all */
  if(mm.prep){mm.prep=false;missionSideRender();return;}if(mm.view==='list'){mm.view='map';missionMapRender();return;}if(mm.view==='map'&&mm.mode!=='patrol'){mm.view='kinds';missionMapRender();return;}
  titleState.panel=null;titleState.mode=mm.from;renderTitle();}
 function ppDo(a){
- const [k,v]=[a.split(':')[0],a.slice(a.indexOf(':')+1)],near=n=>{const l=ppKeys(),i=l.indexOf(mmSel());if(l.length)mmPick(l[(i+n+l.length)%l.length]);};if(GMAP.mission?.glide?.into&&k!=='go'){gmGlideEnd('mission',true);return;}
+ const [k,v]=[a.split(':')[0],a.slice(a.indexOf(':')+1)],near=n=>{const l=ppKeys(),i=l.indexOf(mmSel());if(l.length)mmPick(l[(i+n+l.length)%l.length]);};if(GMAP.mission?.glide?.into&&k!=='go'&&k!=='back'){gmGlideEnd('mission',true);return;}
  if(k==='back')ppBack();else if(k==='tile')ppTile(v);else if(k==='map'){mm.way='map';mm.tile='';mm.view='map';ppKindSet('');}
  else if(k==='mode'){const was=mmSel();mm.mode=v;if(mm.view==='kinds')mm.view='map';if(v!=='patrol'&&Galaxy.BY[was]&&ppKeys('',v).includes(was))mm.fleetSys=was;ppKindSet(ppKeys(mm.kind,v).length?mm.kind:'');}
  else if(k==='kind')ppKindSet(v);else if(k==='era'){mm.era=v;gmSetEra('mission',v);if(mm.view==='kinds'){mmSave();ppKindsRender();ppBar();}else ppKindSet(mm.kind);}
@@ -14063,25 +14066,27 @@ function ppFrom(s){
  if(Galaxy.BY[s.region]||ppTheater(s.region))mm.fleetSys=s.region;mm.mode=s.siege&&!s.siege.yard?'siege':'fleet';mm.view='map';mm.own=s.own;mm.role=s.siege?s.siege.attacker?'def':'att':'';if(R.FACTIONS[s.own])mm.era=ppTheater(s.region)?.era||Galaxy.eraOf([s.own,s.foe]);
  if(ppTheater(mm.fleetSys)){if(mm.mode==='siege')mm.fleetSys=ppBest(ppKeys('','siege'));else mm.kind='theater';}else if(!ppKeys().includes(mm.fleetSys))mm.kind='';if(mm.mode==='siege'&&!ppKeys().includes(mm.fleetSys)){mm.kind='';if(!ppKeys().includes(mm.fleetSys))mm.fleetSys=ppBest(ppKeys());}mmSave();}
 // The side set on the battle's page is the one the map offers next.
-function ppKeep(s){mm.own=s.own;if(s.siege)mm.role=s.siege.attacker?'def':'att';mmSave();}
+function ppKeep(s){mm.own=s.own;if(R.FACTIONS[s.own])mm.era=ppTheater(s.region)?.era||Galaxy.eraOf([s.own,s.foe]);if(s.siege)mm.role=s.siege.attacker?'def':'att';mmSave();}
+// A button drawn anew keeps the keyboard's place; one that is gone hands it to the way back.
+function ppFocus(a){const el=$('#missionMap'),now=document.activeElement;if(!el||el.hidden||now&&now!==document.body&&now.isConnected)return;(el.querySelector(`[data-pp="${CSS.escape(a)}"]`)||el.querySelector('[data-pp="back"]'))?.focus({preventScroll:true});}
 // The last battle's page as it was left, nothing changed.
 async function ppAgain(){mm.view='kinds';hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');}
 // ---- the page ----
-const PP_IC={find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',l:'<path d="M14 6l-6 6 6 6"/>',r:'<path d="M10 6l6 6-6 6"/>',land:'<path d="M2 19l6-9 4 5 3-4 7 8z"/>',moon:'<path d="M19 14.5A8 8 0 119.5 5a6.5 6.5 0 009.500 9.500z"/>',yard:'<path d="M4 20V8l8-4 8 4v12M8 20v-8h8v8M4 12h4M16 12h4"/>',war:'<path d="M5 4l14 14M19 4L5 18M4 15l5 5M20 15l-5 5"/>',lane:'<path d="M4 18C9 18 8 6 13 6h7M17 3l3 3-3 3"/>',flag:'<path d="M6 21V4h12l-3 4 3 4H6"/>',rock:'<path d="M5 9l5-5 8 2 2 7-5 7-8-1-3-5zM10 10l3 1"/>',ship:'<path d="M2 15l20-3-6-5-9 1z"/>'};
+const PP_IC={find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',l:'<path d="M14 6l-6 6 6 6"/>',r:'<path d="M10 6l6 6-6 6"/>',land:'<path d="M2 19l6-9 4 5 3-4 7 8z"/>',moon:'<path d="M19 14.5A8 8 0 119.5 5a6.5 6.5 0 009.500 9.500z"/>',yard:'<path d="M4 20V8l8-4 8 4v12M8 20v-8h8v8M4 12h4M16 12h4"/>',war:'<path d="M5 4l14 14M19 4L5 18M4 15l5 5M20 15l-5 5"/>',lane:'<path d="M4 18C9 18 8 6 13 6h7M17 3l3 3-3 3"/>',flag:'<path d="M6 21V4h12l-3 4 3 4H6"/>',rock:'<path d="M5 9l5-5 8 2 2 7-5 7-8-1-3-5zM10 10l3 1"/>',ship:'<path d="M2 15l20-3-6-5-9 1z"/>',note:'<path d="M5 5h14M5 10h14M5 15h9"/>'};
 const ppIc=(k,s=18)=>`<svg class="pp-i" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${PP_IC[k]}</svg>`;
 function missionMapRender(){
  const t=$('#title');if(!t)return;let el=$('#missionMap');
  if(titleState.panel!=='missions'){if(el)el.hidden=true;return;}
  if(mm.mode==='patrol'&&mm.view==='kinds')mm.view='map';const era=ppEra(),st=GMAP.mission||(GMAP.mission={cx:90,cy:100,z:1.7});st.era=era;
  if(!el){el=document.createElement('div');el.id='missionMap';el.className='mmap pp';el.setAttribute('role','region');el.setAttribute('aria-label','戦場を選ぶ');t.appendChild(el);}
- if(mm.view!=='kinds'&&mm.mode==='siege'&&!ppFact(Galaxy.BY[mm.fleetSys]?mm.fleetSys:'kuat').siege)mm.fleetSys=ppBest(ppKeys());
+ if(mm.kind&&!ppKeys().length)mm.kind='';if(mm.view!=='kinds'&&mm.mode!=='patrol'&&!ppKeys().includes(mm.fleetSys)){if(mm.kind&&ppKeys('').includes(mm.fleetSys))mm.kind='';else mm.fleetSys=ppBest(ppKeys());}/* the time or the mode was changed elsewhere */
  const sel=mmSel();st.sel=sel;st.cur=null;st.selTag='';st.onPick=k=>mmPick(k);ppMap('mission',()=>mm.view==='kinds'||mm.kind==='theater'?null:{keys:st.shown?[...st.shown]:ppOrder(),few:!!st.shown&&st.shown.size<40});
  if(!el.dataset.ready){el.innerHTML=`<div class="mm-map">${galMapHTML('mission')}</div><header class="pp-top"></header><div class="pp-chips" role="group" aria-label="星をしぼる"></div><section class="pp-list" aria-label="星の一覧"></section><aside class="mm-side pp-card" id="mmSide" aria-label="選んだ星"></aside><section class="pp-kinds" aria-label="戦いの形"></section>`;el.dataset.ready='1';
   el.addEventListener('input',e=>{if('ppFind' in e.target.dataset){mm.q=e.target.value;ppListRender();}});el.querySelector('.gm').insertAdjacentHTML('beforeend','<div class="gm-pins" aria-hidden="true"></div>');
   gmBind('mission',el.querySelector('.gm'));Object.assign(st,{cx:ppSpot(sel)[0],cy:ppSpot(sel)[1]});}
  let deep=false;if(el.hidden){gmGlideEnd('mission');deep=st.z>14;}/* it was left deep in the last battle's area */
  el.hidden=false;el.classList.remove('go');el.dataset.mode=mm.mode;el.dataset.view=mm.view;if(st.root?.dataset.era!==era)gmSetEra('mission',era);
- const all=!mm.kind&&mm.mode!=='siege',keys=mm.view==='kinds'?[]:ppKeys();gmFilter('mission',all?null:keys);st.onTap=mm.kind==='theater'?ppTapTheater:null;el.dataset.kind=mm.kind;
+ const all=!mm.kind&&mm.mode!=='siege',keys=mm.view==='kinds'?[]:ppKeys();gmFilter('mission',all?null:keys);st.onTap=mm.kind==='theater'&&mm.mode==='fleet'?ppTapTheater:null;el.dataset.kind=mm.kind;
  ppBar();ppChips();if(mm.view==='kinds')ppKindsRender();if(mm.view==='list')ppListRender(true);missionSideRender();gmMark('mission');requestAnimationFrame(()=>{ppPad('mission');if(deep){Object.assign(st,gmAim(st,...ppSpot(sel),3.4));if(mm.kind)ppFrame(null,1);}gmApply('mission');});}
 function ppBar(){
  const el=$('#missionMap .pp-top');if(!el)return;const kinds=mm.view==='kinds',seg=(attr,list,on,label)=>`<div class="seg pp-seg" role="group" aria-label="${label}">${list.map(([k,n])=>`<button type="button" data-pp="${attr}:${k}" aria-pressed="${k===on}">${n}</button>`).join('')}</div>`,era=seg('era',[['cw','クローン戦争'],['gcw','銀河内戦']],ppEra(),'時代');
@@ -14124,7 +14129,7 @@ const ppNav=(prev,next,label)=>`<button type="button" class="pp-nv" ${prev} aria
 function ppFacts(key,era){
  const g=Galaxy.BY[key],f=ppFact(key),bt=Galaxy.BATTLES[key],row=(i,h)=>`<li>${ppIc(i,16)}<span>${h}</span></li>`,sky=[f.parent?`<span>${f.gas?'ガス惑星を巡る月':'別の惑星を巡る月'}</span>`:f.moons?`<span>衛星 ${f.moons}</span>`:'<span>衛星なし</span>',f.belt?'<span>岩の環</span>':'',f.ring?`<span>${esc(f.ring)}</span>`:''].filter(Boolean).join('・'),out=[row('flag',ppFlag(key,era)),row('land',ppBio(key)),row('moon',sky)];
  if(mm.mode==='patrol'){const r=Galaxy.REGIONS[g.region]||{},lvl=(v,a,b)=>v>=b?'高':v>=a?'中':'低';out.push(row('ship',`民間船の往来 ${lvl(r.traffic||1,.8,1.15)} · 敵の出現 ${lvl(r.threat||1,.8,1.15)}`));}
- if(f.yard)out.push(row('yard','造船所あり'));if(f.rocks)out.push(row('rock','戦場に小惑星帯'));if(bt)out.push(row('war',`<span>${esc(bt.name)}</span>`));if(g.routes.length)out.push(row('lane',`<span>${esc(Galaxy.ROUTE_BY[g.routes[0]].name)}</span>${g.routes.length>1?'<span>ほか</span>':''}`));return out;}
+ if(f.yard)out.push(row('yard','造船所あり'));if(f.rocks)out.push(row('rock','戦場に小惑星帯'));if(bt)out.push(row('war',`<span>${esc(bt.name)}</span>`));if(g.routes.length)out.push(row('lane',`<span>${esc(Galaxy.ROUTE_BY[g.routes[0]].name)}</span>${g.routes.length>1?'<span>ほか</span>':''}`));out.push(row('note',esc(g.note)));return out;}
 function missionSideRender(){
  const side=$('#mmSide');if(!side||mm.view==='kinds')return;const sel=mmSel(),t=ppTheater(sel),g=Galaxy.BY[sel],l=ppKeys(),at=l.indexOf(sel),top=side.scrollTop;side.classList.toggle('prep',mm.prep&&mm.mode==='patrol');
  if(mm.prep&&mm.mode==='patrol'){side.innerHTML=`<header class="pp-ph"><button type="button" class="fm-b ic" data-pp="back" aria-label="星の選択へ戻る">${fmIc('back')}</button><h2>${esc(g.name)}から出発</h2></header>${titlePatrolBody()}`;side.scrollTop=top;return;}
@@ -14133,21 +14138,21 @@ function missionSideRender(){
  side.innerHTML=`${ppHead(sel,nav)}
  <ul class="pp-facts">${t?`<li>${ppIc('war',16)}<span>${esc(R.REGIONS[sel].battle||'')}</span></li><li>${ppIc('map',16)}<span>${in3.map(k=>`<span>${esc(Galaxy.BY[k].name)}</span>`).join('・')}</span></li>`:ppFacts(sel).join('')}</ul>
  <div class="pp-act">${goals.length?`<div class="pp-goals" role="group" aria-label="目標">${goals.map(q=>`<button type="button" class="pp-chip" data-pp="goal:${esc(q.id)}" aria-pressed="${q.id===(goals.some(x=>x.id===mm.goal)?mm.goal:goals[0].id)}"><span>${esc(q.name)}</span></button>`).join('')}</div>`:''}
- ${sides.length?`<div class="pp-sd" role="group" aria-label="自軍の側">${sides.map((o,i)=>`<button type="button" data-pp="side:${i}" aria-pressed="${o===now||o.own===now.own&&o.role===now.role}" style="--c:${R.FACTIONS[o.own]?.color||'#9fb6c6'}">${o.role?`<b>${word[o.role]}</b><small${skip(o.own)}>${esc(fac(o.own))}</small>`:`<b${skip(o.own)}>${esc(fac(o.own))}</b><small>自軍</small>`}</button>`).join('')}</div>`:''}
+ ${now&&ppFoe(now)!==now.foe?`<p class="pp-foe"><span>敵軍</span> <b${skip(ppFoe(now))}>${esc(fac(ppFoe(now)))}</b></p>`:''}${sides.length?`<div class="pp-sd" role="group" aria-label="自軍の側">${sides.map((o,i)=>`<button type="button" data-pp="side:${i}" aria-pressed="${o===now||o.own===now.own&&o.role===now.role}" style="--c:${R.FACTIONS[o.own]?.color||'#9fb6c6'}">${o.role?`<b>${word[o.role]}</b><small${skip(o.own)}>${esc(fac(o.own))}</small>`:`<b${skip(o.own)}>${esc(fac(o.own))}</b><small>自軍</small>`}</button>`).join('')}</div>`:''}
  <button type="button" class="pp-go" data-pp="${mm.mode==='patrol'?'prep':'go'}">${mm.mode==='patrol'?'ここから出発':'ここで戦う'}</button></div>`;side.scrollTop=0;}
 // 「ここで戦う」: the map goes on into the place, then the page of the battle with what was chosen.
 const PP_PLACED=['yard','rocks','city','gas'];// the place itself is the point of these: the battle is fought at the world (Rts fieldSystem)
 function ppApply(s){
  const key=mm.fleetSys,o=ppSide(key),land=mm.mode==='siege',own=!!Galaxy.BY[key];if(Rts.REGIONS[key])s.region=key;
- if(o){if(s.own!==o.own){s.own=o.own;if(!s.ownOb)s.sel={};voyEnsureDesigns(voySideOb(s,0));}s.foe=o.foe;}
+ if(o){if(s.own!==o.own){s.own=o.own;if(!s.ownOb)s.sel={};voyEnsureDesigns(voySideOb(s,0));}s.foe=ppFoe(o);}
  if(land){const base=ppFact(key).base,sys=voySector(s).systems.find(x=>x.gal===key);s.siege=R.normalizeSiege({...(s.siege||{}),attacker:o.role==='def'?1:0,sys:sys?sys.id:null,fort:s.siege?.fort||2,base:base?s.siege?.base||R.BELT.design:null});}
  else{const goals=ppGoals(key),sys=goals.length?voySector(s).systems.find(x=>x.gal===key):null,q=goals.find(x=>x.id===mm.goal)||goals[0];s.siege=q?R.normalizeSiege({attacker:o.role==='def'?1:0,sys:sys?sys.id:null,yard:q.id}):null;}
- if(!land&&own&&(s.field||PP_PLACED.includes(mm.kind)))s.field=R.normalizeField({...(s.field||{}),world:true});
- if(mm.kind==='rocks'&&!land){s.rocks=Rocks.option({where:'belt',density:s.rocks?.density||'standard'});mm.rocks=true;}else if(mm.rocks){s.rocks=null;mm.rocks=false;}/* only what this page put there */
+ if(!land&&own){if(PP_PLACED.includes(mm.kind)){if(!s.field)mm.face=true;s.field=R.normalizeField({...(s.field||{}),world:true});}else if(mm.face){mm.face=false;s.field=null;}else if(s.field)s.field=R.normalizeField({...s.field,world:true});}
+ if(mm.kind==='rocks'&&!land){if(!s.rocks){s.rocks=Rocks.option({where:'belt',density:'standard'});mm.rocks=true;}}else if(mm.rocks){if(s.rocks?.where==='belt')s.rocks=null;mm.rocks=false;}/* only what this page put there */
  mmSave();return s;}
 async function missionFleetGo(){
  const key=mm.fleetSys;if(GMAP.mission?.glide?.into){gmGlideEnd('mission',true);return;}/* pressed again: there at once */
- if(GMAP.mission?.root?.getClientRects?.().length){$('#missionMap')?.classList.add('go');await new Promise(y=>{gmInto('mission',key,y);const g=GMAP.mission.glide;if(g)g.into=true;});}if(titleState.panel!=='missions'||mm.view==='kinds'||mm.fleetSys!==key)return;/* left on the way */
+ if(GMAP.mission?.root?.getClientRects?.().length){mm.leave=false;$('#missionMap')?.classList.add('go');await new Promise(y=>{gmInto('mission',key,y);const g=GMAP.mission.glide;if(g)g.into=true;});if(mm.leave){mm.leave=false;$('#missionMap')?.classList.remove('go');ppGo(key);return;}}if(titleState.panel!=='missions'||mm.view==='kinds'||mm.fleetSys!==key)return;/* left on the way */
  hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;ppApply(s);voyDraftSave();voyRenderSetup();}
 
 // ---------- space battle ----------
@@ -18952,7 +18957,7 @@ function voyRocksHTML(s) {
  const g = s.rocks, pick = (k, now) => VOY_ROCKS[k].map(([v, t]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join(''), known = g?.where === 'belt' ? R.rockSystems(voySector(s)).map(x => x.name) : null;
  return `<div class="voy-row"><label>小惑星帯<select data-voyrocks="where">${pick('where', g?.where || '')}</select></label>${g ? `<label>岩の密度<select data-voyrocks="density">${pick('density', g.density)}</select></label>` : ''}</div>${known ? `<p class="note${known.length ? '' : ' bad'}">${known.length ? `この戦域で小惑星帯のある星系：${esc(known.join('、'))}。` : 'この戦域に小惑星帯の記録がある星系はありません。'}</p>` : ''}${g ? `<p class="note">岩は射線と赤外線・レーダーを遮り、ターボレーザーが当たると消えます。艦がぶつかると損害を受け、航空機は失われます。</p>` : ''}`;
 }
-function voyRocksSet(s, k, v) { const g = s.rocks || {where: '', density: 'standard'}; g[k] = v; s.rocks = Rocks.option(g); voyDraftSave(); voyRenderSetup(); }
+function voyRocksSet(s, k, v) { const g = s.rocks || {where: '', density: 'standard'}; g[k] = v; s.rocks = Rocks.option(g); mm.rocks = false; mmSave(); voyDraftSave(); voyRenderSetup(); }
 // 2026-12-28 The laser gas of our fleet against what the planet's shield stands (R.skyGasShare).
 const voySkyShare = s => R.skyGasShare(voySortieShips(s).map(sh => voyShipDesign(sh)?.p));
 function voySiegeHTML(s) {
@@ -19454,7 +19459,7 @@ function voyBindSetup() {
  root.addEventListener('click', async e => {
   const b = e.target.closest('button');if (!b || b.disabled) return;const s = voy.setup, d = b.dataset;if (!s) return;
   if (d.voy === 'back') { const home = voy.home && !voy.msn; if (!voy.msn) ppKeep(s); voyClose(); if (home) showTitle('sandbox'); else showTitle('missions'); return; }
-  if (d.voy?.startsWith('begin:')) { s.field = d.voy === 'begin:face' ? s.field || R.normalizeField({}) : null; voyDraftSave(); voyRenderSetup(); return; }/* 2026-12-29 */
+  if (d.voy?.startsWith('begin:')) { s.field = d.voy === 'begin:face' ? s.field || R.normalizeField({world: true}) : null; mm.face = false; mmSave(); voyDraftSave(); voyRenderSetup(); return; }/* 2026-12-29 */
   if (d.voy?.startsWith('foescale:')) { s.foeScale = +d.voy.slice(9); s.foeMode = 'match'; voyDraftSave(); voyRenderSetup(); return; }
   if (d.voy === 'map') { ppFrom(s); voyClose(); showTitle('missions'); ppGo(mmSel()); return; }
   if (d.voy?.startsWith('tab:')) { s.tab = d.voy.slice(4); if (s.tab === 'faction' && !voyFac().draft && R.FACTIONS[voyEdFac(s)]?.custom) voyFactionPick(voyEdFac(s)); voyDraftSave(); voyRenderSetup(); return; }
