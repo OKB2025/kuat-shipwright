@@ -285,15 +285,15 @@
   },
   "deathstar": {
    "file": "assets/source/examples/deathstar.json.gz",
-   "gzip_sha256": "33595eb3c10ccfc7fbfebe60a5e5cc3f359638663b078a38cd46b611348c6441",
-   "source_sha256": "c1c7ef61c90f4956898c8c00f04d1d02c26d756d342a9b647c7a9f0d3e86f67b",
-   "source_bytes": 1378819
+   "gzip_sha256": "fdf11d4bca8c509f1604d50283a1382a6d73321212cc1ae4c5974bbaeceb722b",
+   "source_sha256": "588d6f1b198ef8732f6dc3b8dd2aeae9a0a8fb0449e70d56590e27686c469974",
+   "source_bytes": 1378901
   },
   "deathstar_guns": {
    "file": "assets/source/examples/deathstar_guns.json.gz",
-   "gzip_sha256": "63d5cbdac84152c2d07b1666155088e42eaef9ac09e9b9374fa5ae39e2b627db",
-   "source_sha256": "1ae8cfe6dab905b7cfebb77a43c8f6b7986cc416135adc56549ce62b0c3bbbc5",
-   "source_bytes": 1491778
+   "gzip_sha256": "fee8d77c099b60338b564b6b617658f971a9837d8c79a0221447f25523d4a396",
+   "source_sha256": "57b0794a4fc07b4e8f42982602644e9e660a7acd7b0e9252fba59fea3f7fb01f",
+   "source_bytes": 1491860
   },
   "dh_omni": {
    "file": "assets/source/examples/dh_omni.json.gz",

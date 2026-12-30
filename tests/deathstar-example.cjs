@@ -4,9 +4,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{run}=require('./helpers/trial-page.cjs')(root),KEYS=['deathstar','deathstar_guns'];
 const gz=f=>zlib.gunzipSync(fs.readFileSync(path.join(root,f)));
-test('the designs are the files the user sent, byte for byte',()=>{
- const sent={deathstar:'c1c7ef61c90f4956898c8c00f04d1d02c26d756d342a9b647c7a9f0d3e86f67b',deathstar_guns:'1ae8cfe6dab905b7cfebb77a43c8f6b7986cc416135adc56549ce62b0c3bbbc5'};
- for(const k of KEYS)assert.equal(crypto.createHash('sha256').update(gz(`assets/source/examples/${k}.json.gz`)).digest('hex'),sent[k],k);
+// The record of the bundled craft they carry is brought up to date with the other examples' (build-user-examples.cjs --carried); the rest is the text the user sent.
+test('the designs are what the user sent, but for the record of the craft they carry',()=>{
+ const sent={deathstar:'9296e33728b719771c390071359d3a8df983755efe3742f070ec7be29fee8aab',deathstar_guns:'b9093aac9e22c36bd3c30ffb45298f7fd2cf0f9a47636b3899c51a146e6f5f83'};
+ for(const k of KEYS){const {plannedAir,...rest}=JSON.parse(gz(`assets/source/examples/${k}.json.gz`));assert.equal(crypto.createHash('sha256').update(JSON.stringify(rest)).digest('hex'),sent[k],k);assert.ok(plannedAir.length>0,k);}
 });
 test('they are battle stations of the Empire, 160 km across, whose superlaser gives 53 ZT',()=>{
  for(const k of KEYS){const d=run(`(({name,faction,cls,p,info})=>({name,faction,cls,len:info.len,station:!!p.cls.station,sw:p.sw.map(w=>[w.k,w.Emax,w.d])}))(YardFleetData.designs.${k})`);assert.equal(d.faction,'empire',k);assert.equal(d.cls,'バトルステーション',k);assert.ok(Math.abs(d.len-160000)<2000,k+' '+d.len);assert.equal(d.station,true);assert.equal(d.sw.length,1);assert.equal(d.sw[0][0],'slaser');assert.ok(Math.abs(d.sw[0][1]-5.3e10)<1e6,k+' '+d.sw[0][1]);}
