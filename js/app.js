@@ -16373,7 +16373,7 @@ const slaserLit=e=>e.mode==='beam'&&e.k==='slaser'&&e.life>0;
 const slaserReach=(e,u,w)=>{const range=e.planet?Math.max(C.swRange(u,w),trialPlanetReach()):C.swRange(u,w);return C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);};
 function slaserBars(){
  const B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P,out=[];
- for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1)out.push(...beamBars(o,tv.add(o,slaserBeamAxis(e,axis),L),F.a*.04,[50,255,105],1,false));}
+ for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1){const b=tv.add(o,slaserBeamAxis(e,axis),L),f=.95+.05*Math.sin(e.age*37),bar=(r,k,col)=>({a:o,b,ra:F.a*r*f,rb:F.a*r*f,ka:k,kb:k,col});out.push(bar(.16,.3,[0,190,60]),bar(.08,.75,[20,255,85]),bar(.03,1,[170,255,190]));}}
  return out;
 }
 // Two vertices per beam keep the luminous core continuous at every view distance.
