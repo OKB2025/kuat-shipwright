@@ -5,7 +5,7 @@ const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, D, K, T} = vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs,K:Rocks,T:KSI18n.t})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot;
 const made = new Map(), design = k => made.get(k) || made.set(k, {key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}).get(k);
-const GAMMA = 'dsn1fp7kze_1b53hr1', BASE = 'golan_m3185';
+const GAMMA = Object.keys(R.CRAFT).find(k => /^Gamma-class/.test(R.CRAFT[k].name))/* its key goes by its design */, BASE = 'golan_m3185';
 const ship = (key, i, o = {}) => ({design: key, name: `${key}${i}`, troops: 0, air: [], ...o}), troopShip = (i, o = {}) => ship('imperial', i, {troops: 7000, air: [{craft: GAMMA, n: 8, wingNo: 1, groupNo: 1}], ...o});
 function world(a, b, o = {}) {
  const keys = new Set([...a, ...b].map(s => s.design).concat(o.noBase ? [] : BASE));
