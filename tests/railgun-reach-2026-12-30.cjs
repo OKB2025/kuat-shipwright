@@ -42,5 +42,5 @@ test('in the trial a shell thrown high comes down where it was aimed, through th
 });
 
 test('the design screen tells both reaches, in Japanese and in English',()=>{
- const y=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),y,{filename:f});for(const s of ['地上で山なりに撃つと','まっすぐ 12.3 km','1.21 km〜1,951 km（砲座が60度より上を向く時）'])assert.doesNotMatch(y.KSI18n.t(s),/[぀-ヿ㐀-鿿]/,s);
+ const y=vm.createContext({console,navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),y,{filename:f});for(const s of ['地上で山なりに撃つと','まっすぐ 12.3 km','1.21 km〜1,951 km（砲座が60度以上まで上がる場合）'])assert.doesNotMatch(y.KSI18n.t(s),/[぀-ヿ㐀-鿿]/,s);
 });
