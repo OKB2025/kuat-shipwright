@@ -14239,9 +14239,11 @@ function trialSublight(dt){
 // getting slower; never from kilometres a second to a stand in one picture. How far from its place a ship is (D, m) and how fast it comes there (V, m/s), s seconds before it is there:
 // the last `glide` seconds over `run` of its lengths, before them e-fold after e-fold (tau) up to half light speed. ★ all: how it looks; where and when it comes to rest is the calculation's.
 const RIDE={out:1.25/* s, not ★: the step in which the calculation has done with a ship's coming out, and has it run into what is there (Rts.TICK, u.warp) */,glide:2.6,run:2.5,least:900,most:4500,tau:.18,p:2.5,ram:.8/* s in which one that cannot halt draws ahead of the others */,quiet:.45/* s in which the streaks draw in */,eye:{lead:2.1,glide:.9,run:1500}/* the eye comes out first, and the ships go past it */};
-function rideCurve(L,glide=RIDE.glide,run=C.clamp((L||0)*RIDE.run,RIDE.least,RIDE.most)){const v=RIDE.p*run/glide;return {glide,run,v,T:glide+RIDE.tau*Math.log(SUBLIGHT/v)};}
-function rideD(c,s){if(!(s>0))return 0;if(s<=c.glide)return c.run*(s/c.glide)**RIDE.p;const x=Math.min(s,c.T)-c.glide;return c.run+c.v*RIDE.tau*(Math.exp(x/RIDE.tau)-1)+SUBLIGHT*Math.max(0,s-c.T);}
-function rideV(c,s){return !(s>0)?0:s<=c.glide?c.v*(s/c.glide)**(RIDE.p-1):c.v*Math.exp((Math.min(s,c.T)-c.glide)/RIDE.tau);}
+function rideCurve(L,glide=RIDE.glide,run=C.clamp((L||0)*RIDE.run,RIDE.least,RIDE.most),tau=RIDE.tau){const v=RIDE.p*run/glide;return {glide,run,v,tau,T:glide+tau*Math.log(SUBLIGHT/v)};}
+function rideD(c,s){if(!(s>0))return 0;if(s<=c.glide)return c.run*(s/c.glide)**RIDE.p;const x=Math.min(s,c.T)-c.glide;return c.run+c.v*c.tau*(Math.exp(x/c.tau)-1)+SUBLIGHT*Math.max(0,s-c.T);}
+function rideV(c,s){return !(s>0)?0:s<=c.glide?c.v*(s/c.glide)**(RIDE.p-1):c.v*Math.exp((Math.min(s,c.T)-c.glide)/c.tau);}
+// One that comes out of hyperspace where the eye is already (others' ships, the later groups): the same in the short time there is, a point that grows, the leap, a last glide.
+function comeOut(t,L){const c=rideCurve(L,.5,C.clamp((L||0)*.6,60,1200),.045),s=.9-Math.max(0,t),stretch=1+Math.min(12,rideV(c,s)*.012/Math.max(1,L||0));return {D:rideD(c,s),stretch,tint:C.clamp((stretch-1)/16,0,.45)};}
 function rideAt(c,D){let lo=0,hi=c.T+D/SUBLIGHT;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(rideD(c,m)<D)lo=m;else hi=m;}return hi;}/* the s at which it is D away */
 // The jump of the ship flown: it slows so to the speed it goes on with (v1), and the eye rides with it.
 function trialBrakeSecs(j){return j.follow?j.S-RIDE.quiet:(j.curve||=rideCurve(trial.p?.len)).T;}
@@ -16768,7 +16770,7 @@ function spaceDrawUnits(){
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?trial.opening&&openingArrive(u)||B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
   if(left>0){const v=voyRideV(ride,left);w=tv.add(w,f,-voyRideD(ride,left));stretch=1+Math.min(12,v*.012/Math.max(1,u.p.len));flash=C.clamp((stretch-1)/16,0,.45);}/* 2026-12-31 on its way in (voyRide) */
-  else if(tt!=null&&tt<.9&&!ride){if(tt<0)continue;const k=warpLook(tt,u.p.len,B.rts?aw?.run:0);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
+  else if(tt!=null&&tt<.9&&!ride){if(tt<0)continue;const k=B.rts&&trial.opening&&openingArrive(u)?warpLook(tt,u.p.len,aw.run):comeOut(tt,u.p.len);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
