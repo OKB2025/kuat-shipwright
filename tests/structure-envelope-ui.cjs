@@ -31,7 +31,7 @@ function setup(){
   ['function structureControls(','// v21 A superweapon\'s controls:'],['function structureZoneFillHTML(','function weaponYawControls('/* 2026-12-24 #209 (user「統合艦橋も廃止。」): bodyRoleHTML, the controls of the retired bridge body, stood between them */],/* 2026-12-07 #89b: v3PartEditor calls it */['function v3PartEditor(){','function fitPositionSliders('],
   ['function fitPositionSliders(','function fitPairHTML('],['function deckFieldsHTML(','function partEditor(){']/* 2026-12-16 #135: partEditor adds the deck fields */,['function partEditor(){','function bindRealism(){'],
   ['function zoningPick(','function zoningHTML('],/* 2026-12-22 #182 (user「区画ありか無しで選べる」): the new-design screen has the zones pick */
-  ['const winHead =','\n']/* 2026-12-29 the head of the title's pages */,['function titleNewHTML()','function titleLoadHTML()'],
+  ['const winHead =','\n']/* 2026-12-29 the head of the title's pages */,['const CRAFT_OPEN =','\n'],['const titleVehicle =','\n'],['const shipPic = (key','\n'],['const TITLE_VEHICLE_SIZES =','\n'],['const NEW_GROUPS =','// 2026-12-28 (user「母港」) The designs as pictures'],
   ['// ---------- structure face armor ----------','// ---------- multiple selection, copy and paste ----------']
  ])run(section(start,end));
  const handler=section("  $('#panel').addEventListener('change', e => {\n    const t = e.target;\n    if ('yardenginecolor'",'  // HUD');run(handler);
