@@ -1349,20 +1349,22 @@ vec3 cityNight(vec3 n,float foot){
  vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?step(0.0,n.x):a.y>a.z?2.0+step(0.0,n.y):4.0+step(0.0,n.z);
  vec2 g=f*uR+face*7.3e5;vec3 q=n*uR;
  float lo=vn(q/3600.0+4.0),mid=vn(q/900.0+1.0),wide=vn(q/70000.0),some=vn(q/26000.0+6.0);g+=vec2(lo-0.5,mid*0.3)*600.0;
- vec2 A=cityNet(g/64000.0,foot/64000.0,0.0050),B=cityNet(g/17000.0+31.0,foot/17000.0,0.0068);
+ float rim=1.0-smoothstep(0.93,0.985,max(abs(f.x),abs(f.y)));/* the faces of the cube each have a net of their own: it thins out before their edges */
+ vec2 A=cityNet(g/64000.0,foot/64000.0,0.0050)*rim,B=cityNet(g/17000.0+31.0,foot/17000.0,0.0068)*rim;
  float den=smoothstep(0.36,0.66,0.66*wide+0.34*some),lv=log2(clamp(foot*3.2,4.0,20000.0)),e=exp2(floor(lv)),mx=fract(lv);
- vec2 d1=dots(g/e),d2=dots(g/(e*2.0));float fine=mix(d1.x,d2.x,mx),big=d2.x,hue=mix(d1.y,d2.y,step(0.5,mx));
- float patch=smoothstep(0.30,0.80,lo)*(0.35+0.65*smoothstep(0.25,0.75,mid)),way=(A.x*(0.40+0.9*patch)+B.x*(0.15+0.85*den)*(0.20+1.0*patch))*(0.10+0.55*mid+1.7*fine+0.5*big),town=clamp(A.y*0.8+B.y*0.55*den,0.0,1.6);
+ vec2 d1=dots(g/e),d2=dots(g/(e*2.0)),d3=dots(g/(e*4.0));float fine=mix(d1.x,d2.x,mx),big=mix(d2.x,d3.x,mx),hue=mix(d1.y,d2.y,step(0.5,mx));
+ float spots=smoothstep(0.30,0.80,lo)*(0.35+0.65*smoothstep(0.25,0.75,mid)),way=(A.x*(0.40+0.9*spots)+B.x*(0.15+0.85*den)*(0.20+1.0*spots))*(0.10+0.55*mid+1.7*fine+0.5*big),town=clamp(A.y*0.8+B.y*0.55*den,0.0,1.6);
  float st=lines(q,n,2300.0,45.0,foot)*smoothstep(0.55,0.80,lo);
  vec3 c=vec3(1.0,0.35,0.09)*(way*2.3+st*(0.04+0.45*den+0.35*town)*(0.2+fine))+vec3(1.0,0.74,0.40)*max(0.0,way-0.45)*1.5;
- float pop=(0.03+1.15*town+0.35*den)*patch;
+ float pop=(0.03+1.15*town+0.35*den)*spots;
  c+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.66,0.32),hue)*(fine*1.3+big*0.7)*pop+vec3(1.0,0.36,0.11)*(0.10*town*town*(0.3+mid)+0.09*pop*mid);
  c+=vec3(0.70,0.80,1.0)*big*step(0.80,hue)*(0.10+0.7*den)*1.3*smoothstep(0.35,0.7,lo);
  float mist=smoothstep(0.35,0.85,(1.0-some)*0.6+wide*0.4);
  return c*(1.0-0.45*mist)+vec3(0.016,0.022,0.080)+vec3(0.026,0.010,0.040)*den+vec3(0.040,0.026,0.062)*mist;}
 vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
  float far=1.0-smoothstep(500.0,6500.0,foot);far*=far;vec3 lamps=vec3(0.0);if(night*far>0.0)lamps=cityNight(n,foot)*night*far;
- if(day<=0.0&&far>0.98){if(uCorOn<0.5)return lamps*1.1;vec3 td,ta;corTex(n,td,ta);return mix(lamps*(0.85+0.9*ta.r),vec3(0.86,0.85,0.83)*0.006,ta.g*0.85);}
+ vec3 td=vec3(0.0),ta=vec3(0.0);if(uCorOn>0.5)corTex(n,td,ta);float own=1.0-smoothstep(0.90,0.98,far);/* the supplied lamps and the old grid are gone where the short way begins */
+ if(day<=0.0&&far>0.98){if(uCorOn<0.5)return lamps*1.1;return mix(lamps*(0.85+0.9*ta.r),vec3(0.86,0.85,0.83)*0.006,ta.g*0.85);}
  vec3 q=n*uR;
  mat3 R1=mat3(0.819,0.0,0.574,0.0,1.0,0.0,-0.574,0.0,0.819),R2=mat3(0.966,0.0,-0.259,0.0,1.0,0.0,0.259,0.0,0.966);
  vec3 q1=R1*q,n1=R1*n,q2=R2*q,n2=R2*n;
@@ -1375,14 +1377,14 @@ vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
  vec3 lightc=warm*density*(0.55*b1+0.4*b2+0.3*b3)*mix(1.0,0.12,far);
  vec3 dayc=mix(vec3(0.30,0.31,0.33),vec3(0.56,0.54,0.50),0.35*b1+0.35*b2+0.3*b3)*(0.8+0.3*region);
  dayc*=1.0-0.45*arter-0.25*street;
- if(uCorOn>0.5){vec3 td,ta;corTex(n,td,ta);
+ if(uCorOn>0.5){
   // From orbit the supplied surface shows; close in, the city grid keeps its own detail, tinted by it.
   float near=1.0-smoothstep(1500.0,9000.0,foot);vec3 tl=vec3(1.0,0.66,0.32)*ta.r*1.7;
-  vec3 texc=td*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+tl*night*(1.0-0.75*far)+tl*0.05*day;
-  vec3 proc=dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day*(0.5+1.4*dot(td,vec3(0.333)))+lightc*night*0.95*(0.25+2.5*ta.r);
+  vec3 texc=td*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+tl*night*(1.0-0.75*far)*own+tl*0.05*day;
+  vec3 proc=dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day*(0.5+1.4*dot(td,vec3(0.333)))+lightc*night*0.95*own*(0.25+2.5*ta.r);
   vec3 col=mix(texc,proc,near*0.7)+lamps*(0.85+0.9*ta.r);
   vec3 cc=vec3(0.86,0.85,0.83)*(vec3(0.04)+uSunCol*max(0.0,sun))*(0.15+0.85*day);return mix(col,cc,ta.g*0.85);}
- return dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+lightc*night*0.95+lightc*0.08*day+lamps*1.1;}
+ return dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+lightc*night*0.95*own+lightc*0.08*day+lamps*1.1;}
 // Kuat: oceans, green and ochre continents, ice caps and cloud bands; the
 // shipyard cities light the coasts at night.
 vec3 kuat(vec3 n,float view,float foot,float sun,float day,float night,vec3 rd,vec3 sd,float wet,float cityK){
