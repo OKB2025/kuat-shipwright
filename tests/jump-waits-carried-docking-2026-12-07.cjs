@@ -121,6 +121,7 @@ function losing(){
  if(x.group!==g.id){const o=w.groups.get(x.group);o.units=o.units.filter(i=>i!==x.id);g.units.push(x.id);x.group=g.id;}
  Object.assign(h,{pos:[0,0,0],yaw:0,velocity:[0,0,0]});Object.assign(x,{pos:[4600,0,0],yaw:Math.PI,velocity:[0,0,0],sys:h.sys,carrier:h.id,status:'ready'});
  for(const [i,u] of [...w.units.values()].filter(u=>u.side===0).entries()){const ug=w.groups.get(u.group);u.sys=ug.sys=h.sys;Object.assign(u,{pos:[FAR,0,i*3000],velocity:[0,0,0]});R.orderUnit(w,u.id,{type:'hold'});}
+ w.sides[1].home=w.sides[1].home.filter(i=>i!==h.sys)/* 2026-12-28 (expectation changed): at a home system the computer stands till half of its strength is lost (docs/fleet-roles-relief-2026-12-28.md, guards); these battles are about a retreat, so they are fought elsewhere */;
  for(const u of [h,x])R.orderUnit(w,u.id,{type:'hold'});
  return {w,h,x,g};
 }

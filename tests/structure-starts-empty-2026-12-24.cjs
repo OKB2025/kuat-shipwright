@@ -74,7 +74,7 @@ test('the lists keep to the zones of the hull: empty structures stand in one fol
 
 test('the frames of the zone view leave the empty structures out, but the picked one',()=>{
  const drawn=[],st={zone:{leaf:null,cut:null}},R={cuts:[],zones:[{id:1,kind:'charge',volume:9,box:[0,0,0,1,1,1]},{id:50000007,kind:'empty',structure:7,volume:9,box:[7,0,0,8,1,1]},{id:50000009,kind:'command',structure:9,volume:9,box:[9,0,0,10,1,1]}]};
- const sb=vm.createContext({C,st,zoneActive:()=>true,zoneReportNow:()=>R,Gfx:{lineSet:()=>({box:b=>drawn.push(Math.floor(b[0])),seg(){},out:()=>null})}});vm.runInContext(/const emptyStructureZone=[^\n]*/.exec(app)[0]+'\n'+fn('zoneOverlayLines'),sb);
+ const sb=vm.createContext({cutBoxes:()=>[]/* 2026-12-30 what armour cuts off (tests/hangar-links-2026-12-28.cjs) */,C,st,zoneActive:()=>true,zoneReportNow:()=>R,Gfx:{lineSet:()=>({box:b=>drawn.push(Math.floor(b[0])),seg(){},out:()=>null})}});vm.runInContext(/const emptyStructureZone=[^\n]*/.exec(app)[0]+'\n'+fn('zoneOverlayLines'),sb);
  vm.runInContext('zoneOverlayLines()',sb);assert.deepEqual(drawn.splice(0),[0,9]);st.zone.leaf=50000007;vm.runInContext('zoneOverlayLines()',sb);assert.deepEqual([...new Set(drawn)],[0,7,9]);
 });
 

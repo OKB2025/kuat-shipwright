@@ -6,28 +6,17 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const root=path.resolve(__dirname,'..'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 function extract(name){const m=new RegExp('function '+name+'\\s*\\(').exec(app);assert.ok(m,name);for(let end=app.indexOf('}',m.index);end>=0;end=app.indexOf('}',end+1)){const s=app.slice(m.index,end+1);try{new vm.Script(s);return s;}catch{}}assert.fail(name);}
 const hudSource=extract('trialHudHTML');
-// The pad is the markup from its opening tag up to the next top-level HUD element.
-// 2026-12-22 #181 (user「車両の試験は地上で行って。」): a vehicle's trial on the ground shares this markup. The pad takes a class when a vehicle without nozzles
-// has no throttle to show, and the words of the rudder and of the level button are the vehicle's there; a ship's stay as they were.
-const PAD=`<div class="th-left" data-th-left><div class="th-card th-pad\${still?' still':drive?' drive':''}">`;/* 2026-12-26 and a class where the lever is gone */
-const padMarkup=hudSource.slice(hudSource.indexOf(PAD),hudSource.indexOf('<div class="th-stick"'));
-
-test('4a the rudder gauge sits in its own bar under the helm pad, in the left helm column',()=>{
- assert.ok(padMarkup.startsWith(PAD),'the helm column holds the pad');
- const bar=padMarkup.slice(padMarkup.indexOf('<div class="th-card th-rudderbar"'));
- assert.ok(padMarkup.indexOf('<div class="th-card th-rudderbar"')>0,'the bar follows the pad');
- assert.doesNotMatch(padMarkup.slice(0,padMarkup.indexOf('<div class="th-card th-rudderbar"')),/data-th-row="rudder"|data-trial-cmd="rudder[+-]"/,'no gauge or arrows left in the pad');
- assert.match(bar,/data-trial-cmd="rudder-"[^]*data-th-row="rudder"[^]*data-trial-cmd="rudder\+"/,'arrows on both sides of the gauge');assert.match(bar,/data-th="rudder">\$\{trialRudderText\(\)\}</);
- // 2026-12-26 changed (user「地上兵器はスロットル、ブレーキ、ハンドルにした方がいいかも」): on the ground there is no stick and no such button any more, so it carries a ship's words alone.
- assert.match(hudSource,/<button type="button" class="th-btn th-level" data-trial-cmd="neutral"[^\n]*>水平・舵中央<\/button>/);
- const css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
- assert.match(css,/#trialHud \.th-left\{position:absolute;left:var\(--th-gl\);top:50%;transform:translateY\(-50%\)/,'left edge, vertically centred');
+// 2026-12-28 changed (user「地上兵器や艦船、航空機の操作UIも他のゲームなどを参考に作り直して」「1 操縦桿」, docs/control-ui-2026-12-28.md): the helm column is gone. The lever and the stick stand under the left thumb, the rudder's
+// gauge is shown when flown by keys, and the reactor's load and the stored heat are in the window of the own ship. The arrows went: the stick is the helm.
+const css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
+test('4a the rudder gauge shows the order and the rudder for whoever flies by keys; no arrows, and 「水平」 beside the stick',()=>{
+ const bar=hudSource.slice(hudSource.indexOf('<div class="th-rudder">'));assert.match(bar,/^<div class="th-rudder"><div class="th-gauge" data-th-row="rudder"[^]*?data-th="rudder">\$\{trialRudderText\(\)\}</);
+ assert.doesNotMatch(hudSource,/data-trial-cmd="rudder[+-]"/);assert.match(hudSource,/<button type="button" class="th-ic th-level" data-trial-cmd="neutral"[^\n]*?<span>水平<\/span>/);
+ assert.match(css,/#trialHud \.th-rudder\{display:none\}/);assert.match(css,/#trialHud\.keys \.th-rudder\{display:grid/);
 });
 
-test('4a the X key and the gamepad keep the centre command; the merged button centres the rudder and levels',()=>{
- assert.match(app,/else if\(cmd==='center'\)\{trial\.rudder=0;trial\.level=false;\}/);assert.match(app,/else if\(cmd==='neutral'\)\{trial\.rudder=0;trial\.level=true;\}/);assert.match(app,/KeyX:'center'/);assert.match(app,/down: 'center'/);
- // The fire-control status sits along the bottom edge, beside the helm column only where they meet.
- assert.match(extract('trialGunsLayout'),/lo=\(handle\?handle\.right:left&&left\.bottom>hr\.bottom-edge-band\?left\.right:hr\.left\)\+10/);/* 2026-12-26 a vehicle's wheel stands at the lower left: beside it */
+test('4a the X key keeps the centre command, the gamepad the merged one: the rudder centred and level',()=>{
+ assert.match(app,/else if\(cmd==='center'\)\{trial\.rudder=0;trial\.level=false;/);assert.match(app,/else if\(cmd==='neutral'\)\{trial\.rudder=0;trial\.level=true;/);assert.match(app,/KeyX:'center'/);assert.match(app,/left: 'neutral'/);
 });
 
 test('4a the gauge still follows the ordered and actual rudder',()=>{
@@ -38,10 +27,9 @@ test('4a the gauge still follows the ordered and actual rudder',()=>{
 
 // 4c (meter only, user decision 2026-11-12: the power order stays fixed, no selectable modes):
 //     a reactor-load meter beside the throttle in the trial and fleet piloting HUD (both use trialHudHTML).
-test('4c the reactor-load meter sits beside the throttle in the helm pad, with the stored-heat gauge next to it',()=>{
- const pad=padMarkup.slice(0,padMarkup.indexOf('<div class="th-card th-rudderbar"'));
- assert.ok(pad.indexOf('data-th-throttle')<pad.indexOf('data-th-load')&&pad.indexOf('data-th-load')<pad.indexOf('data-th-heat'),'throttle, reactor load, stored heat');
- assert.match(pad,/role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150"/);assert.match(pad,/data-th-heat role="meter" aria-label="蓄熱"/);
+test('4c the reactor-load meter and the stored-heat gauge stand together in the window of the own ship',()=>{
+ const win=hudSource.slice(hudSource.indexOf('id="thOwn"'));assert.ok(win.indexOf('data-th-load')>0&&win.indexOf('data-th-load')<win.indexOf('data-th-heat')&&win.indexOf('data-th-heat')<win.indexOf('data-th-lever'),'load, then heat, before the lever');
+ assert.match(win,/role="meter" aria-label="炉心負荷" aria-valuemin="0" aria-valuemax="150"/);assert.match(win,/data-th-heat role="meter" aria-label="蓄熱"/);
  // The power order is fixed: shown in the fleet screen, with no control in the piloting HUD (2026-11-13).
  assert.match(extract('fleetPowerHTML'),/シールド・艦内設備 → 兵装 → 航行/,'the fixed power order is unchanged');
  assert.doesNotMatch(hudSource,/data-trial-cmd="power"|id="thPower"/,'no power-order button or panel');assert.doesNotMatch(app,/KeyP:'pnext'|select: 'pnext'/,'no key or pad button opens it');
@@ -51,9 +39,9 @@ test('4c the reactor-load meter sits beside the throttle in the helm pad, with t
 
 test('4c the meter follows trial.power.load with levels at 95% and 115%',()=>{
  const cx=vm.createContext({});
- vm.runInContext(`const nodes={bar:{style:{}},label:{textContent:''}},attrs={};const box={dataset:{},getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,querySelector:s=>s.includes('loadbar')?nodes.bar:nodes.label};
+ vm.runInContext(`const nodes={bar:{style:{setProperty(k,v){this[k]=v;}}},label:{textContent:''}},attrs={};const box={dataset:{},getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,querySelector:s=>s.includes('loadbar')?nodes.bar:nodes.label};
  const hud={querySelector:()=>box},sourceText=n=>n.textContent;${extract('trialLoadMeter')}`,cx);
- const read=load=>{vm.runInContext(`trialLoadMeter(hud,${load==null?'null':`{load:${load},P:1e9}`})`,cx);return JSON.parse(vm.runInContext('JSON.stringify({h:nodes.bar.style.height,t:nodes.label.textContent,l:box.dataset.level,v:attrs["aria-valuenow"]})',cx));};
+ const read=load=>{vm.runInContext(`trialLoadMeter(hud,${load==null?'null':`{load:${load},P:1e9}`})`,cx);return JSON.parse(vm.runInContext('JSON.stringify({h:nodes.bar.style.height===nodes.bar.style["--k"]?nodes.bar.style["--k"]:"the two differ",t:nodes.label.textContent,l:box.dataset.level,v:attrs["aria-valuenow"]})',cx));};
  assert.deepEqual(read(.5),{h:'33.3%',t:'炉心 50%',l:'ok',v:'50'});
  assert.deepEqual(read(1),{h:'66.7%',t:'炉心 100%',l:'wait',v:'100'});
  assert.deepEqual(read(2),{h:'100.0%',t:'炉心 200%',l:'ng',v:'150'},'over 150% the bar is full, the number says how far and aria-valuenow stays within the meter range');

@@ -8,7 +8,7 @@ const clash = (a, d, o = {}) => { const b = G.createBattle(G.clashConfig(a, d, {
 const watch = (b, s) => { const seen = new Set();for (let i = 0; i < s && !b.result; i++) { G.step(b, 1);for (const q of b.shells || []) seen.add(q); }return [...seen]; };
 
 test('the howitzer on the long-barrelled Broadsword is a design like any other, and four of them are in the battalion', () => {
- const g = F.blueprints.broadsword_mavr_howitzer.ground, gun = g.guns[0];assert.equal(gun.name, '重砲');assert.ok(gun.lob[1] < 1100 && gun.lob[0] > 4e4, String(gun.lob));assert.deepEqual(plain(g.dims), plain(F.blueprints.broadsword_mavr_rail.ground.dims), 'the same vehicle');
+ const g = F.blueprints.broadsword_mavr_howitzer.ground, gun = g.guns[0];assert.equal(gun.name, '重砲');assert.ok(gun.lob[1] < 1100 && gun.lob[0] > 2e4/* 2026-12-30 22 km through the air, 50 km without it (docs/railgun-reach-2026-12-30.md) */, String(gun.lob));assert.deepEqual(plain(g.dims), plain(F.blueprints.broadsword_mavr_rail.ground.dims), 'the same vehicle');
  const row = G.makeArmy('empire', 'empireArmy').battalions.flatMap(b => b.companies).find(c => c.name === '火力・支援中隊');assert.deepEqual(plain(row.vehicles), {dv_broadsword_mavr_howitzer: 4, dv_broadsword_mavr_missile: 2, dv_broadsword_mavr_aa: 2});assert.ok(G.artilleryOf('empire').includes('dv_broadsword_mavr_howitzer'));
 });
 
@@ -30,7 +30,7 @@ test('nothing is thrown where friends are, and the player can point out a place 
 });
 
 test('whoever comes from the sky has no guns behind him, and against him none are laid, or the regiment\'s where they are asked for, once he is seen', () => {
- for (const mission of ['assault', 'behead', 'sweep']) { const c = G.clashConfig('empire', 'republic', {seed: 4, kind: 6, land: FLAT, mission});assert.equal(c.sides[0].fires, undefined, mission);assert.equal(G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission}).sides[1].fires, undefined, mission);const d = G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission, fires: [null, ['regiment', 'corps']]});assert.deepEqual(plain(d.sides[1].fires.map(q => q.level)), ['regiment'], mission); }
+ for (const mission of ['assault', 'behead', 'sweep']) { const c = G.clashConfig('empire', 'republic', {seed: 4, kind: 6, land: FLAT, mission});assert.equal(!!c.sides[0].fires, mission === 'sweep', mission); /* 2026-12-30 expectation changed (user「強襲するのはウォーカー部隊のストームトルーパー兵団では？ 陸軍はすでに上陸して拠点化した状態から進むのでは？」): in the sweep the Army has its guns at its base; was none in all three */assert.equal(G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission}).sides[1].fires, undefined, mission);const d = G.clashConfig('republic', 'empire', {seed: 4, kind: 6, land: FLAT, mission, fires: [null, ['regiment', 'corps']]});assert.deepEqual(plain(d.sides[1].fires.map(q => q.level)), ['regiment'], mission); }
  const b = clash('republic', 'empire', {mission: 'assault', fires: [null, ['regiment']]});assert.equal(b.sides[1].fires.open, false);
 });
 
@@ -41,7 +41,7 @@ test('shells on their way down are shot at: fewer of many that come at once, and
 });
 
 test('ships over an exercise fire with the rest, and every new text reads in English', () => {
- const ship = G.supportShip({id: 'imperial', name: 'ISD', p: F.designs.imperial.p});assert.ok(ship.guns > 5);const b = clash('empire', 'cis', {overhead: {side: 0, ships: [ship]}}), s = watch(b, 60);assert.ok(s.some(q => q.ship === 'imperial') && s.some(q => q.from === 'corps'));
+ const ship = G.supportShip({id: 'imperial', name: 'ISD', p: F.designs.imperial.p});assert.ok(ship/* 2026-12-28 expectation changed (user「上についてる砲は下向きには撃てなくない？」, 「地上支援力として数値を出さなくていい」): no count of guns any more, only whether one can be laid on the ground; was ship.guns > 5 */);const b = clash('empire', 'cis', {overhead: {side: 0, ships: [ship]}}), s = watch(b, 60);assert.ok(s.some(q => q.ship === 'imperial') && s.some(q => q.from === 'corps'));
  const x = vm.createContext({console, navigator: {language: 'en-US'}});for (const f of ['js/lang-en.js', 'js/i18n.js']) vm.runInContext(read(f), x, {filename: f});const jp = /[぀-ヿ㐀-鿿]/;
  for (const q of ['全縦深射撃', '後方の砲', '攻撃側の後方の砲', '防御側の後方の砲', '攻撃側の上空の艦', '軍団砲まで', '師団砲まで', '連隊砲まで', '大隊砲だけ', '主力艦 1 隻', '連隊砲', '師団砲', '軍団砲', '独立星系連合：師団砲が支援射撃を開始', '大型レールガン', '全縦深への同時射撃を始めました', '後方の砲の目標を指定しました（約1分間、ここを撃ちます）', '銀河帝国：後方の砲の目標を指定', '銀河帝国：全縦深への同時射撃を開始（連隊砲、師団砲、軍団砲）', '後方の砲の目標をタップ（味方も巻き込みます）。残り 連隊砲 6門×10回、軍団砲 2門×9回']) assert.doesNotMatch(x.KSI18n.t(q), jp, q + ' => ' + x.KSI18n.t(q));
 });
@@ -49,7 +49,7 @@ test('ships over an exercise fire with the rest, and every new text reads in Eng
 // 2026-12-27 (the user's own designs, sent as files) The Separatists' artillery: shape and arms as they were sent; the two railcannon guns got a shell magazine in the room they had been left.
 test('the Separatists\' guns are the player\'s three designs: two throw their shells, the laser does not, and the regiment has the one its landing ship takes', () => {
  const g = k => F.blueprints[k].ground, src = k => JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root, 'assets/source/examples', k + '.json.gz'))).toString()), mags = d => d.parts.filter(p => p.k === 'shellMag').length;
- for (const [k, rounds] of [['hag', 58], ['hag_m', 23/* user「10発に減らす」: ten by the gun, 13 in the magazine */]]) { const w = g(k).guns[0];assert.equal(w.name, 'レールキャノン');assert.equal(w.shell, 'proton');assert.equal(w.rounds, rounds, k);assert.ok(w.lob[0] > 6e4 && w.lob[1] < 1500 && w.at[0][5] >= 60, k + ' ' + w.lob);assert.ok(g(k).hover > 13, k);assert.equal(mags(src(k)), 1, k); }
+ for (const [k, rounds] of [['hag', 58], ['hag_m', 23/* user「10発に減らす」: ten by the gun, 13 in the magazine */]]) { const w = g(k).guns[0];assert.equal(w.name, 'レールキャノン');assert.equal(w.shell, 'proton');assert.equal(w.rounds, rounds, k);assert.ok(w.lob[0] > 6e4 && w.lob[1] < 1500 && w.at[0][5] >= 60, k + ' ' + w.lob);assert.ok(g(k).hover > 12.5/* 2026-12-28 (expectation changed; user「年代どおり」, docs/no-unset-generation-2026-12-28.md): 13 before; of the third generation the HAG does 12.75 m/s, was 13.67 */, k);assert.equal(mags(src(k)), 1, k); }
  const j = g('j_1');assert.equal(j.legs, 4);assert.equal(j.guns[0].lob, undefined);assert.equal(mags(src('j_1')), 0);assert.ok(j.guns[0].kt > 1700 && j.guns[0].kt < 1800);
  for (const k of ['broadsword_mavr_rail', 'scythe_havr_rail', 'at_te', 'at_ap']) assert.ok(g(k).guns.every(w => !w.lob), k + ' does not look up far enough');
  assert.deepEqual(plain(G.artilleryOf('cis')), ['dv_hag', 'dv_hag_m']);assert.equal(G.landable('cis', 'dv_hag'), false);assert.equal(G.landable('cis', 'dv_hag_m'), true);

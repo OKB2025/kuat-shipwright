@@ -11,6 +11,13 @@ function world(key){
  const g=[...w.groups.values()].find(g=>g.side===0),u=w.units.get(g.flag);return {w,g,u};
 }
 const awake=(w,u)=>{w.stir=w.stir||new Map();if(!w.stir.has(u.sys))w.stir.set(u.sys,{t0:w.time,still:0});};
+// 2026-12-29 What bounds a ship's turn (rad a tick) since its manoeuvring thrusters swing it on their own supply (shipTurnFed, #430): its hull rate for as much of that supply as they get, and what its engines can bend its
+// way with at that speed if asked (turnAccelCan). Until then it was its hull rate × the share of their thrust the engines gave, since the turn itself was asked of them; a ship that only cruises gives about 1 % of it, and
+// that share no longer says anything of its turn. A design without that supply: the bound as before.
+function turnBound(u,r){
+ if(!(u.p.grid?.attitude>0))return {hull:u.p.turnRate*r.turn,eng:C.turnRateAt(r.acc,r.v0),frame:C.turnRateAt(r.acc,r.fv0)};
+ const can=r.asked>.02?Math.min(r.acc0,r.acc/r.asked):r.acc0;return {hull:r.nominal*r.fed,eng:C.turnRateAt(can,r.v0),frame:C.turnRateAt(can,r.fv0)};
+}
 // The ship runs up ahead for a while, then is sent to a point abeam; the ticks of the turn are recorded.
 function turnTicks(key,runUp=60,ticks=40,byGroup=false){
  const {w,g,u}=world(key),f=[Math.cos(u.yaw),0,Math.sin(u.yaw)];R.orderGroup(w,g.id,{type:'move',point:C.add(u.pos,C.mul(f,400000))});
@@ -18,13 +25,13 @@ function turnTicks(key,runUp=60,ticks=40,byGroup=false){
  // 2026-12-03 the turn is ordered to the ship itself (R.orderUnit): since the physics review of stage 2 a task group's frame turns no faster than its
  // ships' engines allow (groupStations), so a ship keeping its station in the frame no longer meets its own limit; a ship on an order of its own does.
  const f1=[Math.cos(u.yaw),0,Math.sin(u.yaw)];const turnTo={type:'move',point:C.add(u.pos,C.mul([-f1[2],0,f1[0]],60000))};if(byGroup)R.orderGroup(w,g.id,turnTo);else R.orderUnit(w,u.id,turnTo);
- const rows=[];for(let i=0;i<ticks;i++){awake(w,u);const yaw=u.yaw,v0=C.len(u.velocity),h0=g.tf?.hdg,fv0=g.tf?Math.hypot(g.tf.vel[0],g.tf.vel[2]):0;R.tick(w,.25);const m=C.propulsionMotion(u);/* the thrust of this tick: its power step runs inside it */let dy=u.yaw-yaw;dy=Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy)));rows.push({dh:g.tf&&h0!=null?Math.abs(Math.atan2(Math.sin(g.tf.hdg-h0),Math.cos(g.tf.hdg-h0))):0,fv0,dy,v0,v1:C.len(u.velocity),acc:m.acc,turn:m.turn,drag:C.massDragRate(u)});}
+ const rows=[];for(let i=0;i<ticks;i++){awake(w,u);const yaw=u.yaw,fed0=C.attitudeFed(u),v0=C.len(u.velocity),h0=g.tf?.hdg,fv0=g.tf?Math.hypot(g.tf.vel[0],g.tf.vel[2]):0;R.tick(w,.25);const m=C.propulsionMotion(u);/* the thrust of this tick: its power step runs inside it */let dy=u.yaw-yaw;dy=Math.abs(Math.atan2(Math.sin(dy),Math.cos(dy)));rows.push({fed:Math.max(fed0,C.attitudeFed(u)),nominal:u.p.turnRate*C.craftTurnSupport(u),asked:Math.min(1,u.propulsion?.throttleAsked??0),acc0:m.acc0,dh:g.tf&&h0!=null?Math.abs(Math.atan2(Math.sin(g.tf.hdg-h0),Math.cos(g.tf.hdg-h0))):0,fv0,dy,v0,v1:C.len(u.velocity),acc:m.acc,turn:m.turn,drag:C.massDragRate(u)});}
  return {u,rows};
 }
 test('a ship under way on the strategic map turns no faster than its engines can bend its way',()=>{
  for(const key of ['cr90','imperial','dreadnaught']){
   const {u,rows}=turnTicks(key);assert.ok(rows[0].v0>100,`${key} is under way (${rows[0].v0})`);let bound=0;
-  for(const r of rows){if(!(r.acc>0))continue;const hull=u.p.turnRate*r.turn,eng=C.turnRateAt(r.acc,r.v0),cap=Math.min(hull,eng)*.25;assert.ok(r.dy<=cap+1e-9,`${key}: turned ${r.dy} in a tick, cap ${cap} (hull ${hull*.25}, engines ${eng*.25})`);if(eng<hull&&r.dy>cap*.95)bound++;}
+  for(const r of rows){const {hull,eng}=turnBound(u,r),cap=Math.min(hull,eng)*.25;assert.ok(r.dy<=cap+1e-9,`${key}: turned ${r.dy} in a tick, cap ${cap} (hull ${hull*.25}, engines ${eng*.25})`);if(eng<hull&&r.dy>cap*.95)bound++;}
   if(key==='cr90')assert.ok(bound>0,'the corvette at speed is held by its engines, not by its hull rate');
  }
 });
@@ -54,8 +61,8 @@ test('at the engines\' limit the speed lost in a tick is TURN_BLEED and the drag
 test('a ship keeping station in a task group that turns: the bound holds for the ship and for the group\'s frame',()=>{
  for(const key of ['cr90','imperial']){
   const {u,rows}=turnTicks(key,60,60,true);let turned=0;
-  for(const r of rows){if(!(r.acc>0))continue;const hull=u.p.turnRate*r.turn,eng=C.turnRateAt(r.acc,r.v0),cap=Math.min(hull,eng)*.25;assert.ok(r.dy<=cap+1e-9,`${key}: turned ${r.dy} in a tick, cap ${cap}`);
-   if(r.dh>1e-9){turned++;assert.ok(r.dh<=C.turnRateAt(r.acc,r.fv0)*.25*1.02/* 2 % for the speed the frame gains or loses within the tick: the bound is taken at the speed the tick began with (physics review 3) */+1e-9,`${key}: the frame turned ${r.dh} in a tick at ${r.fv0.toFixed(0)} m/s, engines allow ${C.turnRateAt(r.acc,r.fv0)*.25}`);}}
+  for(const r of rows){const {hull,eng,frame}=turnBound(u,r),cap=Math.min(hull,eng)*.25;assert.ok(r.dy<=cap+1e-9,`${key}: turned ${r.dy} in a tick, cap ${cap}`);
+   if(r.dh>1e-9){turned++;assert.ok(r.dh<=frame*.25*1.02/* 2 % for the speed the frame gains or loses within the tick: the bound is taken at the speed the tick began with (physics review 3) */+1e-9,`${key}: the frame turned ${r.dh} in a tick at ${r.fv0.toFixed(0)} m/s, engines allow ${frame*.25}`);}}
   assert.ok(turned>3,`${key}: the frame turned (${turned} ticks)`);
  }
 });

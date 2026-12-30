@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cx=vm.createContext({console});
 for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),cx,{filename:file});
-const C=vm.runInContext('Core',cx),plain=v=>JSON.parse(JSON.stringify(v)),balls=['monCalPD','monCal34','monCal80','monCal200','monCal200Triple','monCal150Ion'],weapons=[...balls,'pd','quad1Rapid'];
+const C=vm.runInContext('Core',cx),plain=v=>JSON.parse(JSON.stringify(v)),balls=['monCalPD','monCal34','monCal70','monCal80','monCal200','monCal200Triple','monCal150Ion'],weapons=[...balls,'pd','quad1Rapid'];
 function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);}
 function setup(){
  const ui=vm.createContext({console,C}),run=code=>vm.runInContext(code,ui);
@@ -37,7 +37,7 @@ test('all Mon Calamari balls expose independent yaw and pitch in new and selecte
 test('obsolete mount actions and battery edit events cannot recreate retired compartments',()=>{
  const run=setup();for(const k of weapons){
   run(`st.fit=${JSON.stringify(k)};st.weaponMount='auto';chooseWeaponMount('casemate')`);assert.equal(run('st.fit'),k);assert.equal(run('st.weaponMount'),'auto');
-  assert.equal(run("broadsideBatteryControls({k:'broadsideBattery'})"),'');assert.equal(run("changeBroadsideBattery('batteryGuns','6','new')"),false);assert.equal(run('st.fit'),k);
+  assert.doesNotMatch(app,/broadsideBatteryControls/)/* 2026-12-29 what drew nothing is gone (docs/old-screens-2026-12-29.md); was: it answered '' */;assert.equal(run("changeBroadsideBattery('batteryGuns','6','new')"),false);assert.equal(run('st.fit'),k);
  }
  run("st.fit='monCal80';chooseWeaponMount('trench')");assert.equal(run('st.weaponMount'),'trench');assert.equal(run('st.fit'),'monCal80');
 });
