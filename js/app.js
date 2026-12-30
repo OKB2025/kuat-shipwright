@@ -6120,7 +6120,7 @@ function designFaultPress(what){
  const t=designUIPlacementStage().failed.find(t=>selFind(t.list,t.id));if(!t)return;
  if(what==='shut'){designFault.shut=designUIPlacementStage().failed.map(t=>[t,selFind(t.list,t.id)]).filter(r=>r[1]).map(([t,q])=>t.list+q.id+q.placement?.validationSourceKey).join();designUIMetrics();return;}
  if(what==='undo'){designUICancel();undo();return;}
- dsIssuePick({targets:[t]});if(what==='drop')editDelete();
+ dsIssuePick({targets:[t]});if(what==='drop')editDelete();else dsMarkMade('copy');/* 2026-12-30 「直す」: one put on just now goes again with 取消 */
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
