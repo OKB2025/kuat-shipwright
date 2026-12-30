@@ -5,10 +5,10 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,data}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
 const KEY='starhawk',gz=f=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,f)))),design=()=>gz('assets/source/examples/'+KEY+'.json.gz'),shown=gz('data/examples/'+KEY+'/prepared.json.gz').displayStats;
 
-test('in the list as a ship of the New Republic, with the guns it was sent with, all of the sixth generation',()=>{
+test('in the list as a ship of the New Republic, with the guns it was sent with, each part of the generation it was sent with',()=>{
  const row=data.designs[KEY],n={},d=design();for(const f of d.fits){n[f.k]=(n[f.k]||0)+1;assert.ok(!f.float,f.id);assert.equal(f.techGen,6);}
  assert.equal(row.faction,'rebel');assert.deepEqual(n,{oct40:10,quad70Side:24,ionH70:40,ion:4,itl:2,trc:6,shipMsl:2,pd:36});assert.equal(d.techGen,6);assert.equal(C.EXAMPLE_DOCTRINES?.[KEY]?.type??'battleship','battleship');
- for(const p of d.parts)if(p.techGen!=null){assert.equal(p.techGen,6,p.label);assert.equal(p.crewProfile,'automated',p.label);}
+ const old=d.parts.filter(p=>p.techGen!=null&&p.techGen!==6);assert.equal(old.length,13);for(const p of old){assert.equal(p.techGen,5,p.label);assert.ok(['sensor','localField'].includes(p.k),p.label);}/* the Imperial's domes and tractor control it carries (user「古いものは古いままでいいのでは？」) */
 });
 test('its figures: nothing to warn of, every craft and man aboard',()=>{
  for(const w of shown.warnings||[])assert.equal(w.lv,'info',w.text);assert.equal(shown.jumpOK,true);assert.equal(shown.generation,6);assert.ok(shown.crewCapacity>=shown.crew+7200);
