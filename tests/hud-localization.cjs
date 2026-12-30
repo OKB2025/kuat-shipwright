@@ -61,6 +61,7 @@ test('piloting HUD translates complete design names, controls, power menus and k
 test('civilian and disabled-ship brackets translate actual generated marker labels', () => {
   section('const PATROL_SHIPS =', 'function patrolShips(');
   vm.runInContext(app.match(/const PATROL_NAMES = \[[^;]+;/)[0], c);
+  vm.runInContext('function liftMark(){}', c); // the mark of a hurt orbital elevator: tests/elevator-damage-2026-12-30.cjs
   const labels = vm.runInContext(`(()=>{
     trial.pat.civ=[];
     for(const type of PATROL_SHIPS)for(const name of PATROL_NAMES)for(const hits of [0,1])
