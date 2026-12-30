@@ -10695,7 +10695,7 @@ Object.assign(root.KS_EN.messages,{
 "多帯域は全帯域に広く、専用センサーはその帯域に強く働きます。ニュートリノは受動センサーだけが捉え、能動センサー（レーダー）は反射断面で探知します。": "A multi-band set covers every band; a dedicated sensor is strong in its own. Only passive sensors pick up neutrinos; the active sensor (radar) detects by reflecting cross-section.",
 "放射は散逸装置の最大能力ではなく、その負荷で実際に散逸した熱から決まります（推進の排気と能動センサーの電波は別に加わります）。高エネルギー散逸とニュートリノ放射は架空技術のモデルです。": "Emission comes from the heat actually dissipated at that load, not from the dissipators' maximum capacity (drive exhaust and active-sensor transmissions add to it separately). High-energy dissipation and neutrino emission are a model of fictional technology.",
 "開閉は時速{0} kmまで": "Move up to {0} km/h",
-"開いたままは時速{0} km、開閉は時速{1} kmまで": "Open up to {0} km/h, move up to {1} km/h",
+"開閉{0}・開{1} km/hまで": "Move {0}, open {1} km/h",
 "開いたままは時速{0} kmまで": "Open up to {0} km/h",
 "Sフォイル {0} km/hまで": "S-foils up to {0} km/h",
 "速すぎます：時速{0} kmまで落とさないと、Sフォイルが風圧で壊れます": "Too fast: slow to {0} km/h or the wind will break the S-foils",
