@@ -6589,7 +6589,7 @@ root.KS_EN={
   "地上車両と艦、シャトル、民間船の設計の参考：": "Ground vehicle, ship, shuttle and civilian ship designs based on: ",
   "次の設計は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The following designs are modelled from pictures on the site, with the author's permission.",
   "地上車両：MAVr A7 ブロードソード、HAVw A6 ジャガーノート、AT-SP など。": "Ground vehicles: MAVr A7 Broadsword, HAVw A6 Juggernaut, AT-SP and others.",
-  "艦：レイダー II 級、ヴィジル級、マローダー級、ネビュロンB護衛フリゲート（帝国版と新共和国版）、Immobilizer 418（インターディクター級）、ネビュラ級、ヴィンディケイター級、エンフォーサー級、ドミネーター級、プロクラメイター級、コンペラー級、インペラー級、コンソリデーター級、MC70スター・クルーザー、アーキテンス級。": "Ships: Raider II class, Vigil class, Marauder class, Nebulon-B escort frigate (Imperial and New Republic), Immobilizer 418 (Interdictor class), Nebula class, Vindicator class, Enforcer class, Dominator class, Proclamator class, Compellor class, Impellor class, Consolidator class, MC70 Star Cruiser and Arquitens class.",
+  "艦：レイダー II 級、ヴィジル級、マローダー級、ネビュロンB護衛フリゲート（帝国版と新共和国版）、Immobilizer 418（インターディクター級）、ネビュラ級、ヴィンディケイター級、エンフォーサー級、ドミネーター級、プロクラメイター級、コンペラー級、インペラー級、コンソリデーター級、ノベイター級モバイルドック、MC70スター・クルーザー、アーキテンス級。": "Ships: Raider II class, Vigil class, Marauder class, Nebulon-B escort frigate (Imperial and New Republic), Immobilizer 418 (Interdictor class), Nebula class, Vindicator class, Enforcer class, Dominator class, Proclamator class, Compellor class, Impellor class, Consolidator class, Novator-class Mobile Dockyard, MC70 Star Cruiser and Arquitens class.",
   "シャトルとガンシップ：シータ級など一部。": "Shuttles and gunships: some of them, such as the Theta class.",
   "民間船：": "Civilian ships:",
   "リパブリック級の格納庫も、作者の許可を得て、サイトに掲載された画像をもとに作り直しています。": "The hangar of the Republic-class example has also been remade from pictures on the site, with the author's permission.",
