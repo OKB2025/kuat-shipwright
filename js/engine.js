@@ -130,7 +130,7 @@ function postEdit(msg, transfer = []) {
   } catch (e) { wire = null;/* the editor starts a new store with the next encoder's epoch */ console.warn('engine answer sent whole:', e?.message); }
   post(msg, transfer);
 }
-let shipGen = 0, lastStats = null; // v13 LOAD the editor's latest figures, for a trial flight of the same design
+let shipGen = 0, lastStats = null, shippedStats = null/* 2026-12-30 {f, gen}: the figures that ship with the bundled design just opened, posted before the Worker's own */; // v13 LOAD the editor's latest figures, for a trial flight of the same design
 let ship = null, hullKey = '', lastInfo = null, lastOverlap = '', view = {coded: false};
 const queue = [];
 let running = false;
@@ -630,7 +630,7 @@ function openedFigures(job) {
 }
 
 async function handleUpdate(job) {
-  const t0 = now(), shipped = openedFigures(job);
+  const t0 = now(), shipped = openedFigures(job); figuresOwed = null;
   applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
@@ -667,7 +667,7 @@ async function handleUpdate(job) {
     const transfer = out.transfer; delete out.transfer;
     postEdit(out, transfer);
     lastStructureHullKey = structureHullKey(ship);
-    if (shipped) { const f = await shipped; if (queue.some(j => j.type === 'update')) return; if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); }
+    if (shipped) { const f = await shipped; if (queue.some(j => j.type === 'update')) return; if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
   } else {
     post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
@@ -689,8 +689,18 @@ async function handleUpdate(job) {
   if (queue.some(j => j.type === 'update')) return;
   if (delay > 0) await waitForStats(delay);
   if (queue.some(j => j.type === 'update')) return;
+  await figuresPass(job);
+}
+// 2026-12-30 (user「MC-70も重い、公試に出そうとするとiPhone特有の再読み込みが入る」): where the page already shows the figures that ship with a bundled design, a trial does not wait for the Worker's own, nor load beside them: it is
+// answered first, and they are worked out when it is over (trialEnd). figuresOwed: the edit whose figures wait.
+let figuresOwed = null;
+const TRIAL_ASKS = job => shippedStats?.gen === shipGen && queue.some(j => j.type === 'fleet' && j.trial) && (figuresOwed = job, true);
+async function figuresOwedPass() { const job = figuresOwed; figuresOwed = null; if (job && job.gen === stateGen && !queue.some(j => j.type === 'update')) await figuresPass(job); }
+async function figuresPass(job) {
+  const stop = () => EDIT_WAITS() || TRIAL_ASKS(job);
+  if (stop()) { abandonedAt(job, 'stats'); return; }
   const t1 = now();
-  const S = await inSteps(C.statsWork(ship, {settleHeat: true}), EDIT_WAITS);
+  const S = await inSteps(C.statsWork(ship, {settleHeat: true}), stop);
   if (!S) { abandonedAt(job, 'stats'); return; }
   const statsMs = now() - t1;
   // An edit that arrived during the calculation makes these figures obsolete: never post them.
@@ -1297,8 +1307,14 @@ async function fleetJob(job) {
     }
     // Prefer the completed disk bundle even when this design is open in the
     // editor: repacking its native graph/catalogue would repeat expensive work.
-    if (!rec && djson && ship && lastStats?.profile && lastStats.gen === shipGen && JSON.stringify({...C.serialize(ship), doctrine: undefined}) === djson) {
-      try { const state = C.publicJSON(ship), caches = packCaches(ship, {runtime: true});delete state.doctrine; rec = {d: ship/* 2026-11-27 (the trial of an Imperial on an iPhone): the editor's own ship, not a second copy rebuilt from its packed caches; nothing here edits it (the model works on a render clone where doors move) and the editor waits while the trial loads. The copy doubled the worker's ship for the whole trial (trialHold) */, state, caches, stats: lastStats.S, profile: lastStats.profile, serial: job.design}; src = 'editor'; save = true; } catch (e) { rec = null; }
+    const shown = lastStats?.profile && lastStats.gen === shipGen ? lastStats : shippedStats?.gen === shipGen && shippedStats.f.profile ? {S: null, displayStats: shippedStats.f.displayStats, profile: shippedStats.f.profile} : null;
+    // (the records of calculations that a design carries are no part of what it is: the page has the shipped ones before the Worker has made its own)
+    const bare = d => JSON.stringify({...d, doctrine: undefined, structuralMaterial: undefined, armoredMaterial: undefined});
+    if (!rec && djson && ship && shown && bare(C.serialize(ship)) === bare(job.design)) {
+      // 2026-12-30 lean (a phone's trial of the design on the screen): the model is made from the editor's own ship and answered, and nothing else is: no packed copy of the ship's caches, no second model, no record on the
+      // device (each a copy of all of it, made while the trial loads). The next trial makes the model again, a few seconds.
+      const lean = !!(job.lean && job.trial);
+      try { const state = lean ? '' : C.publicJSON(ship), caches = lean ? null : packCaches(ship, {runtime: true});delete state.doctrine; rec = {d: ship/* 2026-11-27 (the trial of an Imperial on an iPhone): the editor's own ship, not a second copy rebuilt from its packed caches; nothing here edits it (the model works on a render clone where doors move) and the editor waits while the trial loads. The copy doubled the worker's ship for the whole trial (trialHold) */, state, caches, stats: shown.S, ...(shown.displayStats ? {displayStats: shown.displayStats} : {}), profile: shown.profile, serial: job.design, ...(lean ? {lean} : {})}; src = 'editor'; save = !lean; } catch (e) { rec = null; }
     }
     if (!rec) {
       const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); delete d.consolidatedParts;/* additional save-format review (FAIL-a) */ if (job.paint) { d.paint = job.paint; if (job.paint !== 'republic') delete d.livery; }
@@ -1310,7 +1326,7 @@ async function fleetJob(job) {
       throw Object.assign(new Error('配置の計算・修正が完了していない部品があります'), {code: 'placement-unresolved'});
     rec.cacheId ||= dkey; rec.designJSON ||= djson;
     rec.alias = 'd:' + designHash(JSON.stringify(rec.serial)); rec.surfaces = !!rec.serial.surfaces;
-    const big = rec.d ? rec.d.parts.length + rec.d.fits.length >= 3000 : rec.state.length > 4e6;
+    const big = rec.lean || (rec.d ? rec.d.parts.length + rec.d.fits.length >= 3000 : rec.state.length > 4e6);
     if (!big) fleetKeep([dkey, rec.alias], rec);
   }
   // 2026-11-23 (user: 「データそのものにどのバージョンで作ったかを表示するようにして、現行のバージョンでなければ再生成、現行のバージョンならそのまま」)
@@ -1335,7 +1351,7 @@ async function fleetJob(job) {
   const transfer = [], records = [], identity = JSON.stringify(serial);
   if (!lite && (stats || rec.displayStats)) { if (!rec.displayStats) { rec.displayStats = statsOut(stats, recShip(rec)); save = true; } displayStats = rec.displayStats; }
   // 2026-12-26 #191 Where the library for solids cannot be used, the figures come from the older calculation. They serve this session and are stored nowhere: neither store's key tells them from the others.
-  const keep = !C.solidFault();
+  const keep = !C.solidFault() && !rec.lean;
   if (derived && displayStats && profile && keep) await derivedPut(derived, profile, displayStats);
   if (!job.statsOnly) {
     gid = 'g|' + rec.cacheId + (job.trial ? '|t' : job.picture ? '|p' : '|m');
@@ -1350,10 +1366,10 @@ async function fleetJob(job) {
       const other = built.other;
       // (a bundled ship's model goes to the store that outlives the release; a figure that not every request has, the beam's feed of a design without surfaces, keeps it out)
       if (shape && keep && !C.solidFault() && (rec.surfaces || !(stats || displayStats)?.beamFeed) && await shapePut(shape.key, shape.kind, {geometry, identity, ms})) { if (other) await shapePut(shape.key, job.trial ? 'm' : 't', {geometry: other, identity, ms}); shapeSaved = true; }
-      else { records.push({id: gid, geometry, identity, ms}); if (other) records.push({id: 'g|' + rec.cacheId + (job.trial ? '|m' : '|t'), geometry: other, identity, ms}); }
+      else if (!rec.lean) { records.push({id: gid, geometry, identity, ms}); if (other) records.push({id: 'g|' + rec.cacheId + (job.trial ? '|m' : '|t'), geometry: other, identity, ms}); }
     }
   }
-  if (!rec.caches) { rec.caches = packCaches(recShip(rec), {runtime: true}); save = true; }
+  if (!rec.caches && !rec.lean) { rec.caches = packCaches(recShip(rec), {runtime: true}); save = true; }
   // 2026-12-23 #201 (user「大気圏内は生命維持に必要な電力や排熱もそこまで電力が必要にはならないはず」): a vehicle's own figures, the ones kept above, are those of the atmosphere it works in: the design
   // screen's and its trial's on the ground (job.ground). Any other request takes it into space (a fleet, the strategic map), where it needs the standing power of any design. Those second
   // figures are worked out on a copy and stay with the record in memory only.
@@ -1362,7 +1378,7 @@ async function fleetJob(job) {
     if (C.worksInAir(d)) { const S = C.spaceStats(d); rec.space = {profile: C.fleetProfile(S, d.name, d), displayStats: statsOut(S, d)}; } else rec.space = null;
   }
   const inSpace = job.ground ? null : rec.space || null;
-  if (save) {
+  if (save && !rec.lean) {
     const main = {id: rec.cacheId, state: rec.state, caches: rec.caches, stats: rec.stats, displayStats: rec.displayStats, profile: rec.profile, serial, designJSON: rec.designJSON};
     records.push(main);
     if (rec.alias !== rec.cacheId) records.push({id: rec.alias, alias: rec.cacheId});
@@ -1431,12 +1447,13 @@ async function pump() {
         else if (job.type === 'placement') await handlePlacement(job);
         else if (job.type === 'trenchArmament') await handleTrenchArmament(job);
         else if (job.type === 'trialRays') handleTrialRays(job);
-        else if (job.type === 'trialEnd') trialHold = null;
+        else if (job.type === 'trialEnd') { trialHold = null; await figuresOwedPass(); }
         else if (job.type === 'op') handleOp(job);
         else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       });
     }
+    C.solidRest?.();/* 2026-12-30 nothing is asked: the solids' library gives its memory back */
   } finally { running = false; }
 }
 function receive(msg) {
