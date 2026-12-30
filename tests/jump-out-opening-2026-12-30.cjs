@@ -32,7 +32,7 @@ test('nothing of the battle is touched, and its clock stands until the opening i
 test('a tap or a key ends it at once, with every ship in its place and the controls up',async()=>{
  const units=line(10),r=rig(units);r.openingArm(r.w);r.openingBegin(units[0]);assert.ok(r.cls.has('opening')&&r.hud.inert);let told=0;const run=r.openingRun(null,()=>told++);r.frame(.03);await r.flush(30000);await run;for(let i=0;i<20;i++)r.frame(1/30);
  r.hud.skip.on.pointerdown({preventDefault(){},stopPropagation(){}});assert.equal(r.trial.opening,null);assert.equal(told,1);assert.ok(!r.cls.has('opening')&&!r.hud.inert);assert.equal(r.view.cam.r,60000);assert.ok(units.every(u=>r.openingArrive(u)===null));
- assert.ok(/function voySpectateKey\(e\) \{\n if \(trial\.opening\?\.on\) \{ openingSkip\(\);return true; \}/.test(app));assert.ok(/function trialStop\(\)\{\n if\(!trial\.on\)return;[^\n]*?if\(trial\.opening\)openingEnd\(false\);/.test(app),'leaving the view drops it');
+ assert.ok(/function voySpectateKey\(e\) \{\n if \(trial\.opening\?\.on\) \{ openingSkip\(\);return true; \}/.test(app));assert.ok(/if\(!trial\.on\)return;if\(trial\.battle\?\.me\)delete trial\.battle\.me\.trackId;[^;]*if\(trial\.opening\)openingEnd\(false\);/.test(app),'leaving the view drops it');
 });
 test('under the cover a key does nothing, and leaving the battle there takes the cover away with it',async()=>{
  const units=line(3),r=rig(units,{assets:[]});r.openingArm(r.w);r.openingBegin(units[0]);const run=r.openingRun(null,()=>{});r.openingSkip();assert.ok(r.trial.opening,'still to come');assert.ok(r.cx.load.on);
