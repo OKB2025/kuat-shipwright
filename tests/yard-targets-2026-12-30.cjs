@@ -75,6 +75,27 @@ test('nobody shoots at a dock he was not sent against, and the attacker stays at
  for (const u of own(w, 0)) if (u.firingAt) assert.ok([...w.groups.values()].some(g => g.strike === u.firingAt));
 });
 
+test('2026-12-31 berth: warned, the whole fleet is the aim and the battle goes on; surprised, a fleet the computer leads lies there until the alarm', () => {
+ const w = world('berth', [ship('imperial2', 1)], [ship('nebula', 1), ship('mc70', 2)], {ready: true, aiB: true});assert.equal(yard(w).moored.length, 2);run(w, 5);assert.equal(w.result, null);
+ for (const u of own(w, 1)) if (!u.dead) fall(w, u);assert.equal(w.result?.reason, 'berth');assert.equal(w.result.winner, 0);
+ const v = world('berth', [ship('imperial2', 1)], [ship('nebula', 1), ship('mc70', 2)], {aiB: true}), m = yard(v).moored.filter(q => v.units.get(q.unit).moored);assert.ok(m.length);run(v, 200, () => yard(v).alarm != null);
+ for (const q of m) assert.equal(v.units.get(q.unit).moored?.phase, 'held', 'nobody casts off before he is warned');
+});
+test('2026-12-31 take: a beaten attacker does not win by the clock, and one without troops has lost', () => {
+ const w = world('take', [troopShip(1)], [ship('nebulon_b', 1)]);for (const u of docks(w)) { if (R.yardShare(w).done >= .5) break;u.side = 0; }R.tick(w, .25);w.siege.yard.since = w.time - R.YARD.hold;for (const u of own(w, 0)) { u.dead = true;u.fate = 'explode'; }R.tick(w, .25);assert.equal(w.result?.reason, 'break');assert.equal(w.result.winner, 1);
+ const v = world('take', [ship('imperial', 1)], [ship('nebulon_b', 1)]);for (const u of own(v, 0)) u.troops = 0;run(v, R.YARD.spent + 30);assert.equal(v.result?.reason, 'spent');assert.equal(v.result.winner, 1);
+});
+test('2026-12-31 a mission against a dock is carried out, another mission of the player\'s is left alone, and docks are no fleet that is found', () => {
+ const w = world('raze', [ship('imperial2', 1), ship('imperial', 2)], [ship('nebulon_b', 1)]), g = [...w.groups.values()].find(g => g.side === 0), t = docks(w)[0];assert.ok(R.setAct(w, 0, g.id, {kind: 'fire', to: {unit: t.id}, from: 'player'}));run(w, 12);assert.equal(g.strike, t.id);assert.equal(R.missionNow(g).to.unit, t.id);
+ fall(w, t);run(w, 6);assert.notEqual(g.strike, t.id);
+ const v = world('raze', [ship('imperial2', 1), ship('imperial', 2)], [], {aiA: true}), h = [...v.groups.values()].filter(g => g.side === 0);v.sides[0].ai = false;for (const x of h) R.setAct(v, 0, x.id, {kind: 'keep', from: 'player'});run(v, 60);assert.ok(h.every(x => !x.strike));
+ for (const c of v.sides[0].contacts.values()) assert.equal(c.ships ?? 0, 0);
+});
+test('2026-12-31 a ship finds its berth at the port of the yard and lies there', () => {
+ const w = world('raze', [ship('nebulon_b', 1)], [ship('nebula', 1)]), u = own(w, 1)[0], h = docks(w).find(d => d.p.berths?.length && R.dockCheck(w, u.id, d.id).ok);assert.ok(h);
+ const r = R.orderDock(w, u.id, h.id);assert.ok(r?.ok ?? r, JSON.stringify(r));run(w, 900, () => u.moored?.phase === 'held');assert.equal(u.moored?.phase, 'held');assert.ok(!u.dead);
+});
+
 test('a field of a dock covers one side: it turns to the enemy', () => {
  const w = world('raze', [ship('imperial2', 1)], [], {aiA: true}), u = docks(w).find(u => u.shieldMax > 0);run(w, 40);assert.ok(Array.isArray(plain(u.shieldFace ?? [0, 0, 0])));
 });
