@@ -4293,7 +4293,7 @@ function baseRenderPanel() {
         ${armorBoxHTML()}
         ${slider('are', '複合装甲の効率', +C.armorComposite(ship).toFixed(2), 1, C.COMPOSITE_ARMOR.max, .01, compositeOut(C.armorComposite(ship)), 'any')}
       </div>
-      <p class="note">外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画割」の窓で決めます。</p>
+      <p class="note">外殻装甲の厚さと密度は、面ごとの値を決めていない面に使います。面ごとの装甲は、それぞれの構造物（船体も）の窓の「面ごとの装甲」で決めます。区画の仕切りの装甲は「区画」で決めます。</p>
       <p class="note">複合装甲の効率は、同じ防護を何分の 1 の重さで作れるかです。止める力（密度×厚さ）は変わらず、装甲の重さだけが密度÷効率になります。効率を下げると旧世代の重い装甲になります。</p>
       <p class="note">外殻装甲の質量は表面積に比例します。削って凹凸を増やすほど同じ厚さでも重くなります。集中防御は機関系（ハイパードライブ）と反応炉系（反応炉・補助反応炉・ハイパーマター貯蔵庫）をまとめて囲う箱で、前面と左右の側面に装甲を張ります（上下と艦尾は船体に任せます）。重要区画が離れているほど箱が大きく重くなります。戦闘では、集中防御の装甲で重要区画を守ります。反応炉そのものの装甲は反応炉の部品で設定します。</p>
       <p class="note">区画の仕切りの装甲と集中防御の板は、全体の区画割に従う船体と構造物の中だけに入ります。空き区画など自分の区画を持つ構造物の中や、艦の外には入りません。</p>
@@ -6782,7 +6782,7 @@ function dslDo(k){
 // ---- 性能: the hexagon, the ship's generation, and the figures by what they are about ----
 function dspHTML(){
  const P=dsPages.perf,tabs=[['six','六角形'],['gen','世代'],['all','詳しく']];
- return `<div class="ds-top"><div class="ds-cats" role="group" aria-label="${esc(T('性能の見方'))}">${tabs.map(([k,t])=>`<button type="button" data-dsp-tab="${k}" aria-pressed="${P.tab===k}">${esc(T(t))}</button>`).join('')}</div></div><div class="dsp-body dsp-${P.tab}" data-ds-keep="perf:${P.tab}:${P.tab==='all'?P.at??'':''}">${P.tab==='six'?`<div class="hx slim">${hexInner(true)}</div>`:P.tab==='gen'?techGenShipHTML():`${specHTML(S,{warnings:false,hex:false})}${propulsionFiguresHTML()}${heatHTML()}${specExtrasHTML()}`}</div>`;
+ return `<div class="ds-top"><div class="ds-cats" role="group" aria-label="${esc(T('性能の見方'))}">${tabs.map(([k,t])=>`<button type="button" data-dsp-tab="${k}" aria-pressed="${P.tab===k}">${esc(T(t))}</button>`).join('')}</div></div><div class="dsp-body dsp-${P.tab}" data-ds-keep="perf:${P.tab}:${P.tab==='all'?P.at??'':''}">${P.tab==='six'?`<div class="hx slim">${hexInner(true)}</div>`:P.tab==='gen'?techGenShipHTML():`${specHTML(S,{warnings:false,hex:false})}${propulsionFiguresHTML()}${heatHTML()}${habitationHTML()}${specExtrasHTML()}`}</div>`;
 }
 // The figures under their headings: a list of the headings, one of them open at a time.
 function dspFold(panel){
@@ -6896,7 +6896,7 @@ function dsmHTML(){
   return top(`<button type="button" data-dsm="back" aria-label="${esc(T('戻る'))}">${dsIcon('back')}</button>${chip('kind:air',P.kind==='air',esc(T('航空隊')))}${chip('kind:ground',P.kind==='ground',esc(T('地上部隊')))}`)+`<div class="dsp-body dsz-body" data-ds-keep="load:pick:${P.kind}:${P.fac}"><div class="ds-seg dsm-facs" role="group" aria-label="${esc(T('陣営'))}">${Object.entries(R.FACTIONS).map(([k,f])=>`<button type="button" data-dsm="fac:${esc(k)}" aria-pressed="${k===P.fac}">${f.custom?cadreOwnName(voyFacName(k)):esc(T(f.short||f.name))}</button>`).join('')}</div><div class="dsm-grid">${list.map(u=>{const rows=dsmRowsOf(u,99),e={kind:u.kind,rows},size=(u.kind==='air'?rows:C.expandGroundForces(rows).filter(r=>r.kind==='vehicle')).reduce((n,r)=>n+r.size*r.count,0);return dsmCard('put:'+u.id,false,dsmPic(dsmParts(e).map(q=>q.ref),u.kind),(u.std?esc(T(u.name)):cadreOwnName(u.name)),dsmCount(e)+(cap>0&&size>0?' · '+T('格納庫の{0}%').replace('{0}',num(Math.max(1,Math.round(size/cap*100)))):''));}).join('')||`<p class="ds-note">${esc(T('この陣営の編成はまだありません。'))}</p>`}</div><button type="button" class="ds-flag" data-dsm="menu">${esc(T('編成を開いて、部隊を作る・直す'))}</button></div>`;
  }
  const tabs=top([['units','部隊'],['stores','補給'],['figures','重さと人']].map(([k,t])=>chip('tab:'+k,P.tab===k,esc(T(t)))).join(''));
- if(P.tab!=='units')return tabs+`<div class="dsp-body dsz-body" data-ds-keep="load:${P.tab}">${P.tab==='stores'?dsmStoresHTML():S?.planned?`<div class="dsm-figs">${plannedFiguresHTML()}</div>`:`<p class="ds-note">${esc(T('まだ何も載せていない'))}</p>`}</div>`;
+ if(P.tab!=='units')return tabs+`<div class="dsp-body dsz-body" data-ds-keep="load:${P.tab}">${P.tab==='stores'?dsmStoresHTML():S?.planned?dsmFiguresHTML():`<p class="ds-note">${esc(T('まだ何も載せていない'))}</p>`}</div>`;
  const L=dsmUnits(),e=P.view==='unit'&&L.find(x=>x.key===P.sel);
  if(e){const at=L.indexOf(e),out=dsmOutSaid(dsmOut(e.rows)),now=dsmChanged(e);
   return tabs+`<div class="dsp-body dsz-body" data-ds-keep="load:unit:${esc(e.key)}">${dszStep(T(e.name),esc(dsmCount(e)),L[at-1]&&'at:'+L[at-1].key,L[at+1]&&'at:'+L[at+1].key,'data-dsm')}${out?`<p class="neg">${esc(T('{0}が入らない').replace('{0}',out))}</p>`:''}<div class="ds-seg dsm-acts" role="group" aria-label="${esc(T(e.name))}"><button type="button" data-dsm="back">${esc(T('一覧へ'))}</button><button type="button" data-dsm="swap">${esc(T('入れ替える'))}</button><button type="button" data-dsm="off">${esc(T('降ろす'))}</button></div>${now?`<button type="button" class="ds-flag" data-dsm="renew">${esc(T('編成で中身が変わりました。今の中身にする'))}</button>`:''}<div class="dsm-list">${dsmParts(e).map(q=>`<div>${dsmPic([q.ref],q.unit==='機'?'air':'ground')}<span>${esc(q.name)}</span><b>${num(q.n)}<small>${esc(T(q.unit))}</small></b></div>`).join('')}</div></div>`;}
@@ -6906,6 +6906,12 @@ function dsmHTML(){
 function dsmStoresHTML(){
  const L=S?.planned,rows=L?[['rounds','予備弾'],['gas','レーザーガス'],['fuel','艦載機と車両の燃料'],['supply','地上部隊の物資'],['parts','予備部品']].filter(([k])=>L.need[k].m3>0):[];
  return (rows.length?`<div class="dsm-stores">${rows.map(([k,t])=>{const a=L.need[k].m3,b=L.have[k],short=L.short[k];return `<div><span>${esc(T(t))}</span><b${short?' class="neg"':''}>${esc(short?T('{0} m³ 不足').replace('{0}',num(Math.ceil(short))):T('足りる'))}</b><i><u style="width:${b>0?Math.min(100,a/b*100).toFixed(1):100}%"${short?' class="neg"':''}></u></i></div>`;}).join('')}</div>`:`<p class="ds-note">${esc(T('まだ何も載せていない'))}</p>`)+`<div class="planned-load">${plannedStoresHTML()}</div>`;
+}
+// What the units weigh and do to the ship, and the people who come with them: a line each.
+function dsmFiguresHTML(){
+ const L=S.planned,W=S.plannedAirWing,g=v=>Number.isFinite(v)?num(v/9.80665)+' G':'—',km=v=>Number.isFinite(v)?ja(v/1000)+' km':'—',row=(a,b,c='')=>`<div class="hx-row one"><small>${esc(T(a))}</small><b>${b}</b>${c?`<em>${esc(c)}</em>`:''}</div>`,sec=(t,rows)=>rows.length?`<h4>${esc(T(t))}</h4><div class="hx-detail">${rows.join('')}</div>`:'';
+ const src=r=>T(({design:'設計の値',given:'入力した値',same:'作例の値',near:'大きさからの推定',unknown:'不明'})[r.source]||'');
+ return `<div class="dsm-figs">${sec('空のときと、全部載せたとき',[row('質量',`${fMass(L.empty.massT)} → ${fMass(L.full.massT)}`),row('加速',`${g(L.empty.accelMps2)} → ${g(L.full.accelMps2)}`),row('航続（巡航）',`${km(L.empty.rangeM)} → ${km(L.full.rangeM)}`)])}${W?sec('部隊と一緒に乗る人',[row('搭乗員',num(W.aircrew)+' '+esc(T('名'))),row('整備要員',num(W.maintenance)+' '+esc(T('名'))),row('生活支援',num(Math.round(W.support))+' '+esc(T('名')))]):''}${sec('地上車両の重さ',L.vehicleRows.map(r=>row(dsmVehName(r),`${fMass(r.totalT)}`,`${num(r.count)}${T('両')} × ${fMass(r.massT)} · ${src(r)}`)))}</div>`;
 }
 function dsmPut(u,from=null){
  const list=dsmUnits(),slot=from?.unit?.slot||(n=>{const has=new Set(list.map(e=>e.unit?.slot));while(has.has(n))n++;return n;})(1);if(slot>99)return;const rows=dsmRowsOf(u,slot),drop=new Set((from?.rows||[]).map(r=>r.id));
@@ -7871,8 +7877,8 @@ function titleNewHTML() {
   <h3>2 · ${veh ? '車体' : '船体'}の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
   <h3>3 · ${veh ? '完成した車両' : '完成艦'}の予定寸法</h3><div class="sliders">${(() => { const cr = veh || !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id); /* a station's gauges reach four times the present size and grow with it: there is no upper limit */ return metreSlider('tL', '予定全長', t.L, cls.min, stn ? Math.max(400000, t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '予定全幅', t.W, cr ? .5 : 20, stn ? Math.max(400000, t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '予定全高', t.H, cr ? .3 : 10, stn ? Math.max(400000, t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * (veh ? 2 : .6)/* a walker is taller than it is long */))), fLen(t.H)); })()}</div>
   ${veh ? `<h3>4 · 車体の始め方</h3><div class="chips">${[['raised', '上半分（下に脚・車輪の余地）'], ['full', '全高いっぱい（リパルサー）']].map(([k, n]) => `<button type="button" class="chip" data-title-body="${k}" aria-pressed="${titleOther.body === k}">${n}</button>`).join('')}</div>
-  <p class="note">脚は「アクチュエーター」と構造物をつないで組み、車輪は「車輪」を面に据えます。リパルサー車両は航空機と同じくノズルで進みます。車体の高さと位置は後から自由に変えられます。</p><p class="note">電源は充電区画です。「内装」の「動力・推進」にある「充電区画」を車体の中に置くと、容積 1 m³ あたり ${C.MAIN_FEED.ttM3} TT を蓄えて、全出力で ${C.STORE_RUN.fullPowerS/3600} 時間使えます。反応炉は基本積みません。</p>` : `<p class="note">構造物・装備を含む完成艦のおおよその寸法です。この寸法で設計を始めます。船体だけを小さくするには、「設置一覧」で「船体構造物」を選び、「編集」→「形状」→「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。小数で入力でき、ゲージでは0.01 mずつ調整できます。</p>`}
-  <h3>${veh ? 5 : 4} · 内部の扱い</h3>${zoningPick(t.zoning, 'data-title-zoning')}<p class="note">${veh ? '車両は基本、甲板なし（区画化しない）で組みます。充電区画・熱エネルギー変換装置・座席を部品として置きます。大きな車両で甲板が要るときは「甲板で区画化する」を選びます。設計を始めた後も「区画割」の窓で切り替えられます。' : 'どの大きさの設計でも選べます。設計を始めた後も「区画割」の窓で切り替えられます。'}</p>
+  <p class="note">脚は「アクチュエーター」と構造物をつないで組み、車輪は「車輪」を面に据えます。リパルサー車両は航空機と同じくノズルで進みます。車体の高さと位置は後から自由に変えられます。</p><p class="note">電源は充電区画です。「部品」の「動力・推進」にある「充電区画」を車体の中に置くと、容積 1 m³ あたり ${C.MAIN_FEED.ttM3} TT を蓄えて、全出力で ${C.STORE_RUN.fullPowerS/3600} 時間使えます。反応炉は基本積みません。</p>` : `<p class="note">構造物・装備を含む完成艦のおおよその寸法です。この寸法で設計を始めます。船体だけを小さくするには、「設置一覧」で「船体構造物」を選び、「編集」→「形状」→「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。小数で入力でき、ゲージでは0.01 mずつ調整できます。</p>`}
+  <h3>${veh ? 5 : 4} · 内部の扱い</h3>${zoningPick(t.zoning, 'data-title-zoning')}<p class="note">${veh ? '車両は基本、甲板なし（区画化しない）で組みます。充電区画・熱エネルギー変換装置・座席を部品として置きます。大きな車両で甲板が要るときは「甲板で区画化する」を選びます。設計を始めた後も「区画」で切り替えられます。' : 'どの大きさの設計でも選べます。設計を始めた後も「区画」で切り替えられます。'}</p>
   <h3>${veh ? 6 : 5} · 最初の世代</h3><div class="tclass">${C.TECH_GENS.map(g => `<button type="button" class="tcard" data-title-gen="${g.id}" aria-pressed="${g.id === t.gen}"><b>第${g.id}世代</b><span>${esc(g.years)}</span><small>${esc(g.name)}</small></button>`).join('')}</div><p class="note">これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、${veh ? '車両' : '艦'}の世代は載せた中で一番新しい装備に合わせます。</p>
   <label class="field-label">${veh ? '車両名' : '艦名'}<input type="text" data-title-name value="${esc(t.name)}" maxlength="40"></label>
   <button type="button" class="btn primary tgo" data-title-start>${veh ? 'この車体で設計を始める' : 'この船体で設計を始める'}</button>`;
@@ -24484,7 +24490,7 @@ async function voyUnitsPress(k) {
   else if (!u) return; else if (a === 'copy') { voyUnitsEdit(cadreCopyOf(u)); return; } else if (a === 'edit' && !u.std) { voyUnitsEdit(u); return; }
   else if (a === 'del' && !u.std) { if (vfm.sure !== u.id) vfm.sure = u.id; else { vfm.sure = null; voyCadreDrop(u.id); delete vfm.sel[vfm.kind]; toast(`「${esc(u.name)}」を消しました。使っていた艦隊戦の艦はそのまま残ります`); } }
   else if (a === 'use') { if (!v) vfm.use = true; else { vfm.use = false; if (v !== 'x') { const side = +v; voyOpen('setup', 'sortie'); voy.home = true; const s = voy.setup; vfm.back = null; if (voyCadreJoin(s, side, u)) toast(`「${esc(u.name)}」を${side ? '敵' : '自軍'}に入れました`); voyObChanged(); return; } } }
-  else if (a === 'aboard') { vfm.pend = u.id; fmAboardSheet(u); return; }
+  else if (a === 'aboard' && vfm.back === 'design') { vfm.back = null; Object.assign(dsPages.load, {view: 'main', sel: null}); voyClose(); dsmPut(u); return; }/* 2026-12-30 into the design it was opened from */ else if (a === 'aboard') { vfm.pend = u.id; fmAboardSheet(u); return; }
   voyUnitsRender(); return;
  }
  const B = e.u.body, step = v.endsWith('+') ? 1 : -1;
@@ -25074,7 +25080,7 @@ const campEmptyLeaves = () => C.zoneState(ship).leaves.filter(z => z.kind === 'e
 const CAMP_REFIT_STEPS = [
  {title: '議長からの特別予算', text: '副官「今回の演習を視察したパルパティーン議長が特別に予算をつけてくれるそうです！」 ドレッドノート級2隻を改修します。<b>格納庫を広げ、砲を増やし、トラクター・ビームを載せて</b>ください。改修なので船体・構造物・反応炉・エンジンは変えられません。',
   setup() { st.sel = null; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => true},
- {title: '格納庫を広げる', text: '<b>「区画割」</b>の窓を開きました。船体の中は仕切りで分けた区画になっています。<b>区画 6</b> は空いていて格納区画の隣にあります。種類を<b>「格納区画」</b>に変えると載せられる機体が増えます。', focus: ['[data-design-open="zones"]', '[data-zone-kind="6"]'], ask: '区画の種類を選んでください。',
+ {title: '格納庫を広げる', text: '<b>「区画」</b>を開きました。船体の中は仕切りで分けた区画になっています。<b>区画 6</b> は空いていて格納区画の隣にあります。種類を<b>「格納区画」</b>に変えると載せられる機体が増えます。', focus: ['[data-design-open="zones"]', '[data-zone-kind="6"]'], ask: '区画の種類を選んでください。',
   setup() { designUIOpen('zones'); st.view = 'xray'; syncHud(); tutCam('iso'); }, done: () => { const f = campFigures(), row = campRefitRow(); return row && (f ? f.aviation.capacity >= row.base.craft + R.CAMPAIGN_REFIT.craft : C.zoneState(ship).leaves.some(z => z.id === 6 && z.kind === 'hangar')); },
   auto() { mutate('区画の種類を変える', () => { const r = C.zoneSetKind(ship, 6, 'hangar'); if (!r.ok) return r.error; }, 'none'); renderPanel(); }},
  {title: '砲を増やす', text: `<b>200GT 4連装ターボレーザー</b>を選んであります。<b>上甲板の艦首側</b>を2か所タップしてください。左右対称なので1回で両舷に付きます。ほかの砲を選んでもかまいませんが費用と電力が増えます。`, focus: ['[data-group="weapons"]', '[data-fit="quad200"]'],
@@ -25167,7 +25173,7 @@ const CAMP_BUILD_STEPS = [
  {title: '制御システムを置く', text: '砲の照準は<b>制御システム区画</b>が計算します。艦橋の前の<b>甲板の中心線</b>をタップして小さな構造物を置き続けて「中を制御システム区画にする」を押してください。', focus: ['[data-group="shape"]', '[data-part="struct"]'],
   setup() { Object.assign(st, {tab: 'mod', group: 'shape', part: 'struct', equipmentId: null, template: null, partTool: 'place', sel: null, structPlacement: 'normal', structForm: 'trap', structSize: [44, 56, 16], structAngles: [10, 10, 15, 15], structTaper: 0, structYaw: 0, structOffsetX: 0, structOffsetZ: 0, mirror: false, view: 'normal'}); syncHud(); tutCam('iso'); },
   extra: {label: '中を制御システム区画にする', show: () => !!campHouse('') && !campHouse('firecontrol'), run: () => campFill('firecontrol')}, done: () => !!campHouse('firecontrol'), auto() { campRetry(this, () => { if (!campHouse('')) tutTap(...tutDeck(CAMP_HULL.L * .62, 0)); else campFill('firecontrol'); }); }},
- {title: '区画を割る', text: '船体の中は<b>仕切り</b>で区画に分けられます。艦首側に<b>貯蔵区画</b>を作って砲の<b>レーザーガス</b>と<b>乗員物資</b>を積みます。ガスがないとターボレーザーは撃てません。「区画割」の窓で自分で割ってもかまいません。', focus: ['[data-design-open="zones"]'], ask: '区画を割ってください。',
+ {title: '区画を割る', text: '船体の中は<b>仕切り</b>で区画に分けられます。艦首側に<b>貯蔵区画</b>を作って砲の<b>レーザーガス</b>と<b>乗員物資</b>を積みます。ガスがないとターボレーザーは撃てません。「区画」で自分で割ってもかまいません。', focus: ['[data-design-open="zones"]'], ask: '区画を割ってください。',
   setup() { designUIOpen('zones'); st.view = 'xray'; syncHud(); tutCam('iso'); }, done: () => { const L = C.zoneState(ship).leaves; return L.some(z => z.kind === 'storage' && C.zoneContents(ship, z.id).gas > 0); }, auto: () => campZones()},
  {title: '砲を並べる', text: `<b>200GT 4連装ターボレーザー</b>を選んであります。<b>甲板の左右</b>を艦尾から艦首へ3か所タップしてください。1回で両舷に付きます。砲を増やすほど一斉射の上限と予算に近づきます。`, focus: ['[data-group="weapons"]', '[data-fit="quad200"]'],
   setup() { campFitTool('quad200'); tutCam('iso'); }, done: () => ship.fits.filter(f => campGunKind(f.k)).length >= 6, auto() { campAutoTap(this, [150, 210, 270, 180, 240], 40); }},
