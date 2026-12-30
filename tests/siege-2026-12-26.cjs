@@ -16,6 +16,8 @@ function world(a, b, o = {}) {
  return R.createWorld({region: 'kuat', seed: o.seed ?? 7, designs: [...keys].map(design), victory: o.victory, siege: 'siege' in o ? o.siege : {attacker: 0, fort: 1}, sides: [{faction: o.fa || 'empire', ai: !!o.aiA, start: o.startA}, {faction: o.fb || 'cis', ai: !!o.aiB, start: o.startB}, ...(o.third ? [{faction: 'rebel', ai: true}] : [])], fleets: [fleet(a, '甲'), fleet(b, '乙'), ...(o.third ? [fleet([], '丙')] : [])]});
 }
 const units = (w, side) => [...w.units.values()].filter(of(side)), groups = (w, side) => [...w.groups.values()].filter(of(side)), landed = w => { for (const u of w.units.values()) delete u.warp;return w; };
+// 2026-12-30 (docs/unseen-enemy-2026-12-28.md) A landing goes by the enemy ships that are found, and the clock here (run) has no sensors: where such a ship matters, everybody is found from the start.
+const allFound = w => { w.sensors = false;return landed(w); };
 const men = (w, side) => units(w, side).reduce((n, u) => n + (u.ground || []).reduce((m, r) => m + R.regimentTotals(r).troops, 0), 0), texts = w => w.events.map(e => e.text);
 // The fleet battle's clock without the fleets: only the landings and the result (R.tick's last lines), dt at a time.
 function run(w, seconds, dt = 2) { for (let t = 0; t < seconds && !w.result; t += dt) { w.time += dt;onPost(w);R.groundHooks.landing(w, dt);R.checkResult(w);if (w.result) R.groundHooks.landing(w, Infinity); } }
@@ -77,7 +79,7 @@ test('the garrison: a fortress on the middle objective, and more of everything b
 });
 
 test('the attacker lands while the fleets fight; what is left of the garrison waits for the next attempt, the dead stay dead', () => {
- const w = landed(world([[troopShip('P')], [ship('imperial2', 'I')]], [[ship('munificent', 'M')]], {seed: 8/* 2026-12-28 was the usual 7: with the vehicles' generations (user「年代どおり」, docs/no-unset-generation-2026-12-28.md) the garrison loses that one; of the seeds 1 to 40 it holds 38, 39 before */})), Z = w.siege, [g, escort] = groups(w, 0), foe = groups(w, 1)[0], c = G.landingCheck(w, g.id);
+ const w = allFound(world([[troopShip('P')], [ship('imperial2', 'I')]], [[ship('munificent', 'M')]], {seed: 8/* 2026-12-28 was the usual 7: with the vehicles' generations (user「年代どおり」, docs/no-unset-generation-2026-12-28.md) the garrison loses that one; of the seeds 1 to 40 it holds 38, 39 before */})), Z = w.siege, [g, escort] = groups(w, 0), foe = groups(w, 1)[0], c = G.landingCheck(w, g.id);
  assert.ok(c.ok, c.why);assert.equal(c.contested, true);assert.equal(G.landingCheck(w, escort.id).why, 'troops');assert.equal(G.landingCheck(w, foe.id).why, 'held');
  const calls = [];R.groundHooks.land = (W, sys, seed) => { calls.push(seed);return null; };const r = G.orderLanding(w, g.id), L = r.landing;assert.ok(r.ok && Z.landing === L && Z.tries === 1 && Z.state === 'fight');assert.deepEqual([L.att, L.own], [0, 0]);
  assert.deepEqual(plain(L.b.sides.map(s => [s.role, s.ai, s.assist])), [['attack', false, true], ['defend', false, true]], 'who is no AI in the fleet battle has his orders on the ground');assert.equal(L.b.sides[0].lift.craft.length, 4, 'the craft fly on any land');
@@ -88,7 +90,7 @@ test('the attacker lands while the fleets fight; what is left of the garrison wa
  if (G.landingCheck(w, g.id).ok) { const again = G.orderLanding(w, g.id).landing;assert.notEqual(again, L);assert.equal(Z.tries, 2);assert.equal(calls[1], calls[0], 'on the same ground');assert.equal(again.b.units.filter(u => u.side === 1 && u.kind === 'inf').reduce((n, u) => n + u.n0, 0), left); }
  R.groundHooks.land = null;
  // an ordinary battle: no landing under the guns of the enemy, side 0 of the ground battle lands
- const o = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined, startA: Z.sys, startB: Z.sys, seed: 8})), og = groups(o, 0)[0];og.sys = Z.sys;for (const id of og.units) o.units.get(id).sys = Z.sys;const e = units(o, 1)[0];e.sys = Z.sys;assert.equal(G.landingCheck(o, og.id).why, 'enemy');e.dead = true;
+ const o = allFound(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined, startA: Z.sys, startB: Z.sys, seed: 8})), og = groups(o, 0)[0];og.sys = Z.sys;for (const id of og.units) o.units.get(id).sys = Z.sys;const e = units(o, 1)[0];e.sys = Z.sys;assert.equal(G.landingCheck(o, og.id).why, 'enemy');e.dead = true;
  const oc = G.landingCheck(o, og.id);assert.ok(oc.ok && !('contested' in oc));const ol = G.orderLanding(o, og.id).landing;assert.deepEqual([ol.att, ol.own], [0, 0]);
 });
 
@@ -191,7 +193,7 @@ test('the attacking AI comes from afar, stays, lands, and takes a lightly held p
 });
 
 test('what the page is told of a siege', () => {
- const w = landed(world([[troopShip('P')]], [[ship('munificent', 'M')]])), i = R.siegeInfo(w), g = groups(w, 0)[0];assert.equal(R.siegeInfo(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined})), null);
+ const w = allFound(world([[troopShip('P')]], [[ship('munificent', 'M')]])), i = R.siegeInfo(w), g = groups(w, 0)[0];assert.equal(R.siegeInfo(world([[troopShip('P')]], [[ship('munificent', 'M')]], {siege: undefined})), null);
  assert.deepEqual([i.sys, i.name, i.attacker, i.defender, i.own, i.state, i.fort, i.landing, i.objectives, i.contested, i.unfit], [w.siege.sys, w.sector.systems[w.siege.sys].name, 0, 1, 'attack', 'open', 1, null, null, true, false]);assert.equal(i.aboard.troops, men(w, 0));assert.deepEqual(plain(i.ashore), {troops: 0, vehicles: 0});assert.ok(i.garrison.troops > 0 && i.garrison.vehicles > 0 && i.garrison.forts === 3 && i.garrison.keep);
  const L = G.orderLanding(w, g.id).landing;assert.ok(G.landNow(L.b, 0));/* 2026-12-26 as above */run(w, 320);/* 2026-12-28 200 before: as above */const k = R.siegeInfo(w), lost = L.b.sides[0].lost;assert.equal(k.landing, L);assert.equal(k.state, 'fight');assert.deepEqual(plain(k.objectives), [1, 1, 1]);assert.ok(k.ashore.troops > 0);assert.equal(k.ashore.troops + k.aboard.troops + lost.troops, i.aboard.troops);assert.equal(k.ashore.vehicles + k.aboard.vehicles + Object.values(lost.vehicles).reduce((n, v) => n + v, 0), i.aboard.vehicles);
  for (const u of units(w, 1)) u.dead = true;assert.equal(R.siegeInfo(w).contested, false);const t = performance.now();for (let n = 0; n < 200; n++) R.siegeInfo(w);assert.ok((performance.now() - t) / 200 < 5);
@@ -211,7 +213,7 @@ test('a landing starts with the guns of the ships overhead and the aircraft; the
 });
 
 test('no guns for the ground while an enemy ship is near; without anything to prepare it with the landing starts at once', () => {
- const w = landed(world([[troopShip('P', 16, 6, {air: [{craft: WLC, n: 6}]})]], FOE)), [p] = units(w, 0), [m] = units(w, 1), g = groups(w, 0)[0], look = id => G.supportOver(w, {id, sys: w.siege.sys, side: 0, att: 0});
+ const w = allFound(world([[troopShip('P', 16, 6, {air: [{craft: WLC, n: 6}]})]], FOE)), [p] = units(w, 0), [m] = units(w, 1), g = groups(w, 0)[0], look = id => G.supportOver(w, {id, sys: w.siege.sys, side: 0, att: 0});
  m.pos = [p.pos[0] + 2e4, p.pos[1], p.pos[2]];assert.deepEqual([look().ships.length, look().busy], [0, 1]);assert.equal(R.siegeInfo(w).support.busy, 1);const L = G.orderLanding(w, g.id).landing;assert.equal(L.b.sides[0].hold, undefined);assert.equal(L.b.timeLimit, G.RULES.timeLimit);R.groundHooks.landing(w, 2);assert.ok(L.b.landers.length > 0, 'they go at once');
  assert.equal(G.bombard(L.b, 0, [1500, 700]), false, 'no ship has the time');m.pos = [p.pos[0] + 2e5, 0, 0];R.groundHooks.landing(w, 2);assert.equal(L.b.support.coming.length, 1, 'the sky is clear again');onPost(w);R.groundHooks.landing(w, 2);assert.equal(L.b.support.ships.length, 1, 'and at its place it is ready');assert.equal(G.bombard(L.b, 1, [1500, 700]), false);assert.ok(G.bombard(L.b, 0, [1500, 700]));
  const shells = [];for (let i = 0; i < 10; i++) { run(w, 2);shells.push(...L.b.shells); }assert.ok(shells.length > 5, 'under fire');/* 2026-12-28 they are down within a second: seen as they fly */const mid = shells.reduce((n, s) => [n[0] + s.at[0] / shells.length, n[1] + s.at[1] / shells.length], [0, 0]);assert.ok(hyp(mid[0] - 1500, mid[1] - 700) < 250, 'where it was told to');
