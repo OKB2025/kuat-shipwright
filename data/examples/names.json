@@ -55,6 +55,7 @@
  "droch_boarder": {"name": "Droch-class Boarding Craft", "short": "Droch"},
  "droid_tri_fighter": {"name": "Droid Tri-Fighter (CIS)", "short": "Tri-Fighter"},
  "dsd1": {"name": "DSD1 Dwarf Spider Droid", "short": "Dwarf Spider Droid"},
+ "endurance": {"name": "Endurance-class Fleet Carrier", "short": "Endurance"},
  "enforcer": {"name": "Enforcer-class Picket Cruiser", "short": "Enforcer"},
  "firespray31": {"name": "Firespray-31-class Patrol Craft", "short": "Firespray-31"},
  "freighter_spacecraft": {"name": "Freighter Spacecraft", "short": "Freighter Spacecraft"},

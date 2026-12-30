@@ -1123,6 +1123,27 @@
     "jsonSha256": "de88d64b7899bf67a7a672656e8ce5d0c56ecaed816efb41a3f94acc379a2d4f"
    }
   },
+  "endurance": {
+   "combat": {
+    "sha256": "036929f14d5d162a7ea4e0f707976c06a59c8695793f215d2c9021440edbaa41"
+   },
+   "design": {
+    "sha256": "f94d8ac12effa1c00a86453077a62c749aa1efa58a23d7fd481bacb1ca881e17",
+    "jsonSha256": "dd424b679da7ca065213227568f4d9c5d7d6e0bdcce8c509818e4ee6bce7be42",
+    "blueprintSha256": "fbfb5a86942c58a7e557b8aff079783c8773c28de215c85c24cbae16467d7c9b"
+   },
+   "prepared": {
+    "sha256": "688a6aca10c6ef8081896f037eb43e9eef49b9d257c57728f7f2b18d3e8d9b51",
+    "jsonSha256": "e145f4c6ad8fbadb374ab63764471979d88adbc048c0d5ab7e78ab4b665b79a3"
+   },
+   "listing": {
+    "name": "Endurance-class Fleet Carrier",
+    "faction": "rebel",
+    "len": 1280.978,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "enforcer": {
    "combat": {
     "sha256": "c2f8fc51974454baafd579006aedf09dd715f2d6c892aa60a47771ec24cb71f2"
@@ -3597,6 +3618,7 @@
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
   "dreadnaught_vwing": "517c8f632646b2b1",
+  "endurance": "961c991863864e37",
   "enforcer": "04c814ce00a8a2ce",
   "freighter_spacecraft": "4afd51b5454173cc",
   "gladiator": "939d5fc98bb8f045",

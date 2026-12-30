@@ -331,6 +331,12 @@
    "source_sha256": "c788c94d2518b3d64f0ce2d1b6967458e30c4e8b3d9bccb1f81e8c13ef097c24",
    "source_bytes": 414254
   },
+  "endurance": {
+   "file": "assets/source/examples/endurance.json.gz",
+   "gzip_sha256": "91f7e59d212ed2bd7783e23a1d5dc1683e899b544f6e9b9b5ec941986204a64d",
+   "source_sha256": "80d080a8011a739eb09dd6a9ccef5eac776ea27a231ee4c24698901590f1c63a",
+   "source_bytes": 953891
+  },
   "enforcer": {
    "file": "assets/source/examples/enforcer.json.gz",
    "gzip_sha256": "c189825dabf868954035336bd7786c2af00c44528ec1ab256b3d18ffde54f785",
