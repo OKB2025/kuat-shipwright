@@ -13514,7 +13514,7 @@ function gmSkyPaint(cv,vb,W,H,dense){
  const g=cv.getContext?.('2d');if(!g)return false;const d=dense||Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
  const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#050811';g.fillRect(0,0,W,H);
  // Deep in, the picture is no more than a wash of colour: it sinks back, and without the picture its table of light gives the same.
- const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.45+.55*deep);
+ const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.26+.74*deep);
  if(!GM_PIC.ok&&deep<.5&&GM_PIC.lum){const [l,b]=gmSkyAt(vb[0]+vb[2]/2,vb[1]+vb[3]/2),q=l*120;g.fillStyle=`rgb(${Math.round(q*(1-b*.7)+4)},${Math.round(q+6)},${Math.round(q*(1+b*.7)+12)})`;g.fillRect(0,0,W,H);}
  if(GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
@@ -13815,7 +13815,7 @@ function opsGalaxyGo(out){
 function opsButton(W,H){
  const c=$('#voyMap');let b=$('#voyGal');if(!voy.w?.sector?.gmap||voy.screen!=='ops'){if(b)b.hidden=true;return;}
  if(!b){b=document.createElement('button');b.type='button';b.id='voyGal';b.className='voy-gal';c.after(b);b.addEventListener('click',e=>{e.stopPropagation();opsGalaxyGo(!opsFar());});}
- const far=opsFar(),t=T(far?'宙域':'銀河全体');b.hidden=false;if(b.textContent!==t)b.textContent=t;const f=voyFree(W,H),pos=`left:${Math.round(c.offsetLeft+Math.max(f.x0,0)+8+(voy.over3d?0:parseFloat(getComputedStyle($('#voyHud')).paddingLeft)||0))}px;top:${Math.round(c.offsetTop+Math.min(f.y1,H)-(voy.over3d?52:10))}px`;if(b._pos!==pos)b.style.cssText=b._pos=pos;}
+ const far=opsFar(),t=T(far?'宙域':'銀河全体');b.hidden=false;if(b.textContent!==t)b.textContent=t;const f=voyFree(W,H),pos=`left:${Math.round(c.offsetLeft+Math.max(f.x0,0)+8+(voy.over3d?0:parseFloat(getComputedStyle($('#voyHud')).paddingLeft)||0))}px;top:${Math.round(c.offsetTop+(voy.over3d?Math.min(f.y1,H)-52:f.y0+8))}px`;if(b._pos!==pos)b.style.cssText=b._pos=pos;}
 // Zooming on when the map can go no nearer: from the area into the system under the fingers, where ships of ours are; and from the 2D map of a system out to the area.
 function opsThrough(f,x,y,W,H){
  const w=voy.w,o=voy.ops;if(f<=1){o.push=1;return;}o.push=(o.push||1)*f;if(o.push<1.4)return;o.push=1;let best=null,bd=90;
