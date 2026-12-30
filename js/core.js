@@ -38894,10 +38894,12 @@ function gunLine(b) {
  } }
 }
 // Whether a gun of the line (or a battery of the battle group's) should be off: it has fired often enough from here, or is under fire. It goes to the side and back, by turns to the left and to the right, to a place behind the van where its distance wants it; answers whether it is on its way.
+// Whether the enemy has anything that could answer them: guns that throw, or aircraft that still come. Who has come down from the sky with neither lets them fire on from where they are.
+const answered = (b, sd) => { const F = b.sides[1 - sd.id];return F.air.used < F.air.sorties || !!F.fires?.guns.some(g => g.left > 0) || b.units.some(e => e.side === F.id && e.n > 0 && !e.guns_ && artillery(e)); };
 function shiftGun(b, sd, u, back, van) {
  const T = b.time;if (u.order.type === 'move') { u.ready = T + SHIFT.lay;return true; }
  const v = u.prof.speedMs || 0, hot = T - (u.under ?? -1e9) < 60, r = rearWay(sd), on = p => -(p[0] * r[0] + p[1] * r[1]), off = van ? on(van) - on(u.pos) : back, astray = !!van && (off < back * SHIFT.back[0] || off > back * SHIFT.back[1]);
- if (!(v > 0) || u.fixed || !((u.salvos || 0) >= SHIFT.volleys || hot || astray) || !astray && SHIFT.by[0] / v > SHIFT.long) return false;
+ if (!(v > 0) || u.fixed || !((u.salvos || 0) >= SHIFT.volleys && answered(b, sd) || hot || astray) || !astray && SHIFT.by[0] / v > SHIFT.long) return false;
  const k = u.shifts = (u.shifts || 0) + 1, w = SHIFT.by[0] + (SHIFT.by[1] - SHIFT.by[0]) * b.rand(), x = (k % 2 ? 1 : -1) * w, to = behindOf(sd, u.pos, astray ? back - off : w * (k % 4 < 2 ? .4 : -.4), x), p = fitTo(goer(b, u), to, u.pos);
  u.salvos = 0;u.under = undefined;if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) < 100) return false;u.order = {type: 'move', to: p};u.dig = 0;u.ready = T + SHIFT.lay;u.face = null;u.lay = null;b.moves_ = (b.moves_ || 0) + 1;return true;
 }
