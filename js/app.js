@@ -21458,7 +21458,7 @@ function arrFace(W, H, v) {
  g += `<path d="M0 ${f(Y(0))}H${W}" class="pl"/>`;for (const h of hs) { const ty = Y(h) - 4;if (ty > 34 && ty < H - 2) g += `<text class="dim" x="${W - 6}" y="${f(ty)}" text-anchor="end">${h ? (h > 0 ? '+' : '−') + arrKm(h) : '戦場の高さ'}</text>`; }
  g += arrShips(m, s => [X(s.off), Y(s.y)], 'M-5 2L0 -4L5 2z');
  if (m.body && ARR.z !== 'ba') g += `<text class="big" x="${f(X(m.body.off))}" y="${f(ARR.z === 'all' ? Y(m.body.y) + m.body.r * k + 15 : Math.min(H - 10, Y(m.body.y) + 5))}" text-anchor="middle">${esc(m.body.name)}</text>`;
- if (ARR.z === 'all') for (const q of m.moons) g += `<text x="${f(X(q.off))}" y="${f(Y(q.y) + 21)}" text-anchor="middle">${esc(q.name)}</text>`;
+ if (ARR.z === 'all') for (const q of m.moons) g += `<text x="${f(X(q.off))}" y="${f(Y(q.y) + 21)}" text-anchor="middle">${esc(arrMoon(q))}</text>`;
  const cx = C.clamp(x, 24, W - 24), cy = C.clamp(y, 24, H - 24), off = cx !== x || cy !== y;
  g += `${off ? '' : `<path d="M${f(x)} ${f(y)}V${f(Y(0))}" class="dr"/>`}<circle cx="${f(cx)}" cy="${f(cy)}" r="22" class="hd"${off ? ' stroke-dasharray="5 4"' : ''}/><path d="M${f(cx - 31)} ${f(cy)}h18m26 0h18M${f(cx)} ${f(cy - 31)}v18m0 26v18" class="cr"/><circle cx="${f(cx)}" cy="${f(cy)}" r="3.5" fill="#fff"/>`;
  return `<svg width="${W}" height="${H}" aria-hidden="true">${arrDefs('vaf')}${g}<text class="big" x="12" y="22">① 来る方向から見た面</text></svg>`;
@@ -21471,7 +21471,7 @@ function arrSide(W, H, v) {
  const ts = arrTicks((F.x0 - W) / k, F.x0 / k, st);for (const t of ts) g += `<path d="M${f(X(t))} 0V${H}" class="gr"/>`;
  // what the line does not pass near is faint
  if (m.body) g += `<g opacity="${Math.abs(o.lat) <= m.body.r ? 1 : .4}">${arrBall('vas', X(m.body.t), Y(m.body.y), m.body.r * k)}</g>`;
- for (const q of m.moons) { const on = Math.abs(q.off - o.lat) <= q.keep;g += `<g opacity="${on ? 1 : .4}"><circle cx="${f(X(q.t))}" cy="${f(Y(q.y))}" r="${f(Math.max(3.5, q.r * k))}" fill="url(#vasm)"/>${on ? arrReach('vas', X, Y, k, q.t, q.y, q.keep) : ''}${ARR.z === 'all' ? `<text x="${f(X(q.t))}" y="${f(Y(q.y) + 20)}" text-anchor="middle">${esc(q.name)}</text>` : ''}</g>`; }
+ for (const q of m.moons) { const on = Math.abs(q.off - o.lat) <= q.keep;g += `<g opacity="${on ? 1 : .4}"><circle cx="${f(X(q.t))}" cy="${f(Y(q.y))}" r="${f(Math.max(3.5, q.r * k))}" fill="url(#vasm)"/>${on ? arrReach('vas', X, Y, k, q.t, q.y, q.keep) : ''}${ARR.z === 'all' ? `<text x="${f(X(q.t))}" y="${f(Y(q.y) + 20)}" text-anchor="middle">${esc(arrMoon(q))}</text>` : ''}</g>`; }
  for (const z of m.wells) if (Math.abs(z.off - o.lat) < z.r) g += `<circle cx="${f(X(z.t))}" cy="${f(Y(z.y))}" r="${f(Math.sqrt(z.r ** 2 - (z.off - o.lat) ** 2) * k)}" fill="url(#vash)" fill-opacity=".6" stroke="#ff7a5c" stroke-dasharray="4 3"/>`;
  g += `<path d="M0 ${f(Y(0))}H${W}" class="pl"/>`;for (const t of ts) if (X(t) > 26 && X(t) < W - 26) g += `<text class="dim" x="${f(X(t))}" y="${H - 7}" text-anchor="middle">${t ? arrKm(t) : '中心'}</text>`;
  g += arrShips(m, s => [X(s.t), Y(s.y)], 'M5 0L-5 -3L-5 3z', H - 24);
@@ -21482,7 +21482,8 @@ function arrSide(W, H, v) {
  const said = arrStopSaid(o.stop, !!m.body);g += `<text class="am big" x="${f(C.clamp(cx, 76, W - 76))}" y="${f(y - 30 < 52 && cx < 190 ? y + 42 : y - 30)}" text-anchor="middle">${esc(said)}</text>`;
  return `<svg width="${W}" height="${H}" aria-hidden="true">${arrDefs('vas')}${g}<text class="big" x="12" y="22">② 面と垂直な線</text><text class="dim" x="12" y="38">横から見た図　km</text></svg>`;
 }
-const arrBlockName = (b, v) => b.kind === 'body' ? v.m.body?.name || '天体' : b.kind === 'moon' ? R.systemScene(ARR.w, ARR.dest).moons.find(m => m.id === b.id)?.name || '月' : b.kind === 'well' ? '重力井戸' : '見つけた敵';
+const arrMoon = q => q && (I18N?.language === 'en' && q.en || q.name);/* the table of the moons holds both names */
+const arrBlockName = (b, v) => b.kind === 'body' ? v.m.body?.name || '天体' : b.kind === 'moon' ? arrMoon(R.systemScene(ARR.w, ARR.dest).moons.find(m => m.id === b.id)) || '月' : b.kind === 'well' ? '重力井戸' : '見つけた敵';
 function arrRender() {
  if (!ARR.on) return;const w = ARR.w, el = $('#voyArr'), g = ARR.gs[0];if (voy.w !== w || !w.groups.has(g.id) || g.transit || g.spool || g.sys == null || g.sys === ARR.dest) { arrClose(); return; }
  const v = arrView(), o = v.o, S = w.sector.systems, B = (act, html, c = '', more = '') => `<button type="button" class="fm-b ${c}" data-arr="${act}" ${more}>${html}</button>`, a = ARR.o, unit = arrUnit(v);

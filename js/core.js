@@ -31274,7 +31274,7 @@ function arrivalOptions(w, gid, dest, o = null) { const g = w.groups.get(gid), S
 function arrivalMarks(w, side, sys, dir) {
  const sc = systemScene(w, sys), right = [-dir[2], 0, dir[0]], at = p => ({t: p[0] * dir[0] + p[2] * dir[2], off: p[0] * right[0] + p[2] * right[2], y: p[1]}), ships = [];
  for (const u of w.units.values()) { if (!alive(u) || u.sys !== sys || pendingWarp(u)) continue;if (u.side === side) { ships.push({...at(u.pos), own: true});continue; }if (!(contactStage(w, side, u) > 0) || trailOnly(w, side, u)) continue;const c = sensorsOn(w) ? contactOf(w, side, u.id) : null, q = sensorsOn(w) ? c?.est || c?.pos || null : u.pos;if (q) ships.push({...at(q), own: false}); }
- return {body: sc.noBody ? null : {...at(sc.center), r: sc.bodyRadius, name: sc.focus?.name || w.sector.systems[sys].name}, moons: sc.moons.map(m => ({...at(m.pos), r: m.radius, keep: m.radius * (1 + HYPER_SPACE.moonMargin), name: m.name})),
+ return {body: sc.noBody ? null : {...at(sc.center), r: sc.bodyRadius, name: sc.focus?.name || w.sector.systems[sys].name}, moons: sc.moons.map(m => ({...at(m.pos), r: m.radius, keep: m.radius * (1 + HYPER_SPACE.moonMargin), name: m.name, en: m.en})),
   wells: (sc.wells || []).filter(z => z.side === side || contactStage(w, side, w.units.get(z.id)) > 0).map(z => ({...at(z.center), r: C.jumpExclusionRadius(z)})), ships, edge: sc.radius * HYPER_SPACE.edgeInset};
 }
 // The player's choice for the group's next arrival: the sideways shift of its line (m), where on the line it stops (m from the
@@ -35778,7 +35778,7 @@ function sceneFor(gal, P, sys) {
  const sy = {gal}, none = sceneNoBody(gal), def = gal && Object.hasOwn(SYSTEM_SCENES, gal) ? SYSTEM_SCENES[gal] : null, big = P.radius > SPACE.bigBody;
  const radius = (big ? P.radius : 0) + SPACE.radius, half = (big ? P.radius : 0) + SPACE.half, list = def?.moons || [];
  const moons = list.map((m, i) => { const a = Galaxy.hash(`${sy.gal}:${m.id}`) / 4294967296 * Math.PI * 2/* the hash is a 32-bit whole number */, d = radius * (SPACE.moonRing[0] + (SPACE.moonRing[1] - SPACE.moonRing[0]) * (i + .5) / list.length);
-  return {id: m.id, name: m.name, type: m.type, radius: m.diameterKm > 0 ? m.diameterKm * 500 : SPACE.moonRadius, pos: [P.center[0] + Math.cos(a) * d, P.center[1], P.center[2] + Math.sin(a) * d]}; });
+  return {id: m.id, name: m.name, ...(m.en ? {en: m.en} : {}), type: m.type, radius: m.diameterKm > 0 ? m.diameterKm * 500 : SPACE.moonRadius, pos: [P.center[0] + Math.cos(a) * d, P.center[1], P.center[2] + Math.sin(a) * d]}; });
  // the side of a moon's primary (a gas giant in the background): ★ its bearing is ours, fixed per system
  const pa = def?.mode === 'moon_orbit' && def.parent?.type === 'gas_giant' ? Galaxy.hash(`${sy.gal}:${def.parent.id}`) / 4294967296 * Math.PI * 2 : null;
  const scene = {sys, key: sy?.gal || null, series: def?.series || null, mode: def?.mode || 'body_orbit', parentDir: pa == null ? null : [Math.cos(pa), 0, Math.sin(pa)], center: P.center.slice(), bodyRadius: P.radius, noBody: none, radius, half, layers: none ? DEEP_LAYERS : SPACE.layers,
