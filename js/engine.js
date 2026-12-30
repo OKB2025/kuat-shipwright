@@ -317,20 +317,22 @@ const overlapSig = (info) => info ? Object.keys(info).filter(k => info[k] && inf
 // markers, so the editor can re-point them at its own objects.
 const SHIP_SKIP = new Set(['_portalGeoFlat', '_lockedCache', '_building', '_aviationSyncing', '_clipEnvelope', '_geoProxy', '_client', '_armoredMaterial', '_armoredClosed']);
 const AUTHORING_SHIP_CACHES = new Set(['_cache', '_portalGeo', '_solidHull', '_referenceHull']);
+const HAND_BIG = 4096;/* bytes: with options.big a list this long is not copied but put there, for the caller to write down by itself ({$b: its place}) */
 function packCaches(s, options) {
   const refs = new Map([[s, {$r: 'ship'}]]);
   for (const l of ['parts', 'fits', 'hatches']) for (const it of s[l]) refs.set(it, {$r: l, id: it.id});
   const memo = new Map();
   const conv = (v, key) => {
-    if (key === 'geoFlat' || key === 'exposedTriangles' || key === 'platedTriangles'/* #208 the page needs the plating's area alone */) return undefined;
+    if (key === 'geoFlat' || !options?.whole && (key === 'exposedTriangles' || key === 'platedTriangles')/* #208 the page needs the plating's area alone */) return undefined;
     if (options?.authoring && key === '_lockedCache') return undefined;
     if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
     // Native compartment caches can refer back to the common simulation view.
     // On the editor side that reference must resolve to the source design.
     if (!options?.runtime && v._surfaceSource === s) return {$r: 'ship'};
     const r = refs.get(v); if (r) return r;
-    if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return v;
     let o = memo.get(v); if (o) return o;
+    if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) { if (options?.big && v.byteLength >= HAND_BIG) { memo.set(v, o = {$b: options.big.push(v) - 1}); return o; } return v; }
+    if (options?.big && Array.isArray(v) && v.length * 8 >= HAND_BIG && v.every(x => typeof x === 'number')) { memo.set(v, o = {$b: options.big.push(v) - 1}); return o; }
     if (options?.authoring && key === '_cache') {
       o = {key: v.key, sec: new Map(), geo: null, hf: null, hfKey: ''}; memo.set(v, o);
       o.geo = conv(v.geo);
@@ -376,12 +378,13 @@ function packCaches(s, options) {
 
 // IndexedDB preserves typed arrays and cyclic graphs. Reconnect the cached
 // machinery/shape graph to this fresh design instead of surveying it again.
-function restoreCaches(s, packed) {
+function restoreCaches(s, packed, own = false/* the caller's own copy: no second one is made */, big = null) {
   if (!packed?.ship || !packed.items || typeof structuredClone !== 'function') return false;
-  const c = structuredClone(packed), ids = Object.fromEntries(['parts', 'fits', 'hatches'].map(k => [k, new Map((s[k] || []).map(p => [p.id, p]))])), seen = new Set();
+  const c = own ? packed : structuredClone(packed), ids = Object.fromEntries(['parts', 'fits', 'hatches'].map(k => [k, new Map((s[k] || []).map(p => [p.id, p]))])), seen = new Set();
   const fix = v => {
     if (!v || typeof v !== 'object') return v;
     if (v.$r) return v.$r === 'ship' ? s : ids[v.$r]?.get(v.id) || null;
+    if (big && v.$b !== undefined) return big[v.$b];
     if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer || seen.has(v)) return v;
     seen.add(v);
     if (Array.isArray(v) && v.every(x => !x || typeof x !== 'object')) return v;
@@ -1130,6 +1133,46 @@ async function handleBuild(job) {
   if (src === 'built' && !C.solidFault()) diskPut({id: 'k:' + job.key, state: own});
 }
 
+// 2026-12-30 (user「まだ再読み込みする」, MC-70 on an iPhone 17 Pro; docs/trial-memory-2-2026-12-30.md) The Worker that has worked a great ship out holds 1.6 GB on the iPhone's engine, of which 0.45 are in use: what is let go lies in pieces
+// between what is kept, and the engine does not give it back while the Worker lives. So a phone has the Worker write down what it knows (handOver), ends it, and a new one reads that (takeOver) and goes on where the other stood: the same
+// ship with the same caches, so neither its rooms nor its shapes are worked out again. It goes over in
+// pieces of HAND_PIECE bytes, one at a time, so that writing it down takes little room of its own; the first record is written last and taken out first.
+const HAND_DB = 'ks-handover', HAND_PIECE = 8e6;
+const handDB = () => new Promise(resolve => {
+  if (typeof indexedDB === 'undefined') { resolve(null); return; } let done = false; const fin = db => { if (done) { try { db?.close(); } catch (e) {} return; } done = true; resolve(db); }; setTimeout(() => fin(null), 4000);
+  try { const rq = indexedDB.open(HAND_DB, 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('rec'); } catch (e) {} }; rq.onsuccess = () => fin(rq.result); rq.onerror = rq.onblocked = () => fin(null); } catch (e) { fin(null); }
+});
+const handRun = (db, mode, fn) => new Promise(resolve => { try { const tx = db.transaction('rec', mode); let out = null; fn(tx.objectStore('rec'), v => { out = v; }); tx.oncomplete = () => resolve({out}); tx.onerror = tx.onabort = e => { e?.preventDefault?.(); resolve(null); }; } catch (e) { resolve(null); } });
+async function handOver(job) {
+  const t0 = now(), idle = () => !!ship && !queue.length && !trialHold && !figuresOwed && stateGen === job.gen && lastStats?.gen === shipGen && !!lastStats.profile && !C.solidFault(); let ok = false;
+  const db = idle() && !ship._surfaceSource ? await handDB() : null;
+  if (db) try {
+    if (idle()) {
+      const big = []; let rec; ship._hand = {info: lastInfo, held: C.shipHeld(ship), figures: lastStats.displayStats || statsOut(lastStats.S, ship), profile: lastStats.profile, lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view};
+      try { rec = {key: job.key, state: C.publicJSON(ship), caches: C.withDesignHeld(ship, () => packCaches(ship, {runtime: true, whole: true, big}))}; } finally { delete ship._hand; }
+      ok = !!await handRun(db, 'readwrite', s => s.clear()); rec.pieces = 0;
+      for (let i = 0; ok && i < big.length;) { const at = i, list = []; for (let n = 0; i < big.length && (n < HAND_PIECE || i === at); i++) { const v = big[i], plain = Array.isArray(v); list.push(plain ? {n: Float64Array.from(v)} : v); n += plain ? v.length * 8 : v.byteLength; } ok = !!await handRun(db, 'readwrite', s => s.put({at, list}, 'p' + rec.pieces)); rec.pieces++; }
+      ok = ok && !!await handRun(db, 'readwrite', s => s.put(rec, 'ship')) && idle();
+    }
+  } finally { db.close(); }
+  post({type: 'handOver', id: job.id, ok, ms: now() - t0});
+}
+async function takeOver(job) {
+  const t0 = now(), db = await handDB(), take = async k => (await handRun(db, 'readwrite', (s, set) => { const q = s.get(k); q.onsuccess = () => { set(q.result); s.delete(k); }; }))?.out; let ok = false;
+  if (db) try {
+    const rec = await take('ship');
+    if (rec && rec.key === job.key && !ship) {
+      const big = []; let whole = true; for (let k = 0; whole && k < rec.pieces; k++) { const q = await take('p' + k); if (!q || q.at !== big.length) whole = false; else for (const v of q.list) big.push(v?.n ? Array.from(v.n) : v); }
+      const s = whole ? JSON.parse(rec.state) : null;
+      if (s && !ship && restoreCaches(s, rec.caches, true, big) && s._hand) {
+        const h = s._hand; delete s._hand; ship = s; shipGen++; lastInfo = h.info || null; C.shipHold(ship, h.held); ({lastOverlap, hullKey, authoringKey, lastStructureHullKey, stateDesign, view} = h); stateGen = job.gen; lastStats = {S: null, displayStats: h.figures, profile: h.profile, gen: shipGen}; ok = true;
+      }
+    }
+    await handRun(db, 'readwrite', s => s.clear());
+  } finally { db.close(); }
+  post({type: 'takeOver', id: job.id, ok, ms: now() - t0});
+}
+
 let trialHold = null;
 // Clearance needs the physical host shells and the face's virtual gun ports.
 // Internal aggregate resource adapters are already contained by those shells.
@@ -1446,6 +1489,8 @@ async function pump() {
         else if (job.type === 'trialEnd') { trialHold = null; await figuresOwedPass(); }
         else if (job.type === 'op') handleOp(job);
         else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
+        else if (job.type === 'handOver') await handOver(job);
+        else if (job.type === 'takeOver') await takeOver(job);
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       });
     }
@@ -1590,6 +1635,32 @@ function fail() {
   } else inline();
   const h = handlers.restart; if (h) h();
 }
+// 2026-12-30 One Worker for another, with the ship on the stocks taken over (handOver, takeOver above): true when the new one stands where the old one stood. What is posted meanwhile waits and is then done by whichever is there.
+// Not while an answer is owed, nor where there is no store on the device: then nothing has changed. A new Worker that finds no record is sent the whole design, as after a restart.
+let renewing = false;
+async function renew(gen) {
+  const factory = globalThis.KSBoot?.createBackgroundWorker;
+  if (mode !== 'worker' || restarting || renewing || waiting.size || !worker || !(factory || sources)) return false;
+  renewing = true; const old = worker, sendOld = send, held = [], hold = (m, tr) => { held.push([m, tr]); }, key = Math.random().toString(36).slice(2) + Date.now().toString(36); send = hold;
+  const ask = (w, m, ms) => new Promise(resolve => { const id = nextId++, t = setTimeout(() => { waiting.delete(id); resolve(null); }, ms), end = r => { clearTimeout(t); resolve(r); }; waiting.set(id, {resolve: end, reject: () => end(null)}); w.postMessage({...m, id, key, gen}); });
+  const flush = () => { renewing = false; for (const [m, tr] of held.splice(0)) send(m, tr); };
+  const said = await ask(old, {type: 'handOver'}, 60000);
+  if (worker !== old || send !== hold) { flush(); return false; }
+  if (!said?.ok) { send = sendOld; flush(); return false; }
+  restarting = true; worker = null; try { old.terminate(); } catch (e) {}
+  if (placementWorker && !placementWaiting.size) { placementFail(); placementUnavailable = false; }
+  let w = null, took = null;
+  try {
+    w = await (factory ? factory.call(globalThis.KSBoot) : bootWorker(sources));
+    w.onmessage = e => dispatch(e.data); w.onerror = e => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
+    worker = w; took = await ask(w, {type: 'takeOver'}, 60000);
+  } catch (e) { console.warn('engine worker could not be renewed:', e?.message); }
+  restarting = false;
+  if (!w || worker !== w) { renewing = false; held.length = 0; fail(); return false; }
+  send = (m, tr) => w.postMessage(m, tr || []);
+  if (!took?.ok) handlers.restart?.();
+  flush(); return !!took?.ok;
+}
 function placementFail(error) {
   try { placementWorker?.terminate(); } catch (_) {}
   placementWorker = null; placementUnavailable = true;
@@ -1646,5 +1717,5 @@ function request(type, payload = {}, transfer) {
     });
   });
 }
-return {start, post, request, preparePlacement, ready, on(type, fn) { handlers[type] = fn; }, get mode() { return mode; }};
+return {start, renew, post, request, preparePlacement, ready, on(type, fn) { handlers[type] = fn; }, get mode() { return mode; }};
 })();
