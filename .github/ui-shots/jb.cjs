@@ -27,7 +27,7 @@ const PORT=KIND==='port',VP=PORT?[402,874]:[874,402];
   say('OPENED',((Date.now()-t0)/1000).toFixed(0));await ev("trial.opening?openingSkip():0");await wait(800);
   await page.evaluate(()=>__fk.start());say('SETUP',await ev(SETUP));
   if(KIND==='leave'){
-   await ev("(()=>{const {w,f,g,other,v}=JB;JB.put(g,f,[0,0,0],Math.atan2(v[2],v[0]));f.pos;for(const id of g.units){const u=w.units.get(id);u.hyperE=C.hyperUnitNeedJ(u);}voySpectateFollow?.(f,true);globalThis.JBo=R.orderJump(w,g.id,other);if(g.spool)g.spool.t=g.spool.need-1.5;})()");say('ORDER',await ev("JSON.stringify(JBo)"));
+   await ev("(()=>{const {w,f,g,other,v}=JB;JB.put(g,f,[0,0,0],Math.atan2(v[2],v[0]));f.pos;for(const id of g.units){const u=w.units.get(id);u.hyperE=C.hyperUnitNeedJ(u);}voySpectateFollow?.(f,true);globalThis.JBo=R.orderJump(w,g.id,other);if(g.spool)g.spool.t=g.spool.need-1.5;if(voy.screen==='tac')voyOrdersClose?.();trial.specCam='chase';trial.camF=null;trial.camLen=f.p.len;if(view){view.cam.r=trialCamRange(f.p.len*1.7+320);view.cam.ph=TRIAL_CAM_PH;}})()");say('ORDER',await ev("JSON.stringify(JBo)"));
   }else{
    await ev("(()=>{const {w,f,g,e,h,home,other}=JB;const out=()=>{g.sys=null;g.order={type:'hold'};for(const id of g.units){const u=w.units.get(id);u.sys=null;u.velocity=[0,0,0];}};out();g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);const {v,r}=JB,lat=C.dot(f.pos,r),y=f.pos[1];JB.lat=lat;out();g.transit={to:home,from:other,path:[other,home],t0:w.time-60,t1:w.time+4};delete g.arriveVel;JB.put(h,e,JB.at(2.2e6,lat+1500,y),Math.atan2(r[2],r[0]));w.sides[0].tc=new Map();voySpectateFollow?.(f,true);})()");
   }
