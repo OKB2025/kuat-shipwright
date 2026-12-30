@@ -28325,7 +28325,7 @@ const gdNeeds = s => GD.recordsFor((s.game === 'clash' ? GD.clashConfig(s.factio
 function gdDrillLift(s) { const n = new Map();for (const c of GD.drillConfig({faction: s.faction, kind: s.kind, seed: s.seed, extra: s.extra, land: {at: () => [0, null]}}).sides[0].lift?.craft || []) { const k0 = shortName(c.ref, c.name), k = globalThis.KSI18n?.language === 'en' ? KSI18n.t(k0) : k0;n.set(k, (n.get(k) || 0) + (c.n || 1)); }return [...n].map(([k, v]) => `${k} ×${v}`).join('・'); }
 // ---------- the exercise's map ----------
 // 2026-12-31 (docs/results-and-drill-2026-12-31.md) The whole world of the exercise, unrolled, as its countries lie on it (World.at), with the places one can come down at. ways: east at longitude 0, east at 90°, north.
-const gdWays = W => { const c = W.axis, u = Math.abs(c[2]) < .9 ? [0, 0, 1] : [1, 0, 0], d = u[0] * c[0] + u[1] * c[1] + u[2] * c[2], a = tv.norm([0, 1, 2].map(i => u[i] - c[i] * d));return [a, [c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2], c[0] * a[1] - c[1] * a[0]], c]; };
+const gdWays = W => { const c = W.axis, u = Math.abs(c[2]) < .9 ? [0, 0, 1] : [1, 0, 0], d = u[0] * c[0] + u[1] * c[1] + u[2] * c[2], v = [0, 1, 2].map(i => u[i] - c[i] * d), l = Math.hypot(...v), a = v.map(x => x / l);return [a, [c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2], c[0] * a[1] - c[1] * a[0]], c]; };
 const gdMapAt = (W, n) => { const [a, b, c] = gdWays(W), at = q => n[0] * q[0] + n[1] * q[1] + n[2] * q[2];return [(Math.atan2(at(b), at(a)) / Math.PI + 1) / 2, .5 - Math.asin(Math.max(-1, Math.min(1, at(c)))) / Math.PI]; };
 const GD_MAP = [288, 144], gdMaps = new Map();
 // The picture's bytes: each country's colours, the light from the north-west on the heights, the sea darker where it is deep.

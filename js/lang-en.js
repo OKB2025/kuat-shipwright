@@ -17359,6 +17359,13 @@ Object.assign(root.KS_EN.messages,{
  "喪失 {0}": "Lost {0}",
  "撃墜認定 {0}": "Judged shot down {0}",
  "撃破認定": "Judged destroyed",
- "降ろせなかった部隊 {0}": "Units not landed {0}"
+ "降ろせなかった部隊 {0}": "Units not landed {0}",
+ "乗員：生還 {0} 名・損失 {1} 名": "Crew: {0} saved, {1} lost",
+ "戦闘不能": "Out of action",
+ "{0}：撃沈": "{0}: sunk",
+ "{0}：拿捕された": "{0}: captured",
+ "{0}：戦闘不能": "{0}: out of action",
+ "{0}：無力化": "{0}: disabled",
+ "{0}：撃破認定": "{0}: judged destroyed"
 });
 })(typeof window!=='undefined'?window:globalThis);
