@@ -191,7 +191,7 @@ test('two plates that touch, a part through the inner one: the same shot from po
  const want=fire(.01,1);assert.deepEqual(want[0],['p3:body']);assert.ok(want[1]<1&&want[2]<1);for(const [gap,g] of [[.01,-1],[0,1],[0,-1]]){const q=fire(gap,g);assert.deepEqual(q[0],want[0],`gap ${gap}, side ${g}`);near(q[1],want[1],1e-4);near(q[2],want[2],1e-4);}
 });
 test('a plate covered on every side is mended by the supply line as the open one is',()=>{
- const need=(cover,was)=>{const {s}=deck(...[[40,4,60,30,true],...(cover?[[36,50,120,50]]:[])]),p=profile(s),u=C.fleetUnit('t','t',p,0);Object.assign(u,{squads:[],sys:0,side:0,pos:[0,0,0],secLost:[]});u.surfaceArmor={'p2:body':{integrity:was,load:0,at:0}};C.surfaceArmorSync?.(u);
+ const need=(cover,was)=>{const {s}=deck(...[[40,4,60,30,true],...(cover?[[36,50,120,50]]:[])]),p0=profile(s),p={...p0,cls:{...p0.cls,craft:true}}/* 2026-12-30 (user「せいぜい数日で応急処置ができるくらいが関の山では？」, docs/ship-repair-2026-12-30.md): only craft are mended between sorties */,u=C.fleetUnit('t','t',p,0);Object.assign(u,{squads:[],sys:0,side:0,pos:[0,0,0],secLost:[]});u.surfaceArmor={'p2:body':{integrity:was,load:0,at:0}};C.surfaceArmorSync?.(u);
   const w={squads:new Map(),sides:[{}],sector:{systems:[{}]},units:new Map()},line={home:true,eff:1},first=R.supplyNeeds(w,u,line);for(let i=0;i<200;i++){const n=R.supplyNeeds(w,u,line);if(!(n.total>0))break;R.supplyGive(w,u,n,n.total);}assert.equal(u.surfaceArmor['p2:body'].integrity,1,`covered ${cover}, from ${was}`);return first.plate+first.plateLost;};
  for(const was of [.8,0]){const open=need(false,was);assert.ok(open>0);near(need(true,was),open,.01,'as much is asked for it');}
 });

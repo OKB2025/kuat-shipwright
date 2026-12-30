@@ -28,7 +28,7 @@ test('what stood at the foot of the title is in the settings',()=>{
 test('the heads of the fleet pages and the maps: back at the left, one main button at the right',()=>{
  const a=app.indexOf('function voyRenderSetup()'),s=app.slice(a,app.indexOf('\n}',a)),h=s.slice(s.indexOf('<header class="voy-head">'));
  assert.ok(h.indexOf('data-voy="back"')<h.indexOf('<h2>')&&h.indexOf('<h2>')<h.indexOf('data-voy="start"'));
- for(const k of ['<header class="mm-head"><button type="button" class="fm-b ic" data-title-back','<header class="mm-head ms-head"><button type="button" class="fm-b ic" data-msn="title"'])assert.ok(app.includes(k),k);
+ for(const k of ['el.innerHTML=`<button type="button" class="fm-b ic" data-pp="back" aria-label="戻る">'/* 2026-12-30 where to fight is a page of its own (docs/planet-picker-2026-12-30.md) */,'<header class="pp-top ms-head"><button type="button" class="fm-b ic" data-msn="title"'])assert.ok(app.includes(k),k);
  assert.match(app,/head\.innerHTML = `\$\{st\.started \? '' : `<button type="button" class="fm-b ic" data-msn="edit-back"/);
 });
 test('the windows of the battle close with one ×, which the tutorial names',()=>{

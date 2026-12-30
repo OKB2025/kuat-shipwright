@@ -125,3 +125,13 @@ test('a section of the hull follows the finger, and what cannot be changed on it
   const t = stage({parts: [solid(1, [0, 0, 0], {form: 'hull', s: [100, 40, 20], hullProfile: {...C.HULLS.wedge, L: 100, W: 40, H: 20, stations: [[0, 1, 1, 0], [.5, .5, .5, 0], [.8, .3, .3, 0], [1, .1, .1, 0]]}})], fits: []}, 1);
   t.run('shpSecSet(1)'); assert.ok(Math.abs(t.run('shpSecGet()') - 20) < 1e-9); t.run('shpSecPut(26,true)'); assert.ok(Math.abs(t.run('shpSecGet()') - 26) < 1e-9); assert.equal(t.run("shpSecOff('h')"), false); t.run('shpSecSet(3)'); assert.equal(t.run("shpSecOff('x')"), true); assert.equal(t.run("shpSecOff('h')"), true);
 });
+// 2026-12-30 what the old window's corner editor had, now in 形 (docs/part-settings-2026-12-30.md)
+test('a corner is put at a typed place, two corners are joined, a corner is added to an edge, all on both sides', () => {
+  const ix = (x, y, z) => `shpModel().V.findIndex(q=>Math.hypot(q[0]-(${x}),q[1]-(${y}),q[2]-(${z}))<1e-6)`, new1 = () => stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1);
+  let t = new1(); t.run(`shpSet('vert',[${ix(10, 5, 5)}])`); t.run('shp.axis=0'); assert.equal(t.run("shpCommit('at',12)"), true); assert.ok(closed(t.part(1).mesh)); const far = t.run('shpModel().V.map(q=>q[0])'), top = Math.max(...far); assert.equal(far.filter(x => Math.abs(x - top) < 1e-6).length, 2, 'the corner and its other side'); assert.equal(t.run("shpMake('at',shpModel().V[shp.ids[0]][shp.axis]).same"), true, 'where it is already');
+  t = new1(); t.run(`shpSet('edge',[[${ix(-10, 5, 5)},${ix(10, 5, 5)}]])`); assert.equal(t.run("shpCommit('mid',0)"), true); assert.equal(t.part(1).mesh.v.length, 10); assert.ok(closed(t.part(1).mesh)); assert.equal(t.run('shp.kind'), 'vert');
+  t = new1(); t.run(`shpSet('vert',[${ix(-10, 5, 5)},${ix(10, 5, -5)}])`); assert.equal(t.run("shpCommit('join',0)"), true); assert.equal(t.part(1).mesh.f.length, 7); assert.ok(closed(t.part(1).mesh)); assert.equal(t.run('shp.kind'), 'edge'); assert.equal(t.run(`(shpSet('vert',[${ix(-10, 5, 5)},${ix(10, 5, 5)}]),shpCommit('join',0))`), false, 'already an edge');
+});
+test('a corner pulled on the ship moves from where it is, also while its typed place is shown', () => {
+  const t = stage({parts: [solid(1, [0, 0, 0])], fits: []}, 1); t.tap(10, 5, 5); t.run("shp.tool.vert='at'"); const [x, y] = t.at(10, 5, 5); assert.equal(t.run(`shpGrab(${x},${y}).tool`), 'move');
+});
