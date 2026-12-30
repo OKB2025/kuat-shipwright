@@ -4683,13 +4683,16 @@ let savingCurrent = false;
 // v24 Every saved design gets its battle data (fleet profile, battle and
 // piloted meshes) built in the engine's background cache at save time.
 let pendingSave = null;
+// 2026-12-30 (user「まだ再読み込みする」, MC-70 on an iPhone 17 Pro; docs/title-prepare-phone-2026-12-30.md) Making a design's models ahead takes a phone's page past what its browser lets it have: with a saved MC-70 the title alone came to 3.6 GB, with
+// an AT-TE to 3.3, where an iPhone ends the page at about 2.5. So on a phone (a coarse primary pointer) nothing is made ahead, neither on the title nor after a save: the models are made when a design is opened, flown or fielded.
+const prepareAhead=()=>!(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
 // Saved ship designs that are finished (not provisional), newest first, as background preparation items (see createPreloader).
 async function savedDesignPreloadItems(limit=24){
   let all=[];try{all=await Store.list();}catch(e){return [];}
   return all.filter(r=>r&&r.kind==='ship'&&!r.provisional&&!r.guest/* a friend's is prepared when it sails */&&r.data).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0)).slice(0,limit).map(r=>({key:'save:'+r.id+'-'+r.savedAt,load:async()=>{const d=await unpack(r.data);return d&&typeof d==='object'?d:null;}}));
 }
 function prepareSavedCombat(design) {
-  if (typeof YardEngineClient === 'undefined' || !design) return [];
+  if (typeof YardEngineClient === 'undefined' || !design || !prepareAhead()) return [];
   return [false, true].map(trial => YardEngineClient.request('fleet', {design, trial, prepareOnly: true}).catch(() => null));
 }
 // A craft's or a vehicle's class as the design screen names it: S.cls goes by the hull alone, so a small walker and a long shuttle were saved as スターファイター.
@@ -7404,7 +7407,7 @@ function start(hot) {
     const tab=(()=>{try{return window.sessionStorage;}catch(e){return null;}})(),mark=on=>{try{if(on)tab?.setItem('yard.preparing','1');else tab?.removeItem('yard.preparing');}catch(e){}};
     let ended=false;try{ended=!!tab?.getItem('yard.preparing');}catch(e){}mark(false);/* read once: it holds this visit alone, however the visit ends */addEventListener('pagehide',()=>mark(false));
     if(ended){preparation={phase:'held',total:0};preparationStatus();}
-    if(mode==='worker'&&!ended&&boot?.createBackgroundWorker&&window.KSAssetCache){
+    if(mode==='worker'&&!ended&&boot?.createBackgroundWorker&&prepareAhead()&&window.KSAssetCache){
       window.KSPreload?.stop();
       // User decision 2026-11-21「作例とユーザー設計はゲーム上での差異はつけない…ユーザー設計の艦も作例艦同様、完成した段階で戦闘用データも組み込む」:
       // the user's finished saved designs are prepared in the background like the examples (first, as they are the ones the
@@ -7739,8 +7742,8 @@ const designPics = {
     finally { view.pruneFleet(new Set([...view.fleetCache?.keys() || []].filter(k => k !== key))); if (ship) requestDraw(); else if (view.gl) { view.gl.clearColor(0, 0, 0, 0); view.gl.clear(view.gl.COLOR_BUFFER_BIT); }/* nothing else is drawn there */ }
   },
 };
-addEventListener('pagehide', () => { designPics.stop(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
-document.addEventListener?.('visibilitychange', () => { if (document.hidden) designPics.stop(); else designPics.pump(); });
+globalThis.addEventListener?.('pagehide', () => { designPics.stop(); try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) designPics.stop(); else designPics.pump(); });
 // One picture (the examples' are taken with it too, by scripts/ship-pictures.cjs): the finished ship from ahead and to one side, whole. key: a model that was loaded for it; without one, the ship on the design screen.
 // It is drawn over the view's own canvas, whose next frame puts the view back. A device that cannot write webp gives jpeg. '' where there is nothing to be seen, null where it cannot be taken just now (the view is lost, or squares of a great ship's surface are still to be made).
 function designPicture(key) {
