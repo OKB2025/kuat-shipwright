@@ -2189,12 +2189,39 @@ function enginePending() { return eng.adoptedGen < eng.gen; }
 function engineStatus() {
   const el = $('#engineStatus'); if (!el) return;
   const geo = eng.geoGen < eng.gen || !!eng.uploading, stats = eng.statsGen < eng.gen;
-  el.hidden = !(geo || stats) || fleet.mode !== 'design';
-  el.textContent = !eng.ready ? '設計エンジンを起動中…' : geo ? (eng.structGen === eng.gen && !eng.uploading ? '内装と装備を計算中…' : '形状を計算中…') : '性能を計算中…';
+  const text = !eng.ready ? '設計エンジンを起動中…' : geo ? (eng.structGen === eng.gen && !eng.uploading ? '内装と装備を計算中…' : '形状を計算中…') : '性能を計算中…', wait = typeof engineWait === 'function' ? engineWait(geo || stats) : null;
+  el.hidden = !(geo || stats || wait?.stopped) || fleet.mode !== 'design';
+  if (wait) engineWaitShow(el, text, wait); else el.textContent = text;
   el.classList.toggle('geo', geo);
   $('#statstrip')?.classList.toggle('stale', stats);
   $('#specSide')?.classList.toggle('stale', stats);
   if(typeof designUIMetrics==='function')designUIMetrics();
+}
+// 2026-12-31 (user「ベラトールは開けたが計算が終わらない」, docs/calculation-stops-2026-12-31.md) How long the calculation has gone on is said beside what is being worked out. The Worker gives a sign every two seconds of its long work (sign, js/engine.js); where
+// none has come for a long time, or it has failed, that is said as well, and it can be begun anew. Time in which nothing is asked of the Worker, or in which the browser holds it (another tab, a trial), does not count.
+const WAIT_TOLD=10000,WAIT_SILENT=90000;/* ★ ms: from when on the time is told; without a sign, from when on it is said that none comes */
+const engWait={gen:-1,from:0,base:0,timer:0,text:''};
+function engineWait(pending){
+ const now=Date.now(),w=engWait;if(w.gen!==eng.gen){w.gen=eng.gen;w.from=w.base=now;}
+ if(!pending||eng.error){clearInterval(w.timer);w.timer=0;w.base=now;return {stopped:eng.error?'error':'',ms:0};}
+ if(!w.timer)w.timer=setInterval(engineStatus,1000);
+ if(!eng.ready||eng.uploading||eng.sentGen<eng.gen||dragSnap||document.hidden||fleet.mode!=='design'||trial.on||trial.busy||YardEngineClient.busy||YardEngineClient.mode!=='worker')w.base=now;
+ return {stopped:now-Math.max(w.base,YardEngineClient.heard||0)>WAIT_SILENT?'silent':'',ms:now-w.from};
+}
+function engineWaitShow(el,text,{stopped,ms}){
+ const sec=Math.floor(ms/1000),time=!stopped&&ms>=WAIT_TOLD?(sec<60?sec+'秒':`${Math.floor(sec/60)}分 ${sec%60}秒`):'',say=stopped==='error'?'計算が止まりました。':stopped?'計算から返事がありません。':text;
+ if(engWait.text!==say){engWait.text=say;el.innerHTML=`<span>${esc(say)}</span><span class="engine-time" aria-hidden="true"></span>${stopped?'<button type="button" class="btn sm" data-engine-again>もう一度計算する</button>':''}`;const b=el.querySelector('[data-engine-again]');if(b)b.onclick=engineAgain;
+  if(stopped==='silent'&&typeof loadOut==='function'&&loadOpening())loadOut();/* the loading screen would hide it */}
+ el.classList.toggle('stopped',!!stopped);const t=el.querySelector('.engine-time');if(t&&t.textContent!==time)t.textContent=time;
+}
+// Begun anew by another Worker, with the whole design sent again.
+function engineAgain(){
+ if(!ship)return;eng.error=null;eng.waiting=eng.scheduled=false;eng.gen++;eng.reset=true;eng.what.add('all');engWait.gen=-1;
+ if(!YardEngineClient.again?.())kickEngine();/* else the design is sent as after a restart */engineStatus();
+}
+// The Worker ended in the middle of its work (the device had no more room for it, most often): the next one goes about this design more carefully, and the player is told that it begins anew.
+function engineEnded(){
+ if(!ship||!(eng.geoGen<eng.gen||eng.statsGen<eng.gen))return;if(heavyPage()){limitBroken(paceLoad(),pageStageNow||'figures');careSet(careNames(ship),2);}
 }
 function uploadStored() {
   if (!view) return;
@@ -2414,7 +2441,7 @@ function onEngineStats(msg) {
   if (dragSnap || msg.gen < eng.gen) return;
   if(msg.geos&&msg.gen>=eng.geoGen){if(msg.gen>eng.geoGen)meshStore.pendingStatsGeometry=msg;else applyGeometry(msg);}
   if (msg.gen < eng.statsGen) return;
-  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.statsMs||0);if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'||pageStageNow==='edit')){if(pageStageNow!=='edit'&&eng.pace?.care===2)careSet(careNames(ship),1);if(typeof limitPassed==='function')limitPassed(paceLoad());pageStage(null);}
+  eng.statsGen = msg.gen;eng.work=(eng.work||0)+(msg.kept?0:msg.statsMs||0)/* kept: not worked out now (ownFigures, js/engine.js) */;if(!msg.early&&typeof pageStageNow!=='undefined'&&(pageStageNow==='open'||pageStageNow==='figures'||pageStageNow==='edit')){if(pageStageNow!=='edit'&&eng.pace?.care===2)careSet(careNames(ship),1);if(typeof limitPassed==='function')limitPassed(paceLoad());pageStage(null);}
   eng.profile = msg.profile || null; eng.profileGen = msg.gen;
   eng.error=null;prevS = S; S = msg.stats;eng.statsMs=msg.statsMs||0;eng.interior=msg.early?{early:true,S,zones:null,decks:null,key:null}/* 2026-12-30 a bundled ship's shipped figures: the tables of its zones and decks come with the Worker's own */:msg.interior?{...msg.interior,S,key:msg.gen===eng.gen&&msg.interior.zones?.zones?.length?interiorKey():null}:null;if(ship&&S?.zonePartShares)C.adoptZonePartShares(ship,S.zonePartShares)/* 2026-12-07 #89: the Worker measured a copy; the editor's parts take the shares it found */;if(ship)C.adoptStorePlant?.(ship,S?.storePlant)/* 2026-12-23 #192: the charging zones that are the plant of a design with no reactor (none: cleared) */;if(S?.structuralRecord&&ship){const changed=ship._structuralRecord?.key!==S.structuralRecord.key||autosavedRecordKey!==S.structuralRecord.key||autosavedSupportsKey!==(S.structuralRecord.supports?.key??null)/* also when the last draft was written without it (opened, then saved before the figures came) */;ship._structuralRecord=S.structuralRecord;if(changed&&typeof autosave==='function')autosave()/* save-format review 2026-11-27: the autosave made before these figures came carried no record; saved again with it */;}if(msg.armoredRecord&&ship){const changed=ship._armoredRecord?.key!==msg.armoredRecord.key||autosavedArmoredKey!==msg.armoredRecord.key/* also when the last draft was written without it, as for the structures' record */;ship._armoredRecord=msg.armoredRecord;if(changed&&typeof autosave==='function')autosave();}/* 2026-11-28 the closed-door armoured area, kept for saving as the structures' material *//* 2026-11-27 kept for saving (C.serialize writes it) */
   if(st.tab==='hull'&&S?.dims){const dimensions=$('#panel [data-actual-dimensions] dd');if(dimensions)dimensions.textContent=S.dims.map(fLen).join(' × ');}
@@ -2441,7 +2468,7 @@ function onEngineStats(msg) {
 }
 function onEngineError(msg) {
   console.error('engine:', msg.message, msg.stack);
-  if (msg.job === 'update') { eng.waiting = false; if (msg.gen === eng.gen) { eng.error=msg.message;eng.geoGen = eng.statsGen = eng.adoptedGen = msg.gen; hideBusyOverlay(true); } engineStatus(); toast('計算できませんでした：' + esc(msg.message)); if (eng.gen > eng.sentGen) kickEngine();
+  if (msg.job === 'update' || msg.job === 'goOn'/* 2026-12-31 what fails after the Worker was changed for another: nothing was said, and it stayed at 計算中 for good */ && msg.gen === eng.gen) { eng.waiting = false; if (msg.gen === eng.gen) { eng.error=msg.message;eng.geoGen = eng.statsGen = eng.adoptedGen = msg.gen; hideBusyOverlay(true); } engineStatus(); toast('計算できませんでした：' + esc(msg.message)); if (eng.gen > eng.sentGen) kickEngine();
     /* 2026-12-22 the windows that were waiting for these figures say that none are coming, and are not left at 計算中 */
     if (msg.gen === eng.gen && ship && !dragSnap) { if (st.tab === 'systems' || designUI.drawer && ['decks', 'zones'].includes(designUI.layout)) renderPanel(); else { refreshZoneList(); if (typeof refreshArmorList === 'function') refreshArmorList(); } if (typeof refreshZoneOverlay === 'function') refreshZoneOverlay(); } }
 }
@@ -2469,7 +2496,9 @@ function engineHello(mode) {
   YardEngineClient.on('error', onEngineError);
   // 2026-11-28 (regression review): a restarted engine (a fresh worker, or the inline engine) holds no design; the whole design is sent again.
   YardEngineClient.heavy?.(fleetPace);
-  YardEngineClient.on('restart', () => { eng.waiting = false; eng.scheduled = false; eng.reset = true; eng.what.add('all'); eng.sentGen = eng.gen - 1; kickEngine(); engineStatus(); });
+  // 2026-12-31: a phone does not take the calculation of a design that has ended three Workers onto the page itself, which would end too: it has stopped, and that is said (engineWait).
+  YardEngineClient.on('lost', () => { if (!heavyPage() || !ship) return false; engineEnded(); eng.reset = true; eng.what.add('all'); if (eng.geoGen < eng.gen || eng.statsGen < eng.gen) onEngineError({job: 'update', gen: eng.gen, message: '計算が何度も途中で止まりました。'}); return true; });
+  YardEngineClient.on('restart', how => { if (how === 'ended' && eng.gen > 0 && (eng.geoGen < eng.gen || eng.statsGen < eng.gen)) { engineEnded(); toast('計算が途中で止まったので、はじめからやり直しています。'); } eng.waiting = false; eng.scheduled = false; eng.reset = true; eng.what.add('all'); eng.sentGen = eng.gen - 1; kickEngine(); engineStatus(); });
   kickEngine(); engineStatus();
 }
 // ---------- live preview ----------
@@ -4599,7 +4628,7 @@ async function openExample(key) {
   if (!await LocalExamples.need(key)) { hideBusyOverlay(); if (!ship || ship._deferredPreparation) showTitle('load'); return null; }
   try {
     const r = await YardEngineClient.request('build', {key, doctrine: voyDoctrineOf(key) || null}/* 2026-12-27; 2026-12-30 put in by the Worker, whose own copy then stays the design that is opened */);
-    const s = JSON.parse(r.state); s.family = C.exampleFamily(key);
+    const s = JSON.parse(r.state);/* as the Worker built it: what is put on it here has to be put on there (handleBuild), or its shipped figures do not serve */
     st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
     setShip(s, {busyText: '設計を展開中…'}); autosave();
     toast(`「${esc(s.name)}」を開きました`);
