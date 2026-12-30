@@ -11948,7 +11948,9 @@ const EXAMPLE_RAW_BUILDERS={executor:executorDesign};
 // An example in the fleet catalogue that is not offered when a fleet is put together (fleetHidden on its
 // registration; user decision 2026-11-15 for the Death Star:「艦隊カタログには入れるが今はまだ艦隊編成の時に引っ張れないように」).
 // It still opens in the designer, flies in a trial and can be put out there.
-function exampleFleetHidden(key){const k=String(key||'').split('#')[0];return !!SHIP_EXAMPLES[k]?.fleetHidden||typeof YardFleetData!=='undefined'&&!!YardFleetData?.designs?.[k]?.p?.cls?.port/* 2026-12-27 a port is not a ship of a fleet */;}
+// The Death Stars are in the list of examples and in the trial's list of ships to put out, and are not taken into a fleet (user 2026-11-15「艦隊カタログには入れるが今はまだ艦隊編成の時に引っ張れないようにして」, 2026-11-18「公試だけ出す」; both again since 2026-12-30).
+const FLEET_HIDDEN=new Set(['deathstar','deathstar_guns']);
+function exampleFleetHidden(key){const k=String(key||'').split('#')[0];return FLEET_HIDDEN.has(k)||!!SHIP_EXAMPLES[k]?.fleetHidden||typeof YardFleetData!=='undefined'&&!!YardFleetData?.designs?.[k]?.p?.cls?.port/* 2026-12-27 a port is not a ship of a fleet */;}
 function registerShipExample(d){
  if(!d||typeof d.key!=='string'||typeof d.build!=='function')throw new Error('作例の登録が不正です');
  const {airWings,groundForces,...example}=d;

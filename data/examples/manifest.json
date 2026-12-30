@@ -966,6 +966,48 @@
     "craft": false
    }
   },
+  "deathstar": {
+   "combat": {
+    "sha256": "aa4c9369ff22020f3aaedcf0597301f3d5cefeb9fe981605a771b123c35db74f"
+   },
+   "design": {
+    "sha256": "0761e8b01914bc5552bdb9983b99899334b529a1ffa9f6267f4700d563fb4059",
+    "jsonSha256": "7e9f2fc570c5170e9fc1774510f7848f7e6761ec0b25943475afce7d7f068e7b",
+    "blueprintSha256": "9f4f122da325200e2511530d6d3c31c6908dc85dca1f5344e91e691b394d643d"
+   },
+   "prepared": {
+    "sha256": "9623dc79e4a124a48e9dca9b4dcf264c0410d80886192b9df6326789309185cc",
+    "jsonSha256": "421f96257fd2fbad4ebca774b028c48d2226b649b213aa0b4819ae6ffbbea77b"
+   },
+   "listing": {
+    "name": "デス・スター（DS-1 軌道戦闘ステーション）",
+    "faction": "empire",
+    "len": 160254.154,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
+  "deathstar_guns": {
+   "combat": {
+    "sha256": "f4452026d5728e86f75fed0b573f568a4cd20ce07504b0a2d6d679226f0dc542"
+   },
+   "design": {
+    "sha256": "fc667cc1b4fb0e36cbf5f03047dac479f31a0c54d01dd0dc2eb23f4757d3d888",
+    "jsonSha256": "b6ad3351b8b542c2c787a48eec3639f1e2a783da6830920343a6647a08e44a08",
+    "blueprintSha256": "408245be8afabe0da5504f0a2e95dc10ba75de5cb5badbf5fd0c743824712d70"
+   },
+   "prepared": {
+    "sha256": "5f3f4b2402dfe878c95ef996bc54b01ee4a822cbd2a67a9d85c37c0950d2b182",
+    "jsonSha256": "464e02b79f557c9c0bf6eff247984374c5c38a1f86bc661439667de602ebd840"
+   },
+   "listing": {
+    "name": "デス・スター（DS-1・地表の砲14万7千門）",
+    "faction": "empire",
+    "len": 160254.154,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
   "dh_omni": {
    "combat": {
     "sha256": "43f46db97d201ee710aa10dc6126204c169b91063dcf35b6d945639fe0c8ded7"
