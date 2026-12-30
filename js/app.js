@@ -18326,6 +18326,7 @@ function voyOpen(screen = 'setup', tab, msn = null) {
 }
 function voyMsnLeave() { if (!voy.msn) return; voy.msn = null; voy.setup = voy.custom || null; voy.custom = null; }
 function voyClose() {
+ if (ARR.on) arrClose();
  voy.home = false;/* 2026-12-28 opened from the first screen: 「戻る」 goes there */
  if (fed.open) voyFedClose();
  if (typeof gsCool === 'function') gsCool();vtutStop();voyMsnLeave();voy.open = false;voy.screen = null;$('#voyage').hidden = true;document.body.classList.remove('voy-on', 'form-up');voyToast(false);requestDraw();
@@ -20263,7 +20264,7 @@ function voyCtgOpsCard(c) {
  const heldC = gs.flatMap(g => R.groupDisabled(w, g));
  return `<div class="vs-card"><div class="vs-head"><h3>${esc(c.name)}</h3><span>${gs.length} 個任務群 · ${ships} 隻</span></div>
   <ul class="vs-tree">${gs.map(g => voyTgRow(g)).join('')}</ul>${heldC.length ? `<p class="vs-sub bad">航行不能艦のある任務群はジャンプできません（回収か自沈を）</p>${voyDisabledHTML(heldC, false)}` : ''}
-  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　全任務群の今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p>${go[0] ? `<div class="vs-route">${voyRouteHTML(go[0].sys, dest)}</div>` : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="ctgjump" ${eta == null ? 'disabled' : ''}>合同でジャンプ</button><button type="button" class="btn sm" data-vact="ctgjump1" ${eta == null ? 'disabled' : ''}>各個にジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div><p class="note">合同でジャンプすると、早く着く任務群は出発を遅らせて全任務群が同時に到着します。</p></div>` : ''}
+  ${dest != null ? `<div class="vs-jump"><p>→ <b>${esc(S.systems[dest].name)}</b>　全任務群の今回の停止まで <b>${eta == null ? '—' : voyClock(eta)}</b></p>${go[0] ? `<div class="vs-route">${voyRouteHTML(go[0].sys, dest)}</div>` : ''}${go[0] && !busy ? voyArrivalHTML(go[0], dest, c) : ''}<div class="vs-acts"><button type="button" class="btn sm primary" data-vact="ctgjump" ${eta == null ? 'disabled' : ''}>合同でジャンプ</button><button type="button" class="btn sm" data-vact="ctgjump1" ${eta == null ? 'disabled' : ''}>各個にジャンプ</button><button type="button" class="btn sm ghost" data-vact="nodest">取消</button></div><p class="note">合同でジャンプすると、早く着く任務群は出発を遅らせて全任務群が同時に到着します。</p></div>` : ''}
   <div class="vs-acts"><button type="button" class="btn sm" data-vact="pickdest" aria-pressed="${voy.cmd?.type === 'jump'}">ジャンプ先を選ぶ</button>${busy ? '<button type="button" class="btn sm ghost" data-vact="cancel">発進を取り消す</button>' : ''}${battle ? `<button type="button" class="btn sm warn" data-vgo="tac:${battle.sys}">${voyCan3D() ? '艦隊指揮' : '戦術図'}</button>` : ''}</div></div>`;
 }
 function voySysCard(s) {
@@ -20308,16 +20309,152 @@ const VOY_TFTURNS = [[-90, '左90°'], [-45, '左45°'], [45, '右45°'], [90, '
 // 2026-12-02 Where the group comes out of hyperspace (handoff 2026-11-20 §4.4; docs/space-hyperspace-spec-2026-11-30.md §5): the line from
 // the system it leaves may be shifted sideways, the stop on it chosen and the formation picked. The limits shown are those the side
 // knows of (the body, a moon on the line, a convoy it has found); a convoy it has not found is not shown.
-function voyArrivalHTML(g, dest) {
- const w = voy.w, o = R.arrivalOptions(w, g.id, dest);if (!o) return '';
- const a = g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}, km = v => num(Math.round(v / 1000)), stops = [[null, '既定'], [1e6, '1,000 km'], [1e7, '10,000 km'], [o.edge, '端の近く']];
- const stopBtn = ([v, n]) => { if (v == null) return `<button type="button" class="btn sm${a.stop == null ? ' on' : ''}" data-varr="stop:">${n}</button>`; const t = C.clamp(v, o.min, o.edge); return `<button type="button" class="btn sm${a.stop != null && Math.abs(o.stop - t) < 1 ? ' on' : ''}" data-varr="stop:${Math.round(t)}">${n}</button>`; };
- const offBtn = (dv, n) => `<button type="button" class="btn sm" data-varr="off:${dv}">${n}</button>`;
- const why = o.blocks.length ? `（${[...new Set(o.blocks.map(b => b.kind === 'body' ? '天体' : b.kind === 'moon' ? '月' : b.kind === 'well' ? '重力井戸' : '発見済みの船団'))].join('・')}より先には出られません）` : '';
- return `<div class="vs-arrive"><p class="vs-sub">ジャンプ後の出現位置と陣形</p>
-  <p class="vs-sub">停止位置（中心から）　<b>${km(o.stop)} km</b></p><p class="vs-sub">選べる範囲 ${km(o.min)}〜${km(o.edge)} km${why}</p><div class="vs-acts">${stops.map(stopBtn).join('')}</div>
-  <p class="vs-sub">航路からの横方向のずれ　<b>${km(o.lat)} km</b></p><div class="vs-acts">${offBtn(-1e7, '−10,000')}${offBtn(-1e6, '−1,000')}${offBtn(0, '0 に戻す')}${offBtn(1e6, '+1,000')}${offBtn(1e7, '+10,000')}</div>
-  <p class="vs-sub">出現時の陣形　<b>${esc(a.formation ? R.FORMATIONS[a.formation] || a.formation : 'いまの陣形')}</b></p><div class="vs-acts">${Object.entries(R.FORMATIONS).map(([k, n]) => `<button type="button" class="btn sm${a.formation === k ? ' on' : ''}" data-varr="form:${esc(k)}">${esc(n)}</button>`).join('')}<button type="button" class="btn sm ghost" data-varr="form:">いまの陣形</button></div></div>`;
+// 2026-12-30 (user「リアルスペースの停止位置を選べるようにして。くる方向を面と考えて面と垂直な線を引いて選ぶ形」, 「案1で作る」; docs/arrival-plane-2026-12-30.md): chosen on a page of its own: the system as the coming fleet
+// sees it, on which the point its way goes through is picked, and beside it that way from the side, on which it is picked where the fleet stops.
+const arrOf = (g, dest) => g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}, arrKm = v => num(Math.round(Math.abs(v) / 1000));
+const arrFormName = f => f ? R.FORMATIONS[f] || voyFormStore().find(t => 'tpl:' + t.id === f)?.name || f : 'いまの陣形';
+const arrStopSaid = (t, body) => Math.abs(t) < 500 ? '中心で停止' : t < 0 ? `${body ? '裏側' : '奥'} ${arrKm(t)} km で停止` : `手前 ${arrKm(t)} km で停止`;
+// off: to the right of the line seen from the middle, so to the left of the fleet that comes along it
+const arrSideSaid = off => off > 0 ? `左へ ${arrKm(off)} km` : `右へ ${arrKm(off)} km`, arrHighSaid = h => `高さ ${h > 0 ? '+' : '−'}${arrKm(h)} km`;
+function voyArrivalHTML(g, dest, ctg = null) {
+ const o = R.arrivalOptions(voy.w, g.id, dest);if (!o) return '';const a = arrOf(g, dest), said = [a.stop == null && !a.offset && !a.height ? '既定' : '', a.height ? arrHighSaid(a.height) : '', a.offset ? arrSideSaid(o.lat) : '', arrStopSaid(o.stop, !R.systemScene(voy.w, dest).noBody), a.formation ? arrFormName(a.formation) : ''].filter(Boolean);
+ return `<div class="vs-arrive"><p class="vs-sub">リアルスペースに出る位置</p><p class="vs-arr">${said.map(x => `<span>${esc(x)}</span>`).join('')}</p><div class="vs-acts"><button type="button" class="btn" data-varr="${ctg ? 'c:' + ctg.id : 'g'}">出る位置を選ぶ</button></div></div>`;
+}
+const ARR = {on: false, w: null, gs: [], dest: null, o: null, z: 'ba', drag: null, forms: false, speed: 0, up: false, want: null, key: ''};
+const ARR_NICE = v => { const e = 10 ** Math.floor(Math.log10(Math.max(1, v))), m = v / e;return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
+function arrOpen(gs, dest) {
+ const w = voy.w;gs = gs.filter(g => g && g.sys != null && g.sys === gs[0].sys && g.sys !== dest && !g.transit && !g.spool);if (!gs.length || !R.arrivalOptions(w, gs[0].id, dest)) return;
+ const a = arrOf(gs[0], dest);Object.assign(ARR, {on: true, w, gs, dest, o: {offset: a.offset ?? null, height: a.height ?? null, stop: a.stop ?? null, formation: a.formation ?? null}, drag: null, forms: false, speed: voy.speed, z: 'ba', want: null, key: ''});
+ const v = arrView(), far = Math.max(Math.abs(ARR.o.offset || 0), Math.abs(ARR.o.height || 0), Math.abs(ARR.o.stop || 0));if (far > v.half.ba * .95) ARR.z = far > v.half.pl * .95 ? 'all' : 'pl';
+ voy.speed = 0;voyRenderHud();/* the clock stands while it is chosen */ARR.up = !document.body.classList.contains('form-up');if (ARR.up) document.body.classList.add('form-up');/* a phone held upright shows it upright */
+ const el = $('#voyArr');el.hidden = false;arrBind();arrRender();requestAnimationFrame(arrRender);el.querySelector('[data-arr="back"]')?.focus({preventScroll: true});
+}
+function arrClose(apply = false) {
+ if (!ARR.on) return;const w = ARR.w, a = ARR.o, any = a.offset || a.height || a.stop != null || a.formation;let ok = true;
+ if (apply && voy.w === w) for (const g of ARR.gs) if (w.groups.get(g.id) === g && !g.transit) ok = R.setArrival(w, g.id, any ? {...(a.offset ? {offset: a.offset} : {}), ...(a.height ? {height: a.height} : {}), ...(a.stop != null ? {stop: a.stop} : {}), ...(a.formation ? {formation: a.formation} : {}), dest: ARR.dest} : null) && ok;
+ ARR.on = false;const el = $('#voyArr');el.hidden = true;el.innerHTML = '';if (ARR.up) document.body.classList.remove('form-up');if (voy.w === w && w) { if (!voy.speed) voy.speed = ARR.speed;voyRenderHud();voyRenderSide(); }Object.assign(ARR, {w: null, gs: []});if (!ok) toast('その出現位置や陣形は指定できません');
+}
+// What the page shows: the line as the group would come in, and how wide each of its three views is. The battle's reaches as far as the usual stop and the ships known there, whatever that stop is.
+function arrView() {
+ const w = ARR.w, g = ARR.gs[0], o = R.arrivalOptions(w, g.id, ARR.dest, {offset: ARR.o.offset || 0, height: ARR.o.height || null, stop: ARR.o.stop}), m = R.arrivalMarks(w, g.side, ARR.dest, o.dir), all = m.edge * 1.06, near = m.ships.reduce((n, s) => { const d = Math.max(Math.abs(s.t), Math.abs(s.off), Math.abs(s.y));return d < 3e6 ? Math.max(n, d) : n; }, 0);
+ const ba = Math.max(2.5e5, R.RULES.arrive * 1.35, near * 1.35), pl = Math.min(all, Math.max(m.body ? m.body.r * 2.25 : 1e7, ba * 3));
+ // what keeps it from going further: the one that bars it first
+ const hold = o.blocks.length && o.stop - o.min < 1e3 ? o.blocks.reduce((a, b) => b.t > a.t ? b : a) : null;
+ return {o, m, half: {ba, pl, all}, hold: hold && Math.abs(Math.min(hold.t, o.edge) - o.min) < 1 ? hold : null};
+}
+const arrTicks = (a, b, st) => { const out = [];for (let v = Math.ceil(a / st - 1e-9) * st; v <= b; v += st) out.push(Math.abs(v) < st / 2 ? 0 : v);return out; };
+const ARR_BALL = {2: ['#5d92c9', '#2b5c8f'], 3: ['#dbb78a', '#a87a4a'], 4: ['#e2f0f6', '#93b4c6'], 5: ['#b09a83', '#6f5f50'], 0: ['#9a9084', '#5b544c'], 1: ['#cf9a66', '#8d5d36']};
+// the world as the planet page has it, where that is there (its small pictures), else a ball in its colours
+function arrBall(id, x, y, r) {
+ const sy = ARR.w.sector.systems[ARR.dest], pic = typeof ppPinAt !== 'undefined' ? ppPinAt.get(sy.gal) : null, f = v => v.toFixed(1);
+ const skin = pic != null && r < 4e3 ? `<clipPath id="${id}c"><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}"/></clipPath><g clip-path="url(#${id}c)"><svg x="${f(x - r)}" y="${f(y - r)}" width="${f(2 * r)}" height="${f(2 * r)}" viewBox="${pic % PP_COLS} ${Math.floor(pic / PP_COLS)} 1 1" preserveAspectRatio="none"><image href="data/worlds/_pins.webp?v=${PP_V}" width="${PP_COLS}" height="${ppRows}" preserveAspectRatio="none"/></svg></g>` : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${id}b)"/>`;
+ return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * (r > 2e3 ? 1.004 : 1.025))}" fill="#6fb4ff" fill-opacity=".28"/>${skin}<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${id}s)"/>`;
+}
+function arrDefs(id) {
+ const c = ARR_BALL[ARR.w.sector.systems[ARR.dest].planet?.kind] || ARR_BALL[5];
+ return `<defs><pattern id="${id}h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#ff6a4a" fill-opacity=".13"/><rect width="2.5" height="8" fill="#ff7a5c" fill-opacity=".6"/></pattern><radialGradient id="${id}b" cx=".42" cy=".36" r=".75"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient><radialGradient id="${id}s" cx=".42" cy=".36" r=".7"><stop offset=".4" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#01040a" stop-opacity=".72"/></radialGradient><radialGradient id="${id}m" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#d7dbe0"/><stop offset="1" stop-color="#565c66"/></radialGradient></defs>`;
+}
+// The reach of a body on the ways past it (R.arriveOver), seen along them: x sideways, its middle cy over the plane.
+function arrReach(id, X, Y, k, off, cy, r) {
+ const s = cy > 0 ? -1 : 1, sr = Math.hypot(r, cy) * k, f = v => v.toFixed(1), a = X(off - r), b = X(off + r);
+ return `<path d="M${f(a)} ${f(Y(cy))}V${f(Y(0))}A${f(sr)} ${f(sr)} 0 0 ${s > 0 ? 1 : 0} ${f(b)} ${f(Y(0))}V${f(Y(cy))}A${f(r * k)} ${f(r * k)} 0 0 ${s > 0 ? 1 : 0} ${f(a)} ${f(Y(cy))}z" fill="url(#${id}h)" stroke="#ff7a5c" stroke-opacity=".75" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+}
+// The frame of each view: where the middle of the system and the plane lie on it, and px to the metre.
+function arrFrame(kind, W, H, v) {
+ const half = v.half[ARR.z], cy = v.m.body?.y ?? 0, h = v.o.y ?? 0;
+ if (kind === 'face') { const k = Math.min(W, H) / 2 / half, mid = ARR.z === 'ba' ? 0 : ARR.z === 'pl' ? cy * .4 : cy * .7;return {k, x0: W / 2, y0: H / 2 + mid * k}; }
+ const k = W / 2 / (half * 1.04), top = 62, low = H - 30, mid = (h + (ARR.z === 'ba' ? 0 : ARR.z === 'pl' ? Math.max(cy * .5, h - (low - top) / k) : cy)) / 2;let y0 = (top + low) / 2 + mid * k;const y = y0 - h * k;y0 += C.clamp(y, top, low) - y;return {k, x0: W / 2, y0};
+}
+const ARR_SHIP = (x, y, s, c, d = 1) => `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s * d} ${s})" d="M12 0L-10 -5.5L-7 0L-10 5.5z" fill="${c}" stroke="#05080f" stroke-width="1.2"/>`;
+const arrGroup = (list, px, gap = 26) => { const out = [];for (const s of list) { const p = px(s), q = out.find(q => q.own === s.own && Math.hypot(q.x - p[0], q.y - p[1]) < gap);if (q) q.n++; else out.push({x: p[0], y: p[1], n: 1, own: s.own}); }return out; };
+function arrFace(W, H, v) {
+ const F = arrFrame('face', W, H, v), {k} = F, X = off => F.x0 - off * k, Y = y => F.y0 - y * k, st = ARR_NICE(66 / k), o = v.o, m = v.m, x = X(o.lat), y = Y(o.y ?? 0), f = q => q.toFixed(1);let g = '';
+ for (const u of arrTicks((F.x0 - W) / k, F.x0 / k, st)) g += `<path d="M${f(X(u))} 0V${H}" class="gr"/>`;
+ const hs = arrTicks((F.y0 - H) / k, F.y0 / k, st);for (const h of hs) if (h) g += `<path d="M0 ${f(Y(h))}H${W}" class="gr"/>`;
+ if (m.body) g += arrBall('vaf', X(m.body.off), Y(m.body.y), m.body.r * k);
+ for (const q of m.moons) g += `<circle cx="${f(X(q.off))}" cy="${f(Y(q.y))}" r="${f(Math.max(3.5, q.r * k))}" fill="url(#vafm)"/>`;
+ if (m.body) g += arrReach('vaf', X, Y, k, 0, m.body.y, m.body.r);for (const q of m.moons) if (q.keep * k > 2) g += arrReach('vaf', X, Y, k, q.off, q.y, q.keep);
+ for (const z of m.wells) g += `<circle cx="${f(X(z.off))}" cy="${f(Y(z.y))}" r="${f(z.r * k)}" fill="url(#vafh)" fill-opacity=".6" stroke="#ff7a5c" stroke-dasharray="4 3"/>`;
+ g += `<path d="M0 ${f(Y(0))}H${W}" class="pl"/>`;for (const h of hs) { const ty = Y(h) - 4;if (ty > 34 && ty < H - 2) g += `<text class="dim" x="${W - 6}" y="${f(ty)}" text-anchor="end">${h ? (h > 0 ? '+' : '−') + arrKm(h) : '戦場の高さ'}</text>`; }
+ g += arrShips(m, s => [X(s.off), Y(s.y)], 'M-5 2L0 -4L5 2z');
+ if (m.body && ARR.z !== 'ba') g += `<text class="big" x="${f(X(m.body.off))}" y="${f(ARR.z === 'all' ? Y(m.body.y) + m.body.r * k + 15 : Math.min(H - 10, Y(m.body.y) + 5))}" text-anchor="middle">${esc(m.body.name)}</text>`;
+ if (ARR.z === 'all') for (const q of m.moons) g += `<text x="${f(X(q.off))}" y="${f(Y(q.y) + 21)}" text-anchor="middle">${esc(q.name)}</text>`;
+ const cx = C.clamp(x, 24, W - 24), cy = C.clamp(y, 24, H - 24), off = cx !== x || cy !== y;
+ g += `${off ? '' : `<path d="M${f(x)} ${f(y)}V${f(Y(0))}" class="dr"/>`}<circle cx="${f(cx)}" cy="${f(cy)}" r="22" class="hd"${off ? ' stroke-dasharray="5 4"' : ''}/><path d="M${f(cx - 31)} ${f(cy)}h18m26 0h18M${f(cx)} ${f(cy - 31)}v18m0 26v18" class="cr"/><circle cx="${f(cx)}" cy="${f(cy)}" r="3.5" fill="#fff"/>`;
+ return `<svg width="${W}" height="${H}" aria-hidden="true">${arrDefs('vaf')}${g}<text class="big" x="12" y="22">① 来る方向から見た面</text></svg>`;
+}
+function arrShips(m, px, d) {
+ let g = '';for (const q of arrGroup(m.ships, px)) { const c = q.own ? '#7fd4ff' : '#ff7a5c';g += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="11" fill="${q.own ? '#7fd4ff' : 'url(#vafh)'}" fill-opacity="${q.own ? .1 : 1}" stroke="${c}" stroke-dasharray="4 3"/><path transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})" d="${d}" fill="${c}" stroke="#05080f"/><text class="${q.own ? '' : 'rd'}" x="${q.x.toFixed(1)}" y="${(q.y + 25).toFixed(1)}" text-anchor="middle">${q.own ? '味方' : '見つけた敵'}</text>`; }return g;
+}
+function arrSide(W, H, v) {
+ const F = arrFrame('side', W, H, v), {k} = F, X = t => F.x0 - t * k, Y = y => F.y0 - y * k, st = ARR_NICE(74 / k), o = v.o, m = v.m, y = Y(o.y ?? 0), x = X(o.stop), f = q => q.toFixed(1);let g = '';
+ const ts = arrTicks((F.x0 - W) / k, F.x0 / k, st);for (const t of ts) g += `<path d="M${f(X(t))} 0V${H}" class="gr"/>`;
+ // what the line does not pass near is faint
+ if (m.body) g += `<g opacity="${Math.abs(o.lat) <= m.body.r ? 1 : .4}">${arrBall('vas', X(m.body.t), Y(m.body.y), m.body.r * k)}</g>`;
+ for (const q of m.moons) { const on = Math.abs(q.off - o.lat) <= q.keep;g += `<g opacity="${on ? 1 : .4}"><circle cx="${f(X(q.t))}" cy="${f(Y(q.y))}" r="${f(Math.max(3.5, q.r * k))}" fill="url(#vasm)"/>${on ? arrReach('vas', X, Y, k, q.t, q.y, q.keep) : ''}${ARR.z === 'all' ? `<text x="${f(X(q.t))}" y="${f(Y(q.y) + 20)}" text-anchor="middle">${esc(q.name)}</text>` : ''}</g>`; }
+ for (const z of m.wells) if (Math.abs(z.off - o.lat) < z.r) g += `<circle cx="${f(X(z.t))}" cy="${f(Y(z.y))}" r="${f(Math.sqrt(z.r ** 2 - (z.off - o.lat) ** 2) * k)}" fill="url(#vash)" fill-opacity=".6" stroke="#ff7a5c" stroke-dasharray="4 3"/>`;
+ g += `<path d="M0 ${f(Y(0))}H${W}" class="pl"/>`;for (const t of ts) if (X(t) > 26 && X(t) < W - 26) g += `<text class="dim" x="${f(X(t))}" y="${H - 7}" text-anchor="middle">${t ? arrKm(t) : '中心'}</text>`;
+ g += arrShips(m, s => [X(s.t), Y(s.y)], 'M5 0L-5 -3L-5 3z');
+ const lim = C.clamp(X(o.min), 0, W), cx = C.clamp(x, 26, W - 26), out = cx !== x;
+ g += `<path d="M0 ${f(y)}H${f(Math.min(x, W))}" class="go"/><path d="M${f(C.clamp(x, 0, W))} ${f(y)}H${f(lim)}" class="on"/>${lim < W && o.blocks.length ? `<path d="M${f(lim)} ${f(y)}H${W}M${f(lim)} ${f(y - 9)}v18" class="no"/>` : ''}<path d="M10 ${f(y - 7)}l9 7l-9 7" class="ar"/>`;
+ if (o.y) g += `<path d="M${f(cx)} ${f(y)}V${f(Y(0))}" class="dr"/>`;
+ g += `<circle cx="${f(cx)}" cy="${f(y)}" r="22" class="hd"${out ? ' stroke-dasharray="5 4"' : ''}/>${ARR_SHIP(cx, y, 1.15, '#ffe3b8')}<path d="M${f(cx - 28)} ${f(y - 5)}l-5 5l5 5M${f(cx + 28)} ${f(y - 5)}l5 5l-5 5" class="cr"/>`;
+ const said = arrStopSaid(o.stop, !!m.body);g += `<text class="am big" x="${f(C.clamp(cx, 76, W - 76))}" y="${f(y - 30 < 52 && cx < 190 ? y + 42 : y - 30)}" text-anchor="middle">${esc(said)}</text>`;
+ return `<svg width="${W}" height="${H}" aria-hidden="true">${arrDefs('vas')}${g}<text class="big" x="12" y="22">② 面と垂直な線</text><text class="dim" x="12" y="38">横から見た図　km</text></svg>`;
+}
+const arrBlockName = (b, v) => b.kind === 'body' ? v.m.body?.name || '天体' : b.kind === 'moon' ? R.systemScene(ARR.w, ARR.dest).moons.find(m => m.id === b.id)?.name || '月' : b.kind === 'well' ? '重力井戸' : '見つけた敵';
+function arrRender() {
+ if (!ARR.on) return;const w = ARR.w, el = $('#voyArr'), g = ARR.gs[0];if (voy.w !== w || !w.groups.has(g.id) || g.transit || g.spool || g.sys == null || g.sys === ARR.dest) { arrClose(); return; }
+ const v = arrView(), o = v.o, S = w.sector.systems, B = (act, html, c = '', more = '') => `<button type="button" class="fm-b ${c}" data-arr="${act}" ${more}>${html}</button>`, a = ARR.o, unit = arrUnit(v);
+ // over what bars it, where that is not further up than the space goes
+ const high = v.hold?.clear == null ? null : v.hold.kind === 'body' && ARR.want < o.min - 1e3 ? Math.min(v.hold.clear, R.arriveNeeds(-ARR.want, v.hold.clear))/* as high as the place the finger was at asks */ : v.hold.clear, up = high != null && high < o.heights[1] ? Math.ceil((high + 1e3) / 1e4) * 1e4 : null, h0 = a.height || 0, lane = !v.hold && R.jumpOffLane(w, {...g, units: [], flag: null, arrive: {offset: a.offset || 0, height: a.height || 0, dest: ARR.dest}}, {route: {path: R.routeItinerary(w.sector, g.sys, ARR.dest)?.segments?.[0]?.path || []}, dest: ARR.dest});
+ const note = v.hold ? `<div class="va-why bad"><span>${esc(arrBlockName(v.hold, v))}より先には出られません</span>${up != null && up <= o.heights[1] && up > h0 ? `<button type="button" class="fm-b pr" data-arr="up:${up}">${arrKm(up - h0)} km 上げる</button>` : ''}</div>` : lane ? `<div class="va-why"><span>航路から外れるので、移動に${num(R.LANE_WAY.offK, 1)}倍かかります</span></div>` : '';
+ const step = (k, name, said, on) => `<div class="va-st${on ? ' on' : ''}" role="group" aria-label="${name}"><button type="button" data-arr="${k}:-1" aria-label="${name}を減らす">−</button><div><small>${name}</small><b>${said}</b></div><button type="button" data-arr="${k}:1" aria-label="${name}を増やす">＋</button></div>`;
+ const forms = ARR.forms ? `<div class="va-forms" role="group" aria-label="陣形">${[['', 'いまの陣形'], ...Object.entries(R.FORMATIONS), ...voyFormStore().map(t => ['tpl:' + t.id, t.name])].map(([k, n]) => B('form:' + esc(k), esc(n), (a.formation || '') === k ? 'pr' : '', `aria-pressed="${(a.formation || '') === k}"`)).join('')}</div>` : '';
+ const html = `<header class="va-top">${B('back', fmIc('back'), 'ic', 'aria-label="戻る"')}<div class="va-ti"><h2>リアルスペースに出る位置</h2><p>${esc(ARR.gs.length > 1 ? R.ctgOf(w, g)?.name || g.name : g.name)} → ${esc(S[ARR.dest].name)}<span>（${esc(S[o.from]?.name || '')}方面から）</span></p></div><div class="fm-seg" role="group" aria-label="見る広さ">${[['all', '全体'], ['pl', v.m.body ? '惑星' : '宙域'], ['ba', '戦場']].map(([k, n]) => `<button type="button" data-arr="z:${k}" aria-pressed="${ARR.z === k}">${n}</button>`).join('')}</div></header>
+  <div class="va-pane face" data-arrpane="face"></div><div class="va-pane side"><div data-arrpane="side"></div>${note}</div>
+  <div class="va-steps">${step('h', '高さ', `${h0 > 0 ? '+' : h0 < 0 ? '−' : ''}${arrKm(h0)}`, !!h0)}${step('s', o.lat > 499 ? '左へ' : o.lat < -499 ? '右へ' : '左右', arrKm(o.lat), !!a.offset)}${step('t', o.stop < -499 ? '奥へ' : '手前', arrKm(o.stop), a.stop != null)}</div>
+  <div class="va-acts">${B('reset', '既定', '', a.offset || a.height || a.stop != null ? '' : 'disabled')}${B('forms', esc(arrFormName(a.formation)), '', `aria-expanded="${ARR.forms}"`)}${B('ok', 'ここに出る', 'pr')}</div>${forms}`;
+ if (ARR.key !== html) { const t = document.createElement('div');t.innerHTML = html;const keep = {};for (const p of el.querySelectorAll('[data-arrpane]')) keep[p.dataset.arrpane] = p;const was = document.activeElement?.dataset?.arr;for (const p of t.querySelectorAll('[data-arrpane]')) if (keep[p.dataset.arrpane]) p.replaceWith(keep[p.dataset.arrpane]);/* the finger is on them */el.replaceChildren(...t.childNodes);ARR.key = html;if (was && !ARR.drag) el.querySelector(`[data-arr="${CSS.escape(was)}"]`)?.focus({preventScroll: true}); }
+ for (const p of el.querySelectorAll('[data-arrpane]')) { const W = Math.round(p.clientWidth), H = Math.round(p.clientHeight);if (W > 20 && H > 20) p.innerHTML = p.dataset.arrpane === 'face' ? arrFace(W, H, v) : arrSide(W, H, v); }
+ el.querySelector('[data-arrpane="face"]').setAttribute('aria-label', '通る点');el.dataset.unit = unit;
+}
+const arrUnit = v => Math.max(1000, ARR_NICE(v.half[ARR.z] / 40));
+function arrMove(k, val, v) {
+ const a = ARR.o, w = ARR.w;
+ if (k === 'h') { const h = C.clamp(Math.round(val / 1000) * 1000, ...v.o.heights);a.height = h || null; }
+ else if (k === 's') { const l = Math.round(val / 1000) * 1000, R1 = v.m.edge * .98;a.offset = C.clamp(l, -R1, R1) || null; }
+ else { a.stop = val == null ? null : Math.round(val / 1000) * 1000;ARR.want = a.stop; }
+ if (a.stop != null) { const o = R.arrivalOptions(w, ARR.gs[0].id, ARR.dest, {offset: a.offset || 0, height: a.height, stop: a.stop});a.stop = o.stop; }
+}
+function arrPress(act) {
+ const v = arrView(), i = act.indexOf(':'), k = i < 0 ? act : act.slice(0, i), x = i < 0 ? '' : act.slice(i + 1), a = ARR.o, u = arrUnit(v);if (k !== 'forms') ARR.forms = false;
+ if (k === 'back') { arrClose(); return; }if (k === 'ok') { arrClose(true); return; }
+ if (k === 'z') ARR.z = x;else if (k === 'reset') { Object.assign(a, {offset: null, height: null, stop: null});ARR.want = null; } else if (k === 'forms') ARR.forms = !ARR.forms;else if (k === 'form') a.formation = x || null;
+ else if (k === 'up') { arrMove('h', +x, v);if (ARR.want != null) arrMove('t', ARR.want, arrView()); }
+ else { const grid = q => { const n = q / u;return (+x > 0 ? Math.floor(n + 1e-6) + 1 : Math.ceil(n - 1e-6) - 1) * u; };if (k === 'h') arrMove('h', grid(a.height || 0), v);
+  /* more: away from the line, on the side it is on; along the line: further in */else if (k === 's') { const l = v.o.lat, s = l < 0 ? -1 : 1;arrMove('s', s * grid(Math.abs(l)), v); }else { const t = v.o.stop, s = t < 0 ? -1 : 1;arrMove('t', s * grid(Math.abs(t)), v); } }
+ arrRender();
+}
+function arrPoint(e, first) {
+ const D = ARR.drag, p = D.el, b = p.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, W = p.clientWidth, H = p.clientHeight, v = arrView(), F = D.F, o = v.o;
+ if (D.kind === 'face') {
+  const px = F.x0 - o.lat * F.k, py = F.y0 - (o.y ?? 0) * F.k;if (first) D.d = Math.hypot(px - x, py - y) < 34 ? [px - x, py - y] : [0, 0];/* held by its mark it moves with the finger; elsewhere it goes there */
+  const off = (F.x0 - x - D.d[0]) / F.k, h = (F.y0 - y - D.d[1]) / F.k, st = 10 ** Math.max(3, Math.floor(Math.log10(2 / F.k))), sn = q => Math.abs(q * F.k) < 6 ? 0 : Math.round(q / st) * st;arrMove('s', sn(off), v);arrMove('h', sn(h), v);
+ } else { const px = F.x0 - o.stop * F.k;if (first) D.d = [Math.abs(px - x) < 34 ? px - x : 0, 0];const st = 10 ** Math.max(3, Math.floor(Math.log10(2 / F.k)));arrMove('t', Math.round((F.x0 - x - D.d[0]) / F.k / st) * st, v); }
+ arrRender();
+}
+function arrBind() {
+ const el = $('#voyArr');if (el.dataset.ready) return;el.dataset.ready = '1';let hold = 0;const stop = () => { clearTimeout(hold);hold = 0; };
+ el.addEventListener('click', e => { e.stopPropagation();const b = e.target.closest('[data-arr]');if (b && !b.disabled && !(b.dataset.held && delete b.dataset.held)) arrPress(b.dataset.arr);else if (!b && ARR.forms) { ARR.forms = false;arrRender(); } });
+ el.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.va-st [data-arr]');if (b) { const act = b.dataset.arr, go = () => { if (!ARR.on) return;arrPress(act);const q = el.querySelector(`[data-arr="${CSS.escape(act)}"]`);if (q) q.dataset.held = '1';hold = setTimeout(go, 90); };stop();hold = setTimeout(go, 420);return; }/* held down it goes on */
+  const p = e.target.closest('[data-arrpane]');if (!p || ARR.drag || e.button) return;e.preventDefault();ARR.forms = false;const v = arrView();ARR.drag = {id: e.pointerId, el: p, kind: p.dataset.arrpane, d: [0, 0], F: arrFrame(p.dataset.arrpane, p.clientWidth, p.clientHeight, v)};try { p.setPointerCapture(e.pointerId); } catch (x) { /* a made event */ }arrPoint(e, true);
+ });
+ el.addEventListener('pointermove', e => { if (ARR.drag?.id === e.pointerId) arrPoint(e); });
+ for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, e => { stop();if (ARR.drag?.id === e.pointerId) { ARR.drag = null;arrRender(); } });
+ el.addEventListener('contextmenu', e => e.preventDefault());window.addEventListener('resize', () => { if (ARR.on) arrRender(); });
+ window.addEventListener('keydown', e => { if (!ARR.on) return;if (e.key === 'Escape') { e.preventDefault();e.stopImmediatePropagation();if (ARR.forms) { ARR.forms = false;arrRender(); } else arrClose(); } else if (e.code === 'Space' && !e.target.closest?.('button')) { e.preventDefault();e.stopImmediatePropagation(); } }, true);
 }
 function voyFormHTML(cur, gs = []) {
  const w = voy.w, tpls = voyFormStore(), one = gs.length === 1 ? gs[0] : null;
@@ -20822,13 +20959,7 @@ function voySidebarClick(e) {
  if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
- if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
-  // 2026-12-02 (regression review) only what was chosen is kept: the default stop and a shift of 0 are no choice, and a choice made for another destination is dropped
-  if (k === 'stop') { if (v) a.stop = +v; else delete a.stop; } else if (k === 'off') { const n = +v === 0 ? 0 : (a.offset || 0) + +v; if (n) a.offset = n; else delete a.offset; } else if (k === 'form') { if (v) a.formation = v; else delete a.formation; }
-  if (!R.setArrival(w, g.id, a.stop == null && a.offset == null && a.formation == null ? null : a)) { toast('その出現位置や陣形は指定できません'); return; }
-  // keep the choice inside what the line allows now (the shift changes the range of the stop)
-  { const o = g.arrive && R.arrivalOptions(w, g.id, dest); if (o) { const b = {...g.arrive}; if (b.offset != null) b.offset = o.lat; if (b.stop != null) b.stop = C.clamp(b.stop, o.min, o.edge); R.setArrival(w, g.id, b); } }
-  voyRenderSide(); return; }
+ if (d.varr != null) { const c = d.varr.startsWith('c:') ? w.ctgs.get(d.varr.slice(2)) : null, g = c ? null : w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final;if (dest != null) arrOpen(c ? voyCtgGroups(c).filter(h => !h.transit && h.sys != null && h.sys !== dest) : [g], dest);return; }/* 2026-12-30 */
  if (d.vsplit) { voy.splitSel = voy.splitSel || new Set(); if (b.checked) voy.splitSel.add(d.vsplit); else voy.splitSel.delete(d.vsplit); return; }
  if (d.vmerge) { if (R.mergeGroups(w, voy.sel.group, d.vmerge)) toast('任務群を合流しました'); voyRenderSide(); return; }
  if (d.vsend) { const sys = voy.screen === 'tac' ? voy.tac.sys : voy.sel.sys, r = R.orderJump(w, d.vsend, sys); toast(r.ok ? `${esc(w.groups.get(d.vsend)?.name || '')} を ${esc(w.sector.systems[sys].name)} へ（到着まで ${voyClock(r.eta)}）` : esc(r.why)); voyRenderSide(); return; }
