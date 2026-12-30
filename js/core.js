@@ -5937,12 +5937,16 @@ function surfaceComponents(g){const n=g.triangles.length/9;if(n<2)return[g];cons
 // original face mesh remains the physical skin; only its externally open
 // fragments are selectable and available for surface functions.
 const surfaceExposureUV=new WeakMap(),surfaceExposureValidation=new WeakMap();
+// 2026-12-31 (docs/survey-handover-2026-12-31.md) A ball or a cylinder is made anew at every survey; as long as it comes out the same it keeps its triangles, and with them its number (surfaceMeshId): what was noted of the faces beside it holds.
+const SURFACE_BARE_BODIES=new WeakMap();
+function surfaceBareBody(p,T){const old=SURFACE_BARE_BODIES.get(p);if(old&&structuralSameTriangles(old,T))return old;SURFACE_BARE_BODIES.set(p,T);return T;}
 function surfaceExposureMeshes(ship,hosts){
  const out=hosts.map((h,i)=>({...h,index:i,b:solidMeshBounds(h.T),sections:new Map()})),known=new Set(hosts.map(h=>h.part));
  for(const p of ship.parts||[]){if(p.surfacePatch||p._surfaceAdapter||known.has(p))continue;const q=surfaceBareShape(p);let T=q?.T||(q?.shape?structTriangles(q.shape):null);
   if(!T&&q?.round)T=capsuleTriangles(p);
   if(!T&&q&&!(q.h>0))T=ellipsoidTriangles({k:'struct',form:'ellipsoid',c:p.c,s:[p.d,p.d,p.d]});
   if(!T&&q){const m=partDims(p),fr=frameAxis(p.dir||[1,0,0]),rings=[-1,1].map(s=>Array.from({length:32},(_,i)=>add(p.c,add(mul(fr.u,s*m.l/2),add(mul(fr.v,Math.cos(i*Math.PI/16)*m.rad),mul(fr.w,Math.sin(i*Math.PI/16)*m.rad)))))),a=[];for(let i=0;i<32;i++){const j=(i+1)%32;triangulateFan([rings[0][i],rings[0][j],rings[1][j],rings[1][i]],a);}triangulateFan(rings[0].slice().reverse(),a);triangulateFan(rings[1],a);T=Float32Array.from(a);}
+  if(T?.length)T=surfaceBareBody(p,T);
   if(T?.length)out.push({host:'p'+p.id,part:p,T,index:out.length,b:solidMeshBounds(T),sections:new Map(),bare:true/* no skin of its own */});
  }return out.filter(h=>h.T.length&&h.b.every(Number.isFinite));
 }
@@ -6170,7 +6174,7 @@ function shipHeld(ship){
 // ship is taken over, so a body has its numbers back where it comes out the same.
 function heldBodies(ship){const out=new Map();if(!surfaceCache.has(ship)&&!surveyBegun.has(ship))return out;for(const m of surfaceExposureMeshes(ship,surfaceHosts(ship)))out.set(m.host,m.T);for(const q of ship.parts)if(isStructuralPart(q))out.set('q'+q.id,structTriangles(q));out.set('hull*',hullGeo(ship).tris);return out;}
 function heldFaces(ships){
- const rows=[],outer=[],row=(at,k,T)=>{const id=SURFACE_MESH_IDS.get(T);if(id)rows.push([at,k,T,id,SURFACE_EXPOSED_MEMO.get(T)||null]);};
+ const rows=[],outer=[],row=(at,k,T)=>{const memo=SURFACE_EXPOSED_MEMO.get(T)||null;if(memo/* 2026-12-31 the main hull is looked at first: it has notes before anything asks for its number */||SURFACE_MESH_IDS.has(T))rows.push([at,k,T,surfaceMeshId(T),memo]);};
  try{ships.forEach((s,i)=>{if(s)for(const [k,T] of heldBodies(s))row(i,k,T);});for(const [k,T] of SOLID_SHARED.get(ships[0])||[]){row(-1,k,T);const o=SOLID_OUTER.get(T);if(o)outer.push([k,o]);}}catch(e){return null;}
  return {next:surfaceMeshNext,rows,outer};
 }
@@ -24394,7 +24398,7 @@ function syncAviationSurfaces(ship){
  const envelope=aviationEnvelope(ship);for(const h of ship.hatches.filter(h=>h.surface&&!h.hullOwner)){const p=ship.parts.find(p=>p.id===h.bay&&p.k==='hangar'),contact=p&&aviationContact(ship,p,h.face,envelope);h._surfaceBounds=contact?.bounds?.slice()||null;h._surfaceMode=contact?.mode||null;h._surfaceArea=contact?.area||0;if(!h._surfaceBounds)continue;const b=h._surfaceBounds,{axis,longAxis,widthAxis}=hatchAxes(h),mid=(b[widthAxis]+b[widthAxis+3])/2;h.a=[0,0,0];h.b=[0,0,0];for(const q of [h.a,h.b]){q[axis]=b[axis+(h.n[axis]>0?3:0)];q[widthAxis]=mid;}h.a[longAxis]=b[longAxis];h.b[longAxis]=b[longAxis+3];h.w=b[widthAxis+3]-b[widthAxis];}
  if(ship.parts.some(isHullStructure))for(const h of ship.hatches.filter(h=>h.surface&&!h.hullOwner))adoptAviationHullHatch(ship,h);
  /* 2026-11-21: re-measuring baked hull openings on load was withdrawn (it replaced the Venator's authored hatches with new ones). */
- const signature=JSON.stringify(ship.hatches.filter(h=>h.surface).map(h=>[h.id,h.k,h._surfaceBounds]));if(ship._aviationSurfaceKey!==signature){ship._aviationSurfaceKey=signature;for(const key of ['_cache','_portalGeo','_solidHull','_referenceHull','_armoredMaterial','_interiorKey'])delete ship[key];}
+ const signature=JSON.stringify(ship.hatches.filter(h=>h.surface).map(h=>[h.id,h.k,h._surfaceBounds]));const was=ship._aviationSurfaceKey??'[]'/* 2026-12-31 signed for the first time, without an opening of a bay's face: nothing has moved, and its meshes stay (docs/survey-handover-2026-12-31.md) */;ship._aviationSurfaceKey=signature;if(was!==signature){for(const key of ['_cache','_portalGeo','_solidHull','_referenceHull','_armoredMaterial','_interiorKey'])delete ship[key];}
  }finally{delete ship._aviationSyncing;}
 }
 
