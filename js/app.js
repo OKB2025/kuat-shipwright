@@ -12662,7 +12662,7 @@ function trialCamera(dt){
  if(trial.ground||trial.low){const e=tv.add(trial.P,view.eye()),v=tv.norm(e),low=trialSys().planet.radius+(typeof trialLandAt==='function'?trialLandAt(e):0)+C.clamp(trial.p.len*.05,.5,5)-tv.len(e);if(low>0)c.target=tv.add(c.target,v,low);}/* #181 the eye stays above the ground: the view is raised, not turned */
  if(typeof trialYardEye==='function')trialYardEye(c);
  if(typeof trialPortEye==='function')trialPortEye(c);
- if(trial.spectate&&trial.specCam!=='fleet'&&!trial.cine&&typeof planRide==='function')planRide(c);
+ if(trial.spectate&&trial.specCam!=='fleet'&&!trial.cine&&typeof planRide==='function')planRide(c,dt);else trial.deckLean=null;
  const k=trial.cine;if(k){const us=(trial.battle?.b.units||[]).filter(u=>k.ids.includes(u.id)&&!u.dead);if(!us.length)spaceCineEnd();else{const cw=us.reduce((a,u)=>tv.add(a,spaceWorld(u),1/us.length),[0,0,0]),loc=trialApplyT(trial.camF,k.dirW);c.target=tv.add(tv.sub(cw,trial.P),k.lead,-k.L*.6);c.r=k.r;c.ph=Math.acos(C.clamp(loc[1],-1,1));c.th=Math.atan2(loc[2],loc[0]);c.far=Math.max(c.far,k.r*14);}}
  // 2026-12-02 The fleet view (handoff 2026-11-20 §10: 味方艦隊全体を俯瞰する操作可能なカメラ視点): the orbit centre is the middle of the player's ships in the
  // system, not the followed ship; a drag turns it and the wheel or a pinch zooms it, as in every other view.
@@ -23136,7 +23136,9 @@ function planSign(ctx, q) {
 }
 // While its window has the left half, what the fleet's view is on stands in the middle of the other.
 // The ship the view rides with stands clear of the deck at the foot of the screen, and with the map open in the middle of the part it leaves free.
-function planRide(c) { if (!deckOn()) return;c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT * (PLAN.open ? 1 : .7)));if (PLAN.open) deckRaise(c); }
+// 2026-12-31 (user「不自然にカメラ移動があるのは何故？」) As the deck comes up or goes the ship moves to her place over it in DECK_LEAN s: at the end of a ride through hyperspace she had jumped there in one picture, and was seen from the level instead of from above.
+const DECK_LEAN = 1.6;/* ★ */
+function planRide(c, dt = 0) { const on = deckOn() ? 1 : 0, was = trial.deckLean;trial.deckLean = was == null ? on : C.clamp(was + C.clamp(on - was, -dt / DECK_LEAN, dt / DECK_LEAN), 0, 1);const x = trial.deckLean, k = x * x * (3 - 2 * x);if (k > 0) c.target = tv.sub(c.target, tv.scale(trialCol(trial.camF, 1), c.r * TRIAL_CAM_LIFT * (PLAN.open ? 1 : .7) * k));if (on && PLAN.open) deckRaise(c); }
 function planAside(c) { if (!PLAN.open || !deckOn()) return;const v = view?.canvas, W = v?.clientWidth || 0, H = v?.clientHeight || 1;if (W <= 760 && H > W) return;const k = 2 * c.r * Math.tan((c.fov || .8) / 2) * W / H * .25;c.target = tv.add(c.target, trialApply(trial.camF, [Math.sin(c.th), 0, -Math.cos(c.th)]), -k); }
 
 // ---------- the operation plan before the battle (始める前の作戦図) ----------
