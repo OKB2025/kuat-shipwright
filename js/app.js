@@ -12617,12 +12617,11 @@ function haltLook(){
  const near=haltFoe(u);
  if(near){B.haltSeen=u.id+':'+u.emergencyStop;trial.haltTurn={e:near,sys:q.sys,uid:u.id,own:R.systemUnits(q.w,q.sys).filter(e=>e.side===u.side&&e!==u&&!C.craftUnit(e)&&R.alive(e)),t:0};}
 }
-function haltFoe(u){const q=trial.rts;let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!voy3DSeen(e)&&!voyInSight(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}return near;}
-// Out of hyperspace the eye needs no sweep: it stands from the start where the sweep would have ended, and the ships come in past it (voyFollowStep).
+function haltFoe(u,all=false){const q=trial.rts;let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!all&&!voy3DSeen(e)&&!voyInSight(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}return near;}
+// Out of hyperspace the sweep is made while the eye itself still rushes in and nothing is near: from then on it stands still, and the ships come in past it (voyFollowStep).
 function haltView(u){
- const q=trial.rts,B=trial.battle,c=view?.cam;if(!c||u.emergencyStop==null||q.w.time-u.emergencyStop>8)return;const e=haltFoe(u);if(!e)return;B.haltSeen=u.id+':'+u.emergencyStop;trial.haltTurn=null;
- const from=trial.jump?.to||spaceWorld(u),far=trialCamRange(c.r*HALT_TURN.back),loc=trialApplyT(trial.camF,tv.norm(tv.sub(spaceWorld(e),from))),ph=C.clamp(Math.acos(C.clamp(-loc[1],-1,1))-.2,.12,2.9),own=R.systemUnits(q.w,q.sys).filter(x=>x.side===u.side&&x!==u&&!C.craftUnit(x)&&R.alive(x));
- c.th=Math.atan2(-loc[2],-loc[0])-haltSide({...e,own},{r:far,ph},from);c.ph=ph;c.r=far;trial.haltCalm=performance.now()+(trial.jump?.S||0)*1000+HALT_TURN.calm*1000;
+ const q=trial.rts,B=trial.battle;if(u.emergencyStop==null||q.w.time-u.emergencyStop>8)return;const e=haltFoe(u,true);if(!e)return;B.haltSeen=u.id+':'+u.emergencyStop;
+ trial.haltTurn={e,sys:q.sys,uid:u.id,own:R.systemUnits(q.w,q.sys).filter(x=>x.side===u.side&&x!==u&&!C.craftUnit(x)&&R.alive(x)),t:0,calm:HALT_TURN.calm+Math.max(0,(trial.jump?.S||0)-HALT_TURN.s)+Math.max(0,...[...(B.ride?.values()||[])].map(r=>r.off))/* until the last of them is in */};
 }
 // The battle that opens as she is halted: true where the sweep is on, or sets out now, and does what the battle's turn to the nearest enemy (t) would.
 function haltLookAt(t){
@@ -12645,7 +12644,7 @@ function haltTurnStep(c,dt){
  if(!u||!R.alive(u)||!h.e.pos||trial.rts.sys!==h.sys||trial.cine||B?.spectate&&(B.follow!==h.uid||B.followSq!=null||trial.specCam==='fleet')||h.last&&(c.th!==h.last[0]||c.ph!==h.last[1]||c.r!==h.last[2])){trial.haltTurn=null;return;}
  const from=trial.jump?.to||(B?.halt?spaceWorld(u):trial.P),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));if(!h.from)h.from=[c.th,c.ph,c.r];const far=trialCamRange(h.from[2]*HALT_TURN.back);
  const loc=trialApplyT(trial.camF,tv.norm(tv.sub(spaceWorld(h.e),from))),ph=C.clamp(Math.acos(C.clamp(-loc[1],-1,1))-.2,.12,2.9);if(h.side==null)h.side=haltSide({...h.e,own:h.own},{r:far,ph},from);
- h.t+=dt;const x=Math.min(1,h.t/HALT_TURN.s),k=x*x*x*(10-15*x+6*x*x);c.th=h.from[0]+wrap(Math.atan2(-loc[2],-loc[0])-h.side-h.from[0])*k;c.ph=h.from[1]+(ph-h.from[1])*k;c.r=trialCamRange(h.from[2]*Math.pow(far/h.from[2],k));h.last=[c.th,c.ph,c.r];if(x>=1){trial.haltTurn=null;trial.haltCalm=performance.now()+HALT_TURN.calm*1000;}
+ h.t+=dt;const x=Math.min(1,h.t/HALT_TURN.s),k=x*x*x*(10-15*x+6*x*x);c.th=h.from[0]+wrap(Math.atan2(-loc[2],-loc[0])-h.side-h.from[0])*k;c.ph=h.from[1]+(ph-h.from[1])*k;c.r=trialCamRange(h.from[2]*Math.pow(far/h.from[2],k));h.last=[c.th,c.ph,c.r];if(x>=1){trial.haltTurn=null;trial.haltCalm=performance.now()+(h.calm??HALT_TURN.calm)*1000;}
 }
 function trialCamera(dt){
  if(trial.opening?.end)Object.assign(view.cam,trial.opening.end);/* 2026-12-30 while a battle opens the usual view is worked out as ever, and the eye is then set on its way there (openingEye) */
@@ -16768,7 +16767,7 @@ function spaceDrawUnits(){
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?trial.opening&&openingArrive(u)||B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
-  if(left>0){const v=voyRideV(ride,left);w=tv.add(w,f,-voyRideD(ride,left));stretch=1+Math.min(12,v*.012/Math.max(1,u.p.len));flash=C.clamp((stretch-1)/16,0,.45);}/* 2026-12-31 on its way in (voyRide) */
+  if(left>0){const v=voyRideV(ride,left);w=tv.add(w,f,-voyRideD(ride,left));stretch=1+(ride.out?12*v/SUBLIGHT/* as in the burst it was halted in */:Math.min(12,v*.012/Math.max(1,u.p.len)));flash=C.clamp((stretch-1)/16,0,.45);}/* 2026-12-31 on its way in (voyRide) */
   else if(tt!=null&&tt<.9&&!ride){if(tt<0)continue;const k=B.rts&&trial.opening&&openingArrive(u)?warpLook(tt,u.p.len,aw.run):comeOut(tt,u.p.len);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
