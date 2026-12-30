@@ -13,6 +13,10 @@ test('the same faces in one block, the open ones first: the shell is that block 
   const x=C.surfaceShell(a.surface),y=C.surfaceShell(b.surface);assert.ok(Array.isArray(x));assert.equal(y.constructor.name,'Float64Array');assert.ok(blocks.has(y.buffer),'no second copy');assert.equal(list(y),list(x));assert.equal(C.surfaceShell(b.surface),y,'made once');
   assert.equal(list(G.standGeometry(b).meshes.hull.geo),list(G.standGeometry(a).meshes.hull.geo),'the stand-in drawn from it');}
 });
+test('the same figures can be sent again and again: each message carries a block of its own, and the one that has gone takes nothing with it',()=>{
+ const p=file('gozanti'),was=JSON.stringify(p),out=[];for(let i=0;i<3;i++){const move=[],q=C.packFaces(p,move);assert.equal(move.length,1);const got=structuredClone(q,{transfer:move});assert.equal(move[0].byteLength,0,'the block has gone to the page');out.push(got);assert.equal(JSON.stringify(p),was,'time '+(i+1));}
+ assert.equal(new Set(out.map(q=>q.surface.patches.find(x=>x.triangles).triangles.buffer)).size,3);for(const q of out)assert.equal(list(q),list(out[0]));
+});
 test('faces that do not lie one after the other are put together as before, and figures without any pass as they are',()=>{
  const T=(...v)=>Float64Array.from(v),nine=k=>Array.from({length:9},(_,i)=>k+i),loose={patches:[{exposed:true,triangles:T(...nine(0))},{exposed:true,triangles:T(...nine(9))}]};assert.deepEqual(Array.from(C.surfaceShell(loose)),[...nine(0),...nine(9)]);
  // a closed face between two open ones, and one whose plating is the open face itself
@@ -33,7 +37,7 @@ test('the Worker sends a battle\'s figures in this form and keeps its own; what 
  const answer=async start=>{
   const cx=load({URL,TextDecoder,TextEncoder,DecompressionStream,Response,Blob,crypto:globalThis.crypto,location:{href:'http://game/'},fetch:async u=>new Response(fs.readFileSync(path.join(root,new URL(u,'http://game/').pathname)))});const E=vm.runInContext('YardEngine',cx);return new Promise((done,fail)=>{const timer=setTimeout(()=>fail(Error('no answer')),60000);
    start(E,(m,t)=>{if(m.type==='figures'){clearTimeout(timer);done({m,t});}},{type:'figures',id:1,key:'gozanti'});});};
- const {m,t}=await answer((E,got,ask)=>{const scope={postMessage:got};E.listenWorker(scope);scope.onmessage({data:ask});});assert.ok(m.profile,'the figures that ship with the game');assert.equal(t.length,1);
+ const twice=[];const {m,t}=await answer((E,got,ask)=>{const scope={postMessage:(m,t)=>{if(m.type!=='figures')return got(m,t);const q=structuredClone(m,{transfer:t});twice.push(q);if(twice.length===1)scope.onmessage({data:{...ask,id:2}});else got(q,[q.profile.surface.patches.find(x=>x.triangles).triangles.buffer]);}};E.listenWorker(scope);scope.onmessage({data:ask});});assert.equal(twice.length,2);assert.equal(list(twice[1].profile),list(twice[0].profile),'the second answer holds the same as the first, whose block had gone');assert.ok(m.profile,'the figures that ship with the game');assert.equal(t.length,1);
  const F=m.profile.surface.patches.filter(q=>q.triangles);assert.ok(F.length&&F.every(q=>ArrayBuffer.isView(q.triangles)&&q.triangles.buffer===t[0]));assert.equal(list(m.profile),JSON.stringify({...file('gozanti'),name:m.profile.name}),'the file\'s own figures under the name of the list');
  const inline=await answer((E,got,ask)=>{E.connectInline(got)(ask);});assert.ok(inline.m.profile.surface.patches.every(q=>!ArrayBuffer.isView(q.triangles)));
 });

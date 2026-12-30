@@ -83,6 +83,61 @@ test('the hologram is made and let go on a device that draws many guns at once a
   r.dispose();assert.equal(gone,made,'every program of it is given back');}
 });
 
+// ---------- guns that stand still on a ship that breaks ----------
+// a renderer that writes down what it is told to draw: [mesh, the piece of a wreck it is torn to, or null, the renderer's stretch]
+const board=(assets,more={})=>{const calls=[],gl=new Proxy({},{get:(o,k)=>typeof k==='string'&&/^[A-Z0-9_]+$/.test(k)?k:()=>({})});
+ const r=Object.assign(Object.create(G.Renderer.prototype),{gl,canvas:{width:1400,height:1000},cam:{fov:.72,target:[0,0,0],r:900,th:.6,ph:1.1},meshes:{},lines:{},points:{},fleetCache:new Map(Object.entries(assets)),gunBatch:()=>null,setLights(){},drawRays(){},drawDistricts(){},wreckProgram:()=>null,drawMesh(n){calls.push([n,this.piece?this.piece.i:null,this.unitScl]);}},more);
+ return units=>{calls.length=0;G.Renderer.prototype.drawFleet.call(r,{VP:new Float32Array(16),eye:[0,0,0]},{fleet:units});return calls.slice();};};
+const row=()=>{const s=hull();for(let i=0;i<7;i++)for(const z of [-60,0,60])place(s,i%2?'pdQuad01':'quad500',40+i*52,z);return s;};
+test('a gun that stands still breaks as the hull under it does: the plan is the one it was while the guns lay in the mesh of the other fittings',()=>{
+ const F=G.fleetGeometry(row()),guns=F.guns.map(g=>g.mesh);assert.equal(guns.length,21);
+ // the same ship with its guns in that mesh
+ const from={},spans={},all=[...guns.map(n=>[n,G.standingGeo(F.meshes[n])]),['fits',F.meshes.fits.geo]],pos=[],idx=[];for(const [n,g]of all){from[n]=idx.length;const at=pos.length/3;pos.push(...g.pos.subarray(0,g.n*3));for(let i=0;i<g.ni;i++)idx.push(g.idx[i]+at);}
+ for(const g of F.guns)spans[g.id]=[[from[g.mesh],F.meshes[g.mesh].geo.ni]];const meshes={},one={geo:{n:pos.length/3,ni:idx.length,pos:Float32Array.from(pos),idx:Uint32Array.from(idx)}};let put=false;
+ for(const [n,m]of Object.entries(F.meshes)){if(/^gun/.test(n)||n==='fits'){if(!put)meshes.fits=one;put=true;}else meshes[n]=m;}
+ const parts=F.parts.map(p=>({...p,spans:Object.fromEntries(Object.entries(p.spans).map(([n,rows])=>[n,n==='fits'?rows.map(([s,c])=>[s+from.fits,c]):rows]))}));for(const id in spans){const p=parts.find(q=>q.id===+id);if(p)p.spans.fits=[...spans[id],...(p.spans.fits||[])];else parts.push({id:+id,spans:{fits:spans[id]}});}
+ const old={...F,meshes,parts,guns:undefined},a=G.wreckParts(old),b=G.wreckParts(F),A=G.breakUp(old,a),B=G.breakUp(F,b);
+ for(const k of ['seeds','more','slabs','way','hold','bend','skin','out','roots','count','tur','up','joint'])assert.deepEqual(plain(b[k]??null),plain(a[k]??null),k);assert.deepEqual(plain(B.pieces),plain(A.pieces),'its pieces: where they lie, how large they are');
+ // which piece draws which of a gun's faces, whole and torn
+ const drawn=(l,s,n)=>l.runs.map(r=>[[r[0],r[1]],[r[2],r[3]]].map(([f,c])=>{const o=[];for(let i=f;i<f+c;i+=3)o.push(l.idx[i]);return o.length&&s!=null?null:o.length;}));let whole=0,torn=0;
+ const key=(I,i)=>I[i]+','+I[i+1]+','+I[i+2],at={};A.lists.fits.runs.forEach((r,p)=>{for(const [f,c,h]of [[r[0],r[1],'whole'],[r[2],r[3],'torn']])for(let i=f;i<f+c;i+=3)(at[key(A.lists.fits.idx,i)]||(at[key(A.lists.fits.idx,i)]=[])).push(p+h);});
+ for(const n of guns){const g=F.meshes[n].geo,shift=one.geo.idx[from[n]]-g.idx[0],now={},l=B.lists[n],add=(i,v)=>(now[key(l?l.idx:g.idx,i)]||(now[key(l?l.idx:g.idx,i)]=[])).push(v);assert.notEqual(!!l,n in B.guns,n+' goes whole or is torn');
+  if(l){torn++;l.runs.forEach((r,p)=>{for(const [f,c,h]of [[r[0],r[1],'whole'],[r[2],r[3],'torn']])for(let i=f;i<f+c;i+=3)add(i,p+h);});}else{whole++;for(let i=0;i<g.ni;i+=3)add(i,B.guns[n]+'whole');}
+  for(let i=0;i<g.ni;i+=3){const k=[0,1,2].map(j=>g.idx[i+j]);assert.deepEqual([...new Set(now[k.join()])].sort(),[...new Set(at[k.map(v=>v+shift).join()])].sort(),`${n}: face ${i/3}`);}}
+ assert.ok(whole>4&&torn>1,`${whole} whole, ${torn} at a tear`);
+ // the fragments that are left of it hold what lies about their places, guns as well
+ const bits=(g,P)=>{const it=G.chunkSteps(g,P);let r;do r=it.next();while(!r.done);return r.value;},x=bits(old,A),y=bits(F,B);assert.deepEqual(plain(y.pieces),plain(x.pieces));assert.deepEqual(plain(y.keep),plain(x.keep));
+ const count=(P,names)=>P.pieces.map((_,i)=>names.reduce((n,k)=>n+(P.lists[k]?.runs[i][1]||0)+(P.lists[k]?.runs[i][3]||0),0));assert.deepEqual(count(y,['fits',...guns]),count(x,['fits']));assert.ok(count(y,guns).some(n=>n>0));
+});
+test('the pieces of a broken ship are drawn with its guns: a whole one with its piece alone, one at a tear with every piece that has a share of it',()=>{
+ const F=G.fleetGeometry(row()),B=G.breakUp(F,G.wreckParts(F)),draw=board({a:F}),name=n=>n.replace(/^gun(Far|Min)?_/,'gun_'),guns=calls=>calls.filter(q=>/^gun/.test(q[0])),unit={key:'a',pos:[0,0,-300],rot:null,wreck:true};
+ const by={};B.pieces.forEach((q,i)=>{if(!q)return;for(const [n,p]of guns(draw([{...unit,piece:{B,i,heat:.5}}]))){assert.ok(p===null||p===i);(by[name(n)]||(by[name(n)]=[])).push([i,p!==null]);}});assert.equal(Object.keys(by).length,F.guns.length,'every gun is there');
+ for(const g of F.guns){const l=B.lists[g.mesh],want=l?l.runs.flatMap((r,i)=>[[i,true]]):[[B.guns[g.mesh],false]];assert.deepEqual(plain(by[g.mesh]),plain(want),g.mesh+(l?' at a tear':' whole'));if(!l)assert.equal(B.cellOf(g.pivot).i,B.guns[g.mesh],'with the piece it stands on');}
+ // whole, lost or not, and what hangs on it by joints alone
+ for(const [u,n]of [[unit,21],[{...unit,only:[-1,0]},21],[{...unit,only:[0]},0],[{...unit,wreck:false},21],[{...unit,turrets:[]},21]])assert.equal(guns(draw([u])).length,n,JSON.stringify(u));
+ // the renderer without WebGL shares them out in the same way
+ const seen=[],r=new G.CompatRenderer({width:80,height:60,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},drawImage(){},clearRect(){},fillRect(){},save(){},restore(){}}),style:{},clientWidth:80,clientHeight:60});
+ r.loadFleet('a',F);const whole=new Map(F.guns.map(g=>[r.fleetCache.get('a').meshes[g.mesh].geo,g.mesh])),part=new Map([...whole].map(([g,n])=>[g.pos,n]));r.rasterMesh=(g,name)=>{const n=g&&part.get(g.pos);if(n)seen.push([n,whole.has(g)]);};r.cam={...r.cam,target:[0,0,0],r:900};
+ const all={};B.pieces.forEach((q,i)=>{if(!q)return;seen.length=0;r.draw({fleet:[{...unit,rot:[1,0,0,0,1,0,0,0,1],piece:{B,i,heat:.5}}]});for(const [n,w]of seen)(all[n]||(all[n]=new Set())).add(i+(w?' whole':''));});
+ for(const g of F.guns){const l=B.lists[g.mesh];assert.deepEqual([...all[g.mesh]],l?plain(l.runs).flatMap((r,i)=>r[1]||r[3]?[String(i)]:[]):[B.guns[g.mesh]+' whole'],g.mesh);}
+});
+test('on a ship drawn out by its jump a gun keeps the model until what the coarser one is off by, drawn out as well, cannot be seen',()=>{
+ const F=G.fleetGeometry(guns()),draw=board({a:F},{cam:{fov:.72,target:[0,0,0],r:1e-3,th:.6,ph:1.1}}),focal=1000/(2*Math.tan(.36)),g=F.guns[0],d=Math.sqrt(g.lod.errorM*g.lod.min.errorM)*focal/.5/* between the two coarser levels */;
+ // the ship stands so that the gun, as it is drawn, is so many metres from the eye
+ const kinds=(sx,dist)=>{const at=[sx*g.pivot[0]-F.center[0]-F.bounds[3]*(sx-1),g.pivot[1]-F.center[1],g.pivot[2]-F.center[2]],calls=draw([{key:'a',pos:[-at[0],-at[1],-at[2]-dist],rot:null,stretch:sx}]).filter(q=>q[0].endsWith('_'+g.id));assert.equal(calls.length,1);assert.deepEqual(plain(calls[0][2]),sx===1?null:[sx,1,1]);return calls[0][0];};
+ assert.equal(kinds(1,d),'gunFar_'+g.id);assert.equal(kinds(6,d),g.mesh);assert.equal(kinds(6,d*6),'gunFar_'+g.id);assert.equal(kinds(1,d*6),'gunMin_'+g.id);
+});
+
+test('two ships whose guns share a shape: it stays while one of them is there, and nothing is left when both have gone',()=>{
+ const own=new Set(),r=Object.assign(Object.create(G.Renderer.prototype),{u32:true,meshes:{},ownedTextures:new Set(),gunBatch:()=>null,gl:new Proxy({createBuffer:()=>{const b={};own.add(b);return b;},deleteBuffer:b=>{if(b)assert.ok(own.delete(b),'a buffer given back twice');}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&/^[A-Z0-9_]+$/.test(k)?k:()=>({})})});
+ const b=hull();place(b,'quad500',200,0);const A=G.fleetGeometry(guns()),D=structuredClone(plainGeo(G.fleetGeometry(b)));const count=x=>{const o={};for(const m of Object.values(x.meshes))if(m.stand)o[m.geo.shape]=(o[m.geo.shape]||0)+1;return o;},users=()=>Object.fromEntries([...r.gunShapes].map(([k,e])=>[k,e.users])),ca=count(A),cb=count(D);
+ r.loadFleet('a',A);assert.deepEqual(users(),ca);const before=own.size;r.loadFleet('b',D);for(const k of Object.keys(cb)){assert.ok(ca[k],'the same shape');assert.equal(users()[k],ca[k]+cb[k]);}
+ const m=r.fleetCache.get('b').meshes[D.guns[0].mesh],twin=r.fleetCache.get('a').meshes[A.guns.find(g=>A.meshes[g.mesh].geo.shape===m.shape).mesh];assert.equal(m.pos,twin.pos,'one set of buffers');assert.equal(D.meshes[D.guns[0].mesh].geo,A.meshes[A.guns.find(g=>A.meshes[g.mesh].geo.shape===m.shape).mesh].geo,'and one of the points on the page');
+ r.pruneFleet(new Set(['b']));assert.deepEqual(users(),cb);assert.ok(own.has(m.pos)&&own.size<before);r.loadFleet('a',A);assert.deepEqual(users(),{...ca,...Object.fromEntries(Object.keys(cb).map(k=>[k,ca[k]+cb[k]]))});
+ r.pruneFleet(new Set());assert.equal(r.gunShapes.size,0);assert.equal(own.size,0,own.size+' buffers left');
+ function plainGeo(g){return {...g,rig:null};}
+});
+
 test('the edit screen has the same fittings from one shape for each type, and hides and moves a gun by its number',()=>{
  for(const s of [guns(),C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,data.blueprints.imperial.url)))))]){
   const old={},now={},whole=G.meshFits(s,null,old),m=G.fitMeshes(s,now),one=G.gunsStanding(m.guns);assert.ok(m.guns.sets.length>1);assert.equal(one.each.length-1,m.guns.sets.reduce((n,q)=>n+q.at.length/12,0));assert.equal(m.fits.ni+one.ni,whole.ni);
