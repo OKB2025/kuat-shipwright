@@ -9,7 +9,7 @@ window.geo=(k,o)=>Gfx.fleetGeometry(C.deserialize(window.D[k]),o);window.kpt={};
 window.ast={};fleetAsset=async k=>window.ast[k]||={key:k,design:window.D[k],p:window.prof(k),geometry:window.geo(k)};
 YardEngineClient.request=job=>Promise.resolve(job==='fleet'?{design:window.D[window.K],profile:window.prof(window.K),stats:{},geometry:window.geo(window.K,{trial:true})}:{clear:[]});YardEngineClient.post=()=>{};fleet.mode='design';`);
 const settle=async()=>{for(let i=0;i<40;i++)await new Promise(r=>setTimeout(r,1));},begin=async kind=>{if(run('trial.on'))run('trialStop()');x.said.length=0;x.K=KEY[kind];await run(kind==='ground'?'ship=C.deserialize(window.D[window.K]);S={power:1e12};trialStart({})':'ship=S=null;trialStart({design:window.D[window.K]})');await settle();assert.equal(run('trial.on'),true,x.said.join('|'));};
-const step=(sec,dt=1/20)=>{x.n=Math.round(sec/dt);run(`for(let i=0;i<window.n;i++)trialStep(${dt});`);},J=s=>JSON.parse(JSON.stringify(run(s))),marks=()=>run('(trial.battle?.b.units||[]).filter(u=>u.trialTarget!=null&&!u.dead).length'),press=async()=>{run("trialCommand('targets')");await settle();},button=()=>run('trialHudHTML()').match(/<button[^>]*data-trial-cmd="targets".*?<\/button>/)?.[0]||'';
+const step=(sec,dt=1/20)=>{x.n=Math.round(sec/dt);run(`for(let i=0;i<window.n;i++){trialStep(${dt});spaceStep(${dt});}`);},J=s=>JSON.parse(JSON.stringify(run(s))),marks=()=>run('(trial.battle?.b.units||[]).filter(u=>u.trialTarget!=null&&!u.dead).length'),press=async()=>{run("trialCommand('targets')");await settle();},button=()=>run('trialHudHTML()').match(/<button[^>]*data-trial-cmd="targets".*?<\/button>/)?.[0]||'';
 
 for(const kind of ['ship','craft','ground'])test(`${kind}: there at first; off, every target and drone is gone and nothing is aimed at; the flight goes on; on again, they stand whole ahead`,async()=>{
  x.kept={};run('trial.targetsOn=null');await begin(kind);assert.equal(!!run('trial.ground'),kind==='ground');assert.equal(marks(),4);assert.match(button(),/aria-checked="true".*標的あり/);step(.5);assert.equal(run('trial.drones.length'),4);
@@ -39,6 +39,8 @@ test('rounds and missiles on their way when it is pressed fly on or end; nothing
 });
 test('pressed twice at once, or while a jump runs: four or none, never eight',async()=>{
  x.kept={};run('trial.targetsOn=null');await begin('ship');for(let i=0;i<5;i++)run("trialCommand('targets')");await settle();assert.equal(marks(),0);for(let i=0;i<5;i++)run("trialCommand('targets')");await settle();assert.equal(marks(),4);step(1);
+ // on while the drive charges, for longer than the switch waits: they come where she arrives all the same
+ await press();run('trial.targetAsset=null;trialTargetsCarry();trial.jump={phase:"spool"}');run("trialCommand('targets')");await new Promise(r=>setTimeout(r,20));assert.equal(marks(),0);assert.match(x.said.join(),/ジャンプを終えた所/);run('trialTargetsTake();trial.jump=null;trialTargetsRestore(true)');assert.equal(marks(),4);await settle();assert.equal(marks(),4);step(1);
  // off before she leaves: none where she arrives
  run('trialTargetsCarry()');await press();run('trialTargetsTake();trialTargetsRestore(true)');assert.equal(marks(),0);
  // on in the tunnel: they come where she arrives, once
@@ -48,6 +50,9 @@ test('an enemy the player put out stays, and the sight with it; put out from low
  x.kept={};run('trial.targetsOn=null');await begin('ship');run(`{const u=C.fleetUnit('e1','cr90',window.prof('cr90'),1);u.trialSpawned=true;u.pos=tv.add(trial.battle.me.pos,[9000,0,0]);u.order={type:'hold'};trial.battle.b.units.push(u);spaceRefresh();}`);
  await press();assert.equal(marks(),0);assert.deepEqual(J('trial.targets.map(t=>t.unit.id)'),['e1']);assert.equal(run('trialSightRest()'),false);
  run(`{const r=trialSys().planet.radius;trial.P=tv.scale(tv.norm(trial.P),r+300);trial.low=true;trial.V=[0,0,0];}`);await press();const h=J(`trial.battle.b.units.filter(u=>u.trialTarget!=null).map(u=>tv.len(spaceWorld(u))-trialSys().planet.radius)`);assert.equal(h.length,4);assert.ok(Math.min(...h)>=400-1,String(h));run('trialStop()');
+});
+test('a ship that loses her power without targets drifts on: the trial does not end as a stand-off',async()=>{
+ x.kept={};run('trial.targetsOn=null');await begin('ship');await press();run("trial.battle.me.out='電源喪失'");step(2);assert.equal(run('trial.battle.result'),null);assert.equal(run('trial.on'),true);run('trialStop()');
 });
 test('no switch where there are no targets: in a fleet battle and on the title\'s patrol',()=>{
  run("window.was=[trial.mode,trial.battlePlan,trial.returnTo,trial.rts];trial.rts={}");assert.equal(run('trialTargetsButtonHTML()'),'');run("trial.rts=null;trial.returnTo='title'");assert.equal(run('trialTargetsButtonHTML()'),'');run("trial.returnTo=null;trial.mode='battle';trial.battlePlan={}");assert.equal(run('trialTargetsButtonHTML()'),'');run('[trial.mode,trial.battlePlan,trial.returnTo,trial.rts]=window.was');

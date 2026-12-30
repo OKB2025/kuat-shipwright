@@ -16164,6 +16164,7 @@ Object.assign(root.KS_EN.terms,{
  "標的の出し入れ": "Targets on or off",
  "標的を消しました。砲は手動で撃てます": "Targets taken away. The guns still fire by hand",
  "標的を前方に出しました": "Targets put out ahead",
+ "標的は、ジャンプを終えた所で出します": "The targets come out where the jump ends",
  "標的を消しています。右上の「標的なし」を押すと出ます": "The targets are off. Press “Targets off” at the top right to put them out"
  });
 })(typeof window!=='undefined'?window:globalThis);
