@@ -1695,8 +1695,8 @@ const STRIKE_PLUME = `// What is thrown up, at q (x, z along the ground, y up, i
 float tt(){return max(0.25,uT-0.7);}
 vec3 vel(vec3 q){float t=tt();return (q+vec3(0.0,0.5*GR*t*t/(1.0+0.35*max(0.0,q.y)),0.0))/(t*VU);}
 // How much left with the speed u: a cone that opens outward (the curtain, cut at another speed on every side), and jets in the middle, each as fast as it is.
-float left(vec3 u,out float a,out float s,out vec3 d,out float e1,out float e2){s=length(u);d=u/max(1e-4,s);a=acos(clamp(d.y,-1.0,1.0));e1=0.5;e2=0.5;if(s>1.80||a>1.40||(a>0.62&&s>1.55))return 0.0;e1=v3(d*2.7+uQ);if(s>1.09+0.80*e1&&s>0.72+0.90*e1*e1)return 0.0;e2=v3(d*8.0+s*vec3(2.9,3.6,-2.4)+uQ*2.0);
- float ac=0.80+0.42*(e1-0.5)+0.16*(e2-0.5),wc=0.24+0.20*e1,cm=0.36+0.85*e1*e1+0.60*(e2-0.4),jm=(0.35+0.75*e1+1.05*(e2-0.30))*mix(1.0,0.55,smoothstep(0.10,0.62,a));
+float left(vec3 u,out float a,out float s,out vec3 d,out float e1,out float e2){s=length(u);d=u/max(1e-4,s);a=acos(clamp(d.y,-1.0,1.0));e1=0.5;e2=0.5;if(s>2.30||a>1.40||(a>0.62&&s>1.55))return 0.0;e1=v3(d*2.7+uQ);if(s>1.57+0.75*e1&&s>0.72+0.90*e1*e1)return 0.0;e2=v3(d*8.0+s*vec3(2.9,3.6,-2.4)+uQ*2.0);
+ float ac=0.80+0.42*(e1-0.5)+0.16*(e2-0.5),wc=0.24+0.20*e1,cm=0.36+0.85*e1*e1+0.60*(e2-0.4),jm=(0.22+0.75*e1+1.7*(e2-0.36))*mix(1.0,0.55,smoothstep(0.10,0.62,a))+0.26*smoothstep(0.50,0.10,a+0.9*(e2-0.5));
  float c=smoothstep(wc,wc*0.35,abs(a-ac))*smoothstep(cm,cm*0.62,s)*smoothstep(0.03,0.12,s),j=smoothstep(jm,jm*0.66,s)*smoothstep(0.80,0.42,a),f=smoothstep(ac,ac-0.25,a)*smoothstep(0.66,0.24,s+0.35*(e2-0.5));
  return max(c,max(j,f*0.8));}
 float thick(vec3 q){if(q.y<-0.03)return 0.0;float a,s,e1,e2;vec3 d;return left(vel(q),a,s,d,e1,e2);}
@@ -1718,7 +1718,7 @@ float v3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix
 float bil(vec3 p){return abs(2.0*v3(p)-1.0);}
 // Of the plates of broken ground: x how far from the nearest crack, y a number of the plate.
 vec2 plates(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0,b=9.0,id=0.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),o=vec2(h2(i+g),h2(i+g+17.0)),r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h2(i+g+5.0);}else b=min(b,d);}return vec2(sqrt(b)-sqrt(a),id);}
-float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),r=g+vec2(h2(i+g),h2(i+g+17.0))-f;a=min(a,dot(r,r));}return 1.0-min(1.0,a*1.15);}
+float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),r=g+vec2(h2(i+g),h2(i+g+17.0))-f;float kz=h2(i+g+41.0);a=min(a,dot(r,r)*(0.55+3.2*kz*kz));}return 1.0-min(1.0,a*1.15);}
 #if STEPS > 50
 #define WAVE 18
 #define EXTRA 96\n#define SHADE 6
