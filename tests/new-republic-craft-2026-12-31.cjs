@@ -5,8 +5,8 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{C,
 const design=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples',k+'.json.gz')))),craft=k=>R.CRAFT[R.exampleCraftKeys[k]];
 // lasers, torpedo tubes, S-foils, turning mounts, seats
 const KEYS={t70_x_wing:[5,2,4,1,1],t85_x_wing:[4,2,4,0,1],e_wing:[3,2,0,0,1],mg100_starfortress:[12,0,0,6,5]};
-test('the four are in the New Republic\'s list as sent, of the sixth generation: every gun seated, nothing in the way of the S-foils',()=>{
- for(const [k,[lasers,tubes,foils,turns,seats]] of Object.entries(KEYS)){const d=design(k);assert.equal(data.blueprints[k].listing.faction,'rebel');for(const p of [...d.parts,...d.fits])if(p.techGen!=null)assert.equal(p.techGen,6,k);assert.equal(d.techGen,6);
+test('the four are in the New Republic\'s list of the fifth generation as sent: every gun seated, nothing in the way of the S-foils',()=>{
+ for(const [k,[lasers,tubes,foils,turns,seats]] of Object.entries(KEYS)){const d=design(k);assert.equal(data.blueprints[k].listing.faction,'rebel');for(const p of [...d.parts,...d.fits])if(p.techGen!=null)assert.equal(p.techGen,5,k);assert.equal(d.techGen,5);
   const s=C.deserialize(J(d));C.remount(s,{keepFitPose:true});assert.deepEqual(s.fits.filter(f=>f.float).map(f=>f.id),[],k);assert.equal(s.fits.filter(f=>f.k==='claser').length,lasers,k);assert.equal(s.fits.filter(f=>f.k==='ctorp').length,tubes,k);
   assert.equal(s.parts.filter(p=>p.k==='traverse').length,turns,k);assert.equal(s.parts.filter(p=>p.k==='cockpit').length,seats,k);assert.equal(craft(k).crew??seats,seats,k);
   C.refreshPlacementGeometry(s);const F=s.parts.filter(C.isFoil);assert.equal(F.length,foils,k);for(const w of F)assert.deepEqual(J(C.foilSweep(s,w).hits),[],k+' '+w.label);}

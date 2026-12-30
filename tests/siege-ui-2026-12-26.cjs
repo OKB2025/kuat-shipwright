@@ -8,13 +8,13 @@ const run=s=>vm.runInContext(s,x);
 run(`var C=Core,R=Rts,GD=Ground,esc=s=>String(s),num=v=>Math.round(v).toLocaleString('en-US'),toast=t=>said.push(t),voy={designs:new Map(),w:null},shown=null,voyLandingShow=L=>{shown=L;},voyDraftSave=()=>{},voyRenderSetup=()=>{},voyObChanged=()=>{},
  voySector=s=>R.makeSector('kuat',7),voyShipDesign=sh=>voy.designs.get(sh.key),voySortieShips=s=>s.own_,voyFoeTgs=s=>[{ships:s.foe_}],voyStow=(sh,d)=>R.shipStow(d.info,sh.air,sh.carried||[],sh.ground||[]);
  for(const [k,d] of Object.entries(YardFleetData.designs))voy.designs.set(k,{key:k,name:d.name,info:d.info,faction:R.FACTIONS[d.faction]?d.faction:{帝国:'empire',共和国:'republic',独立星系連合:'cis',同盟:'rebel'}[d.side],p:d.p});`);
-run(cut('const VOY_FORTS','// The models of the vehicles and landing craft'));
+run(cut('const vprB =','// The allowance holds the fleet back')+cut('const VOY_FORTS','// The models of the vehicles and landing craft'));/* 2026-12-30 rows of buttons (docs/battle-prep-2026-12-30.md) */
 const ship=(key,i=0)=>{x.k=key;return run(`({id:'s${i}'+k,key:k,name:k,air:R.defaultAir(voy.designs.get(k).info,'empire',YardFleetData.designs[k].air||[]),ground:[],carried:[]})`);};
 
 test('the kind of battle is a field of the setup: neither, our attack or our defence, with the planet and its fortress',()=>{
  x.s=run(`({own:'empire',foe:'republic',siege:null,own_:[],foe_:[]})`);
  run(`voySiegeSet(s,'kind','0')`);assert.deepEqual(plain(x.s.siege),{attacker:0,sys:null,fort:2});run(`voySiegeSet(s,'fort','3')`);run(`voySiegeSet(s,'sys','0')`);run(`voySiegeSet(s,'kind','1')`);assert.deepEqual(plain(x.s.siege),{attacker:1,sys:0,fort:3},'the planet and the fortress stay when the sides change');
- assert.match(run('voySiegeHTML(s)'),/惑星攻略戦（自軍が防御）/);run(`voySiegeSet(s,'kind','')`);assert.equal(x.s.siege,null);const h=run('voySiegeHTML(s)');assert.match(h,/data-voysiege="kind"/);assert.doesNotMatch(h,/data-voysiege="fort"/,'an ordinary battle asks for no fortress');
+ assert.match(run('voySiegeHTML(s)'),/data-voysiege="kind" data-v="1" aria-pressed="true">守る</);run(`voySiegeSet(s,'kind','')`);assert.equal(x.s.siege,null);const h=run('voySiegeHTML(s)');assert.match(h,/data-voysiege="kind"/);assert.doesNotMatch(h,/data-voysiege="fort"/,'an ordinary battle asks for no fortress');
 });
 test('an attacker without troops is told so, and is given what its hangars take: troops, vehicles and craft that land them',()=>{
  x.s=run(`({own:'empire',foe:'republic',siege:{attacker:0,sys:null,fort:2},own_:[],foe_:[]})`);x.s.own_=[ship('imperial',1),ship('imperial2',2),ship('procursator',3)];
