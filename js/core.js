@@ -30075,7 +30075,7 @@ function beltInfo(w) {
 // ★ ours, all of it: port: what a port counts for among slipways; hold: s the docks taken have to be held while ships of the defender still fight there; think: s between two looks of who is sent against which dock; share, limit: what of the yard decides the battle, and after how many s the defender's relief is there;
 // free, rest: how much the stronger the attacker is before some groups turn from the enemy's ships to the docks, and how much the others keep to them; late: the share of the time after which some go for the docks whatever the odds; hull: of a ship that is plated only, the share of a whole one's hull; crew: of a crew, those aboard a ship on the slip;
 // first, every: s from the alarm until the first whole ship has its crew aboard and its reactor lit, and between two; stores: [least, most] of a full load in the tanks and magazines of a ship that lies at a port for supply; guard: the share of the fleet that is not at the berths; demo: s it takes the crew of a dock to blow it up; lost: the share of the way boarders have come at which they are told to; arm: how many of the people of a dock bear arms: most are at work there, not a ship's company.
-const YARD = Object.freeze({port: 4, hold: 300, think: 10, share: Object.freeze({raze: .5, take: .5, ships: .6, berth: .5}), limit: Object.freeze({raze: 5400, take: 10800, ships: 3600, berth: 2700}), free: 1.2, rest: 1, late: .4, hull: .7, crew: .04, first: 300, every: 40, stores: Object.freeze([.15, .85]), guard: .25, demo: 240, lost: .5, arm: .06, siege: 120, off: 4500});
+const YARD = Object.freeze({port: 4, hold: 300, think: 10, share: Object.freeze({raze: .5, take: .5, ships: .6, berth: .5}), limit: Object.freeze({raze: 5400, take: 10800, ships: 3600, berth: 2700}), free: 1.2, rest: 1, late: .4, hull: .7, crew: .04, first: 300, every: 40, stores: Object.freeze([.15, .85]), guard: .25, demo: 240, lost: .5, arm: .06, siege: 120, off: 4500, near: 60000});
 // What can be fought for, as the screens that offer it need it. sides: what the player can be.
 const YARD_GOALS = Object.freeze([
  {id: 'raze', name: '造船所の破壊', attack: '造船台の半分を壊す', defend: '援軍が来るまで造船台を守る'},
@@ -30191,7 +30191,7 @@ function yardAround(w, us, plan) {
  void us;
 }
 const yardParties = (w, side) => Math.max(1, Math.ceil(stormShips(w, side).length / 2));
-const YARD_OVER = 1.8/* ★ times the men it takes that go: the rest are for the next dock */, unitTough = u => (u.shield || 0) + (u.sec || []).reduce((n, s) => n + Math.max(0, s.s || 0), 0);
+const YARD_OVER = 4/* ★ times the men it takes that go: the rest are for the next dock */, unitTough = u => (u.shield || 0) + (u.sec || []).reduce((n, s) => n + Math.max(0, s.s || 0), 0);
 // What there is to be shot at for the goal: the docks, the ships on the slips; of docks that are to be taken those whose field still keeps the boats off and that the men aboard can take at all.
 function yardMarks(w, side) {
  const Z = w.siege, Y = Z.yard;if (Y.aim === 'ships') return Y.slips.map(q => w.units.get(q.unit)).filter(u => u && alive(u) && u.slip && u.side !== side && u.sys === Z.sys);
@@ -30268,6 +30268,12 @@ function yardLook(w, sys) {
  const Z = w?.siege, Y = Z?.yard;if (!Y || Z.sys !== sys) return null;const m = new Map();
  for (const d of Y.docks) { const u = yardUnit(w, d), on = yardStands(u), lost = Array.from({length: C.HULL_SECTIONS}, (_, i) => !on || u.secLost?.includes(i) ? 1 : 0);let gone = 0;for (const q of Y.slips) if (q.dock === d.unit) { const x = w.units.get(q.unit);if (x && !x.dead && (!x.slip || x.slip.st === 'go')) gone |= 1 << q.k; }if (on && !u.out && !gone && !lost.some(Boolean)) continue;m.set(d.i, {lost, dark: !on || !!u.out, gone, mid: YARD_MID[d.kind][0], len: u.p.len}); }
  return m.size ? m : null;
+}
+// They are at war there as long as a ship of theirs is near what they came for, though no ship of the enemy is left: their fields stay up and their guns charged.
+function yardFight(w, side, sys, ids) {
+ const Z = w.siege, Y = Z?.yard;if (!Y || Z.sys !== sys || Z.attacker !== side || w.result || Y.aim === 'berth') return false;const l = Y.aim === 'ships' ? Y.slips.map(s => w.units.get(s.unit)).filter(u => u?.slip?.st === 'in' && alive(u)) : Y.docks.map(d => yardUnit(w, d)).filter(u => yardStands(u) && u.side !== side);if (!l.length) return false;
+ for (const x of w.units.values()) if (x.side === side && x.sys === sys && !x.belt && !x.warp && fighting(x) && l.some(u => len(sub(u.pos, x.pos)) < YARD.near)) { if (ids) for (const u of l) ids.add(u.id);return true; }
+ return false;
 }
 // What the page shows of it, in the form of siegeInfo.
 function yardInfo(w) {
@@ -30721,7 +30727,7 @@ function unitHyper(u) {
    side holds a contact of stage 1 (a bearing) or better in the system it is in — and its ships then make ready: those on automatic
    deploy, and the guns charge (both show: unitSig). The judgment is dropped when no such contact is left. With the sensor rules off
    every ship is known, so an enemy in the system is a contact. */
-function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(markedSt(w,c)>=1&&(!c.trail||lockMarked(w,c))/* 2026-12-27 not for where a ship was, up to 45 minutes ago *//* an entry at stage 0 is a ship not detected yet (a lock's mark counts: Opus review 2026-12-06) */)set.add(c.sys);}m.by.set(side,set);}return set;}
+function sideSeenSystems(w,side){let m=w._stowSeen;if(!m||m.time!==w.time){m=w._stowSeen={time:w.time,by:new Map()};}let set=m.by.get(side);if(!set){set=new Set();if(!sensorsOn(w)){for(const x of w.units.values())if(x.side!==side&&x.sys!=null&&alive(x)&&!x.warp)set.add(x.sys);}else{const tc=w.sides[side]?.tc;if(tc)for(const c of tc.values())if(markedSt(w,c)>=1&&(!c.trail||lockMarked(w,c))/* 2026-12-27 not for where a ship was, up to 45 minutes ago *//* an entry at stage 0 is a ship not detected yet (a lock's mark counts: Opus review 2026-12-06) */)set.add(c.sys);}if(w.siege?.yard&&yardFight(w,side,w.siege.sys))set.add(w.siege.sys);/* 2026-12-30 */m.by.set(side,set);}return set;}
 // 2026-12-28 (user「艦隊戦で互いに視認してないのに戦闘中になるのはおかしく」; docs/unseen-enemy-2026-12-28.md) w.battles is the reckoning's own record: ships of two sides in one system, whoever knows of it. Whether a side is IN A FIGHT
 // there is that side's own affair (sd.fights): it begins when it finds an enemy ship (放射源検知 or better: ENGAGE.stage), is hit, or strikes, and ends ENGAGE.holdS after the last of that. Whatever a side is told, may do or decides goes by engaged(),
 // so that nothing gives away an enemy it has not found. With the sensor rules off everybody is found, and it is the record.
@@ -30732,7 +30738,7 @@ function sideFights(w,sd,sys,look,ids){
  for(const u of w.units.values())if(u.side===sd.id&&u.sys===sys&&alive(u)&&(u.underFire&&!(w.time-(u.lastBump?.t??-Infinity)<=2)/* a rock or another hull is no enemy */||u.boarding||u.towedBy&&(w.units.get(u.towedBy)?.side??sd.id)!==sd.id/* held or boarded by the other side */))return true;
  for(const x of w.wings.values())if(x.side===sd.id&&x.raid?.phase==='strike'&&x.raid.to===sys&&x.raid.order?.type==='strike')return true;
  if(look)for(const s of w.squads.values())if(s.side!==sd.id&&s.sys===sys&&(s.state==='out'||s.state==='return')&&s.n>0&&squadSeen(w,sd.id,s)>0)return true;
- return false;
+ return yardFight(w,sd.id,sys,ids);
 }
 function engageOpen(w,sd,sys,ids){
  const F=sd.fights||(sd.fights=new Map());F.set(sys,{sys,t0:w.time,at:w.time,ids});if(sd.ai)for(const g of w.groups.values())if(g.side===sd.id&&g.sys===sys){delete g.meet;if((g.spool||g.waitJump)&&!(w.time-(g.turnedAt??-Infinity)<900))g.meet=w.time;/* leaving, on an order given before (aiMeet); one that has turned about for the same is let go */}event(w,`${w.sector.systems[sys].name}で交戦開始`,{side:sd.id,sys,battle:true});if(sd.ai&&sd.brain?.own)w.timers.ai=Math.min(w.timers.ai,3);
