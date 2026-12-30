@@ -2,7 +2,7 @@
 const pw=require('playwright'),url=process.argv[2],group=process.env.GROUP||'after',T0=Date.now(),say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
 // each scene: until (JS over b, gives what is followed, or null), n frames of dt s of battle, r: m to the camera
 const S={faction:'republic',foe:'empire',foeArmy:'empireArmy',mission:'assault',scenes:[
- {cap:group==='before'?'今のLAAT/i：シールドが撃たれた分を受け止め、そのまま降りる':'シールドを外したLAAT/i：当たると落ちる',n:90,dt:.25,r:150,ph:1.12,th:2.1,until:`(()=>{const l=b.landers.filter(l=>l.side===0&&l.lost==null&&!l.pick&&/laat_i/.test(l.ref)&&b.time>=l.t1-15&&b.time<l.t1-6);return l.length>=6?{id:l[Math.floor(l.length/2)].id,h:l[0].heading}:null;})()`}]};
+ {cap:group==='before'?'今のLAAT/i：シールドが撃たれた分を受け止め、そのまま降りる':'シールドを外し、装甲を艦隊戦とそろえたLAAT/i：強い弾が当たると落ちる',n:90,dt:.25,r:150,ph:1.12,th:2.1,until:`(()=>{const l=b.landers.filter(l=>l.side===0&&l.lost==null&&!l.pick&&/laat_i/.test(l.ref)&&b.time>=l.t1-15&&b.time<l.t1-6);return l.length>=6?{id:l[Math.floor(l.length/2)].id,h:l[0].heading}:null;})()`}]};
 (async()=>{
  const browser=await pw.chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}),page=await(await browser.newContext({viewport:{width:960,height:540},locale:'ja-JP'})).newPage();
  page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));await page.goto(url);const wait=ms=>page.waitForTimeout(ms),until=(f,ms)=>page.waitForFunction(f,null,{timeout:ms,polling:400}),g=s=>page.evaluate(q=>{const v=window.__gd(q);return typeof v==='object'?JSON.parse(JSON.stringify(v??null)):v;},s);
