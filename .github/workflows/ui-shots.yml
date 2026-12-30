@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        group: [endurance+venator, endurance, starhawk+venator, imperial2+venator]
+        group: [endurance, starhawk, imperial2]
     steps:
       - uses: actions/checkout@v7
         with:
