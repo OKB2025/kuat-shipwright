@@ -27,11 +27,11 @@ test('relatives stand together in one frame, where the first of them stood, and 
  run("filesState.kind='one'");assert.deepEqual([...run('filesHTML()').matchAll(/data-file-pick="([^"]*)"/g)].map(m=>m[1]),['save:d']);run("filesState.kind='all'");
 });
 test('from a design to all of its family, the saved ones and the examples together',()=>{
- saves([row('m','私のインペリアル',{family:'ex:isd'})]);run("Object.assign(filesState,{tab:'own',fam:null,pick:'save:m'})");assert.match(run('filesActsHTML()'),/data-file-fam="ex:isd">同じ系列 9</);
- run("filesState.fam='ex:isd'");const at=[...run('filesHTML()').matchAll(/data-file-pick="([^"]*)"/g)].map(m=>m[1]);assert.equal(at.length,9);for(const k of ['save:m','chimaera','imperial','tector','dominator','mon_mothma'])assert.ok(at.includes(k),k);assert.ok(!/data-file-fam="ex/.test(run('filesActsHTML()')));run("Object.assign(filesState,{fam:null,pick:null})");
+ saves([row('m','私のインペリアル',{family:'ex:isd'})]);run("Object.assign(filesState,{tab:'own',fam:null,pick:'save:m'})");assert.match(run('filesActsHTML()'),/data-file-fam="ex:isd">同じ系列 10</);
+ run("filesState.fam='ex:isd'");const at=[...run('filesHTML()').matchAll(/data-file-pick="([^"]*)"/g)].map(m=>m[1]);assert.equal(at.length,10);for(const k of ['save:m','chimaera','imperial','tector','dominator','mon_mothma'])assert.ok(at.includes(k),k);assert.ok(!/data-file-fam="ex/.test(run('filesActsHTML()')));run("Object.assign(filesState,{fam:null,pick:null})");
 });
 test('in 艦の設定 a design is put beside another, or taken out, and what stands beside it is said',()=>{
  saves([row('m','私のインペリアル',{family:'ex:isd'}),row('n','一人')]);run("var s=C.newShip(Object.assign({},C.HULLS.wedge),'試し');s.saveId='m';s.family='ex:isd';ship=s;");
- let h=run('familyEditorHTML()');assert.match(h,/data-yardfamilyout/);assert.match(h,/＋6</);assert.ok(!/value="imperial"/.test(h),'not offered again');assert.ok(/value="save:n"/.test(h)&&/value="venator"/.test(h)&&!/value="tie_sa"/.test(h));assert.match(h,/data-yardoneoff="0" aria-pressed="true"/);
+ let h=run('familyEditorHTML()');assert.match(h,/data-yardfamilyout/);assert.match(h,/＋7</);assert.ok(!/value="imperial"/.test(h),'not offered again');assert.ok(/value="save:n"/.test(h)&&/value="venator"/.test(h)&&!/value="tie_sa"/.test(h));assert.match(h,/data-yardoneoff="0" aria-pressed="true"/);
  run("ship.family='f:1';ship.oneOff=true");h=run('familyEditorHTML()');assert.ok(!/yardfamilyout/.test(h));assert.match(h,/data-yardoneoff="1" aria-pressed="true"/);
 });
