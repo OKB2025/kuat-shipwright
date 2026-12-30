@@ -3663,7 +3663,7 @@ function craneShape(p,q={}){
  p.arm=normalizeArm(o);p.s=craneSize(p.arm,L);p.c=add(p.c,sub(foot,craneAt(p).foot));return p;
 }
 // What it does, all from its own size: reach: m from its first joint; handT: t of structure the open hand holds (a block CRANE.hand times its thickness a side); forceN: what the hand can push with, where the foot of the arm is bent no harder than LANDING.stressMPa allows (a round bar of its thickness);
-// rateTps: t a second it puts on a ship, going back empty each time: what a ship is mended with (Rts.supplyGive counts in tonnes);
+// rateTps: t a second it puts on a ship, going back empty each time: supplies, not repair (Rts.supplyGive counts in tonnes; a hull is mended in days to months, not in a battle);
 // tripS: s to carry that over the arm's length and stop, with the arm's own mass (a third of it at the hand), no faster than a ship is drawn to a berth (MOOR.speed); powerW: what that takes while it works.
 function craneFigures(p){
  const L=craneLength(p),d=normalizeArm(p.arm).slim*L,reach=L-d*1.13,dens=PARTS.struct.dens,handT=(CRANE.hand*d)**3*dens,armT=structVolume(p)*dens,forceN=LANDING.stressMPa*1e6*Math.PI*d**3/32/L,m=(handT+armT/3)*1000,a=forceN/m,v=Math.min(MOOR.speed,Math.sqrt(a*L));const tripS=L/v+v/a;return {length:L,thick:d,reach,handT,armT,forceN,tripS,rateTps:handT/(2*tripS),powerW:forceN*v*techGenK(p,'power')};
@@ -3675,7 +3675,7 @@ function normalizeRoundPart(p){
  for(const k of ['wing','outline','plate','plateT','light','zoneFill','angles','loft','corner','aftWidth','foreWidth','shellCurve','shellThick','shellFlip','skinAsset','equipmentId','mesh','hullData','hullProfile','sponson'])delete p[k];const m=normalizeMotion(p.k,p.motion);if(m)p.motion=m;else delete p.motion;return p;
 }
 // 2026-12-30 Dens, price and strength of the structure's metal, as the joints; its work, its crew and its generation as a machine's.
-addComp('crane','ドッククレーン','box',PARTS.struct.dens,[190,196,200],'support','艦をつかんで修理する腕。壁や格子の面に据え、腕の長さ、太さ、関節の数、曲げ方を選びます。届く距離、つかめる荷、使う電力は大きさから決まります。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
+addComp('crane','ドッククレーン','box',PARTS.struct.dens,[190,196,200],'support','艦をつかんで支え、荷を渡す腕。壁や格子の面に据え、腕の長さ、太さ、関節の数、曲げ方を選びます。届く距離、つかめる荷、使う電力は大きさから決まります。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 addComp('thruster','スラスター','box',.4/* = K.structDens */,[96,196,236],'support','構造物の面に、削らずに重ねて置く透明な姿勢制御スラスター。縦・横・奥行きを自由に選びます。面積×奥行き 1 m³ あたり 1,000 t の機体を旋回させます。電力を使うのは旋回しているあいだだけです。',{min:.1,max:4000,def:4,crew:0,cost:1.2,hp:.65});
 function normalizeThruster(p){
  if(p?.k!=='thruster')return p;const side=(v,d)=>Number.isFinite(v)&&v>0?clamp(v,THRUSTER.minSide,DESIGN_LIMITS.partSize):d,s=Array.isArray(p.s)?p.s:[];
