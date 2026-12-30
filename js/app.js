@@ -19282,8 +19282,8 @@ const VOY_FLEET_DOCTRINE = {
 };
 // 2026-12-30 (user「時代で分ける」, docs/rebel-eras-2026-12-30.md) The same by the era chosen (R.FACTION_ERAS). The Alliance has none of the classes of later (late); the New Republic has them all, its own first.
 const VOY_ERA_FLEET = {rebel: {
- alliance: {doc: {flag: 'mc80home', caps: ['mc80_liberty_winged', 'mc75', 'mc75d', 'mc80_liberty_wingless', 'mc75c', 'mc75b', 'mc75a'], escorts: ['nebulon_b', 'cr90', 'hammerhead', 'dp20', 'cr90', 'gr75', 'brahatok', 'mc30c']}, late: ['nebula', 'mon_mothma', 'republic_sd', 'mc90', 'defender_cruiser'/* from about 9 ABY; it sails once it is among the examples (claude/defender-cruiser-2026-12-30) */]},
- newrep: {doc: {flag: 'mc80home', caps: ['nebula', 'mc90', 'republic_sd', 'mc80_liberty_winged', 'mon_mothma', 'nebula', 'mc75', 'mc80_liberty_wingless', 'mc75d'], escorts: ['nebulon_b', 'defender_cruiser', 'cr90', 'dp20', 'cr90', 'gr75', 'brahatok', 'hammerhead', 'mc30c']}, late: []}
+ alliance: {doc: {flag: 'mc80home', caps: ['mc80_liberty_winged', 'mc75', 'mc75d', 'mc80_liberty_wingless', 'mc75c', 'mc75b', 'mc75a'], escorts: ['nebulon_b', 'cr90', 'hammerhead', 'dp20', 'cr90', 'gr75', 'brahatok', 'mc30c']}, late: ['nebula', 'mon_mothma', 'republic_sd', 'mc90', 'imperial2_new_republic', 'defender_cruiser'/* from about 9 ABY; it sails once it is among the examples (claude/defender-cruiser-2026-12-30) */]},
+ newrep: {doc: {flag: 'mc80home', one: ['mon_mothma']/* a single ship: one to a great fleet, a group by herself */, caps: ['nebula', 'mc90', 'imperial2_new_republic', 'republic_sd', 'mc80_liberty_winged', 'nebula', 'mc75', 'mc80_liberty_wingless', 'mc75d'], escorts: ['nebulon_b', 'defender_cruiser', 'cr90', 'dp20', 'cr90', 'gr75', 'brahatok', 'hammerhead', 'mc30c']}, late: []}
 }};
 // The era a faction is in on the fleet screens (null: it has none, or a mission is on, which goes by the galaxy's own time).
 const voyEraOf = f => voy.msn || !Object.hasOwn(R.FACTION_ERAS, f) ? null : R.factionEra(f, voy.setup?.era?.[f]);
@@ -19310,7 +19310,7 @@ const VOY_FLOTILLAS = {
 };
 const voyFlotillas = (fac, era = null) => { const l = VOY_FLOTILLAS[fac] || VOY_FLOTILLAS[R.factionBase(fac)] || [], late = VOY_ERA_FLEET[fac]?.[era]?.late;return !late ? l : l.filter(F => !Object.keys(F.ships).some(k => late.includes(k))).sort((a, b) => (b.first === era) - (a.first === era)).map(F => F.first === era ? {...F, auto: true} : F); }, VOY_FLT_WORK = {screen: 'guard', recon: 'patrol', escort: 'convoy'}, VOY_FLT_FROM = 4/* so many groups before one that does not patrol */, VOY_FLT_STR = [15000, 45000]/* the strength from which a fleet has one, and two */;
 // The flagship of a navy's list says so itself, so that the groups made anew in a battle keep her apart too (R.dealGroups).
-const voyFlagInfo = (key, info) => Object.values(VOY_FLEET_DOCTRINE).some(d => d.flag === key) ? {...info, flag: true} : info;
+const voyFlagInfo = (key, info) => [...Object.values(VOY_FLEET_DOCTRINE), ...Object.values(VOY_ERA_FLEET).flatMap(E => Object.values(E).map(x => x.doc))].some(d => d.flag === key || d.one?.includes(key)) ? {...info, flag: true} : info;
 const VOY_SEQ_REST = ['line', 'screen', 'line', 'line'], VOY_JOBS = ['screen', 'recon', 'raid', 'escort', 'air', 'train'], VOY_CTG = 4/* task groups to a combined group */, VOY_GIANT = 3000/* m */, VOY_SETS = 4/* 2026-12-30 user「インペリアル級は居ても4隻セットで2〜4では？」: no more than four groups of one class of the line, as long as there is another */;
 // A design as R.dealGroups reads it. stock: by the use the game's own ships come with, not the player's.
 const voyGroupRow = (d, air = [], stock = false) => R.groupRow({key: d.base || d.key, p: d.p, craft: (air || []).reduce((n, q) => n + (['fighter', 'bomber'].includes(R.CRAFT[q.craft]?.role) ? q.n || 0 : 0), 0), info: stock ? {...d.info, doctrine: C.EXAMPLE_DOCTRINES[d.base || d.key]} : d.info});
@@ -19348,7 +19348,7 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
   if (ships.length >= limit) return null;
   if (!opt.target && (tot.people + x.people > cap.people || tot.supply + x.supply > cap.supply)) return null;
   sh.name = voyNextName(faction, used, rand);used.add(sh.name);ships.push(sh);tot.people += x.people;tot.supply += x.supply;tot.str += str(d) + R.airTotals(sh.air).fight * R.CRAFT_WORTH;return sh; }, back = sh => { ships.splice(ships.indexOf(sh), 1);const x = voyShipDemand(sh);tot.people -= x.people;tot.supply -= x.supply;tot.str -= str(voyDesign(sh.key)) + R.airTotals(sh.air).fight * R.CRAFT_WORTH;used.delete(sh.name); };
- const flag = doc?.flag ? pick([doc.flag]).find(d => !place.get(d) || place.get(d) === 'line') : null, solo = d => d.info.len >= VOY_GIANT || d.key === flag?.key/* a group by herself */;
+ const flag = doc?.flag ? pick([doc.flag]).find(d => !place.get(d) || place.get(d) === 'line') : null, solo = d => d.info.len >= VOY_GIANT || d.key === flag?.key || !!doc?.one?.includes(d.key)/* a group by herself */;
  const roles = [], G = {...(R.GROUPING[opt.stance] || R.GROUPING.attack), ...(R.groupLine(faction) ? {line: R.groupLine(faction)} : {})}, RT = VOY_ROLE_TF[faction] || VOY_ROLE_TF[R.factionBase(faction)] || {}, kind = new Map(), kindOf = d => { if (!kind.has(d)) kind.set(d, voyGroupRow(d, load(d).air, !!opt.stock));return kind.get(d); };
  // 2026-12-29 What each job is done with. The line: its ships and the ships among the escorts that fight in the line, in turn; the rest by the lists of VOY_ROLE_TF, what is on none of them with the screens.
  const uniq = l => l.filter((d, i) => l.indexOf(d) === i), inLine = d => !place.get(d) ? kindOf(d).main : place.get(d) === 'line', fit = l => uniq(l).filter(d => place.get(d) !== 'aux' && (opt.target ? share(d) > 0 : people(d) <= share(d))), e2 = uniq(escs).filter(d => !caps.includes(d)), jobs = {}, listed = new Set();
@@ -19362,6 +19362,7 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
  if (supers.length) { const tg = supers.map(take).filter(Boolean);if (tg.length) { tgs.push(tg);roles.push('line'); } }
  // The flagship leads, where she is not a third of the fleet by herself.
  if (flag && worth(flag) <= goal * .3) { const sh = take(flag);if (sh) { tgs.push([sh]);roles.push('line'); } }
+ for (const d of goal >= 45000 && goal < Infinity ? pick(doc?.one) : []) if (worth(d) <= goal * .1) { const sh = take(d);if (sh) { tgs.push([sh]);roles.push('line'); } }/* 2026-12-30 */
  const lineYet = () => tgs.some((t, i) => roles[i] === 'line' && !solo(voyDesign(t[0].key)));
  const top = Math.max(0, ...heavy.filter(d => !solo(d)).map(worth)), tight = () => goal < Infinity && (limit - ships.length) * top * .8 < goal - tot.str;
  for (let k = 0; k < 60 && !done && !(tgs.length >= opt.groups); k++) {

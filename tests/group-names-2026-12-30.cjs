@@ -24,7 +24,7 @@ test('the flotillas: made of the ships settled with the user, whole, and the sam
   const T = J('VOY_FLOTILLAS'), pool = J('voyPool().map(d=>d.key)');for (const [f, l] of Object.entries(T)) for (const F of l) { const n = Object.values(F.ships).reduce((a, b) => a + b, 0);assert.ok(n >= 2 && n <= 8 && Object.keys(F.ships).length > 1, F.id);for (const k of Object.keys(F.ships)) assert.ok(pool.includes(k), k); }
   let seen = 0;for (const f of Object.keys(T)) for (const sc of ['small', 'standard', 'large']) {
     run(`globalThis.ob=auto('${f}','${sc}');globalThis.F=()=>tgsOf(ob).filter(t=>t.flotilla).map(t=>[t.id,t.flotilla,keysOf(t)]);`);const a = J('F()');assert.ok(a.length <= {small: 0, standard: 1, large: 2}[sc]);seen += a.length;
-    for (const [, kind, keys] of a) assert.ok(T[f].some(F => F.auto && F.kind === kind && Object.entries(F.ships).flatMap(([k, n]) => Array(n).fill(k)).sort().join() === keys), keys);
+    for (const [, kind, keys] of a) assert.ok(T[f].some(F => (F.auto || F.first)/* 2026-12-30 the one of the era */ && F.kind === kind && Object.entries(F.ships).flatMap(([k, n]) => Array(n).fill(k)).sort().join() === keys), keys);
     run(`voyRegroup(ob,'defend','${f}',{all:true})`);assert.deepEqual(J('F()'), a);assert.ok(J('ob.ctgs.map(c=>c.tgs.length)').every(n => n <= 4));
   }
   assert.ok(seen >= 5);
