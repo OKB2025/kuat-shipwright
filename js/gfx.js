@@ -1334,13 +1334,13 @@ float road(vec2 g,vec2 a,vec2 b,float w,float foot){vec2 q=g-a,u=b-a;return lit(
 // the roads that come through this square of the net, and the rings about the four nearest middles; x: their light, y: how far in a town
 vec2 cityNet(vec2 g,float foot,float w){
  vec2 c=floor(g),X=vec2(1.0,0.0),Y=vec2(0.0,1.0),o0=netAt(c);float s=0.0,m=0.0;
- if(kh(c+2.2)>0.4)s+=road(g,o0,netAt(c+X),w,foot);if(kh(c-X+2.2)>0.4)s+=road(g,netAt(c-X),o0,w,foot);
- if(kh(c+6.6)>0.4)s+=0.8*road(g,o0,netAt(c+Y),w*0.8,foot);if(kh(c-Y+6.6)>0.4)s+=0.8*road(g,netAt(c-Y),o0,w*0.8,foot);
+ if(kh(c+2.2)>0.58)s+=road(g,o0,netAt(c+X),w,foot);if(kh(c-X+2.2)>0.58)s+=road(g,netAt(c-X),o0,w,foot);
+ if(kh(c+6.6)>0.58)s+=0.8*road(g,o0,netAt(c+Y),w*0.8,foot);if(kh(c-Y+6.6)>0.58)s+=0.8*road(g,netAt(c-Y),o0,w*0.8,foot);
  vec2 n0=floor(g-0.5);
  for(int i=0;i<4;i++){
-  vec2 k=n0+vec2(mod(float(i),2.0),floor(float(i)*0.5));float r=kh(k+1.3);if(r>0.62)continue;
-  vec2 q=g-netAt(k);float R=0.10+0.56*r,l=length(q);if(l>R*1.45)continue;float o=l/R,N=2.0+floor(kh(k+5.9)*3.0),id=floor(o*N+0.5),d=abs(o*N-id)/N*R,h=kh(k+id*3.0),z=atan(q.y,q.x);
-  s+=(o<1.0+0.5/N&&o>0.5/N?1.0:0.0)*lit(d,w*0.9,foot)*(0.25+0.9*smoothstep(-0.7,0.5,sin(z+h*6.28)+0.5*sin(z*3.0+h*44.0)));
+  vec2 k=n0+vec2(mod(float(i),2.0),floor(float(i)*0.5));float r=kh(k+1.3);if(r>0.52)continue;
+  vec2 q=g-netAt(k);float R=0.10+0.75*r,l=length(q);if(l>R*1.45)continue;float o=l/R,N=2.0+floor(kh(k+5.9)*3.0),id=floor(o*N+0.5),d=abs(o*N-id)/N*R,h=kh(k+id*3.0),z=atan(q.y,q.x);
+  s+=(o<1.0+0.5/N&&o>0.5/N?1.0:0.0)*lit(d,w*0.9,foot)*(0.22+1.0*smoothstep(-0.5,0.8,sin(z+h*6.28)+0.6*sin(z*3.0+h*44.0)))*(0.45+1.1*kh(k+4.7));
   float M=4.0+floor(kh(k+8.8)*5.0),t=abs(fract(z*0.1591549*M+h+0.5)-0.5)*6.2831853/M*l;
   s+=(1.0-smoothstep(0.95,1.05,o))*smoothstep(0.10,0.2,o)*0.6*lit(t,w*0.6,foot);m+=1.0-smoothstep(0.1,1.45,o);}
  return vec2(s,m);}
@@ -1348,17 +1348,18 @@ vec2 dots(vec2 g){vec2 c=floor(g),k=mod(c,4096.0);float r=kh(k+0.7),d=length(fra
 vec3 cityNight(vec3 n,float foot){
  vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?step(0.0,n.x):a.y>a.z?2.0+step(0.0,n.y):4.0+step(0.0,n.z);
  vec2 g=f*uR+face*7.3e5;vec3 q=n*uR;
- g+=700.0*(vec2(vn(q/5000.0),vn(q/5000.0+17.0))-0.5);
+ float lo=vn(q/3600.0+4.0),mid=vn(q/900.0+1.0),wide=vn(q/70000.0),some=vn(q/26000.0+6.0);g+=vec2(lo-0.5,mid*0.3)*600.0;
  vec2 A=cityNet(g/64000.0,foot/64000.0,0.0050),B=cityNet(g/17000.0+31.0,foot/17000.0,0.0068);
- float den=smoothstep(0.36,0.66,0.66*vn(q/70000.0)+0.34*vn(q/26000.0+6.0)),lv=log2(clamp(foot*3.2,4.0,20000.0)),e=exp2(floor(lv)),mx=fract(lv),lo=vn(q/3600.0+4.0),mid=vn(q/900.0+1.0);
+ float den=smoothstep(0.36,0.66,0.66*wide+0.34*some),lv=log2(clamp(foot*3.2,4.0,20000.0)),e=exp2(floor(lv)),mx=fract(lv);
  vec2 d1=dots(g/e),d2=dots(g/(e*2.0));float fine=mix(d1.x,d2.x,mx),big=d2.x,hue=mix(d1.y,d2.y,step(0.5,mx));
- float way=(A.x*(0.25+1.2*lo)+B.x*(0.10+1.0*den)*(0.15+1.3*(1.0-lo)))*(0.12+0.70*mid+1.6*fine+0.5*big),town=clamp(A.y*0.8+B.y*0.55*den,0.0,1.8);
- float st=lines(q,n,2300.0,45.0,foot)*smoothstep(0.45,0.75,lo);
- vec3 c=vec3(1.0,0.35,0.09)*(way*2.2+st*(0.15+0.9*den+0.5*town)*(0.3+fine))+vec3(1.0,0.74,0.40)*max(0.0,way-0.5)*1.5;
- float pop=(0.10+1.5*town+0.75*den)*smoothstep(0.25,0.75,lo)*(0.4+mid);
- c+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.66,0.32),hue)*(fine*1.5+big*0.8)*pop+vec3(1.0,0.32,0.09)*(0.07*town+0.10*pop*mid);
- c+=vec3(0.66,0.78,1.0)*(big*step(0.72,hue)*(0.15+den)*1.6*smoothstep(0.5,0.8,lo)+fine*step(0.86,hue)*0.5);
- return c+vec3(0.016,0.019,0.070)+vec3(0.042,0.013,0.050)*den;}
+ float patch=smoothstep(0.30,0.80,lo)*(0.35+0.65*smoothstep(0.25,0.75,mid)),way=(A.x*(0.40+0.9*patch)+B.x*(0.15+0.85*den)*(0.20+1.0*patch))*(0.10+0.55*mid+1.7*fine+0.5*big),town=clamp(A.y*0.8+B.y*0.55*den,0.0,1.6);
+ float st=lines(q,n,2300.0,45.0,foot)*smoothstep(0.55,0.80,lo);
+ vec3 c=vec3(1.0,0.35,0.09)*(way*2.3+st*(0.04+0.45*den+0.35*town)*(0.2+fine))+vec3(1.0,0.74,0.40)*max(0.0,way-0.45)*1.5;
+ float pop=(0.03+1.15*town+0.35*den)*patch;
+ c+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.66,0.32),hue)*(fine*1.3+big*0.7)*pop+vec3(1.0,0.36,0.11)*(0.10*town*town*(0.3+mid)+0.09*pop*mid);
+ c+=vec3(0.70,0.80,1.0)*big*step(0.80,hue)*(0.10+0.7*den)*1.3*smoothstep(0.35,0.7,lo);
+ float mist=smoothstep(0.35,0.85,(1.0-some)*0.6+wide*0.4);
+ return c*(1.0-0.45*mist)+vec3(0.016,0.022,0.080)+vec3(0.026,0.010,0.040)*den+vec3(0.040,0.026,0.062)*mist;}
 vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
  float far=1.0-smoothstep(500.0,6500.0,foot);far*=far;vec3 lamps=vec3(0.0);if(night*far>0.0)lamps=cityNight(n,foot)*night*far;
  if(day<=0.0&&far>0.98){if(uCorOn<0.5)return lamps*1.1;vec3 td,ta;corTex(n,td,ta);return mix(lamps*(0.85+0.9*ta.r),vec3(0.86,0.85,0.83)*0.006,ta.g*0.85);}
