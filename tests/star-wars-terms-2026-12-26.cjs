@@ -4,9 +4,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=process.env.KS_TEST_ROOT||path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const load=(language,catalog=true)=>{const x={navigator:{language}};x.globalThis=x;vm.createContext(x);for(const f of catalog?['js/lang-en.js','js/i18n.js']:['js/i18n.js'])vm.runInContext(read(f),x,{filename:f});return x.KSI18n;};
-const OLD=[['高速／巡洋戦艦・2,200 m','高速／バトルクルーザー・2,200 m'],['歩行機降下バージ','ウォーカー降下バージ'],['歩行機降下バージ（単機用） ×6','ウォーカー降下バージ（単機用） ×6'],['LAAT/c 歩行機輸送隊','LAAT/c ウォーカー輸送隊'],['センチネル級揚陸艇','センチネル級上陸艇'],
- ['AT-AT 全地形装甲トランスポート','AT-AT 全地形対応装甲トランスポート'],['AT-ST 全地形偵察トランスポート','AT-ST 全地形対応偵察トランスポート'],['AT-RT 全地形偵察トランスポート','AT-RT 全地形対応偵察トランスポート'],['AT-TE 全地形戦術攻撃トランスポート','AT-TE 全地形対応戦術攻撃兵器'],
- ['74-Z スピーダーバイク','74-Z スピーダー・バイク'],['OG-9 ホームワールド・スパイダー・ドロイド','OG-9 ホーミング・スパイダー・ドロイド'],['IG-227 ヘイルファイア級ドロイド戦車','IG-227 ヘイルファイア級ドロイド・タンク'],['T2-B 反重力戦車','T2-B リパルサー・タンク'],['TX-130 ホバータンク','TX-130 ファイター・タンク'],
+// 2026-12-30 (user「英語で揃えて」): the ships, craft and vehicles in this table are shown in English now (docs/example-names-2026-12-30.md); the other terms stay in Japanese.
+const OLD=[['高速／巡洋戦艦・2,200 m','高速／バトルクルーザー・2,200 m'],['歩行機降下バージ','Walker Barge'],['歩行機降下バージ（単機用） ×6','Walker Barge (Single Walker) ×6'],['LAAT/c 歩行機輸送隊','LAAT/c Walker Transport Wing'],['センチネル級揚陸艇','Sentinel-class Landing Craft'],
+ ['AT-AT 全地形装甲トランスポート','AT-AT All Terrain Armored Transport'],['AT-ST 全地形偵察トランスポート','AT-ST All Terrain Scout Transport'],['AT-RT 全地形偵察トランスポート','AT-RT All Terrain Recon Transport'],['AT-TE 全地形戦術攻撃トランスポート','AT-TE All Terrain Tactical Enforcer'],
+ ['74-Z スピーダーバイク','74-Z Speeder Bike'],['OG-9 ホームワールド・スパイダー・ドロイド','OG-9 Homing Spider Droid'],['IG-227 ヘイルファイア級ドロイド戦車','IG-227 Hailfire-class Droid Tank'],['T2-B 反重力戦車','T2-B Repulsor Tank'],['TX-130 ホバータンク','TX-130 Saber-class Fighter Tank'],
  ['トラクタービーム管制装置（ISD II 型）','トラクター・ビーム管制装置（ISD II 型）'],['トラクター・ビーム投射機','トラクター・ビーム投射装置'],['C中隊（歩行機中隊）','C中隊（ウォーカー中隊）'],['S0：S1を牽引ビームで捕捉','S0：S1をトラクター・ビームで捕捉'],['S0：牽引ビームを解除（牽引艦が損傷）','S0：トラクター・ビームを解除（牽引艦が損傷）']];
 test('a name saved before reads as today\'s on the screen, in Japanese and in English',()=>{
  const ja=load('ja',false),en=load('en');
@@ -14,7 +15,7 @@ test('a name saved before reads as today\'s on the screen, in Japanese and in En
  for(const [,now]of OLD.slice(3))assert.doesNotMatch(en.t(now),/[\u3040-\u30ff\u3400-\u9fff]/,now);
 });
 test('a name the player typed is left alone',()=>{
- const ja=load('ja',false);for(const s of ['金剛型巡洋戦艦','巡洋戦艦','歩行機','スピーダーバイク格納庫・物資庫','空母 赤城','F04｜牽引ビーム管制器Ⅱ・低架'])assert.equal(ja.t(s),s);
+ const ja=load('ja',false);for(const s of ['金剛型巡洋戦艦','巡洋戦艦','歩行機','スピーダーバイク格納庫・物資庫','空母 赤城','F04｜自分の牽引ビーム管制器'/* 2026-12-30 was the label of a bundled design's part (F04｜牽引ビーム管制器Ⅱ・低架): the user calls such numbers names of the making, and they are not shown now; one the player typed stays */])assert.equal(ja.t(s),s);
 });
 test('the class kept in a saved list reads as today\'s, wherever the list is shown',()=>{
  const app=read('js/app.js'),src=app.match(/function classWord\(cls\) \{.*\}/)[0],word=vm.runInNewContext('('+src+')');

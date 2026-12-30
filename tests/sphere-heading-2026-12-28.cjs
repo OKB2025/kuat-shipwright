@@ -85,7 +85,7 @@ test('hulls with their bows up are met as they lie: over and under each other th
  const L=[C.dot(z.pos,F.f),C.dot(z.pos,F.up),C.dot(z.pos,F.z)];delete a.climb;delete z.climb;z.pos=L;near(C.hullTiltGap(a,z),10,1);
 });
 test('the enemy\'s command follows a fleet that climbs away, and an attack is carried up to one that stands high over it',()=>{
- const b=world({own:['venator','venator','arquitens_republic','arquitens_republic'],foe:['munificent','munificent','munificent','munificent'],foeAt:[90000,0,20000]});R.orderGroup(b.w,b.g[0].id,{type:'course',hdg:.6,climb:.6});b.run(150);assert.ok(b.mine[0].pos[1]>15000,'up '+b.mine[0].pos[1]);assert.ok(Math.max(...b.his.map(u=>u.pos[1]))>4000,'after it');
+ const b=world({own:['venator','arquitens_republic'],foe:['munificent','munificent','munificent','munificent','munificent','munificent'],foeAt:[90000,0,20000]});/* 2026-12-30 (docs/missile-strength-2026-12-30.md) by the new count four Munificents without craft are weaker than two Venators and leave by hyperspace: here he is the stronger */R.orderGroup(b.w,b.g[0].id,{type:'course',hdg:.6,climb:.6});b.run(150);assert.ok(b.mine[0].pos[1]>15000,'up '+b.mine[0].pos[1]);assert.ok(Math.max(...b.his.map(u=>u.pos[1]))>4000,'after it');
  const c=world({own:['venator','venator'],foe:['munificent','munificent'],form:'abreast',foeAt:[60000,40000,0]});R.orderGroup(c.w,c.g[0].id,{type:'attack',target:c.his[0].id});c.run(110);assert.ok(c.mine[0].pos[1]>12000,'up to it '+c.mine[0].pos[1]);
 });
 // 2026-12-28 what the independent reviews of the first version found

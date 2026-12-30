@@ -30,7 +30,7 @@ test('what a ship is doing: firing, moving, both or neither', () => {
 test('a side reckons a fight won by how it goes from where the ships stand, not by adding up strength', () => {
   const {w, a, z} = battle(Array(3).fill('venator'), Array(6).fill('munificent'), 14), sum = l => l.reduce((n, u) => n + R.unitStrength(u), 0);
   a.forEach((u, i) => { u.pos = [-3500, 0, (i - 1) * 1700]; });z.forEach((u, i) => { u.pos = [3500, 0, (i - 2.5) * 1700]; });
-  assert.ok(sum(a) < sum(z), 'the weaker side by the sum');assert.ok(R.fightWon(w, 0, a[0].sys, [...w.units.values()]), 'their fields full, every enemy before them');
+  assert.ok(sum(a) < sum(z) * 1.1, 'no stronger to speak of by the sum');/* 2026-12-30 expectation changed (docs/missile-strength-2026-12-30.md): the sum took the six for the stronger by one volley of their great guns, 1.5 to 1; by the fire they keep up and their shields the two are about even */assert.ok(R.fightWon(w, 0, a[0].sys, [...w.units.values()]), 'their fields full, every enemy before them');
   const r = battle(Array(3).fill('venator'), Array(6).fill('munificent'), 14);r.a.forEach((u, i) => { u.pos = [-3500, 0, (i - 1) * 1700];u.shield = 0; });r.z.forEach((u, i) => { u.pos = [3500, 0, (i - 2.5) * 1700]; });
   assert.ok(!R.fightWon(r.w, 0, r.a[0].sys, r.us), 'their fields gone');
   const s = battle(Array(3).fill('venator'), Array(6).fill('munificent'), 14);s.a.forEach((u, i) => { u.pos = [0, 0, (i - 1) * 1700]; });s.z.forEach((u, i) => { u.pos = [i % 2 ? 4000 : -4000, 0, (i - 2.5) * 900]; });
