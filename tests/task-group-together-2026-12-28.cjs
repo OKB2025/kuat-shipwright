@@ -40,7 +40,9 @@ test('ordered to jump while under way another way, the group stops, comes round 
 
 test('out of the half barred by a gas giant the group goes together',()=>{
  const x=world(['procursator','vigil'],{region:'yavin',charge:.9}),p=x.scene.parentDir;assert.ok(p);x.us.forEach((u,i)=>{u.pos=[p[0]*2e5,0,p[2]*2e5+2000*i];u.velocity=[0,0,0];});
- const r=leave(x,x.nb[0],2500);assert.ok(r.gone);assert.ok(r.far<10e3,`${(r.far/1e3).toFixed(1)} km`);
+ /* 2026-12-30 (docs/clone-wars-worlds-2026-12-30.md): Yavin has a new lane, and its first neighbour now lies on the other side; the way toward the giant, which is what the first was, is looked for by its direction */
+ const at=x.S[x.sys].pos,toward=i=>{const d=[x.S[i].pos[0]-at[0],x.S[i].pos[1]-at[1]];return (d[0]*p[0]+d[1]*p[2])/Math.hypot(...d);},to=x.nb.slice().sort((a,b)=>toward(b)-toward(a))[0];assert.ok(toward(to)>.8);
+ const r=leave(x,to,2500);assert.ok(r.gone);assert.ok(r.far<10e3,`${(r.far/1e3).toFixed(1)} km`);
 });
 
 test('withdrawing with an enemy near and nobody hit, the ships hold one speed as they charge; a group under fire is left as it was',()=>{

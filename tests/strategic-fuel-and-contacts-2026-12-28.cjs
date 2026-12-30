@@ -44,7 +44,7 @@ test('the computer does not scuttle a ship whose tanks ran dry in a battle that 
 test('a task group drops out of hyperspace into the places it keeps: none of its ships meet',()=>{
  for(const [ships,formation,seed] of [[['tector_republic','venator','venator','venator','venator'],'wedge',21],[['tector_republic','venator','venator','venator','venator'],'wedge',23],[['venator','venator'],'column',22]]){
   const w=sector([{ships,formation,sys:8,role:ships.length>2?'line':'recon'}],seed),g=[...w.groups.values()].find(g=>g.side===0),us=ours(w),S=w.sector,fill=()=>{for(const u of us){u.hyperE=C.hyperUnitNeedJ(u);C.shipFuelFill(u);}};
-  const nb=S.systems[8].links.map(i=>S.edges[i]).map(e=>e.a===8?e.b:e.a);run(w,20);fill();R.orderJump(w,g.id,nb[seed%nb.length]);assert.ok(run(w,500,()=>{if(g.spool)fill();return g.sys!=null&&g.sys!==8;}),'it arrives');run(w,60);
+  const nb=S.systems[8].links.map(i=>S.edges[i]).map(e=>e.a===8?e.b:e.a);run(w,20);fill();const q=R.orderJump(w,g.id,nb[seed%nb.length]);/* 2026-12-30 (docs/clone-wars-worlds-2026-12-30.md) 500 s before: with one more world in the theatre number 8 is another system, whose lane takes longer; the time is the one the jump itself is told to take */assert.ok(q.ok);assert.ok(run(w,q.eta+60,()=>{if(g.spool)fill();return g.sys!=null&&g.sys!==8;}),'it arrives');run(w,60);
   assert.ok(us.every(u=>!u.lastBump&&!u.dead&&!u.out),`${formation}: ${us.map(u=>u.lastBump?`${u.name} ${Math.round(u.lastBump.vn)} m/s`:'')}`);
  }
 });
