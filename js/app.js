@@ -13511,12 +13511,13 @@ function gmGlow(){
 function gmSkyPaint(cv,vb,W,H){
  const g=cv.getContext?.('2d');if(!g)return false;const d=Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
  const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#050811';g.fillRect(0,0,W,H);
+ g.globalAlpha=1-.42*Math.max(0,Math.min(1,(k-5)/16));   // near by it sinks back, so that names stay easy to read before the bright core
  if(GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
   const n=GM_PIC.img.naturalWidth,u=n/GM_PIC.w,x0=Math.max(0,Math.floor((vb[0]-GM_PIC.x)*u)-1),y0=Math.max(0,Math.floor((vb[1]-GM_PIC.y)*u)-1),x1=Math.min(n,Math.ceil((vb[0]+vb[2]-GM_PIC.x)*u)+1),y1=Math.min(n,Math.ceil((vb[1]+vb[3]-GM_PIC.y)*u)+1);
   if(x1>x0&&y1>y0)g.drawImage(GM_PIC.img,x0,y0,x1-x0,y1-y0,(GM_PIC.x+x0/u-vb[0])*k,(GM_PIC.y+y0/u-vb[1])*k,(x1-x0)/u*k,(y1-y0)/u*k);}
  // Stars: each level's cells are half the size of the last's; the finest comes in as its cells open up.
- const at=Math.log2(GM_STAR.cell*k/GM_STAR.px),top=Math.max(0,Math.min(GM_STAR.levels,Math.ceil(at))),glow=gmGlow(),near=Math.min(1,.5+Math.max(0,at)*.22),dots=Array.from({length:32},()=>[]);g.globalCompositeOperation='lighter';
+ const at=Math.log2(GM_STAR.cell*k/GM_STAR.px),top=Math.max(0,Math.min(GM_STAR.levels,Math.ceil(at))),glow=gmGlow(),near=Math.min(1,.5+Math.max(0,at)*.22),dots=Array.from({length:32},()=>[]);g.globalAlpha=1;g.globalCompositeOperation='lighter';
  for(let L=0;L<=top;L++){const c=GM_STAR.cell/2**L,come=L===top&&L>0?Math.max(0,Math.min(1,at-L+1)):1,lift=Math.min(1.5,.72+.2*(at-L));if(come<.03)continue;
   for(let j=Math.floor(vb[1]/c),j1=Math.floor((vb[1]+vb[3])/c);j<=j1;j++)for(let i=Math.floor(vb[0]/c),i1=Math.floor((vb[0]+vb[2])/c);i<=i1;i++){const a=gmStars(L,i,j);
    for(let q=0;q<a.length;q+=4){const b=a[q+2],x=(a[q]-vb[0])*k,y=(a[q+1]-vb[1])*k,z=.7+.9*b,al=Math.min(1,(.20+.8*b)*lift*near)*come;
