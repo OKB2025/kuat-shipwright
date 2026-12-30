@@ -63,6 +63,6 @@ test('the Arquitens: the plate stands just before the reactor, and one T of deck
 test('the C-9979 stows the load it lands: 11 MTT, two abreast in each root of the front wing, and 103 AAT',()=>{
  const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples/c9979_lander/design.json.gz'))))),S=C.computeStats(s),V=S.plannedAviation.vehicles,load=C.CRAFT_TYPES.c9979.carry.holds;
  assert.deepEqual(Array.from(V,v=>[v.count,v.embarked,v.deployable]),[[load.mtt,load.mtt,load.mtt],[load.aat,load.aat,load.aat]]);
- const boxes=s.parts.filter(p=>p.k==='zoneHangar');assert.equal(boxes.length,2);for(const b of boxes)assert.equal(V[0].placed.find(([id])=>C.zoneRooms(s).find(r=>r.id===id).c[2]*b.c[2]>0&&Math.abs(C.zoneRooms(s).find(r=>r.id===id).c[2])<30)?.[1],2,b.label);
+ const boxes=s.parts.filter(p=>p.zoneFill==='hangar'&&/付け根のMTT/.test(p.label||''))/* structures of the boxes' own measures since 2026-12-30 (docs/zone-by-structure-2026-12-30.md) */;assert.equal(boxes.length,2);for(const b of boxes)assert.equal(V[0].placed.find(([id])=>C.zoneRooms(s).find(r=>r.id===id).c[2]*b.c[2]>0&&Math.abs(C.zoneRooms(s).find(r=>r.id===id).c[2])<30)?.[1],2,b.label);
  assert.equal(S.coreRate,1);assert.ok(S.weaponBudget>0);assert.ok(!code(S,'ground-vehicles')&&!code(S,'hangar-cut'));
 });

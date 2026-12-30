@@ -2035,7 +2035,7 @@ const craftDesign = () => !!ship && editorCraftDesign();
 const weaponKeys = () => [...new Set((craftDesign() ? [...CRAFT_WEAPONS,...WEAPONS] : [...WEAPONS,...CRAFT_WEAPONS]).map(k=>C.canonicalWeaponKind?.(k)||k))].filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden);
 const weaponReplacementKeys = f => {const keys=weaponKeys();return f&&C.FITS[f.k]&&!keys.includes(f.k)?[f.k,...keys]:keys;};
 /* 2026-12-16 #135 (user「非区画の場合全部パーツ配置」): a craft without decks places the heat converter and the hold as parts, and has no zone boxes */
-const partOffered = k => !!C.PARTS[k]&&(!C.PARTS[k].catalogHidden||C.ZONE_ONLY_PARTS.includes(k)&&!C.PARTS[k].retired&&partsZoning())&&!(C.ZONE_BOX_PARTS[k]&&partsZoning())&&!['machinery','capacitor','gunTrunk','vls'].includes(k);/* 2026-12-16 #135 the parts list follows the design's zoning choice (on this line so the UI tests that lift partOffered get it too) */function partsZoning(){return !!ship&&C.shipZoning(ship)==='parts';}/* 2026-12-22 the design's own choice, whatever its size */
+const partOffered = k => !!C.PARTS[k]&&(!C.PARTS[k].catalogHidden||C.ZONE_ONLY_PARTS.includes(k)&&!C.PARTS[k].retired&&partsZoning())&&!(C.ZONE_BOX_PARTS[k]&&partsZoning())&&!['machinery','capacitor','gunTrunk','vls'].includes(k);/* 2026-12-16 #135 the parts list follows the design's zoning choice (on this line so the UI tests that lift partOffered get it too) */function partsZoning(){return !!ship&&C.shipZoning(ship)==='parts';}/* 2026-12-22 the design's own choice, whatever its size */const zoneEntry=k=>!!C.ZONE_BOX_PARTS&&Object.hasOwn(C.ZONE_BOX_PARTS,k),zoneEntryName=k=>C.ZONE_KINDS[C.ZONE_BOX_PARTS[k]].name;const zoneEntryNote=()=>'艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。';/* 2026-12-30 the zone boxes' entries, which lead to a structure's own zone (zoneGuide) */
 const smallPartSize = k => C.PARTS[k]?.group==='craft'||craftDesign()&&C.craftPart(k);
 function pSize(k){const v=smallPartSize(k)?st.sizeCraft?.[k]:st.size?.[k];return Number.isFinite(v)&&v>0?v:C.partLimits(ship,k).def;}
 function setPSize(k,v){const key=smallPartSize(k)?'sizeCraft':'size';(st[key]||(st[key]={}))[k]=v;}
@@ -3677,7 +3677,7 @@ function partInfoHTML(pt) {
 
 // ---------- toast ----------
 let toastT = 0;
-function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
 function toastDiff(label, a, b) {
   const items = [];
   const pct = (x, y) => x > 0 ? (y - x) / x : 0;
@@ -4128,7 +4128,7 @@ function silhouette(hp) {
 }
 function partCard(k, sel) {
   const d = C.PARTS[k];
-  return `<button type="button" class="part${sel ? ' on' : ''}" data-part="${k}" aria-pressed="${sel}"><i class="sw sh-${d.shape}" style="background:${rgb(d.col)}"></i><span class="pn">${d.name}</span><span class="pd">${esc(C.partDescription(k))}</span></button>`;
+  return `<button type="button" class="part${sel ? ' on' : ''}" data-part="${k}" aria-pressed="${sel}"><i class="sw sh-${d.shape}" style="background:${rgb(d.col)}"></i><span class="pn">${zoneEntry(k)?zoneEntryName(k):d.name}</span><span class="pd">${esc(zoneEntry(k)?zoneEntryNote():C.partDescription(k))}</span></button>`;
 }
 function isAeroKind(k){return k==='wing'||k==='solarPanel';}
 function aeroOutline(k){return (k==='solarPanel'?C.solarPanelPreset('hex').outline:(C.AERO_WING_OUTLINE||[[-.5,-.5],[.5,-.5],[.3,.5],[-.25,.5]])).map(p=>p.slice());}
@@ -5434,7 +5434,7 @@ function bind() {
     if (d.notchstructures) { st.notchStructures=d.notchstructures==='yes';renderPanel(); }
     else if (d.parttool) { if (d.parttool === 'place' && st.partTool !== 'place') carryToPlace(); st.partTool = d.parttool; renderPanel(); }
     else if (d.wheelform) { const hoop=d.wheelform.endsWith('hoop')?C.HOOP.def:0;/* 2026-12-27 */if(d.wheelform[0]==='s')st.wheelHoop=hoop;else mutate('車輪の形',()=>editSel(it=>{if(it.k!=='wheel'||!!it.hoop===!!hoop)return;if(hoop)it.hoop=hoop;else delete it.hoop;}),'parts');renderPanel();requestDraw(); }
-    else if (d.part) { selectPaletteDefinition('part',d.part); }
+    else if (d.part) { if(zoneEntry(d.part))zoneGuide(d.part);else selectPaletteDefinition('part',d.part); }
     else if (d.psize) { st.size.hangar = +d.psize; renderPanel(); }
     else if (d.hsize) { mutate('格納庫の大きさ', () => editSel(it => { it.d = +d.hsize; }), 'parts'); renderPanel(); }
     else if (d.selpart) { st.sel = {list: 'parts', id: +d.selpart}; st.partTool = 'select'; renderPanel(); }
@@ -5844,6 +5844,7 @@ function designNewRemember(){if(st.tab==='edit')return;const snap={category:desi
 function designNewRestore(){const snap=designUI.lastNew?.[designUI.space];if(!snap)return false;for(const k of DESIGN_NEW_KEYS){if(k in snap.st)st[k]=structuredClone(snap.st[k]);}designUI.category=snap.category;designUI.weaponType=snap.weaponType;designUI.weaponOutput=snap.weaponOutput;if(st.tab==='mod'&&st.group==='user'&&!userPartFind(st.userPart)){st.group=designUI.space==='exterior'?'shape':'support';designUI.category=designUI.space==='exterior'?'structure':'support';}return true;}
 // The catalogue entry a selected fitting or part is placed again from.
 function designNewCopySource(it,sel){
+ if(it&&zoneEntry(it.k))return null;/* 2026-12-30 no more zone boxes are placed */
  if(!it||!sel)return null;
  if(sel.list==='fits'){const d=C.FITS[it.k];if(!d||d.window)return null;return {type:'fit',key:C.canonicalWeaponKind?.(it.k)||it.k};}
  if(sel.list!=='parts'||!ship.parts.includes(it)||C.isHullStructure?.(it)||it.placement?.root)return null;
@@ -6465,6 +6466,7 @@ function dsFound(q){
 // ---- picking and placing ----
 // A picked picture stays in the hand: each tap on the ship puts one more there, on touch too (undo is one press away). Another press on the picture, 「やめる」 or Esc lets go.
 function dsPick(type,key){
+ if(type==='part'&&typeof zoneEntry==='function'&&zoneEntry(key)){zoneGuide(key);return;}/* before the selection goes: it leads to the structure selected */
  const held=designUI.quick&&dsCurrentKey()===`${type}:${key}`;designUIEditApply({close:true});designUICancel();if(held){st.tab='edit';renderPanel();return;}
  designUI.info=null;designUI.drawer=false;designUI.layout=null;designUI.context=null;designUI.mode=null;designUI.replaceId=null;designUI.replaceList=null;selClear();xfReset();st.lineYaw=st.linePitch=st.gunYaw=0;/* 2026-12-29 a newly picked gun or turret looks ahead */palettePick(type,key);dsArm();
 }
@@ -8643,7 +8645,7 @@ let paletteShip=null;
 function craftPaletteGuard(){
  if(!ship)return;const gs=layoutGroups();
  if(st.group!=='weapons'&&!gs.some(g=>g[0]===st.group))st.group=craftDesign()?'craft':'power';
- if(!partOffered(st.part))st.part=paletteParts(st.group)[0]||'struct';
+ if(!partOffered(st.part)||zoneEntry(st.part))st.part=paletteParts(st.group).find(k=>!zoneEntry(k))||'struct';
  const wk=weaponKeys();if(!wk.includes(st.fit))st.fit=wk[0];
  if(paletteShip!==ship){paletteShip=ship;
   /* 2026-11-26 (user「構造物の新規配置の既定サイズ：船体の大きさに合わせて小さくする」): a new structure's default size is brought down to the design when it is plainly too large for it (longer than 0.6 of the design, or wider or taller than 1.2 of it): 0.3 of its length and beam, 0.1 of its height, as craft designs already did. The 180 x 110 x 60 m default stood on a 150 m ship. */
@@ -9447,7 +9449,7 @@ st.recent=(()=>{try{const r=JSON.parse(LS.get('yard.recent1')||'[]');return Arra
 function paletteItems(){
  const out=[];
  const gname=g=>g==='command'?CMD_LABEL:C.GROUPS[g]||'';
- for(const k of PART_KEYS.filter(partOffered)){const d=C.PARTS[k];out.push({type:'part',key:k,name:d.name,sub:C.partDescription(k),col:d.col,shape:d.shape,group:gname(d.group)});}
+ for(const k of PART_KEYS.filter(partOffered)){const d=C.PARTS[k];out.push({type:'part',key:k,name:zoneEntry(k)?zoneEntryName(k):d.name,sub:zoneEntry(k)?zoneEntryNote():C.partDescription(k),col:d.col,shape:d.shape,group:gname(d.group)});}
  for(const d of Object.values(C.EQUIPMENT).filter(d=>!d.catalogHidden))out.push({type:'equipment',key:d.id,name:d.name,sub:C.GROUPS[d.group]||'',col:C.PARTS[d.k]?.col,shape:C.PARTS[d.k]?.shape,group:gname(d.group)});
  // v24 The craft weapons (固定式レーザー砲 and the rest) belong to the same catalogue.
  for(const k of (typeof weaponKeys==='function'?weaponKeys():WEAPONS.filter(k=>C.FITS[k]&&!C.FITS[k].catalogHidden)))out.push({type:'fit',key:k,name:C.FITS[k].name,sub:C.FITS[k].short||'',col:[214,120,90],shape:'fit',group:'武装'});
@@ -9467,7 +9469,7 @@ function paletteSearch(q){
  box.hidden=false;if(pal)pal.hidden=true;
  box.innerHTML=hits.length?hits.map(it=>`<button type="button" class="part pal-hit" data-palpick="${it.type}:${esc(it.key)}">${palIcon(it)}<span class="pn">${esc(it.name)}</span><span class="pd">${esc(it.group)}${it.sub?' · '+esc(it.sub):''}</span></button>`).join(''):'<p class="note keep">見つかりません。別の言葉で探してください。</p>';
 }
-function rememberPick(type,key){st.recent=[{type,key},...st.recent.filter(r=>!(r.type===type&&r.key===key))].slice(0,8);LS.set('yard.recent1',JSON.stringify(st.recent));}
+function rememberPick(type,key){if(type==='part'&&zoneEntry(key))return;/* nothing is placed by it */st.recent=[{type,key},...st.recent.filter(r=>!(r.type===type&&r.key===key))].slice(0,8);LS.set('yard.recent1',JSON.stringify(st.recent));}
 // Both catalogues invoke the same command. Selection must not depend on a
 // hidden legacy card remaining in the drawer DOM.
 function selectPaletteDefinition(type,key){
@@ -9484,8 +9486,17 @@ function selectPaletteDefinition(type,key){
  }
  renderPanel();
 }
+// 2026-12-30 (user「構造物の区画の設定へ移して、箱は置けなくする」「入口も案内に替える」) The zone boxes are no longer placed: a zone is a structure's own setting (構造物の区画), or the ship's division. Their entries in the lists stay
+// where they were and lead there: to the window of the structure that was selected, else to the ship, to tap one. A box in a saved design is opened, edited and counted as before.
+function zoneGuide(k){
+ const name=zoneEntryName(k),fits=p=>!!p&&!!structureZoneFillHTML(p),sel=selItem(),own=st.sel?.list==='parts'&&fits(sel)?sel:(ship?.parts||[]).find(p=>p.id===designUI.parentId),p=fits(own)?own:null;
+ st.palQuery='';st.template=null;st.equipmentId=null;
+ if(p){designUISpace('exterior');st.sel={list:'parts',id:p.id};designUI.mode=null;designUIOpen('edit');const box=$('#panel [data-structzone]');if(box){box.scrollIntoView?.({block:'center'});box.focus?.({preventScroll:true});}toast(T(`「構造物の区画」で「${name}」を選んでください`),6000);return p.id;}
+ designUIClose();designUISpace('exterior');toast(T(`艦の構造物をタップして「編集」を開き、「構造物の区画」で「${name}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます`),9000);return null;
+}
 function palettePick(type,key){
  if(type==='part'&&!partOffered(key))return;
+ if(type==='part'&&zoneEntry(key)){zoneGuide(key);return;}
  if(type==='part')st.weaponEntity='part';else if(type==='fit')st.weaponEntity='fit';
  st.palQuery='';
  if(type==='wing'){type='part';key='wing';}
@@ -21924,12 +21935,12 @@ function launchView(w, s, o, home, sh, i, tc, stand = null) {
 const DECK_RISE = 3/* ★ s to come up through the deck */, DECK_WAY = {a: 130/* ★ m/s²: from the speed across the deck to RULES.hatchV */};
 // The attitude in the ship's frame between how it stands (k 0: nose out along the deck, or across it) and flying along n (k 1): it turns on the spot, or tips over where the mouth opens up or down.
 function deckAtt(sh, bay, n, turn, k) {
- const f = [0, 0, 0];f[bay.ax] = bay.s;const g = turn ? [f[2], 0, -f[0]] : f;let h, up = [0, 1, 0];
+ const f = Core.deckDir(bay), g = turn ? [f[2], 0, -f[0]] : f;let h, up = [0, 1, 0];
  if (Math.abs(n[1]) > .7) { h = tv.norm(tv.add(tv.scale(g, 1 - k), n, k));up = tv.norm(tv.add([0, 1 - k, 0], g, n[1] > 0 ? -k : k)); } else { const a = Math.atan2(g[2], g[0]), z = Math.hypot(n[0], n[2]) > 0 ? Math.atan2(n[2], n[0]) : a, t = a + Math.atan2(Math.sin(z - a), Math.cos(z - a)) * k;h = [Math.cos(t), 0, Math.sin(t)]; }
  return {h: trialApply(sh.R, h), up: trialFrame(trialApply(sh.R, h), trialApply(sh.R, up)).slice(3, 6)};
 }
 // Which way the nose of a craft points as it stands (in the ship's frame); and its way on a runway until it runs up: over its place, at the height it hovers (Core.deckRun).
-const standFace = (bay, turn) => { const f = [0, 0, 0];f[bay.ax] = bay.s;return turn ? [f[2], 0, -f[0]] : f; };
+const standFace = (bay, turn) => { const f = Core.deckDir(bay);return turn ? [f[2], 0, -f[0]] : f; };
 function runUp(bay, m, q, dims) { const r = Core.deckRun(bay, m, q, dims);return {via: r.via, out: r.via, len: Core.DECK_RUN.t * Core.DECK_OPS.speed, t: r.t}; }
 function deckRiseY(bay, H, k) { return (bay.hang ? 1 : -1) * (H + 1) * (1 - smoothstep(k)); }
 function deckRail(w, s, o, m, sh, bay, X, off, home, bend/* the carrier, where the mouth's way turns */, V) {
