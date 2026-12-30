@@ -879,7 +879,9 @@ function displayProjectionHash() {
   return displayProjectionKey = a.toString(36);
 }
 const derivedModel = () => {
-  const key = C.profileModelKey(), hashes = globalThis.KS_SOURCE_SHA256, ref = hashes?.['data/reference.js'];
+  // 2026-12-30 (docs/memory-2026-12-30.md) The coarse guns at the end of data/reference.js are for drawing alone. With them stands the hash of the file as it is without them, and that one is taken: no figure is worked
+  // out anew for their sake. (scripts/build-turret-coarse.cjs --check, which tests/gun-levels-2026-12-30.cjs runs, holds it to the file.)
+  const key = C.profileModelKey(), hashes = globalThis.KS_SOURCE_SHA256, ref = hashes?.['data/reference.js'] && (YardReferenceData.models || hashes['data/reference.js']);
   if (!key || !ref) return null;
   return 'm' + key + '.r' + ref.slice(0, 16) + '.i' + IMPERIAL2_KEY + '.d' + displayProjectionHash() + '|';
 };
