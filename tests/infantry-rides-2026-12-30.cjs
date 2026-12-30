@@ -108,3 +108,11 @@ const D=b.map.plan.R,put=()=>own().forEach((u,i)=>{const r=D*(bn(u)===tags.at(-1
   go(6);const f=()=>sd.forces?.o0||{},half=f().half??null,first=go(6),kept=f().half===half;if(half!=null)f().half-=2401;return {half,first,kept,last:go(6),n:own().length,blow:f().blow??null};`);
  assert.ok(q.half>0,'the clock runs');assert.equal(q.kept,true,'and is not started again every second');assert.ok(q.first<q.n/2,`${q.first} of ${q.n} go before the time`);assert.ok(q.last>q.n*.75,`${q.last} of ${q.n} go when it is over`);assert.equal(q.blow,0);
 });
+
+test('in a planet\'s assault the men of a ship get into the walkers of their own battalion on the long way, and out of them before the place (2026-12-31)',()=>{
+ const q=js(`const G=Ground,L=voySiegeLoad(voyDesign('imperial2'),'empire'),lift={...G.liftOf(L.landers.map(q=>[q.craft,q.n])),craft:G.liftCraft(L.landers.map(q=>({craft:q.craft,n:q.n})))},b=G.createBattle({seed:28,planet:{kind:2,name:'x'},land:LAND,sides:[{faction:'empire',ai:true,role:'attack',forces:G.landingForces('empire',[{id:'x',ground:L.ground}]),air:{sorties:0},lift},{faction:'cis',ai:true,role:'defend',forces:G.garrison('cis',3,{fort:2}),air:{sorties:0}}]});G.start(b);
+  const men=()=>b.units.filter(u=>u.side===0&&u.kind==='inf'&&u.n>0),on=()=>men().filter(u=>u.in),of=u=>b.units.find(v=>v.id===u.in),n=u=>u.reduce((s,u)=>s+u.n,0);while(b.time<2100)G.step(b,1);
+  const most=n(on()),own=on().every(u=>of(u).kind==='veh'&&(u.bn??u.src.bi)===(of(u).bn??of(u).src.bi)&&u.src.ri===of(u).src.ri),v=of(on()[0]),was=[...v.pos];while(b.time<2220)G.step(b,1);const gone=Math.hypot(v.pos[0]-was[0],v.pos[1]-was[1]);
+  const u=men().find(u=>u.in===v.id),o=b.map.objectives[b.sides[0].focus];for(let i=0;i<9;i++){v.pos=[o.pos[0]+120,o.pos[1]];v.path=null;for(const c of v.line||[]){c.x=v.pos[0];c.y=v.pos[1];}G.step(b,1);}return {all:n(men()),most,own,gone,out:!u.in};`);
+ assert.ok(q.most>200,`${q.most} of ${q.all} ride`);assert.equal(q.own,true);assert.ok(q.gone>80,`${q.gone} m in two minutes with them aboard`);assert.equal(q.out,true);
+});

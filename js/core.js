@@ -39334,6 +39334,20 @@ function inOne(b, sd, o) {
  for (const u of b.units) { if (u.side !== sd.id || u.fixed || u.kind === 'fort') continue;const n = u.n + (u.hop ? u.pending : 0);if (!(n > 0)) continue;const t = sd.tasks?.[unitBn(u)];if (t && !(t.act === 'go' && t.obj === o.id)) continue;/* 2026-12-31 by a plan: those it sends there, not the reserve or who goes elsewhere */const v = unitValue(u, n);all += v;if (u.landed && u.n > 0 && !u.lift && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < waitsAt(u) + 100) here += v; }
  if (here > all * .5) sd.half ??= b.time;else sd.half = null;if (here < all * INONE.most && !(sd.half != null && b.time - sd.half > INONE.longer)) return true;sd.blow = o.id;sd.half = null;return false;
 }
+// 2026-12-31 (user「乗車して移動させるとか」; docs/ground-balance-2026-12-31.md) Where nobody leads by a way of war (a planet's assault by its plan) the men get into the vehicles of their battalion too, as many as find seats, and out of them by the rule of the others (leadDeep). Answers whom that leaves nothing else to do: men on their way to a door, the vehicle that waits for them.
+function seatMen(b, sd, mine, vis, o, wait) {
+ const busy = new Set(), veh = MAP.free ? mine.filter(v => v.kind === 'veh' && !v.fixed && !v.byHand && !REAR.has(dutyOf(v)) && seatsOf(v) > 0) : [];if (!veh.length) return busy;
+ const away = (p, q) => hyp(p[0] - q[0], p[1] - q[1]), out = v => vis.some(e => gap(v, e) < DEEP.out * (e.kind === 'fort' ? .7 : 1)) || away(v.pos, o.pos) < DEEP.home, danger = p => vis.some(e => headsOf(e) > (e.kind === 'inf' ? 11 : 0) && away(e.pos, p) < DEEP.again);
+ for (const v of veh) if (out(v)) for (const u of aboardOf(b, v)) alight(b, u);
+ const men = mine.filter(u => u.kind === 'inf' && !u.byHand && !u.P?.blade && !u.hq && !u.join && !u.rank && !u.car), room = new Map(veh.map(v => [v, seatsLeft(b, v)]));for (const u of men) if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v) room.set(v, room.get(v) - u.n); }
+ for (const u of men) {
+  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v), late = b.time - (u.order.t ?? -1e9) > SEATS.mount;
+   if (!v || danger(u.pos) || out(v) || late && !(gap(u, v) < 60)) { u.order = {type: 'hold'};u.foot = b.time + SEATS.wait;continue; }if (gap(u, v) < 32 || fetched(b, u, v)) board(b, u, v);else busy.add(u);if (v.order.type !== 'attack') { halt(v);busy.add(v); }continue; }
+  if (wait.has(u.id) || u.foot > b.time || u.order.type === 'attack' || leftTo(b, u, o.pos) < SEATS.far || danger(u.pos)) continue;let best = null, bd = far(500);for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n && unitBn(v) === unitBn(u) && !out(v)) { const d = gap(u, v);if (d < bd) { bd = d;best = v; } }if (!best) continue;
+  room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id, t: b.time};u.dig = 0;u.door = null;busy.add(u);if (best.order.type !== 'attack') { halt(best);busy.add(best); }
+ }
+ return busy;
+}
 function thinkLand(b, sd, mine, vis) {
  const objs = b.map.objectives, near = (u, far, ok) => { let r = null, bd = far;for (const e of vis) { if (ok && !ok(e)) continue;const d = hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);if (d < bd && los(b, u.pos, e.pos, u.eye, e.eye)) { bd = d; r = e; } }return r; };
  const attack = (u, t) => { if (u.order.type !== 'attack' || u.order.target !== t.id) { u.order = {type: 'attack', target: t.id}; u.dig = 0; } }, still = u => u.order.type === 'attack' && vis.find(e => e.id === u.order.target);
@@ -39350,9 +39364,9 @@ function thinkLand(b, sd, mine, vis) {
  // The objective nearest by the way there; it is kept until it is taken.
  let focus = b.goal ? goalOf(b) : objs[sd.focus];if (b.goal) sd.focus = focus.id;if (!focus || focus.owner === sd.id && !b.goal && !sd.only/* 2026-12-28 one force of a plan: this one and no other */) { const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;focus = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1])/* nobody is down yet: from where they will be */ : some.reduce((n, u) => n + Math.min(1e5, left(u, o)), 0);if (d < bd) { bd = d; focus = o; } }sd.focus = focus?.id; }
  if (!focus) return;const go = mine.filter(u => !wait.has(u.id)), leads = u => !REAR.has(dutyOf(u)) && dutyOf(u) !== 'scout', dist = kind => go.filter(u => u.kind === kind && leads(u)).map(u => left(u, focus)).filter(d => d < 1e5).sort((p, q) => p - q), dv = dist('veh'), di = dist('inf');
- sd.van = dv.length ? dv[0] : null;sd.rear = di.length ? di[Math.floor(di.length / 2)] : null;sd.step = go.some(u => u.kind === 'inf' && (u.jog || u.droid)) ? LAND.pace : STRIDE.walk * 1.1;const post = berths(mine.filter(u => u.kind === 'veh')), form = sd.off && inOne(b, sd, focus);let ki = 0;
+ sd.van = dv.length ? dv[0] : null;sd.rear = di.length ? di[Math.floor(di.length / 2)] : null;sd.step = go.some(u => u.kind === 'inf' && (u.jog || u.droid)) ? LAND.pace : STRIDE.walk * 1.1;const post = berths(mine.filter(u => u.kind === 'veh')), form = sd.off && inOne(b, sd, focus), busy = sd.off ? seatMen(b, sd, mine, vis, focus, wait) : new Set();let ki = 0;
  for (const u of mine) {
-  const veh = u.kind === 'veh', k = veh ? 0 : ki++, hot = still(u), duty = dutyOf(u);if (u.join && u.order.type !== 'attack' || swiftOn(b, u, vis)) continue;/* it goes after its platoon first */
+  const veh = u.kind === 'veh', k = veh ? 0 : ki++, hot = still(u), duty = dutyOf(u);if (u.in || busy.has(u) || u.join && u.order.type !== 'attack' || swiftOn(b, u, vis)) continue;/* it goes after its platoon first */
   if (hot && (!veh || hyp(hot.pos[0] - u.pos[0], hot.pos[1] - u.pos[1]) < (hot.kind === 'inf' ? 1000 : seek(u, 1300) + 200))) continue;
   const t = veh && (REAR.has(duty) || duty === 'scout') ? near(u, maxRange(u) * .8) : veh ? near(u, seek(u, 1300), e => e.kind !== 'inf') || near(u, Math.min(900, maxRange(u) * 1.1)) : near(u, u.P.range * 1.1, e => e.kind === 'inf') || near(u, u.P.at.range * 1.2);if (t) { attack(u, t); continue; }
   if (wait.has(u.id) || !sd.off) { if (u.order.type !== 'hold' && u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};continue; }
