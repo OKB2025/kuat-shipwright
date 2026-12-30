@@ -16015,7 +16015,7 @@ Object.assign(root.KS_EN.terms,{
  "部屋を開いています…": "Opening the room…",
   // 2026-12-30 docs/dock-parts-2026-12-30.md
   "ドッククレーン": "Dock Crane",
-  "艦をつかんで修理する腕。壁や格子の面に据え、腕の長さ、太さ、関節の数、曲げ方を選びます。届く距離、つかめる荷、使う電力は大きさから決まります。": "An arm that grips a ship and repairs it. It stands on a wall or on a lattice; choose the arm's length, thickness, number of joints and how far they are bent. Its reach, the load it can hold and the power it draws follow from its size.",
+  "艦をつかんで支え、荷を渡す腕。壁や格子の面に据え、腕の長さ、太さ、関節の数、曲げ方を選びます。届く距離、つかめる荷、使う電力は大きさから決まります。": "An arm that grips and holds a ship and hands it its loads. It stands on a wall or on a lattice; choose the arm's length, thickness, number of joints and how far they are bent. Its reach, the load it can hold and the power it draws follow from its size.",
   "ドック用の格子": "Dock Lattice",
   "艦を囲む作業用の格子。長さ・高さ・目の細かさを選べる": "A working lattice round a ship. Its length, height and mesh can be chosen",
   "この構造物を格子にする": "Make this structure a lattice",
