@@ -38883,15 +38883,20 @@ function dodge(b, sd, mine, vis) {
  }
 }
 const CALLED = 600;/* s ★ from the first enemy seen until the division's guns, which looked for no attack here, are laid on it */
+// The longer it lasts the more of the division's guns are turned on it: another battery like the first every `every` s ★ after that, `most` of them in all ★ (a division has a hundred and more).
+const JOINING = Object.freeze({every: 600, most: 4});
 const HEARD = 150;/* s ★ for which a battery is looked for where it fired from */
 const SHIFT = Object.freeze({volleys: 3, under: 450, by: Object.freeze([500, 900]), long: 200, lay: 30, back: Object.freeze([.6, 1.9]), sup: .7});
 const gunBack = w => level => Math.min(FAR_FIRES.most, Math.max(2 * (w.lob[1] || 0), throwOf(w) * FAR_FIRES[level]));
 function gunLine(b) {
  if (!MAP.free) return;
  for (const sd of b.sides) { const van = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.duty && !artillery(u)), m = van.length ? midOf(van) : null;for (const g of sd.fires?.guns || []) {
-  if (m) g.at = behindOf(sd, m, ...g.back);const u = makeUnit(b, sd, {kind: 'veh', key: g.key, n: g.n, name: `${g.name} ${R.VEHICLES[g.key].name}`});if (!u) continue;if (u.pending > 0) { u.n = u.n0;u.pending = 0;if (u.line) u.line.push(...u.wait.splice(0)); }
-  u.guns_ = g.id;u.duty = true;u.landed = true;u.home = MAP.plan.goal ?? 2;u.heading = Math.atan2(-rearWay(sd)[1], -rearWay(sd)[0]);u.pos = fitTo(goer(b, u), g.at)/* wherever it can stand: it has come there by its own way */;g.u = u.id;g.at = u.pos;
+  standGun(b, sd, g, m);
  } }
+}
+function standGun(b, sd, g, m) {
+  if (m) g.at = behindOf(sd, m, ...g.back);const u = makeUnit(b, sd, {kind: 'veh', key: g.key, n: g.n, name: `${g.name} ${R.VEHICLES[g.key].name}`});if (!u) return;if (u.pending > 0) { u.n = u.n0;u.pending = 0;if (u.line) u.line.push(...u.wait.splice(0)); }
+  u.guns_ = g.id;u.duty = true;u.landed = true;u.home = MAP.plan.goal ?? 2;u.heading = Math.atan2(-rearWay(sd)[1], -rearWay(sd)[0]);u.pos = fitTo(goer(b, u), g.at)/* wherever it can stand: it has come there by its own way */;g.u = u.id;g.at = u.pos;
 }
 // Whether the enemy has anything that could answer them: guns that throw, or aircraft that still come. Who has come down from the sky with neither lets them fire on from where they are.
 const answered = (b, sd) => { const F = b.sides[1 - sd.id];return F.air.used < F.air.sorties || !!F.fires?.guns.some(g => g.left > 0) || b.units.some(e => e.side === F.id && e.n > 0 && !e.guns_ && artillery(e)); };
@@ -38928,7 +38933,9 @@ const ahead = (sd, p) => MAP.free ? -(p[0] * rearWay(sd)[0] + p[1] * rearWay(sd)
 function told(b, u) { const F = b.sides[1 - u.side].fires;if (MAP.free) { const q = b.rand() * Math.PI * 2;(b.sides[1 - u.side].heard ||= new Map()).set(u.id, {at: [u.pos[0] + Math.cos(q) * FIRES.gun, u.pos[1] + Math.sin(q) * FIRES.gun], t: b.time}); }if (!F) return;const q = F.plan.find(q => q.id === u.id), a = b.rand() * Math.PI * 2, at = [u.pos[0] + Math.cos(a) * FIRES.gun, u.pos[1] + Math.sin(a) * FIRES.gun];if (q) Object.assign(q, {at, kind: 'gun', shot: 0});else F.plan.push({id: u.id, kind: 'gun', at, shot: 0}); }
 // Each second before they fire: those guns that are gone or driving do not; the others shift when it is time (shiftGun).
 function lineTick(b, sd) {
- const F = sd.fires, lead = sd.ai || sd.assist;let van;for (const g of F.guns) { const u = g.u && b.units.find(u => u.id === g.u);if (!u) continue;g.at = u.pos;g.n = u.n - unfit(u);if (!(g.n > 0)) { g.left = 0;g.off = true;continue; }
+ const F = sd.fires, lead = sd.ai || sd.assist;let van;
+ if (F.known != null && F.open && F.guns.length < JOINING.most && b.time > F.known + CALLED + JOINING.every * (F.joined || 0) + JOINING.every) { F.joined = (F.joined || 0) + 1;const f = F.guns[0], k = F.guns.length, g = {...f, id: 'f' + sd.id + k, n: b.units.find(u => u.id === f.u)?.n0 || f.n || 1, back: [f.back[0], (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1500], left: Math.max(1, Math.floor(f.w.rounds ?? 20)), cd: b.time, lay: null, u: null, off: false, fill: 0};F.guns.push(g);standGun(b, sd, g, middleOf(b.map.objectives).pos);lineUp(b);logB(b, `${sd.name}：${g.name}の別の中隊が加わった`, sd.id); }
+ for (const g of F.guns) { const u = g.u && b.units.find(u => u.id === g.u);if (!u) continue;g.at = u.pos;g.n = u.n - unfit(u);if (!(g.n > 0)) { g.left = 0;g.off = true;continue; }
   if (van === undefined) { const l = b.units.filter(q => q.side === sd.id && onField(q) && q.kind !== 'fort' && !q.duty && !q.sky && !artillery(q));van = l.length ? midOf(l) : null; }
   { const most = Math.floor(g.w.rounds ?? 20);if (b.time > g.cd && g.left < most && (g.fill = (g.fill || 0) + RULES.tick) >= REFILL) { g.fill = 0;g.left++; } }
   const going = lead && !u.byHand ? shiftGun(b, sd, u, g.back[0], van) : u.order.type === 'move' && !!(u.ready = b.time + SHIFT.lay);g.off = going || u.moving || u.ready > b.time || u.sup > SHIFT.sup; }

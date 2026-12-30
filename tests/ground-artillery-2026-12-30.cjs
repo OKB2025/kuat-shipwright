@@ -50,6 +50,9 @@ test("the division's guns answer a landing, once they have been called", () => {
  const cfg = G.clashConfig('empire', 'cis', {seed: 7, kind: 2, land: PLAIN, mission: 'assault', armies: ['empire', 'cis']});assert.deepEqual([...cfg.sides[1].fires].map(q => q.level), ['division']);assert.ok(cfg.sides[1].onCall);assert.ok(!cfg.sides[0].fires);
  assert.ok(!G.clashConfig('empire', 'cis', {seed: 7, kind: 2, land: BOX, mission: 'assault', armies: ['empire', 'cis']}).sides[1].fires, 'not on a field with an edge');
  const b = G.createBattle(cfg);G.start(b);let seen = null, first = null;for (let i = 0; i < 3900 && first == null && !b.result; i++) { G.step(b, 1);if (seen == null && b.sides[1].vis.size) seen = b.time;if (b.sides[1].fires.shots) first = b.time; }assert.ok(seen != null);assert.ok(first == null || first - seen >= 590, `${seen} ${first}`);
+ const known = b.sides[1].fires.known;assert.equal(b.sides[1].fires.guns.length, 1 + Math.min(3, Math.max(0, Math.floor((b.time - known - 600 - .5) / 600))));
+ // The longer it goes on the more of them there are, up to four batteries, each on the ground.
+ const c = G.createBattle(cfg);G.start(c);const F = c.sides[1].fires;F.known = 0;F.after = 0;F.open = true;c.sides[0].ai = false;while (c.time < 2500 && !c.result) G.step(c, 1);if (!c.result) { assert.equal(F.guns.length, 4);for (const g of F.guns) assert.ok(c.units.some(u => u.id === g.u && u.guns_ === g.id)); }
 });
 
 test('told to attack or to take an objective, the guns behind fire at the place and stay where they are', () => {
