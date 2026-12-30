@@ -16774,6 +16774,8 @@ Object.assign(root.KS_EN.messages,{
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "戦場を選ぶ": "Choose the Battlefield",
  "どんな戦いにする？": "What kind of battle?",
+ "軌道リング": "Orbital Ring",
+ "側": "Side",
  "戦いの形": "Kinds of battle",
  "造船所の攻防": "Fight for a Shipyard",
  "造船所のある星で戦う": "At a world with shipyards",

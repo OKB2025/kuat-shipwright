@@ -13718,7 +13718,7 @@ function gmLayout(ctx){
  // From afar the stars and the routes are drawn finer (the style sheet's data-far), the lesser worlds as mere points.
  const far=ppu<24?'2':ppu<42?'1':'0';if(st.root.dataset.far!==far)st.root.dataset.far=far;
  const names=new Map([...svg.querySelectorAll('.gn')].map(g=>[g.dataset.k,g])),dot=t=>far==='2'&&t!==1?2.6:4.5;
- const items=[];for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k],e=pins?.has(s0.key)?pins.get(s0.key)+1:dot(s0.tier||3);items.push({g:names.get(g.dataset.k),s0,sx,sy,e});boxes.push([sx-e,sy-e,sx+e,sy+e]);}
+ const items=[],faces=[];/* the pictures lie over the names */for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k],e=pins?.has(s0.key)?pins.get(s0.key)+1:dot(s0.tier||3);items.push({g:names.get(g.dataset.k),s0,sx,sy,e});boxes.push([sx-e,sy-e,sx+e,sy+e]);if(pins?.has(s0.key))faces.push([sx-e*.8,sy-e*.8,sx+e*.8,sy+e*.8,s0.key]);}
  for(const g of svg.querySelectorAll('.gm-badge')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s;boxes.push([sx-8,sy-8,sx+8,sy+8]);}
  // (and clear of the zoom buttons)
  const ctl=st.root.querySelector('.gm-ctl')?.getBoundingClientRect(),sr=svg.getBoundingClientRect();if(ctl&&ctl.width)labels.push([ctl.left-sr.left-4,ctl.top-sr.top-4,ctl.right-sr.left+4,ctl.bottom-sr.top+4]);for(const q of [st.era==='cw'&&st.root.querySelector('.gm-era-key'),st.root.querySelector('.gm-era-btn')]){const ek=q&&q.getBoundingClientRect();if(ek&&ek.width)labels.push([ek.left-sr.left-2,ek.top-sr.top-2,ek.right-sr.left+2,ek.bottom-sr.top+2]);}
@@ -13734,12 +13734,12 @@ function gmLayout(ctx){
   let placed=false;const sides=[it.s0.lab||'r',...order.filter(o=>o!==(it.s0.lab||'r'))];
   // A name goes clear of every dot and name (the selected and current systems' first, wherever is clearest).
   const box=side=>{const [dx,dy,anc]=gmSideOff(side,off),w=labelWidth+2,x=anc==='start'?it.sx+dx:anc==='end'?it.sx+dx-w:it.sx-w/2;return [x-3,it.sy+dy-f-1,x+w+3,it.sy+dy+3+(subTxt?11:0)];};
-  const own=[it.sx-it.e,it.sy-it.e],dots=b=>boxes.filter(q=>q[0]!==own[0]||q[1]!==own[1]).filter(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]).length;
+  const own=[it.sx-it.e,it.sy-it.e],under=b=>over(b,faces.filter(q=>q[4]!==it.s0.key)),dots=b=>boxes.filter(q=>q[0]!==own[0]||q[1]!==own[1]).filter(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]).length;
   let pick=null;
   if(on&&big)pick=sides.map(sd=>({sd,b:box(sd)})).sort((p,q)=>(over(p.b,labels)-over(q.b,labels))||(dots(p.b)-dots(q.b)))[0];
-  else if(on){for(const sd of sides){const b=box(sd);if(!out(b)&&!over(b,labels)&&!dots(b)){pick={sd,b};break;}}
+  else if(on){for(const sd of sides){const b=box(sd);if(!out(b)&&!over(b,labels)&&!dots(b)&&!under(b)){pick={sd,b};break;}}
    // The better known systems may sit over another dot (the fewest), never over a name.
-   if(!pick&&(pin||(it.s0.tier||3)<=Math.min(2,maxTier-(maxTier>1?1:0))))pick=sides.map(sd=>({sd,b:box(sd)})).filter(p=>!out(p.b)&&!over(p.b,labels)).sort((p,q)=>dots(p.b)-dots(q.b))[0]||null;}
+   if(!pick&&(pin||(it.s0.tier||3)<=Math.min(2,maxTier-(maxTier>1?1:0))))pick=sides.map(sd=>({sd,b:box(sd)})).filter(p=>!out(p.b)&&!over(p.b,labels)&&!under(p.b)).sort((p,q)=>dots(p.b)-dots(q.b))[0]||null;}
   if(pick){const [dx,dy,anc]=gmSideOff(pick.sd,off);n.style.fontSize=big?'':f+'px';n.setAttribute('x',dx);n.setAttribute('y',dy);n.setAttribute('text-anchor',anc);sub.setAttribute('x',dx);sub.setAttribute('y',dy+11);sub.setAttribute('text-anchor',anc);labels.push(pick.b);placed=true;}
   n.style.display=placed?'':'none';sub.textContent=placed?subTxt:'';
  }
@@ -14032,7 +14032,7 @@ function missionMapOpen(mode,from='voyage'){
 function mmSel(){return mm.mode==='patrol'?(SYSTEMS[patrolOpt.sys]&&patrolOpt.sys!=='rts'?patrolOpt.sys:'kuat'):mm.fleetSys;}
 function ppSet(key){if(mm.mode==='patrol'){if(!Galaxy.BY[key])return;patrolOpt.sys=key;patrolSave();}else mm.fleetSys=key;mmSave();}
 function mmPick(key,quiet){
- if(!Galaxy.BY[key]&&!ppTheater(key))return;ppSet(key);mm.prep=false;const st=GMAP.mission;if(st){st.sel=key;gmMark('mission');missionSideRender();if(quiet||mm.view==='list')gmLayout('mission');else ppGo(key);}else missionSideRender();if(mm.view==='list')ppListRender();}
+ if(!Galaxy.BY[key]&&!ppTheater(key))return;ppSet(key);mm.prep=false;const st=GMAP.mission;if(st){st.sel=key;gmMark('mission');missionSideRender();if(ppTheater(key))ppLight();if(quiet||mm.view==='list')gmLayout('mission');else ppGo(key);}else missionSideRender();if(mm.view==='list')ppListRender();}
 // The chosen world comes into the free part of the map: among all of them the map goes near, as a neighbour lies under every finger from afar; among the few of a kind it only moves when the world is off it.
 function ppGo(key){
  const st=GMAP.mission;if(!st?.vb)return;const [x,y]=ppSpot(key),p=gmPad(st),sx=(x-st.vb[0])/st.s,sy=(y-st.vb[1])/st.s,seen=sx>p.l+30&&sx<st.cw-p.r-30&&sy>p.t+24&&sy<st.ch-p.b-24;gmLayout('mission');
@@ -14040,12 +14040,14 @@ function ppGo(key){
 // What of the map the page's own things cover (px), for gmPad.
 function ppPad(ctx){
  const st=GMAP[ctx],el=st?.root?.closest('.pp'),m=el?.querySelector('.mm-map'),box=q=>{const e=el.querySelector(q);return e?.offsetWidth?e:null;};if(!m?.offsetWidth)return;const card=box('.mm-side'),chips=box('.pp-chips'),low=box('.gm-ctl'),wide=card&&card.offsetLeft>m.offsetWidth*.35;
- st.pad={l:wide?Math.max(0,(chips?.offsetLeft||0)-6):0,r:wide?m.offsetWidth-card.offsetLeft+6:0,t:chips?chips.offsetTop+chips.offsetHeight+4:0,b:wide?low?low.offsetHeight*.5:0:card?m.offsetHeight-card.offsetTop:0};}
+ st.pad={l:wide?Math.max(0,(chips?.offsetLeft||0)-6):0,r:wide?m.offsetWidth-card.offsetLeft+6:0,t:chips?chips.offsetTop+chips.offsetHeight+4:0,b:wide?low?low.offsetHeight+4:0:card?m.offsetHeight-card.offsetTop:0};}
 // The view that shows all the worlds of the choice at once, as near as they allow.
+// The worlds that stand out: those of the kind, or of the chosen theatre.
+function ppLight(){const all=mm.view!=='kinds'&&!mm.kind&&mm.mode!=='siege';gmFilter('mission',all?null:mm.view==='kinds'?[]:mm.kind==='theater'&&mm.mode==='fleet'?ppWorlds(mmSel()):ppKeys());}
 function ppFrame(keys,ms=700){
  const st=GMAP.mission;requestAnimationFrame(()=>{if(!st?.vb||$('#missionMap')?.hidden)return;const list=keys||(mm.kind?ppKeys():null);if(!list){if(mm.fleetSys||mm.mode==='patrol')gmGlide('mission',gmAim(st,...ppSpot(mmSel()),C.clamp(st.z,2.6,14)),ms);return;}
   const box=[1e9,1e9,-1e9,-1e9];for(const k of list){const t=ppTheater(k),b=t&&Galaxy.theaterBox(t),l=t?[gmP([b.x0,b.y0]),gmP([b.x0+b.span,b.y0+b.span])]:[ppSpot(k)];for(const [x,y] of l){box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);}}
-  if(box[2]<box[0])return;const p=gmPad(st),w=Math.max(80,st.cw-p.l-p.r-84),h=Math.max(60,st.ch-p.t-p.b-64),bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max((box[2]-box[0])/w,(box[3]-box[1])/h,1e-3);gmGlide('mission',gmAim(st,(box[0]+box[2])/2,(box[1]+box[3])/2,C.clamp(Math.max(bw/st.cw,bh/st.ch)/s,gmZMin(st),6)),ms);});}
+  if(box[2]<box[0])return;const p=gmPad(st),w=Math.max(80,st.cw-p.l-p.r-84),h=Math.max(60,st.ch-p.t-p.b-52),bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max((box[2]-box[0])/w,(box[3]-box[1])/h,1e-3);gmGlide('mission',gmAim(st,(box[0]+box[2])/2,(box[1]+box[3])/2,C.clamp(Math.max(bw/st.cw,bh/st.ch)/s,gmZMin(st),6)),ms);});}
 function ppKindSet(kind,go=true){
  mm.kind=PP_KINDS[kind]?kind:'';const l=ppKeys();if(l.length&&!l.includes(mmSel())&&(mm.kind||ppTheater(mm.fleetSys)||mm.mode==='siege'))ppSet(ppBest(l));mm.prep=false;mmSave();missionMapRender();if(go)ppFrame();}
 const ppBest=l=>l.slice().sort((a,b)=>(Galaxy.BY[a]?.tier||3)-(Galaxy.BY[b]?.tier||3))[0];
@@ -14083,13 +14085,13 @@ function missionMapRender(){
  if(mm.mode==='patrol'&&mm.view==='kinds')mm.view='map';const era=ppEra(),st=GMAP.mission||(GMAP.mission={cx:90,cy:100,z:1.7});st.era=era;
  if(!el){el=document.createElement('div');el.id='missionMap';el.className='mmap pp';el.setAttribute('role','region');el.setAttribute('aria-label','戦場を選ぶ');t.appendChild(el);}
  if(mm.kind&&!ppKeys().length)mm.kind='';if(mm.view!=='kinds'&&mm.mode!=='patrol'&&!ppKeys().includes(mm.fleetSys)){if(mm.kind&&ppKeys('').includes(mm.fleetSys))mm.kind='';else mm.fleetSys=ppBest(ppKeys());}/* the time or the mode was changed elsewhere */
- const sel=mmSel();st.sel=sel;st.cur=null;st.selTag='';st.onPick=k=>mmPick(k);ppMap('mission',()=>mm.view==='kinds'||mm.kind==='theater'?null:{keys:st.shown?[...st.shown]:ppOrder(),few:!!st.shown&&st.shown.size<40});
+ const sel=mmSel();st.sel=sel;st.cur=null;st.selTag='';st.onPick=k=>mmPick(k);ppMap('mission',()=>mm.view==='kinds'?null:mm.kind==='theater'&&mm.mode==='fleet'?{keys:ppWorlds(mmSel()),few:true}:{keys:st.shown?[...st.shown]:ppOrder(),few:!!st.shown&&st.shown.size<40});
  if(!el.dataset.ready){el.innerHTML=`<div class="mm-map">${galMapHTML('mission')}</div><header class="pp-top"></header><div class="pp-chips" role="group" aria-label="星をしぼる"></div><section class="pp-list" aria-label="星の一覧"></section><aside class="mm-side pp-card" id="mmSide" aria-label="選んだ星"></aside><section class="pp-kinds" aria-label="戦いの形"></section>`;el.dataset.ready='1';
   el.addEventListener('input',e=>{if('ppFind' in e.target.dataset){mm.q=e.target.value;ppListRender();}});el.querySelector('.gm').insertAdjacentHTML('beforeend','<div class="gm-pins" aria-hidden="true"></div>');
   gmBind('mission',el.querySelector('.gm'));Object.assign(st,{cx:ppSpot(sel)[0],cy:ppSpot(sel)[1]});}
  let deep=false;if(el.hidden){gmGlideEnd('mission');deep=st.z>14;}/* it was left deep in the last battle's area */
  el.hidden=false;el.classList.remove('go');el.dataset.mode=mm.mode;el.dataset.view=mm.view;if(st.root?.dataset.era!==era)gmSetEra('mission',era);
- const all=!mm.kind&&mm.mode!=='siege',keys=mm.view==='kinds'?[]:ppKeys();gmFilter('mission',all?null:keys);st.onTap=mm.kind==='theater'&&mm.mode==='fleet'?ppTapTheater:null;el.dataset.kind=mm.kind;
+ const all=!mm.kind&&mm.mode!=='siege',keys=mm.view==='kinds'?[]:ppKeys();ppLight();st.onTap=mm.kind==='theater'&&mm.mode==='fleet'?ppTapTheater:null;el.dataset.kind=mm.kind;
  ppBar();ppChips();if(mm.view==='kinds')ppKindsRender();if(mm.view==='list')ppListRender(true);missionSideRender();gmMark('mission');requestAnimationFrame(()=>{ppPad('mission');if(deep){Object.assign(st,gmAim(st,...ppSpot(sel),3.4));if(mm.kind)ppFrame(null,1);}gmApply('mission');});}
 function ppBar(){
  const el=$('#missionMap .pp-top');if(!el)return;const kinds=mm.view==='kinds',seg=(attr,list,on,label)=>`<div class="seg pp-seg" role="group" aria-label="${label}">${list.map(([k,n])=>`<button type="button" data-pp="${attr}:${k}" aria-pressed="${k===on}">${n}</button>`).join('')}</div>`,era=seg('era',[['cw','クローン戦争'],['gcw','銀河内戦']],ppEra(),'時代');
@@ -14104,13 +14106,17 @@ function ppKindsRender(){
 const ppFold=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+96)).replace(/[・＝=\-\s'’.]/g,'');
 // By name in either kana, by the name shown in English, by region: what begins with it first.
 function ppFind(q,keys){const w=ppFold(q);if(!w)return keys;const out=[];for(const k of keys){const s=Galaxy.BY[k],n=ppName(k),at=[n,T(n),k].map(x=>ppFold(x).indexOf(w)).filter(i=>i>=0),r=s?ppFold(Galaxy.REGIONS[s.region].name).includes(w)||ppFold(s.short).includes(w):false;if(at.length||r)out.push([at.length?Math.min(...at):99,k]);}return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
+// A theatre's worlds, and the one that stands for it: where its battle was.
+const ppWorlds=key=>{const t=ppTheater(key);return t?Galaxy.theaterBox(t).keys:[key];},ppFace=key=>{const t=ppTheater(key),l=ppWorlds(key).filter(k=>ppPinAt.has(k));return t?l.find(k=>Galaxy.BATTLES[k]?.ek===t.era)||l[0]||key:key;};
 const ppPower=(key,era=ppEra())=>{const p=ppTheater(key)?null:Galaxy.POWERS[Galaxy.allegiance(era,key)];return p||{short:'不明',col:'#8a96a8'};};
 const ppFlag=(key,era)=>{const p=ppPower(key,era);return `<span class="pp-fl" style="--c:${p.col}"><i></i>${esc(p.short)}</span>`;};
-const ppBio=key=>{const f=ppFact(key),v=Galaxy.BY[key].v;return v.k===3?'地表なし':f.bio.length?f.bio.map(b=>esc(World.BIOMES[b]?.name||b)).join('・'):f.none?'惑星なし':'—';};
+// (several names in a row: each its own element, the dots between them the style sheet's)
+const ppJoin=l=>`<span class="pp-j">${l.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
+const ppBio=key=>{const f=ppFact(key),v=Galaxy.BY[key].v;return v.k===3?'地表なし':f.bio.length?ppJoin(f.bio.map(b=>World.BIOMES[b]?.name||b)):f.none?'惑星なし':'—';};
 function ppListRender(full){
  const el=$('#missionMap .pp-list');if(!el)return;if(full||!el.firstChild)el.innerHTML=`<label class="pp-find">${ppIc('find')}<input type="search" data-pp-find enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="名前や地域で探す" aria-label="星を探す" value="${esc(mm.q)}"><button type="button" data-pp="clear" aria-label="消す">${fmIc('x',16)}</button></label><div class="pp-rows"></div>`;
  el.querySelector('[data-pp="clear"]').hidden=!mm.q;const box=el.querySelector('.pp-rows'),keys=ppFind(mm.q,ppKeys()),sel=mmSel();let reg='';
- box.innerHTML=keys.map(k=>{const s=Galaxy.BY[k],t=ppTheater(k),r=!mm.q&&s?Galaxy.REGIONS[s.region].name:'',h=r&&r!==reg?`<h3>${esc(reg=r)}</h3>`:'';return `${h}<button type="button" class="pp-row" data-mm-pick="${k}" aria-pressed="${k===sel}"><u style="${s?ppPinCss(k):''}"></u><span><b>${esc(ppName(k))}</b><small>${t?`<span>${esc(t.battle||'')}</span>`:`<span>${mm.q?esc(Galaxy.REGIONS[s.region].name):esc(s.short)}</span><span>${ppBio(k)}</span>`}</small></span>${t?'':ppFlag(k)}</button>`;}).join('')||'<p class="note">見つかりません。ひらがなでも探せます。</p>';
+ box.innerHTML=keys.map(k=>{const s=Galaxy.BY[k],t=ppTheater(k),r=!mm.q&&s?Galaxy.REGIONS[s.region].name:'',h=r&&r!==reg?`<h3>${esc(reg=r)}</h3>`:'';return `${h}<button type="button" class="pp-row" data-mm-pick="${k}" aria-pressed="${k===sel}"><u style="${ppPinCss(ppFace(k))}"></u><span><b>${esc(ppName(k))}</b><small>${t?`<span>${esc(t.battle||'')}</span>`:`<span>${mm.q?esc(Galaxy.REGIONS[s.region].name):esc(s.short)}</span><span>${ppBio(k)}</span>`}</small></span>${t?'':ppFlag(k)}</button>`;}).join('')||'<p class="note">見つかりません。ひらがなでも探せます。</p>';
  if(full){const on=box.querySelector('[aria-pressed="true"]');if(on)box.scrollTop=on.offsetTop-box.clientHeight/2+30;}}
 // ---- the worlds on the map as pictures of themselves ----
 // A galaxy map that fills the page with a card over it: its views keep to the free part, and it shows pictures (pick: which worlds, and whether they are few enough to stand close).
@@ -14127,21 +14133,21 @@ function ppPinsPlace(st){const box=st.root?.querySelector('.gm-pins');if(!box||!
 function ppTapTheater(x,y){let best=null;for(const k of ppKeys()){const b=Galaxy.theaterBox(Galaxy.THEATER_BY[k]),[x0,y0]=gmP([b.x0,b.y0]),w=b.span*GM_U,m=6*(GMAP.mission.s||1);if(x>x0-m&&y>y0-m&&x<x0+w+m&&y<y0+w+m&&(!best||w<best[1]))best=[k,w];}if(best)mmPick(best[0]);return true;}
 // ---- the card of the chosen one ----
 // Its head: the world's own picture, its name and where it is; nav: the buttons to the one before and after it.
-function ppHead(key,nav=''){const t=ppTheater(key),g=Galaxy.BY[key],pic=t?'':ppPic(key);return `<div class="pp-im${pic?'':' no'}" style="${pic}">${nav}<div class="pp-nm"><h2>${esc(ppName(key))}</h2><p>${t?`<span>${esc(Galaxy.ERAS[t.era].name)}の戦域</span>`:`<span>${esc(Galaxy.REGIONS[g.region].name)}</span><span>${Galaxy.grid(g.at)}</span><span>${esc(g.short)}</span>`}</p></div></div>`;}
+function ppHead(key,nav=''){const t=ppTheater(key),g=Galaxy.BY[key],pic=ppPic(ppFace(key));return `<div class="pp-im${pic?'':' no'}" style="${pic}">${nav}<div class="pp-nm"><h2>${esc(ppName(key))}</h2><p>${t?`<span>${esc(Galaxy.ERAS[t.era].name)}の戦域</span>`:`<span>${esc(Galaxy.REGIONS[g.region].name)}</span><span>${Galaxy.grid(g.at)}</span><span>${esc(g.short)}</span>`}</p></div></div>`;}
 const ppNav=(prev,next,label)=>`<button type="button" class="pp-nv" ${prev} aria-label="前の星">${ppIc('l')}</button><p>${label}</p><button type="button" class="pp-nv r" ${next} aria-label="次の星">${ppIc('r')}</button>`;
 function ppFacts(key,era){
- const g=Galaxy.BY[key],f=ppFact(key),bt=Galaxy.BATTLES[key],row=(i,h)=>`<li>${ppIc(i,16)}<span>${h}</span></li>`,sky=[f.parent?`<span>${f.gas?'ガス惑星を巡る月':'別の惑星を巡る月'}</span>`:f.moons?`<span>衛星 ${f.moons}</span>`:'<span>衛星なし</span>',f.belt?'<span>岩の環</span>':'',f.ring?`<span>${esc(f.ring)}</span>`:''].filter(Boolean).join('・'),out=[row('flag',ppFlag(key,era)),row('land',ppBio(key)),row('moon',sky)];
+ const g=Galaxy.BY[key],f=ppFact(key),bt=Galaxy.BATTLES[key],row=(i,h)=>`<li>${ppIc(i,16)}<span>${h}</span></li>`,sky=`<span class="pp-j">${[f.parent?`<span>${f.gas?'ガス惑星を巡る月':'別の惑星を巡る月'}</span>`:f.moons?`<span>衛星 ${f.moons}</span>`:'<span>衛星なし</span>',f.belt?'<span>岩の環</span>':'',f.ring?`<span>${esc(f.ring)}</span>`:''].join('')}</span>`,out=[row('flag',ppFlag(key,era)),row('land',ppBio(key)),row('moon',sky)];
  if(mm.mode==='patrol'){const r=Galaxy.REGIONS[g.region]||{},lvl=(v,a,b)=>v>=b?'高':v>=a?'中':'低';out.push(row('ship',`民間船の往来 ${lvl(r.traffic||1,.8,1.15)} · 敵の出現 ${lvl(r.threat||1,.8,1.15)}`));}
  if(f.yard)out.push(row('yard','造船所あり'));if(f.rocks)out.push(row('rock','戦場に小惑星帯'));if(bt)out.push(row('war',`<span>${esc(bt.name)}</span>`));if(g.routes.length)out.push(row('lane',`<span>${esc(Galaxy.ROUTE_BY[g.routes[0]].name)}</span>${g.routes.length>1?'<span>ほか</span>':''}`));out.push(row('note',esc(g.note)));return out;}
 function missionSideRender(){
  const side=$('#mmSide');if(!side||mm.view==='kinds')return;const sel=mmSel(),t=ppTheater(sel),g=Galaxy.BY[sel],l=ppKeys(),at=l.indexOf(sel),top=side.scrollTop;side.classList.toggle('prep',mm.prep&&mm.mode==='patrol');
  if(mm.prep&&mm.mode==='patrol'){side.innerHTML=`<header class="pp-ph"><button type="button" class="fm-b ic" data-pp="back" aria-label="星の選択へ戻る">${fmIc('back')}</button><h2>${esc(g.name)}から出発</h2></header>${titlePatrolBody()}`;side.scrollTop=top;return;}
  const fac=k=>R.FACTIONS[k]?.custom?voyFacName(k):R.FACTIONS[k]?.short||'',skip=k=>R.FACTIONS[k]?.custom?' data-l10n-skip':'',sides=mm.mode==='patrol'?[]:ppSides(sel),now=sides.length?ppSide(sel):null,goals=ppGoals(sel),word={att:'攻める',def:'守る'};
- const nav=l.length>1?ppNav('data-pp="prev"','data-pp="next"',`<span>${mm.kind?PP_KINDS[mm.kind][0]:mm.mode==='siege'?'攻略できる星':'すべての星'}</span> ${at<0?'—':at+1} / ${l.length}`):'',in3=t?Galaxy.theaterBox(t).keys:null;
+ const nav=l.length>1?ppNav('data-pp="prev"','data-pp="next"',`<span>${mm.kind?PP_KINDS[mm.kind][0]:mm.mode==='siege'?'攻略できる星':'すべての星'}</span> ${at<0?'—':at+1} / ${l.length}`):'',in3=t?ppWorlds(sel):null;
  side.innerHTML=`${ppHead(sel,nav)}
- <ul class="pp-facts">${t?`<li>${ppIc('war',16)}<span>${esc(R.REGIONS[sel].battle||'')}</span></li><li>${ppIc('map',16)}<span>${in3.map(k=>`<span>${esc(Galaxy.BY[k].name)}</span>`).join('・')}</span></li>`:ppFacts(sel).join('')}</ul>
+ <ul class="pp-facts">${t?`<li>${ppIc('war',16)}<span>${esc(R.REGIONS[sel].battle||'')}</span></li><li>${ppIc('map',16)}${ppJoin(in3.map(k=>Galaxy.BY[k].name))}</li>`:ppFacts(sel).join('')}</ul>
  <div class="pp-act">${goals.length?`<div class="pp-goals" role="group" aria-label="目標">${goals.map(q=>`<button type="button" class="pp-chip" data-pp="goal:${esc(q.id)}" aria-pressed="${q.id===(goals.some(x=>x.id===mm.goal)?mm.goal:goals[0].id)}"><span>${esc(q.name)}</span></button>`).join('')}</div>`:''}
- ${now&&ppFoe(now)!==now.foe?`<p class="pp-foe"><span>敵軍</span> <b${skip(ppFoe(now))}>${esc(fac(ppFoe(now)))}</b></p>`:''}${sides.length?`<div class="pp-sd" role="group" aria-label="自軍の側">${sides.map((o,i)=>`<button type="button" data-pp="side:${i}" aria-pressed="${o===now||o.own===now.own&&o.role===now.role}" style="--c:${R.FACTIONS[o.own]?.color||'#9fb6c6'}">${o.role?`<b>${word[o.role]}</b><small${skip(o.own)}>${esc(fac(o.own))}</small>`:`<b${skip(o.own)}>${esc(fac(o.own))}</b><small>自軍</small>`}</button>`).join('')}</div>`:''}
+ ${now&&ppFoe(now)!==now.foe?`<p class="pp-foe"><span>敵軍</span> <b${skip(ppFoe(now))}>${esc(fac(ppFoe(now)))}</b></p>`:''}${sides.length?`<div class="pp-sd" role="group" aria-label="自軍の側">${sides.map((o,i)=>`<button type="button" data-pp="side:${i}" aria-pressed="${o===now||o.own===now.own&&o.role===now.role}" style="--c:${Galaxy.POWERS[o.own]?.col||R.FACTIONS[o.own]?.color||'#9fb6c6'}">${o.role?`<b>${word[o.role]}</b><small${skip(o.own)}>${esc(fac(o.own))}</small>`:`<b${skip(o.own)}>${esc(fac(o.own))}</b><small>側</small>`}</button>`).join('')}</div>`:''}
  <button type="button" class="pp-go" data-pp="${mm.mode==='patrol'?'prep':'go'}">${mm.mode==='patrol'?'ここから出発':'ここで戦う'}</button></div>`;side.scrollTop=0;}
 // 「ここで戦う」: the map goes on into the place, then the page of the battle with what was chosen.
 const PP_PLACED=['yard','rocks','city','gas'];// the place itself is the point of these: the battle is fought at the world (Rts fieldSystem)
