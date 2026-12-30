@@ -21009,7 +21009,7 @@ function voySelUnits(s) {
  return s.kind === 'ship' ? s.units : s.kind === 'tg' ? of(s.g) : s.kind === 'ctg' ? voyCtgGroups(s.c).flatMap(of) : [];
 }
 // 2026-12-30 the short mark on the maps by what the group does
-const TG_SHORT = {合同任務群: 'CTF', 警備艦隊: 'GF', 任務群: 'TF', 予備群: 'RES', 護衛群: 'SCR', 空母群: 'CVG', 船団護衛群: 'CEG', 哨戒群: 'PTL', 強行偵察群: 'RCN', 襲撃群: 'RDG', 揚陸群: 'LDG', 警備小艦隊: 'GFL', 哨戒小艦隊: 'PFL', 船団護衛小艦隊: 'CFL', 空母小艦隊: 'CVF', 打撃小艦隊: 'SFL'};
+const TG_SHORT = {合同任務群: 'CTF', 警備艦隊: 'GF', 任務群: 'TF', 予備群: 'RES', 護衛群: 'SCR', キャリア群: 'CVG', 船団護衛群: 'CEG', 哨戒群: 'PTL', 強行偵察群: 'RCN', 襲撃群: 'RDG', 揚陸群: 'LDG', 警備小艦隊: 'GFL', 哨戒小艦隊: 'PFL', 船団護衛小艦隊: 'CFL', キャリア小艦隊: 'CVF', 打撃小艦隊: 'SFL'};
 const voyTgShort = n => String(n || '').replace(/^第(\d+)(.+)$/, (all, no, k) => Object.hasOwn(TG_SHORT, k) ? `${TG_SHORT[k]}-${no}` : all);
 // Where a lane from p (inside the square) toward q leaves the square.
 function voyEdgeHit(S, p, q) { let t = 1; for (const i of [0, 1]) { const d = q[i] - p[i]; if (!d) continue; if (q[i] > S.size) t = Math.min(t, (S.size - p[i]) / d); if (q[i] < 0) t = Math.min(t, -p[i] / d); } return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }
