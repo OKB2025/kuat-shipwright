@@ -1814,11 +1814,11 @@ void main(){
   // The wave along the ground: a wall of dust with height, billowed, drawn as layers one over another from its top down; the dust it leaves behind lies lower and thins out.
   if(uT<tau*5.0){float w=0.012+0.030*min(1.0,front),str=exp(-front*0.62)*mix(0.45,1.0,uAir)*smoothstep(0.0,0.5,uT),Hw=min(0.034,0.36*uK)*str,fresh=exp(-uT/7.0),s0=front-th;
    if(s0>(over>0.5?-0.60:-0.12)&&s0<w*16.0){vec3 wa3=vec3(0.0);float wo=0.0,jt=h2(gl_FragCoord.xy*0.37); 
-    for(int i=0;i<2*WAVE;i++){if(wo>0.97||(i>=WAVE&&over<0.5))break;float x=1.0-(float(i)+0.5+0.6*(jt-0.5))/float(WAVE),h=Hw*1.6*x*x,dh=Hw*3.2*x/float(WAVE),tw=0.0;
-     if(over>0.5){float hf=(1.0+Hw*1.6)*(1.0+Hw*1.6)-(1.0+alt)*(1.0+alt);if(hf<=0.0)break;hf=sqrt(hf);tw=tg+hf*((float(i)+jt)/float(WAVE)-1.0);h=length(o+rd*tw)-1.0;dh=Hw*0.2;}
+    for(int i=0;i<2*WAVE;i++){if(wo>0.97||(i>=WAVE&&over<0.5))break;float x=1.0-(float(i)+0.5+0.9*(jt-0.5))/float(WAVE),h=Hw*1.6*x*x,dh=Hw*3.2*x/float(WAVE),tw=0.0;
+     if(over>0.5){float hf=(1.0+Hw*1.6)*(1.0+Hw*1.6)-(1.0+alt)*(1.0+alt);if(hf<=0.0)break;hf=sqrt(hf);tw=tg+hf*((float(i)+jt)/float(WAVE)-1.0);h=length(o+rd*tw)-1.0;dh=Hw*0.42;}
      else{float hh=B*B-oo+(1.0+h)*(1.0+h);if(hh<0.0)continue;tw=-B-sqrt(hh);}
      if(tw<0.0)continue;vec3 wn=normalize(o+rd*tw);float ww=front-acos(clamp(dot(wn,uN),-1.0,1.0))+min(0.055,0.42*front)*(v3(wn*7.0+uQ)-0.5)+min(0.040,0.30*front)*(v3(wn*19.0+vec3(0.0,h/Hw*2.3,uQ*2.0))-0.5)-0.35*h+min(0.018,0.12*front)*(v3(wn*53.0)-0.5);if(ww<-0.02||ww>w*14.0)continue;
-     vec3 bp=wn*(1.0/w);float bl=0.55*v3(bp*0.85+vec3(uQ,h/Hw*0.7,0.0))+0.30*v3(bp*2.3+vec3(0.0,h/Hw,uQ))+0.15*v3(bp*6.1),pr=smoothstep(-0.25*w,0.55*w,ww+w*0.9*(bl-0.5))*(0.80*exp(-max(0.0,ww-0.6*w)/(w*1.5))+0.20*exp(-max(0.0,ww)/(w*5.0)))*smoothstep(14.0,7.0,ww/w),top=Hw*pr*(0.30+1.45*v3(wn*13.0+uQ*1.3)*v3(wn*4.1+uQ*2.1)*1.5)*(over>0.5?0.35+0.85*bl:0.30+1.55*bl),dd=clamp((top-h)/(dh+Hw*0.06),0.0,1.0);if(dd<=0.0)continue;
+     vec3 bp=wn*(1.0/w);float bl=0.55*v3(bp*0.85+vec3(uQ,h/Hw*0.7,0.0))+0.30*v3(bp*2.3+vec3(0.0,h/Hw,uQ))+0.15*v3(bp*6.1),pr=smoothstep(-0.25*w,0.55*w,ww+w*0.9*(bl-0.5))*(0.80*exp(-max(0.0,ww-0.6*w)/(w*1.5))+0.20*exp(-max(0.0,ww)/(w*5.0)))*smoothstep(14.0,7.0,ww/w),top=Hw*pr*(0.30+1.45*v3(wn*13.0+uQ*1.3)*v3(wn*4.1+uQ*2.1)*1.5)*(over>0.5?0.35+0.85*bl:0.30+1.55*bl),dd=clamp((top-h)/(dh*1.9+Hw*0.10),0.0,1.0);if(dd<=0.0)continue;
      float hr=clamp(h/max(1e-5,Hw),0.0,1.0),hot=fresh*exp(-max(0.0,ww)/(w*2.0));vec3 wl=vec3(0.03)+uSunCol*1.1*max(0.0,dot(wn,uSun));vec3 wc=mix(vec3(0.27,0.215,0.18),vec3(0.80,0.69,0.58),clamp(0.15+0.75*hr+0.9*(bl-0.5),0.0,1.0))*wl+mix(vec3(0.95,0.36,0.10),vec3(1.0,0.74,0.42),hr)*hot*(0.25+0.75*hr);
      float wa=(1.0-exp(-dd*((over>0.5?9.0:18.0)/float(WAVE))))*min(1.0,0.30+str*1.4);wa3+=wc*wa*(1.0-wo);wo+=wa*(1.0-wo);}
     wo*=1.0-0.6*op;wa3*=1.0-0.6*op;float ao=wo+a*(1.0-wo);c=(wa3+c*a*(1.0-wo))/max(1e-4,ao);a=ao;}}
@@ -1855,7 +1855,7 @@ void main(){
  vec3 off=dv*max(0.0,t-tb),q=path(v,t)+off;if(q.y<0.0||(path(v,t).y<=1e-4&&t>1.0))return;
  float e=0.02;vec3 q1=path(v,t-e)+dv*max(0.0,t-e-tb),m=(q-q1)/e;
  // On its way down into the air it lights up again.
- float in0=uAir*smoothstep(0.024,0.011,q.y*uK)*step(m.y,-0.004)*step(6.0,t),big=hh(i,10.0),sz=(0.0026+0.0075*pow(big,8.0))*(t<tb?1.5:1.0),cold=exp(-t/(7.0+24.0*big)),T=max(cold*0.95*step(0.45,hh(g,11.0)),1.15*in0),lng=mix(0.5+1.6*cold+1.6*step(t,tb)*step(big,0.5),2.6,in0);
+ float in0=uAir*smoothstep(0.024,0.011,q.y*uK)*step(m.y,-0.004)*step(6.0,t),big=hh(i,10.0),sz=(0.0026+0.0075*pow(big,8.0))*(t<tb?1.5:1.0)*(0.45+0.55*smoothstep(1.0,8.0,t)),cold=exp(-t/(7.0+24.0*big)),T=max(cold*0.95*step(0.45,hh(g,11.0)),max(1.15*in0,0.9*exp(-t*0.30))),lng=mix(0.5+1.6*cold+1.6*step(t,tb)*step(big,0.5),2.6,in0);
  vec3 w=world(q),w1=world(q-m*lng),o=(uEye-uPC)/uR,d=w-o;float l=length(d),b=-dot(o,d)/(l*l);if(b>0.0&&b<1.0&&length(o+d*b)<1.0)return;
  vec4 c0=uVP*vec4((w)*uR+uPC,1.0),c1=uVP*vec4(w1*uR+uPC,1.0);if(c0.w<=0.0||c1.w<=0.0)return;
  vec2 p0=c0.xy/c0.w*uRes*0.5,p1=c1.xy/c1.w*uRes*0.5,ax=p0-p1;float L=length(ax),px=sz*uK*uR*uFl/c0.w,wd=max(px,0.9);ax=L>0.5?ax/L:vec2(0.0,1.0);L=min(L,wd*34.0);
@@ -1865,7 +1865,7 @@ void main(){
  vec3 te=-vec3(dot(d,uA),dot(d,uN),dot(d,uB))/l;float z=0.12*room(),h=thick(q+te*z)+thick(q+te*z*2.4)+thick(q+te*z*4.2),vis=exp(-h*min(4.0,thin()*0.05));
  float day=smoothstep(-0.10,0.10,dot(uSun,normalize(w))+0.35*sqrt(max(0.0,2.0*q.y*uK))),turn=0.45+0.55*abs(sin(t*(0.7+3.0*hh(i,12.0))+6.3*hh(i,13.0)));
  vec3 rock=vec3(0.42,0.31,0.25)*(vec3(0.05)+uSunCol*1.2*day*turn),glow=mix(mix(vec3(0.45,0.04,0.01),vec3(1.0,0.24,0.04),smoothstep(0.08,0.40,T)),vec3(1.0,0.72,0.34),smoothstep(0.45,1.0,T))*T*1.7*(0.5+0.5*turn);
- vR=vec2(6.3*hh(i,14.0)+t*(0.4+2.0*hh(i,12.0)),wd);vG=rock*0.55;vS=vec4(rock+glow,vis*min(1.0,px*px/(wd*wd)*1.6+0.16+0.6*min(1.0,T))*(1.0-smoothstep(80.0,120.0,uT)));vG+=glow*0.30;}
+ vR=vec2(6.3*hh(i,14.0)+t*(0.4+2.0*hh(i,12.0)),wd);vG=rock*0.55;vS=vec4(rock+glow,vis*min(1.0,px*px/(wd*wd)*1.6+0.16+0.6*min(1.0,T))*(1.0-smoothstep(80.0,120.0,uT))*smoothstep(0.10,0.34,length(q)));vG+=glow*0.30;}
 `;
 const FS_STRIKE_BITS = `precision mediump float;
 uniform float uVeil;varying vec3 vC;varying vec4 vS;varying vec2 vR;varying vec3 vG;
