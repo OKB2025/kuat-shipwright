@@ -26,7 +26,8 @@ test('three places at one time, each its own battle, and the fortress stays the 
  const p = L => Globe.at(L.place, 1500, 1000), d = (x, y) => hyp(...p(x).map((v, i) => v - p(y)[i]));assert.ok(d(A.landing, F.landing) > 2.8e5 && d(B.landing, F.landing) > 7e5);
  assert.equal(G.landingCheck(w, unit(w, 'T').group, 'front', {place: far(w, 1.5e6)}).why, 'many');assert.equal(land(w, 'T').joined > 0, true, 'more may come to the fortress');
  const i = R.siegeInfo(w);assert.equal(i.fronts.length, 2);assert.equal(i.landing, F.landing);assert.equal(R.bdzCheck(w, 0).ok, false);
- run(w, 1200);for (const L of [A, B, F]) assert.ok(L.landing.b.units.some(u => u.side === 0 && u.n > 0) || L.landing.done, L.landing.front?.d + ' somebody is down');
+ const men = () => { const q = R.siegeInfo(w);return q.ashore.troops + q.aboard.troops; }, all = men();run(w, 1200);for (const L of [A, B, F]) assert.ok(L.landing.b.units.some(u => u.side === 0 && u.n > 0) || L.landing.done, L.landing.front?.d + ' somebody is down');
+ const q = R.siegeInfo(w);assert.ok(q.ashore.troops > 0 && q.aboard.troops < all && men() <= all && men() > .8 * all, `${all}: ${q.ashore.troops} down, ${q.aboard.troops} aboard`);
 });
 test('where it cannot be: at sea, on no planet, beside the fortress it is the fortress', () => {
  const w = siege(), g = unit(w, 'P').group, W = World.of(World.planetOf(w.sector.systems[w.siege.sys])), sea = Array.from({length: 400}, (_, i) => World.unit([Math.sin(i * 2.4), Math.cos(i * 1.7), Math.sin(i * .9)])).find(n => World.feel(W, n).e < -.05);
@@ -56,6 +57,15 @@ test('landing craft go round the planet, not through it, and not farther than th
  const w = siege([big('P')]), P = R.sysPlanet(w, w.siege.sys), a = far(w, 5e6), L = land(w, 'P', {goal: 'front', place: a}).landing;assert.ok(L);const rows = L.b.sides[0].lift.craft;assert.ok(rows.every(c => c.km > 2400), 'by the way round: ' + rows[0].km);let low = Infinity, seen = 0;
  for (let i = 0; i < 400; i++) { w.time += 5;R.groundHooks.landing(w, 5);for (const q of R.groundHooks.landers(w, w.siege.sys)) { seen++;low = Math.min(low, Globe.height(P, q.pos)); } }assert.ok(seen > 100 && low > -200, `${seen} ${low}`);
  assert.ok(!L.b.support?.ships.length && !L.b.support?.strike, 'the ship is not there');
+});
+test('what is said of a place before: how far, how long the craft need, when help could be there, whose guns reach it', () => {
+ const w = siege([big('P')]), u = unit(w, 'P'), a = G.frontLook(w, far(w, 1.5e5), [u]), b = G.frontLook(w, far(w, 3e6), [u]), f = G.frontLook(w, w.over[w.siege.sys], [u]);assert.ok(a.name && Math.abs(a.d - 1.5e5) < 100 && a.way.P !== 0);assert.equal(a.help, G.FRONT.look + G.FRONT.load + a.d / G.FRONT.air);assert.equal(b.help, null);assert.ok(b.way[u.id] > a.way[u.id] && a.way[u.id] > 60);assert.ok(f.fort && f.help === null && f.by.includes(u.id) && !b.by.length);
+ assert.equal(G.frontLook(w, null).why, 'planet');const L = land(w, 'P', {goal: 'front', place: a.n}).landing;assert.ok(G.frontDown(w).has(u.ground[0]));assert.equal(G.frontLook(w, far(w, 1.6e5), [u]).on, L);
+});
+test('the globe is on the page, for whoever attacks', () => {
+ const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');assert.match(app, /if \(where === 'globe'\) \{ sgOpen\(\); return; \}/);assert.match(app, /if \(c === 'globe'\) \{ sgOpen\(\); return; \}/);assert.match(app, /const sgCan = w => [^;]*w\.siege\.attacker === 0/);
+ const block = app.slice(app.indexOf('// ---------- the globe of a siege'), app.indexOf('// 2026-12-28 Base Delta Zero (R.orderBdz)')), said = new Set();for (const m of block.matchAll(/'([^'<>\n]*[ぁ-んァ-ヶ一-龠][^'<>\n]*)'|aria-label="([^"$]*[ぁ-んァ-ヶ一-龠][^"$]*)"|>([^<>$`]*[ぁ-んァ-ヶ一-龠][^<>$`]*)</g)) said.add(m[1] || m[2] || m[3]);assert.ok(said.size > 10, String(said.size));
+ for (const t of [...said, 'ベルオスの揚陸地点', '要塞から 940 km', '最初の揚陸艇は約6分で着く', '要塞の援軍が来るなら、上陸から約28分後', '上空の 2 隻が艦砲で支援できる', 'ここへ9,216 名を降ろす', '揚陸地点を選ぶ ▸', '揚陸地点 ▸']) { const e = I.t(t);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(e), `${t} → ${e}`); }
 });
 test('what is told of it, in English too', () => {
  const w = siege([big('P')]), L = land(w, 'P', {goal: 'front', place: far(w, 3e5)}).landing, said = [];run(w, 1500, () => L.front.help);G.withdraw(L.b, 0);run(w, 4);said.push(...w.events.filter(q => /別の場所/.test(q.text)).map(q => q.text), ...['sea', 'many', 'far'].map(k => G.LANDING_WHY[k]), 'CIS：増援が到着');assert.ok(said.length >= 6, said.join());
