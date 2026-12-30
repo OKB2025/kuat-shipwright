@@ -10875,6 +10875,8 @@ Object.assign(root.KS_EN.messages,{
   "砲のガスが {0}% です。下げて補充します": "Gun gas is at {0}%. Pull back to refill",
   "{0}：味方の撤退を援護": "{0}: covering the withdrawal",
   "{0}：援護を終えて離脱": "{0}: done covering, breaking away",
+  "{0}：残る艦が撃って援護し、ほかの艦が回頭して離脱": "{0}: some ships stand and fire while the others come about and break away",
+  "{0}：援護を交代": "{0}: the covering ships change over",
   "前へ出す": "Send In",
   "後ろへ下げて給油": "Pull Back to Refuel",
   "{0}：後方へ下がります": "{0}: pulling back",

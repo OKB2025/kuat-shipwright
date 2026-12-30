@@ -32115,6 +32115,7 @@ function coverTurns(w, sys, sd, foes, run, gs, off, ships) {
  const pick = (l, most) => { const able = l.filter(x => frac(x.u) >= COVER.least).sort((a, b) => frac(b.u) - frac(a.u) || unitStrength(b.u) - unitStrength(a.u) || String(a.u.id).localeCompare(String(b.u.id))), want = value(l) * COVER.part, out = [];for (const x of able) { if (out.length && value(out) >= want - 1e-9 || out.length >= most) break;out.push(x); } return out; };
  const stand = (l, n) => { for (const x of l) { x.u.standing = {b: B.t0, sys, n, t: w.time};delete x.u.runOff;delete x.u.drawn; } };
  if (!hold.length && !C_.length) { if (near > COVER.from) return S;const l = pick(all, all.length - 1);if (!l.length) return S;S.n++;S.t = w.time;stand(l, S.n);hold = l;said(l, '残る艦が撃って援護し、ほかの艦が回頭して離脱'); }
+ const past = hold.filter(x => off(x.u) > COVER.over);if (past.length) { free(past);hold = hold.filter(x => !past.includes(x)); }/* too far off by now to be of use to the others */
  S.on = true;
  // They all draw off the same way, so that those that stand have the others behind them: straight away from the enemy near by.
  if (S.of !== S.n) { S.of = S.n;const mid = l => scale(l.reduce((n, p) => add(n, p), [0, 0, 0]), 1 / l.length), c = mid([...all, ...C_].map(x => x.u.pos)), r = sub(c, mid(((l => l.length ? l : foes)(foes.filter(p => len(sub(p, c)) < near + 25000)))));S.dir = hyp(r[0], r[2]) > 2000 ? norm([r[0], 0, r[2]]) : null; }
