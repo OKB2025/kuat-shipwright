@@ -40,7 +40,7 @@ function setup(){
 test('an unselected startup draft keeps its authored design and Continue action without preparing it',()=>{
  const {run,flush}=setup();
  run("const draft=make(),before=authored(draft);setShip(draft,{keepHistory:true,deferPreparation:true});eng.ready=true;kickEngine();");
- flush();run('renderTitle()');
+ flush();run('globalThis.titleHoloShow=()=>{};renderTitle()');
  assert.equal(run('ship===draft'),true);assert.equal(run('authored(ship)'),run('before'));assert.equal(run('ship.saveId'),'saved-design');
  assert.equal(run('ship._deferredPreparation'),true);assert.equal(run('eng.gen'),0);assert.equal(run('posts.length'),0);
  assert.equal(run('statsRequests.length'),0);assert.equal(run('busyRequests.length'),0);assert.equal(run('eng.what.size'),0);
