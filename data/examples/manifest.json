@@ -1845,6 +1845,57 @@
     "sha256": "46d8594041e5ef27a602c748b68f068e1930d2d69af97fc4e46f8d586fe3bd64"
    }
   },
+  "lift_car": {
+   "design": {
+    "sha256": "94d60e85ffff116cde1f04efed788641985ef1d17d5e2bd2c2bfa0b108cf2682",
+    "jsonSha256": "cbad5a3fcd9afedf0641ece8ad4dbe64e9fc0b19aadd7452e56b99f1d9591b87",
+    "blueprintSha256": "1effdacbcdcbe66d4d68800e907037e1aaf2f4695227a0f0ed7b47414d221e29"
+   },
+   "listing": {
+    "name": "軌道エレベータの昇降機",
+    "faction": "empire",
+    "len": 68,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   },
+   "combat": {
+    "sha256": "0052e3c5805221ec36bb8bea6e0a8acdc7d40adcd29bd1ec8934da0269478ef7"
+   }
+  },
+  "lift_span": {
+   "combat": {
+    "sha256": "948d4417e46796d62ff4c59f78b23918b56f7d19ce781256ba83de5e2b6dde0f"
+   },
+   "design": {
+    "sha256": "991e531de4fd8cc09f891435232007620be6e556f781a2a8b18e151ccec60d54",
+    "jsonSha256": "bf3684ef1c5c6bab30b8d7c58199c488d3ff3c0a67ee2eb6ff1707cff8dff724",
+    "blueprintSha256": "92a90e26d708265a8cdcdd128d089895507ac3196fa63ca23f5f4e9093a53dc5"
+   },
+   "listing": {
+    "name": "軌道エレベータの柱",
+    "faction": "empire",
+    "len": 2498,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "lift_station": {
+   "design": {
+    "sha256": "b0113fb1e9846a810aa73e1b38e0fdb369ae28d545255c0d5bc1f36b093083da",
+    "jsonSha256": "9d9857b3f4aef028cf32803d766d90f08e92ab52eb2744f86ba328fa4ff25861",
+    "blueprintSha256": "5dd7925095fd1f94df9b58ba7862ace5e71daf0e3e7d0a7c79c891dcf625207d"
+   },
+   "listing": {
+    "name": "軌道エレベータの駅",
+    "faction": "empire",
+    "len": 535.615,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   },
+   "combat": {
+    "sha256": "0bfc59de0acfc47dfa3ed4a3d1b12f8fa3c115f0a3c86e360b629ca104273186"
+   }
+  },
   "lm_432": {
    "design": {
     "sha256": "cddefc68dd284354e9515ddede29b13f3da11fe430070eacb5ce993011d56d2e",
@@ -3356,6 +3407,9 @@
   "kuat_harbor_tier_m": "20e03336c6e51642",
   "kuat_harbor_tier_xl": "6c35dcffb158aba1",
   "kuat_ring_gate": "8af51e666eb614fa",
+  "lift_car": "cde1a732a6c0f3f9",
+  "lift_span": "6533a72b825e3caa",
+  "lift_station": "94adb9266e0a2bb5",
   "lucrehulk": "c9ed0fbfdf97f341",
   "lucrehulk_transport": "9bebe3572825ea7a",
   "marauder": "f99b14ee1c6fed35",

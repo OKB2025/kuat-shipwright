@@ -565,6 +565,24 @@
    "source_sha256": "e3c36254ff94f9f74325aa0084ada439b2fed37a5ec2dbc8b8c15a6260f484f4",
    "source_bytes": 706818
   },
+  "lift_car": {
+   "file": "assets/source/examples/lift_car.json.gz",
+   "gzip_sha256": "a22babbf8733b0fdff5094a2b67bc292647135afea65642e098848664a5ac63a",
+   "source_sha256": "484f730306bf2093efd35db669170fac0854b11d5ebb88ca0bb9869413ab76b5",
+   "source_bytes": 10368
+  },
+  "lift_span": {
+   "file": "assets/source/examples/lift_span.json.gz",
+   "gzip_sha256": "64b232223d83ec60d074f3fafcef6634b108d2c42c5f14164a16244d0b4b781b",
+   "source_sha256": "a5ffdb405fd791542af482faa88a673b0cba1804e078e1961e4d5e94098ebbd8",
+   "source_bytes": 48827
+  },
+  "lift_station": {
+   "file": "assets/source/examples/lift_station.json.gz",
+   "gzip_sha256": "08c1fc57bc811d6b444cc139e9dc574edfe2ff3d5561bef562231a47f3e5826a",
+   "source_sha256": "a95206904b931eaad5ad6d736aef83e49cf30c2f0cff50c674b25880768cdac3",
+   "source_bytes": 38991
+  },
   "lm_432": {
    "file": "assets/source/examples/lm_432.json.gz",
    "gzip_sha256": "19bb5404fa3111fed9f1aea377f64f79e3eaae7008dfed72f52cfd97c0c12bba",
