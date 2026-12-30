@@ -28,5 +28,5 @@ test('who comes down there fights for it, it is silent meanwhile, and once it is
  const again = land(w, 'P', {goal: 'front', place: F.n}).landing;for (const u of again.b.units) if (u.side === 1) { u.n = 0;u.pending = 0;if (u.line) u.line = []; }run(w, 600, () => again.done);assert.equal(again.b.result.winner, 0);assert.equal(F.guns, 0);assert.ok(w.events.some(q => /遠距離砲台を破壊した/.test(q.text)));const k = F.shots;run(w, 300);assert.equal(F.shots, k);
 });
 test('told in English too', () => {
- for (const t of ['CIS：遠距離砲台が 440 km 先から砲撃を始めた', 'Belos：砲弾の落ち方から、敵の遠距離砲台の位置が分かった', 'Belosの遠距離砲台を破壊した', '遠距離砲台', '遠距離砲台が、降りた部隊を狙っています', '敵の遠距離砲台（6門）がある。ここを取ると、ほかの揚陸地点への砲撃が止まる。']) { const e = I.t(t);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(e), `${t} → ${e}`); }
+ for (const t of ['CIS：遠距離砲台が 440 km 先から砲撃を始めた', 'Belos：砲弾の落ち方から、敵の遠距離砲台の位置が分かった', 'Belosの遠距離砲台を破壊した', '遠距離砲台', '遠距離砲台が、降りた部隊を狙っています', '敵の遠距離砲台（6門）がある。ここを取ると、ほかの降下地点への砲撃が止まる。']) { const e = I.t(t);assert.ok(!/[ぁ-んァ-ヶ一-龠]/.test(e), `${t} → ${e}`); }
 });
