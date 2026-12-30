@@ -17,3 +17,10 @@ test(`${name}, from a stand to ${up}°: nobody is run into and every ship keeps 
  b.run(110,t=>{low=Math.min(low,gap(b.mine));if(turned==null&&Math.abs((b.g.tf.climb||0)-up*deg)<1e-6)turned=t;if(up>0&&t>12&&t<14){const a=b.mine[0],at=u=>C.sub(u.pos,b.g.tf.dest[u.id]),p=at(a);for(const u of b.mine)off=Math.max(off,C.len(C.sub(at(u),p)));}/* to one another, on the way */});
  assert.ok(!b.mine.some(u=>u.lastBump));assert.ok(low>=100,'nearest '+low.toFixed(0)+' m');assert.ok(off<100,'off its place by '+off.toFixed(0)+' m');assert.ok(up<0/* so near the ground it levels off first */||turned!=null&&turned<90,'up in '+turned+' s');
 });
+// Off from a stand on the level the ships of a line held each other back in the first steps (each compared itself with a mate one step older), the line fell into disorder and went through itself (3 of 168 starts straight ahead, 25 of 336 with a turn on the way).
+for(const [name,own,form,to] of [['six Munificents in column',Array(6).fill('munificent'),'column',0],['three Venators in a ring',Array(3).fill('venator'),'ring',0],['six Imperial IIs in column',Array(6).fill('imperial2'),'column',60],['three Munificents in a ring',Array(3).fill('munificent'),'ring',60]])
+test(`${name}, off from a stand on the level, ${to?to+'° to the side':'straight ahead'}: nobody is run into`,()=>{
+ const b=formed(own,form);let low=Infinity,off=0;R.orderGroup(b.w,b.g.id,{type:'course',hdg:to*deg,climb:0});
+ b.run(40,t=>{low=Math.min(low,gap(b.mine));if(!to&&t>25){const at=u=>C.sub(u.pos,b.g.tf.dest[u.id]),p=at(b.mine[0]);for(const u of b.mine)off=Math.max(off,C.len(C.sub(at(u),p)));}/* to one another, on the way */});
+ assert.ok(!b.mine.some(u=>u.lastBump));assert.ok(low>=(to?60:100),'nearest '+low.toFixed(0)+' m');assert.ok(off<100,'off its place by '+off.toFixed(0)+' m');assert.ok(C.len(b.g.tf.vel)>1000);
+});
