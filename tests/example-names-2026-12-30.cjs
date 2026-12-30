@@ -19,17 +19,18 @@ test('every bundled design has a name and a short one, in English',()=>{
   assert.ok(!seen.has(n.name),`${k} and ${seen.get(n.name)}: ${n.name}`);seen.set(n.name,k);assert.ok(n.short.length<=n.name.length&&n.short.length<=24,k);}
 });
 test('the list, the catalogue and an opened design carry that name; the design files and the records keep theirs',()=>{
- for(const [k,b]of Object.entries(data.blueprints)){assert.equal(b.listing.name,names[k].name,k);assert.equal(b.listing.short,names[k].short,k);assert.equal(b.variant.name,names[k].name,k);}
+ for(const [k,b]of Object.entries(data.blueprints)){assert.equal(b.listing.name,names[k].name,k);assert.equal(b.listing.short,names[k].short,k);if(b.variant)assert.equal(b.variant.name,names[k].name,k);}
  for(const [k,d]of Object.entries(data.designs)){assert.equal(d.name,names[k].name,k);if(d.p)assert.equal(d.p.name,names[k].name,k);}
  const own=JSON.parse(read('data/examples/tie_ln_remodel/craft.json'));assert.equal(data.blueprints.tie_ln_remodel.craft.name,own.name,'the key of the craft in saved fleets is worked out from its record');
 });
 test('no part, group or planned load of the bundled designs shows a number of the making, nor a ship, craft or vehicle by a Japanese name',()=>{
- const bad=new Set(),look=(k,s,label)=>{if(typeof s!=='string'||!s)return;const v=ja.t(s);if(CODE.test(v)||label&&JA_NAME.test(v))bad.add(`${k}: ${v}`);};
+ const bad=new Set(),opened=[],look=(k,s,label)=>{if(typeof s!=='string'||!s)return;const v=ja.t(s);if(CODE.test(v)||label&&JA_NAME.test(v))bad.add(`${k}: ${v}`);};
  for(const k of Object.keys(manifest.ships)){const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,files.designPath(k)))));
+  if((data.blueprints[k].variant?.name??d.name)!==names[k].name)opened.push(`${k}: ${d.name}`);
   for(const p of d.parts||[]){look(k,p.label);for(const c of p.hullData?.solidCuts||[])look(k,c.name);}for(const l of [d.fits,d.groups,d.decals])for(const q of l||[]){look(k,q.label);look(k,q.name);}
   for(const r of [...d.plannedAir||[],...d.plannedGround||[]]){look(k,r.name,true);look(k,r.design?.name,true);for(const h of r.heavy||[]){look(k,h.name,true);look(k,h.design?.name,true);}}}
  for(const [k,d]of Object.entries(data.designs))for(const r of [...d.air||[],...d.ground||[]])look(k,r.name,true);
- assert.deepEqual([...bad].sort(),[]);
+ assert.deepEqual([...bad].sort(),[]);assert.deepEqual(opened,[],'an opened design has the name of the list');
 });
 test('no weapon or part of the lists shows such a number, in its name or in what is said of it; the types of craft and vehicles read in English',()=>{
  const {C,R}=require(path.join(root,'scripts/update-ship-examples.cjs')).loadRuntime(root),bad=[];
