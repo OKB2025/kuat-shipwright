@@ -7379,7 +7379,7 @@ const LEAN={tol:1e-3/* m, the most a surface may move: a face's points lie withi
 function leanModel(geometry,asDrawn=[]){
  measured(geometry);const b=geometry.bounds,tol=C.clamp(b?Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*LEAN.rel:LEAN.tol,5e-5,LEAN.tol),lists=[...new Set([...[...(geometry.parts||[]),...(geometry.links||[]),...(geometry.wreck?.whole||[])].map(l=>l.spans),...asDrawn])],own=Object.entries(geometry.meshes).filter(([n,m])=>m?.geo?.pos&&!m.stand&&n!=='trialTarget');
  const total=own.reduce((n,[,m])=>n+(m.geo.ni?m.geo.n:0),0),shared=pointTable(total),mesh=new Int32Array(shared.max).fill(-1);
- for(const [k,[,m]] of own.entries()){const g=m.geo;if(!g.ni)continue;const F=bitsOf(g.pos,g.n*3);for(let i=0;i<g.n;i++){const e=shared.of(F[i*3],F[i*3+1],F[i*3+2]);mesh[e]=mesh[e]<0||mesh[e]===k?k:0x7fffffff;}}
+ for(const [k,g] of [...new Set(own.map(([,m])=>m.geo))].entries()){if(!g.ni)continue;const F=bitsOf(g.pos,g.n*3);for(let i=0;i<g.n;i++){const e=shared.of(F[i*3],F[i*3+1],F[i*3+2]);mesh[e]=mesh[e]<0||mesh[e]===k?k:0x7fffffff;}}
  const of=new Map();for(const [n,m]of own)if(of.has(m.geo))of.get(m.geo).push(n);else of.set(m.geo,[n]);/* (a mesh may go under two names) */
  for(const [g,names] of of){const spans=lists.flatMap(s=>names.filter(n=>s[n]?.length).map(n=>[s,n])),F=g.ni?bitsOf(g.pos,g.n*3):null;let label=null;
   if(spans.length){const ids=new Map();label=new Int32Array(g.ni/3);spans.forEach(([s,name],j)=>{for(const [from,n]of s[name])for(let t=Math.floor(from/3);t<Math.min(label.length,(from+n)/3);t++){const k=label[t]*65536+j+1;let id=ids.get(k);if(id==null)ids.set(k,id=ids.size+1);label[t]=id;}});if(spans.some(([s,name])=>s[name].some(([a,n])=>a%3||n%3)))continue;}

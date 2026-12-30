@@ -183,6 +183,22 @@ test('a triangle that is there twice goes once, but not where the two are of dif
  for(const [label,left]of [[null,1],[[1,1],1],[[1,2],2]])assert.equal(G.leanGeo(g,{label}).geo.ni/3,left,JSON.stringify(label));
 });
 
+test('a mesh that goes under two names becomes leaner once, and the parts that lie in it by either name keep their own faces',()=>{
+ const g=new G.Geo(256),wall=(z,n)=>{for(let i=0;i<n;i++)for(let j=0;j<4;j++){const s=g.n;for(const p of [[i,z,j],[i,z,j+1],[i+1,z,j+1],[i+1,z,j]])g.v(...p,0,1,0,p[0]/48,p[2]/48,[90,90,90],255);g.tri(s,s+1,s+2);g.tri(s,s+2,s+3);}};
+ wall(0,6);const first=g.ni;wall(9,10);const geo={n:g.n,ni:g.ni,pos:g.pos.slice(0,g.n*3),nor:g.nor.slice(0,g.n*3),uv:g.uv.slice(0,g.n*2),col:g.col.slice(0,g.n*4),idx:g.idx.slice(0,g.ni),bounds:null};
+ const model={bounds:[0,0,0,10,9,4],meshes:{plate:{geo,tex:'hull'},refStruct:{geo,tex:'none'}},parts:[{id:1,spans:{plate:[[0,first]]}},{id:2,spans:{refStruct:[[first,g.ni-first]]}}],links:null};G.leanModel(model);
+ const now=model.meshes.plate.geo;assert.equal(model.meshes.refStruct.geo,now,'still one mesh');assert.ok(now.ni<geo.ni/8,`${now.ni/3} of ${geo.ni/3} faces`);
+ for(const [part,name,height,size]of [[model.parts[0],'plate',0,24],[model.parts[1],'refStruct',9,40]]){let m2=0;assert.deepEqual(Object.keys(part.spans),[name]);for(const [from,n]of part.spans[name])for(let i=from;i<from+n;i+=3){m2+=area(now,i);for(let k=0;k<3;k++)assert.equal(now.pos[now.idx[i+k]*3+1],height);}assert.ok(Math.abs(m2-size)<1e-6,`part ${part.id}: ${m2} m²`);}
+ assert.equal(model.parts.reduce((n,p)=>n+Object.values(p.spans)[0].reduce((k,q)=>k+q[1],0),0),now.ni,'every face is of one of the two');
+});
+
+test('a model that is only looked at comes without figures and without a map of its hull, with the guns that share their shape',async()=>{
+ const got=[],scope={postMessage:m=>{if(m.type!=='ready')got.push(structuredClone(m));}};E.listenWorker(scope);const design=plain(C.serialize(guns()));
+ for(const [id,picture]of [[901,true],[902,false]]){scope.onmessage({data:{type:'fleet',id,design,picture}});let m;for(let i=0;i<6000&&!m;i++){m=got.find(q=>q.id===id&&(q.type==='fleet'||q.type==='error'));if(!m)await new Promise(r=>setTimeout(r,10));}assert.equal(m?.type,'fleet',m?.message);
+  const still=m.geometry.guns.map(g=>m.geometry.meshes[g.mesh]);assert.equal(still.length,6);assert.equal(new Set(still.map(q=>q.geo)).size,3,'three shapes: one of them painted');for(const q of still)assert.ok(q.stand&&q.geo.shape);
+  assert.equal(m.geometry.radial,undefined);assert.equal(!!m.radial,!picture,'the map of the hull');assert.equal(!!m.profile,!picture,'its figures in a battle');}
+});
+
 test('what a battle measures on a ship is measured on all of its points: its map, what it stands on, how it falls and breaks',async()=>{
  const got=[],scope={postMessage:m=>{if(m.type!=='ready')got.push(structuredClone(m));}};E.listenWorker(scope);let id=100;
  for(const key of ['x_wing_remodel','at_st']){
