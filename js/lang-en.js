@@ -15116,7 +15116,7 @@ Object.assign(root.KS_EN.terms,{
  "まず<b>内蔵推進機関</b>を選んであります。<b>艦尾のすぐ前、甲板の中心線</b>をタップすると船内に収まります。続けて<b>ノズル</b>に持ち替え、艦尾から見る視点に変わります。<b>艦尾の面</b>をタップしてください。「左右対称」がオンなので、中心から離れた所をタップすると左右一対になります。中央にもう1基置けばインペリアル級らしい3基です。": "The <b>internal drive</b> comes first and is selected. Tap the <b>deck centreline just ahead of the stern</b> and it settles inside the hull. The selection then changes to the <b>nozzle</b> and the view to the stern. Tap the <b>stern face</b>. With Left/Right Symmetry on, a tap away from the centre gives a pair. One more in the middle makes the three of an Imperial-class ship.",
  "注意点が {0} 件あります。画面の上の「警告」を押すと該当する部品が映ります。": "There are {0} issues. Press Warnings at the top of the screen to bring the parts concerned into view.",
  "ごく簡素なインペリアル級の完成です。「性能」の窓で出力・加速・火力を確かめ、注意点は画面の上の「警告」を押して確かめます。「公試」でコルサント上空を操艦し、標的ブイへの射撃で砲塔の射界も確かめられます。艦名を付けて「設計図」から保存しましょう。次は装甲・トレンチ・航空隊や地上部隊の編成に挑戦できます。": "Your basic Imperial-class ship is complete. Check its power, acceleration and firepower in the Performance window, and press Warnings at the top of the screen for its issues. Sea Trial lets you fly it above Coruscant and check the turrets' arcs against target buoys. Name the ship and save it from Blueprints. Armor, trenches, squadrons and ground forces come next.",
- "ウォーカーは<b>脚</b>で全重量を支えます。「設置一覧」の下のほうにある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。": "A walker carries its whole weight on its <b>legs</b>. Thicker <b>hull armor</b>, toward the bottom of Installed Parts, lets it take more fire, but loads the legs more and slows its walk. Make it a little thicker.",
+ "ウォーカーは<b>脚</b>で全重量を支えます。「設置一覧」の「装甲板」にある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。": "A walker carries its whole weight on its <b>legs</b>. Thicker <b>hull armor</b>, under Armor Plate in Installed parts, lets it take more fire, but loads the legs more and slows its walk. Make it a little thicker.",
  "付けました": "Fitted",
  "写真を撮る": "Take a Picture",
  "厚み": "Thickness",
@@ -16766,6 +16766,20 @@ Object.assign(root.KS_EN.messages,{
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。": "A setting of the ship's structures. Opens \"Structure Zone\".",
  "「構造物の区画」で「{0}」を選んでください": "Choose \"{0}\" under \"Structure Zone\"",
- "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it"
+ "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it",
+ // 2026-12-30 the shelf's pages (docs/shelf-pages-2026-12-30.md)
+ "複数を選ぶ": "Select several",
+ "一つ戻る": "One step back",
+ "名前か番号で探す": "Find by name or number",
+ "設置した物を探す": "Find what is on the ship",
+ "設置した物の分類": "Kinds of what is on the ship",
+ "装甲板はありません。": "No armor plates.",
+ "まだ何も置いていません。「部品」から選んで置きます。": "Nothing is placed yet. Choose from \"Parts\" and place it.",
+ "選んだ物": "What is selected",
+ "外側と内側の物は、一緒に選べません": "Outside and inside parts cannot be selected together",
+ "性能の見方": "Views of the performance",
+ "六角形": "Hexagon",
+ "詳しく": "Details",
+ "{0}個": "{0} placed",
  });
 })(typeof window!=='undefined'?window:globalThis);

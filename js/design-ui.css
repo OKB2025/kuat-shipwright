@@ -874,6 +874,26 @@ html body.designer-ui.ds-on.design-side #dock.design-open{top:auto;bottom:calc(v
  html body.designer-ui.ds-on.design-side.ds-drawer .main{--ds-h:0px;--ds-w:clamp(290px,40cqw,410px)}html body.designer-ui.ds-on.design-side.ds-drawer .viewport{left:calc(var(--ds-w) + var(--sa-left))}
  html body.designer-ui.ds-on.design-side #dock.design-open{top:0;bottom:0;left:0;right:auto;width:calc(var(--ds-w) + var(--sa-left));height:auto;padding-left:max(0px,var(--sa-left) - 10px);box-sizing:border-box;border-width:0 1px 0 0;border-radius:0}
 }
+/* 2026-12-30 A page of the shelf: the window stands exactly where the shelf stands, at its size (docs/shelf-pages-2026-12-30.md). */
+html body.designer-ui.ds-on.design-side.ds-drawer.ds-page .main{--ds-h:222px}
+html body.designer-ui.ds-on.design-side.ds-page #dock.design-open{border-radius:0;padding:0;background:var(--panel);overflow:hidden}
+html body.designer-ui.ds-on.ds-page #dock.design-open>:not(#panel){display:none}
+html body.designer-ui.ds-on.ds-page #dock.design-open>#panel{display:block;position:absolute;inset:0;height:auto;max-height:none;margin:0;padding:0;overflow:hidden}
+.ds-page-in{height:100%;display:flex;flex-direction:column;gap:8px;padding:9px max(10px,var(--sa-right)) 6px max(10px,var(--sa-left));box-sizing:border-box}
+.ds-page-in button{font:inherit;color:inherit;touch-action:manipulation}.ds-page-in svg:not(.hx-svg){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.ds-page-in .ds-name{min-height:0}.ds-page-in .ds-b[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.ds-page-in .ds-cats button[aria-pressed=true]{border-color:var(--fg);background:var(--fg);color:var(--bg)}
+.dsl-card{position:relative}.dsl-card em{position:absolute;top:8px;right:8px;padding:1px 7px;border-radius:9px;background:rgba(6,11,15,.86);color:#e8f0f2;font-size:12px;font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}.dsl-card>span small{display:block;color:var(--muted);font-size:10.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsl-plates,.dsp-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.dsl-plates h4{margin:4px 0;font-size:12.5px;color:var(--muted)}
+.dsp-six .hx{display:grid;grid-template-columns:196px minmax(0,1fr);gap:0 14px;margin:0;align-items:start}.dsp-six .hx-svg{width:196px;max-width:none}.dsp-six .hx-pick{grid-column:1/-1;order:3}.dsp-six .hx-detail{margin:0;padding:0;border:0;background:none}
+.dsp-go{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line-2);background:none;font-size:13.5px;font-weight:600;text-align:left}.dsp-go:first-child{border-top:0}
+.dsp-body .pgroup{margin:0;padding:0;border:0;background:none}
+@container ks (min-width:560px) and (orientation:landscape){
+ html body.designer-ui.ds-on.design-side.ds-drawer.ds-page .main{--ds-h:0px;--ds-w:clamp(226px,26cqw,336px)}
+ html body.designer-ui.ds-on.design-side.ds-page #dock.design-open{padding:0}
+ .ds-page-in{padding:9px 9px calc(6px + var(--sa-bottom)*.5) max(9px,var(--sa-left))}.ds-page-in .ds-tools{gap:5px}.ds-page-in .ds-cats{flex:1 1 100%}.ds-page-in .ds-top:has(.ds-cats) .ds-b{flex:1}.ds-page-in .ds-top:has(.ds-name),.ds-page-in .ds-top:has(.ds-search){flex-wrap:nowrap}
+ .dsp-six .hx{grid-template-columns:minmax(0,1fr)}.dsp-six .hx-svg{margin:0 auto}
+}
+@container ks (min-width:560px) and (max-width:800px) and (orientation:landscape){html body.designer-ui.ds-on.design-side.ds-drawer.ds-page .main{--ds-w:208px}}
 /* 2026-12-29 The pages behind the home screen (a new design, loading, settings, the campaign, credits) take the whole phone, as the examples do: back at the left end of the head, the name, then the page. */
 .win-b{flex:none;display:grid;place-items:center;width:48px;min-width:48px;padding:0!important}.win-links{display:flex;flex-wrap:wrap;gap:8px}
 .title-panel .tpanel-head{position:sticky;top:-18px;z-index:2;justify-content:flex-start;margin:-18px -20px 0;padding:10px 20px 8px;background:var(--panel);border-radius:16px 16px 0 0}.title-panel .tpanel-head h2{flex:1;min-width:0}
