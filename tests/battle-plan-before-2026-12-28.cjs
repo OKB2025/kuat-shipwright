@@ -125,7 +125,7 @@ test('a larger field is taken as it is; without the battle’s supplies there is
  const o=siege();o.c.GD={...G};delete o.c.GD.placeCheck;o.open();assert.doesNotMatch(o.html(),/tab:supply/);o.press('tab:roles');assert.equal((o.html().match(/class="opr-col"/g)||[]).length,2);
 });
 test('every word of the supply page has an English form; the figures of the fleet’s reliefs are the battle’s own',()=>{
- const s=three(),jp=/[\u3040-\u30ff\u4e00-\u9fff]/,words=new Set(),eat=()=>{for(const m of s.html().matchAll(/>([^<>]+)</g))words.add(m[1]);for(const m of s.html().matchAll(/aria-label="([^"]+)"/g))words.add(m[1]);};s.press('tab:supply');eat();assert.match(s.html(),new RegExp(`燃料が${Math.round(R.RELIEF.fuel*100)}%か、砲のガスが${Math.round(R.RELIEF.gas*100)}%`));
+ const s=three(),jp=/[\u3040-\u30ff\u4e00-\u9fff]/,words=new Set(),eat=()=>{for(const m of s.html().matchAll(/>([^<>]+)</g))words.add(m[1]);for(const m of s.html().matchAll(/aria-label="([^"]+)"/g))words.add(m[1]);};s.press('tab:supply');eat();assert.match(s.html(),new RegExp(`燃料が${Math.round(R.RELIEF.fuel*100)}%未満か、レーザーガスが${Math.round(R.RELIEF.gas*100)}%未満`));
  for(const k of ['put:train','at:0','put:post','close'])s.press(k),eat();const f=s.run('OPR.rows.find(r=>!oprBack(r.key)).key');s.press('unit:'+f);eat();s.press('worn:stay');eat();s.press('close');eat();s.press('tab:roles');eat();for(const r of plain(s.run('oprSpare()')))s.press('role:escort:'+r.key);eat();s.press('tab:supply');eat();
  for(const m of source('// ---- supplies, the post and taking turns','// A new step: after').matchAll(/(?:T|say)\('([^']+)'/g))words.add(m[1]);for(const t of ['補給（自動）','指揮（自動）','補給地点','指揮所','降りる所'])words.add(t);
  const bad=[...words].map(t=>t.trim()).filter(t=>jp.test(t)&&!/^(第\d+大隊|P群|第\d群)/.test(t)).map(t=>[t,KSI18n.english(t).replace(/第\d群/,'')]).filter(([,e])=>jp.test(e));assert.deepEqual(bad,[]);
@@ -134,6 +134,13 @@ test('battalions from two ships: the ship stands apart from the battalion, and n
  const s=siege({two:true}).open(),rows=plain(s.run('OPR.rows')),of=new Set(rows.map(r=>r.of));assert.ok(of.has('P')&&of.has('R'));for(const r of rows){assert.equal(r.name,`${r.of} ${r.bn}`);assert.match(r.bn,/第\d大隊|大隊/);}
  s.press('tab:roles');assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>P<\/span>/);assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>R<\/span>/);s.press('tab:supply');assert.match(s.html(),/大隊[^<]*<small>R<\/small><\/b>/);
  const one=siege().open();assert.ok(plain(one.run('OPR.rows')).every(r=>r.of===''&&r.bn===r.name));
+});
+test('a ship with several regiments: battalion, ship and regiment each stand by themselves, so that the number is not cut off',()=>{
+ const s=siege({two:true,regiments:3}).open(),rows=plain(s.run('OPR.rows')),many=rows.filter(r=>r.reg);assert.ok(new Set(many.map(r=>r.reg)).size>=3);
+ for(const r of many){assert.match(r.bn,/^第\d+大隊$/);assert.equal(r.name,[r.of,r.reg,r.bn].filter(Boolean).join(' '));}
+ assert.equal(KSI18n.english('第2連隊'),'Regiment 2');
+ s.press('tab:supply');assert.match(s.html(),/<b>第\d+大隊<small>P<\/small><small>第1連隊<\/small><\/b>/);s.press('unit:'+many.find(r=>s.run(`!oprBack('${r.key}')`)).key);assert.match(s.html(),/<header><b><i>\d+<\/i><span>第\d+大隊<small>P<\/small><small>第\d連隊<\/small>/);assert.match(s.html(),/data-opr="by:[^"]+"[^>]*>(?:\d+|第\d+大隊<small>)/);s.press('close');
+ s.press('tab:roles');assert.match(s.html(),/<b>第\d+大隊<\/b><small><span>P<\/span><span>第1連隊<\/span>/);
 });
 test('where they land and what lies behind an objective go by the field itself, one without an edge too',()=>{
  const was=R.groundHooks.land;R.groundHooks.land=()=>({kind:2,land:{free:true,at:()=>[0,null]}});try{

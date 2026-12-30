@@ -29,10 +29,10 @@ test('the T2-B of the table is the design, in its own size; the T-47 is in no re
 test('its battle group: squads of ten that ride in their own T2s, T2-Bs beside them, T2Cs with lasers behind, railguns and B2s with the higher formations', () => {
  const A = G.ARMIES.rebel, r = G.makeArmy('rebel'), n = R.regimentTotals(r), f = G.forcesFromRegiments([r], 'rebel', 'x'), sq = f.filter(q => q.sq);
  assert.deepEqual(plain(n.vehicles), {dv_t2_apc: 30, t2b: 24, dv_t2c_laser: 4});assert.equal(n.troops, 300);assert.equal(sq.length, 27);assert.ok(sq.every(q => q.sq === 'dv_t2_apc' && q.troops === rec('t2_apc').seats), 'the crew of three is not part of the squad');
- assert.deepEqual(plain(A.fires), [['regiment', 'dv_t2c_railgun', 4, 10], ['division', 'dv_t2c_railgun', 6, 10], ['corps', 'dv_b2_heavy_gun', 2, 12]]);
+ assert.deepEqual(plain(A.fires), [['regiment', 'dv_t2c_railgun', 4, 10], ['corps', 'dv_b2_heavy_gun', 2, 12]]);
  // The Empire's squads are as they were: eight get out of a carrier, two stay.
  assert.ok(G.forcesFromRegiments([G.makeArmy('empire', 'empireArmy')], 'empire', 'x').filter(q => q.sq).every(q => q.troops === 8));
- for (const role of [0, 1]) { const c = G.clashConfig(role ? 'cis' : 'rebel', role ? 'rebel' : 'cis', {seed: 3, kind: 6, land: FLAT, mission: 'front'}), s = c.sides[role], b = G.createBattle(c);assert.deepEqual(count(s.forces), {dv_t2_apc: 60, t2b: 48, dv_t2c_laser: 8}, 'two battalions');assert.deepEqual(plain(b.sides[role].fires.guns.map(g => g.key)), ['dv_t2c_railgun', 'dv_t2c_railgun', 'dv_b2_heavy_gun']); }
+ for (const role of [0, 1]) { const c = G.clashConfig(role ? 'cis' : 'rebel', role ? 'rebel' : 'cis', {seed: 3, kind: 6, land: FLAT, mission: 'front'}), s = c.sides[role], b = G.createBattle(c);assert.deepEqual(count(s.forces), {dv_t2_apc: 60, t2b: 48, dv_t2c_laser: 8}, 'two battalions');assert.deepEqual(plain(b.sides[role].fires.guns.map(g => g.key)), ['dv_t2c_railgun', 'dv_b2_heavy_gun']); }
  const long = G.clashConfig('rebel', 'cis', {seed: 3, kind: 6, land: FLAT, mission: 'long'}).sides[0].forces;assert.ok(long.some(q => q.train != null && q.key === 'dv_t2_apc') && long.some(q => q.cp && q.key === 'dv_t2_apc'), 'its trains and its post');
  assert.ok(!G.clashConfig('rebel', 'cis', {seed: 3, kind: 6, land: FLAT, mission: 'long', armies: ['rebelFoot', null]}).sides[0].forces.some(q => q.kind === 'veh'), 'men on foot have none');
 });
