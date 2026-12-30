@@ -21,7 +21,7 @@ test('a ship is pushed astern with a tenth of its thrust ahead and is a tenth as
  const u=unit('imperial2'),a=C.propulsionMotion(u).acc0;assert.deepEqual([...C.asternLimit(u,[900,0,0],[-a,0,0],a,1)],[-a,0,0],'braking');assert.deepEqual([...C.asternLimit(u,[0,0,0],[a,0,0],a,1)],[a,0,0]);
  // its way ahead ends halfway through the step: the rest of it is on the tenth
  const h=C.asternLimit(u,[a/2,0,0],[-a,0,0],a,1);assert.ok(Math.abs(h[0]+a*.55)<1e-6*a);assert.ok(Math.abs(C.asternLimit(u,[-5,0,0],[-a,3,0],a,1)[0]+a*.1)<1e-9*a);assert.equal(C.asternLimit(u,[-5,0,0],[-a,3,0],a,1)[1],3);
- u.p={...u.p,craft:true};assert.ok(C.craftUnit(u));assert.deepEqual([...C.asternLimit(u,[0,0,0],[-a,0,0],a,1)],[-a,0,0]);
+ u.p={...u.p,cls:{...u.p.cls,craft:true}};assert.ok(C.craftUnit(u));assert.deepEqual([...C.asternLimit(u,[0,0,0],[-a,0,0],a,1)],[-a,0,0]);
 });
 test('one with way astern that turns keeps going the way of its stern; without the mark its way comes round to its bow as before',()=>{
  const u=unit('imperial2'),v=[-500,0,0],y=.4;u.yaw=y;const back=C.integratePropulsionMotion({...u,astern:true},v,[0,0,0],2).velocity,old=C.integratePropulsionMotion(u,v,[0,0,0],2).velocity,stern=[-Math.cos(y),0,-Math.sin(y)],cos=(a,b)=>(a[0]*b[0]+a[2]*b[2])/Math.hypot(a[0],a[2]);
@@ -45,8 +45,8 @@ test('the judgement: nobody backs off from an enemy who can follow, for he is te
 test('it goes back astern only as far as it is there well before it would have come about; farther, it comes about and runs',()=>{
  const u=unit('imperial2'),foe=[{p:unit('venator',1).p,pos:[7000,0,0]}];assert.ok(C.goesAstern(u,9000));assert.equal(C.goesAstern(u,20000),false);assert.ok(C.backingYaw(u,foe,[-9000,0,0])!=null);assert.equal(C.backingYaw(u,foe,[-20000,0,0]),null);u.drawn={};assert.equal(C.backingYaw(u,foe,[-28000,0,0]),null,'nor one that falls back with its shield down');
 });
-test('fleet battle: of three Venators that withdraw from three Imperial II some stand, bow to them and firing, while the others come about and run; then they change over',()=>{
- const {w,A,B,mid}=battle('venator',3,'imperial2',3,9000),g=w.groups.get(A[0].group);A[0].shield*=.5;for(let i=0;i<40;i++)R.tick(w,.25);const sys=A[0].sys;R.withdraw(w,sys,0,[g]);let both=0,turned=false,fast=0,fired=0,took=0,n0=null;const first=new Set();
+test('fleet battle: of four Venators that withdraw from two Imperial II some stand, bow to them and firing, while the others come about and run; then they change over',()=>{
+ const {w,A,B,mid}=battle('venator',4,'imperial2',2,9500),g=w.groups.get(A[0].group);for(let i=0;i<220;i++)R.tick(w,.25);A[0].shield*=.6;const sys=A[0].sys;for(let i=0;i<40&&g.relief?.st!=='leave';i++){R.withdraw(w,sys,0,[g]);R.tick(w,.25);}assert.equal(g.relief.st,'leave');let both=0,turned=false,fast=0,fired=0,took=0,n0=null;const first=new Set();
  while(w.time<260&&!w.result){R.tick(w,.25);const l=A.filter(u=>!u.dead&&!u.out),st=l.filter(u=>u.standing),go=l.filter(u=>!u.standing);if(st.length&&go.length){both++;n0??=st[0].standing.n;for(const u of st)if(u.standing.n===n0){first.add(u.id);assert.ok(bowTo(u,mid(B))>.8,`${bowTo(u,mid(B))}`);if(u.firingAt&&u.gunFiredTT>0)fired++;}else took++;for(const u of go)if(bowTo(u,mid(B))<-.5)fast=Math.max(fast,ahead(u));}
   for(const u of l)assert.ok(ahead(u)>-200,'nobody backs out of it');}
  assert.ok(both>100,`${both}`);assert.equal(first.has(A[0].id),false,'the hurt one goes first');assert.ok(fired>100,`${fired}`);assert.ok(fast>600,`${fast}`);assert.ok(took>0,'and those that are clear come round to take over');
