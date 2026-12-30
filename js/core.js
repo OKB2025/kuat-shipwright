@@ -38865,8 +38865,8 @@ function setFires(b, sd, list, onCall = false) {
  if (guns.length) sd.fires = {guns, plan: [], until: 0, open: false, ...(onCall ? {onCall} : {})};
 }
 // ---------- the guns behind stand on the ground (2026-12-30, user「砲兵も活かせてない」「事実上無制限にするべきでは？」; docs/ground-artillery-2026-12-30.md) ----------
-// On a field without an edge the guns of the regiment, the division and the corps are vehicles like any other: they stand where setFires puts them, are seen and struck as others are, turn their hulls to fire, and cannot fire while they drive. (u.line_: the level.) They are not of the battle group: they count neither for its strength nor for its objectives, and no lead but this one moves them.
-// BATTERY_: volleys: after so many from one place they leave it, since the enemy's guns reckon back from where the shells come (told); under: m from them to where a shell of his falls, at which they leave at once; by: [the least, the most] m they shift, across and back; long: s ★ a shift may take: guns that crawl stay; lay: s from standing still to the first shot; back: shares of their distance behind the van, nearer or farther than which they follow it; sup: keeps them from firing.
+// On a field without an edge the guns of the regiment, the division and the corps are vehicles like any other: they stand where setFires puts them, are seen and struck as others are, turn their hulls to fire, and cannot fire while they drive. (u.guns_: the id of their row in sd.fires.guns.) They are not of the battle group: they count neither for its strength nor for its objectives, and no lead but this one moves them.
+// SHIFT ★: volleys: after so many from one place they leave it, since the enemy's guns reckon back from where the shells come (told); under: m from them to where a shell of his falls, at which they leave at once; by: [the least, the most] m they shift, across and back; long: s ★ a shift may take: guns that crawl stay; lay: s from standing still to the first shot; back: shares of their distance behind the van, nearer or farther than which they follow it; sup: keeps them from firing.
 const REFILL = 60;/* s ★ for which a battery that does not fire is given one round for each gun, up to what its design carries: a battle here lasts for hours, and its trains are behind it */
 // FOUND ★: what share of the enemy's posts, vehicles and men the scouts had made out before the battle, on a field without an edge where they stand kilometres away.
 const FOUND = Object.freeze({fort: 1, veh: .6, inf: .5});
@@ -38893,9 +38893,9 @@ function gunLine(b) {
   u.guns_ = g.id;u.duty = true;u.landed = true;u.home = MAP.plan.goal ?? 2;u.heading = Math.atan2(-rearWay(sd)[1], -rearWay(sd)[0]);u.pos = fitTo(goer(b, u), g.at)/* wherever it can stand: it has come there by its own way */;g.u = u.id;g.at = u.pos;
  } }
 }
-// Whether a gun of the line (or a battery of the battle group's) should be off: it has fired often enough from here, or is under fire. It goes to the side and back, by turns to the left and to the right, to a place behind the van where its distance wants it; answers whether it is on its way.
 // Whether the enemy has anything that could answer them: guns that throw, or aircraft that still come. Who has come down from the sky with neither lets them fire on from where they are.
 const answered = (b, sd) => { const F = b.sides[1 - sd.id];return F.air.used < F.air.sorties || !!F.fires?.guns.some(g => g.left > 0) || b.units.some(e => e.side === F.id && e.n > 0 && !e.guns_ && artillery(e)); };
+// Whether a gun of the line (or a battery of the battle group's) should be off: it has fired often enough from here, or is under fire. It goes to the side and back, by turns to the left and to the right, to a place behind the van where its distance wants it; answers whether it is on its way.
 function shiftGun(b, sd, u, back, van) {
  const T = b.time;if (u.order.type === 'move') { u.ready = T + SHIFT.lay;return true; }
  const v = u.prof.speedMs || 0, hot = T - (u.under ?? -1e9) < 60, r = rearWay(sd), on = p => -(p[0] * r[0] + p[1] * r[1]), off = van ? on(van) - on(u.pos) : back, astray = !!van && (off < back * SHIFT.back[0] || off > back * SHIFT.back[1]);
