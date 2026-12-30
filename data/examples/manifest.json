@@ -968,16 +968,16 @@
   },
   "defender_cruiser": {
    "combat": {
-    "sha256": "7156647d01a9a0d018ae1f20fa01eda822da22302b14abf7fa8fba2885c147fb"
+    "sha256": "c506ad6f305e724e02b76f4b59aecb5630ce1245859e78c3d30bc248ad11f8b1"
    },
    "design": {
-    "sha256": "db4cafb2779e1a78db59a5b892c98c8c4d4f5b9030d199cc5632a687b1727a02",
-    "jsonSha256": "087fb2842db64619e5c10e7801ed2e4d6018c9512c728e26dd484fd91ae7e0eb",
-    "blueprintSha256": "b5269cfdd1e9ce618e9ad41392bd1b597ba6ce9d3b292f484ef4cacc1b7551f3"
+    "sha256": "cf92ffa7d02cfd9384d05f7f0d0c64a89c9f504e708f1d458687c19151ac7b50",
+    "jsonSha256": "16470426132efba76f9e616a8f80e2607072d0d9fe3c5e934e23942a2cf0d78a",
+    "blueprintSha256": "c445bf2a382032448627fefada9af4e8beb3946546e6a2c3023d10fcfd86812b"
    },
    "prepared": {
-    "sha256": "e3d5090fb96d9494df5859f6a790b452a7fa75b418c193003010e32f9882fd58",
-    "jsonSha256": "f491944e0c584c166bb4a1c33617106dc535a5c5c1efd8b1f1d9d4057c94737c"
+    "sha256": "9c037428aa9fb8a9e90cfec35c2396589cc414865b181f0016a56e14cbdb17c7",
+    "jsonSha256": "983cd155407012b60d18f5867af0f7b78035a8f756cb0aa294442470ab04fe25"
    },
    "listing": {
     "name": "Defender-class Cruiser",
@@ -3613,7 +3613,7 @@
   "consular": "78cbc7ba9d271025",
   "container_transport": "fa9ed0a055fd6e47",
   "cr90": "1c8b92f836c6901a",
-  "defender_cruiser": "3069808f642676b6",
+  "defender_cruiser": "54297ad5fe1ab605",
   "dh_omni": "1882fd85fa57f9bf",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
