@@ -3584,7 +3584,7 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
 const EXAMPLE_FAMILIES=Object.freeze(Object.fromEntries(Object.entries({
  isd:'imperator imperial imperial2 imperial2_new_republic tector tector_republic dominator mon_mothma chimaera',vindicator:'vindicator enforcer immobilizer418',victory:'victory victory_republic',secutor:'secutor secutor_republic',arquitens:'arquitens_546 arquitens_republic',
  compellor:'compellor impellor',dreadnaught:'dreadnaught dreadnaught_vwing',nebulon:'nebulon_b nebulon_b_imperial',mc75:'mc75 mc75a mc75b mc75c mc75d',mc80:'mc80home mc80_liberty_winged mc80_liberty_wingless',munificent:'munificent munificent_container',
- lucrehulk:'lucrehulk lucrehulk_transport',providence:'providence invisible_hand',consular:'consular charger_c70',tie:'tie_ln_remodel tie_in_remodel tie_sa tie_d tie_avenger_prototype',ywing:'btl_b btl_a4',bwing:'a_sf_01_b_wing blade_wing',laat:'laat_i_gunship laat_c_carrier',
+ lucrehulk:'lucrehulk lucrehulk_transport',providence:'providence invisible_hand',consular:'consular charger_c70',tie:'tie_ln_remodel tie_rc tie_in_remodel tie_sa tie_d tie_avenger_prototype',ywing:'btl_b btl_a4',bwing:'a_sf_01_b_wing blade_wing',laat:'laat_i_gunship laat_c_carrier',
  yt:'yt1300 yt2400 yt_950',starspeeder:'starspeeder_1000 starspeeder_3000',chariot:'chariot_lavr chariot_lavr_turret chariot_lavr_apc',broadsword:'broadsword_mavr broadsword_mavr_aa broadsword_mavr_howitzer broadsword_mavr_missile broadsword_mavr_rail',
  scythe:'scythe_havr scythe_havr_rail',atat:'at_at at_act',atst:'at_st at_st_a',a6:'havw_a6 hcvw_a6',t2:'t2_b t2_apc t2c_laser t2c_railgun',spha:'spha_t spha_rail',hag:'hag hag_m'
 }).flatMap(([id,keys])=>keys.split(' ').map(k=>[k,'ex:'+id]))));
