@@ -1109,5 +1109,7 @@ html body.designer-ui.ds-on.ds-page #dock.design-open>#panel{display:block;posit
 .fm-main.ctg>.fm-pan{flex:1 1 0}.fm-card+.ops{padding:0 2px 4px}.fm-card .t small+small{margin-left:0}
 .vq-in{display:grid;gap:6px;padding:0 0 6px 8px;border-left:3px solid var(--accent);border-radius:4px}.vq-ctg{display:flex;align-items:center;min-width:0}.vq-ctg .o{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.vq-ctg .o b{font-size:13.5px;overflow-wrap:anywhere}.vq-ctg .o small{margin-left:auto;color:var(--muted);white-space:nowrap}.vq-ctg .fm-b{border:0;background:none;color:var(--muted)}
 .fm-hd>.fm-seg{grid-auto-columns:auto}
+.voy-sheet-card.fm-sheet{display:flex;max-height:min(calc(100cqh - 16px),720px);overflow:hidden}/* its list scrolls, its head and × stay: as a whole it did not move under a finger that lay on the list */
+@container ks (orientation:landscape) and (max-height:480px){.fm-hd>.fm-seg svg{display:none}.fm-hd>.fm-seg button{padding:0 11px}}
 @container ks (max-width:640px){.fm-hd>.fm-seg button{padding:0 4px}.fm-hd>.fm-seg svg{display:none}
  .vpr-body.orbat>.obq{grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)}.obq>.obq-pool{order:1}.vpr-body.orbat .obq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;overflow-x:hidden;overflow-y:auto}.obq-grid .gal-card{flex:none}.obq-grid .gal-card span{padding:14px 7px 4px}}

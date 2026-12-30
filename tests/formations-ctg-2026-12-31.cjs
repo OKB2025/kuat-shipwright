@@ -79,7 +79,8 @@ test('in the battle: listed first in 編成を足す, shown under its name, open
 });
 
 test('the fleet battle\'s editor: ships and fleet scroll each by itself, and the two ways to add stand below, always in view', () => {
- const app = read('js/app.js'), css = read('js/design-ui.css'), q = app.slice(app.indexOf('function voyOrbQuickHTML'), app.indexOf('const OBQ_GEAR')); assert.match(q, /<div class="obq-side"><div class="obq-tgs" data-keep="obq-tgs">/); assert.match(q, /<\/div>\s*<div class="obq-ft"><button type="button" class="fm-b" data-voy="ctgadd">/);
+ own(); run(`voyCadreJoin(voy.setup, 0, voyCadreGet('c1')); globalThis.own2 = null; 1`); const app = read('js/app.js'), css = read('js/design-ui.css'), q = app.slice(app.indexOf('function voyOrbQuickHTML'), app.indexOf('const OBQ_GEAR')); assert.match(q, /<div class="obq-side"><div class="obq-tgs" data-keep="obq-tgs">/); assert.match(q, /<\/div>\s*<div class="obq-ft"><button type="button" class="fm-b" data-voy="ctgadd">/);
+ assert.ok(!run(`obq.more = false; vpr.lib = false; own2 = voySideOb(voy.setup, 0); voyOrbatHTML(voy.setup, own2)`).includes('obq-deal')); for (const x of ['data-obq="deal:', 'data-voy="auto"', 'data-vpr="lib"']) assert.ok(run(`obq.more = true; voyOrbatHTML(voy.setup, own2)`).includes(x), x); run('obq.more = false');
  assert.match(css, /\.obq-side\{display:flex;flex-direction:column/); assert.match(app, /obq\.tg = t\.id; obq\.ship = null; voyObChanged\(\); voyObShow\(t\)/, 'a new combined group is the one the ships go into');
 });
 
