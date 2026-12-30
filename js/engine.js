@@ -1276,7 +1276,7 @@ async function handleBuild(job) {
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
   ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
-  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */
+  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */ ship.family = C.exampleFamily(job.key);/* 2026-12-31 and so does its family, which the page put on it afterwards: the shipped figures no longer came, and its rooms were settled twice */
   const state = settledState = C.publicJSON(ship);
   openedExample = {key: job.key, state, figures: C.solidFault() ? null : exampleFigures(job.key, !!exampleRow(job.key)?.model?.surface)};
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});

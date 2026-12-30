@@ -4628,7 +4628,7 @@ async function openExample(key) {
   if (!await LocalExamples.need(key)) { hideBusyOverlay(); if (!ship || ship._deferredPreparation) showTitle('load'); return null; }
   try {
     const r = await YardEngineClient.request('build', {key, doctrine: voyDoctrineOf(key) || null}/* 2026-12-27; 2026-12-30 put in by the Worker, whose own copy then stays the design that is opened */);
-    const s = JSON.parse(r.state); s.family = C.exampleFamily(key);
+    const s = JSON.parse(r.state);/* as the Worker built it: what is put on it here has to be put on there (handleBuild), or its shipped figures do not serve */
     st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
     setShip(s, {busyText: '設計を展開中…'}); autosave();
     toast(`「${esc(s.name)}」を開きました`);
