@@ -2507,7 +2507,7 @@ function liveHidden() {
   return out;
 }
 let busyT = 0;
-function showBusyOverlay(text, background = false, kind = 'design') { const el = $('#busy'); if (!el || titleVisible()) return; if (typeof loadWait === 'function' && loadWait(text || '設計を展開中…', kind)) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
+function showBusyOverlay(text, background = false, kind = 'design') { const el = $('#busy'); if (!el || titleVisible() || background && (eng.failed || eng.error)/* 2026-12-30 nothing is being worked out: the card stayed for good */) return; if (typeof loadWait === 'function' && loadWait(text || '設計を展開中…', kind, background ? loadOpening : null)) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
 function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; if (typeof loadWaitEnd === 'function') loadWaitEnd(); }
 // ---------- loading screen (v17; 2026-12-30 user「その間の読み込みに実際のいい感じに撮った映画風の写真や動かし方のコツなどを流すとか」, docs/loading-screen-2026-12-30.md) ----------
 // Every change of scene (a flight, a battle, the 3D view of a fleet battle, a large design) loads behind it: pictures taken by the game itself
@@ -2564,38 +2564,52 @@ const LOAD_TIPS=[
  '「透視」を押すと、船体の中の部品と区画が見えます。'
 ],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',10],['地上戦','ground',6],['設計','design',5]];
 const LOAD_AT={pic:7000,plate:700,wait:1000};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by; how long a wait with a small card goes on before the screen takes its place */
-const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0};
+const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0,leave:0,leaving:false};
 // What is waited for, by the words of its title: which pictures and tips suit it.
 const loadKindOf=title=>/設計/.test(title||'')?'design':/地上/.test(title||'')?'ground':/艦隊/.test(title||'')?'battle':'space';
 // Those that suit it first, each lot in an order of its own; the picture seen last comes last.
 function loadDeal(list,kind,suits){const mix=l=>{for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]];}return l;},fit=q=>suits(q).split(' ').includes(kind);return [...mix(list.filter(fit)),...mix(list.filter(q=>!fit(q)))];}
 function loadTipList(){let i=0;return LOAD_TIP_GROUPS.flatMap(([head,suits,n])=>LOAD_TIPS.slice(i,i+=n).map(text=>({head,suits,text})));}
 function loadShow(text,title,kind){
- const el=$('#loadScreen');if(!el)return;load.byWait=false;clearTimeout(load.wait);$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
+ const el=$('#loadScreen');if(!el)return;load.byWait=false;load.leave++;load.leaving=false;clearTimeout(load.wait);{const out=$('#lsOut');if(out)out.hidden=true;}$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
  if(load.on)return;load.on=true;hideBusyOverlay();load.kind=kind||loadKindOf(title);load.seq++;load.pics=loadDeal(LOAD_PICS,load.kind,q=>q[1]);load.tips=loadDeal(loadTipList(),load.kind,q=>q.suits);
  {const last=LS.get(LOAD_LAST),i=load.pics.findIndex(q=>q[0]===last);if(i>=0)load.pics.push(...load.pics.splice(i,1));}
- loadShare(null);el.classList.remove('out','late');el.hidden=false;clearTimeout(load.late);load.late=setTimeout(()=>{if(!load.on)return;el.classList.add('late');loadNext();},LOAD_AT.plate);
+ loadShare(null);el.classList.remove('out','late','soft');el.hidden=false;clearTimeout(load.late);load.late=setTimeout(()=>{if(!load.on)return;el.classList.add('late');loadNext();},LOAD_AT.plate);
 }
 // A wait that starts with the small card (a design that opens, a battlefield's vehicles): after a second the screen takes the card's place, and it goes as the wait ends. True: the screen is up and says the text.
 const LOAD_WAITS={design:'設計',battle:'艦隊戦',ground:'地上戦'};
-function loadWait(text,kind='design'){
- clearTimeout(load.wait);if(load.on){if(load.byWait)$('#lsText').textContent=text;return load.byWait;}
- load.wait=setTimeout(()=>{if(load.on||document.hidden)return;loadShow(text,LOAD_WAITS[kind]||'準備',kind);if(!load.on)return;load.byWait=true;clearTimeout(load.late);$('#loadScreen').classList.add('late');loadNext();},LOAD_AT.wait);return false;
+// free: the wait of something that may be used meanwhile (a design being worked out), as a question whether the screen may still come; it then has a way out (loadOut).
+function loadWait(text,kind='design',free=null,still=null){
+ clearTimeout(load.wait);
+ if(load.on){
+  if(!load.byWait&&!load.leaving)return false;/* a flight's own screen */
+  if(free&&(load.leaving||!free(true))){loadWaitEnd();return false;}
+  load.byWait=true;load.leave++;load.leaving=false;/* one wait after the other: the same screen goes on */$('#lsText').textContent=text;$('#lsOut').hidden=!free;return true;
+ }
+ const come=()=>{
+  if(load.on||document.hidden||free&&!free(false)||still&&!still())return;
+  loadShow(text,LOAD_WAITS[kind]||'準備',kind);if(!load.on)return;load.byWait=true;clearTimeout(load.late);$('#lsOut').hidden=!free;$('#loadScreen').classList.add('late','soft');loadNext();
+ };
+ load.wait=setTimeout(come,LOAD_AT.wait);return false;
 }
 function loadWaitEnd(){clearTimeout(load.wait);if(load.byWait&&load.on){load.byWait=false;loadHideSoon();}}
+// Whether a design that was just opened may have the screen while it is worked out: not a lesson's, not once the player is elsewhere, not after an error. on: the screen is up from the reading of the design.
+const loadOpening=on=>!!eng.opening&&eng.ready&&!eng.error&&(on||eng.adoptedGen!==eng.gen)&&fleet.mode==='design'&&!voy.open&&!trial.on&&!titleVisible()&&!document.body.classList.contains('tut-on')&&!camp.edit&&!(typeof gsOn==='function'&&gsOn());
+// The way out: the design as far as it is, with the small card until it is done.
+function loadOut(){if(!load.on||!load.byWait)return;load.byWait=false;loadHide();const el=$('#busy');if(el&&!eng.error&&eng.adoptedGen!==eng.gen){el.classList.add('background');el.hidden=false;}}
 // How far it is, 0 to 1, as the loading says (never back); null: not known, the bar only shows that it goes on.
 function loadShare(k){
  const bar=$('#lsBar'),n=$('#lsPct');if(!bar)return;if(k==null||!Number.isFinite(+k)){load.share=null;bar.classList.add('any');bar.removeAttribute('aria-valuenow');if(n)n.textContent='';return;}
  load.share=Math.max(load.share||0,C.clamp(+k,0,1));bar.classList.remove('any');bar.style.setProperty('--k',load.share.toFixed(3));bar.setAttribute('aria-valuenow',String(Math.round(load.share*100)));if(n)n.textContent=Math.round(load.share*100)+'%';
 }
 function loadHide(){
- const el=$('#loadScreen');if(!el||!load.on)return;load.on=false;load.seq++;clearInterval(load.timer);clearTimeout(load.late);el.classList.add('out');
- setTimeout(()=>{if(load.on)return;el.hidden=true;el.classList.remove('out','late');loadClear();},320);
+ const el=$('#loadScreen');if(!el||!load.on)return;load.on=false;load.byWait=false;load.leaving=false;load.seq++;clearInterval(load.timer);clearTimeout(load.late);el.classList.add('out');
+ setTimeout(()=>{if(load.on)return;el.hidden=true;el.classList.remove('out','late','soft');loadClear();},320);
 }
 const loadDrop=f=>{const i=f?.querySelector?.('img');if(i)i.removeAttribute('src');/* the browser lets its pixels go at once, not when it next clears up */f?.remove();};
 function loadClear(){const s=$('#lsPics');if(s)for(const f of [...s.children])loadDrop(f);load.pics=[];load.tips=[];}
 // Hidden once the new scene has drawn a frame or two.
-function loadHideSoon(){requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(loadHide,60)));}
+function loadHideSoon(){const n=++load.leave;load.leaving=true;requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{if(n===load.leave)loadHide();/* else something else has taken the screen over meanwhile */},60)));}
 // The next picture and tip: by the clock, or at a tap.
 function loadNext(){
  if(!load.on)return;clearInterval(load.timer);load.timer=setInterval(loadNext,LOAD_AT.pic);loadTip();loadPic();
@@ -2675,6 +2689,7 @@ function selectInitialHull(){const p=C.primaryHullPart?.(ship);if(!p)return fals
 // paste of an older clipboard (save-format review 2026-12-05).
 function consolidationNotice(c) { const names = {aux: '補助反応炉→反応炉', pump: '反応物供給設備→ハイパーマター貯蔵庫', localShield: '局所シールド発生器→シールド発生器', targetComputer: '照準コンピューター→制御システム区画', navComputer: '航法コンピューター→制御システム区画', service: '航空整備・補給区画→格納庫', scanner: '指向性通信・走査アレイ（廃止）', pods: '艦橋ポッド（廃止）', lifeSupport: '生命維持装置→廃止部品（居住区画と座席に含まれます。行動日数は貯蔵区画の乗員物資で決まります）', laserGas: 'レーザーガス供給装置→廃止部品（レーザーガスは区画割で貯蔵区画に積みます）'/* 2026-12-08 #82 */, maneuver: '姿勢制御スラスター→廃止部品（構造物の面にスラスターを置いてください）'/* 2026-12-08 #81 */, ejectSeat: '射出座席・脱出装置→廃止部品（座席に含まれます）', bridges: '艦橋（小型・塔型・大型司令塔）→構造物＋指揮所', bridgesDropped: '変換できない艦橋（削除）'/* 2026-12-09 #88 */, integratedBridge: '大型統合艦橋→同じ形の構造物（中は指揮区画）'/* 2026-12-24 #209 */, inertial: '慣性制御装置→廃止部品', integrity: '構造維持装置→廃止部品', unknown: 'この版にない部品→廃止部品', unknownDropped: 'この版にない部品（ID が不正のため削除）', reactorRoom: '箱型の反応炉→箱に内接するカプセル型（体積が減るぶん出力も減ります）', hypermatterTank: '円筒・箱型のハイパーマター貯蔵庫→同じ容積のカプセル型（形が変わるためはみ出しと干渉を確認）', tankCompression: '上限を超える圧縮率→上限の圧縮率'/* 2026-12-08 #90 */, zoneEmpty: '空き区画（箱）→削除（区画割の空き区画と同じで働きがないため）'/* 2026-12-10 */, zoneCrew: '乗員区画の箱→削除（乗員は甲板の空きへ自動で割り当てます）', zoneHeat: '熱変換区画の箱→削除（熱変換は甲板の空きへ自動で割り当てます）'/* 2026-12-16 #135 */}; const list = Object.entries(c||{}).filter(([k, n]) => Object.hasOwn(names, k) && Number.isFinite(n))/* only the notes made on load, and only as numbers: this text goes to the page (save-format review 2026-12-06) */.map(([k, n]) => `${T(names[k])} ${Math.round(n)}`).join('、')/* 2026-12-08 each name is translated here: the notice's translation takes the list as one piece and does not read into it */; return `部品の整理（2026-12-05）に合わせて置き換えました：${list}。反応炉の出力は新しい出力密度（標準 1 m³ あたり 1.22e18 W）で計算します。生命維持装置・レーザーガス・制御システム区画・姿勢制御が足りない場合は警告を確認してください`; }
 function setShip(s, opts) {
+  const told=SAVE_CONVERSION_FLAGS.some(k=>s[k]!=null&&s[k]!==false&&s[k]!==0);/* 2026-12-30 a notice of what was changed in it is shown once: no loading screen over it */
   if(ship&&typeof shpSettle==='function')shpSettle();
   if(typeof designUIEditApply==='function')designUIEditApply({close:true});
   C.ensurePrimaryHull?.(s,{newDesign:opts?.newDesign===true});
@@ -2699,7 +2714,7 @@ function setShip(s, opts) {
   // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): the windows of the design before (区画割, 甲板, 性能 …) close with it, before the panel is drawn. They were closed
   // after it: the zone window left open drew itself for the new ship first, and a large one opened from the title then stopped the screen for 8-22 s.
   if(typeof designUI!=='undefined'&&designUI.source!==s){designUI.drawer=false;designUI.layout=null;}if(st.tab==='systems')st.tab='edit';
-  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
+  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.opening=opts?.opening===true&&!told;eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
@@ -4444,7 +4459,7 @@ async function openExample(key) {
     const r = await YardEngineClient.request('build', {key, doctrine: voyDoctrineOf(key) || null}/* 2026-12-27; 2026-12-30 put in by the Worker, whose own copy then stays the design that is opened */);
     const s = JSON.parse(r.state);
     st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
-    setShip(s, {busyText: '設計を展開中…'}); autosave();
+    setShip(s, {busyText: '設計を展開中…', opening: true}); autosave();
     toast(`「${esc(s.name)}」を開きました`);
     return s;
   } catch (e) { console.error(e); hideBusyOverlay(); toast('開けませんでした：' + esc((await LocalExamples.said(key, e)).message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); return null; }
@@ -4732,7 +4747,7 @@ async function loadSaved(id) {
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
     const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    setShip(s); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    setShip(s, {opening: true}); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
@@ -4755,7 +4770,7 @@ async function exportDesign() {
   toast('下の欄の文字列をコピーして保管してください');
 }
 function importText(txt) {
-  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
+  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s, {opening: true}); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
   catch (e) { toast('読み込めませんでした：' + esc(e.message || '形式を確認してください')); return false; }
 }
 function openSheet() { $('#sheet').hidden = false; $('#sheetBg').hidden = false; $('#nameInput').value = ship.name; renderSaves(); }
@@ -5547,6 +5562,7 @@ function bind() {
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
   $('#btnMenu').addEventListener('click', openSheet);
+  $('#lsOut')?.addEventListener('click', ev => { ev.stopPropagation(); loadOut(); });
   $('#loadScreen')?.addEventListener('click', () => { if (load.on && $('#loadScreen').classList.contains('late')) loadNext(); });/* 2026-12-30 a tap: the next picture and tip */
   $('#shipName').addEventListener('click', openSheet);
   $('#sheetBg').addEventListener('click', closeSheet);
@@ -7372,7 +7388,7 @@ function start(hot) {
         preparation=s;mark(s.phase==='preparing');window.dispatchEvent(new CustomEvent('ks-preload-progress',{detail:s}));preparationStatus();
       }});
     }
-  }).catch(e => { console.error(e); toast('設計エンジンを起動できませんでした'); });
+  }).catch(e => { console.error(e); eng.failed = true; hideBusyOverlay(); toast('設計エンジンを起動できませんでした'); });
   boot?.step('view', 'done');
   // Keep the draft available without blocking New or examples behind work the
   // player has not selected. Continue starts its preparation when requested.
@@ -14353,7 +14369,6 @@ function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
  else wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.scale(rndDir(),.02),char:.8,life:WRECK.life,lift:1-lift0,L,p:u.p,burns:d.burns,seed:d.seed,boomT:2,foils,turrets,...links},pieces);
  if(!plan)wreckLater(pieces,g,d,(d,B,l)=>{fxEngulf(d,B,d.pos,boom);part(d,B,l);});
  wreckKeep(pieces);
- 
 }
 // The roof a piece comes down on, or 0 where it is beside the houses or came in through a wall. Looked for a few times a second; what lies on a roof falls on when the house goes down.
 function wreckRoof(q,R1){
@@ -26120,7 +26135,7 @@ const gdBodies = need => Promise.all(gdUnbuilt(need).map(([key, e]) => { if (!gd
 // Before a battle that nothing else goes on beside: the records it has no use for are let go.
 const gdLetGo = need => { for (const k of [...gdBuilt]) if (!need.includes(k)) { gdBuilt.delete(k);GD.body(k, null); } };
 // go() at once where all of it is there, else when it has come, or after four seconds without it; not at all where still() says no by then: the player has gone elsewhere meanwhile.
-const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; try { if (still()) go(); } finally { loadWaitEnd(); } } };if (still()) loadWait('車両の設計を読み込んでいます', 'ground');gdBodies(need).then(once);setTimeout(once, 4000); };
+const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; try { if (still()) go(); } finally { loadWaitEnd(); } } };if (still()) { loadWait('車両の設計を読み込んでいます', 'ground', null, () => !done && still());setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500); }gdBodies(need).then(once);setTimeout(once, 4000); };
 const gdF = f => R.FACTIONS[f]?.name || '惑星防衛軍';
 const gdT = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 

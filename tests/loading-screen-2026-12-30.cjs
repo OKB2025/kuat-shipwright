@@ -7,11 +7,11 @@ const cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,
 function page({decode=()=>Promise.resolve()}={}){
  const made=[],node=(tag='div')=>{const cls=new Set(),e={tag,children:[],hidden:false,textContent:'',innerHTML:'',src:null,style:{setProperty(k,v){this[k]=v;}},attrs:{},parentElement:null,classList:{add:(...c)=>c.forEach(x=>cls.add(x)),remove:(...c)=>c.forEach(x=>cls.delete(x)),toggle:(c,on)=>on?cls.add(c):cls.delete(c),contains:c=>cls.has(c)},
   append(...x){for(const c of x){c.parentElement=e;e.children.push(c);}},remove(){const p=e.parentElement;if(p)p.children.splice(p.children.indexOf(e),1);e.parentElement=null;},setAttribute(k,v){e.attrs[k]=v;},removeAttribute(k){if(k==='src')e.src=null;delete e.attrs[k];},querySelector:q=>e.children.find(c=>c.tag===q)||null,decode:()=>decode(e),get firstElementChild(){return e.children[0]||null;},get lastElementChild(){return e.children.at(-1)||null;},get offsetWidth(){return 1;}};made.push(e);return e;};
- const els={};for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar','busy'])els['#'+id]=node();const plate=node();els['#lsTip'].parentElement=plate;els['#loadScreen'].hidden=true;
+ const els={};for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar','lsOut','busy'])els['#'+id]=node();const plate=node();els['#lsTip'].parentElement=plate;els['#loadScreen'].hidden=true;
  let at=0,n=0;const timers=new Map(),store={};
  const cx=vm.createContext({Math,JSON,Number,String,Promise,console,document:{hidden:false,createElement:node},Image:function(){return node('img');},$:q=>els[q]||null,LS:{get:k=>store[k]??null,set:(k,v)=>{store[k]=v;}},C:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v))},esc:s=>String(s),
   hideBusyOverlay(){els['#busy'].hidden=true;cx.end?.();},requestAnimationFrame:f=>cx.setTimeout(f,16),setTimeout:(f,ms=0)=>{timers.set(++n,{f,at:at+ms});return n;},clearTimeout:i=>timers.delete(i),setInterval:(f,ms)=>{timers.set(++n,{f,at:at+ms,every:ms});return n;},clearInterval:i=>timers.delete(i)});
- vm.runInContext(code+';globalThis.end=loadWaitEnd;Object.assign(globalThis,{loadShow,loadHide,loadHideSoon,loadShare,loadNext,loadWait,loadWaitEnd,loadKindOf,loadDeal,load,LOAD_PICS,LOAD_TIPS,LOAD_TIP_GROUPS,LOAD_AT});',cx);
+ vm.runInContext(code+';globalThis.end=loadWaitEnd;Object.assign(globalThis,{loadShow,loadHide,loadHideSoon,loadShare,loadNext,loadWait,loadWaitEnd,loadOut,loadKindOf,loadDeal,load,LOAD_PICS,LOAD_TIPS,LOAD_TIP_GROUPS,LOAD_AT});',cx);
  const pass=async ms=>{const to=at+ms;for(;;){const q=[...timers].filter(([,t])=>t.at<=to).sort((a,b)=>a[1].at-b[1].at)[0];if(!q)break;at=q[1].at;if(q[1].every)q[1].at+=q[1].every;else timers.delete(q[0]);q[1].f();for(let i=0;i<6;i++)await null;}at=to;for(let i=0;i<6;i++)await null;};
  return {cx,els,pass,store,pics:()=>els['#lsPics'].children,kept:()=>made.filter(e=>e.tag==='img'&&e.src).length};
 }
@@ -46,12 +46,26 @@ test('a small card gives way to the screen after a second, and the screen goes w
  // a flight that starts meanwhile keeps the screen until its own end
  p.cx.loadWait('x','design');await p.pass(1100);p.cx.loadShow('公試の準備中','公試');p.cx.loadWaitEnd();await p.pass(900);assert.equal(p.els['#loadScreen'].hidden,false);p.cx.loadHide();await p.pass(400);assert.equal(p.els['#loadScreen'].hidden,true);
 });
+test('a wait right after another keeps the screen, and a flight that starts then is not closed by the one before',async()=>{
+ const p=page(),on=()=>!p.els['#loadScreen'].hidden;p.cx.loadWait('一','battle');await p.pass(1100);p.cx.loadWaitEnd();await p.pass(20);assert.equal(p.cx.loadWait('二','battle'),true);await p.pass(900);assert.ok(on(),'it goes on');assert.equal(p.els['#lsText'].textContent,'二');p.cx.loadWaitEnd();await p.pass(500);assert.ok(!on());
+ p.cx.loadWait('一','battle');await p.pass(1100);p.cx.loadWaitEnd();await p.pass(20);p.cx.loadShow('公試の準備中','公試');await p.pass(900);assert.ok(on());p.cx.loadHideSoon();await p.pass(500);assert.ok(!on());
+});
+test('what can be used while it is worked out is covered only while a design opens, and with a way out',async()=>{
+ const p=page(),on=()=>!p.els['#loadScreen'].hidden;p.cx.loadWait('x','design',()=>false);await p.pass(3000);assert.ok(!on(),'a lesson, a fleet, an error: the card');
+ p.cx.loadWait('x','design',()=>true);await p.pass(1100);assert.ok(on());assert.equal(p.els['#lsOut'].hidden,false);
+ p.cx.eng={error:null,adoptedGen:1,gen:2};p.cx.loadOut();await p.pass(500);assert.ok(!on());assert.equal(p.els['#busy'].hidden,false,'the card says that it goes on');p.els['#busy'].hidden=true;
+ // from the reading of the design to the working out: the same screen, or none where it may not stay
+ p.cx.loadWait('読む','design');await p.pass(1100);assert.equal(p.els['#lsOut'].hidden,true);assert.equal(p.cx.loadWait('計算','design',()=>true),true);assert.equal(p.els['#lsOut'].hidden,false);p.cx.loadWaitEnd();await p.pass(500);assert.ok(!on());
+ p.cx.loadWait('読む','design');await p.pass(1100);assert.equal(p.cx.loadWait('計算','design',()=>false),false);await p.pass(500);assert.ok(!on());
+ let there=true;p.cx.loadWait('車両','ground',null,()=>there);there=false;await p.pass(3000);assert.ok(!on(),'gone elsewhere meanwhile');
+});
+test('no card and no screen for a design that is not being worked out',()=>{assert.match(app,/background && \(eng\.failed \|\| eng\.error\)/);assert.match(app,/eng\.failed = true; hideBusyOverlay\(\);/);assert.equal((app.match(/opening: true/g)||[]).length,3,'an example, a save, a file');assert.match(app,/eng\.opening=opts\?\.opening===true&&!told/,'a notice about the design is not covered');});
 test('the screen has its places and moves only what costs nothing to move',()=>{
- for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar'])assert.ok(html.includes(`id="${id}"`),id);
+ for(const id of ['loadScreen','lsPics','lsHead','lsTip','lsTitle','lsText','lsPct','lsBar','lsOut'])assert.ok(html.includes(`id="${id}"`),id);
  const css=[...html.matchAll(/@keyframes (ls[\w-]*)\{([\s\S]*?\})\s*\}/g)];assert.ok(css.length);for(const [,name,body] of css)for(const [,prop] of body.matchAll(/[{;]\s*([a-z-]+)\s*:/g))assert.ok(['opacity','transform'].includes(prop),`${name}: ${prop}`);
 });
 test('the English screen has every word of it',()=>{
  const cx=vm.createContext({console,localStorage:{getItem:()=>'en',setItem(){}},navigator:{language:'en'}});cx.window=cx;cx.globalThis=cx;vm.runInContext(read('js/lang-en.js'),cx);const M=cx.KS_EN,{cx:p}=page();
- for(const s of [...p.LOAD_PICS.map(q=>q[4]),...p.LOAD_TIP_GROUPS.map(g=>g[0]),'読み込みの進み具合',...p.LOAD_TIPS]){const e=M.messages[s]||M.terms[s];assert.ok(e&&!/[\u3040-\u30ff\u3400-\u9fff]/.test(e),s);}
+ for(const s of [...p.LOAD_PICS.map(q=>q[4]),...p.LOAD_TIP_GROUPS.map(g=>g[0]),'読み込みの進み具合','待たずに編集する',...p.LOAD_TIPS]){const e=M.messages[s]||M.terms[s];assert.ok(e&&!/[\u3040-\u30ff\u3400-\u9fff]/.test(e),s);}
 });
 test('nothing is left that names the captures taken out',()=>assert.doesNotMatch(app,/\bshot(?:Soon|Tick|Capture|Caption)\b|\bhide: loadHide, shots\b|LS_SHOTS/));

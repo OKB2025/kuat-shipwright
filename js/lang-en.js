@@ -13700,6 +13700,7 @@ Object.assign(root.KS_EN.terms,{
  "読み込みの進み具合": "Loading progress",
  "スロットルは、下げると0%で一度止まります。指を離してからもう一度下げると、後退します。": "Pulled down, the throttle stops at 0%. Let go, then pull it down again to go astern.",
  "「横移動」を押している間は、艦首の向きを変えずに横へ寄ります。離すと止まります。": "Hold “Sideways” to slide sideways with your bow unchanged. Let go to stop.",
+ "待たずに編集する": "Edit without waiting",
  "「水平」を押すと、艦の傾きが戻り、舵も中央に戻ります。": "Press “Level” to right the ship and center the rudder.",
  "「ロール」を押すと、舵の左右が艦の傾きに替わります。もう一度押すと舵に戻ります。": "Press “Roll” and left and right on the helm roll the ship. Press it again to steer.",
  "目の印のボタンは、押したまますべらせると、照準を動かさずに周りを見回せます。": "Hold the eye button and slide to look around without moving your aim.",

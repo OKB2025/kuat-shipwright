@@ -1116,6 +1116,9 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 /* v17 loading screen; 2026-12-30 pictures taken by the game, a tip, how far it is (docs/loading-screen-2026-12-30.md). Everything that moves is an opacity or a transform: it goes on while the page itself is busy. */
 .ls{position:fixed;inset:0;z-index:70;background:#04080b;color:var(--fg);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:opacity .28s ease}
 .ls.out{opacity:0;pointer-events:none}
+.ls.soft{animation:ls-in .4s ease}.ls.soft.out{animation:none}
+.ls-out{position:absolute;z-index:2;top:max(12px,var(--sa-top,0px));left:max(16px,var(--sa-left,0px));min-height:44px;padding:0 16px;background:rgba(8,13,17,.62)}
+.ls-out[hidden]{display:none}
 .ls-pics{position:absolute;inset:0}
 .ls-pic{position:absolute;inset:0;margin:0;overflow:hidden;animation:ls-in .9s ease both}
 .ls-pic img{display:block;width:100%;height:100%;object-fit:cover;animation:ls-drift 9s linear both}
@@ -1661,7 +1664,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
   <section class="opr" id="opRoom" role="dialog" aria-modal="true" aria-label="作戦図" hidden><div class="opr-in"></div></section>
   <div class="busy" id="busy" hidden><div class="busy-card" role="status" aria-live="polite"><i class="spinner" aria-hidden="true"></i><span id="busyText">設計を展開中…</span></div></div>
   <div class="ls" id="loadScreen" hidden>
-    <div class="ls-pics" id="lsPics" aria-hidden="true"></div><div class="ls-shade" aria-hidden="true"></div>
+    <div class="ls-pics" id="lsPics" aria-hidden="true"></div><div class="ls-shade" aria-hidden="true"></div><button type="button" class="btn ls-out" id="lsOut" hidden>待たずに編集する</button>
     <footer class="ls-foot"><div class="ls-tipbox"><span class="ls-tag" id="lsHead"></span><p class="ls-tip" id="lsTip"></p></div>
       <div class="ls-line" role="status" aria-live="polite"><b class="ls-title" id="lsTitle">出撃準備</b><p class="ls-text" id="lsText">準備中…</p><span class="ls-pct" id="lsPct" aria-hidden="true"></span></div><div class="ls-bar any" id="lsBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="読み込みの進み具合"><i></i></div></footer>
   </div>
