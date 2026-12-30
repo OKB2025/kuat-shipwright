@@ -86,14 +86,14 @@ function cut(run,foes){
   const dir=[1,0,0],j=trial.jump={phase:'enter',t:.5,dir,burst:Core.hyperspaceBurstStart(trial.V,dir,1e6),burstFrom:trial.P.slice()};me.hyperBurst=j.burst;
   esc.burst=Core.hyperspaceBurstStart(esc.V,dir,1e6);esc.burstFrom=esc.pos.slice();j.block=trialDepartureBlock(dir);
   const charge0={me:me.hyperE,esc:esc.unit.hyperE};j.burst.spentJ=me.hyperE*.25;me.hyperE*=.75;esc.burst.spentJ=esc.unit.hyperE*.25;esc.unit.hyperE*=.75;
-  trial.P=[1e6,0,0];esc.pos=[1e6,0,-30000];var esc0=esc,charge=charge0,block=j.block;}`);
+  trial.P=[1e6,0,0];esc.pos=[1e6,0,-30000];trial.V=[Core.hyperspaceBurstSpeed(.5),0,0];esc.V=trial.V.slice()/* what the burst has made of it by the cut */;var esc0=esc,charge=charge0,block=j.block;}`);
  return run('block');
 }
 test('a ship of another side on the flown ship\'s line: the flown ship halts short of it, the escort goes back with its charge',()=>{
  const {run,C}=departure();const block=cut(run,[['foe',1,[3e6,0,5000]]]);
  assert.ok(block&&block.foes.has('me'),'the flown ship\'s way is blocked');assert.equal(block.foes.size,1,'the escort 30 km to the side has a clear way (35 km off its line)');assert.equal(block.at,.5);
  run('trialEmergencyDeparture(trial.jump)');const t=run('trial'),me=run('me'),esc=run('esc0'),H=run('R.HYPER_SPACE');
- assert.deepEqual([...t.P],[3e6-me.p.len/2-H.shortOf,0,0],'short of the ship in the way, along its line from where its burst began');assert.equal(me.shield,0,'its shield is gone');/* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): short of him by both half lengths and 3 km, as in the fleet game; was level with him */
+ assert.ok(Math.abs(t.P[0]-3e6)<H.shortOf,'by the ship in the way: '+t.P[0]);assert.deepEqual([...t.P].slice(1),[0,0],'along its line from where its burst began');/* 2026-12-31 (expectation changed; user「小型艦の方が停止力が小さいのでギリギリ大型艦がぶつからない調整をして」, docs/jump-blocked-2026-12-30.md): a CR90 has little holding force: from 3 km short of him it runs on, and as its line does not touch him it comes to rest beside him */assert.equal(me.shield,0,'its shield is gone');/* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): short of him by both half lengths and 3 km, as in the fleet game; was level with him */
  assert.deepEqual([...t.V],[H.residual,0,0]);assert.equal(me.hyperE,0,'its charge spent');assert.equal(me.hyperBurst,undefined);
  const h=C.heatOf(me);assert.ok(h.qJ>=h.capacityJ*H.heat*(1-1e-9),'its heat at 85 %: '+h.qJ/h.capacityJ);
  assert.deepEqual([...esc.pos],[0,0,-30000],'the escort back where its burst began');assert.deepEqual([...esc.V],[100,0,0]);assert.equal(esc.burst,null);
@@ -105,7 +105,7 @@ test('a ship in the escort\'s way only: the escort halts short of it, the flown 
  assert.equal(block.foes.size,1);assert.ok(!block.foes.has('me'),'31 km off the flown ship\'s line: clear');
  run('trialEmergencyDeparture(trial.jump)');const t=run('trial'),me=run('me'),esc=run('esc0');
  assert.deepEqual([...t.P],[0,0,0],'the flown ship back where its burst began');assert.deepEqual([...t.V],[100,0,0]);assert.ok(Math.abs(me.hyperE-run('charge.me'))<1e-6*run('charge.me'),'its charge refunded');
- assert.deepEqual([...esc.pos],[2e6-esc.unit.p.len/2-run('R.HYPER_SPACE').shortOf,0,-30000],'the escort short of the ship in its way');/* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): short of him by both half lengths and 3 km, as in the fleet game; was level with him */assert.equal(esc.unit.hyperE,0);
+ assert.ok(Math.abs(esc.pos[0]-2e6)<run('R.HYPER_SPACE').shortOf,'the escort by the ship in its way: '+esc.pos[0]);assert.deepEqual([...esc.pos].slice(1),[0,-30000]);/* 2026-12-31 (expectation changed; user「小型艦の方が停止力が小さいのでギリギリ大型艦がぶつからない調整をして」, docs/jump-blocked-2026-12-30.md): a CR90 has little holding force: from 3 km short of him it runs on, and as its line does not touch him it comes to rest beside him *//* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): short of him by both half lengths and 3 km, as in the fleet game; was level with him */assert.equal(esc.unit.hyperE,0);
 });
 test('no cut: nothing ahead, a friend, a ship behind, one beyond 15 km of every line',()=>{
  const {run}=departure();
@@ -148,7 +148,7 @@ test('a line through the ship in the way: the stopped ship and that ship both ta
  const {run:run3}=departure();block=cut(run3,[['foe',1,[3e6,0,0],true]]);run3('trial.battle.result={won:true}');const m3=run3('JSON.stringify([me.hp,me.sec,me.zi])');
  run3('trialEmergencyDeparture(trial.jump)');assert.ok(block.foes.get('me').impact>0,'given at the stop');assert.equal(run3('me.hyperImpact'),undefined,'no flag left for a step that will not come');assert.notEqual(run3('JSON.stringify([me.hp,me.sec,me.zi])'),m3);
  assert.equal(run2(`JSON.stringify([trial.battle.b.units[0].hp,trial.battle.b.units[0].sec])`),f0);assert.equal(run2('JSON.stringify([me.hp,me.sec])'),m0);
- assert.deepEqual([...run2('trial.P')],[3e6-run2('me.p.len')-run2('R.HYPER_SPACE').shortOf,0,0],'stopped all the same, short of it');/* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): short of him by both half lengths and 3 km, as in the fleet game; was level with him */
+ {const P=[...run2('trial.P')];assert.ok(Math.abs(P[0]-3e6)<run2('R.HYPER_SPACE').shortOf,'stopped all the same: '+P[0]);assert.deepEqual(P.slice(1),[0,0]);}/* 2026-12-31 (expectation changed; user「小型艦の方が停止力が小さいのでギリギリ大型艦がぶつからない調整をして」, docs/jump-blocked-2026-12-30.md): a CR90 has little holding force: from 3 km short of him it runs on, and as its line does not touch him it comes to rest beside him *//* 2026-12-30 (expectation changed; user「…このように停止してシールドも消失した状態になるように」, docs/jump-blocked-2026-12-30.md): short of him by both half lengths and 3 km, as in the fleet game; was level with him */
 });
 test('an escort whose line runs through the ship in its way takes the blow too; its unit keeps its own place afterwards',()=>{
  const {run,C}=departure();const block=cut(run,[['foe',1,[2e6,0,-30000],true]]);
