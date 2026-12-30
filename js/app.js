@@ -18626,9 +18626,11 @@ async function voyExampleFigures(previous,source){
 }
 // 2026-12-30 One of the player's own that was saved again since it was made ready: the design of before.
 // The source to make a ship's design ready from again: its save, or the drawing board while the same design lies there; null while it is the newest there is.
-function voyShipAgain(sh){const d=voyShipDesign(sh);if(d?.src==='save'){const r=(voy.saves||[]).find(q=>q.id===d.saveId);return r&&voySaveKey(r)!==d.key?'save:'+r.id:null;}return d?.src==='current'&&voyBoardStale(d)&&d.board===ship.saveId?'current':null;}
-const voyBoardStale=d=>!!(d?.plain&&typeof ship!=='undefined'&&ship&&d.plain!==voyPlainKey(ship));
-function voySaveStale(source,d){if(source==='current')return voyBoardStale(d);const r=d.src==='save'&&/^save:/.test(source)?findSave(voy.saves,source):null;return !!r&&d.key!==voySaveKey(r);}
+function voyShipAgain(sh){const d=voyShipDesign(sh);if(d?.src==='save'){const r=newestSave('save:'+d.saveId);return r&&voySaveKey(r)!==d.key?'save:'+r.id:null;}return d?.src==='current'&&voyBoardStale(d)&&d.board===ship.saveId?'current':null;}
+let voyBoardKept=null;
+const voyBoardKey=()=>{if(voyBoardKept?.ship!==ship){voyBoardKept={ship,key:voyPlainKey(ship)};Promise.resolve().then(()=>{voyBoardKept=null;});}return voyBoardKept.key;};/* written out once for all that ask in one go: some 50 ms for a large ship */
+const voyBoardStale=d=>!!(d?.plain&&typeof ship!=='undefined'&&ship&&d.plain!==voyBoardKey());
+function voySaveStale(source,d){if(source==='current')return voyBoardStale(d);const r=d.src==='save'&&/^save:/.test(source)?newestSave(source):null;return !!r&&d.key!==voySaveKey(r);}
 async function voyPrepare(source) {
  // source: 'current' | 'save:<id>' | example key
  const previous=voy.designs.get(source);
@@ -19847,6 +19849,7 @@ async function voyDesignRecord(r, text = null, guest = '') {
 }
 // The file of what the player's side would sail with. left: the ships whose design could not be put in.
 async function voyChallengeExport(s) {
+ if (typeof voyNewestShips === 'function') await voyNewestShips(s);/* 2026-12-30 the design on the board goes as it stands now */
  const ob = voySideOb(s, 0), designs = [], refs = new Map();let left = 0;
  const own = async sh => {
   const src = String(sh.src || sh.key), at = refs.get(src);if (at !== undefined) return at;let ref = null;

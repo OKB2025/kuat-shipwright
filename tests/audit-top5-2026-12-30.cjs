@@ -10,7 +10,7 @@ const X=load(),C=vm.runInContext('Core',X);
 test('1: the outer area follows an edit of the shape alone, whatever field of the shape it is',()=>{
  const make=(form,o={})=>{const s=C.newShip({L:200,W:80,H:40,assembly:true},'Shape');s.parts=[{id:1,k:'struct',form:'box',taper:0,c:[100,20,0],s:[200,80,40]},{id:2,k:'struct',form,taper:0,c:[100,60,0],s:[60,30,20],...o}];s.fits=[];s.hatches=[];s.nextId=3;return s;};
  const area=s=>C.surfacePatches(s).reduce((n,p)=>n+p.area,0);
- for(const [form,k,v] of [['trap','taper',.4],['trap','angles',[20,20,20,20]],['trap','offsetX',6],['trap','offsetZ',4],['chamfer','corner',.4],['chamfer','foreWidth',.5],['chamfer','aftWidth',.4],['loft','ridge',5],['loft','wallInset',.4],['outline','deckSlope',8],['arc','arcInner',.7],['arc','arcStart',40],['arc','arcSweep',120]]){
+ for(const [form,k,v] of [['trap','taper',.4],['trap','angles',[20,20,20,20]],['trap','offsetX',6],['trap','offsetZ',4],['chamfer','corner',.4],['chamfer','foreWidth',.5],['chamfer','aftWidth',.4],['loft','ridge',5],['loft','wallInset',.4],['outline','deckSlope',8],['arc','arcInner',.7],['arc','arcStart',40],['arc','arcSweep',120],['shell','shellCurve',.3],['shell','shellThick',6],['shell','shellFlip',true],['dish','shellThick',6]]){
   const s=make(form),was=area(s);s.parts[1][k]=v;const now=area(s),fresh=area(make(form,{[k]:v}));assert.notEqual(fresh,was,k+' changes the area');assert.equal(now,fresh,form+' '+k);}
  // a corner of 0 is not the usual one left unsaid
  const s=make('chamfer'),d=area(s);s.parts[1].corner=0;assert.equal(area(s),area(make('chamfer',{corner:0})));assert.notEqual(area(s),d);
@@ -53,6 +53,7 @@ test('3: a design saved again sails as it is saved now, and the one on the board
  run("ship={v:'b1',saveId:'b'};");run("obs[0].ships=[{src:'current',key:'current'}]");await run("voyPrepare('current').then(d=>{obs[0].ships[0].key=d.key;})");assert.equal(run('voyShipDesign(obs[0].ships[0]).p.v'),'b1');
  run("ship.v='b2'");assert.equal(await run('voyNewestShips(voy.setup)'),true);assert.equal(run('voyShipDesign(obs[0].ships[0]).p.v'),'b2');
  run("ship={v:'other',saveId:'z'}");assert.equal(run('voyShipAgain(obs[0].ships[0])'),null,'another design on the board does not take its place');
+ run('ship={v:\'b2\',saveId:\'b\'};let written=0;const w0=C.serialize;C.serialize=s=>{written++;return w0(s);};');run('for(let i=0;i<30;i++)voyShipAgain(obs[0].ships[0])');assert.equal(run('written'),1,'written out once for a whole fleet');
  // one that cannot be read
  run("obs[0].ships=[{src:'save:a',key:'save:a-2'}];voy.saves=[rec('a',3,'broken')];YardEngineClient.request=async()=>{throw new Error('no');};");assert.equal(await run('voyNewestShips(voy.setup)'),true);assert.equal(run('said.length'),1);assert.equal(run('obs[0].ships[0].key'),'save:a-2');
 });
