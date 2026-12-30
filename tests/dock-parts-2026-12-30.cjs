@@ -26,7 +26,7 @@ test('the arm keeps its foot where it stands whatever is changed, and is scaled 
  const long=crane({length:1000,thick:1});near(C.craneAt(long).thick,1000*C.CRANE.slim[0],1e-6);const still=crane({bend:0,length:500});near(C.craneAt(still).hand[0],C.craneAt(still).foot[0],1e-6);near(C.partVolume(still)/filled(still,40000),1,.05);
 });
 test('what it holds, how fast it works and what it draws follow from its size',()=>{
- const f=C.craneFigures(crane({length:840,thick:30})),d=C.PARTS.struct.dens;near(f.handT,(C.CRANE.hand*30)**3*d,1e-6);near(f.forceN,C.LANDING.stressMPa*1e6*Math.PI*30**3/32/840,1);near(f.rateTps,f.handT/2/f.tripS,1e-9);assert.ok(f.reach<840&&f.reach>780);assert.ok(f.tripS>840/C.MOOR.speed);
+ const f=C.craneFigures(crane({length:840,thick:30})),d=C.PARTS.struct.dens;near(f.handT,(C.CRANE.hand*30)**3*d,1e-6);near(f.forceN,C.LANDING.stressMPa*1e6*Math.PI*30**3/32/840,1);near(f.rateTps,f.handT/2/f.tripS,1e-9);assert.ok(f.reach<840&&f.reach>780);assert.ok(f.tripS>840/C.MOOR.speed);for(const [L,s] of [[20,12.1],[100,27.1],[840,78.7]])near(C.craneFigures(crane({length:L,thick:L*.036})).tripS,s,.1);
  const thick=C.craneFigures(crane({length:840,thick:60})),short=C.craneFigures(crane({length:420,thick:30}));assert.ok(thick.rateTps>f.rateTps*4);assert.ok(short.rateTps>f.rateTps&&short.forceN>f.forceN);
  const old=crane({length:840,thick:30},{techGen:1}),now=crane({length:840,thick:30},{techGen:7});assert.equal(C.techGenCarrier('parts',old),true);assert.notEqual(C.craneFigures(old).powerW,C.craneFigures(now).powerW);assert.equal(C.techGenCarrier('parts',net()),false,'a structure has no generation');
 });
