@@ -6726,7 +6726,7 @@ function dslView(){
  const open=P.path.length?dslFindIn(all,P.path[P.path.length-1]):null,q=P.find?P.q.trim().toLowerCase():'';
  const cats=[];for(const e of all)if(!cats.some(c=>c[0]===e.cat))cats.push([e.cat,e.catName]);if(P.cat!=='all'&&P.cat!=='plates'&&!cats.some(c=>c[0]===P.cat))P.cat='all';
  const hit=e=>(e.name+' '+e.items.map(([,x])=>'#'+x.id).join(' ')).toLowerCase().includes(q);
- return {all,open,cats,rows:open?open.rows:q?all.flatMap(e=>hit(e)&&!/^#?\d+$/.test(q)?[e]:(e.rows||[]).filter(hit)):P.cat==='all'?all:all.filter(e=>e.cat===P.cat)};
+ return {all,open,cats,rows:open?open.rows:q?all.flatMap(e=>hit(e)&&!/^#?\d+$/.test(q)?[e]:(e.rows||[]).filter(hit)).filter((e,i,a)=>a.findIndex(x=>x.key===e.key)===i):P.cat==='all'?all:all.filter(e=>e.cat===P.cat)};
 }
 const dslOn=e=>e.items.length>0&&e.items.every(([l,q])=>st.multi[l].has(q.id));
 // The picture is the thing's own shape; it is drawn again once the thing has changed.
