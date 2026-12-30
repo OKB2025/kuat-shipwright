@@ -137,12 +137,12 @@
   },
   "arquitens_546": {
    "combat": {
-    "sha256": "fcb54823c2a76136d57cd6e51609dc743e5ddcd3563bd64d380625336d7232be"
+    "sha256": "45bbdb72896b7a9f96a7134087031fcb30701e04de8323a453c0a82a7ac71306"
    },
    "design": {
-    "sha256": "18a8d7928d87eeaa964c0aa5e37b5fbdd885bc610b8de319b27600a698330001",
-    "jsonSha256": "b51bd40e5a7d0aa40b575a679c27de8c78311b91c77ec0dd0711bf0f02288fb0",
-    "blueprintSha256": "347c5df8b8102a5b6795766997ae94a01e0c5f927ae706b4246862c4f6d93455"
+    "sha256": "a269150068df165292d813b61c5cb09fe929338dc631cd1dfd2d2be860226f54",
+    "jsonSha256": "25b2ad2aef036bed2e280f3f8b74fb06eda409f9cfede74439cc0b387fbf5676",
+    "blueprintSha256": "48bb5daab48db8119c9179d750e625ccca543693932143e3b1cc8509907dc505"
    },
    "listing": {
     "name": "Arquitens-class Command Cruiser (Type 546)",
@@ -3301,8 +3301,8 @@
   "acclamator": "de960f8449f56064",
   "allegiance": "ccbbedc7039799ab",
   "aril_freighter": "99d2708bfe10fb20",
-  "arquitens_546": "8da5cd17455450df",
-  "arquitens_republic": "88e8f878654898e4",
+  "arquitens_546": "72349cef8f29fc59",
+  "arquitens_republic": "fd91621fad0d7e91",
   "brahatok": "69bc0f7bf3f0f6e8",
   "bulk_freighter": "1b1110653314932c",
   "c9979_lander": "86df326299ca9642",
