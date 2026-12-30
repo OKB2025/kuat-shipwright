@@ -966,6 +966,27 @@
     "craft": false
    }
   },
+  "dh_omni": {
+   "combat": {
+    "sha256": "5bf0e3c72c8f8379622d493b90b74c2aac09f30aa9869ab797776a9250943693"
+   },
+   "design": {
+    "sha256": "4dd927950e551d828069606f720e96f7719747481fc8836a469bfe96fd90524e",
+    "jsonSha256": "c7306da40018c8e942d546d7c96cc6e224e0df8fe344e5af4d709f7d1f0b077a",
+    "blueprintSha256": "c1f0cb7225ebd3df424ad8ab24b72a297d220423362fc77b90b75151db0fc7d6"
+   },
+   "prepared": {
+    "sha256": "aa3e33b9b8db9257013f4355ccddf30ca21df60cd0ca176ff92d3668221980de",
+    "jsonSha256": "963d72ddd65a214f72c775e021a530491ea137fb841e16fe99b86ffabc26c36f"
+   },
+   "listing": {
+    "name": "DH-Omni Support Vessel",
+    "faction": "cis",
+    "len": 908.581,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "dominator": {
    "combat": {
     "sha256": "3095d6e95fbae07e9d1d6deac7c68b0a9750862a95955562482e589735f63bfa"
@@ -1948,6 +1969,195 @@
     "faction": "rebel",
     "len": 1400,
     "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc75": {
+   "combat": {
+    "sha256": "94dd325c8b6745dc6b2e760854fcaf8a66fd292ad096d0d1bc2d7aa81d97a68c"
+   },
+   "design": {
+    "sha256": "410f439e43730c2f343d6faa67074618dbe7644abf1688bb1aaf0fd5e7b86a46",
+    "jsonSha256": "58a99a1d1bb51d27c3b15c2a1aa4ffbe584b00918d662de5ff0b148c5bf7c5c1",
+    "blueprintSha256": "42e08bcc64a74b1155b3e732594f6d59c55096c7d0b98cd79ea9c34335ba2b39"
+   },
+   "prepared": {
+    "sha256": "e227efbfdf5cf0a8b6843884c7c109515b101dee14087b597b3a29b1309d90c0",
+    "jsonSha256": "5fcb449daea065f0bf37de616eb56c0e504a19772a1e680524f8e7cc9fcb6429"
+   },
+   "listing": {
+    "name": "MC75 Star Cruiser",
+    "faction": "rebel",
+    "len": 1203.318,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc75a": {
+   "combat": {
+    "sha256": "03f99e0f8d8a39c45e1c8b903adfc850f8d2a977d83e9450e7155a733542b46b"
+   },
+   "design": {
+    "sha256": "2f410492af50585b538e92022e36c2c41b8aa539aedf8a9d740d80a0de8888c3",
+    "jsonSha256": "5c6c125a30114f7fe624f424d6779d60fe1b3d48cea1f887669c6c0b88f6e91c",
+    "blueprintSha256": "7228291edf4780be1bf36ce03b4e9232eac7c44904e7913943e6f392f71be979"
+   },
+   "prepared": {
+    "sha256": "f540a12f81bb9da97d20007dd6d4380eabc26e8cfb75703c84e059bc2b7f9a6d",
+    "jsonSha256": "f1d6e8d1c5a17bcbf2f1496beb4ac24ebe621518476bbb7f810362850684e757"
+   },
+   "listing": {
+    "name": "MC75A Armored Cruiser",
+    "faction": "rebel",
+    "len": 1203.318,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc75b": {
+   "combat": {
+    "sha256": "a19c794f69acb9c41a72c1f284ae7fbf7bcea48011cb408ddff958a54376730f"
+   },
+   "design": {
+    "sha256": "ea94507dc6925caa77ed42b7141de433ba7416ec250fb9be184ba288ebb07f9f",
+    "jsonSha256": "6f2f18be61df34a6a64428fa13f690b24552aaebf9f504347cff4bed8387b384",
+    "blueprintSha256": "fffaf56a80f67d3d7217d0711d7f88504f6f34f1c723f32cc6d2f72179a4e23b"
+   },
+   "prepared": {
+    "sha256": "13af8bd7b9ac4bfb0a095441903ee014b53807bb9c38d775a67873f1ace8b1ac",
+    "jsonSha256": "b74e01e2a2e06531a751f41a55602a5736f0ff916de661c5ed1a0927e8e27d98"
+   },
+   "listing": {
+    "name": "MC75B Detector Cruiser",
+    "faction": "rebel",
+    "len": 1203.318,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc75c": {
+   "combat": {
+    "sha256": "9b58a05d112a8993c944a18fd575aec0ea57af81f8d7f596a4bece8d3d2fe7e0"
+   },
+   "design": {
+    "sha256": "afb8919c06c88153affe2059d1b60f1944a5bfa1861cb63e6995ddba3984a213",
+    "jsonSha256": "48d61176aaecef97614489fc57167527547d98612f491e0f2e8b8b044f7350fb",
+    "blueprintSha256": "b521d7ac7e1fa40bafaedb1347d63ccd58b6cf37db45ba930ba6910f33131010"
+   },
+   "prepared": {
+    "sha256": "f8ff4ebc0c5b04fb9889a83c7a2d29b20474007ed3478f712abba7e36d8bc690",
+    "jsonSha256": "20df02e5a6e6f4b24e1ca9bbb79e347f1782e2ff7b187257fd0af57d437e5345"
+   },
+   "listing": {
+    "name": "MC75C Carrier Cruiser",
+    "faction": "rebel",
+    "len": 1203.318,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc75d": {
+   "combat": {
+    "sha256": "71155172a56b4d0a8026eaa42e3029b4c61f8ab3390dfda4eaf88624ca529fd9"
+   },
+   "design": {
+    "sha256": "1728a71b4b15ec248680052681d5779466bcc0d4b562762765927d603ff121ca",
+    "jsonSha256": "cdb685f338e35fd44cb1537d265ed692b65d533b1aa52cabeb1b7cecac64b978",
+    "blueprintSha256": "1aa994407e061a148dfaaaceb9d1ccd16978e64cc7dc5c37ac187a5bfee8e90d"
+   },
+   "prepared": {
+    "sha256": "6f01e5cc230b713f7acecdbf79655d1594a32256683eb3e60704ffde96afbabf",
+    "jsonSha256": "1980662eae341c3b5ba6229ce9a05f178a0f50292e98310b40d3155c9261889a"
+   },
+   "listing": {
+    "name": "MC75D Ordnance Cruiser",
+    "faction": "rebel",
+    "len": 1203.322,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc80_liberty_winged": {
+   "combat": {
+    "sha256": "073f62a6a72731a6cf10d66fe22cc317cfbd9c8d85c5bdc40779c23cee0fc724"
+   },
+   "design": {
+    "sha256": "2ce534e92fd23b7f9ad7ab83a45e00da7913972ea06aacec94f89343009c1c66",
+    "jsonSha256": "0578e3f082fd6f1b54868bd8226716892c3196d5961d5a8e2a007071c2769590",
+    "blueprintSha256": "5dae0fd085dcbce645d583f8cabe3bb2ea76cfc10270e6c2e2a1abf6227176b2"
+   },
+   "prepared": {
+    "sha256": "254fda9777bf8ddd77e40b927614e74d220833370b64ce85914a5c1ea32ac89c",
+    "jsonSha256": "5c58c49e12e512d2e1791acc28575d00894bdfbd8f668fc09daf38e34387c748"
+   },
+   "listing": {
+    "name": "MC80 Liberty-type Star Cruiser (Winged)",
+    "faction": "rebel",
+    "len": 1198.532,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc80_liberty_wingless": {
+   "combat": {
+    "sha256": "f769900a814cbac2c49b1d04c39d96161bcd7fd75b258b935d82b0d153bffd9a"
+   },
+   "design": {
+    "sha256": "06ab1ad0fd2546a2bf2812b012ccb794ca32b05b79738858171ab40ed1a6923d",
+    "jsonSha256": "fb1b267e0a6fef4129a0e84157a709b12bf2a137fa630f2429282acd603e249a",
+    "blueprintSha256": "947c7a1c874cdb2bf9f4d0fcca630bf94dddcfcd9b7d75b76ca16b35a071bdd9"
+   },
+   "prepared": {
+    "sha256": "7c06f58e36f97c222a7999b7d7d0c366692a7f1af58620f93e80f6a43eba86d9",
+    "jsonSha256": "dc6f6ab204f95d37511d356bcb54b07c489eccedc12ca4413ec1a81d1e3ae251"
+   },
+   "listing": {
+    "name": "MC80 Liberty-type Star Cruiser (Wingless)",
+    "faction": "rebel",
+    "len": 1198.533,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "mc80home": {
+   "combat": {
+    "sha256": "2371bb0e33107ba756bef61ec06d4281c75ce511a01de2786a0a5cdc34cb0e42"
+   },
+   "design": {
+    "sha256": "4d2bab19d8ea76248672f27c5bd7217e4d5d79fc461da725e8de59157e1f7293",
+    "jsonSha256": "96adb2948ae73b3b54e81447046e53ff9632aa93e1b381cb3b267494c562f809",
+    "blueprintSha256": "2759172e3bb305aa81cc7bae04173ab66ce10b3e0e073e34bbfc79914fce3edc"
+   },
+   "prepared": {
+    "sha256": "1d7470da30dcb8a73acf1a337ee0ee9b013ac65db069c889417796f6844da1f7",
+    "jsonSha256": "a7cb7b294275424284a2f9009ad9b6c69605db761b473b26bc5e3bc79a201bf6"
+   },
+   "listing": {
+    "name": "MC80 Home One-type Star Cruiser",
+    "faction": "rebel",
+    "len": 1299.74,
+    "cls": "スター・クルーザー",
+    "craft": false
+   }
+  },
+  "mc90": {
+   "combat": {
+    "sha256": "fcde2456d19cfd75ff62ffc0c58725419aa4e543a76d2153d64b66b56ef99804"
+   },
+   "design": {
+    "sha256": "9f5173dae4b08349a5710104f058bf74c1147b1bab7a1cbe4d11285672eb91c1",
+    "jsonSha256": "b38abdcce8536512cab96bd2ea043c1884ac6c6494d1f8b41eb0cb3a5251c69c",
+    "blueprintSha256": "27f14419ab0052fe57b70cf8cec9d08e03b6c490af5891365a2ecb8cc992d2cf"
+   },
+   "prepared": {
+    "sha256": "20309340808b31996911764bb1ea2fc89d2c22b2f986d449c5ae631d2f6f1ce7",
+    "jsonSha256": "ca9024da8bd298c9337402366ab0b4d258c17b2ab054558b2009c1f91b06c2b0"
+   },
+   "listing": {
+    "name": "MC90 Star Cruiser",
+    "faction": "rebel",
+    "len": 1254.906,
+    "cls": "重スター・デストロイヤー",
     "craft": false
    }
   },
