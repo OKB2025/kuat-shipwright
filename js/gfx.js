@@ -810,7 +810,7 @@ function meshFits(ship, filter, ranges, only, paintSource=false, opt=null) {
       /* 2026-12-18 #148 (editor-fit-picking-performance): the launcher's missiles are not its body: they are drawn before it and whatever
          FIT_SKIP_BODY says, so picking (support mesh with the body skipped, then the body) sees the same triangles in the same order */
       if(C.FITS[f.k].assetLauncher&&opt?.rounds!==false)assetLauncherRoundsMesh(g,f,ship);
-      if(plainFitAsset(f)&&!familyReferenceAsset(f)&&!FIT_SKIP_BODY?.has(f.id)){appendPlainFit(g,f);if(C.setInGun?.(f)&&!paintSource)appendGeo(g,meshGunDoors(ship,q=>q===f).g);/* 2026-12-30 its pocket and its shut door */}
+      if(plainFitAsset(f)&&!familyReferenceAsset(f)&&!FIT_SKIP_BODY?.has(f.id)){appendPlainFit(g,f);if(C.setInGun?.(f)&&!paintSource)appendGeo(g,ship.hull?meshGunDoors(ship,q=>q===f).g:setInLid(f));/* 2026-12-30 its pocket and its shut door */}
       return;
     }
     // Command pods are the bridge drum mesh, drawn with the model fittings.
@@ -958,9 +958,7 @@ function fitRayAssetMeshes(f,model){
  if(f.float)return [support];const raw=familyReferenceAsset(f)?turretRenderAsset(id)?.mesh:C.decodeReference(id);if(!raw)return [support];
  const point=plainFitAsset(f)||familyReferenceAsset(f)?fitReferenceTransform(f):v=>C.referenceFitPoint(f,v),pos=new Float32Array(raw.pos.length),still=point.still?stillVertices(a,raw)*3:0;
  for(let i=0;i<pos.length;i+=3)pos.set((i<still?point.still:point)([raw.pos[i],raw.pos[i+1],raw.pos[i+2]]),i);
- const meshes=[support,{pos,idx:raw.idx,ni:raw.idx.length}],set=C.setInGun(f);
- if(set){/* 2026-12-30 its door is taken hold of too: the plane of its place over the pocket */const F=C.setInFrame(f),b=set.box,k=Math.tan(set.tilt),P=[[b[0],-b[0]*k,b[2]],[-b[1]/k,b[1],b[2]],[-b[1]/k,b[1],b[5]],[b[0],-b[0]*k,b[5]]].map(q=>C.add(F.o,C.add(C.add(C.mul(F.x,q[0]*F.k),C.mul(F.y,q[1]*F.k)),C.add(C.mul(F.z,q[2]*F.k),C.mul(F.n,.1)))));meshes.push({pos:Float32Array.from(P.flat()),idx:Uint32Array.from([0,1,2,0,2,3,0,2,1,0,3,2]),ni:12});}
- return meshes;
+ const own={pos,idx:raw.idx,ni:raw.idx.length},lid=C.setInGun?.(f)?setInLid(f):null;return lid?[support,own,{pos:lid.pos,idx:lid.idx,ni:lid.ni}]:[support,own]/* 2026-12-30 a gun behind a door is taken hold of by the door too */;
 }
 // Core's box ray query reports entry surfaces; inside origins still need the exact mesh test.
 const fitRayStartsInside=(o,b)=>o.every((v,a)=>v>=b[a]&&v<=b[a+3]);
@@ -5599,6 +5597,11 @@ function routeBuriedApparatus(ship,result){
 // colour. One mesh for all of them, the pockets first; list: each door's triangles in it and the way it goes (setInPose). skip: the fits to leave out.
 const POCKET_WALL=[118,117,112],POCKET_FLOOR=[84,88,92],DOOR_GAP=[52,56,60];
 function setInHostPaint(ship,p){return p?p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?HULL_CIS:[189,193,192];}
+// The place of a door by the gun alone, where no hull is at hand to give it its form (a picture of the gun by itself, a tap on it): the plane it is mounted on, over the pocket, seen from both sides.
+function setInLid(f){
+ const g=new Geo(12),F=C.setInFrame(f),q=C.setInGun(f),b=q.box,k=Math.tan(q.tilt),P=[[b[0],-b[0]*k,b[2]],[-b[1]/k,b[1],b[2]],[-b[1]/k,b[1],b[5]],[b[0],-b[0]*k,b[5]]].map(v=>C.add(F.o,C.add(C.add(C.mul(F.x,v[0]*F.k),C.mul(F.y,v[1]*F.k)),C.add(C.mul(F.z,v[2]*F.k),C.mul(F.n,.1)))));
+ triangleMesh(g,[0,1,2,0,2,3,0,2,1,0,3,2].flatMap(i=>P[i]),[120,126,130],42);return g;
+}
 function meshGunDoors(ship,only=null){
  const g=new Geo(64),list=[],fits=(ship.fits||[]).filter(f=>!f.float&&C.setInGun?.(f)&&(!only||only(f)));if(!fits.length)return {g,list};
  const shapes=fits.map(f=>[f,C.setInShape(ship,f)]).filter(([,S])=>S),flat=(a,b,c,d,col,scale)=>triangleMesh(g,[...a,...b,...c,...a,...c,...d],col,scale);
