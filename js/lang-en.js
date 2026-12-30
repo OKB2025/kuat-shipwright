@@ -6856,7 +6856,7 @@ root.KS_EN={
   "ナイトシスターの惑星": "Nightsister World",
   "赤い霧と岩の惑星。ナイトシスターが住む": "A rocky world shrouded in red mist, home to the Nightsisters.",
   "ボサン人の故郷": "Bothan Homeworld",
-  "ボサン・スペースの中心。ボサン人の情報網の拠点": "The center of Bothan Space and a hub of the Bothan intelligence network.",
+  "ボサン・スペースの中心のガス惑星。小惑星の環が取り巻く。ボサン人の情報網の拠点": "The gas giant at the center of Bothan Space, girdled by a ring of asteroids, and a hub of the Bothan intelligence network.",
   "森と湖の惑星": "Forests and Lakes",
   "森と湖の惑星。マズ・カナタの城がある": "A world of forests and lakes, home to Maz Kanata's castle.",
   "雪山の惑星": "Snowy Mountain World",
