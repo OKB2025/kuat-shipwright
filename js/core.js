@@ -39226,7 +39226,7 @@ function leadGuerrilla(b, sd, mine, vis) {
  // Worn down, it does not fight to the last: it scatters, and strikes only what is quite alone.
  const rove = !b.goal/* an open battle: no place there is worth the force */, lean = (apart || rove) && !hold && strength(b, sd.id) < sd.initial * K.lean;if (attack && b.goal) { dash(b, sd, bands, foes, vis, goal, taken, set, go);return; }
  // In an open battle it takes what it can by its blows and does not fight it out: worn, or with nothing more to strike, the computer's are gone to the next raid.
- if (rove) { if (sd.blow) sd.busy = T;if (sd.ai && (strength(b, sd.id) < sd.initial * K.quit || foes.length && T - (sd.busy ??= T) > K.idle)) { logB(b, `${sd.name}：次の襲撃のために引き揚げる`, sd.id);withdraw(b, sd.id);return; } }
+ if (rove) { if (sd.blow) sd.busy = T;if (sd.ai && (strength(b, sd.id) < sd.initial * K.quit || (attack || foes.length) && T - (sd.busy ??= T) > K.idle)) { logB(b, `${sd.name}：次の襲撃のために引き揚げる`, sd.id);withdraw(b, sd.id);return; } }
  let struck = [];const inner = hold && vis.reduce((n, x) => n + (hyp(x.pos[0] - goal.pos[0], x.pos[1] - goal.pos[1]) < 380 ? unitValue(x) : 0), 0) >= K.enough/* the men about the place wait until he is in among them */;const zone = !attack && b.goal && vis.reduce((n, x) => n + (hyp(x.pos[0] - goal.pos[0], x.pos[1] - goal.pos[1]) < K.zone ? unitValue(x) : 0), 0) >= K.enough;
  bands.forEach((c, i) => {
   const u = c.u, g = u.gw ||= {s: 'new', t: T, k: 0}, here = all(c).filter(q => !q.in), now = worthOf(all(c)), hurt = q => q.sup > .35;
