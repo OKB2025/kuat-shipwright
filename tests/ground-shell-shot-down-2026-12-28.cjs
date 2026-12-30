@@ -45,7 +45,7 @@ test('a shell whose end the battle never tells comes down by itself, and one of 
 });
 
 test('the battle says of a thrown shell that it was shot down, and it does no harm', () => {
- const b = clash('empire', 'cis', {seed: 6}/* 2026-12-28 no vehicle throws at another here, whose shots the battle counts too, in parts (docs/army-company-moves-2026-12-28.md) */), all = new Set();let marks = 0;for (let i = 0; i < 60; i++) { G.step(b, 1);for (const s of b.shells || []) all.add(s);marks += b.fx.filter(f => f.k === 'x' && f.t === b.time).length; }
+ const b = clash('empire', 'cis', {seed: 4}/* 2026-12-30 6 till all of one second fire at one time; 2026-12-28 no vehicle throws at another here, whose shots the battle counts too, in parts (docs/army-company-moves-2026-12-28.md) */), all = new Set();let marks = 0;for (let i = 0; i < 60; i++) { G.step(b, 1);for (const s of b.shells || []) all.add(s);marks += b.fx.filter(f => f.k === 'x' && f.t === b.time).length; }
  const down = [...all].filter(s => s.down);assert.ok(marks > 0);assert.equal(down.length, marks);assert.equal(down.length, b.shotDown[0][1] + b.shotDown[1][1]);
 });
 
