@@ -87,3 +87,8 @@ test('a force that is flown on in parts gathers out of the guns\' reach before i
  const q=js(`const b=drill('republic','ai'),sd=b.sides[0];let wait=0,blow=0;while(b.time<9000&&!b.result&&!blow){Ground.step(b,1);if(!sd.off||sd.focus==null)continue;const o=b.map.objectives[sd.focus],W=1.9*b.map.plan.R;if(sd.blow===o.id){const us=menOf(b).filter(u=>u.n+u.pending>0),v=f=>us.filter(f).reduce((n,u)=>n+u.n+u.pending,0);blow={share:v(u=>u.n>0&&Math.hypot(u.pos[0]-o.pos[0],u.pos[1]-o.pos[1])<W)/v(()=>true)};}else if(menOf(b).some(u=>u.n>0&&u.order.type==='hold'&&Math.hypot(u.pos[0]-o.pos[0],u.pos[1]-o.pos[1])<W))wait++;}return {wait,blow};`);
  assert.ok(q.blow&&q.blow.share>.5,JSON.stringify(q));
 });
+test('a platoon of vehicles flown on in parts: none is lost on the way and none is there twice',()=>{
+ const q=js(`const b=clash('republic','cis'),V=()=>b.units.filter(u=>u.side===0&&u.kind==='veh'),all=()=>V().reduce((n,u)=>n+u.n+u.pending,0)+Object.values(b.sides[0].lost.vehicles).reduce((n,v)=>n+v,0),was=all(),bad=[],seen=new Set();let split=0;
+  while(b.time<5400&&!b.result&&bad.length<3){Ground.step(b,1);if(all()!==was)bad.push([b.time,all(),was]);for(const u of V())if(u.line&&u.line.length!==u.n)bad.push([b.time,u.key,u.line.length,u.n]);for(const L of b.landers)for(const p of L.pick||[])if(p.up&&!seen.has(L.id+'/'+p.u)&&V().some(u=>u.id===p.u)){seen.add(L.id+'/'+p.u);if(p.part)split++;}}return {bad,flown:seen.size,split,odd:odd(b)};`);
+ assert.deepEqual(q.bad,[]);assert.ok(q.flown>3,JSON.stringify(q));assert.deepEqual(q.odd,[]);
+});
