@@ -28,7 +28,7 @@ async function all(root,keys,jobs){
  const left=[...keys],out={},one=key=>new Promise((resolve,reject)=>{const p=spawn(process.execPath,[__filename,'--worker',key],{env:{...process.env,KS_TEST_ROOT:root}});let o='',e='';p.stdout.on('data',b=>o+=b);p.stderr.on('data',b=>e+=b);p.on('close',code=>{const m=/^print ([a-f0-9]{16})$/m.exec(o);code||!m?reject(Error(key+': '+(e||o).slice(0,600))):resolve(m[1]);});});
  await Promise.all(Array.from({length:Math.min(jobs,left.length)},async()=>{while(left.length){const k=left.shift();out[k]=await one(k);process.stderr.write(k+' '+out[k]+'\n');}}));return out;
 }
-// The designs whose print takes minutes each: a test file of their own (tests/example-shapes-heavy-2026-12-31.cjs), so that the one of all the others stays within its time.
+// The designs whose print takes minutes each: a test file each (tests/example-shapes-deathstar-2026-12-31.cjs and the like), so that the one of all the others stays within its time.
 const HEAVY=['deathstar','deathstar_guns'];
 module.exports={HEAVY,prints,shipKeys,all};
 if(require.main===module)(async()=>{

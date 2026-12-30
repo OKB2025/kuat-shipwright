@@ -40,7 +40,7 @@ Linux 上の Safari 系ブラウザ（WebKitGTK）。画面と計算役を合わ
 ## 試験
 
 - tests/deathstar-example.cjs（4本）：送られた設計と同じ物か、大きさ・出力、地表の砲の数、一覧に出て艦隊に出ない事。
-- tests/example-shapes-heavy-2026-12-31.cjs（新）：モデルの印を確かめる試験のうち、この2種だけを別のファイルにした。1つのファイルでは 25 分の上限を超えた。見る事は同じで、飛ばしている物は無い。
+- tests/example-shapes-deathstar-2026-12-31.cjs と tests/example-shapes-deathstar-guns-2026-12-31.cjs（新）：モデルの印を確かめる試験のうち、この2種だけを1つずつ別のファイルにした。1つのファイルでは 25 分の上限を超えた。見る事は同じで、飛ばしている物は無い。
 - tests/hull-outer-surface-contact.cjs：デス・スターの測る場所を経度 90 度から 100 度へ。90 度は溝の中の港の口に当たる。許す差は変えていない。
 - tests/aim-largest-place-2026-12-25.cjs：数える作例が 2 種増えた（70 → 72）。
 - tests/known-failures.json から、設計ファイルが無くて止まっていた deathstar-example.cjs を外した。
