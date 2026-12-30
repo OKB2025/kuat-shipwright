@@ -40,7 +40,7 @@ test('the battle ends while its S-foils are open: they close on the way home and
   s.foil=1;const foe=[...w.units.values()].find(x=>x.side===1);foe.sys=null;foe.dead=true;for(let k=0;k<1600&&s.state!=='docked';k++)R.tick(w,.25);assert.equal(s.state,'docked',ref);assert.equal(s.n,6);}
 });
 test('the ships whose planned load was rows of figures hold and launch the designed craft',()=>{
- const NOW=['imperial','imperial2','mon_mothma','dominator','procursator','secutor','tector','golan_m3185'];
+ const NOW=['imperial','imperial2'/* 2026-12-31 without the Mon Mothma: it carries the New Republic's own craft now, no Imperial shuttle (docs/new-republic-isd-generation-2026-12-31.md) */,'dominator','procursator','secutor','tector','golan_m3185'];
  for(const k of NOW){const d=design(k),rows=d.plannedAir.filter(r=>['lambda_shuttle','sentinel_lander','theta_barge'].includes(r.design?.ref));assert.ok(rows.length,k);assert.ok(!d.plannedAir.some(r=>['lambda','sentinel','barge'].includes(r.group)&&!r.design),k);
   const air=d.plannedAir.filter(r=>r.kind!=='ship').map(r=>({craft:r.design?R.registerDesignCraft(r.design):r.type,n:r.count})),st=R.shipStow(data.designs[k].info,air);assert.ok(st.wings.every(q=>q.unembarked===0&&q.undeployable===0),`${k} ${JSON.stringify(plain(st.wings.map(q=>[q.name,q.count,q.embarked,q.deployable])))}`);}
 });

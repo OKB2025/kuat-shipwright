@@ -8,7 +8,7 @@ const ship=()=>{const s=C.newShip({L:400,W:160,H:80,plan:'rect',bowW:1,bowH:1,st
 const mount=(s,k,up)=>{const h=C.rayEnv(s,[160,up*1e4,0],[0,-up,0],{}),y=h?.p?.[1]??(Array.isArray(h)?h[1]:up*40);const r=C.placeFit(s,k,[160,y,0],[0,up,0],0,false);assert.ok(!r.err,k+': '+r.err);return r.fit;};
 
 test('every new R24 gun is its own sheet model, its shot from the sheet (point defence 1 MT a barrel) and its mass, crew and price by gunhouse volume',()=>{
- assert.equal(C.R24_NEW_GUN_KEYS.length,17);
+ assert.equal(C.R24_NEW_GUN_KEYS.length,16)/* 2026-12-31 17 before: sheet 54 gives the 34 m triple its shape only */;
  for(const k of C.R24_NEW_GUN_KEYS){const d=C.FITS[k],a=C.REFERENCE_ASSETS[d.asset];assert.ok(a,k);assert.equal(d.nativeCalibration,'r24-sheet');assert.equal(d.barrels,a.barrels,k);
   near(d.tt,d.barrels*d.boltTT);near(d.fm,a.size[0]);near(d.hm,a.size[1]);near(d.wm,a.size[2]);assert.ok(d.mass>0&&d.crew>=1&&d.cost>0,k);assert.match(d.evidence,/容積比/,k);
   assert.ok(!d.retired&&!d.catalogHidden,k);}
