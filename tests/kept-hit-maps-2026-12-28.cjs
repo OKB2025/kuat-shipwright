@@ -21,11 +21,4 @@ test('the maps of the bundled ships stay as long as their models do',()=>{
  const re=/if\((\/\^\(\?:h.*?\/)\.test\(m\.id\)\)continue;/.exec(engine);assert.ok(re);const stays=vm.runInNewContext(re[1]);
  for(const id of ['k:venator','g|k:venator|m','h|g|k:venator|m'])assert.ok(stays.test(id),id);for(const id of ['d:1:2','g|d:1:2|m','h|g|d:1:2|m'])assert.ok(!stays.test(id),id);
 });
-test('a painted still is shown without being turned into a picture file, and none is painted when the player has pictures enough',()=>{
- const src=cut(app,'function loadFrame(','function loadPlace(');let painted=0,drawn=[];
- const node=tag=>({tag,children:[],append(...x){this.children.push(...x);},getContext:()=>({drawImage:c=>drawn.push(c)}),toDataURL(){assert.fail('encoded');}});
- const strip={innerHTML:'',children:[],append(x){this.children.push(x);}},still={cv:{width:480,height:270},cap:'a'};
- const cx=vm.createContext({document:{createElement:node},Image:function(){return node('img');},$:()=>strip,Math,load:{},shots:{list:[]},paintedStills:()=>{painted++;return [still];},loadPlace(){}});
- vm.runInContext(src+';loadFill();',cx);assert.equal(strip.children.length,7);assert.ok(strip.children.every(f=>f.children[0].tag==='canvas'&&f.children[0].width===480));assert.ok(drawn.every(c=>c===still.cv)&&drawn.length===7);
- cx.shots.list=[1,2,3,4].map(i=>({u:'data:'+i,c:''}));painted=0;strip.children=[];vm.runInContext('loadFill();',cx);assert.equal(painted,0);assert.ok(strip.children.every(f=>f.children[0].tag==='img'));
-});
+// The last test here was of the painted stills of the loading screen, taken out on 2026-12-30 (docs/loading-screen-2026-12-30.md; its own tests: tests/loading-screen-2026-12-30.cjs).

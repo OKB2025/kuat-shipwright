@@ -2507,13 +2507,13 @@ function liveHidden() {
   return out;
 }
 let busyT = 0;
-function showBusyOverlay(text, background = false) { const el = $('#busy'); if (!el || titleVisible()) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
-function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; }
+function showBusyOverlay(text, background = false, kind = 'design') { const el = $('#busy'); if (!el || titleVisible()) return; if (typeof loadWait === 'function' && loadWait(text || '設計を展開中…', kind)) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
+function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; if (typeof loadWaitEnd === 'function') loadWaitEnd(); }
 // ---------- loading screen (v17; 2026-12-30 user「その間の読み込みに実際のいい感じに撮った映画風の写真や動かし方のコツなどを流すとか」, docs/loading-screen-2026-12-30.md) ----------
 // Every change of scene (a flight, a battle, the 3D view of a fleet battle, a large design) loads behind it: pictures taken by the game itself
 // (data/loading/<key>.webp), a tip on how to handle things, and how far the loading is. One picture is in memory, two while one gives way to the next, none once the screen is gone.
 // It waits for nothing and holds nothing back: a picture that has not come leaves the dark ground. The fleet's clock is held while it shows (voy.loading).
-const LS_SHOTS='yard.shots1',LOAD_LAST='yard.loadPic';
+const LOAD_LAST='yard.loadPic';
 // key; what it suits; where its subject stands (% across, kept in view where the screen is narrower than the picture); its caption: the ships' names are theirs in both languages, the place is translated
 const LOAD_PICS=[
  ['kuat','space design',38,'Imperial II','クワット'],
@@ -2559,20 +2559,26 @@ const LOAD_TIPS=[
  '反応炉を大きくすると出力が増えますが、費用も上がります。',
  '「透視」を押すと、船体の中の部品と区画が見えます。'
 ],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',10],['地上戦','ground',6],['設計','design',5]];
-const LOAD_AT={pic:7000,plate:700};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by */
-const load={on:false,timer:0,late:0,kind:'',pics:[],tips:[],share:null,seq:0};
-const shots={list:(()=>{try{const l=JSON.parse(LS.get(LS_SHOTS)||'[]');return Array.isArray(l)?l.filter(x=>x&&typeof x.u==='string'&&x.u.startsWith('data:image/')).slice(0,12):[];}catch(e){return [];}})(),last:0};
+const LOAD_AT={pic:7000,plate:700,wait:1000};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by; how long a wait with a small card goes on before the screen takes its place */
+const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0};
 // What is waited for, by the words of its title: which pictures and tips suit it.
 const loadKindOf=title=>/設計/.test(title||'')?'design':/地上/.test(title||'')?'ground':/艦隊/.test(title||'')?'battle':'space';
 // Those that suit it first, each lot in an order of its own; the picture seen last comes last.
 function loadDeal(list,kind,suits){const mix=l=>{for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]];}return l;},fit=q=>suits(q).split(' ').includes(kind);return [...mix(list.filter(fit)),...mix(list.filter(q=>!fit(q)))];}
 function loadTipList(){let i=0;return LOAD_TIP_GROUPS.flatMap(([head,suits,n])=>LOAD_TIPS.slice(i,i+=n).map(text=>({head,suits,text})));}
 function loadShow(text,title,kind){
- const el=$('#loadScreen');if(!el)return;$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
+ const el=$('#loadScreen');if(!el)return;load.byWait=false;clearTimeout(load.wait);$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
  if(load.on)return;load.on=true;hideBusyOverlay();load.kind=kind||loadKindOf(title);load.seq++;load.pics=loadDeal(LOAD_PICS,load.kind,q=>q[1]);load.tips=loadDeal(loadTipList(),load.kind,q=>q.suits);
  {const last=LS.get(LOAD_LAST),i=load.pics.findIndex(q=>q[0]===last);if(i>=0)load.pics.push(...load.pics.splice(i,1));}
  loadShare(null);el.classList.remove('out','late');el.hidden=false;clearTimeout(load.late);load.late=setTimeout(()=>{if(!load.on)return;el.classList.add('late');loadNext();},LOAD_AT.plate);
 }
+// A wait that starts with the small card (a design that opens, a battlefield's vehicles): after a second the screen takes the card's place, and it goes as the wait ends. True: the screen is up and says the text.
+const LOAD_WAITS={design:'設計',battle:'艦隊戦',ground:'地上戦'};
+function loadWait(text,kind='design'){
+ clearTimeout(load.wait);if(load.on){if(load.byWait)$('#lsText').textContent=text;return load.byWait;}
+ load.wait=setTimeout(()=>{if(load.on||document.hidden)return;loadShow(text,LOAD_WAITS[kind]||'準備',kind);if(!load.on)return;load.byWait=true;clearTimeout(load.late);$('#loadScreen').classList.add('late');loadNext();},LOAD_AT.wait);return false;
+}
+function loadWaitEnd(){clearTimeout(load.wait);if(load.byWait&&load.on){load.byWait=false;loadHideSoon();}}
 // How far it is, 0 to 1, as the loading says (never back); null: not known, the bar only shows that it goes on.
 function loadShare(k){
  const bar=$('#lsBar'),n=$('#lsPct');if(!bar)return;if(k==null||!Number.isFinite(+k)){load.share=null;bar.classList.add('any');bar.removeAttribute('aria-valuenow');if(n)n.textContent='';return;}
@@ -2598,29 +2604,6 @@ async function loadPic(){
  if(!load.on||seq!==load.seq){loadDrop(f);return;}
  while(box.children.length>1)loadDrop(box.firstElementChild);/* tapped quickly: never more than two */const old=box.lastElementChild;box.append(f);LS.set(LOAD_LAST,q[0]);
  if(old)setTimeout(()=>loadDrop(old),950);
-}
-// ---- the player's own moments ----
-// A frame of the 3D view, grabbed right after it is drawn: cropped to 16:9,
-// kept small, the latest few remembered in this browser.
-function shotSoon(kind,delay=0){if(!trial.on||load.on)return;const now=performance.now();if(now-(shots.last||0)<12000)return;const at=now+delay*1000;if(!trial.shotAt||at<trial.shotAt)trial.shotAt=at;}
-function shotCaption(){
- const B=trial.battle,f=B?.rts&&voy.w&&B.follow!=null?voy.w.units.get(B.follow):null,me=B?.me,who=f?.name||me?.name||trial.asset?.design?.name||'',sys=trialSys()?.name||'';
- const t=voy.w&&trial.rts?'T+'+voyClock(voy.w.time):new Date().toLocaleTimeString(I18N?.locale||'ja-JP',{hour:'2-digit',minute:'2-digit'});
- return [sys&&sys+'星系',shipShort(who),t].filter(Boolean).join(' · ');
-}
-function shotCapture(){
- const src=view?.canvas;if(!src||!src.width||!src.height||load.on)return;
- try{const W=480,H=270,c=shots.cv||(shots.cv=document.createElement('canvas'));c.width=W;c.height=H;const g=localCanvas(c.getContext('2d',{willReadFrequently:true})),sw=src.width,sh=src.height,k=Math.min(sw/16,sh/9);
-  g.drawImage(src,(sw-k*16)/2,(sh-k*9)/2,k*16,k*9,0,0,W,H);
-  // A frame of nearly nothing (black space, a fade) is not worth keeping.
-  const px=g.getImageData(0,0,W,H).data;let sum=0,n=0;for(let i=0;i<px.length;i+=4*61){sum+=px[i]+px[i+1]+px[i+2];n++;}if(sum/n<22)return;
-  shots.list.unshift({u:c.toDataURL('image/jpeg',.74),c:shotCaption(),t:Date.now()});shots.list=shots.list.slice(0,12);shots.last=performance.now();LS.set(LS_SHOTS,JSON.stringify(shots.list.slice(0,6)));
- }catch(e){shots.last=performance.now();}
-}
-// Called after each 3D frame: a capture when one is due, and one every 45 s.
-function shotTick(now){
- if(trial.shotAt&&now>=trial.shotAt){trial.shotAt=0;shotCapture();return;}
- if(!trial.shotAt&&!trial.jump&&now-(trial.startedAt||now)>4500&&now-(shots.last||0)>45000)trial.shotAt=now+200;
 }
 // Expensive shadow-map passes wait for an idle, current design. Camera input
 // and background updates keep the same meshes with ordinary lighting.
@@ -11114,7 +11097,7 @@ async function trialStart(opts={}){
  trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
  view.off=[0,0,0];view.cam={...view.cam,target:[0,0,0],ortho:false};trialReset();
- trial.on=true;trialPark();trialMarkT=setTimeout(()=>trialMark(false),20000);trial.startedAt=performance.now();trial.shotAt=0;document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
+ trial.on=true;trialPark();trialMarkT=setTimeout(()=>trialMark(false),20000);trial.startedAt=performance.now();document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
@@ -11894,7 +11877,7 @@ function trialLoop(now){
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
  if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),doors:hk>=1||typeof trialDoorView!=='function'?null:trialDoorView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,star:trialStar(),twins:trialSys().twins||null,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */,globe:trial.landUV||trial.ground||hk>=1||typeof trialAirView!=='function'?null:trialAirView(true),...(trial.rts&&hk<1&&typeof landView==='function'?landView():null)/* what fights on the ground under the ships */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
- trialAdaptScale(real);if(dt>0)shotTick(now);
+ trialAdaptScale(real);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();trialWayHud();if(trial.battle)hitcamStep(now);
  if(now-trial.hud>120){trial.hud=now;if(trial.spectate)voySpectateHudUpdate();else trialHudUpdate();}
@@ -13425,7 +13408,7 @@ function trialJumpStep(dt){
   if(!j.follow&&!j.burst){next('spool');return;}
   if(bursting&&j.block&&j.t>=j.block.at-1e-9){trialEmergencyDeparture(j);return;}/* X-3 */
   if(bursting&&!C.hyperspaceReadiness(unit,trial.V,j.dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()}).powerReady){trialCancelJump(true);return;}
-  if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');shotSoon('hyper',1.1);trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
+  if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
  }
  else if(j.phase==='tunnel'){
   if(!j.arrived&&!j.follow&&trialTunnelLeft(j)<=JUMP.close){j.arrived=true;trialArrive(j.dest);}
@@ -14302,7 +14285,7 @@ function deathSnap(s){
   // What burns on it burns at the break.
   if(a)k.fl=q.pts.slice().sort((m,n)=>Math.abs(m[0]-x)-Math.abs(n[0]-x)).slice(0,8).map(m=>tv.sub([x+(m[0]-x)*.35,...[1,2].map(j=>s.snapAt[j]+(m[j]-s.snapAt[j])*Math.min(1,D*.5/Math.max(1e-6,Math.hypot(m[1]-s.snapAt[1],m[2]-s.snapAt[2]))))],a.center));}
  for(const q of deathLimbs(s))wreckLimb(s,q,{from:at,speed:L*.02,spin:.1,life:WRECK.life,char:.5},list);
- wreckKeep(list);shotSoon('wreck',.5);
+ wreckKeep(list);
 }
 // It keeps its shape and goes down: fire out of its hatches and its wounds, one repulsorlift after another failing; it sinks by the end it has lost, faster and faster, and bursts at last (END.fall), or where it strikes.
 // d: as wreckOff's s, with u (the unit), out: its lifts had failed already (Core's fate 'fall').
@@ -14366,7 +14349,7 @@ function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
  else wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.scale(rndDir(),.02),char:.8,life:WRECK.life,lift:1-lift0,L,p:u.p,burns:d.burns,seed:d.seed,boomT:2,foils,turrets,...links},pieces);
  if(!plan)wreckLater(pieces,g,d,(d,B,l)=>{fxEngulf(d,B,d.pos,boom);part(d,B,l);});
  wreckKeep(pieces);
- shotSoon('wreck',.5);
+ 
 }
 // The roof a piece comes down on, or 0 where it is beside the houses or came in through a wall. Looked for a few times a second; what lies on a roof falls on when the house goes down.
 function wreckRoof(q,R1){
@@ -14791,7 +14774,7 @@ function deathPieces(s){
  const part=(d,B,list)=>{const from=tv.add(d.pos,tv.sub(mid,s.pos));if(s.kind==='craft')for(const q of deathLimbs(d))wreckLimb(d,q,{from,speed:g*.8,spin:3.2,life:rnd(10,18),char:.8},list);B.pieces.forEach((q,i)=>{if(!q)return;const cell=i<s.g.wreck.seeds.length;wreckOff(d,B,i,s.kind==='craft'?{from,speed:g*.8,spin:3.2,life:rnd(10,18),char:.8,seamT:7}:{from,speed:g*(cell?.2:.45),spin:cell?.35:1.8,up:low?up:undefined,toss:low?g*(cell?.25:.5):0,life:low?DEATH.smoke+rnd(0,25):rnd(10,18),char:.8,seamT:12},list);});};
  if(B)part(s,B,pieces);
  else{const q=s.body||Gfx.bodyBox(s.g)||b.slice(0,6);put(q,{speed:g*.2,spin:.35,lift:g*.3,more:s.kind==='craft'?{turrets:s.turrets}:deathBody(s)});wreckLater(pieces,s.g,s,part);}
- wreckKeep(pieces);shotSoon('wreck',.5);
+ wreckKeep(pieces);
 }
 // ---------- v21 superweapons in the 3D battle ----------
 // B fires the selected emitters (all or an individual cannon); N changes that selection. Composite beams
@@ -17489,7 +17472,7 @@ function voyConvoyProfileKeys(sides) {
 function voyProfilesStale(keys) { return keys.some(k=>voyProfileStale(voyDesign(k))); }
 async function voyRequireProfiles(keys) {
  const stale=[...new Set(keys)].filter(k=>voyProfileStale(voyDesign(k)));if(!stale.length)return true;
- if(voy.profilePreparing)return false;voy.profilePreparing=true;showBusyOverlay('艦艇の性能を更新中…');
+ if(voy.profilePreparing)return false;voy.profilePreparing=true;showBusyOverlay('艦艇の性能を更新中…',false,'battle');
  try{for(const k of stale){const d=await voyPrepare(k);if(voyProfileStale(d))throw new Error('stale example fleet profile');}return true;}
  catch(e){console.warn('fleet profile not ready',e.message);toast('艦艇の性能を更新できません。もう一度出撃してください');return false;}
  finally{voy.profilePreparing=false;hideBusyOverlay();if(voy.screen==='setup')voyRenderSetup();}
@@ -22737,7 +22720,7 @@ function voyFollowDepart(f, mates, ahead = []) {
  trial.P = P;trial.R = trialFrame(fw, tv.norm(P));trial.V = trialApply(B.E,f.hyperEntryVelocity||[0,0,0]);spaceCineEnd();
  const burstDone=tv.len(trial.V)>=SUBLIGHT*(1-1e-9);
  trial.jump = {phase: burstDone?'tunnel':'accel', t: 0, ...(burstDone?{end:null}:{}), follow: true, uid: f.id, gid: f.group, dest: g?.transit?.to ?? g?.spool?.dest ?? null, dir: fw, v0:tv.len(trial.V), rot: spaceRot(B.E, f.yaw), P0: P, mates: [...mates.map(u => ({u, off: tv.sub(spaceWorld(u), P), rot: spaceRot(B.E, u.yaw)})), ...ahead.map(u => ({u, off: tv.sub(spaceWorld(u), P), rot: spaceRot(B.E, u.yaw), tunnel: true}))]};
- if(burstDone){trial.flash=Math.max(trial.flash||0,.8);shotSoon('hyper',1.1);}
+ if(burstDone){trial.flash=Math.max(trial.flash||0,.8);}
 }
 // Picked up while already in hyperspace: straight into the tunnel.
 function voyFollowTransit(u) {
@@ -26133,7 +26116,7 @@ const gdBodies = need => Promise.all(gdUnbuilt(need).map(([key, e]) => { if (!gd
 // Before a battle that nothing else goes on beside: the records it has no use for are let go.
 const gdLetGo = need => { for (const k of [...gdBuilt]) if (!need.includes(k)) { gdBuilt.delete(k);GD.body(k, null); } };
 // go() at once where all of it is there, else when it has come, or after four seconds without it; not at all where still() says no by then: the player has gone elsewhere meanwhile.
-const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; if (still()) go(); } };gdBodies(need).then(once);setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500);setTimeout(once, 4000); };
+const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; try { if (still()) go(); } finally { loadWaitEnd(); } } };if (still()) loadWait('車両の設計を読み込んでいます', 'ground');gdBodies(need).then(once);setTimeout(once, 4000); };
 const gdF = f => R.FACTIONS[f]?.name || '惑星防衛軍';
 const gdT = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
