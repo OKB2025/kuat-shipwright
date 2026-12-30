@@ -30,5 +30,19 @@ const SIZE={land:{width:874,height:402},en:{width:874,height:402},port:{width:40
   await ev(()=>{SG.off=new Set(sgRegs(voy.w).slice(2).map(r=>r.key));sgSay();sgGo();});for(let i=0;i<14;i++){await adv(300);if(await ev(()=>!!voy.w.siege.far?.known))break;}say('FAR',await ev(()=>JSON.stringify([voy.w.time,voy.w.siege.far?.known,voy.w.siege.far?.shots])));
   await ev(()=>{SG.off=new Set();sgPress('far');});await settle();await shot('5-battery');await over('5');
  }
+
+ if(group==='film'){
+  let n=0;const frame=async(text,k=1)=>{const nm=String(n).padStart(4,'0');await shot(nm,72);console.log(`@@CAP ${nm} ${k} ${Buffer.from(text).toString('base64')}`);n++;},paint=()=>settle();
+  const pick=t=>ev(t=>{const w=voy.w,F=GD.farGun(w);if(t==='fort')sgPress('fort');else if(t==='far')sgPress('far');else{const n=sgUnit(w.over[w.siege.sys]),A=Globe.axes(n),W=World.of(sgPlanet());for(let i=0;i<72;i++){const a=2.2+i*.2,s=1.25e6/sgPlanet().radius,d=n.map((v,j)=>v*Math.cos(s)+(A.a[j]*Math.cos(a)+A.b[j]*Math.sin(a))*Math.sin(s));if(World.feel(W,d).e>.05){sgTake(d);break;}}}sgSay();},t),only=l=>ev(l=>{SG.off=new Set(sgRegs(voy.w).map(r=>r.key).filter((k,i)=>!l.includes(i)));sgSay();},l),go=()=>ev(()=>{sgGo();sgSay();});
+  await ev(()=>{sgOpen();});await paint();await frame('惑星の好きな場所へ、連隊ごとに降ろす',12);
+  for(let i=0;i<10;i++){await ev(i=>{sgTurn(-26,i<5?-6:6);},i);await paint();await frame('惑星を回して、降りる場所を探す',1);}
+  await pick('fort');await only([0,1]);await paint();await frame('要塞へ2個連隊を降ろす',12);await go();
+  await pick('else');await only([2]);await paint();await frame('要塞から離れた所へも、同時に1個連隊を降ろす',12);await go();await paint();
+  let landed=false;for(let i=0;i<90;i++){await adv(180);const [sh,kn,g,win]=await ev(()=>{const w=voy.w,F=w.siege.far;return [F.shots,F.known,F.guns,w.landings.map(L=>L.done?L.b.result.winner:null)];});
+   if(kn&&!landed){landed=true;await paint();await frame('敵の遠距離砲台が撃ち始め、砲弾の落ち方から位置が分かった',14);await pick('far');await only([3]);await paint();await frame('砲台のある場所へ、残りの1個連隊を降ろす',14);await go();await paint();}
+   if(i%2===0||win[0]!=null)await frame(!sh?'揚陸艇が降りていく':!landed?'遠距離砲台が、降りた部隊を撃つ':g>0?'3か所で同時に戦う。砲台は自分の身を守って戦い、ほかを撃てない':'砲台を壊した。要塞が落ちると惑星を取る',1);
+   if(i%15===0)say(i,JSON.stringify([sh,kn,g,win]));if(win[0]!=null&&win.length>2&&win[2]!=null)break;}
+  say('END',await ev(()=>JSON.stringify([voy.w.time,voy.w.landings.map(L=>[L.front?.name||'fort',L.b.result])])));await frame('要塞を落とし、惑星を取った',14);say('frames',n);
+ }
  await browser.close();say('done');
 })().catch(e=>{console.error(e);process.exit(1);});
