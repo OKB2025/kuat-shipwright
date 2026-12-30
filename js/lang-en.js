@@ -17351,7 +17351,7 @@ Object.assign(root.KS_EN.messages,{
  "{0}隻中{1}隻を失う": "{1} of {0} ships lost",
  "拿捕された": "Captured",
  "拿捕された {0}": "Captured {0}",
- "戦闘不能 {0}": "Out of action {0}",
+ "戦闘不能 {0}": "Crippled {0}",
  "無力化 {0}": "Disabled {0}",
  "敵艦を拿捕 {0}": "Enemy ships taken {0}",
  "基地航空隊 {0} / {1}": "Base craft {0} / {1}",
@@ -17361,10 +17361,10 @@ Object.assign(root.KS_EN.messages,{
  "撃破認定": "Judged destroyed",
  "降ろせなかった部隊 {0}": "Units not landed {0}",
  "乗員：生還 {0} 名・損失 {1} 名": "Crew: {0} saved, {1} lost",
- "戦闘不能": "Out of action",
+ "戦闘不能": "Crippled",
  "{0}：撃沈": "{0}: sunk",
  "{0}：拿捕された": "{0}: captured",
- "{0}：戦闘不能": "{0}: out of action",
+ "{0}：戦闘不能": "{0}: crippled",
  "{0}：無力化": "{0}: disabled",
  "{0}：撃破認定": "{0}: judged destroyed"
 });
