@@ -30,7 +30,7 @@ jobs:
       matrix:
         g: ${{ fromJson(needs.list.outputs.g) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,4 +54,4 @@ jobs:
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          timeout 2800 node s/.github/ui-shots/yard.cjs http://127.0.0.1:8765/
+          timeout 6300 node s/.github/ui-shots/yard.cjs http://127.0.0.1:8765/
