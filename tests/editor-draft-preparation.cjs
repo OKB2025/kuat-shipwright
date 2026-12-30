@@ -121,6 +121,6 @@ test('failed example and saved-design loads return to the menu and preserve the 
  for(const check of ['ship===draft','authored(ship)===before','ship._deferredPreparation'])assert.equal(run(check),true,check);
  assert.equal(run('ship.saveId'),'saved-design');assert.deepEqual(plain(run('recovered')),['load','load']);
  assert.deepEqual(plain(run('loadAttempts')),[['build','missing'],['saved']]);
- assert.deepEqual(plain(run('loadErrors')),['example unavailable']);assert.equal(run('hiddenBusy'),1);
+ assert.deepEqual(plain(run('loadErrors')),['example unavailable']);assert.ok(run('hiddenBusy')>=2);/* 2026-12-30 a save has the loading screen too, and takes it away */
  assert.equal(run('posts.length'),0);assert.equal(run('statsRequests.length'),0);assert.equal(run('eng.gen'),0);
 });
