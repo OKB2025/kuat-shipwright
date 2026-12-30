@@ -1667,6 +1667,76 @@ const MOONS = Object.freeze({
   ice: [[[.68, .76, .84], [.90, .94, .98], [.44, .56, .68], [.06, .09, .13]], [0, .35, .12, 0]], ocean: [[[.10, .26, .16], [.26, .33, .19], [.20, .24, .18], [.12, .24, .40]], [.72, 0, .55, 0]], green: [[[.13, .24, .11], [.33, .34, .19], [.24, .24, .18], [.10, .20, .34]], [.34, 0, .40, .15]],
   jungle: [[[.06, .17, .06], [.13, .24, .08], [.10, .15, .07], [.12, .22, .26]], [.20, 0, .55, 0]], swamp: [[[.15, .18, .09], [.25, .25, .14], [.10, .12, .08], [.18, .22, .18]], [.38, 0, .50, 0]], city: [[[.27, .25, .24], [.40, .37, .33], [.19, .18, .18], [.24, .17, .11]], [0, 0, .22, 1.3]]});
 // A ring of rock about a planet (Galaxy.SKIES, belt), after the planet: its near and far part, the planet's shadow on it and its own on the planet's day. uB: inner and outer edge, how dense, how much of it is dust. From afar the bands; the nearer, the smaller the clumps and at last the rocks' own grain, each no finer than a pixel.
+// ---- STRIKE BEGIN ----
+// 2026-12-30 (user「デススターのレーザーは出力によりこのように着弾が変わるように」「こんな感じの破壊」, docs/superlaser-impact-2026-12-30.md) Where a superlaser met a planet without breaking it (planet.strikes): the flash and its fireball, a ring that pushes
+// the clouds away, the crust thrown up as a wall of rock and dust, higher than the air, on a thick stem, with lava within, and the ground that breaks open round it. All in planet radii, about the place that was hit (uN, upwards).
+// uK: the size (radii: how far the wall is wide; from the energy, strikeSize), uT: seconds since the hit, uQ: a number of its own. The wall is a volume: over each point of its foot stands a column as high as the noise there says, and the columns lean outward.
+const FS_STRIKE = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uN;uniform vec3 uA;uniform vec3 uB;uniform float uK;uniform float uT;uniform float uQ;uniform float uAir;varying vec2 vP;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float v2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float v3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+// Of the plates of broken ground: x how far from the nearest crack, y a number of the plate.
+vec2 plates(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0,b=9.0,id=0.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),o=vec2(h2(i+g),h2(i+g+17.0)),r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h2(i+g+5.0);}else b=min(b,d);}return vec2(sqrt(b)-sqrt(a),id);}
+float rise,fall,hot;
+// How high the column over the foot b (in uK) stands, in uK: a stem of spires in the middle, a lower wall round it.
+float top(vec2 b){float r=length(b),n=v2(b*13.0+uQ),m=v2(b*31.0+uQ*2.0),w=v2(b*4.2+uQ*3.0),s=0.55*n+0.45*m;s=mix(s,s*s*1.9,0.6);
+ float mid=0.95*exp(-r*r*75.0)+0.45*exp(-r*r*24.0),wall=0.50*smoothstep(0.40,0.22,r+0.12*(w-0.5));return rise*(mid*(0.40+0.95*s)+wall*(0.25+0.70*w+0.85*s)+0.07*smoothstep(0.62,0.30,r));}
+// Its density at q (x, z along the ground, y up, in uK). The columns lean outward, the outer ones most.
+float leanAt(vec3 q){return 1.0+max(0.0,q.y)*(0.35+2.9*smoothstep(0.10,0.80,length(q.xz)));}
+float body(vec3 q,out float up){vec2 b=q.xz/leanAt(q);up=q.y/max(1e-3,top(b));if(up>1.9||q.y<-0.06)return 0.0;
+ vec3 c=vec3(q.x*5.0,q.y*4.0-uT*0.02,q.z*5.0)+uQ;float n=0.44*v3(c)+0.27*v3(c*2.3)+0.17*v3(c*5.3)+0.12*v3(c*12.7),z=0.55*v3(vec3(b.x*34.0,q.y*2.2-uT*0.03,b.y*34.0)+uQ)+0.45*v3(vec3(b.x*90.0,q.y*5.0-uT*0.05,b.y*90.0)),e=smoothstep(0.30,1.0,up);
+ return clamp((1.0-up+(mix(n,z,0.30+0.35*e)-0.50)*mix(0.45,1.8,e))*7.0,0.0,1.0)*smoothstep(0.62,0.34,length(b)+(n-0.5)*0.30);}
+// The same without its small parts, for its shadows.
+float thick(vec3 q){vec2 b=q.xz/leanAt(q);if(q.y<-0.06)return 0.0;float u=q.y/max(1e-3,top(b));return u>1.4?0.0:clamp((1.05-u+(v3(q*7.0+uQ)-0.5)*0.9)*3.0,0.0,1.0)*smoothstep(0.60,0.32,length(b));}
+void main(){
+ vec4 a4=uInv*vec4(vP,-1.0,1.0),b4=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b4.xyz/b4.w-a4.xyz/a4.w),o=(uEye-uPC)/uR;float B=dot(o,rd),H=B*B-dot(o,o)+1.0,tp=H>=0.0&&B<=0.0?-B-sqrt(H):1e9;
+ rise=(1.0-exp(-uT/16.0))*(1.0-0.55*smoothstep(150.0,420.0,uT));fall=1.0-smoothstep(170.0,420.0,uT);hot=exp(-uT/14.0);
+ vec3 lsun=vec3(dot(uSun,uA),dot(uSun,uN),dot(uSun,uB)),acc=vec3(0.0);float al=0.0,foot0=uPix/uK;
+ // The volume, between the two ends of the ball it lies in.
+ vec3 bc=uN*(1.0+0.95*uK),oc=o-bc;float bb=dot(oc,rd),bh=bb*bb-dot(oc,oc)+4.4*uK*uK;
+ if(bh>0.0&&fall>0.0){float s=sqrt(bh),t0=max(0.0,-bb-s),t1=min(-bb+s,tp);if(t1>t0){float dt=(t1-t0)/float(STEPS),t=t0+dt*h2(gl_FragCoord.xy*0.71);
+  for(int i=0;i<STEPS;i++){if(al>0.97||t>t1)break;vec3 w=o+rd*t,d=w-uN;vec3 q=vec3(dot(d,uA),length(w)-1.0,dot(d,uB))/uK;float up,k=body(q,up);
+   if(k>0.004){float sh=thick(q+lsun*0.09)+thick(q+lsun*0.24)+0.6*thick(q+lsun*0.5);float r=length(q.xz)/leanAt(q);
+    float day=smoothstep(-0.10,0.10,dot(uSun,normalize(w))+0.35*sqrt(max(0.0,2.0*q.y*uK)));vec3 rock=mix(vec3(0.20,0.155,0.13),vec3(0.62,0.53,0.47),0.5*v3(q*4.0+uQ)+0.5*v3(vec3(q.x*26.0,q.y*9.0,q.z*26.0)));
+    vec3 c=rock*(vec3(0.06,0.055,0.06)+uSunCol*1.25*exp(-1.15*sh)*day);
+    // Lava: pockets in the middle column, most half way up, and the whole foot while it is young.
+    float pocket=smoothstep(0.50,0.68,0.6*v3(vec3(q.x*8.0,q.y*5.0-uT*0.03,q.z*8.0)+uQ*1.7)+0.4*v3(vec3(q.x*21.0,q.y*13.0-uT*0.06,q.z*21.0))),glow=pocket*smoothstep(0.19,0.07,r)*smoothstep(0.25,0.55,q.y)*smoothstep(1.15,0.55,up)*(0.35+0.65*exp(-uT/140.0))+hot*smoothstep(0.75,0.0,q.y+r*0.6)*1.6;
+    c+=mix(vec3(1.0,0.20,0.03),vec3(1.0,0.72,0.34),clamp(glow-0.5,0.0,1.0))*glow*2.6;
+    float a=1.0-exp(-k*dt/uK*24.0*fall);acc+=c*a*(1.0-al);al+=a*(1.0-al);}
+   t+=dt;}}}
+ // The ground: only where the ray meets it.
+ if(tp<1e8){vec3 n=normalize(o+rd*tp),d=n-uN;vec2 g=vec2(dot(d,uA),dot(d,uB))/uK;float r=length(g)+(dot(n,uN)<0.0?99.0:0.0),foot=foot0*tp/max(0.08,-dot(rd,n));
+  if(r<9.0){float sun=dot(n,uSun),day=smoothstep(-0.08,0.12,sun);vec3 lit=vec3(0.03)+uSunCol*1.1*max(0.0,sun);vec3 c=vec3(0.0);float a=0.0;
+   // The shadow of the wall.
+   if(day>0.0&&r<5.0&&fall>0.0){float sh=0.0;for(int i=1;i<=6;i++)sh+=thick(vec3(g.x,0.0,g.y)+lsun*float(i)*0.26);a=0.72*(1.0-exp(-sh*0.9))*day;}
+   // The haze that turns red and brown, and the ring that pushes the clouds away.
+   float hz=0.55*exp(-r*0.55)*(1.0-exp(-uT/8.0))*exp(-uT/260.0);vec3 hc=vec3(0.52,0.27,0.17)*lit+vec3(0.55,0.16,0.05)*hot*exp(-r*0.8);c=mix(c,hc,hz/max(1e-4,hz+a*(1.0-hz)));a=a+hz*(1.0-a);
+   float front=0.5+7.2*(1.0-exp(-uT/34.0)),wv=0.10*(v2(g*1.7+uQ)-0.5),edge=r+wv-front,ring=exp(-edge*edge*(edge>0.0?46.0:7.0))*exp(-uT/70.0)*uAir,in1=smoothstep(0.0,-0.9,edge)*smoothstep(front,0.0,r)*exp(-uT/90.0)*uAir;
+   vec3 rc=vec3(1.0,0.95,0.90)*lit*1.15+vec3(1.0,0.45,0.15)*hot*0.5;float ra=clamp(ring*0.85,0.0,1.0);c=mix(c,rc,ra/max(1e-4,ra+a*(1.0-ra)));a=a+ra*(1.0-a);a=max(a,0.0);
+   // Broken ground: plates that have come loose, dark cracks between, lava in the cracks near the middle; it goes on slowly.
+   float far=2.7*(1.0-exp(-uT/55.0))*(0.86+0.32*v2(g*1.4+uQ*2.0))*(0.86+0.24*v2(g*5.0+uQ)+0.10*v2(g*19.0)),br=smoothstep(far,far-0.22,r);
+   if(br>0.0){vec2 wg=g+0.22*vec2(v2(g*2.6+uQ)-0.5,v2(g*2.6+uQ+9.0)-0.5)+0.09*vec2(v2(g*9.0)-0.5,v2(g*9.0+4.0)-0.5);vec2 pl=plates(wg*3.6+uQ);float fine=1.0-smoothstep(0.02,0.12,foot),rg=1.0-abs(2.0*v2(wg*13.0+uQ)-1.0),rh=1.0-abs(2.0*v2(wg*31.0+uQ)-1.0),wide=mix(0.02,0.24,exp(-r*1.2))*(0.3+1.4*v2(g*7.0)),ck=1.0-smoothstep(0.0,wide,pl.x),cs=(0.75*smoothstep(0.80,0.98,rg)+0.5*smoothstep(0.75,0.98,rh))*fine;
+    float lump=0.5*v2(wg*23.0)+0.3*v2(wg*57.0)+0.2*v2(wg*120.0),slope=clamp((v2(wg*9.0+lsun.xz*0.35)-v2(wg*9.0-lsun.xz*0.35))*-1.6,-0.6,0.8);vec3 gr=mix(vec3(0.24,0.17,0.14),vec3(0.66,0.58,0.52),clamp(lump*0.9+0.35*pl.y-0.10,0.0,1.0))*lit*(0.80+slope);gr*=1.0-0.80*max(ck,cs*0.7);
+    float lava=ck*smoothstep(2.3,0.3,r)*(0.25+0.75*exp(-uT/500.0))+smoothstep(0.60,0.15,r)*(0.5+0.5*v2(g*9.0-uT*0.01))*(0.30+0.70*exp(-uT/300.0));gr+=mix(vec3(0.95,0.17,0.02),vec3(1.0,0.62,0.22),clamp(lava-0.45,0.0,1.0))*lava*1.7;
+    float ba=br*0.96;c=mix(c,gr,ba/max(1e-4,ba+a*(1.0-ba)*0.35));a=a+ba*(1.0-a);
+    if(day>0.0&&fall>0.0){float sh=0.0;for(int i=1;i<=5;i++)sh+=thick(vec3(g.x,0.0,g.y)+lsun*float(i)*0.28);c*=mix(1.0,0.35,br*(1.0-exp(-sh)));}}
+   acc+=c*a*(1.0-al);al+=a*(1.0-al);}}
+ // The flash and the ball of fire: light alone, with thin level bands across it.
+ {vec3 fc=uN*(1.0+0.16*uK*(1.0+uT*0.03)),of=o-fc;float tb=max(0.0,-dot(of,rd));if(tb<tp){vec3 m=of+rd*tb;float x=length(m-uN*dot(m,uN))/uK,y=dot(m,uN)/uK,grow=0.16+0.40*(1.0-exp(-uT/5.0)),r2=x*x+y*y*2.2,ball=exp(-r2/(grow*grow))*exp(-uT/9.0)*3.2,fl=exp(-uT/1.1)*exp(-r2*0.9)*3.5;
+   float band=0.0;for(int i=0;i<4;i++){float f=float(i),yy=y-0.05-0.13*f*(1.0-exp(-uT/7.0));band+=exp(-yy*yy*5200.0)*exp(-x*x/(0.55+0.9*h2(vec2(f,uQ))));}
+   float side=1.0-abs(dot(rd,uN));band*=exp(-uT/8.0)*1.5*smoothstep(0.35,0.9,side);vec3 e=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.93,0.80),clamp(ball*0.6+fl*0.5,0.0,1.0))*(ball+fl)+vec3(1.0,0.66,0.34)*band;
+   float ea=clamp(max(e.r,max(e.g,e.b)),0.0,1.0);acc=acc*(1.0-ea*0.6)+e;al=max(al,ea);}}
+ if(al<0.003)discard;vec3 col=acc/max(al,1e-3);col=1.0-exp(-col*1.35);if(uVeil>0.0){gl_FragColor=vec4(col*al*uVeil,1.0);return;}gl_FragColor=vec4(col,al);}
+`;
+// How wide the wall is, in radii of the planet, by the energy (ZT): the wall of the low shot (2 ZT) reaches about 1/9 of the radius of a world of 6,400 km; it grows with the cube root of the energy, and is as many metres on any world.
+const strikeSize = (zt, R) => Math.min(.5, .072 * Math.cbrt(Math.max(1e-6, zt) / 2) * 6.4e6 / Math.max(1e5, R)), STRIKE_LONG = 1500/* s: the ground keeps its cracks as they are then */;
+// ---- STRIKE END ----
 const FS_BELT = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -4317,7 +4387,16 @@ class Renderer {
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
-    this.fillSquare(p, square); if (planet.belt) this.drawBelt(m, planet);
+    this.fillSquare(p, square); if (planet.belt) this.drawBelt(m, planet); for (const q of planet.strikes || []) this.drawStrike(m, planet, q);
+  }
+  // q: {n: the place (unit, from the planet's centre), t: seconds since, zt: its energy, seed}
+  drawStrike(m, planet, q) {
+    const k = strikeSize(q.zt, planet.radius), n = q.n, at = [0, 1, 2].map(i => planet.center[i] + n[i] * planet.radius), e = m.eye, d = [0, 1, 2].map(i => e[i] - planet.center[i]), r = Math.hypot(...d), square = this.ballSquare(m, at, planet.radius * k * 9.2); if (!square || !(k > 0)) return;
+    if (r > planet.radius * 1.0001 && (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / r < -Math.sqrt(1 - (planet.radius / r) ** 2) - 3 * Math.sqrt(k)) return;/* far behind the planet */
+    const p = this.skyProgram('pstrike' + (q.fine ? 'f' : ''), `#define STEPS ${q.fine ? 72 : 40}\n` + FS_STRIKE, m, planet); if (!p) return; const gl = this.gl, T = planet.turn, own = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v;
+    const a = C.norm(Math.abs(n[1]) < .9 ? C.cross(n, [0, 1, 0]) : C.cross(n, [1, 0, 0])), b = C.cross(n, a);
+    gl.uniform3fv(p.u.uN, own(n)); gl.uniform3fv(p.u.uA, own(a)); gl.uniform3fv(p.u.uB, own(b)); gl.uniform1f(p.u.uK, k); gl.uniform1f(p.u.uT, Math.min(STRIKE_LONG, Math.max(0, q.t))); gl.uniform1f(p.u.uQ, q.seed || 3.7); gl.uniform1f(p.u.uAir, planetAiry(planet));
+    this.fillSquare(p, square);
   }
   // ground: {P: the flown vehicle's place about the planet's centre (the view's origin), R: the planet's radius, sun, star}; shadows: the units' shadow maps
   drawGround(m, ground, shadows) {
@@ -9362,6 +9441,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {linkSpans, strikeSize, strikeSize, strikeSize, strikeSize, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
