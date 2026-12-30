@@ -2120,7 +2120,7 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */, guns: !!view?.gunBatch?.()/* 2026-12-30 the guns of one type drawn in one call, from one shape (Gfx.fitMeshes) */}};
   if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
   if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
@@ -7131,7 +7131,7 @@ const motionShown=()=>!!designUI.motion&&designUI.motion.source===ship;
 function motionReady(){const g=eng.shapeGen||0;return !!view&&eng.ready&&!live.active&&!live.queued&&!eng.uploading&&eng.geoGen>=g&&eng.adoptedGen>=g;}
 // The spans of the editor's meshes that each link moves; for the walk one more link holds all the rest, for the body sways and dips with the steps.
 function motionDrawSet(rig,body){
- const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
+ const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.units/* the guns: their spans count guns */??M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
  if(body){const rest={spans:{}};for(const n of Object.keys(M)){const all=size(n),out=[];let c=0;for(const [s,k] of links.flatMap(l=>l.spans[n]||[]).sort((a,b)=>a[0]-b[0])){if(s>c)out.push([c,s-c]);c=Math.max(c,s+k);}if(c<all)out.push([c,all-c]);if(out.length)rest.spans[n]=out;}links.push(rest);}
  return {links,meshes:M,at:null};
 }
@@ -14138,8 +14138,10 @@ function wreckLater(list,g,d,make){const q=list[list.length-1];if(q&&g&&g._break
 function wreckSweep(){const live=new Set(flightAssets().flatMap(a=>[a?.geometry?._break,a?.geometry?._frag?.B]));for(const q of trial.wrecks||[])live.add(q.piece?.B);for(const s of trial.dying||[]){live.add(s.g?._break);live.add(s.halves);}for(const B of [...(view?.breaks?.keys()||[])])if(!live.has(B))view.dropBreak(B);}
 function wreckForget(){for(const B of [...(view?.breaks?.keys()||[])])view.dropBreak(B);for(const a of flightAssets())if(a?.geometry){a.geometry._break=null;a.geometry._breaking=null;a.geometry._snap=null;a.geometry._frag=null;a.geometry._scrap=null;}if(view)view.setScrap?.([]);}
 // The piece a drawn turret stands on; null when it goes with a link of its own.
-function wreckTurret(g,B,t){const q=(g.turrets||[]).find(q=>q.mesh===t.mesh||q.bodyMesh===t.mesh||q.baseMesh===t.mesh),to=q?g.wreck.tur[q.id]:-1;return q?.link!=null&&g.wreck.out.includes(q.link)?null:to>=0?to:g.wreck.seeds.length?B.cellOf(t.pivot).i:0;}
+function wreckTurret(g,B,t){const q=[...(g.turrets||[]),...(g.guns||[])].find(q=>q.mesh===t.mesh||q.bodyMesh===t.mesh||q.baseMesh===t.mesh),to=q?g.wreck.tur[q.id]:-1;return q?.link!=null&&g.wreck.out.includes(q.link)?null:to>=0?to:g.wreck.seeds.length?B.cellOf(t.pivot).i:0;}
 // What hangs on a body by joints and turntables is no part of the plan of its break (Gfx.wreckParts: out): each root goes by itself, with all it carries. deathPose: where every link of the model stands when the unit is lost.
+// The guns as they stand when the unit is lost: those of a design whose guns do not turn too (2026-12-30, Gfx.stillTurrets), each of which goes with a piece as well.
+const wreckGuns=(u,own,g)=>(own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||(typeof Gfx!=='undefined'&&Gfx.stillTurrets?.(g)))||[];
 const turretLink=(g,t)=>(g.turrets||[]).find(q=>q.mesh===t.mesh||q.bodyMesh===t.mesh||q.baseMesh===t.mesh)?.link??null;
 function deathPose(u,g,own){
  if(!g?.rig?.links?.length)return {};const q=own?trial.rig:typeof spaceMountPose==='function'?spaceMountPose(u):null,state=(q?.state||[]).map(v=>v&&typeof v==='object'?{...v}:v);
@@ -14278,7 +14280,7 @@ function fallStep(q,dt,struck){
 }
 function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
  const B=trial.battle;if(!B||!view)return;for(const b of burnsOf.get(u)||[])b.dead??=burnTime();const key=s?s.key:u.manual?trial.asset?.key:u.key,a=view.fleetCache?.get(key);
- const pos=s?s.pos:u.manual?[...trial.P]:spaceWorld(u),att=spaceAtt.get(u),vel=s?s.vel:u.manual?[...trial.V]:trialApply(B.E,att?.v||u.velocity||[0,0,0]),R=s?s.R:u.manual?[...trial.R]:spaceRotU(B.E,u),L=u.p.len,foils=s?.foils||(u.manual?trialFoilDeployments():unitFoilDeployments(u)),turrets=s?.turrets||(u.manual?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null))||[],lift0=u.lift??1;
+ const pos=s?s.pos:u.manual?[...trial.P]:spaceWorld(u),att=spaceAtt.get(u),vel=s?s.vel:u.manual?[...trial.V]:trialApply(B.E,att?.v||u.velocity||[0,0,0]),R=s?s.R:u.manual?[...trial.R]:spaceRotU(B.E,u),L=u.p.len,foils=s?.foils||(u.manual?trialFoilDeployments():unitFoilDeployments(u)),turrets=s?.turrets||wreckGuns(u,!!u.manual,wreckGeometry(key)),lift0=u.lift??1;
  const fate=u.fate||'hull',boom=fate==='scuttle'||END_BOOM.includes(fate);
  const pose=s||deathPose(u,wreckGeometry(key),!!u.manual),links=pose.links?{links:pose.links}:{};
  if(fate==='fall'){trialExplosion(pos,vel,L*.6,false);trial.flash=Math.max(trial.flash||0,.15);if(a?.bounds)deathFall({key,g:wreckGeometry(key),a,p:u.p,burns:hullBurns(u),pos,vel,R,L,foils,turrets,seed:Math.random()*1e3,lost:[...(u.secLost||[])],u,out:true,...links});return;}/* 2026-12-25 it goes on falling, whole, to the ground if that is near enough */
@@ -14599,7 +14601,7 @@ function deathBegin(u){
  const own=!!u.manual,key=own?trial.asset?.key:u.key,a=view.fleetCache?.get(key),g=flightAsset(key)?.geometry;if(!a?.bounds||!g)return null;
  const pos=own?[...trial.P]:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(6e4,L*60))return null;
  const M=C.Motion,R=own?[...trial.R]:spaceRotU(B.E,u),vel=own?[...trial.V]:trialApply(B.E,spaceAtt.get(u)?.v||u.velocity||[0,0,0]),lost=[...(u.secLost||[])],boom=END_BOOM.includes(u.fate),low=!trialSys().noBody&&trial.ground&&trialOver(pos)<L*1.2/* 2026-12-25 what stands on the ground; a ship lost low over it burns and parts as any other */,
-  s={u,own,key,p:u.p,burns:deathBurns(u,lost),g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,next:0,seed:Math.random()*1e3,turrets:own?trial.turrets.flatMap(trialTurretDrawParts):spaceSurfaceTurrets(u,null)||[],foils:own?trialFoilDeployments():unitFoilDeployments(u)};
+  s={u,own,key,p:u.p,burns:deathBurns(u,lost),g,a,L,pos,vel,R,lost,boom,t:0,T:0,char:0,next:0,seed:Math.random()*1e3,turrets:wreckGuns(u,own,g),foils:own?trialFoilDeployments():unitFoilDeployments(u)};
  if(g.rig?.links?.length){s.rig=g.rig;Object.assign(s,deathPose(u,g,own));}
  const w=low&&s.rig&&!trialDriven(u.p)?own&&trial.walk?trial.walk.w:M.walker(s.rig):null;
  if(w&&!w.wheels){const body=Gfx.bodyBox(g);if(body){s.kind='walker';s.w=w;s.F=own&&trial.walk?[...trial.walk.F]:[...R];s.G=own&&trial.walk?[...trial.walk.G]:tv.sub(pos,trialApply(s.F,tv.sub(g.center,w.c)));s.body=body;const keel=Gfx.bodyKeel(g);

@@ -252,15 +252,15 @@ function waitForStats(ms) {
 // ---------- transfer helpers ----------
 // The outer surface for collision and hits (Core.hullRadialMap): the solid meshes of a fleet model, around its centre.
 // Built once per model and kept for the session (the Death Star's takes a few seconds; an ordinary ship far less).
-const RADIAL_CACHE_MAX = 24, radialCache = new Map(), RADIAL_SKIP = /^(gen|shield|hyper|hangar|hatchOpen|hatchRay|trialTarget)$/;
+const RADIAL_CACHE_MAX = 24, radialCache = new Map(), RADIAL_SKIP = /^(gen|shield|hyper|hangar|hatchOpen|hatchRay|trialTarget)$|^(turMin|gunFar|gunMin)/;
 // (every solid mesh of the model: hull, structures and plates, engines and nozzles, fittings, turrets; not the interior
-// machinery drawn in cutaways, the open hatches or the trial's target marker)
+// machinery drawn in cutaways, the open hatches, the trial's target marker or a gun's coarse meshes; 2026-12-30)
 const radialMeshes = geometry => Object.keys(geometry.meshes).filter(name => !RADIAL_SKIP.test(name));
 function geometryRadial(geometry, len) {
   if (!geometry?.meshes || typeof C.hullRadialMap !== 'function') return null;
   const names = radialMeshes(geometry); let n = 0; for (const name of names) { const g = geometry.meshes[name]?.geo; if (g?.pos && g?.idx) n += (g.ni ?? g.idx.length); }
   if (!n) return null; const T = new Float32Array(n * 3); let k = 0;
-  for (const name of names) { const g = geometry.meshes[name]?.geo; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; } }
+  for (const name of names) { const g = G.standingGeo(geometry.meshes[name])/* a gun that shares its shape: its points where it stands */; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; } }
   try { return C.hullRadialMap(T, geometry.center || [0, 0, 0], len); } catch (e) { return null; }
 }
 // 2026-12-28 (docs/kept-hit-maps-2026-12-28.md) The map goes with the model it was made from: kept on the device beside it (a record of its own, 'h|' and the model's id, known by the same design), so that the
@@ -274,10 +274,11 @@ async function keptRadial(gid, identity, geometry, len, keep, shape = null) {
 }
 function geoOut(g, transfer) {
   if (!g) return null;
-  const o = {n: g.n, ni: g.ni, pos: g.pos.slice(0, g.n * 3), nor: g.nor.slice(0, g.n * 3), uv: g.uv.slice(0, g.n * 2), col: g.col.slice(0, g.n * 4), idx: g.idx.slice(0, g.ni)};
+  // 2026-12-30 (docs/memory-2026-12-30.md) A mesh without a face takes no points along (the machinery that another mesh draws left up to 28,000 of them), and the faces of a mesh that is not too large go in 16 bits.
+  const n = g.ni ? g.n : 0, o = {n, ni: g.ni, pos: g.pos.slice(0, n * 3), nor: g.nor.slice(0, n * 3), uv: g.uv.slice(0, n * 2), col: g.col.slice(0, n * 4), idx: n < 65535/* 2026-12-30 16 bits a corner are enough (Gfx.upload) */ ? new Uint16Array(g.idx.subarray(0, g.ni)) : g.idx.slice(0, g.ni)};
   const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
   for(let i=0;i<o.n*3;i+=3)for(let a=0;a<3;a++){const v=o.pos[i+a];if(v<bounds[a])bounds[a]=v;if(v>bounds[a+3])bounds[a+3]=v;}
-  o.bounds=o.n?bounds:null;o.boundsVertexCount=o.n;
+  o.bounds=o.n?bounds:null;o.boundsVertexCount=o.n;if(g.shape)o.shape=g.shape;
   if (transfer) transfer.push(o.pos.buffer, o.nor.buffer, o.uv.buffer, o.col.buffer, o.idx.buffer);
   return o;
 }
@@ -454,7 +455,7 @@ function* geometryPass(job, flags) {
   if (flags.hatches) { const h = C.withDesignHeld(ship, () => G.meshHatches(ship)); geos.hatchOpen = geoOut(h.open, transfer); geos.hatchRay = geoOut(h.ray, transfer); geos.refHatches = geoOut(G.meshReferenceHatches(ship), transfer); yield; }
   // 2026-11-22 Painted shapes and emblems lie on the hull and structures: rebuilt with them or on their own edit.
   if (flags.decals || flags.hull || flags.parts) geos.decals = geoOut(G.meshDecals(ship), transfer);
-  if (flags.fits) { const fr = {}; geos.fits = geoOut(G.meshFits(ship, null, fr), transfer); geos.refFits = geoOut(G.meshReferenceFits(ship, fr), transfer); out.fitRanges = fr; yield; }
+  if (flags.fits) { const fr = {}, m = view.guns === undefined ? {fits: G.meshFits(ship, null, fr)} : G.fitMeshes(ship, fr, view.guns)/* 2026-12-30 the guns of one type share its shape (docs/memory-2026-12-30.md) */; geos.fits = geoOut(m.fits, transfer); if (m.guns) { geos.fitGuns = m.guns; for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) transfer.push(m.guns[k].buffer); } geos.refFits = geoOut(G.meshReferenceFits(ship, fr), transfer); out.fitRanges = fr; yield; }
   if (flags.hull || flags.parts || flags.fits) out.districts = G.districtsOf(ship); if (out.districts) out.districts.report = C.districtReport(ship)/* the edit screen's list */;/* 2026-12-27 the districts of a great hull, null without any */
   out.meshMs = now() - t0;
   return out;
@@ -1217,9 +1218,11 @@ function builtModels(d, {surfaces, trial, picture, offset, beamFeed}, transfer) 
   // variant is stored with this one, so flying the ship later does not build its whole model again.
   const center = {...(offset ? {center: offset} : {}), ...(beamFeed ? {beamFeed} : {})}, built = surfaces && !picture ? G.fleetGeometry(d, {variants: true, ...center}) : {model: null, trial: null};
   const asked = (trial ? built.trial : built.model) || G.fleetGeometry(d, {trial: !!trial, ...center});
-  for (const m of Object.values(asked.meshes)) m.geo = geoOut(m.geo, transfer);
-  // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page.
-  for (const g of [asked, built.trial, built.model]) if (g?.parts) { try { g.wreck = G.wreckParts(g); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
+  // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page; the same for both variants, whose meshes, parts and links are the same.
+  let plan = null; for (const g of new Set([asked, built.trial, built.model])) if (g?.parts) { try { g.wreck = plan || (plan = G.wreckParts(g)); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
+  // 2026-12-30 (docs/memory-2026-12-30.md) Only then the points and cuts that nothing needs go: the spans of the plan, the parts and the links are rewritten with them.
+  G.leanModel(asked);
+  const out = new Map(); for (const m of Object.values(asked.meshes)) { if (!out.has(m.geo)) out.set(m.geo, geoOut(m.geo, transfer)); m.geo = out.get(m.geo); }/* a shape that several guns share (Gfx.gunShape) stays one */
   return {asked, other: built.trial ? (trial ? built.model : built.trial) : null};
 }
 // The print of a bundled ship: over everything the page is given of it but its figures. d: its design loaded, mounted and compartmented as the fleet job does; figures: exampleFigures' {profile, displayStats}.
@@ -1245,11 +1248,13 @@ async function keptModel(job, t0) {
   const kept = await shapeGet(job.key, 'm'); if (!kept?.geometry || !kept.identity) return false;
   const design = JSON.parse(kept.identity), transfer = [], gid = 'g|k:' + job.key + '|m';
   let radial = radialCache.get(gid); if (radial === undefined) { radial = await keptRadial(gid, kept.identity, kept.geometry, (figures?.profile || exampleRow(job.key)?.p)?.len, !C.solidFault(), {key: job.key, kind: 'm'}); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); }
-  for (const m of Object.values(kept.geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) transfer.push(m.geo[k].buffer);
+  handOver(kept.geometry, transfer);
   const how = surfaces ? 'prepared' : true;
   post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : figures?.displayStats || null, profile: job.profileKnown ? null : figures.profile, exampleProfile: how, geometry: kept.geometry, design, ms: now() - t0, cached: false, src: 'kept', geoCached: true, cacheSaved: true, profileSrc: job.lite && !surfaces ? null : surfaces ? 'prepared' : 'record'}, transfer);
   return true;
 }
+// The arrays of a finished model that go to the page without a copy; each once, however many meshes share it.
+function handOver(geometry, transfer) { const all = new Set(); for (const m of Object.values(geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) all.add(m.geo[k].buffer); transfer.push(...all); }
 // (A plain function: the fleet job itself waits on the disk cache.)
 function handleFleet(job) { return fleetJob(job); }
 async function fleetJob(job) {
@@ -1337,7 +1342,7 @@ async function fleetJob(job) {
     stored = shape && await shapeGet(shape.key, shape.kind) || await diskGet(gid) || (job.picture ? await diskGet('g|' + rec.cacheId + '|m') : null);
     if (stored?.identity !== identity) stored = null;
     geometry = stored && stored.geometry || null;
-    if (geometry) { for (const m of Object.values(geometry.meshes)) if (m.geo) for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (m.geo[k]) transfer.push(m.geo[k].buffer); }
+    if (geometry) handOver(geometry, transfer);
     else {
       const tg = now(), built = builtModels(recShip(rec), {surfaces: rec.surfaces, trial: !!job.trial, picture: !!job.picture, offset: profile?.surface?.offset, beamFeed: (stats || displayStats)?.beamFeed}, transfer);
       geometry = built.asked;
