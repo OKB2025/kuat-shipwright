@@ -111,6 +111,7 @@
  "nu_shuttle": {"name": "Nu-class Attack Shuttle", "short": "Nu Shuttle"},
  "og_9": {"name": "OG-9 Homing Spider Droid", "short": "OG-9"},
  "orbital_spaceport": {"name": "Orbital Spaceport", "short": "Orbital Spaceport"},
+ "sea_shipyard": {"name": "Sea Shipyard", "short": "Sea Shipyard"},
  "proclamator": {"name": "Proclamator-class Star Frigate", "short": "Proclamator"},
  "procursator": {"name": "Procursator-class Star Destroyer", "short": "Procursator"},
  "providence": {"name": "Providence-class Carrier/Destroyer", "short": "Providence"},
