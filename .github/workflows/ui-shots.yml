@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{g: cp, ref: claude/campaign-screens-2026-12-30}, {g: cpe, ref: claude/campaign-screens-2026-12-30}]
+        j: [{g: rs, ref: claude/results-drill-2026-12-31}, {g: rse, ref: claude/results-drill-2026-12-31}]
     steps:
       - uses: actions/checkout@v7
         with:
