@@ -58,6 +58,31 @@ test('3: a design saved again sails as it is saved now, and the one on the board
  run("obs[0].ships=[{src:'save:a',key:'save:a-2'}];voy.saves=[rec('a',3,'broken')];YardEngineClient.request=async()=>{throw new Error('no');};");assert.equal(await run('voyNewestShips(voy.setup)'),true);assert.equal(run('said.length'),1);assert.equal(run('obs[0].ships[0].key'),'save:a-2');
 });
 
+test('3: saved once more while it is made ready, the newest sails; the board changing meanwhile is no failure',async()=>{
+ const x=vm.createContext({console:{...console,warn(){}}}),run=s=>vm.runInContext(s,x);
+ run(`const asked=[],view=null,rec=(id,t,v)=>({id,savedAt:t,kind:'ship',name:id,data:{v}});let ship=null,busy=0,said=[];
+  const C={emptyDesignProfile:p=>({...p}),DESIGN_FACTIONS:{},serialize:s=>({v:s.v}),setHullRadial(){},isCraft:()=>false,designPlannedLoad:()=>null,cleanDoctrine:()=>null},R={designInfo:S=>({v:S.v}),withDoctrine:i=>i,CRAFT:{}},Rts={CRAFT:{}};
+  const fleet={assets:new Map(),saves:[rec('a',1,'old')],figures:new Map()},voy={designs:new Map(),pending:new Map(),saves:[rec('a',1,'old')],setup:{},screen:'setup',open:true,poolGen:0};
+  const draftDesignKey=d=>'draft-'+d.v,unpack=async d=>d,Store={list:async()=>voy.saves},VOY_COST_SIGNATURE=null,voyModelNow=()=>({}),voyProfileStale=()=>false,voyRefreshFleetPrices=()=>{},voyRenderSetup=()=>{},toast=t=>said.push(t),showBusyOverlay=()=>busy++,hideBusyOverlay=()=>busy--;
+  const LocalExamples={kept:new Set(),sha:()=>'',check:async()=>{},said:async(k,e)=>e},YardEngineClient={request:async(t,p)=>{asked.push(p.design.v);return {design:p.design,stats:{name:'n',v:p.design.v},profile:{v:p.design.v}};}};
+  const voyDesign=k=>voy.designs.get(k),voyShipDesign=sh=>voyDesign(sh.key)||voyDesign(sh.src)||null,voyObShips=ob=>ob.ships,obs=[null,null],voySideOb=(s,i)=>obs[i];`);
+ run(section('function findSave(list,source)','// v13 LOAD opts.lite'));run(section('async function fleetAsset(source','// 2026-12-22 #170'));run(section('const voyPlainKey=','const voyModelNow='));run(section('// 2026-12-30 One of the player\'s own that was saved','// Fleet data is a fast catalogue'));
+ run(section('async function voyEnsureDesigns(ob)','// People and materials a ship draws'));run(section('const voySaveKey =','function voyPlayerDesigns()'));
+ run("const gates=[];YardEngineClient.request=(t,p)=>new Promise(ok=>gates.push(()=>ok({design:p.design,stats:{name:'n',v:p.design.v},profile:{v:p.design.v}})));");
+ const tick=async()=>{for(let k=0;k<40;k++)await null;},all=async()=>{await tick();while(run('gates.length')){run('gates.shift()()');await tick();}};
+ run("fleet.saves=voy.saves=[rec('a',1,'v1')];obs[0]={ships:[{key:'save:a',src:'save:a'}]};");let p=run('voyEnsureDesigns(obs[0])');await all();await p;assert.equal(run('obs[0].ships[0].key'),'save:a-1');
+ run("voy.saves=[rec('a',2,'v2')]");const e=run('voyEnsureDesigns(obs[0])');await tick();run("voy.saves=[rec('a',3,'v3')]");const s=run('voyNewestShips(voy.setup)');await all();await e;assert.equal(await s,true);assert.equal(run('obs[0].ships[0].key'),'save:a-3');assert.equal(run('said.length'),0);
+ run("ship={v:'b1',saveId:'b'};obs[0]={ships:[{src:'current',key:'current'}]};");p=run("voyPrepare('current').then(d=>{obs[0].ships[0].key=d.key;})");await all();await p;
+ run("ship.v='b2'");const q=run('voyNewestShips(voy.setup)');await tick();run("ship.v='b2+heat'");await all();assert.equal(await q,true);assert.equal(run('voyShipDesign(obs[0].ships[0]).p.v'),'b2');assert.equal(run('said.length'),0);
+});
+
+test('3: a second press on the start while the designs are read starts nothing',async()=>{
+ const x=vm.createContext({}),run=s=>vm.runInContext(s,x);
+ run("let go,asked=0,worlds=0;const voy={setup:{},open:true},voyCraftPricesBlocked=()=>false,voyScenarioOf=()=>({sides:[]}),voyNewestShips=()=>{asked++;return new Promise(ok=>{go=ok;});};"+section('async function voyStartBattle()',' // Refresh only the ships that will sail')+'worlds++;}');
+ const a=run('voyStartBattle()'),b=run('voyStartBattle()');await b;assert.equal(run('asked'),1);run('go(true)');await a;assert.equal(run('worlds'),1);
+ const c=run('voyStartBattle()');run('go(false)');await c;assert.equal(run('worlds'),1);const d=run('voyStartBattle()');run('go(true)');await d;assert.equal(run('worlds'),2,'and the next press is taken');
+});
+
 test('4: a shape of more points than a call takes arguments is read, and made smaller',()=>{
  const N=420,v=[],f=[];for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const a=i/N*Math.PI,b=j/N*2*Math.PI;v.push([10*Math.sin(a)*Math.cos(b),10*Math.sin(a)*Math.sin(b),10*Math.cos(a)]);}
  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const p=i*(N+1)+j;f.push([p,p+1,p+N+2],[p,p+N+2,p+N+1]);}assert.ok(v.length>170000);

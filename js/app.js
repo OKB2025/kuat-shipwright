@@ -2120,7 +2120,7 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */, guns: !!view?.gunBatch?.()/* 2026-12-30 the guns of one type drawn in one call, from one shape (Gfx.fitMeshes) */}};
   if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
   if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
@@ -7690,7 +7690,7 @@ const motionShown=()=>!!designUI.motion&&designUI.motion.source===ship;
 function motionReady(){const g=eng.shapeGen||0;return !!view&&eng.ready&&!live.active&&!live.queued&&!eng.uploading&&eng.geoGen>=g&&eng.adoptedGen>=g;}
 // The spans of the editor's meshes that each link moves; for the walk one more link holds all the rest, for the body sways and dips with the steps.
 function motionDrawSet(rig,body){
- const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
+ const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.units/* the guns: their spans count guns */??M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
  if(body){const rest={spans:{}};for(const n of Object.keys(M)){const all=size(n),out=[];let c=0;for(const [s,k] of links.flatMap(l=>l.spans[n]||[]).sort((a,b)=>a[0]-b[0])){if(s>c)out.push([c,s-c]);c=Math.max(c,s+k);}if(c<all)out.push([c,all-c]);if(out.length)rest.spans[n]=out;}links.push(rest);}
  return {links,meshes:M,at:null};
 }
@@ -8295,7 +8295,7 @@ globalThis.document?.addEventListener?.('visibilitychange', () => { if (document
 function designPicture(key) {
   const R = view; if (!R?.gl || R.gl.isContextLost()) return null; const A = key ? R.fleetCache?.get(key) : null; if (key && !A) return null;
   const own = {}, aside = []; if (!A) for (const [n, m] of Object.entries(R.meshes)) if (m?.count) if (/preview|cutter|ghost|zone|Pick|armorPlates/.test(n)) aside.push([m, m.count]); else own[n] = m;
-  const b = xfUnion(Object.entries(A ? A.meshes : own).filter(([n, m]) => m?.count && m.bb && !/^turFar|^trialTarget$|[rR]ay/.test(n)).map(([, m]) => m.bb)); if (!b.every(Number.isFinite)) return '';
+  const b = xfUnion(Object.entries(A ? A.meshes : own).filter(([n, m]) => m?.count && m.bb && !/^(tur|gun)(Far|Min)|^trialTarget$|[rR]ay/.test(n)).map(([, m]) => m.bb)); if (!b.every(Number.isFinite)) return '';
   const names = ['meshes', 'lines', 'points', 'off', 'cam', 'surfaceSelection', '_surfaceSelection', '_lastDrawOptions'], keep = {}; for (const k of names) keep[k] = R[k];
   const size = Math.max(.1, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2])), mid = [0, 1, 2].map(i => (b[i] + b[i + 3]) / 2), at = A ? A.center.map((c, i) => c - mid[i]) : mid.map(v => -v);
   try {
@@ -16801,8 +16801,6 @@ function fleetHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCode
 // voyage's list of saves, or read from the store; a design saved again since it
 // was prepared is served from its latest save under the old key as well.
 function findSave(list,source){const id=source.slice(5),a=list||[];return a.find(r=>r.id===id)||a.find(r=>source==='save:'+r.id+'-'+r.savedAt)||a.find(r=>source.startsWith('save:'+r.id+'-')&&/^\d+$/.test(source.slice(6+r.id.length)))||null;}
-// Of the two lists the one read last knows the newer save.
-function newestSave(source){let vs=null;try{vs=voy.saves;}catch(e){}const a=findSave(fleet.saves,source),b=findSave(vs,source);return a&&b?b.savedAt>a.savedAt?b:a:a||b;}
 // v13 LOAD opts.lite: only the 3D model is wanted (a fleet battle's units carry the precomputed profiles of the
 // examples), so the engine skips the performance figures of an example; a later caller that needs them gets them.
 // A design already on its way to the engine is not asked for twice (a warm-up and the screen that needs it).
@@ -16817,10 +16815,14 @@ const fleetPending=new Map();
 // the engine's: the engine loads its model without computing its figures again (the Imperial II's took 44 s); with another
 // key, or a surface design, the figures are computed as before.
 const fleetExampleOptions=source=>fleetExampleData(source)?{lite:true}:{};
+// Of the two lists the one read last knows the newer save.
+function newestSave(source){let vs=null;try{vs=voy.saves;}catch(e){}const a=findSave(fleet.saves,source),b=findSave(vs,source);return a&&b?b.savedAt>a.savedAt?b:a:a||b;}
+// The key of 'save:<id>' as it is saved now, or null.
+function saveKeyNow(source){let vs=null,at=-Infinity;try{vs=voy.saves;}catch(e){}for(const r of [...(fleet.saves||[]),...(vs||[])])if('save:'+r.id===source&&r.savedAt>at)at=r.savedAt;return at>-Infinity?source+'-'+at:null;}
 async function fleetAssetLoad(source,opts={}){
  let cached=fleet.assets.get(source);
  // 2026-12-30 (code audit) 'save:<id>' is the design as it is saved now: the one made ready before it was saved again stays under its own key only.
- if(cached&&source.startsWith('save:')){const rec=newestSave(source);if(rec&&source==='save:'+rec.id&&cached.key!==source+'-'+rec.savedAt)cached=null;}
+ if(cached&&source.startsWith('save:')){const now=saveKeyNow(source);if(now&&cached.key!==now)cached=null;}
  if(cached?.p?.catalogOnly){for(const [key,a]of fleet.assets)if(a===cached){fleet.assets.delete(key);view?.fleetCache?.delete(key);C.setHullRadial?.(key,null);}}
  else if(cached)return cached.stats||opts.lite?cached:fleetAssetStats(cached);
  let payload=null,key=source,alias=null;
@@ -18631,18 +18633,18 @@ let voyBoardKept=null;
 const voyBoardKey=()=>{if(voyBoardKept?.ship!==ship){voyBoardKept={ship,key:voyPlainKey(ship)};Promise.resolve().then(()=>{voyBoardKept=null;});}return voyBoardKept.key;};/* written out once for all that ask in one go: some 50 ms for a large ship */
 const voyBoardStale=d=>!!(d?.plain&&typeof ship!=='undefined'&&ship&&d.plain!==voyBoardKey());
 function voySaveStale(source,d){if(source==='current')return voyBoardStale(d);const r=d.src==='save'&&/^save:/.test(source)?newestSave(source):null;return !!r&&d.key!==voySaveKey(r);}
-async function voyPrepare(source) {
+async function voyPrepare(source, again = false) {
  // source: 'current' | 'save:<id>' | example key
  const previous=voy.designs.get(source);
  // (the ship on the drawing board, whose doctrine was changed since it was prepared: the same ship, used as it says now)
  if (source==='current'&&previous?.plain&&ship&&previous.plain===voyPlainKey(ship)){previous.info=R.withDoctrine(previous.info,ship.doctrine);previous.doctrineSet=!!C.cleanDoctrine(ship.doctrine);}
  if (previous&&!voyProfileStale(previous)&&!voySaveStale(source,previous)) return previous;
- if (voy.pending.has(source)) return voy.pending.get(source);
+ if (voy.pending.has(source)) { const d = await voy.pending.get(source);return !again && voySaveStale(source, d) ? voyPrepare(source, true) : d; }/* the job may have begun before the design was saved once more */
  const job = (async () => {
   // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) An example's figures ship with the game: a battle takes them without its 3D model, which is made in the background (it used to wait
   // for the model of every class, one after another).
   if(previous?.src==='example'&&!previous.paint&&typeof fleetExampleData==='function'&&fleetExampleData(source)&&!fleet.assets.get(source)?.stats){const d=await voyExampleFigures(previous,source);if(d){voy.designs.set(source,d);return d;}}
-  const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, board = plain?ship.saveId:null, a = await fleetAsset(source), S = a.stats, p = C.emptyDesignProfile(a.p);
+  const plain = source==='current'&&typeof voyPlainKey==='function'&&ship?voyPlainKey(ship):null, board = plain?ship.saveId:null;let a = await fleetAsset(source);if(typeof saveKeyNow==='function'){const now=saveKeyNow(source);if(now&&a.key!==now)a = await fleetAsset(source);}const S = a.stats, p = C.emptyDesignProfile(a.p);
   if(p.catalogOnly||previous?.src==='example'&&p.profileVersion!==C.FLEET_PROFILE_VERSION){
    // fleetAsset has already cached this response and uploaded its geometry.
    // Remove every alias too, so a retry can request the current worker result.
@@ -19085,16 +19087,18 @@ async function voyEnsureDesigns(ob) {
  if (!ob) return;/* 2026-12-25 #225 a side left to お任せ has no order of battle yet (a draft read at the start) */
  voyRefreshFleetPrices(ob);
  const miss = voyObShips(ob).flatMap(sh=>[sh,...(sh.carried||[])]).filter(sh => !voyShipDesign(sh)||voyProfileStale(voyShipDesign(sh))||voyShipAgain(sh));if (!miss.length) return;
- const again=new Map(miss.map(sh=>[sh,voyShipAgain(sh)])),from=new Map(miss.map(sh=>[sh,again.get(sh)||voyShipDesign(sh)?.key||sh.src||sh.key])),source=sh=>from.get(sh);let own=0;/* 2026-12-30 (code audit) a design saved again went on sailing with the figures of before */
- for (const src of [...new Set(miss.map(source).filter(Boolean))]) { try { const d = await voyPrepare(src); for (const sh of miss) if (source(sh)===src) { if (d.src==='save'&&again.get(sh)) own++;sh.key = d.key; } } catch (e) { console.warn('design not ready', src, e.message); } }
- if (own) voy.poolGen++;/* an enemy fleet put together from the designs is made again */if (voy.screen === 'setup') voyRenderSetup();
+ const again=new Map(miss.map(sh=>[sh,voyShipAgain(sh)])),from=new Map(miss.map(sh=>[sh,again.get(sh)||voyShipDesign(sh)?.key||sh.src||sh.key])),source=sh=>from.get(sh);let own=0,failed=false;/* 2026-12-30 (code audit) a design saved again went on sailing with the figures of before */
+ for (const src of [...new Set(miss.map(source).filter(Boolean))]) { try { const d = await voyPrepare(src); for (const sh of miss) if (source(sh)===src) { if (d.src==='save'&&again.get(sh)) own++;sh.key = d.key; } } catch (e) { failed = true;console.warn('design not ready', src, e.message); } }
+ if (own) voy.poolGen++;/* an enemy fleet put together from the designs is made again */if (voy.screen === 'setup') voyRenderSetup();return failed;
 }
-// 2026-12-30 (code audit) Before the battle: no ship of the two fleets sails as its design was before it was saved again. False when the player has gone elsewhere meanwhile.
-async function voyNewestShips(s) {
- const obs = [0, 1].map(k => voySideOb(s, k)).filter(Boolean), old = () => obs.some(ob => voyObShips(ob).some(sh => [sh, ...(sh.carried || [])].some(voyShipAgain)));if (!old()) return true;
- showBusyOverlay('艦艇の性能を更新中…', false, 'battle');try { for (const ob of obs) await voyEnsureDesigns(ob); } finally { hideBusyOverlay(); }
- if (voy.setup !== s || !voy.open) return false;if (old()) toast('保存し直した設計を読めないため、前の性能で出撃します');return true;
+// 2026-12-30 (code audit) Before the battle: no ship of these fleets sails as its design was before it was saved again.
+async function voyNewestObs(obs) {
+ const old = () => obs.some(ob => voyObShips(ob).some(sh => [sh, ...(sh.carried || [])].some(voyShipAgain)));if (!old()) return;
+ let failed = false;showBusyOverlay('艦艇の性能を更新中…', false, 'battle');try { for (const ob of obs) if (await voyEnsureDesigns(ob)) failed = true; } finally { hideBusyOverlay(); }
+ if (failed && old()) toast('保存し直した設計を読めないため、前の性能で出撃します');
 }
+// (false when the player has gone elsewhere meanwhile)
+async function voyNewestShips(s) { await voyNewestObs([0, 1].map(k => voySideOb(s, k)).filter(Boolean));return voy.setup === s && !!voy.open; }
 // People and materials a ship draws: crew, pilots and embarked troops; provisions
 // for them, stores by tonnage and a fixed allowance per hull.
 function voyShipDemand(sh, faction) {
@@ -20395,9 +20399,12 @@ function voyBattleOrbat(ob, tgs, faction) { return R.battleOrbat(ob, tgs.map(t =
 async function voyStartBattle() {
  if(voyCraftPricesBlocked()){toast('機体の価格を更新中です');return;}
  const s = voy.setup;let sc=voyScenarioOf(s);
+ if(voy.readying)return;voy.readying=true;/* a second press while the designs are read: it would put a second world in the place of the first */
+ try{
  // 2026-12-30 The base in the ring of asteroids, one of the player's own: made ready first, in the state it was last saved in.
  if(/^save:/.test(sc.siege?.base||'')){const k=sc.siege.base,r=findSave(voy.saves,k);let d=null;try{d=r&&await voyPrepare('save:'+r.id);}catch(e){console.warn('base not ready',k,e?.message||e);}if(voy.setup!==s||!voy.open)return;if(!d?.p?.cls?.station||d.p.cls.ground){s.siege=R.normalizeSiege({...s.siege,base:R.BELT.design});voyDraftSave();voyRenderSetup();toast('基地の設計図を読み込めません。基地をゴランに戻しました');return;}sc=voyScenarioOf(s);}
  if(typeof voyNewestShips==='function'){if(!await voyNewestShips(s))return;sc=voyScenarioOf(s);}
+ }finally{voy.readying=false;}
  // Refresh only the ships that will sail. A changed friendly profile can also
  // change the automatically generated enemy, so resolve its final roster too.
  for(;;){
@@ -26755,7 +26762,12 @@ async function msBattleGo() {
  if(plans.some(x=>x.plan.next!==f.sys)){msAdvance(st,eta,f.id);st.navigation||={};for(const {t,plan}of plans){st.at[t.id]=plan.next;if(plan.next!==f.sys)st.navigation[t.id]={version:1,final:f.sys,stop:plan.next,remaining:plan.stops.slice(1),waiting:true};else delete st.navigation[t.id];}msLog(st,'必須停止星系に到着しました。次の航程は改めて指示してください');msSave();msScreenRender();return;}
  const foeOb=msFoeOrbat(f),required=voyProfileKeys([...ready,...voyObShips(foeOb)]);
  if(voyProfilesStale(required)&&!await voyRequireProfiles(required)||MS!==st)return;
- const saves = await titleSaves(voy.saves || []);if (!saves || MS !== st) return;voy.saves = saves;hideTitle(true);
+ if (msUI.readying) return;msUI.readying = true;
+ try {
+  const saves = await titleSaves(voy.saves || []);if (!saves || MS !== st) return;voy.saves = saves;
+  const at = openTurn;await voyNewestObs([st.ob, foeOb]);if (MS !== st || at !== openTurn || !titleVisible()) return;/* 2026-12-30 (code audit) the designs saved again since */
+ } finally { msUI.readying = false; }
+ hideTitle(true);
  // The ships ready now sail (one whose repair ends on the way stays behind); the clock runs on by the longest passage
  // (the enemy fleet waits for them).
  const pick = new Set(tgs.map(t => t.id)), obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), made: R.tgMade(t), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};for (const t of voyObTgs(obF)) if (t.made) R.markMade(t, t.made);/* 2026-12-29 (a ship in dock does not make the group the player's own) */const stance0 = voyObStance({ctgs: [{tgs: voyObTgs(obF).filter(t => t.ships.length)}]});
@@ -27225,8 +27237,7 @@ function gsShip(L, l, a, box, dt) {
 const GS_WINGS = Object.freeze({first: 2, last: 1.5, air: 1/* m left under the tips */});
 // How much higher its lowest point lies with them folded (m); below 0 for legs or claws that come out under the hull as they do.
 function gsRise(G) {
- const up = landRiseAt(G.landRise?.y, 1); if (up > 0 || !G.landRise) return up; if (G._foldLow != null) return G._foldLow; let low = 0;
- for (const f of G.foils) if (f.land) { const T = Gfx.foilTransform(f, 0); for (const n of f.meshes) { const g = G.meshes?.[n]?.geo; if (g?.pos) for (let i = 0; i < g.n * 3; i += 3) low = Math.min(low, T.point([g.pos[i], g.pos[i + 1], g.pos[i + 2]])[1] - G.bounds[1]); } } return G._foldLow = low;
+ const up = landRiseAt(G.landRise?.y, 1); return up > 0 || !G.landRise ? up : Gfx.foldLow(G);
 }
 function gsWings(l, G, clear) {
  const F = (G?.foils || []).filter(f => f.land); if (!F.length) return null; const T = Math.max(.1, ...F.map(f => f.T || 1)), q = G.landRise?.y, full = gsRise(G);
