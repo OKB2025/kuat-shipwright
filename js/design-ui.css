@@ -306,6 +306,8 @@ body.designer-ui .design-metrics>.design-power{grid-template-columns:none}
 #trialHud .th-ic:active,#trialHud .th-ic[aria-pressed="true"],#trialHud .th-ic[aria-expanded="true"]{border-color:var(--hud-on);color:var(--hud-on);background:rgba(70,46,14,.86)}
 #trialHud .th-corner{position:absolute;left:var(--th-gl);top:var(--top);display:flex;gap:6px}
 #trialHud:not(.spectate) .th-actions{position:absolute;right:var(--th-gr);top:var(--top);margin:0;max-width:none;display:flex;flex-wrap:nowrap;gap:6px;align-items:flex-start}
+/* 2026-12-30 the switch of the trial's targets; without them the sight rests */
+#trialHud .th-tgtbtn{min-width:56px}#trialHud .th-tgtbtn .no{display:none}#trialHud .th-tgtbtn[aria-checked="false"]{color:var(--hud-dim)}#trialHud .th-tgtbtn[aria-checked="false"] .no{display:inline}#trialHud .th-reticle{transition:opacity .2s}#trialHud.rest .th-reticle{opacity:0}
 #trialHud .th-actions .th-landbtn,#trialHud .th-actions .th-btn:not(.th-menu *){min-height:44px}
 #trialHud .th-bar.th-read{position:absolute;left:50%;top:var(--top);transform:translateX(-50%);display:flex;flex-wrap:nowrap;gap:0;max-width:none;margin:0;padding:3px 4px 4px;border:1.2px solid var(--tl);border-radius:12px;background:var(--tc)}
 #trialHud .th-bar.th-read>div{display:grid;justify-items:center;min-width:56px;padding:0 9px;border-left:1px solid rgba(255,255,255,.14)}#trialHud .th-bar.th-read>div:first-child{border-left:0}
@@ -392,7 +394,7 @@ html #trialHud:not(.spectate):has(:is(#thOwn,.th-actions .th-menu):not([hidden])
 /* upright: the same places, the weapons in a row over the thumbs */
 @container ks (max-width:640px) and (orientation:portrait){
  #trialHud:not(.spectate){--th-gl:max(10px,var(--sa-left,0px));--th-gr:max(10px,var(--sa-right,0px));--top:max(8px,calc(var(--sa-top,0px) + 4px))}
- #trialHud .th-bar.th-read>div{min-width:44px;padding:0 6px}#trialHud .th-bar.th-read dd{font-size:15px}#trialHud .th-bar.th-read{left:calc(50% + 25px)}#trialHud .th-mapbtn{position:absolute;right:0;top:50px}
+ #trialHud .th-bar.th-read>div{min-width:44px;padding:0 6px}#trialHud .th-bar.th-read dd{font-size:15px}#trialHud .th-bar.th-read{left:calc(50% + 25px)}#trialHud .th-mapbtn{position:absolute;right:0;top:50px}#trialHud .th-tgtbtn{position:absolute;right:52px;top:50px}#trialHud .th-tgtbtn:not(:has(~.th-mapbtn)){right:0}
  #trialHud .th-lines{top:calc(var(--top) + 112px);max-width:calc(100% - 20px)}#trialHud .th-why{max-width:80cqw}
  #trialHud .th-lever{width:62px;height:min(246px,34cqh)}#trialHud .th-feet{left:calc(var(--th-gl) + 72px);bottom:calc(var(--th-gb) + 184px)}#trialHud .th-stick{--sz:120px;left:calc(var(--th-gl) + 74px)}#trialHud .th-above{left:calc(var(--th-gl) + 72px);bottom:calc(var(--th-gb) + 134px);width:124px}
  #trialHud .th-drive{left:calc(var(--th-gl) + 12px)}
