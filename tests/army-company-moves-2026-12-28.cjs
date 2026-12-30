@@ -10,7 +10,7 @@ const army = (d, mission, seed) => clash('empire', d, mission, seed, ['empireArm
 const veh = (b, side = 0) => b.units.filter(u => u.side === side && u.kind === 'veh' && u.n > 0 && u.landed);
 
 test('two companies in front, the third behind, the headquarters as the reserve, the missiles against vehicles; other armies have no such companies', () => {
- const b = army('cis', 'front', 4), C = G.companies(b, b.sides[0]);assert.deepEqual([...C].map(c => [c.name, c.e]), [['第1戦闘中隊', 0], ['第2戦闘中隊', 0], ['第3戦闘中隊', 1]]);
+ const b = army('cis', 'front', 4), C = G.companies(b, b.sides[0]);assert.deepEqual([...C].map(c => [c.name, c.e]), [['第1突撃中隊', 0], ['第2突撃中隊', 0], ['第3突撃中隊', 1]]);
  const of = e => veh(b).filter(u => u.ech === e);assert.ok(of('res').length >= 1 && of('res').every(u => /大隊本部|Chariot/.test(u.name)));assert.deepEqual([...new Set(of('at').map(u => u.key))], ['dv_broadsword_mavr_missile']);assert.ok(of('back').every(u => !u.co));
  // Every company has tanks and carriers, and stands for itself where the battle begins.
  const at = [0, 1, 2].map(i => { const l = veh(b).filter(u => coNo(u) === i);assert.ok(l.some(u => u.apc) && l.some(u => !u.apc));return mean(l)[0]; });assert.ok(at[0] < at[2] - 100 && at[2] < at[1] - 100, 'the second echelon between the two: ' + at.map(Math.round).join());

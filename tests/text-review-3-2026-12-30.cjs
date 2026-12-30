@@ -27,9 +27,9 @@ test('the numbers in the texts are those of the rules',()=>{
  const far=+app.match(/const GD_FAR = (\d+)/)[1],line=app.match(/`(降下地点：目標か今の降下地点から\$\{GD_FAR \/ 1000\} km未満.*?)`/)[1].replace('${GD_FAR / 1000}',far/1000);assert.match(line,/60 km未満/);noJa(line);
  assert.match(app,/砲座が\$\{C\.LOB_MOUNT\}度以上まで上がる場合/);assert.ok(run('C.shellThrow')&&core.includes('!(up>=LOB_MOUNT)'));
 });
-test('a place among the examples that goes by one of two figures names that figure',()=>{
+test('a place among the ships of its kind that goes by one of two figures names that figure',()=>{
  const src=app.match(/place=(!rank\|\|!s\.n\?.*?);\n/)[1],say=(figs,rank)=>{Object.assign(x,{rank,s:{n:5},m:{n:78,unit:'隻'},figs,HEX_FIG:{shield:['シールドの容量']}});return run(src);};
- assert.equal(say(['shield','arm'],3),'シールドの容量：作例78隻中3位');assert.equal(say(['shield'],3),'作例78隻中3位');assert.equal(say(['shield','arm'],79),'シールドの容量：作例78隻のどれよりも下');for(const u of ['隻','機','両'])for(const t of [`シールドの容量：作例78${u}中3位`,`作例78${u}中3位`,`シールドの容量：作例78${u}のどれよりも下`])noJa(t);
+ assert.equal(say(['shield','arm'],3),'シールドの容量：78隻中3位');assert.equal(say(['shield'],3),'78隻中3位');assert.equal(say(['shield','arm'],79),'シールドの容量：78隻のどれよりも下');for(const u of ['隻','機','両'])for(const t of [`シールドの容量：78${u}中3位`,`78${u}中3位`,`シールドの容量：78${u}のどれよりも下`])noJa(t);
 });
 test('point defence is said to stop craft and missiles only, and the tables in the key of the stored figures keep their words',()=>{
  const l=Object.entries(run('C.FITS')).filter(([,d])=>/対艦射撃と艦載機・ミサイル迎撃を兼ねる|艦載機・ミサイル迎撃と対艦射撃を兼ねる/.test(d.desc||''));assert.ok(l.length>=2);

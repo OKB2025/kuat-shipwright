@@ -84,8 +84,8 @@ test('the faction editor, its lists and messages read in English; user names sta
   voy={designs:new Map(),saves:[]},msOwnerMemo={},msSideMemo=new Map(),fLen=v=>v+' m',voyShort=n=>String(n).split('｜')[0],voyDesign=()=>null,voyPlayerDesigns=()=>[],
   voyExampleDesigns=()=>Object.values(YardFleetData.designs).map(d=>({key:d.key,name:d.name,faction:d.faction||R.SIDE_OF[d.side]||'empire',info:d.info,src:'example'})),
   VOY_FLEET_DOCTRINE={rebel:{caps:['mc75'],escorts:['cr90'],recon:[]}},VOY_ROLE_TF={rebel:{seq:['line','raid'],raid:['mc30c','cr90'],recon:['cr90']}},voyRival=f=>R.rivalOf(f),voyDownload=()=>true;`);
- run(app.slice(app.indexOf('const EXAMPLES = Object.entries('),app.indexOf('const titleState = ')));run(app.slice(app.indexOf('function voyCraftOptions('),app.indexOf('function voySquadTypeOptions(')));/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */
- run(app.slice(app.indexOf('function voyFacName(k)'),app.indexOf('function voyDesignOptions(')));
+ run(app.slice(app.indexOf('const EXAMPLES = Object.entries('),app.indexOf('const titleState = ')));run(app.slice(app.indexOf('function voyCraftOptions('),app.indexOf('function voyBattleWingListHTML(')));/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */
+ run(app.slice(app.indexOf('function voyFacName(k)'),app.indexOf('// The battle fought in the area (a syst')));
  run(app.slice(app.indexOf('// ---------- FACTION-001 the factions the player makes'),app.indexOf('// ---------- starting a battle ----------')));
  const d=run(`voyFactionInstall(${JSON.stringify(GUARD)})`);assert.equal(d.id,'u_guard');
  assert.deepEqual(plain(run('VOY_ROLE_TF.u_guard')),{seq:['line','raid'],raid:['mc30c','cr90'],recon:['cr90']},'the base\'s role sequence, the faction\'s own recon list');

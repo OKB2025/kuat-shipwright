@@ -33,19 +33,7 @@ test('basic catalogue performance shows its maximum separately from the fleet ba
  assert.equal(run('designAccelerationG({...after,propulsion:{accelerationLimitMps2:0},accelG:1295})'),0);
 });
 
-test('squadron and wing copy controls retain hierarchy and translate their actual rendered labels',()=>{
- section('const foldPick = ', 'const titleState = ');/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */section('function voySquadronsHTML(', '// ---- the order of battle of one ship');
- const html=run('voySquadronsHTML([{craft:"xwing",n:12,groupNo:1,wingNo:1},{craft:"tie_ln",n:6,groupNo:1,wingNo:1},{craft:"xwing",n:4,groupNo:2,wingNo:1}],null)');
- assert.equal((html.match(/data-sqcopy=/g)||[]).length,3);assert.equal((html.match(/data-wingcopy=/g)||[]).length,2);assert.match(html,/data-wingcopy="1:1"/);assert.match(html,/data-wingcopy="2:1"/);translatedHTML(html);
- assert.equal(translated('中隊をコピー'),'Copy Squadron');assert.equal(translated('飛行隊をコピー'),'Copy Air Wing');
-});
 
-test('copy limits and guidance distinguish costs, hangar capacity and the selected air wing mission',()=>{
- for(const source of ['中隊は400個までです','この飛行団には空いている飛行隊番号がありません','コピーする中隊がありません','この飛行隊の任務'])translated(source);
- const note=app.match(/<p class="note">(中隊や飛行隊をコピーすると、[^<]+)<\/p>/);assert.ok(note,'rendered copy guidance');
- assert.match(translated(note[1]),/Copies also count toward hangar capacity and cost/);
- const legacy=run('R.fleetGroundRows({troops:144})');assert.equal(legacy.length,1);assert.equal(translated(legacy[0].name),'Infantry Unit');
-});
 
 test('every battle wing exposes its own translated mission controls and pressed mission state',()=>{
  section('function voyWingMissionButtons(', 'function voySetWingMission(');
@@ -63,3 +51,4 @@ test('setup and battle CTG formation controls translate separately from internal
  assert.match(battle,/各任務群の内部陣形/);assert.match(battle,/個別に命令した任務群・艦は、その命令を優先します/);
  assert.equal(run('voy.w.groups.get("ga").formation'),'line');assert.equal(run('voy.w.groups.get("gb").formation'),'wedge');
 });
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」; docs/battle-prep-2026-12-30.md): the squadron and vehicle numbers of a ship are no longer typed in on the preparation page, so the tests of the copy controls' English left with them.
