@@ -115,5 +115,5 @@ test('a battle without a base has nothing of it', () => {
 });
 
 test('what the battle says of it is translated', () => {
- for (const s of ['移乗部隊を送る', '小惑星帯の基地', '攻める相手', '奪う', '壊す', '送り込みを止める', '基地の落とし方', '兵を乗せた艦が基地から遠すぎます']) assert.doesNotMatch(T(s), /[ぁ-んァ-ヶ一-龠]/, s);
+ for (const s of ['移乗部隊を送る', '小惑星帯の基地', '攻める相手', '占領する', '破壊する', '移乗部隊の派遣を中止', '基地の落とし方', '兵を乗せた艦が基地から遠すぎます']) assert.doesNotMatch(T(s), /[ぁ-んァ-ヶ一-龠]/, s);
 });
