@@ -4754,7 +4754,7 @@ root.KS_EN={
  "{0}への揚陸作戦：{1}（損害 {2} 名）": "Landing on {0}: {1} ({2} lost)",
  "{0}の制宙権を確保。星系の「揚陸作戦」で地上戦を行えます": "Space superiority over {0}. Use the system's Landing Operation for a ground battle.",
  "揚陸艇がありません": "No landing craft",
- "揚陸艇が足りず、全部隊が降りるまで長くかかります。「陸戦隊と揚陸艇を積む」で、降りられる数に積み直せます。": "Too few landing craft: it will be long before all of them are down. “Load Troops and Landing Craft” takes as many as can land.",
+ "揚陸艇が足りず、最初に降りる部隊が少なくなります。「陸戦隊と揚陸艇を積む」で、揚陸艇を増やせます。": "Too few landing craft: only a small force comes down at first. “Load Troops and Landing Craft” takes more of them aboard.",
  "積んでいる部隊を降ろせる揚陸艇がありません": "None of the landing craft can carry the forces aboard",
  "揚陸できません": "Cannot land",
  "自軍 {0}": "Own: {0}",
