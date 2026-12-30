@@ -47,3 +47,12 @@ test('outnumbered, the computer gives the field up: one company strikes to cover
  const b = make('republic', 'empire'), sd = b.sides[0];for (let i = 0; i < 900 && !b.result && !sd.depth.leaving; i++) G.step(b, 1);
  assert.ok(sd.depth.leaving, 'it leaves');assert.ok(b.log.some(l => /味方の撤退を援護/.test(l.text)));const S = [...sd.depth.teams.values()].map(t => t.st);assert.ok(S.includes('leave'), S.join());for (let i = 0; i < 3000 && !b.result; i++) G.step(b, 1);assert.equal(b.result.reason, 'withdraw');assert.equal(b.result.winner, 1);
 });
+test('an army may name its reserve and when it goes in: at an objective taken, at the losses in front, at an hour; the others are as they were', () => {
+ const A = G.ARMIES.empireArmy, who = A.battalions[0][1][1][0], was = A.reserve, begin = when => { A.reserve = {who: [who], ...(when ? {when} : {})};try { return make('empire', 'cis'); } finally { if (was) A.reserve = was;else delete A.reserve; } }, of = b => [...b.sides[0].depth.teams.values()], R0 = b => of(b).filter(t => t.task === 'reserve');
+ const b = begin({taken: 1});assert.ok(R0(b).length >= 1);assert.ok(R0(b).every(t => t.name.includes(who) || b.units.some(u => u.team === t.k && u.name.includes(who))), JSON.stringify(R0(b).map(t => t.name)));assert.ok(R0(b).every(t => t.st === 'wait'));
+ alone(b);G.step(b, 60);assert.ok(R0(b).every(t => t.st === 'wait'), 'it stays till then');b.map.objectives[0].owner = 0;G.step(b, 12);assert.ok(R0(b).every(t => t.st === 'fight'), 'through the gap');assert.ok(b.log.some(e => /予備を投入/.test(e.text)));
+ const c = begin({after: 90});alone(c);G.step(c, 60);assert.ok(R0(c).every(t => t.st === 'wait'));G.step(c, 45);assert.ok(R0(c).every(t => t.st === 'fight'));
+ const d = begin({fell: .6});alone(d);const hit = k => { const F = fighters(d, 0).filter(u => u.line);for (const u of F.slice(0, Math.round(F.length * k))) gone(u); };G.step(d, 30);assert.ok(R0(d).every(t => t.st === 'wait'));hit(.7);G.step(d, 12);assert.ok(R0(d).every(t => t.st === 'fight'));
+ // nobody named: not a figure changes
+ const x = make('empire', 'cis'), y = make('empire', 'cis');assert.equal(JSON.stringify(R0(x).map(t => t.k)), JSON.stringify(R0(y).map(t => t.k)));assert.ok(of(x).every(t => !t.when));
+});
