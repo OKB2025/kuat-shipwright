@@ -46,4 +46,4 @@ test('the shelf opens 設定 and 形 in its own place: the long window has no wa
  const item=cut('function dsItemHTML(','\n}\n');assert.match(item,/b\('set','set','設定'\)/);assert.match(item,/b\('shape','shape','形'\)/);assert.doesNotMatch(item,/編集/);const press=cut('function dsPress(','\n}\n');assert.match(press,/k==='set'\)dsetOpen\('set'\)/);
  assert.match(css,/ds-item\.ds-set \.main\{--ds-h:284px\}/);
 });
-test('Esc and the gamepad\'s back go one level back before the part is let go',()=>{const e=cut('function dsEscape(','\n}');assert.ok(e.indexOf('dsetBack()')>0&&e.indexOf('dsetBack()')<e.indexOf('dsDeselect()'));});
+test('Esc and the gamepad\'s back go one level back before the part is let go',()=>{const e=cut('function dsEscape(','\n}');assert.ok(e.indexOf('dsetBack()')>0&&e.indexOf('dsetBack()')<e.indexOf("dsPress('deselect')"));});
