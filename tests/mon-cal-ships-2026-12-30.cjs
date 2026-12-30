@@ -27,7 +27,7 @@ test('MC75C: its squadrons go out on both sides and come home, none lost, with t
  const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[a,b],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air}],[{design:'B',air:[]}]]});
  const U=[...w.units.values()],u=U.find(x=>x.side===0),t=U.find(x=>x.side===1),S=[...w.squads.values()].filter(s=>s.home===u.id),until=(f,most)=>{const t0=w.time;while(!f()&&w.time-t0<most)R.tick(w,.25);return f();};
  w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,[400000,0,0]);R.orderGroup(w,t.group,{type:'hold'});R.orderGroup(w,u.group,{type:'course',hdg:u.yaw+.9});u.p={...u.p,airCtl:999};assert.equal(S.reduce((n,s)=>n+s.n,0),all);
- for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),400),'all out: '+S.map(s=>s.state));until(()=>false,15);for(const q of w.wings.values())q.recall=true;
+ for(const q of w.wings.values())R.orderWing(w,q.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */);assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),400),'all out: '+S.map(s=>s.state));until(()=>false,15);for(const q of w.wings.values())q.recall=true;
  assert.ok(until(()=>S.every(s=>s.state==='docked'),400),'all home: '+S.map(s=>s.state));assert.equal(S.reduce((n,s)=>n+s.n,0),all,'none lost');
 });
 test('Home One: the step along the side is one curve, and the forty doors of its shutter guns lie in it (user「丸くなってない」「主船体の形を変えずに」)',()=>{
