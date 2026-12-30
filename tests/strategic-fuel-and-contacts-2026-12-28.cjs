@@ -19,7 +19,7 @@ test('a ship takes in fuel where a supply line reaches it: a load in some twenty
 test('without a supply line, or in a battle, it takes in none, and the player is told when it runs low',()=>{
  const w=sector([{ships:['venator','venator']}]),us=ours(w),sp=w.sides[0].supply;for(const u of us)drain(u,.19);R.supplyLines?.(w);const at=us[0].sys,line=sp.lines.get(at);assert.ok(line);
  const memo=new Map(),step=()=>R.fuelTick(w,w.sides[0],1,memo),before=us.map(share);sp.lines.delete(at);step();assert.deepEqual(us.map(share),before);assert.ok(w.events.some(e=>/2 隻の燃料が残りわずか（補給線が届いていません）$/.test(e.text)));
- sp.lines.set(at,line);w.battles.set(at,{sys:at});step();assert.deepEqual(us.map(share),before);w.battles.delete(at);step();assert.ok(us.every((u,i)=>share(u)>before[i]));
+ const F=w.sides[0].fights=new Map();/* 2026-12-28 a battle as its side knows of one: R.engaged */sp.lines.set(at,line);w.battles.set(at,{sys:at});F.set(at,{sys:at});step();assert.deepEqual(us.map(share),before);F.delete(at);step();assert.ok(us.every((u,i)=>share(u)>before[i]));
 });
 test('squadrons that turn slowly on their own come home from a far strike with fuel left',()=>{
  for(const dist of [60000,170000]){
@@ -32,13 +32,13 @@ test('squadrons that turn slowly on their own come home from a far strike with f
 });
 test('from a carrier at the controlled speed they stay out on patrol, and still come home with fuel left',()=>{
  const w=R.createWorld({region:'kuat',seed:13,designs:designs(['venator','munificent']),sides:[{faction:'republic',ai:false},{faction:'cis',ai:false}],fleets:[[NIMBUS,HYENA].map(craft=>({design:'venator',air:[{craft,n:12,wingNo:1}]})),[{design:'munificent'}]]}),us=ours(w),e=[...w.units.values()].find(u=>u.side===1),f=[Math.cos(us[0].yaw),0,Math.sin(us[0].yaw)];
- w.groups.get(e.group).sys=us[0].sys;e.sys=us[0].sys;e.pos=C.add(us[0].pos,C.mul([-f[2],0,f[0]],2.1e6));R.orderGroup(w,e.group,{type:'hold'});R.orderGroup(w,us[0].group,{type:'move',point:C.add(us[0].pos,C.mul(f,2.5e6)),dir:f});for(const g of w.wings.values())R.orderWing(w,g.id,{type:'cap'});
+ w.groups.get(e.group).sys=us[0].sys;e.sys=us[0].sys;e.pos=C.add(us[0].pos,C.mul([-f[2],0,f[0]],2.1e6));R.orderGroup(w,e.group,{type:'hold'});R.orderGroup(w,us[0].group,{type:'move',point:C.add(us[0].pos,C.mul(f,2.5e6)),dir:f});for(const g of w.wings.values())assert.equal(R.orderWing(w,g.id,{type:'escort',target:g.home}),true);/* 2026-12-28 ordered: it was 'cap' without a place, which was refused, and they went up by themselves for an enemy nobody had found */
  const S=[...w.squads.values()].filter(s=>s.side===0),out=new Map(),was=new Map(),stay=[],left=new Map();let vmax=0;run(w,240,()=>{for(const s of S){const p=was.get(s.id);if(s.state==='out'&&p==='docked')out.set(s.id,w.time);if(s.state==='return'&&p==='out')stay.push(w.time-out.get(s.id));if(s.drive&&s.state!=='docked')left.set(s.id,Math.min(left.get(s.id)??1,C.shipFuelGauge(s.drive).share));was.set(s.id,s.state);}vmax=Math.max(vmax,C.len(us[0].velocity));});
  assert.ok(vmax>1e4,`${vmax}`);assert.equal(stay.length,2);assert.ok(stay.every(x=>x>60),`${stay}`);assert.ok([...left.values()].every(x=>x>.03),`${[...left.values()]}`);
 });
 test('the computer does not scuttle a ship whose tanks ran dry in a battle that has just ended',()=>{
  const w=sector([{ships:['venator','venator']}]),[u]=ours(w);const sp=w.sides[0].supply,line=sp.lines.get(u.sys);drain(u,0);run(w,3,()=>!!u.out);assert.ok(u.out,'its reactor has stopped');delete u.fuelWait;
- sp.lines.delete(u.sys);w.battles.set(u.sys,{sys:u.sys});R.fuelTick(w,w.sides[0],1,new Map());w.battles.delete(u.sys);R.aiDisposeDisabled(w,u);assert.ok(!u.dead&&u.out,'it waits for the tankers');
+ sp.lines.delete(u.sys);const F=w.sides[0].fights=new Map([[u.sys,{sys:u.sys}]]);R.fuelTick(w,w.sides[0],1,new Map());F.delete(u.sys);R.aiDisposeDisabled(w,u);assert.ok(!u.dead&&u.out,'it waits for the tankers');
  sp.lines.set(u.sys,line);for(let i=0;i<70;i++)R.fuelTick(w,w.sides[0],1,new Map());assert.ok(!u.out,'they come');
 });
 test('a task group drops out of hyperspace into the places it keeps: none of its ships meet',()=>{
