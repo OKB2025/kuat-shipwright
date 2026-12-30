@@ -36,7 +36,7 @@ test('a LAAT/i named by the old key leaves a ship under way and comes home',()=>
   const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[a,b],sides:[{faction:'republic',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:[1,2].map(wingNo=>({craft:'laat',n:4,wingNo}))}],[{design:'B',air:[]}]]});
   const U=[...w.units.values()],u=U.find(x=>x.side===0),t=U.find(x=>x.side===1),S=[...w.squads.values()].filter(s=>s.home===u.id),until=(f,m)=>{const t0=w.time;while(!f()&&w.time-t0<m)R.tick(w,.25);return f();};
   w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=[u.pos[0]+400000,u.pos[1],u.pos[2]];R.orderGroup(w,t.group,{type:'hold'});R.orderGroup(w,u.group,{type:'course',hdg:u.yaw+.9});u.p={...u.p,airCtl:999};
-  assert.equal(S.length,2);for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});
+  assert.equal(S.length,2);for(const q of w.wings.values())R.orderWing(w,q.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */);
   assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),300),ship+': all are out');until(()=>false,15);for(const q of w.wings.values())q.recall=true;
   assert.ok(until(()=>S.every(s=>s.state==='docked'),120),ship+': all are home');assert.equal(S.reduce((n,s)=>n+s.n,0),8,ship+': none lost');}
 });

@@ -11,7 +11,7 @@ function world(ship,air,edit={}){
  return {w,u,S:[...w.squads.values()].filter(s=>s.home===u.id)};
 }
 const wing=(craft,sq,n=12)=>Array.from({length:sq},(_,i)=>({craft,n,wingNo:1+Math.floor(i/6)}));
-const go=w=>{for(const g of w.wings.values())assert.equal(R.orderWing(w,g.id,{type:'auto'}),true);},recall=w=>{for(const g of w.wings.values())g.recall=true;};
+const go=w=>{for(const g of w.wings.values())assert.equal(R.orderWing(w,g.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */),true);},recall=w=>{for(const g of w.wings.values())g.recall=true;};
 const until=(w,done,most)=>{const t0=w.time;while(!done()&&w.time-t0<most)R.tick(w,.25);return done();};
 const flown=S=>S.reduce((n,s)=>n+s.n,0);
 test('every mouth has a way that keeps clear of its own hull, and a gate outside it',()=>{

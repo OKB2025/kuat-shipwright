@@ -10,7 +10,7 @@ function world(ship,air,edit={}){
  return {w,u,S:[...w.squads.values()].filter(s=>s.home===u.id)};
 }
 const wing=(craft,sq,n=12)=>Array.from({length:sq},(_,i)=>({craft,n,wingNo:1+Math.floor(i/6)}));
-const go=(w,type='auto')=>{for(const g of w.wings.values())assert.equal(R.orderWing(w,g.id,{type}),true);};
+const go=(w,type='auto')=>{for(const g of w.wings.values())assert.equal(R.orderWing(w,g.id,type==='auto'?{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}:{type})/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */,true);};
 const doors=u=>{u.hatchOpen=1;u.hatchOpenById=Object.fromEntries(u.p.mouths.map((m,i)=>[String(m.hatchId??'mouth:'+i),1]));};
 const box=q=>{const d=R.standDims(R.CRAFT[q.craft]),along=(q.ax===0)!==!!q.turn;return along?[d[0]/2,d[1]/2]:[d[1]/2,d[0]/2];};
 function clear(list){for(let i=0;i<list.length;i++)for(let j=0;j<i;j++){const p=list[i],q=list[j];if(p.bay!==q.bay)continue;const a=box(p),b=box(q);assert.ok(Math.abs(p.at[0]-q.at[0])>=a[0]+b[0]-.11||Math.abs(p.at[2]-q.at[2])>=a[1]+b[1]-.11,`${p.sq}:${p.id} stands in ${q.sq}:${q.id}`);}}
@@ -41,7 +41,7 @@ test('the wing is out sooner than by the count alone (2026-12-28: side by side t
  const a=time(true),z=time(false);assert.ok(a.out<z.out,`out ${a.out} s, by the count ${z.out} s`);assert.ok(a.home-z.home<30/* 2026-12-28 (expectation changed; user「何故一度発艦してから停止するのか」): 15 before; they do not wait off the hatch any more, so those out sooner are farther off when they are called back 10 s after the last (docs/launch-rate-2026-12-28.md) */,`home ${a.home} s, by the count ${z.home} s`);
 });
 test('a lift nobody asks for any more is over: the squadron is on its places, the mouth is free at once, and a new order starts it afresh with the doors open',()=>{
- for(const later of [.25,.5,2,8]){const {w,u,S}=world('dreadnaught',wing(X,1));for(let t=0;t<30&&!S[0].lift;t+=.25)R.tick(w,.25);assert.ok(u.mq[0]>S[0].lift.t0&&u.mq[0]>w.time+5,'its mouth is kept for it');const back=v=>{for(const g of w.wings.values())g.recall=v;};back(true);for(let t=0;t<later;t+=.25)R.tick(w,.25);
+ for(const later of [.25,.5,2,8]){const {w,u,S}=world('dreadnaught',wing(X,1));go(w);for(let t=0;t<30&&!S[0].lift;t+=.25)R.tick(w,.25);assert.ok(u.mq[0]>S[0].lift.t0&&u.mq[0]>w.time+5,'its mouth is kept for it');const back=v=>{for(const g of w.wings.values())g.recall=v;};back(true);for(let t=0;t<later;t+=.25)R.tick(w,.25);
   if(later>=2){assert.equal(S[0].lift,null);assert.ok(u.mq[0]<=w.time,'and free again');assert.equal(R.deckParked(w,u).length,4,'as many as the deck holds');}back(false);go(w,'auto');const t0=w.time;while(S[0].state==='docked'&&w.time-t0<60)R.tick(w,.25);
   assert.equal(S[0].state,'out');assert.ok(w.time-t0<12,`out ${w.time-t0} s after the new order, ${later} s after the recall`);assert.ok(S[0].ops.t0>w.time-.26,'its launch time is now');assert.ok(R.mouthOpen(u,R.mouthsOf(u)[0],0)>.99,'through open doors');}
 });
