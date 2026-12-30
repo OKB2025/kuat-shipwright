@@ -1,0 +1,32 @@
+# 艦隊戦の勝敗を3つの版で測るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 艦隊戦の勝敗（一時）
+on:
+  push:
+    branches: ['shots/fleet-numbers']
+permissions:
+  contents: read
+concurrency:
+  group: fleet-numbers
+  cancel-in-progress: true
+jobs:
+  battles:
+    name: 戦い ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          git fetch -q --depth=1 origin 23165c1ccc561a4bae578fa16e5720d01074e2ae 6f258e703682b430553852cf39c96fbb67016c16 9aafe9906c32aa71f8a6a1bae0159770bc114b52
+          mkdir -p "$RUNNER_TEMP/w"
+          git worktree add -q --detach "$RUNNER_TEMP/w/M0" 23165c1ccc561a4bae578fa16e5720d01074e2ae
+          git worktree add -q --detach "$RUNNER_TEMP/w/MN" 6f258e703682b430553852cf39c96fbb67016c16
+          git worktree add -q --detach "$RUNNER_TEMP/w/CW1" 9aafe9906c32aa71f8a6a1bae0159770bc114b52
+          for r in M0 MN CW1; do python3 .github/fleet-numbers/patch.py "$RUNNER_TEMP/w/$r"; done
+          xargs -P4 -L1 -a .github/fleet-numbers/list${{ matrix.part }}.txt bash .github/fleet-numbers/run.sh

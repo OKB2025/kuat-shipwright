@@ -1,0 +1,15 @@
+T2 MN empire cis 2
+T2 MN Iemp Ccis 2
+T3 CW1 Vrep Ccis 2
+T3 CW1 empire cis 3
+T3 CW1 Iemp Ccis 3
+T3 CW1 republic cis 3
+T0 M0 Iemp Ccis 4
+T0 M0 republic cis 4
+T0 M0 Vrep Ccis 4
+T0 M0 empire cis 5
+T2 MN republic cis 5
+T2 MN Vrep Ccis 5
+T2 MN empire cis 6
+T2 MN Iemp Ccis 6
+T3 CW1 Vrep Ccis 6
