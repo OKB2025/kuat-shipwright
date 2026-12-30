@@ -3307,7 +3307,7 @@
   },
   "turbulent": {
    "combat": {
-    "sha256": "fe34dce3e332b059ff6134e42abb8b967d966fb10955ae72e1fbe7f8a43ea26e"
+    "sha256": "496d93b4037e8f88885e5a80022c3db22fc727f639ae358745e93fb809e095cc"
    },
    "design": {
     "sha256": "4e11e951ca1b7fbeb4c75f3229461a57da7933cf7ecf6e73c22e91aa7ba0fb8b",
@@ -3315,8 +3315,8 @@
     "blueprintSha256": "edab55130605d0277a1c08481503b03307f2f0820a02a886b23589a3eb181cbe"
    },
    "prepared": {
-    "sha256": "2b62689eacaa1f366aa62266852543d09fdd34af21f471669b6f45b4e6b1beb5",
-    "jsonSha256": "d47cb7160bec2df1ad670dc58de6263fb22c92a44df473eadc9a459df1d042b2"
+    "sha256": "e85ad11a9678d48c4b07bac4be6a199100f23aabb4d0abf84de289def4bb0b39",
+    "jsonSha256": "ea6074fcd91cd0a768beebac93acefe8ffaf6012680ebd3f86d1246529c71989"
    },
    "listing": {
     "name": "タービュレント級スター・デストロイヤー",
