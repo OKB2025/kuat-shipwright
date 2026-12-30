@@ -20,7 +20,7 @@ test('the civilian examples are listed as such, and are no fighting side\'s own'
 });
 
 test('the containers are real holds, part by part, made of nothing special',()=>{
- for(const [k,n] of [['container_transport',158],['munificent_container',560],['bulk_freighter',4],['cargo_spaceship',10],['freighter_spacecraft',5],['aril_freighter',64]]){const d=design(k),h=holds(d);assert.equal(h.length,n,k);assert.ok(h.every(p=>p.k==='struct'&&p.zoneFill==='storage'));assert.ok(h.every(p=>{const z=d.zoneContents[C.ZONE_STRUCT_BASE+p.id];return k==='munificent_container'?z?.gas===1&&z.compress===3/* full of compressed gas (user「貨物は圧縮で大量積載して結構遅めでいい」) */:z?.supply===.5;}),'loaded');assert.ok(d.parts.every(p=>C.PARTS[p.k]),'kinds of the parts list only');}
+ for(const [k,n] of [['container_transport',158],['munificent_container',560],['bulk_freighter',4],['cargo_spaceship',10],['freighter_spacecraft',5],['aril_freighter',64]]){const d=design(k),h=holds(d).filter(p=>!/庫/.test(p.label)/* 2026-12-30: its three stores of gas and stores, zone boxes until then, are structures too (docs/zone-by-structure-2026-12-30.md) */);assert.equal(h.length,n,k);assert.ok(h.every(p=>p.k==='struct'&&p.zoneFill==='storage'));assert.ok(h.every(p=>{const z=d.zoneContents[C.ZONE_STRUCT_BASE+p.id];return k==='munificent_container'?z?.gas===1&&z.compress===3/* full of compressed gas (user「貨物は圧縮で大量積載して結構遅めでいい」) */:z?.supply===.5;}),'loaded');assert.ok(d.parts.every(p=>C.PARTS[p.k]),'kinds of the parts list only');}
 });
 
 test('the converted Munificent has no gun, no plating and no antenna, and is slow under its load of compressed gas',()=>{
