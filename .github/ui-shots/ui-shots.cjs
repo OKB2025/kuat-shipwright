@@ -38,8 +38,8 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
     say('SHIPS',await m.js(()=>{const st=__msn.st,l=__msn.ships(),out=[];const hit=[u=>{u.sec[1].s*=.55;u.mods.forEach((v,i)=>{if(i%17===5)u.mods[i]=0;});},u=>{u.secLost.push(4);u.sec[4].s=0;for(const i of [1,2,3])u.sec[i].s*=.55;u.mods.forEach((v,i)=>{if(u.secOf[i]===4||i%6===2)u.mods[i]=0;});},u=>{for(const i of [0,4]){u.secLost.push(i);u.sec[i].s=0;}for(const i of [1,2,3])u.sec[i].s*=.45;u.mods.forEach((v,i)=>{if(i%3===1)u.mods[i]=0;});u.crew*=.6;}];
       const pick=[0,1,5,9].map(i=>l[i]).filter(Boolean);pick.forEach((sh,i)=>{const d=__msn.design(sh),u=Core.fleetUnit('x',d.key,d.p,0);hit[(i+1)%3](u);out.push(__msn.mend(st,sh,u));});__msn.save();return JSON.stringify([l.length,out]);}));
     await m.js(()=>{__msn.ui.tab='fleet';__msn.advance(60);});await m.wait(2500);const at=async n=>{await m.js(()=>{const h=[...document.querySelectorAll('h3')].find(e=>/傷んだままの艦/.test(e.textContent)&&e.getClientRects().length);h?.scrollIntoView({block:'start'});});await m.wait(700);await m.shot(n);await m.audit(n);};
-    await at('1-first-aid');await m.js(()=>__msn.advance(6*86400));await m.wait(1200);await at('2-damaged');await m.js(()=>document.querySelector('[data-msn^="slip:"]').click());await m.wait(1000);await at('3-one-on-slip');
-    await m.js(()=>{window.KSI18n?.setLanguage?.('en');});await m.wait(1500);await m.js(()=>{const e=document.querySelector('.ms-hurt');e?.scrollIntoView({block:'center'});});await m.wait(500);await m.shot('4-en');});await m.context.close();}}
+    await at(size+'-1-first-aid');await m.js(()=>__msn.advance(6*86400));await m.wait(1200);await at(size+'-2-damaged');await m.js(()=>document.querySelector('[data-msn^="slip:"]').click());await m.wait(1000);await at(size+'-3-one-on-slip');
+    await m.js(()=>{window.KSI18n?.setLanguage?.('en');});await m.wait(1500);await m.js(()=>{const e=document.querySelector('.ms-hurt');e?.scrollIntoView({block:'center'});});await m.wait(500);await m.shot(size+'-4-en');});await m.context.close();}}
  };
  await G[group]();await browser.close();
 })().catch(e=>{console.error(e);process.exit(1);});
