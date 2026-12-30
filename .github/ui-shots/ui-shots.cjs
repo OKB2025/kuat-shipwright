@@ -36,11 +36,9 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  const cam=(th,ph,k=1)=>m.js(([th,ph,k])=>{const c=__yard.view().cam;c.th=th;c.ph=ph;if(!window.__r0||k===0)window.__r0=c.r||c.dist||0;const f=c.r!=null?'r':'dist';if(k>0&&c[f])c[f]=window.__r0*k;dispatchEvent(new Event('resize'));},[th,ph,k]);
  const K='defender_cruiser',look=async(n,at,th,ph,r)=>{await m.js(([at,th,ph,r])=>{const c=__yard.view().cam,b=__yard.meshStore.bounds;window.__b=JSON.stringify(b).slice(0,300);window.__c=JSON.stringify(c).slice(0,300);c.th=th;c.ph=ph;c.r=r;c.target=at;dispatchEvent(new Event('resize'));},[at,th,ph,r]);await m.wait(2500);await m.shot(n);say('cam',n,await m.js(()=>window.__b+' '+window.__c));};
  await m.step(K,async()=>{await m.js(k=>__yard.openExample(k),K);await m.js(()=>__yard.title.hide());await ready();await m.js(()=>{window.__r0=0;});say('ERR',K,await m.js(()=>JSON.stringify({n:__yard.ship.name,air:(__yard.ship.plannedAir||[]).map(r=>r.name+' '+r.count),w:(__yard.stats?.warnings||[]).map(w=>w.lv+' '+w.text.slice(0,50))})));
-  for(const [n,th,ph,z] of group==='phone'?[['front',.65,1.05,1]]:[['front',.65,1.05,1],['near',.75,.95,.55],['stern',2.7,1.0,1],['belly',.7,2.2,1],['side',1.57,1.45,1]]){await cam(th,ph,z);await m.wait(2500);await m.shot(K+'-'+n);}});
- if(group==='desk')await m.step('mouth',async()=>{const at=await m.js(()=>{const b=__yard.meshStore.bounds,c=b.center||b.c||(b.min?b.min.map((v,i)=>(v+b.max[i])/2):[0,0,0]);return [560-Number(c[0]),45.2-Number(c[1]),95-Number(c[2])];});say('at',at);
+  for(const [n,th,ph,z] of [['front',.65,1.05,1]]){await cam(th,ph,z);await m.wait(2500);await m.shot(K+'-'+n);}});
+ if(group==='desk')await m.step('mouth',async()=>{const at=[560-497.86,45.2-68.15,95];say('at',at);
   for(const v of ['after','before']){if(v==='before'){await m.js(async()=>{const d=await (await fetch('.github/ui-shots/before.json')).json();__yard.setShip(__yard.C.deserialize(d));});await ready();}
-   await look('mouth-'+v,at,1.35,1.4,110);await look('mouth-'+v+'-raw',[560,45.2,95],1.35,1.4,110);}});
- if(group==='desk')await m.js(k=>__yard.openExample(k),K).then(ready);
- await m.step('trial',async()=>{await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on,300000);await m.settle();await m.wait(4000);await m.shot('trial');await m.wait(6000);await m.shot('trial-1');});
+   await look('mouth-'+v,at,1.35,1.4,110);if(v==='after'){await look('flank',[120,-10,60],1.3,1.25,620);await look('head',[330,0,0],.6,1.15,620);await look('tail',[-330,10,0],2.5,1.1,560);await look('guns',[-10,50,0],1.1,.75,520);}}});
  await browser.close();
 })().catch(e=>{say('FAILED all',String(e.message).slice(0,500));process.exit(1);});
