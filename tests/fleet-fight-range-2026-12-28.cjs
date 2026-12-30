@@ -52,7 +52,7 @@ test('the stronger side closes for the decision, the weaker does not', () => {
 
 test('the menu\'s battle: two Venators stop at the distance they chose, bow on, with their plant in their guns', () => {
   const {w, a: [a], z: [z]} = battle(['venator'], ['venator']);let g = 0, n = 0, least = Infinity;
-  run(w, 90, () => { least = Math.min(least, dist(a, z)); if (w.time > 40) for (const u of [a, z]) { n++; g += u.gunFiredTT * 4 * TT * C.weaponInputFactor(u.p) / (u.p.grid.P - u.p.grid.fixed); } });
+  run(w, 90, () => { least = Math.min(least, dist(a, z)); if (w.time > 40) for (const u of [a, z]) { n++; g += u.gunFiredTT * 4 * TT * C.weaponInputFactor(u.p) / (u.p.grid.P - u.p.grid.fixed) / u.steady/* 2026-12-30 at the pace of the long exchange (docs/long-battles-2026-12-30.md) */; } });
   const sd = w.groups.get(a.group).tf.rng.d;assert.ok(least > 7000, `${least} m`); assert.ok(Math.abs(dist(a, z) - sd) < sd * .03, `at ${dist(a, z)} m, bound for ${sd} m`); assert.ok(g / n > .85, `guns ${g / n}`);
   for (const [u, t] of [[a, z], [z, a]]) assert.ok(turn(u.yaw - bearing(u, t)) < .1, 'the flagship keeps its bow on the enemy');
 });
@@ -115,11 +115,13 @@ test('a ship does not turn its field on an enemy that would leave it open to ano
   p.firingAt = null;assert.equal(C.fleetTargetCandidates(u, z, 20000, null, false).find(r => r.target === q).open, 0, 'nobody fires at it: free to choose');
 });
 
-test('three Venators come at a Lucrehulk from two sides, and the fire that comes past its field decides it', () => {
+// 2026-12-30 The judgement of these two is what a side goes by once it is much the stronger; between even sides the long exchange stands in its place (docs/long-battles-2026-12-30.md), so they are measured with that off.
+const pressed = fn => { const L = vm.runInContext('Rts.LONG', x), was = L.on;L.on = false;try { return fn(); } finally { L.on = was; } };
+test('three Venators come at a Lucrehulk from two sides, and the fire that comes past its field decides it', () => pressed(() => {
   const {w, a, z} = battle(['lucrehulk'], ['venator', 'venator', 'venator'], 30), g = w.groups.get(z[0].group);let wide = 0, quiet = false;
   run(w, 200, () => { if (g.tf?.pincer) { const b = z.filter(u => !u.dead).map(u => bearing(a[0], u)); for (const i of b) for (const j of b) wide = Math.max(wide, turn(i - j)); quiet ||= z.some(u => u._run?.quiet); } });
   assert.ok(wide > 1.3, `the halves stand ${wide.toFixed(2)} rad apart`);assert.ok(quiet, 'silent on the way round');assert.equal(w.result?.winner, 1, JSON.stringify(w.result));
-});
+}));
 
 test('a side does not press in between the ends of a broad line', () => {
   const {a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 14), put = gap => z.forEach((u, i) => { u.pos = [7000, 0, (i - 2.5) * gap]; });a.forEach((u, i) => { u.pos = [-7000, 0, (i - 1) * 1700]; });
@@ -130,10 +132,10 @@ test('a side does not press in between the ends of a broad line', () => {
 // in a line of 15 to 17.5 km they can still be caught between one that ran past and one far off to the side.
 // 2026-12-30 with the ships' reverse thrust (docs/reverse-thrust-2026-12-28.md) the Munificents that get the worst of it back off with their bows to the enemy and come again, where they were sunk in their turn: fewer go down in 130 s, and at 2 km a ship two Venators fall
 // to their bow guns between the one that ran past and those that came again. Over 1.5, 1.75, 2, 2.3, 2.6, 3, 3.5 and 4 km a ship, to 300 s, Venators lost of 24 and Munificents down of 48: 5 and 34 on main 5beb4939, 6 and 16 with the five changes, 4 and 36 with those but for the backing.
-test('three Venators get the better of six Munificents, in lines from 7.5 to 13 km broad', () => {
+test('three Venators get the better of six Munificents, in lines from 7.5 to 13 km broad', () => pressed(() => {
   const out = [1750, 2000, 2600, 3500]/* 2026-12-30 was 1500, 2000, 2600. With strength counted by the fire kept up and the shield (docs/missile-strength-2026-12-30.md) the two are even, not the Munificents 1.5 to 1; over the eight distances above, to 170 s, 5 Venators of 24 lost and 19 Munificents of 48 down before, 7 and 16 now, and at 1500 m three of each */.map(gap => { const {w, a, z} = battle(['venator', 'venator', 'venator'], Array(6).fill('munificent'), 30);z.forEach((u, i) => { u.pos[2] = (i - 2.5) * gap; });run(w, 130);return [a.filter(u => u.dead || u.out).length, z.filter(u => u.dead || u.out).length]; });
   const n = k => out.reduce((m, x) => m + x[k], 0);assert.ok(out.filter(x => x[0] === 0).length >= 3 && n(1) >= 6 && n(1) >= n(0) * 2, `Venators lost / Munificents down: ${out.join(' ')}`);
-});
+}));
 
 test('a ship alone, or one great ship with its escorts, is not split', () => {
   const {w, z} = battle(['lucrehulk'], ['venator', 'cr90', 'cr90'], 30), g = w.groups.get(z[0].group);let split = false;run(w, 60, () => { split ||= !!g.tf?.pincer; });assert.ok(!split);
