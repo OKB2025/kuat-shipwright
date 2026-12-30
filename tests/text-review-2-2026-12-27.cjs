@@ -30,10 +30,10 @@ test('every way a battle ends reads in English',()=>{
  for(const [a,b,o]of [[.8,.65,{time:600}],[.65,.8,{time:600}],[.6,.55,{time:600}],[.7,.7,{time:600}],[1,.24],[.2,1],[.49,.49,{breakAt:.5}]])noJa(said(end(a,b,o))+' 経過 12:34');
  for(const s of ['敵艦隊に戦闘可能な艦がなくなりました。 経過 1:00','自軍に戦闘可能な艦がなくなりました。 経過 1:00','両軍が同時に敗北条件を満たしました。 経過 1:00','両軍が同時に敗北条件を満たしました。引き分けです'])noJa(s);
 });
-test('no time limit means two hours in a siege, and the setup says so; the rules under it are those of the kind of battle',()=>{
- assert.equal(run('R.SIEGE.timeLimit'),7200);const line=app.split('\n').find(l=>l.includes('data-scvic="timeLimit"')&&l.includes('VOY_TIME.map')),src=line.match(/<select data-scvic="timeLimit">(\$\{.*?\.join\(''\)\})<\/select>/)[1];
+test('no time limit means six hours in a siege, and the setup says so; the rules under it are those of the kind of battle',()=>{
+ assert.equal(run('R.SIEGE.timeLimit'),21600)/* 2026-12-30 expectation changed (user「事実上無制限にするべきでは？」, 「この形で作る」; docs/ground-unlimited-2026-12-30.md): six hours, as a landing on ground without an edge may take; was two */;const line=app.split('\n').find(l=>l.includes('data-scvic="timeLimit"')&&l.includes('VOY_TIME.map')),src=line.match(/<select data-scvic="timeLimit">(\$\{.*?\.join\(''\)\})<\/select>/)[1];
  run(cut('const VOY_BREAK','function voyScenarioHTML'));const opts=siege=>{x.s={siege,victory:{breakAt:.25,timeLimit:0}};return run('`'+src+'`');};
- assert.match(opts(null),/>なし</);assert.match(opts({attacker:0}),/>指定なし（惑星攻略戦は2時間）</);noJa('指定なし（惑星攻略戦は2時間）');
+ assert.match(opts(null),/>なし</);assert.match(opts({attacker:0}),/>指定なし（惑星攻略戦は6時間）</);noJa('指定なし（惑星攻略戦は6時間）');
  for(const m of app.match(/<p class="note">\$\{s\.siege \? '([^']*)' : '([^']*)'\}<\/p>/).slice(1))noJa(m);
 });
 test('the stores of a squadron are not named twice',()=>{
