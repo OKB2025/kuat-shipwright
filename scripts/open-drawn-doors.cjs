@@ -13,8 +13,8 @@ const BROADSWORD={room:/^兵員室（8席）$/,face:'aft',lobby:[.2,.78,-1.38,1.
 const DOORS={broadsword_mavr:BROADSWORD,broadsword_mavr_aa:BROADSWORD,broadsword_mavr_howitzer:BROADSWORD,broadsword_mavr_missile:BROADSWORD,broadsword_mavr_rail:BROADSWORD,
  chariot_lavr_apc:{room:/^兵員室$/,face:'aft',lobby:[.17,1.05,-.86,.99,2.65,.86],to:1,leafM:.55},
  chariot_lavr_turret:{room:/^兵員室（6席）$/,face:'aft',lobby:[.17,1.05,-.86,.99,2.65,.86],to:1,leafM:.55,move:[[/^エネルギーセル$/,[1.15,0,0]]]},
- scythe_havr:{room:/^兵員室（24席）$/,face:'aft',lobby:[1.33,2.46,-4.66,2.09,4.34,-1.94],to:2.1,leafM:.3},
- scythe_havr_rail:{room:/^兵員室（24席）$/,face:'aft',lobby:[1.33,2.46,-4.66,2.09,4.34,-1.94],to:2.1,leafM:.3}};
+ scythe_havr:{room:/^兵員室（24席）$/,face:'aft',lobby:[1.33,2.46,-4.66,2.09,4.34,-1.94],to:2.1,leafM:.36/* with the dark plate behind the leaf, which shows round its corners */},
+ scythe_havr_rail:{room:/^兵員室（24席）$/,face:'aft',lobby:[1.33,2.46,-4.66,2.09,4.34,-1.94],to:2.1,leafM:.36/* with the dark plate behind the leaf, which shows round its corners */}};
 const r4=v=>+v.toFixed(4),boxOf=p=>[p.c[0]-p.room[0]/2,p.c[1]-p.room[2]/2,p.c[2]-p.room[1]/2,p.c[0]+p.room[0]/2,p.c[1]+p.room[2]/2,p.c[2]+p.room[1]/2];
 const put=(p,b)=>{p.c=[0,1,2].map(i=>r4((b[i]+b[i+3])/2));p.room=[r4(b[3]-b[0]),r4(b[5]-b[2]),r4(b[4]-b[1])];p.d=+Math.cbrt(p.room[0]*p.room[1]*p.room[2]).toFixed(6);};
 function openDoor(C,ship,D){

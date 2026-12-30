@@ -5407,11 +5407,11 @@ const doorCol=h=>typeof h.paint==='string'&&/^#[0-9a-f]{6}$/i.test(h.paint)?[1,3
 const doorScale=b=>{const s=[0,1,2].map(i=>b[i+3]-b[i]).sort((a,c)=>a-c)[1];return C.clamp(s/24,.05,1);};
 // 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」) The leaf of a man's door (Core HAND_DOOR_M2) without a colour of its own is what the design has there, in the colours of its parts and as thick as it is: a ship's leaf would stand .2 m out of so small a vehicle.
 function meshHandDoor(ship,h,panel,open){
- const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
+ const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);if(!panel.flap)q[panel.axis]+=panel.side*panel.travel*C.clamp(open||0,0,1);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
  for(const [id,n] of panel.by){const p=ship.parts.find(q=>q.id===id),col=doorCol({paint:p?.paint})||[174,180,184],end=at+n*9;for(;at<end;at+=9){triangleMesh(g,[0,3,6].flatMap(j=>turn(at+j,0)),col,42);triangleMesh(g,[0,6,3].flatMap(j=>turn(at+j,-.004)),col,42);}}return g;
 }
 function meshSlidingHatchPanel(ship,h,panel,open=0){
- if(panel.by&&C.drawnLeaf(h))return meshHandDoor(ship,h,panel,open);
+ if(panel.by&&(h.leaf==='parts'||panel.flap&&C.drawnLeaf(h)))return meshHandDoor(ship,h,panel,open);
   const own=doorCol(h),ob=own&&C.openingBounds(ship,h),sc=ob?doorScale(ob):1,shade=k=>own.map(v=>Math.round(v*k));
   const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
   const flap=panel.flap/* #87 a flap leaf turns about its hinge instead of sliding */,point=(i,lift)=>{const q=[T[i],T[i+1],T[i+2]].map((v,k)=>v+offset[k]+h.n[k]*lift);return flap?C.flapPoint(q,flap,open):q;},thick=flap&&T.length?C.sub(C.flapPoint(C.add([T[0],T[1],T[2]],h.n),flap,open),C.flapPoint([T[0],T[1],T[2]],flap,open)):h.n,key=p=>p.map(v=>Math.round(v*1000)).join(',');

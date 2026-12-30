@@ -711,15 +711,15 @@
   },
   "scythe_havr": {
    "file": "assets/source/examples/scythe_havr.json.gz",
-   "gzip_sha256": "61b971a3048fa4cad00349bc7a136c14e13ea9eb138c3bcd0d2960f1c7bb8e8e",
-   "source_sha256": "1510adf6ca864ba999e2c3926c729c436eb8890acc0cc9846ad99e1f260081a2",
-   "source_bytes": 703218
+   "gzip_sha256": "4e2f9f67084b8a6e2b9e4a1f4f773869dc0d5d072852ea2ab1e6288b5aabb3f6",
+   "source_sha256": "afe9fa9e80aa14fb95af5175eadd3debe1d19616851e5c0af5818805b0e42da0",
+   "source_bytes": 703219
   },
   "scythe_havr_rail": {
    "file": "assets/source/examples/scythe_havr_rail.json.gz",
-   "gzip_sha256": "679437aa59181fa285e6d3ab999f0241aa688f36710cd53db4c94d3c4bfa618b",
-   "source_sha256": "8d85904fc482cf040dc78bd23a82d6517c79259f5231cd4e071726e5ec18d57a",
-   "source_bytes": 827620
+   "gzip_sha256": "1af4d5bdd3cfabf897e382e552cc75c83ac5556dd41f095bf0175b16f5be2c55",
+   "source_sha256": "e7d37ccf7b3b6befbefa46d43e0b7292835e2411135dbf8385463503c6a61384",
+   "source_bytes": 827621
   },
   "secutor": {
    "file": "assets/source/examples/secutor.json.gz",
