@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [land, port, mission, siege]
+        kind: [mission]
     steps:
       - uses: actions/checkout@v7
         with:

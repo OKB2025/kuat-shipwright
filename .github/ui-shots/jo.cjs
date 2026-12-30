@@ -14,8 +14,8 @@ const PORT=KIND==='port',VP=PORT?[402,874]:[874,402];
  let bad=0;
  try{
   if(KIND==='mission'){
-   say('MISSION',await ev("(()=>{window.KSPreload?.stop?.();MS=msNew('empire');MS.started=true;for(const t of voyObTgs(MS.ob))MS.at[t.id]=MS.home;for(let i=0;i<20&&!MS.foes.length;i++)msSpawnFoe(MS);msUI.foe=MS.foes[0].id;const f=MS.foes[0];return [MS.faction,f.faction,f.sys,MS.foes.length].join();})()"));
-   for(let i=0;i<8&&!(await ev("!!(voy.w&&msUI.battle)"));i++){await ev("window.__go=msBattleGo().then(()=>1,e=>{console.error('GO '+e.stack);})");await wait(4000);say('GO',i,await ev("[!!voy.w,!!msUI.battle,document.querySelector('.toast')?.textContent||''].join()"));}
+   say('MISSION',await ev("(()=>{window.KSPreload?.stop?.();MS=msNew('empire');msUI.pick=msUI.pick||{};msEditDone();msUI.foe=MS.foes[0].id;const f=MS.foes[0];return [MS.faction,f.faction,f.sys,MS.foes.length].join();})()"));
+   for(let i=0;i<8&&!(await ev("!!(voy.w&&msUI.battle)"));i++){await ev("window.__go=msBattleGo().then(()=>1,e=>{console.error('GO '+e.stack);})");await wait(4000);say('GO',i,await ev("[!!voy.w,!!msUI.battle,document.querySelector('.toast')?.textContent||'',MS&&msSortieTgs(MS).length,[...document.querySelectorAll('dialog[open],.sheet,[role=dialog]')].filter(e=>e.getClientRects().length).map(e=>e.innerText.slice(0,120)).join('|')].join()"));}
    await page.evaluate(()=>__fk.start());
   }else{
    await ev(`(()=>{window.KSPreload?.stop?.();hideTitle();voyOpen('setup');voyEnsureExamples();const s=voy.setup=voyNewSetup();Object.assign(s,{seed:5,seedFixed:true,region:'naboo',siege:null${PORT?",own:'republic',foe:'cis'":''}});${KIND==='siege'?"s.siege=R.normalizeSiege({attacker:0,planet:'fondor'});":''}voyOb(s.own);voySetupFix(s);voyRenderSetup?.();window.__started=voyStartBattle().then(()=>'began',e=>{console.error('START '+e.stack);});})()`);
