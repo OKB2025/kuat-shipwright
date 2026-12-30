@@ -13482,6 +13482,55 @@ const GM_BAND_FILL=['#43404f','#3b3118','#2b2339','#35241a','#13303a','#2e1b2f',
 const GM_ROUTE_SIGN=['','①','②','③','④','⑤'];
 const GMAP={};
 const gmP=at=>[at[0]*GM_U,at[1]*GM_U];
+// 2026-12-30 (user「全体の銀河地図の見た目もリアルに変えて」) The sky under the map: a picture of the galaxy made from numbers (scripts/build-galaxy-map.py) and,
+// over it, stars drawn here: more and finer ones the nearer the map is brought, thick where the picture is bright and in its colours. Both are kept only while
+// a map is on screen. When the picture cannot be loaded the map stands on its old region bands.
+const GM_PIC={src:'data/galaxy-map.webp?v=a2a9c02b3b',x:-50.5,y:-36.5,w:280,n:64,img:null,ok:false,bad:false,lum:null,cells:new Map(),sprites:null,wait:null};   // x, y, w: the square it covers (map units)
+const GM_STAR={cell:24,px:92,per:42,levels:9};   // a cell's side at the coarsest level (map units), its least size on screen, the stars tried in it
+const gmSkyOn=new Set();   // what is to be drawn again when the picture comes
+function gmPicLoad(){
+ if(GM_PIC.img||typeof Image==='undefined')return GM_PIC.wait;
+ const im=GM_PIC.img=new Image();im.decoding='async';im.src=GM_PIC.src;
+ return GM_PIC.wait=(im.decode?im.decode():new Promise((y,n)=>{im.onload=y;im.onerror=n;})).then(()=>{if(GM_PIC.img!==im)return;gmPicLight(im);GM_PIC.ok=true;GM_PIC.bad=false;for(const f of [...gmSkyOn])f();},()=>{if(GM_PIC.img!==im)return;GM_PIC.bad=true;for(const f of [...gmSkyOn])f();});}
+// The picture's light and colour in 64 × 64 squares: where the drawn stars stand thick, and their tint.
+function gmPicLight(im){
+ if(GM_PIC.lum)return;const n=GM_PIC.n,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return;
+ try{g.drawImage(im,0,0,n,n);const d=g.getImageData(0,0,n,n).data,o=GM_PIC.lum=new Float32Array(n*n*2);for(let i=0;i<n*n;i++){const r=d[i*4],b=d[i*4+2];o[i*2]=Math.min(1,(r+d[i*4+1]+b-34)/330);o[i*2+1]=(b-r)/Math.max(30,r+b);}GM_PIC.cells.clear();}catch(e){/* a page opened from a file may not read its pictures: the stars then stand evenly */}
+ c.width=c.height=0;}
+function gmSkyAt(x,y){const o=GM_PIC.lum,n=GM_PIC.n;if(!o)return [.3,0];const i=Math.floor((x-GM_PIC.x)/GM_PIC.w*n),j=Math.floor((y-GM_PIC.y)/GM_PIC.w*n);return i<0||j<0||i>=n||j>=n?[0,0]:[Math.max(0,o[(j*n+i)*2]),o[(j*n+i)*2+1]];}
+// The stars of one cell, the same every time: [x, y, brightness 0..1, tint 0 warm .. 3 blue].
+function gmStars(L,i,j){
+ const k=L+':'+i+':'+j;let a=GM_PIC.cells.get(k);if(a)return a;a=[];let h=(Math.imul(i+8191,73856093)^Math.imul(j+8191,19349663)^Math.imul(L+7,83492791))>>>0;
+ const rnd=()=>{h=(h+0x6D2B79F5)>>>0;let t=Math.imul(h^(h>>>15),1|h);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;},c=GM_STAR.cell/2**L;
+ for(let q=0;q<GM_STAR.per;q++){const x=(i+rnd())*c,y=(j+rnd())*c,u=rnd(),v=rnd(),w=rnd(),[l,b]=gmSkyAt(x,y);if(u<.10+.90*l)a.push(x,y,v**5,Math.max(0,Math.min(3,Math.floor(1.6+b*3.2+(w-.5)*2.6))));}
+ if(GM_PIC.cells.size>900)GM_PIC.cells.clear();GM_PIC.cells.set(k,a);return a;}
+const GM_TINT=['255,206,160','255,238,216','226,236,255','168,200,255'];
+function gmGlow(){
+ if(GM_PIC.sprites)return GM_PIC.sprites;return GM_PIC.sprites=GM_TINT.map(t=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),q=g.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.12,`rgba(${t},.9)`);q.addColorStop(.32,`rgba(${t},.22)`);q.addColorStop(1,`rgba(${t},0)`);g.fillStyle=q;g.fillRect(0,0,32,32);return c;});}
+// Draws the sky for a view: vb [x, y, w, h] in map units over a canvas of W × H css pixels.
+function gmSkyPaint(cv,vb,W,H){
+ const g=cv.getContext?.('2d');if(!g)return false;const d=Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+ const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#050811';g.fillRect(0,0,W,H);
+ if(GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
+  const n=GM_PIC.img.naturalWidth,u=n/GM_PIC.w,x0=Math.max(0,Math.floor((vb[0]-GM_PIC.x)*u)-1),y0=Math.max(0,Math.floor((vb[1]-GM_PIC.y)*u)-1),x1=Math.min(n,Math.ceil((vb[0]+vb[2]-GM_PIC.x)*u)+1),y1=Math.min(n,Math.ceil((vb[1]+vb[3]-GM_PIC.y)*u)+1);
+  if(x1>x0&&y1>y0)g.drawImage(GM_PIC.img,x0,y0,x1-x0,y1-y0,(GM_PIC.x+x0/u-vb[0])*k,(GM_PIC.y+y0/u-vb[1])*k,(x1-x0)/u*k,(y1-y0)/u*k);}
+ // Stars: each level's cells are half the size of the last's; the finest comes in as its cells open up.
+ const at=Math.log2(GM_STAR.cell*k/GM_STAR.px),top=Math.max(0,Math.min(GM_STAR.levels,Math.ceil(at))),glow=gmGlow(),near=Math.min(1,.5+Math.max(0,at)*.22);g.globalCompositeOperation='lighter';
+ for(let L=0;L<=top;L++){const c=GM_STAR.cell/2**L,come=L===top&&L>0?Math.max(0,Math.min(1,at-L+1)):1,lift=Math.min(1.5,.72+.2*(at-L));if(come<.03)continue;
+  for(let j=Math.floor(vb[1]/c),j1=Math.floor((vb[1]+vb[3])/c);j<=j1;j++)for(let i=Math.floor(vb[0]/c),i1=Math.floor((vb[0]+vb[2])/c);i<=i1;i++){const a=gmStars(L,i,j);
+   for(let q=0;q<a.length;q+=4){const b=a[q+2],x=(a[q]-vb[0])*k,y=(a[q+1]-vb[1])*k,z=.7+.9*b,al=Math.min(1,(.20+.8*b)*lift*near)*come;
+    if(b>.55){const e=(3+6*b)*Math.min(1.25,.7+.2*Math.max(0,at-L));g.globalAlpha=al;g.drawImage(glow[a[q+3]],x-e,y-e,e*2,e*2);}
+    else{g.globalAlpha=al;g.fillStyle=`rgb(${GM_TINT[a[q+3]]})`;g.fillRect(x-z/2,y-z/2,z,z);}}}}
+ g.globalAlpha=1;g.globalCompositeOperation='source-over';return true;}
+// The sky of one map (its canvas under the SVG), and giving it back when the map is off the screen.
+function gmSky(ctx){
+ const st=GMAP[ctx],root=st?.root,cv=root?.querySelector?.('.gm-cv');if(!cv||!st.vb)return;
+ if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();
+ root.classList.toggle('nopic',!gmSkyPaint(cv,st.vb,st.cw,st.ch)||GM_PIC.bad);}
+function gmSkyFree(ctx){
+ const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);gmPicDrop();}
+function gmPicDrop(){if(gmSkyOn.size)return;if(GM_PIC.img)GM_PIC.img.src='';GM_PIC.img=null;GM_PIC.wait=null;GM_PIC.ok=false;GM_PIC.cells.clear();}
 function gmCR(pts,closed){
  const n=pts.length;if(n<2)return '';const P=i=>closed?pts[((i%n)+n)%n]:pts[Math.max(0,Math.min(n-1,i))],f=v=>v.toFixed(1);
  let d=`M${f(P(0)[0])} ${f(P(0)[1])}`;
@@ -13501,7 +13550,7 @@ function gmStatic(){
  for(const [k,x,y] of G.REGION_LABELS)h+=`<g class="gm-k gm-rl" data-x="${x*GM_U}" data-y="${y*GM_U}"><text>${esc(G.REGIONS[k].name)}</text></g>`;
  for(const z of G.ZONES)h+=`<g class="gm-k gm-rl gm-zl" data-x="${z.label[0]*GM_U}" data-y="${z.label[1]*GM_U}"><text>${esc(z.name)}</text></g>`;
  h+='<g class="gm-links">';for(const e of G.EDGES)if(!e.route){const a=gmP(G.BY[e.a].at),b=gmP(G.BY[e.b].at);h+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;}h+='</g>';
- for(const r of G.ROUTES)h+=`<path class="gm-route r${r.n}" d="${gmCR(r.pts.map(gmP),false)}"/>`;
+ for(const cls of ['gm-route-c','gm-route'])for(const r of G.ROUTES)h+=`<path class="${cls} r${r.n}" d="${gmCR(r.pts.map(gmP),false)}"/>`;   // a dark edge first: the lines cross the bright core
  for(const r of G.ROUTES){const m=gmP(r.mark);h+=`<g class="gm-k gm-badge" data-x="${m[0]}" data-y="${m[1]}"><title>${esc(r.name)}</title><circle r="7.5"/><text y="3.6">${r.n}</text></g>`;}
  // v23 The theatres (戦域) of the era shown: their squares, named at the top left corner.
  for(const t of G.THEATERS){const b=G.theaterBox(t),[x,y]=gmP([b.x0,b.y0]),w=b.span*GM_U;h+=`<rect class="gm-th e-${t.era}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" rx="3"/><g class="gm-k gm-thl e-${t.era}" data-th="${t.key}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><text x="4" y="-4">${esc(t.name)}</text></g>`;}
@@ -13526,7 +13575,7 @@ function galMapHTML(ctx){
  const st=GMAP[ctx]||(GMAP[ctx]={cx:90,cy:100,z:1}),bt=Galaxy.BATTLES,era=Galaxy.ERAS[st.era]?st.era:(st.era='gcw');
  const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="11"/><circle class="gs-here" r="7.5"/>${ac?`<circle class="gs-al" r="${t===1?6.6:5.8}" stroke="${ac}"/>`:''}<circle class="gs-dot" r="${t===1?4.3:3.5}" fill="${GM_REG_COL[s.region]||'#cfd8e0'}"/><text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
  const cf=gmFactionMarks();
- return `<div class="gm" data-gm="${ctx}" data-era="${era}"><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択"><g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-cfs">${cf.marks}</g></svg>
+ return `<div class="gm" data-gm="${ctx}" data-era="${era}"><canvas class="gm-cv" width="1" height="1" aria-hidden="true"></canvas><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択"><g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-cfs">${cf.marks}</g></svg>
  <div class="gm-ctl"><button type="button" data-gm-zoom="in" aria-label="拡大">＋</button><button type="button" data-gm-zoom="out" aria-label="縮小">－</button><button type="button" data-gm-zoom="fit" aria-label="銀河全体">全体</button><button type="button" data-gm-zoom="sel" aria-label="選んだ星系へ">◎</button></div><button type="button" class="gm-era-btn" data-gm-era aria-label="時代：${Galaxy.ERAS[era].name}（切り替え）">${Galaxy.ERAS[era].name}</button>${GM_ERA_LEGEND()}${gmFactionLegend()}</div>`;}
 // The view: centre (map units) and zoom (1 = the whole galaxy); s map units per screen pixel.
 function gmApply(ctx){
@@ -13535,7 +13584,7 @@ function gmApply(ctx){
  st.cx=C.clamp(st.cx,GM_BOX[0]+Math.min(w/2,bw/2)*.2,GM_BOX[2]-Math.min(w/2,bw/2)*.2);st.cy=C.clamp(st.cy,GM_BOX[1]+Math.min(h/2,bh/2)*.2,GM_BOX[3]-Math.min(h/2,bh/2)*.2);
  st.vb=[st.cx-w/2,st.cy-h/2,w,h];st.s=s;st.cw=r.width;st.ch=r.height;svg.setAttribute('viewBox',st.vb.map(v=>v.toFixed(2)).join(' '));
  if(st.ks!==s){st.ks=s;const k=s.toFixed(4);for(const g of svg.querySelectorAll('.gm-k'))g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${k})`);}
- gmLayout(ctx);}
+ gmSky(ctx);gmLayout(ctx);}
 // Names where they fit, on the side the system prefers or another; the rest hidden until zoomed in.
 const GM_SIDES={r:[7,4,'start'],l:[-7,4,'end'],t:[0,-8,'middle'],b:[0,16,'middle']};
 function gmLayout(ctx){
@@ -13595,6 +13644,8 @@ function gmBind(ctx,root){
  svg.addEventListener('wheel',e=>{e.preventDefault();const [px,py]=local(e.clientX,e.clientY),mx=st.vb[0]+px*st.s,my=st.vb[1]+py*st.s;st.z=C.clamp(st.z*Math.exp(-e.deltaY*.0015),.9,9);const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max(bw/st.cw,bh/st.ch)/st.z;st.cx=mx-(px-st.cw/2)*s;st.cy=my-(py-st.ch/2)*s;kick();},{passive:false});
  root.addEventListener('click',e=>{const z=e.target.closest('[data-gm-zoom]');if(z){e.preventDefault();gmZoom(ctx,z.dataset.gmZoom);}const er=e.target.closest('[data-gm-era]');if(er){e.preventDefault();e.stopPropagation();gmSetEra(ctx,st.era==='cw'?'gcw':'cw');}});
  if(st.era)root.dataset.era=st.era;
+ // Off the screen (closed, hidden or taken out) the sky is given back; shown again it is drawn again.
+ if(typeof ResizeObserver!=='undefined'){const see=new ResizeObserver(()=>{if(GMAP[ctx]?.root!==root){see.disconnect();gmPicDrop();return;}const q=root.getBoundingClientRect();if(q.width<20||q.height<20)gmSkyFree(ctx);else if(root.querySelector('.gm-cv')?.width===1)kick();});see.observe(root);}
 }
 window.addEventListener('resize',()=>{for(const k of Object.keys(GMAP))if(GMAP[k].root?.isConnected)setTimeout(()=>gmApply(k),60);});
 // A system's card: its name and square, region, what it is, the routes through it or its hyperlanes.
@@ -18515,8 +18566,17 @@ async function voyGroundWarm() {
  await gsWarm([...want], () => voy.w === w);
 }
 // 2026-12-28 The page at a glance: the two fleets as pictures, the place between them, how they compare and the button. Everything it changes is a choice of the cards below (詳しい条件).
+// 2026-12-30 The same sky as the galaxy map's, drawn once for the place and kept as long as the place and the size are the same.
+const vqSkyKept = {key: '', cv: null};
+function vqSky(key, vb) {
+ const el = document.querySelector('.vq-map');if (!el || !el.querySelector('svg')) return;const r = el.getBoundingClientRect(), W = el.clientWidth, H = el.clientHeight, id = [key, W, H].join();if (r.width < 20 || r.height < 20) return;
+ if (vqSkyKept.key === id && vqSkyKept.cv) { el.prepend(vqSkyKept.cv); return; }
+ const cv = document.createElement('canvas'), s = Math.min(vb[2] / W, vb[3] / H), w = W * s, h = H * s, paint = () => { gmSkyPaint(cv, [vb[0] + (vb[2] - w) / 2, vb[1] + (vb[3] - h) / 2, w, h], W, H);if (GM_PIC.ok || GM_PIC.bad) { gmSkyOn.delete(paint); setTimeout(gmPicDrop, 3000); } };
+ cv.className = 'gm-cv';cv.setAttribute('aria-hidden', 'true');vqSkyKept.key = id;vqSkyKept.cv = cv;el.prepend(cv);gmSkyOn.add(paint);gmPicLoad();paint();
+}
 function voyQuickMap(key) {
  const g = Galaxy.BY[R.REGIONS[key]?.gal || key] || Galaxy.BY[(Galaxy.THEATERS.find(t => t.key === key)?.systems || [])[0]]; if (!g) return ''; const [x, y] = gmP(g.at), S = 26, near = Object.values(Galaxy.BY).map(o => ({o, p: gmP(o.at)})).filter(({p}) => Math.abs(p[0] - x) < S && Math.abs(p[1] - y) < S);
+ if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => vqSky(key, [x - S * .8, y - S * .55, S * 1.6, S * 1.1]));
  return `<svg viewBox="${(x - S * .8).toFixed(1)} ${(y - S * .55).toFixed(1)} ${(S * 1.6).toFixed(1)} ${(S * 1.1).toFixed(1)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[6, 12, 18].map(q => `<circle class="vq-ring" cx="${x}" cy="${y}" r="${q}"/>`).join('')}${(Galaxy.EDGES || []).filter(e => near.some(q => q.o.key === e.a) || near.some(q => q.o.key === e.b)).map(e => { const A = gmP(Galaxy.BY[e.a].at), B = gmP(Galaxy.BY[e.b].at); return `<line class="vq-lane${e.route ? '' : ' vq-lane2'}" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/>`; }).join('')}${near.map(({o, p}) => `<circle class="${o === g ? 'vq-here' : 'vq-sys'}" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${o === g ? .9 : .42}"/>`).join('')}<circle class="vq-mark" cx="${x}" cy="${y}" r="2.1"/></svg>`;
 }
 function voyQuickHTML(s, a, b, foe, word) {
