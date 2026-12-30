@@ -81,6 +81,6 @@ Fractalsponge の Turbulent-class の画像（許可はユーザーが得てい�
 
 ## 変えた試験の期待値
 
-- `tests/aim-largest-place-2026-12-25.cjs`：作例の艦の数が 67 から 68 へ。
+- `tests/aim-largest-place-2026-12-25.cjs`：作例の艦の数に 1 を足した（70 から 71 へ）。
 
 試験：`tests/turbulent-2026-12-31.cjs`。
