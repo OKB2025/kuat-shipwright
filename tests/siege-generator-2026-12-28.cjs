@@ -27,7 +27,7 @@ test('a scenario keeps the generator of its siege, and says nothing of it where 
 });
 
 test('the shield is up from the beginning, and nobody is under it: no battle begins by itself', () => {
- const w = world(), s = info(w);assert.deepEqual([s.state, s.side, plain(s.sources), s.gates.map(g => [g.unit, g.d, g.open])].map(plain), ['up', 1, [{id: GEN.id, kind: 'ground', name: '惑星シールド発生装置', alive: true}], [[GEN.id, 234.6, 0]]]);assert.deepEqual([s.cap, s.tt], [50000, 50000]);
+ const w = world(), s = info(w);assert.deepEqual([s.state, s.side, plain(s.sources), s.gates].map(plain), ['up', 1, [{id: GEN.id, kind: 'ground', name: '惑星シールド発生装置', alive: true}], []]);/* 2026-12-30 (expectation changed; user「ゲートは出てこない」): was the gate over its dish */assert.deepEqual([s.cap, s.tt], [50000, 50000]);
  assert.equal(can(w).why, 'shield');assert.equal(can(w, 'shield').why, 'shield');run(w, 1200);assert.equal((w.landings || []).length, 0);assert.equal(w.result, null);assert.deepEqual(plain(R.siegeInfo(w).gen), {alive: true, landing: false});assert.equal(w.siege.tries, 0);
 });
 
@@ -80,10 +80,10 @@ test('the shield comes back over a fight for the generator: those that are down 
 });
 
 test('a station that keeps the shield up too: it adds what it has, and the shield falls for good with it', () => {
- const w = world([ship('gate', '門')]), Z = w.siege;assert.deepEqual(plain(info(w).sources.map(q => q.kind)).sort(), ['ground', 'station']);assert.equal(info(w).gates.length, 2);assert.ok(info(w).cap > 50000);const W = R.skyShieldWall(w, Z.sys);assert.ok(Math.hypot(W.gates[0].x - W.gates[1].x, W.gates[0].z - W.gates[1].z) > 5000, 'the two mouths lie apart');
+ const w = world([ship('gate', '門')]), Z = w.siege;assert.deepEqual(plain(info(w).sources.map(q => q.kind)).sort(), ['ground', 'station']);assert.deepEqual(plain(info(w).gates.map(g => g.unit)), [unit(w, '門').id], 'the gate is the station’s');/* 2026-12-30 (expectation changed): was 2, one of them over the dish */assert.ok(info(w).cap > 50000);
  breakIt(w);const L = G.orderLanding(w, unit(w, 'P').group, {goal: 'shield'}).landing;assert.ok(R.skyShieldLose(w, Z.sys, unit(w, '門').id));run(w, 4);assert.ok(L.done);assert.deepEqual([L.b.result.winner, L.b.result.reason, Z.gen.alive, info(w).state], [0, 'opened', true, 'down']);assert.equal(can(w, 'shield').why, 'gen');assert.ok(can(w).ok);
  // a station with a gate alone gives it to the generator's shield
- const g = world([ship('gate', '門')], {st: station(false)});assert.deepEqual([info(g).sources.length, info(g).gates.length], [2, 2]);
+ const g = world([ship('gate', '門')], {st: station(false)});assert.deepEqual([info(g).sources.length, info(g).gates.length], [2, 1]);
 });
 
 test('the fleet fires on it with its own guns, as ordered: hold (the beginning), auto, on', () => {

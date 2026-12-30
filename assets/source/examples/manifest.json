@@ -261,9 +261,9 @@
   },
   "consolidator": {
    "file": "assets/source/examples/consolidator.json.gz",
-   "gzip_sha256": "238bb529b113cb3dc5246ed70f13307a29f3c084c2aca54511ce1bb5e8172959",
-   "source_sha256": "e9d78d0d8bb8152778d55b07d5944f59638c7d20f1c71a254ae2692376f970ce",
-   "source_bytes": 685291
+   "gzip_sha256": "6f6896fa71c67e5337fbc4cf7119b151797dad4166cb6ec9cdf467f30953de89",
+   "source_sha256": "cdc0e3f4cd19a0c33ac820f018d1ae7aa345e077340a22d2f0f190c00dd1dfde",
+   "source_bytes": 685325
   },
   "consular": {
    "file": "assets/source/examples/consular.json.gz",
@@ -375,9 +375,9 @@
   },
   "ground_shield_gate": {
    "file": "assets/source/examples/ground_shield_gate.json.gz",
-   "gzip_sha256": "bfb02b9bc48b575ed64049752a3dc533f1713044e995638003a7aec84fda588d",
-   "source_sha256": "8e55aa42cbdd3a1c2aa19cf65b17019b7d3245b3c773fe3a00a1f758508ffc80",
-   "source_bytes": 649844
+   "gzip_sha256": "2758469d54ce111e6267215cc897c1bded91648588b1322fbf93354abbd9d9d5",
+   "source_sha256": "c093ceedf4c69508c895b6048fdb0aed317bb58f41f3d3e6e6e0a9800fd10d95",
+   "source_bytes": 625454
   },
   "ground_spaceport": {
    "file": "assets/source/examples/ground_spaceport.json.gz",
@@ -573,9 +573,15 @@
   },
   "lucrehulk": {
    "file": "assets/source/examples/lucrehulk.json.gz",
-   "gzip_sha256": "12e8f533ede214ea801515d3fd2b629bc0d8e3c06b1efad6ca49e699dc4dcac4",
-   "source_sha256": "964eccb620cffd337baf1dd0425c634c594b531c99fccf22690ce88011ca7186",
-   "source_bytes": 973808
+   "gzip_sha256": "3e07889fd465023f125f5a9e9ba82ae92eb93442f8b67cafd452abe4e84b2f15",
+   "source_sha256": "b8b91d4c1567631df6322e861c544644817d929b55261896c89475066800b28e",
+   "source_bytes": 973800
+  },
+  "lucrehulk_transport": {
+   "file": "assets/source/examples/lucrehulk_transport.json.gz",
+   "gzip_sha256": "f55fad6b10c88c2215163d74aa115c2e226153af4784c534ddffa8064eb16388",
+   "source_sha256": "7e1279a4a57e4409e0f0b806f3c478d267bfc97ee443d6d30851fdd0b5a1cdef",
+   "source_bytes": 794671
   },
   "marauder": {
    "file": "assets/source/examples/marauder.json.gz",
