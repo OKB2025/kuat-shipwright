@@ -926,7 +926,8 @@ function meshFits(ship, filter, ranges, only, paintSource=false, opt=null) {
       if (nb <= 3) cyl(g, M, o, L * 0.3 + bl * 0.97, yy, zz, br * 1.3, br * 1.3, bl * 0.06, 0, FC.ring, 8);
     }
   };
-  for (const f of only||surfaceRenderFits(ship)) { if (filter && !filter(f)) continue; const before = g.ni; one(f); tintFitRange(g, before, f); if (ranges && g.ni > before) (ranges[f.id] || (ranges[f.id] = [])).push(['fits', before, g.ni - before]); }
+  const all = () => { for (const f of only||surfaceRenderFits(ship)) { if (filter && !filter(f)) continue; const before = g.ni; one(f); tintFitRange(g, before, f); if (ranges && g.ni > before) (ranges[f.id] || (ranges[f.id] = [])).push(['fits', before, g.ni - before]); } };
+  if (C.withRoundsPass) C.withRoundsPass(ship, all); else all();/* 2026-12-30 what lies inside the ship is listed once for all its launchers */
   return g;
 }
 
