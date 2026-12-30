@@ -1389,13 +1389,14 @@ float kuatLamps(vec3 n,float foot,float land){
   float e=max(0.022,foot*7.0*1.2/R),line=0.0;for(int m=1;m<4;m++){float x=abs(o-float(m)*0.33);line=max(line,(1.0-smoothstep(e*0.4,e,x))*0.022/e);}float ray=min(b.x,min(abs(p.x*0.5-p.y*0.866),abs(p.x*0.5+p.y*0.866)))/R;line=max(line,(1.0-smoothstep(e*0.3,e*0.8,ray))*0.7*0.022/e*step(o,1.0));s+=line*1.9+0.16*(1.0-smoothstep(0.5,1.1,o))*step(0.45,vn(n*900.0))+0.5*exp(-o*o*30.0);}
  float l=clamp(log2(0.42/max(foot,1e-6)),4.0,10.6),k=exp2(floor(l)),fine=mix(smoothstep(0.60,0.82,vn(n*k+k)),smoothstep(0.60,0.82,vn(n*k*2.0+k*2.0)),fract(l));/* grains as fine as the picture shows them, from any height */
  float mass=smoothstep(0.50,0.78,vn(n*47.0+vec3(3.0))*0.62+vn(n*171.0+vec3(1.0))*0.38);return (s*(0.35+0.9*fine)+mass*(0.10+2.3*fine)+0.35*fine*smoothstep(0.80,0.95,fine)*smoothstep(0.35,0.6,vn(n*19.0)))*land;}
-// A gas giant: cloud bands by latitude, sheared into eddies, with pale storms.
+// A gas giant: cloud bands by latitude, sheared into eddies, with pale storms. uLook.y: tan, orange, pale silver, brown and olive (2026-12-30).
 vec3 gasGiant(vec3 n,float sun){
- float lat=dot(n,uAxis),warp=fbm(n*3.0+vec3(2.0))-0.5;
+ float lat=dot(n,uAxis),warp=fbm(n*3.0+vec3(2.0)+vec3(uLook.x*1.7,uLook.x*0.9,uLook.x*2.3))-0.5,p=uLook.y;
  float b=lat*7.0+warp*1.6+0.35*fbm(n*vec3(9.0,2.0,9.0)+vec3(4.0));
  float band=0.5+0.5*sin(b*6.2831853),fine=fbm(vec3(b*6.0,n.x*3.0+n.z*3.0,warp*4.0));
- vec3 col=mix(vec3(0.50,0.32,0.20),vec3(0.82,0.66,0.46),band);col=mix(col,vec3(0.93,0.88,0.76),smoothstep(0.55,0.85,fine)*0.6);
- float storm=smoothstep(0.82,0.9,fbm(n*5.0+vec3(9.0,1.0,4.0)));col=mix(col,vec3(0.95,0.9,0.82),storm*0.7);
+ vec3 lo=p<0.5?vec3(0.50,0.32,0.20):p<1.5?vec3(0.55,0.17,0.06):p<2.5?vec3(0.40,0.46,0.54):vec3(0.30,0.25,0.16),hi=p<0.5?vec3(0.82,0.66,0.46):p<1.5?vec3(0.90,0.42,0.16):p<2.5?vec3(0.72,0.76,0.80):vec3(0.62,0.50,0.32),top=p<0.5?vec3(0.93,0.88,0.76):p<1.5?vec3(0.98,0.66,0.36):p<2.5?vec3(0.92,0.94,0.96):vec3(0.78,0.72,0.54);
+ vec3 col=mix(lo,hi,band);col=mix(col,top,smoothstep(0.55,0.85,fine)*0.6);
+ float storm=smoothstep(0.82,0.9,fbm(n*5.0+vec3(9.0,1.0,4.0)));col=mix(col,p<0.5?vec3(0.95,0.9,0.82):mix(top,vec3(1.0),0.3),storm*0.7);
  return col*(vec3(0.02)+uSunCol*(1.05*max(0.0,sun)));}
 // An ice world: snowfields, blue-grey pressure ridges and cracks, thin cloud.
 vec3 iceWorld(vec3 n,float sun,float day,vec3 rd){
@@ -1457,7 +1458,7 @@ vec3 lava(vec3 n,float sun,float day){
  vec3 hot=mix(vec3(1.0,0.22,0.03),vec3(1.0,0.72,0.2),1.0-smoothstep(0.0,w*0.5,r))*flow;
  return g*(vec3(0.03)+uSunCol*max(0.0,sun))+hot*(0.55+0.45*(1.0-day));}
 // The colour of each kind of world's air, and how much of it there is.
-vec3 airCol(){return uKind<0.5?vec3(0.30,0.52,1.0):uKind<2.5?vec3(0.35,0.62,1.0):uKind<3.5?vec3(0.86,0.66,0.42):uKind<4.5?vec3(0.62,0.80,1.0):uKind<5.5?vec3(0.82,0.52,0.30):uKind<6.5?vec3(0.88,0.72,0.52):uKind<7.5?vec3(0.34,0.60,1.0):uKind<8.5?(uLook.y>1.5&&uLook.y<2.5?vec3(0.55,0.68,0.52):vec3(0.40,0.66,0.98)):vec3(0.95,0.45,0.22);}
+vec3 airCol(){return uKind<0.5?vec3(0.30,0.52,1.0):uKind<2.5?vec3(0.35,0.62,1.0):uKind<3.5?(uLook.y<0.5?vec3(0.86,0.66,0.42):uLook.y<1.5?vec3(0.98,0.50,0.22):uLook.y<2.5?vec3(0.62,0.72,0.84):vec3(0.74,0.62,0.40)):uKind<4.5?vec3(0.62,0.80,1.0):uKind<5.5?vec3(0.82,0.52,0.30):uKind<6.5?vec3(0.88,0.72,0.52):uKind<7.5?vec3(0.34,0.60,1.0):uKind<8.5?(uLook.y>1.5&&uLook.y<2.5?vec3(0.55,0.68,0.52):vec3(0.40,0.66,0.98)):vec3(0.95,0.45,0.22);}
 float airK(){return uKind>8.5?0.55:uKind>7.5?1.0:uKind>6.5?1.0:uKind>5.5?0.65:uKind>4.5?0.35:uKind>3.5?0.75:1.0;}
 // The orbital shipyard ring lies in the equatorial plane: three tracks of
 // docks and trusswork, ribbed by segment joints, lit by the sun and by dock lights.
@@ -1584,6 +1585,64 @@ void main(){
  if(uRing.y>0.0){float dn=dot(rd,uAxis);if(abs(dn)>1e-6){float tr=-dot(o,uAxis)/dn;vec3 rp=o+rd*tr;float r=length(rp);
   if(tr>0.0&&tr<tp&&r>uRing.x&&r<uRing.y){vec4 rc=ring(rp,tr);float al=rc.a+base.a*(1.0-rc.a);vec3 pre=rc.rgb*rc.a+base.rgb*base.a*(1.0-rc.a);base=vec4(al>0.0?pre/al:vec3(0.0),al);}}}
  gl_FragColor=uVeil>0.0?vec4(base.rgb*base.a*uVeil,1.0):base;}`;
+// 2026-12-30 (user「各星の地形や惑星、衛星など確認して入れ込んで」; docs/world-looks-2026-12-30.md) A moon in the sky, one small program for all of them: uC: its two grounds, its dark plains and the colour of its air; uQ: how much lies under water, how deep its craters are, its cloud, the lamps of its cities; uS: where in the noise it lies.
+// The edge is worked out from the ray's nearest point, which keeps it round for a body thousands of its radii away, and is as soft as one pixel.
+const FS_MOON = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uC[4];uniform vec4 uQ;uniform vec3 uS;varying vec2 vP;
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 x){float a=0.5,s=0.0;for(int i=0;i<4;i++){s+=a*vn(x);x*=2.03;a*=0.5;}return s;}
+// Craters of one size: a bowl, a bright rim.
+float crater(vec3 q){vec3 c=fract(q)-0.5,k=floor(q);float h=h3(k),l=length(c+0.22*(vec3(h3(k+3.1),h3(k+7.7),h3(k+5.3))-0.5))*2.6;return step(0.45,h)*(0.55*smoothstep(0.42,0.62,l)*(1.0-smoothstep(0.62,0.92,l))-0.38*(1.0-smoothstep(0.15,0.55,l)));}
+void main(){
+ vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w),o=(uEye-uPC)/uR;float B=dot(o,rd);vec3 q=o-rd*B;float l2=dot(q,q),l=sqrt(l2),px=max(1e-5,uPix*length(o));
+ if(B>0.0){gl_FragColor=vec4(0.0);return;}
+ float in1=clamp((1.0-l)/px+0.5,0.0,1.0),air=uC[3].r+uC[3].g+uC[3].b;vec4 base=vec4(0.0);
+ vec3 n=normalize(q-rd*sqrt(max(0.0,1.0-l2)));float sun=dot(n,uSun),view=clamp(-dot(rd,n),0.0,1.0),day=smoothstep(-0.05,0.10,sun);
+ if(in1>0.0){
+  float f=fbm(n*3.1+uS),m=fbm(n*1.9+uS.zxy+7.0),fine=fbm(n*17.0+uS.yzx);vec3 g=mix(uC[0],uC[1],smoothstep(0.32,0.62,f));g=mix(g,uC[2],smoothstep(0.50,0.62,m)*0.75);g*=0.78+0.46*fine;
+  g*=1.0+uQ.y*(crater(n*4.0+uS)+0.8*crater(n*9.0+uS.yzx)+0.6*crater(n*21.0+uS.zxy));
+  float land=1.0;if(uQ.x>0.0){float th=0.22+0.50*uQ.x;land=smoothstep(th,th+0.025,fbm(n*2.3+uS.yzx));g=mix(vec3(0.02,0.09,0.17)*(0.8+0.5*fine),g,land);}
+  float cl=uQ.z>0.0?smoothstep(0.70-0.34*uQ.z,0.92-0.30*uQ.z,fbm(n*4.5+uS.zxy+3.0)+0.25*fine):0.0;g=mix(g,vec3(0.90,0.92,0.95),cl*0.85);
+  vec3 c=g*(vec3(0.012)+uSunCol*1.10*max(0.0,sun));if(uQ.w>0.0)c+=vec3(1.0,0.70,0.40)*uQ.w*(0.25+1.1*smoothstep(0.35,0.65,f))*(0.10+1.1*smoothstep(0.42,0.80,mix(vn(n*31.0+uS),0.5,smoothstep(0.010,0.03,px))*0.45+mix(vn(n*83.0+uS),0.5,smoothstep(0.004,0.012,px))*0.35+0.2*m))*(0.5+0.7*fine)*(1.0-day)*(1.0-0.6*cl);
+  c+=uC[3]*uSunCol*pow(1.0-view,2.5)*day*0.8;base=vec4(1.0-exp(-c*1.25),in1);}
+ if(air>0.0&&in1<1.0){float g=exp(-max(0.0,l-1.0)*70.0)*smoothstep(-0.2,0.35,dot(normalize(q),uSun)+0.15);base=mix(vec4(uC[3]*uSunCol,g*0.8),base,in1);}
+ gl_FragColor=uVeil>0.0?vec4(base.rgb*base.a*uVeil,1.0):base;}`;
+// Looks of moons: [ground 1, ground 2, plains, air], [sea, craters, cloud, lamps]. ★ colours; what is told of a moon: docs/world-looks-2026-12-30.md.
+const MOONS = Object.freeze({
+  grey: [[[.46, .45, .44], [.62, .61, .59], [.27, .27, .29], [0, 0, 0]], [0, 1, 0, 0]], dust: [[[.52, .45, .37], [.66, .59, .49], [.34, .29, .24], [0, 0, 0]], [0, .9, 0, 0]], rust: [[[.46, .28, .20], [.60, .41, .29], [.28, .17, .13], [0, 0, 0]], [0, .8, 0, 0]],
+  dark: [[[.22, .22, .24], [.33, .32, .33], [.12, .12, .14], [0, 0, 0]], [0, 1, 0, 0]], orange: [[[.66, .38, .17], [.80, .54, .28], [.44, .24, .12], [.20, .10, .04]], [0, .4, .2, 0]], violet: [[[.34, .30, .42], [.48, .43, .55], [.22, .19, .30], [0, 0, 0]], [0, .8, 0, 0]],
+  ice: [[[.68, .76, .84], [.90, .94, .98], [.44, .56, .68], [.06, .09, .13]], [0, .35, .12, 0]], ocean: [[[.10, .26, .16], [.26, .33, .19], [.20, .24, .18], [.12, .24, .40]], [.72, 0, .55, 0]], green: [[[.13, .24, .11], [.33, .34, .19], [.24, .24, .18], [.10, .20, .34]], [.34, 0, .40, .15]],
+  jungle: [[[.06, .17, .06], [.13, .24, .08], [.10, .15, .07], [.12, .22, .26]], [.20, 0, .55, 0]], swamp: [[[.15, .18, .09], [.25, .25, .14], [.10, .12, .08], [.18, .22, .18]], [.38, 0, .50, 0]], city: [[[.27, .25, .24], [.40, .37, .33], [.19, .18, .18], [.24, .17, .11]], [0, 0, .22, 1.3]]});
+// A ring of rock about a planet (Galaxy.SKIES, belt), after the planet: its near and far part, the planet's shadow on it and its own on the planet's day. uB: inner and outer edge, how dense, how much of it is dust. From afar the bands; the nearer, the smaller the clumps and at last the rocks' own grain, each no finer than a pixel.
+const FS_BELT = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uAxis;uniform vec4 uB;uniform vec3 uCol;varying vec2 vP;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float v2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float bands(float u){float e=smoothstep(0.0,0.07,u)*(1.0-smoothstep(0.90,1.0,u));return e*(0.30+0.85*smoothstep(0.22,0.70,0.5*v2(vec2(u*9.0,3.0))+0.3*v2(vec2(u*27.0,9.0))+0.2*v2(vec2(u*80.0,5.0))))*(1.0-0.75*smoothstep(0.035,0.0,abs(u-0.61)));}
+void main(){
+ vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w),o=(uEye-uPC)/uR;float B=dot(o,rd),h=B*B-dot(o,o)+1.0;bool hit=h>=0.0&&B<=0.0;float tp=hit?-B-sqrt(h):1e9;vec4 c=vec4(0.0);
+ // Its shadow on the day side.
+ if(hit){vec3 n=normalize(o+rd*tp);float s=dot(n,uSun),k=dot(uSun,uAxis);if(s>0.0&&abs(k)>1e-3){float t=-dot(n,uAxis)/k;if(t>0.0){float u=(length(n+uSun*t)-uB.x)/(uB.y-uB.x);if(u>0.0&&u<1.0)c.a=min(0.8,bands(u)*uB.z*0.85)*smoothstep(0.0,0.15,s);}}}
+ float dn=dot(rd,uAxis),tr=abs(dn)>1e-7?-dot(o,uAxis)/dn:-1.0;
+ if(tr>0.0&&tr<tp){vec3 p=o+rd*tr;float r=length(p),u=(r-uB.x)/(uB.y-uB.x);if(u>0.0&&u<1.0){
+  vec3 e1=normalize(abs(uAxis.y)<0.9?cross(uAxis,vec3(0.0,1.0,0.0)):cross(uAxis,vec3(1.0,0.0,0.0))),e2=cross(uAxis,e1);vec2 w=vec2(dot(p,e1),dot(p,e2));
+  float foot=tr*uPix/max(0.03,abs(dn)),d=bands(u),g=0.0,f=34.0,am=0.45;
+  for(int i=0;i<10;i++){float k=1.0-smoothstep(0.18,0.62,foot*f);if(k<=0.0)break;g+=(v2(w*f+float(i)*17.3)-0.5)*k*am;am=min(1.0,am*1.25);f*=2.1;w=vec2(0.8*w.x-0.6*w.y,0.6*w.x+0.8*w.y);}
+  float grain=1.0-uB.w,rock=clamp(1.0+grain*g*2.2,0.0,2.4);d=clamp(d*uB.z*rock,0.0,0.96)*smoothstep(0.0,0.004,tr);
+  float q=dot(p,uSun);vec3 off=p-uSun*q;float dark=q<0.0?smoothstep(0.985,1.01,length(off)):1.0,side=dot(uAxis,uSun)*dot(uAxis,-rd)>0.0?1.0:0.62;/* seen from its unlit side it shines only through */
+  float ph=0.55+0.45*pow(0.5+0.5*dot(rd,-uSun),1.5);vec3 lit=uCol*(0.72+0.45*v2(vec2(u*40.0,1.0)))*(0.85+0.30*g*grain)*(vec3(0.015)+uSunCol*1.25*side*ph*(0.35+0.65*sqrt(abs(dot(uAxis,uSun))))*dark);
+  float al=d+c.a*(1.0-d);c=vec4((1.0-exp(-lit*1.25))*d/max(1e-4,al),al);}}
+ gl_FragColor=uVeil>0.0?vec4(c.rgb*c.a*uVeil,1.0):c;}`;
 // 2026-12-22 #181 (user「車両の試験は地上で行って。」) The ground near the eye in a vehicle's trial, with the day's sky over it. It covers the
 // planet of FS_PLANET near the ground and gives way to it as the eye climbs (the air thins at FS_PLANET's own rate). The planet's centre is some 6,000 km away, too far for a 32-bit float to tell a metre: the height of
 // the eye (uH) and the vertical (uUp) come worked out from the renderer, and the distance to the surface follows from them. The plates of the
@@ -3090,8 +3149,8 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);this.gunShapes?.clear();if(this.guns)gl.deleteBuffer(this.guns.buf);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pguns,this.pscrap,this.pskyshield,this.pdoor])if(p?.p)gl.deleteProgram(p.p);
-    for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pguns,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt])if(p?.p)gl.deleteProgram(p.p);
+    for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);if(this.squareBuf)gl.deleteBuffer(this.squareBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.psun||{}))if(p?.p)gl.deleteProgram(p.p);if(this.sunBuf)gl.deleteBuffer(this.sunBuf);for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
     if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);for(const p of [this.sh.prog,this.sh.guns])if(p?.p)gl.deleteProgram(p.p);}
@@ -3625,8 +3684,33 @@ class Renderer {
       const N = [q.a[1] * q.b[2] - q.a[2] * q.b[1], q.a[2] * q.b[0] - q.a[0] * q.b[2], q.a[0] * q.b[1] - q.a[1] * q.b[0]]; gl.uniform3fv(p.u.uN, N); gl.uniform1f(p.u.uOpen, q.open); gl.uniform1f(p.u.uT, (q.t || 0) % 3600);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.doorBuf); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aT); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(p.a.aT, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.TRIANGLES, 0, n * 3); gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aT); }
   }
+  // 2026-12-30 The square of the picture in which a ball stands (its middle c, its radius r; m), as the corners of a strip; the whole picture where the eye is in or near it, null where it is not to be seen. So a moon costs no more than its own pixels.
+  ballSquare(m, c, r) {
+    if (this.cam.ortho) return [-1, -1, 1, 1]; const V = m.V, x = V[0] * c[0] + V[4] * c[1] + V[8] * c[2] + V[12], y = V[1] * c[0] + V[5] * c[1] + V[9] * c[2] + V[13], z = V[2] * c[0] + V[6] * c[1] + V[10] * c[2] + V[14], lim = Math.PI / 2 - .02;
+    const one = (q, P, S) => { const d = Math.hypot(q, z); if (!(d > r * 1.001)) return [-1, 1]; const a = Math.atan2(q, -z), h = Math.asin(r / d); if (a - h > lim || a + h < -lim) { return Math.abs(a) - h > Math.PI / 2 ? null : [-1, 1]; } return [a - h < -lim ? -1 : Math.max(-1, P * Math.tan(a - h) - S), a + h > lim ? 1 : Math.min(1, P * Math.tan(a + h) - S)]; };
+    const u = one(x, m.P[0], m.P[8]), v = u && one(y, m.P[5], m.P[9]); return u && v && u[0] < u[1] && v[0] < v[1] ? [u[0], v[0], u[1], v[1]] : null;
+  }
+  fillSquare(p, q) {
+    const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.squareBuf || (this.squareBuf = gl.createBuffer())); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([q[0], q[1], q[2], q[1], q[0], q[3], q[2], q[3]]), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(p.a.aP);
+  }
+  // What the programs of the bodies in the sky are all told: the ray through a pixel, the body, the sun. false: no program.
+  skyProgram(name, fs, m, q) {
+    const gl = this.gl; if (this[name] === undefined) { try { this[name] = compile(gl, VS_BG, fs); } catch (e) { console.error(e); this[name] = null; } } const p = this[name], inv = p && M4.inv(m.VP); if (!inv) return null;
+    if (this.globeOn) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(q.veil > 0 ? gl.ONE : gl.SRC_ALPHA, q.veil > 0 ? gl.ONE_MINUS_SRC_COLOR : gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
+    const T = q.turn, own = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v; gl.uniform1f(p.u.uVeil, q.veil || 0); gl.uniformMatrix4fv(p.u.uInv, false, T ? M4.mul([T[0][0], T[0][1], T[0][2], 0, T[1][0], T[1][1], T[1][2], 0, T[2][0], T[2][1], T[2][2], 0, 0, 0, 0, 1], inv) : inv);
+    gl.uniform3fv(p.u.uEye, own(m.eye)); gl.uniform3fv(p.u.uPC, own(q.center)); gl.uniform1f(p.u.uR, q.radius); gl.uniform3fv(p.u.uSun, own(q.sun)); gl.uniform3fv(p.u.uSunCol, stellarLightColor(q)); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); return p;
+  }
+  drawMoon(m, q) {
+    const at = this.ballSquare(m, q.center, q.radius * 1.06); if (!at) return; const p = this.skyProgram('pmoon', FS_MOON, m, q); if (!p) return; const gl = this.gl, [C4, Q] = MOONS[q.moon] || MOONS.grey, h = Math.round(q.radius) % 977;
+    gl.uniform3fv(p.u['uC[0]'] || p.u.uC, C4.flat()); gl.uniform4fv(p.u.uQ, Q); gl.uniform3f(p.u.uS, h * .37 % 61, h * .73 % 53, h * 1.31 % 47); this.fillSquare(p, at);
+  }
+  drawBelt(m, q) {
+    const b = q.belt; if (!b) return; const at = this.ballSquare(m, q.center, q.radius * b[1] * 1.01); if (!at) return; const p = this.skyProgram('pbelt', FS_BELT, m, q); if (!p) return; const gl = this.gl;
+    gl.uniform3fv(p.u.uAxis, q.axis || [0, 1, 0]); gl.uniform4f(p.u.uB, b[0], b[1], b[2], b[4]); gl.uniform3fv(p.u.uCol, b[3]); this.fillSquare(p, at);
+  }
   drawPlanet(m, planet, near) {
-    const gl = this.gl;
+    if (planet.moon) return this.drawMoon(m, planet); const gl = this.gl, square = this.ballSquare(m, planet.center, planet.radius * Math.max(1.07, planet.ring?.[1] || 0)); if (!square) return planet.belt && this.drawBelt(m, planet);
     // v22 a program per kind of world, compiled the first time that kind is drawn
     const map = worldOf(planet), scars = scarsOf(planet), pk = map && map.kind ? 10 : Math.max(0, Math.min(9, Math.round(planet.kind || 0))), snear = near && pk && pk !== 3, key = pk + (snear ? 'n' : '') + (scars ? 's' : '');this.pplanets = this.pplanets || {};/* near: with the small patterns of closeUp */
     if (this.pplanets[key] === undefined) { try { this.pplanets[key] = compile(gl, VS_BG, (this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define PDERIV\n' : '') + '#define PK ' + pk + '\n' + (snear ? '#define PNEAR 9000.0\n' : '') + (scars ? `#define SCARS ${SCAR_MOST}\n` : '') + FS_PLANET); } catch (e) { console.error(e); this.pplanets[key] = null; } }
@@ -3643,8 +3727,7 @@ class Renderer {
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.bgBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p.a.aP);
+    this.fillSquare(p, square); if (planet.belt) this.drawBelt(m, planet);
   }
   // ground: {P: the flown vehicle's place about the planet's centre (the view's origin), R: the planet's radius, sun, star}; shadows: the units' shadow maps
   drawGround(m, ground, shadows) {
@@ -3672,6 +3755,7 @@ class Renderer {
       this.drawSuns(m, ground, ground.bodies || [], {up, h, R: ground.R, air: Math.min(1, air * ((ground.air == null ? 1 : .4) + (ground.air == null ? 0 : .6) * day)), wood: wood > 0 ? 1 - wood * (1 - Math.exp(-Math.min(600, Math.max(4, grove.top - h) / Math.max(s(up), .02)) / 165)) : 1}); }
     // 2026-12-28 (user「確認してなければ空にも描いて」) The planet a moon goes round stands in its sky by day too.
     if (ground.air > .02) for (const q of ground.bodies || []) this.drawPlanet(m, {...q, veil: ground.air * (grove ? 1 - .45 * grove.under * grove.on * grove.wood : 1)});
+    if (ground.air > .02 && ground.belt) this.drawBelt(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, belt: ground.belt, veil: ground.air * (grove ? 1 - .45 * grove.under * grove.on * grove.wood : 1)});/* 2026-12-30 the ring of rock over the land */
     if (this.globeOn) this.globeEnd(); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); if (ground.yard > 1 && ground.air > 0) this.drawYard(m, {center: ground.P.map(v => -v), radius: ground.R, axis: ground.axis, sun: ground.sun, star: ground.star, yard: ground.yard}, ground.air)/* the ring stands in the sky like a moon by day */; gl.enable(gl.CULL_FACE); this.drawCity(m, ground, city); this.drawLand(m, ground, E, h, [M, T, K]); if (!city) this.drawTowns(m, ground, E, h);
   }
   // The air and the far ground over the place the eye is at (WORLD_GROUND), by its country where the world has a map.

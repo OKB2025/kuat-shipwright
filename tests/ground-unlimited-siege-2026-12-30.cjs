@@ -29,7 +29,7 @@ test('sent to a place far beyond the old field by hand, they go there; the plan 
 });
 test('from its base an army has half as far again to go, and is there with its trains', () => {
  const make = armies => G.createBattle(G.clashConfig('empire', 'cis', {seed: 5, kind: 2, land: FREE, mission: 'sweep', armies})), a = make(['empireArmy', 'cis']), P = a.map.plan;assert.ok(a.map.out && a.sides[0].depth && !a.sides[0].lift);assert.ok(Math.abs(P.land - (P.raid ? 1.2 : 2.6) * P.R * G.BASE.far) < 1, `${P.land}`);
- const o = a.map.objectives[2].pos, off = hyp(a.map.lz[0] - o[0], a.map.lz[1] - o[1]);assert.ok(off > .7 * P.land && off < 1.4 * P.land, `${off}`);G.start(a);const own = a.units.filter(u => u.side === 0);assert.ok(own.some(u => u.train != null) && own.every(u => !(u.pending > 0)));for (const u of own) assert.ok(hyp(u.pos[0] - a.map.lz[0], u.pos[1] - a.map.lz[1]) < P.land, `${u.name} ${u.pos}`);
+ const o = a.map.objectives[2].pos, off = hyp(a.map.lz[0] - o[0], a.map.lz[1] - o[1]);assert.ok(off > .7 * P.land && off < 1.4 * P.land, `${off}`);G.start(a);const own = a.units.filter(u => u.side === 0 && !u.guns_/* they stand farther back */);assert.ok(own.some(u => u.train != null) && own.every(u => !(u.pending > 0)));for (const u of own) assert.ok(hyp(u.pos[0] - a.map.lz[0], u.pos[1] - a.map.lz[1]) < P.land, `${u.name} ${u.pos}`);
  assert.ok(!make(['republic', 'cis']).map.out);
 });
 test('the Army waits until the stormtroopers, who have kilometres to walk, hold a place', () => {
