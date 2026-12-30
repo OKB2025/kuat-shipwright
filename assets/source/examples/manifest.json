@@ -283,6 +283,12 @@
    "source_sha256": "b214820f3826177897df10c50b40850b9f262ff4fc4a4b63643aec48bc4f7610",
    "source_bytes": 291588
   },
+  "defender_cruiser": {
+   "file": "assets/source/examples/defender_cruiser.json.gz",
+   "gzip_sha256": "a968dd3749ed7782a231fe4a16a0ff3ab0545a74a441e6df50850f04e6272d15",
+   "source_sha256": "64f5d33dd53d9b52d96495071cc4a8bb0f0a6139f724718bef378954a73abe5c",
+   "source_bytes": 714887
+  },
   "dh_omni": {
    "file": "assets/source/examples/dh_omni.json.gz",
    "gzip_sha256": "023f52a0570814958608ae20ab57b27bfd7a7532046fe155f95df0b3fc2297fa",
