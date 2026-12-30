@@ -23,14 +23,14 @@ test('the main hangar opens aft and down in the end of the keel, and one hangar 
 // 2026-12-28 (user「ネピュラ級は前部反応炉の位置を変えて格納庫が繋がるようにして」): docs/nebula-hangar-link-2026-12-28.md.
 test('the main hangar and the two side hangars are one: craft of any of them, and of every hangar zone, reach all three mouths',()=>{
  const t=C.deserialize(J(d)),S=C.computeStats(t);assert.equal((S.warnings||[]).length,0,(S.warnings||[]).map(w=>w.text).join(' / '));
- const zones=C.zoneRooms(t).filter(z=>z.k==='hangar'),bays=t.parts.filter(q=>q.k==='hangar');assert.equal(bays.length,3);assert.equal(zones.length,6);
+ const zones=C.zoneRooms(t).filter(z=>z.k==='hangar'),bays=t.parts.filter(q=>q.k==='hangar');assert.equal(bays.length,3);assert.equal(zones.length,2)/* six before 2026-12-30: below, and forward above (docs/coarse-zones-2026-12-30.md) */;
  for(const q of [...bays,...zones]){assert.equal(S.info[q.id].acc,true,q.label);assert.equal(S.info[q.id].doors.length,3,q.label+' reaches all three');}
- assert.equal(S.storageCapacity,262);assert.equal(S.plannedAviation.deployableCount,44);
+ assert.equal(S.storageCapacity,256)/* 262 before 2026-12-30 (docs/coarse-zones-2026-12-30.md) */;assert.equal(S.plannedAviation.deployableCount,44);
  // the way under the forward reactor: 105 m broad between the wings of the deck, and from the keel's floor to the reactor's underside high enough for every craft it carries
  const g=t.parts.filter(q=>q.k==='gen');assert.equal(g.length,2);const fwd=g.find(q=>/前部/.test(q.label)),b=C.partAABB(fwd);assert.deepEqual(fwd.dir.map(v=>Math.round(Math.abs(v))),[1,0,0],'lengthwise');near(b[2]+b[5],0,1e-6,'on the centre line');
  for(const x of [600,650,700,b[3]-1]){let floor=0;while(!C.insideOriginalEnvelope(t,[x,floor,50])&&floor<200)floor+=.5;const high=b[1]-floor;assert.ok(high>15,`${high} m at ${x}`);for(const w of d.plannedAir)assert.ok(high>w.design.dims[2]*2&&105>w.design.dims[1]*2,w.design.name);}
  // nothing but hangar stands between the hall athwart the ship and the side bays
- const hall=zones.find(z=>z.label==='格納区画 9');for(const q of bays.filter(q=>/舷側/.test(q.label)))assert.ok(C.aviationConnected(q,hall),q.label);
+ const hall=zones.find(z=>z.label==='格納区画 4')/* the one above, all across the ship; 9 before 2026-12-30 */;assert.ok(hall);for(const q of bays.filter(q=>/舷側/.test(q.label)))assert.ok(C.aviationConnected(q,hall),q.label);
  near(S.power/3.5315e24,1,.002,'the two reactors give what they gave');
 });
 test('the small blocks that did nothing are gone; the steps of the decks, the guns\' seats, the bridge and the engines stay',()=>{
