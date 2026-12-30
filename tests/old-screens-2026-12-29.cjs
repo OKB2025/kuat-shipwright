@@ -7,7 +7,7 @@ const px=(r,k)=>+(r.match(new RegExp('(?:^|;)\\s*'+k+':(\\d+(?:\\.\\d+)?)px'))||
 const ground=(()=>{const a=app.indexOf(' s.textContent = `.gnd{position:fixed'),b=app.indexOf('document.head.appendChild(s)',a);assert.ok(a>0&&b>a);return app.slice(a,b);})();
 
 test('the shared buttons, tabs and fields are 44 px high wherever an old screen uses them',()=>{
- for(const [css,sel] of [[ground,'}.gnd-b'],[page,'.ve-orbat'],[page,'.ob-name'],[page,'.voy select,.voy input[type=number]'],[page,'.gm-ctl button'],[page,'.gm-era-btn'],[page,'.gm-list-b button'],[page,'.fed input,.fed select']])assert.ok(px(rule(css,sel),'min-height')>=44,sel);
+ for(const [css,sel] of [[ground,'}.gnd-b'],[page,'.ve-orbat'],[page,'.ob-name'],[page,'.voy select,.voy input[type=number]'],[page,'.gm-ctl button'],[page,'.gm-era-btn'],[page,'.gm-list-b button'],[ui,'#voyFed :is(input,select)']/* 2026-12-30 the formation editor fills the screen (docs/battle-prep-2026-12-30.md) */])assert.ok(px(rule(css,sel),'min-height')>=44,sel);
 });
 test('no letters under 12 px on the fleet pages, the maps and the ground battle',()=>{
  const from=(a,b)=>{const i=page.indexOf(a),j=page.indexOf(b,i);assert.ok(i>0&&j>i,a);return page.slice(i,j);};
@@ -26,8 +26,8 @@ test('what stood at the foot of the title is in the settings',()=>{
  assert.doesNotMatch(page.slice(page.indexOf('<footer class="title-foot">'),page.indexOf('</footer>',page.indexOf('<footer class="title-foot">'))),/<button/,'2026-12-30 there and nowhere else');
 });
 test('the heads of the fleet pages and the maps: back at the left, one main button at the right',()=>{
- const a=app.indexOf('function voyRenderSetup()'),s=app.slice(a,app.indexOf('\n}',a)),h=s.slice(s.indexOf('<header class="voy-head">'));
- assert.ok(h.indexOf('data-voy="back"')<h.indexOf('<h2>')&&h.indexOf('<h2>')<h.indexOf('data-voy="start"'));
+ const a=app.indexOf('function voyRenderSetup()'),s=app.slice(a,app.indexOf('\n}',a)),h=s.slice(s.indexOf('<header class="voy-head fm-hd vpr-hd">'));
+ assert.ok(h.indexOf('aria-label="${up')<h.indexOf('<h2>')&&h.indexOf('<h2>')<h.indexOf('data-voy="start"'));
  for(const k of ['el.innerHTML=`<button type="button" class="fm-b ic" data-pp="back" aria-label="戻る">'/* 2026-12-30 where to fight is a page of its own (docs/planet-picker-2026-12-30.md) */,'<header class="pp-top ms-head"><button type="button" class="fm-b ic" data-msn="title"'])assert.ok(app.includes(k),k);
  assert.match(app,/head\.innerHTML = `\$\{st\.started \? '' : `<button type="button" class="fm-b ic" data-msn="edit-back"/);
 });
@@ -53,7 +53,7 @@ test('the code of screens that no longer open is gone',()=>{
  for(const k of ['voyPilotBusy','voyBusy','voyShipRows','voyCarriedEditHTML','fleetOrderText','spec-orders'])assert.ok(!app.includes(k)&&!page.includes(k),k);
 });
 test('2026-12-30 the pages of the menu and the list of ships go back by the same arrow; no arrow is typed as a letter',()=>{
- const html=read('index.html'),app=read('js/app.js'),css=read('js/design-ui.css'),back=[...html.matchAll(/<button[^>]*class="tmenu tback"[^>]*>(.*?)<\/button>/g)].map(m=>m[1]);assert.equal(back.length,5);
+ const html=read('index.html'),app=read('js/app.js'),css=read('js/design-ui.css'),back=[...html.matchAll(/<button[^>]*class="tmenu tback"[^>]*>(.*?)<\/button>/g)].map(m=>m[1]);assert.equal(back.length,4)/* 2026-12-30 was 5: the campaign has no list between (docs/campaign-screens-2026-12-30.md) */;
  for(const b of back){assert.match(b,/<path d="M15 5l-7 7 7 7"\/>/);assert.doesNotMatch(b,/←/);}
  const head=html.slice(html.indexOf('<header class="gal-head">'));assert.match(head.slice(0,400),/<path d="M15 5l-7 7 7 7"\/>/);assert.match(css,/\.gal-seg button\[aria-pressed=true\]\{background:var\(--accent-soft\);border-color:var\(--accent\)/);
 });
