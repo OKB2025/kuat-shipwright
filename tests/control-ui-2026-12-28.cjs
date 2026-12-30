@@ -70,7 +70,7 @@ test('no thrust while the guns take the plant: a short refill passes unsaid, a l
 });
 // 2026-12-28 changed (user「逆噴射の後退ができるようにして」, docs/reverse-thrust-2026-12-28.md): below 「停止」 the lever has 「後退」, over the quarter kept for it.
 test('the lever: its stops run from astern to full, what is shown and what a finger sets agree, one step up and down goes from stop to stop, down to astern',async()=>{
- const {t}=await fly('cr90',0),stops=[...call('trialLeverStops')].map(s=>[...s]);assert.deepEqual(stops.map(s=>s[1]),['全速','3/4','1/2','1/4','停止','後退']);
+ const {t}=await fly('cr90',0),stops=[...call('trialLeverStops')].map(s=>[...s]);assert.deepEqual(stops.map(s=>s[1]),['全速','3/4','1/2','1/4','停止','後進']);
  for(const v of [-1,-.4,0,.1,.33,.5,.8,1])assert.ok(Math.abs(call('trialLeverValue',call('trialLeverAt',v))-v)<1e-9);assert.deepEqual([call('trialLeverValue',-.1),call('trialLeverValue',2)],[-1,1]);assert.equal(call('trialLeverAt',0),.25);
  const seen=[];for(let i=0;i<5;i++){call('trialCommand','lever+');seen.push(t.throttle);}assert.deepEqual(seen,[.25,.5,.75,1,1]);t.throttle=.6;call('trialCommand','lever-');assert.equal(t.throttle,.5);t.throttle=.25;for(const v of [0,-1,-1]){call('trialCommand','lever-');assert.equal(t.throttle,v);}flight.stop();
 });

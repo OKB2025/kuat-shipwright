@@ -11,6 +11,13 @@ test('a short label is only changed where it stands alone or after the name of w
  assert.equal(J.t('T字を取る'),'丁字戦法');assert.equal(J.t('アクションカード：T字を取る'),'アクションカード：丁字戦法');for(const s of ['T字を取る艦','後方の砲艦','守っている艦','第1任務群：守る'])assert.equal(J.t(s),s);
  assert.equal(J.t('第2任務群：給油のため後方へ下がる'),'第2任務群：給油のため後退');
 });
+test('one thing has one name, on its label and in the notice of it',()=>{
+ const app=read('js/app.js');for(const [s,to]of [['乱戦','近接戦闘'],['乱戦を好む','近接戦闘'],['後方の砲','支援砲兵'],['後方の砲を呼びました（約1分間）','支援砲兵を要請しました（約1分間）'],['第2大隊：後方の砲の目標を指定','第2大隊：支援砲兵の射撃目標を指定'],['指した所を取る','指定地点を取る'],['先頭の梯団で突入する','第1梯団として突入する'],['出る場所を選んでください','復帰地点を選んでください']])assert.equal(J.t(s),to);
+ const E=open('en-US'),said=(K,name)=>{const m=app.match(/toast\(q && R\.playCard\(w, 0, q\.id\) \? (`[^`]*`)/)[1];return K.t(vm.runInNewContext(m,{q:{name},esc:String,T:K.t}));};assert.equal(said(J,'T字を取る'),'丁字戦法：実行します');assert.equal(said(E,'T字を取る'),'Cross the T: played');
+ const st=app.match(/toast\(r\.ok \? (`艦隊：\$\{R\.STANCES[^`]*`)/)[1],line=K=>K.t(vm.runInNewContext(st,{k:'a',R:{STANCES:{a:{name:'攻撃',line:'見つけた敵の艦隊を破る'}}},T:K.t}));assert.equal(line(J),'艦隊：攻撃。捕捉した敵艦隊を撃破する');assert.equal(line(E),E.t('艦隊：攻撃。見つけた敵の艦隊を破る'));
+ // a ship goes astern (後進), a vehicle backs (後退)
+ const txt=ground=>vm.runInNewContext(app.match(/const trialThrottleText=(.*);/)[1],{trial:{ground}})(-.25);assert.equal(txt(false),'後進 25%');assert.equal(txt(true),'後退 25%');assert.equal(E.t('後進'),'Reverse');assert.equal((app.match(/\[low,'後進','back'\]/g)||[]).length,2);assert.match(app,/停止中に押すと後退/);
+});
 test('a name in a field to type in is not reworded',()=>{for(const s of ['T字を取る','ここに出る','作る物','Imperial I'])assert.equal(J.field(s),s);});
 test('the English screen reads the sources as before',()=>{
  const E=open('en-US'),ja=/[\u3040-\u30ff\u3400-\u9fff]/;for(const s of ['T字を取る','補給へ下げる','降りる所'])assert.doesNotMatch(E.t(s),ja,s);
