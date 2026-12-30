@@ -34,7 +34,7 @@ test('no time limit means six hours in a siege, and the setup says so; the rules
  assert.equal(run('R.SIEGE.timeLimit'),21600)/* 2026-12-30 expectation changed (user「事実上無制限にするべきでは？」, 「この形で作る」; docs/ground-unlimited-2026-12-30.md): six hours, as a landing on ground without an edge may take; was two */;const line=app.split('\n').find(l=>l.includes('data-scvic="timeLimit"')&&l.includes('VOY_TIME.map')),src=line.match(/<select data-scvic="timeLimit">(\$\{.*?\.join\(''\)\})<\/select>/)[1];
  run(cut('const VOY_BREAK','function voyScenarioHTML'));const opts=siege=>{x.s={siege,victory:{breakAt:.25,timeLimit:0}};return run('`'+src+'`');};
  assert.match(opts(null),/>なし</);assert.match(opts({attacker:0}),/>指定なし（惑星攻略戦は6時間）</);noJa('指定なし（惑星攻略戦は6時間）');
- for(const m of app.match(/<p class="note">\$\{s\.siege \? '([^']*)' : '([^']*)'\}<\/p>/).slice(1))noJa(m);
+ const rules=app.match(/<p class="note">(\$\{s\.siege \? \(s\.siege\.attacker \? .*?'\})<\/p>/)[1]/* 2026-12-30 (text review, 3rd edition) the attacker's second way to win is told where it is the player's */;for(const siege of [null,{attacker:0},{attacker:1}]){x.s={siege};const t=run('`'+rules+'`');noJa(t);assert.equal(t.includes('ベース・デルタ・ゼロ'),siege?.attacker===0);}
 });
 test('the stores of a squadron are not named twice',()=>{
  x.said=null;run('var stationStoreOf=st=>st;');const src=cut('const said = p =>','const opts = [[\'auto\''),f=(p,s)=>{x.p_=p;x.s_=s;return run(`(()=>{const sum=()=>s_;${src} return said(p_);})()`);};
