@@ -16392,7 +16392,9 @@ function shieldCrossCap(u,want,foes,acc,floors=null,lagS=0){
 // the nearer of the nearest missile coming for it and the craft locking it, else its own target. With none it keeps its bearing.
 // (Only a craft, craftUnit: a ship that carries a craft's field, p.craftShield, faces as a ship; the refill rule reads both as craft.)
 // aim (optional): where the ship's order points it (the strategic map's commanded target, which u.order alone does not name).
-function shieldFaceStep(b,u,dt,aim=null){
+// near (optional, 2026-12-30, docs/fleet-balance-2026-12-30.md): where the nearest enemy its side has found stands. With nobody to fire at the field kept its bearing: a ship that came out of hyperspace
+// with its stern to the enemy, or had him come out behind it, had its field still turned away as it came about, and was cut in two by the first salvo. A ship no player flies faces who has it locked, else him.
+function shieldFaceStep(b,u,dt,aim=null,near=null){
  if(!u||u.dead||!Array.isArray(u.pos))return;const head=bowOf(u);if(!Array.isArray(u.shieldFace)||u.shieldFace.length!==3)u.shieldFace=head;
  const byId=id=>id==null?null:(b?.byId?.get?.(id)||(b?.units||[]).find(x=>x.id===id)||null),alive=x=>x&&!x.dead&&Array.isArray(x.pos);let to=null;
  if(craftUnit(u)){let best=Infinity;for(const m of b?.missiles||[]){if(m.target!==u.id||!Array.isArray(m.pos))continue;const d=len(sub(m.pos,u.pos));if(d<best){best=d;to=m.pos;}}
@@ -16409,6 +16411,8 @@ function shieldFaceStep(b,u,dt,aim=null){
  // move to where the run starts and on the way back one to its carrier, which name no enemy, so its field kept the bearing it was launched on,
  // away from the ship, whose point defence (20 km since 2026-12-18) then struck the side without a field.
  if(!to&&u.sortie?.tgt!=null){const x=byId(u.sortie.tgt);if(foe(x))to=x.pos;}
+ if(!to&&!craftUnit(u)&&!u.manual){let best=Infinity;for(const L of [u.lockWarn,u.gunWarn])if(L&&Number.isFinite(b?.time)&&b.time-(L.at??-Infinity)<=SHIELD_FIELD.lockWarnS){const x=byId(L.from);if(foe(x)){const d=len(sub(x.pos,u.pos));if(d<best){best=d;to=x.pos;}}}
+  if(!to){const p=typeof near==='function'?near(u):near;if(Array.isArray(p))to=p;}}
  if(!to)return;const d=sub(to,u.pos),L=len(d);if(!(L>1e-9))return;const want=mul(d,1/L),f=u.shieldFace,c=clamp(dot(f,want),-1,1),ang=Math.acos(c),turn=SHIELD_FIELD.faceTurnRad*Math.max(0,dt||0);
  if(ang<=turn||ang<1e-9){u.shieldFace=want;return;}
  // rotate f towards want by turn about their common normal (a half-turn picks any normal)
@@ -34202,7 +34206,7 @@ function battleTick(w, sys, dt) {
  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the main fields are hemispheres here too (docs/shield-redesign-spec-2026-11-29.md):
  // each turns towards its commanded target, else the ship it fired at, before the step's fire is binned by its bearing. They had no bearing
  // here, so every field met fire from all round.
- {const faceB = {byId, units: us, missiles: w.missiles.filter(m => m.sys === sys), time: w.time};for (const u of us) {if (u.warp) continue;const ct = u.order && !u.manual/* a flown ship faces what its player tracks (trackId) */ ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys && ct.side !== u.side/* never a ward it escorts */ ? ct.pos : null);}}
+ {const foes = new Map(), nearFoe = u => { let l = foes.get(u.side);if (!l) foes.set(u.side, l = foundFoes(w, u.side, us));let best = Infinity, at = null;for (const f of l) { const d = len(sub(f.p, u.pos));if (d < best) { best = d;at = f.p; } }return at; }/* 2026-12-30 */, faceB = {byId, units: us, missiles: w.missiles.filter(m => m.sys === sys), time: w.time};for (const u of us) {if (u.warp) continue;const ct = u.order && !u.manual/* a flown ship faces what its player tracks (trackId) */ ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys && ct.side !== u.side/* never a ward it escorts */ ? ct.pos : null, nearFoe);}}
  for (const u of us) {
   if (u.manual || u.warp) { C.gunLockDrop(u)/* 2026-12-25 as in Core's fleetTick; nor is one kept through a jump */; continue; } const o = effectiveOrder(u, w), p = u.p, s = sysOf.get(u.id), crewEff = C.fleetCrewEff(u), reach = C.fleetReach(p);
   // v25 only what this side has located (概略位置 or better) can be fired at
