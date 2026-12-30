@@ -5,12 +5,12 @@ const {test} = require('node:test'), assert = require('node:assert/strict'), fs 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), gz = f => zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples', f))).toString();
 const context = vm.createContext({console, structuredClone, performance});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, F} = vm.runInContext('({C:Core,R:Rts,G:Ground,F:YardFleetData})', context), parse = vm.runInContext('JSON.parse', context), plain = v => JSON.parse(JSON.stringify(v)), size = k => fs.statSync(path.join(root, 'data/examples', k, 'battle.json.gz')).size;
-const NEW = {aat: 'aat', mtt: 'mtt', ig227: 'ig_227', tx130: 'tx_130', barc: 'barc_speeder', juggernaut: 'havw_a6'}, HOVER = ['aat', 'mtt', 'tx130', 'barc'], NONE = ['t47', 't2b', 'speeder', 'droideka']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT and the APC are the Chariot (was: with them) */;
+const NEW = {aat: 'aat', mtt: 'mtt', ig227: 'ig_227', tx130: 'tx_130', barc: 'barc_speeder', juggernaut: 'havw_a6', t2b: 't2_b'/* 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md) */}, HOVER = ['aat', 'mtt', 'tx130', 'barc', 't2b'], NONE = ['t47', 'speeder', 'droideka']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT and the APC are the Chariot (was: with them) */;
 const FLAT = {at: () => [0, null]}, veh = (key, n, more = {}) => ({kind: 'veh', key, n, name: key, ...more});
 const start = (seed, a, d, fa = 'cis', fd = 'republic') => { const b = G.createBattle({seed, planet: {kind: 6}, land: FLAT, sides: [{faction: fa, ai: true, role: 'attack', forces: a}, {faction: fd, ai: true, role: 'defend', forces: d}]});G.start(b);return b; };
 for (const k of ['aat', 'tx_130', 'havw_a6', 'ig_227']) G.body(k, parse(gz(k + '/battle.json.gz')));
 
-test('six types without legs go by the design made as them, and no other design stands for a type without one', () => {
+test('seven types without legs go by the design made as them, and no other design stands for a type without one', () => {
  for (const [type, ref] of Object.entries(NEW)) { const p = G.vehicleProfile(type), g = F.blueprints[ref].ground;assert.equal(p.ref, ref);assert.deepEqual(plain(p.dims), plain(g.dims));assert.equal(p.hp, g.hp);assert.deepEqual(plain(p.armor), plain(g.armor));assert.equal(p.weapons.length, g.guns.length);assert.equal(p.legs, 0); }
  for (const type of NONE) assert.equal(G.vehicleProfile(type).ref, null, type);
 });
@@ -30,8 +30,8 @@ test('the record of one on wheels names the wheels that carry it; every gun of t
 });
 
 // One vehicle of a platoon that has lost `what`, and what the next hit on it makes of it.
-const hurt = (type, what) => {
- const b = start(21, [veh(type, 2)], [veh('atst', 3, {obj: 0}), veh('atst', 3, {obj: 1})], 'cis', 'empire'), u = b.units.find(u => u.key === type), q = u.line[0], v = q.v = C.fleetUnit(q.id, u.prof.ref, u.body, 0);what(v);const was = u.id;let shots = 0;
+const hurt = (type, what, seed = 21) => {
+ const b = start(seed, [veh(type, 2)], [veh('atst', 3, {obj: 0}), veh('atst', 3, {obj: 1})], 'cis', 'empire'), u = b.units.find(u => u.key === type), q = u.line[0], v = q.v = C.fleetUnit(q.id, u.prof.ref, u.body, 0);what(v);const was = u.id;let shots = 0;
  for (let i = 0; i < 700 && !b.result; i++) { G.step(b, 1);const f = b.units.find(x => x.fixed && x.line[0] === q);if (q.gone != null) break;if (f) { shots += b.fx.filter(e => e.u === f.id && e.t === b.time).length;if (shots) break; } }
  return {b, q, v, shots, u: b.units.find(x => x.line?.includes(q)) || null, was};
 };
@@ -39,7 +39,7 @@ const noGuns = v => { for (const m of v.p.guns.flat()) v.mods[m] = 0; }, noWheel
 
 test('half of its wheels, or all of its engines: it stays where it stands and fights on; without its guns as well it is lost', () => {
  const four = C.fleetUnit('w', 'havw_a6', G.vehicleProfile('juggernaut') && start(1, [veh('juggernaut', 1)], [veh('aat', 1)], 'republic', 'cis').units.find(u => u.key === 'juggernaut').body, 0);assert.deepEqual(plain(C.runningGearLeft(four)), {kind: 'wheels', all: 10, left: 10});noWheels(4)(four);assert.equal(C.runningGearLeft(four).left, 6);
- const aat = hurt('aat', v => { const e = engines(v);assert.deepEqual(plain(C.runningGearLeft(v)), {kind: 'drive', all: 2, left: 2});v.mods[e[0]] = 0;assert.equal(C.runningGearLeft(v).left, 1);for (const i of e) v.mods[i] = 0;assert.equal(C.runningGearLeft(v).left, 0); });
+ const aat = hurt('aat', v => { const e = engines(v);assert.deepEqual(plain(C.runningGearLeft(v)), {kind: 'drive', all: 2, left: 2});v.mods[e[0]] = 0;assert.equal(C.runningGearLeft(v).left, 1);for (const i of e) v.mods[i] = 0;assert.equal(C.runningGearLeft(v).left, 0); }, 24/* 21 till all of one second fire at one time (2026-12-30): both tanks were lost in the first */);
  assert.ok(aat.u?.fixed, 'it stands');assert.notEqual(aat.u.id, aat.was);assert.ok(aat.shots > 0, 'it fires');assert.ok(aat.b.log.some(l => /推進器を失い/.test(JSON.stringify(l))));
  assert.ok(hurt('aat', v => { for (const i of engines(v)) v.mods[i] = 0;noGuns(v); }).q.gone != null, 'nothing left to fight with');
  const six = hurt('juggernaut', noWheels(4));assert.ok(!six.u?.fixed, 'six of ten carry it');const five = hurt('juggernaut', noWheels(5));assert.ok(five.u?.fixed, 'five do not');assert.ok(five.b.log.some(l => /車輪を失い/.test(JSON.stringify(l))));

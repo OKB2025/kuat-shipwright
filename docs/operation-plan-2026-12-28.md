@@ -26,7 +26,7 @@
 - `when`：`{k, v}`。`sky`、`broken`、`landed`、`worn`、`time`。`Ground.PLAN_WHEN` に足せば増やせる。知らない条件は待たずに通す
 - `state`：`wait`、`on`、`done`、`stuck`
 
-知らない項目は残したまま無視する。役割（`roles`）、段列や指揮所（`places`）、交代（`relief`）は別の担当が中身を作る。今は `roles` の `reserve` だけを見て、後ろに残す。
+知らない項目は残したまま無視する。役割（`roles`）、補給地点と指揮所（`places`）、交代（`relief`）は docs/plan-to-battle-2026-12-30.md。
 
 ## 動き
 

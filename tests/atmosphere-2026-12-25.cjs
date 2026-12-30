@@ -81,5 +81,5 @@ test('no air is left on a unit that has been flown, on the site of a destroyed p
 });
 test('a flight begins over the clouds of a gas giant, and a new one may scrape a slope again at once',()=>{
  pose(1500,{sysKey:'gas'});x.p0=[0,R+1500,0];/* its radius is R */const at=run('trialLandStart(trialSys(),p0)');assert.ok(Math.abs(Math.hypot(...at)-R-3000)<1e-6);assert.ok(Math.hypot(...at)-R>run('trialLowest()'));
- assert.match(fs.readFileSync(path.join(root,'js/app.js'),'utf8').split('\n').find(l=>l.includes('trialInitialPose(trialSys());Object.assign(trial,{')),/t:0,last:0,scrapeT:0,/);
+ assert.match(fs.readFileSync(path.join(root,'js/app.js'),'utf8').split('\n').find(l=>/trialInitialPose\(trialSys\(\)\);.*Object\.assign\(trial,\{/.test(l)/* 2026-12-30: with a station the pose is taken beside it in between (js/app.js trialStationPlace) */),/t:0,last:0,scrapeT:0,/);
 });

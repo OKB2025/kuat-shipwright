@@ -67,7 +67,7 @@ test('the Worker answers the ground trial with the figures of the air and a flee
 test('the page asks for the air only for the trial on the ground, and never hands a battle in space the editor’s figures of a vehicle',async()=>{
  const cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
  const run=async(opts,cls)=>{const s=design('nozzle',cls),x=vm.createContext({C,ship:s,S:C.computeStats(s),asked:[],console:{error(){},warn(){}}});
-  vm.runInContext(`const trial={},view={},fleet={mode:'design',assets:new Map()},esc=String,toast=()=>{},loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},fleetHash=()=>'h',fleetExampleData=()=>null,trialVehicle=()=>C.shipClassOf(ship).id==='vehicle',
+  vm.runInContext(`const trialMark=()=>{},heavyPage=()=>false,trial={},view={},fleet={mode:'design',assets:new Map()},esc=String,toast=()=>{},loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},fleetHash=()=>'h',fleetExampleData=()=>null,trialVehicle=()=>C.shipClassOf(ship).id==='vehicle',
    trialReactorOn=()=>true,trialProfile=()=>({}),trialFigures=()=>({ok:true}),trialEditorKnown=()=>({p:{},stats:S}),YardEngineClient={request(type,o){asked.push(o);throw new Error('stop here');}};`,x);
   vm.runInContext(cut('async function trialStart(','\nfunction trialStop(')+'\n'+cut('function trialModelAsk(','\n'),x);await vm.runInContext('trialStart',x)(opts);assert.equal(x.asked.length,1);return x.asked[0];};
  const ground=await run({},'vehicle');assert.equal(ground.ground,true);assert.equal(ground.profileKnown,true,'the editor holds these');

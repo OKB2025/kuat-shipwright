@@ -1,6 +1,6 @@
 // 2026-12-29 (user「陸戦で呼び出されてる降下艇は一隻おかしいのでは？存在しないものなので消した方がいい」「アクラメイターがあるじゃん」「新共和国はそもそもまだ地上車両が居ないのでは？」; docs/real-landing-craft-2026-12-29.md):
-// the Walker Landing Craft, no craft of Star Wars, is gone from the game. Every navy lands with craft of its own, the vehicles of the Republic that none of them holds come in an Acclamator, and the New Republic,
-// which has no vehicle with a design yet, fights on foot.
+// the Walker Landing Craft, no craft of Star Wars, is gone from the game. Every navy lands with craft of its own, and the vehicles of the Republic that none of them holds come in an Acclamator.
+// 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md): so do the New Republic's, which has the user's five vehicles now; on foot it fights as the battle group that is chosen for it.
 // Run: node --test tests/real-landing-craft-2026-12-29.cjs
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
@@ -16,8 +16,7 @@ test('no list of the game knows the Walker Landing Craft',()=>{
  for(const f of ['data/fleet.js','data/examples/manifest.json','assets/source/examples/manifest.json','js/app.js'])assert.doesNotMatch(read(f),/walker_landing_craft/,f);assert.ok(!fs.existsSync(path.join(root,'data/examples/walker_landing_craft')));
 });
 test('whatever a navy lands, in every kind of ground battle and in the drill, comes in craft of its own or of all navies',()=>{
- // (the drill of the New Republic is left out: its regiment still has T2-Bs and T-47s, for which it has no craft; whether they stay is the user's to say)
- for(const f of ['empire','republic','cis'])for(const q of G.drillConfig({faction:f,land:FLAT}).sides[0].lift.craft)assert.ok([f,'any',undefined].includes(R.CRAFT[q.key]?.faction),`${f}: ${q.ref}`);
+ for(const f of NAVIES/* 2026-12-30 the New Republic too, whose regiment has T2s now and no T-47 */)for(const q of G.drillConfig({faction:f,land:FLAT}).sides[0].lift.craft)assert.ok([f,'any',undefined].includes(R.CRAFT[q.key]?.faction),`${f}: ${q.ref}`);
  for(const f of NAVIES){
   for(const m of [undefined,...Object.keys(G.MISSIONS)]){let c;try{c=G.clashConfig(f,f==='cis'?'empire':'cis',{seed:3,kind:6,land:FLAT,...(m?{mission:m}:{})});}catch(e){throw Error(f+' '+m+': '+e.message);}
    for(const q of c.sides[0].lift?.craft||[]){const own=R.CRAFT[q.key||q.craft];if(own)assert.ok(own.faction===f||own.faction==='all'||!own.faction,`${f} ${m}: ${ref(q.key)} of ${own.faction}`);}}
@@ -25,17 +24,17 @@ test('whatever a navy lands, in every kind of ground battle and in the drill, co
 });
 test('a vehicle that no craft of the Republic holds comes in an Acclamator, one that no ship holds either is left behind',()=>{
  for(const k of ['atap','spha']){const s=G.landingShip('republic',[k]);assert.equal(s?.ref,'acclamator',k);assert.ok(!R.landingCraftFor({},'republic',regiment('republic',{[k]:1}),1e4).some(q=>R.landerTakes(q.craft,k)),k+': no craft holds it');}
- assert.equal(G.landingShip('republic',['juggernaut'])??null,null,'30.6 m high, the hold 29.9');assert.equal(G.landingShip('rebel',['t2b'])??null,null,'the New Republic has no such ship');
+ assert.equal(G.landingShip('republic',['juggernaut'])??null,null,'30.6 m high, the hold 29.9');for(const k of ['t2b','dv_t2_apc','dv_t2c_laser','dv_t2c_railgun','dv_b2_heavy_gun'])assert.equal(G.landingShip('rebel',[k])?.ref,'acclamator',k+': 2026-12-30 the New Republic\'s vehicles come in one too');for(const f of ['empire','cis'])assert.notEqual(G.landingShip(f,['t2b'])?.ref,'acclamator',f);
  // In the drill the Acclamator really sets them down.
  const c=G.drillConfig({faction:'republic',land:FLAT}),lift=G.liftCraft([['ship',1,G.landingShip('republic',['spha'])]]),b=G.createBattle({...c,sides:[{...c.sides[0],forces:[{kind:'veh',key:'spha',n:1}],lift:{craft:lift}},c.sides[1]]});
  assert.equal(b.sides[0].stranded.length,0);assert.ok(b.units.some(u=>u.side===0&&u.key==='spha'));
 });
-test('the New Republic fights on foot until it has vehicles: no Imperial battalion, no vehicle, no rocket post, no guns of another navy',()=>{
+test('the New Republic\'s battalion on foot, where it is chosen: no Imperial battalion, no vehicle, no rocket post, no guns of another navy',()=>{
  for(const m of [undefined,...Object.keys(G.MISSIONS)])for(const role of [0,1]){
-  const c=G.clashConfig(role?'cis':'rebel',role?'rebel':'cis',{seed:3,kind:6,land:FLAT,...(m?{mission:m}:{})}),b=G.createBattle(c),s=b.sides[role];
+  const c=G.clashConfig(role?'cis':'rebel',role?'rebel':'cis',{seed:3,kind:6,land:FLAT,armies:role?[null,'rebelFoot']:['rebelFoot',null],...(m?{mission:m}:{})}),b=G.createBattle(c),s=b.sides[role];
   assert.ok(b.units.filter(u=>u.side===role).length>0,`${m} ${role}`);assert.deepEqual(plain(b.units.filter(u=>u.side===role&&u.kind==='veh').map(u=>u.key)),[],`${m} ${role}`);assert.equal((s.stranded||[]).length,0);
  }
- const a=Object.entries(G.ARMIES).filter(([,v])=>v.base==='rebel');assert.equal(a.length,1);assert.equal(a[0][1].name,'新共和国歩兵大隊');
+ const a=Object.entries(G.ARMIES).filter(([,v])=>v.base==='rebel');assert.deepEqual(a.map(([,v])=>v.name),['新共和国リパルサー大隊','新共和国歩兵大隊'],'2026-12-30 the one with vehicles goes first');
 });
 test('what was saved with the Walker Landing Craft opens with the landers of its navy, however the row names the craft; nothing else in it changes',()=>{
  const fighter={craft:R.exampleCraftKeys.tie_ln_remodel,n:12,name:'護衛'},rows={record:{craft:LAST,n:3,design:OLD},name:{craft:'dsnzz_1',craftRef:'walker_landing_craft',n:3},key:{craft:LAST,n:3},older:{craft:'dsn1y0h03r_1cbmw7y',n:3}};
