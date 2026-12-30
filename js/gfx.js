@@ -943,7 +943,8 @@ function meshFits(ship, filter, ranges, only, paintSource=false, opt=null) {
       if (nb <= 3) cyl(g, M, o, L * 0.3 + bl * 0.97, yy, zz, br * 1.3, br * 1.3, bl * 0.06, 0, FC.ring, 8);
     }
   };
-  for (const f of only||surfaceRenderFits(ship)) { if (filter && !filter(f)) continue; const before = g.ni; one(f); tintFitRange(g, before, f); if (ranges && g.ni > before) (ranges[f.id] || (ranges[f.id] = [])).push(['fits', before, g.ni - before]); }
+  const all = () => { for (const f of only||surfaceRenderFits(ship)) { if (filter && !filter(f)) continue; const before = g.ni; one(f); tintFitRange(g, before, f); if (ranges && g.ni > before) (ranges[f.id] || (ranges[f.id] = [])).push(['fits', before, g.ni - before]); } };
+  if (C.withRoundsPass) C.withRoundsPass(ship, all); else all();/* 2026-12-30 what lies inside the ship is listed once for all its launchers */
   return g;
 }
 
@@ -6719,11 +6720,14 @@ function standTurn(m){
 function standBox(g,S){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],P=g.pos,m=S.m;for(let k=0;k<3;k++){const a=m[k],c=m[k+3],e=m[k+6],t=S.t[k];let lo=Infinity,hi=-Infinity;for(let i=0;i<g.n*3;i+=3){const v=t+P[i]*a+P[i+1]*c+P[i+2]*e;if(v<lo)lo=v;if(v>hi)hi=v;}b[k]=Math.fround(lo);b[k+3]=Math.fround(hi);}return g.n?b:null;}
 // A mesh's geometry in the model's frame: its own, or for one that shares its shape a copy put where it stands (made anew at every call; normals: with the normals turned as well).
 function standingGeo(mesh,normals=false){
- const g=mesh?.geo,S=mesh?.stand;if(!S||!g?.pos)return g;const pos=new Float32Array(g.n*3);for(let i=0;i<pos.length;i+=3)pos.set(standPoint(S,g.pos[i],g.pos[i+1],g.pos[i+2]),i);
+ const g=mesh?.geo,S=mesh?.stand;if(!S||!g?.pos)return g;const pos=new Float32Array(g.n*3),P=g.pos,m=S.m,t=S.t;for(let i=0;i<pos.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2];/* standPoint, without an array for each point */for(let k=0;k<3;k++)pos[i+k]=t[k]+x*m[k]+y*m[k+3]+z*m[k+6];}
  const {shape,...rest}=g,o={...rest,n:g.n,ni:g.ni,uv:g.uv,col:g.col,idx:g.idx,nor:g.nor,pos,bounds:S.box,boundsVertexCount:g.n};
- if(normals){const N=S.n;o.nor=new Int8Array(g.n*3);for(let i=0;i<o.nor.length;i+=3){const [x,y,z]=g.nor.subarray(i,i+3);for(let k=0;k<3;k++)o.nor[i+k]=Math.round(C.clamp(N[k]*x+N[k+3]*y+N[k+6]*z,-127,127));}}
+ if(normals){const N=S.n;o.nor=new Int8Array(g.n*3);for(let i=0;i<o.nor.length;i+=3){const x=g.nor[i],y=g.nor[i+1],z=g.nor[i+2];for(let k=0;k<3;k++)o.nor[i+k]=Math.round(C.clamp(N[k]*x+N[k+3]*y+N[k+6]*z,-127,127));}}
  return o;
 }
+// The same for a look at one mesh after another: {pos, idx, ni}, the points of one that shares its shape made when they are asked for, and only those of the last one kept (a thousand guns are three thousand such meshes).
+let stoodLast=null;
+function stoodGeo(mesh){const g=mesh.geo;return mesh.stand&&g.pos?{idx:g.idx,ni:g.ni,get pos(){if(stoodLast?.mesh!==mesh)stoodLast={mesh,pos:standingGeo(mesh).pos};return stoodLast.pos;}}:g;}
 // The three parts of a gun that turn apart from one another, from its faces in their order: the fixed base, the housing, the barrels.
 function gunParts(geo,split,base){return {base:base?geoIndices(geo,geo.idx.subarray(0,base)):null,body:split>base?geoIndices(geo,geo.idx.subarray(base,split)):null,gun:geoIndices(geo,geo.idx.subarray(split,geo.ni))};}
 // The parts of a gun's own model, and where they stand for this fitting. level: 0 the model itself, 1 its distant view (asset.lod), 2 the coarse one (Core.referenceCoarse); shapes: those made for this ship so far. null: it
@@ -6789,6 +6793,8 @@ const gunsLeft=(mm,spans)=>spans?.length?mm.guns.filter((g,i)=>!spans.some(([s,n
 const gunSpans=(mm,spans)=>{const E=mm.each;if(!E||!spans)return spans;const at=i=>E[Math.min(i,E.length-1)];return spans.map(([s,n])=>[at(s),at(s+n)-at(s)]);};
 // The name carries a print of the points, faces and colours, so that two shapes with one name are one shape, whichever build of the game made them.
 function shapeName(key,g){let a=2166136261;for(const v of [g.pos.subarray(0,g.n*3),g.nor.subarray(0,g.n*3),g.uv.subarray(0,g.n*2),g.col.subarray(0,g.n*4),g.idx.subarray(0,g.ni)])for(const b of new Uint8Array(v.buffer,v.byteOffset,v.byteLength))a=Math.imul(a^b,16777619);return key+'#'+(a>>>0).toString(16);}
+// 2026-12-30 (docs/great-guns-2-2026-12-30.md) Each gun's shape as it stands on the ship is kept for the next edit: 150 MB for the 952 guns of a Subjugator, beside the shape of all of them together. On a phone the guns of such a ship are made anew.
+let FITS_KEPT=true;const keepFits=on=>{FITS_KEPT=on;};
 const PLAIN_FIT_CACHE=new WeakMap();
 function appendPlainFit(g,f){
  const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PLAIN_FIT_CACHE.get(f);
@@ -6796,7 +6802,7 @@ function appendPlainFit(g,f){
   // These models have no fitting atlas. Keep their UVs within its metal panel,
   // so triangle interiors cannot sample the separate dark window band.
   if(!meshAsset(id).paletteCodes)plainMetalUv(mesh);
-  item={key,mesh};PLAIN_FIT_CACHE.set(f,item);}
+  item={key,mesh};if(FITS_KEPT)PLAIN_FIT_CACHE.set(f,item);}
  appendGeo(g,item.mesh);
 }
 function plainMetalUv(mesh){for(let i=0;i<mesh.n;i++){mesh.uv[i*2]=UV_WHITE[0]+C.clamp(mesh.uv[i*2],0,1)*(UV_WHITE[2]-UV_WHITE[0]);mesh.uv[i*2+1]=UV_WHITE[1]+C.clamp(mesh.uv[i*2+1],0,1)*(UV_WHITE[3]-UV_WHITE[1]);}}
@@ -6953,7 +6959,7 @@ const PROCEDURAL_TURRET_PAINT_CACHE=new WeakMap();
 function appendProceduralTurret(g,f){const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PROCEDURAL_TURRET_PAINT_CACHE.get(f);
  if(!item||item.key!==key){const body=FIT_SKIP_BODY,ped=FIT_SKIP_PED;let mesh;
   try{FIT_SKIP_BODY=null;FIT_SKIP_PED=new Set([f.id]);mesh=meshFits({fits:[f]},null,null,[f],true);}finally{FIT_SKIP_BODY=body;FIT_SKIP_PED=ped;}
-  applyTurretPaint(mesh);item={key,mesh};PROCEDURAL_TURRET_PAINT_CACHE.set(f,item);}appendGeo(g,item.mesh);
+  applyTurretPaint(mesh);item={key,mesh};if(FITS_KEPT)PROCEDURAL_TURRET_PAINT_CACHE.set(f,item);}appendGeo(g,item.mesh);
 }
 function appendFamilyReference(g,f){
  const id=f.skinAsset||C.FITS[f.k].asset,render=turretRenderAsset(id),a=render.asset,key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=FAMILY_REFERENCE_CACHE.get(f);
@@ -6973,7 +6979,7 @@ function appendFamilyReference(g,f){
     const gradient=c.map((v,k)=>(raw.pos[i*3+k]*a.size[k]+a.c[k]-v)/(part.normalRadiiM[k]**2)),tip=c.map((v,k)=>(v+gradient[k]-a.c[k])/a.size[k]),n=C.norm(C.sub(point(tip),worldCenter));
     for(let j=0;j<3;j++)mesh.nor[i*3+j]=n[j]*127;
    }}
-  mesh.drawElevationIndexStart=a.elevationIndexStart;if(Number.isInteger(a.traverseIndexStart))mesh.drawTraverseIndexStart=a.traverseIndexStart;item={key,mesh};FAMILY_REFERENCE_CACHE.set(f,item);}
+  mesh.drawElevationIndexStart=a.elevationIndexStart;if(Number.isInteger(a.traverseIndexStart))mesh.drawTraverseIndexStart=a.traverseIndexStart;item={key,mesh};if(FITS_KEPT)FAMILY_REFERENCE_CACHE.set(f,item);}
  if(g.ni===0){g.drawElevationIndexStart=item.mesh.drawElevationIndexStart;if(Number.isInteger(item.mesh.drawTraverseIndexStart))g.drawTraverseIndexStart=item.mesh.drawTraverseIndexStart;}
  appendGeo(g,item.mesh);
 }
@@ -7426,7 +7432,7 @@ function* chunkSteps(geometry,B,{most=(geometry.length||0)<60?16:48/* 2026-12-28
 // than share of the cells is no single part: its cells are shared out among the seeds (k-means). What of it lies nine tenths in one cell goes there whole; the rest is torn.
 // → {seeds, whole:[{to,spans}], out:[links], roots:[links that go by themselves], count, tur:{turret id: piece, -1 by the cell it stands in}, up, joint:[{p,r}]}: what each part piece hangs on, and where.
 function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=.012,shell=.6,big=.5,share=.2,chunk=geometry.length<60?.15:.085/* a small one in fewer, larger parts */}={}){
- const M={},B=geometry.bounds,links=geometry.links||[],N1=2048,N2=N1*N1,NEAR=[0,1,-1,N1,-N1,N2,-N2];for(const n in geometry.meshes)if(geometry.meshes[n]?.geo?.ni&&!GUN_NEW.test(n))M[n]=standingGeo(geometry.meshes[n]);
+ const M={},B=geometry.bounds,links=geometry.links||[],N1=2048,N2=N1*N1,NEAR=[0,1,-1,N1,-N1,N2,-N2];for(const n in geometry.meshes)if(geometry.meshes[n]?.geo?.ni&&!GUN_NEW.test(n))M[n]=stoodGeo(geometry.meshes[n]);
  const rig=geometry.rig?.links||[],rootOf=i=>{while(rig[i].parent>=0)i=rig[i].parent;return i;},out=rig.map((_,i)=>i).filter(i=>rig[rootOf(i)].kind!=='gun'),roots=out.filter(i=>rig[i].parent<0),skip=/^(trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
  // The items: each part (its id), by the foil it stands on, less what the links carry off; what has no part of its own by its mesh.
  const list=[],used={},foilOf=new Map(),add=(id,g,spans)=>list.push({id,g,spans});(geometry.foils||[]).forEach((f,i)=>{for(const id of [...(f.partIds||[]),...(f.fitIds||[])])foilOf.set(id,String(i));});
@@ -7448,9 +7454,9 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
  const alive=new Set(on.keys()),join=(a,b)=>{const A=on[a],T=on[b];alive.delete(a);T.m.push(...A.m);T.area+=A.area;for(const q of A.cells)T.cells.add(q);A.W.delete(b);T.W.delete(a);for(const [j,w]of A.W){T.W.set(j,Math.min(T.cells.size,(T.W.get(j)||0)+w));const J=on[j].W;J.set(b,Math.min(on[j].cells.size,(J.get(b)||0)+(J.get(a)||0)));J.delete(a);}A.W=A.cells=null;T.box=null;};
  const boxOf=c=>{if(c.box)return c.box;const b=[1/0,1/0,1/0,-1/0,-1/0,-1/0];for(const q of c.cells){const K=keys[q],v=[Math.floor(K/N2),Math.floor(K/N1)%N1,K%N1];for(let k=0;k<3;k++){if(v[k]<b[k])b[k]=v[k];if(v[k]>b[k+3])b[k+3]=v[k];}}return c.box=b;},gap=(a,b)=>Math.hypot(...[0,1,2].map(k=>Math.max(0,a[k]-b[k+3],b[k]-a[k+3])));
  const same=(a,b)=>{let i=1,p=1,q=1;for(let k=0;k<3;k++){i*=Math.max(0,Math.min(a[k+3],b[k+3])-Math.max(a[k],b[k])+1);p*=a[k+3]-a[k]+1;q*=b[k+3]-b[k]+1;}return i/(p+q-i);};
- for(;;){let best=null,bv=shell;for(const i of alive)for(const [j,w]of on[i].W){if(j<i)continue;const p=w/on[i].cells.size,q=(on[j].W.get(i)||0)/on[j].cells.size;let v=Math.min(p,q);if(v<=bv&&Math.max(p,q)>.5&&on[i].cells.size>.004*total&&on[j].cells.size>.004*total&&same(boxOf(on[i]),boxOf(on[j]))>.6)v=Math.max(p,q);if(v>bv){bv=v;best=[i,j];}}if(!best)break;const [i,j]=best;if(on[i].cells.size<=on[j].cells.size)join(i,j);else join(j,i);}
+ for(;;){let best=null,bv=shell;for(const i of alive)on[i].W.forEach((w,j)=>{/* (no pair is made for each: millions of them with a thousand guns) */if(j<i)return;const p=w/on[i].cells.size,q=(on[j].W.get(i)||0)/on[j].cells.size;let v=Math.min(p,q);if(v<=bv&&Math.max(p,q)>.5&&on[i].cells.size>.004*total&&on[j].cells.size>.004*total&&same(boxOf(on[i]),boxOf(on[j]))>.6)v=Math.max(p,q);if(v>bv){bv=v;best=[i,j];}});if(!best)break;const [i,j]=best;if(on[i].cells.size<=on[j].cells.size)join(i,j);else join(j,i);}
  for(let done=true;done;){done=false;const order=[...alive].sort((a,b)=>size(a)-size(b)),count={};for(const i of order)count[on[i].g]=(count[on[i].g]||0)+1;
-  for(const i of order){const c=on[i];if(count[c.g]<=(c.g===''?most:moved)&&size(i)>=min)continue;let to=-1,v=0;for(const [j,w]of c.W)if(w>v||w===v&&to>=0&&on[j].cells.size<on[to].cells.size){v=w;to=j;}
+  for(const i of order){const c=on[i];if(count[c.g]<=(c.g===''?most:moved)&&size(i)>=min)continue;let to=-1,v=0;c.W.forEach((w,j)=>{if(w>v||w===v&&to>=0&&on[j].cells.size<on[to].cells.size){v=w;to=j;}});
    if(to<0){let bg=Infinity;for(const j of order)if(j!==i&&on[j].g===c.g){const d=gap(boxOf(c),boxOf(on[j]));if(d<bg){bg=d;to=j;}}}if(to<0)continue;/* alone on its foil */join(i,to);done=true;break;}}
  const rows=[...alive].map(i=>on[i]).sort((a,b)=>b.cells.size-a.cells.size),tooBig=c=>{const b=boxOf(c);return Math.hypot(b[3]-b[0]+1,b[4]-b[1]+1,b[5]-b[2]+1)/cells>big&&c.cells.size>.1*total||c.cells.size>share*total;};
  const great=rows.filter(tooBig),own=rows.filter(c=>!great.includes(c)),d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;let seeds=[];
@@ -9512,6 +9518,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {linkSpans, keepFits, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
