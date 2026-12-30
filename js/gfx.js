@@ -1685,6 +1685,130 @@ const MOONS = Object.freeze({
   ice: [[[.68, .76, .84], [.90, .94, .98], [.44, .56, .68], [.06, .09, .13]], [0, .35, .12, 0]], ocean: [[[.10, .26, .16], [.26, .33, .19], [.20, .24, .18], [.12, .24, .40]], [.72, 0, .55, 0]], green: [[[.13, .24, .11], [.33, .34, .19], [.24, .24, .18], [.10, .20, .34]], [.34, 0, .40, .15]],
   jungle: [[[.06, .17, .06], [.13, .24, .08], [.10, .15, .07], [.12, .22, .26]], [.20, 0, .55, 0]], swamp: [[[.15, .18, .09], [.25, .25, .14], [.10, .12, .08], [.18, .22, .18]], [.38, 0, .50, 0]], city: [[[.27, .25, .24], [.40, .37, .33], [.19, .18, .18], [.24, .17, .11]], [0, 0, .22, 1.3]]});
 // A ring of rock about a planet (Galaxy.SKIES, belt), after the planet: its near and far part, the planet's shadow on it and its own on the planet's day. uB: inner and outer edge, how dense, how much of it is dust. From afar the bands; the nearer, the smaller the clumps and at last the rocks' own grain, each no finer than a pixel.
+// ---- STRIKE BEGIN ----
+// 2026-12-30 (user「デススターのレーザーは出力によりこのように着弾が変わるように」「こんな感じの破壊」「もっと煙を残すのとレーザーの照射時間を短くするのと最初の閃光と火球、地表を走る衝撃波もしっかり、巻き上げられた瓦礫と溶けた地表が冷えた粒で大気が濁り上から地表はほとんど見えない(マントルが出てる部分が光源で出る)」, docs/superlaser-impact-2026-12-30.md) Where a superlaser met a planet without breaking it (planet.strikes): the flash and its fireball, a shock wave that runs over the
+// whole world, the crust thrown up as a wall of rock and dust, higher than the air, on a thick stem, with lava within, the ground that breaks open round it, and behind the wave the air that thickens with rubble and cooled drops until hardly any ground is seen, but for the light of the open mantle. All in planet radii, about the place that was hit (uN, upwards).
+// uK: the size (radii: how far the wall is wide; from the energy, strikeSize), uT: seconds since the hit, uQ: a number of its own. The wall is a volume: over each point of its foot stands a column as high as the noise there says, and the columns lean outward.
+const FS_STRIKE = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uN;uniform vec3 uA;uniform vec3 uB;uniform float uK;uniform float uT;uniform float uQ;uniform float uAir;uniform float uS;uniform float uFirst;varying vec2 vP;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float v2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float v3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float bil(vec3 p){return abs(2.0*v3(p)-1.0);}
+// Of the plates of broken ground: x how far from the nearest crack, y a number of the plate.
+vec2 plates(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0,b=9.0,id=0.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),o=vec2(h2(i+g),h2(i+g+17.0)),r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h2(i+g+5.0);}else b=min(b,d);}return vec2(sqrt(b)-sqrt(a),id);}
+float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),r=g+vec2(h2(i+g),h2(i+g+17.0))-f;a=min(a,dot(r,r));}return 1.0-min(1.0,a*1.15);}
+#if STEPS > 50
+#define WAVE 18
+#else
+#define WAVE 8
+#endif
+float grow;
+// The thrown-up crust, at q (x, z along the ground, y up, in uK, as it is when it stands). There is no air up there: every piece flies straight out of the place that was hit, so the whole is one shape that grows (grow) and then stands still.
+// It is told by the way out of the place, d: how far it reaches there (a spire in the middle, a wide bowl round it), and how far down to the sides it goes.
+float reach(vec3 d,float a,float e1){return (1.06-0.16*exp(-(a-0.60)*(a-0.60)*20.0)+0.17*exp(-a*a*14.0)+0.14*smoothstep(0.75,1.05,a))*(0.78+0.40*e1);}
+// Its foot: a broad waist that runs out into the ground on all sides, a slope of rubble and dust.
+float foot1(vec3 q,float e,float w){float r=length(q.xz),h=0.92*exp(-max(0.0,r-0.40-0.16*e)/0.16)+0.13*exp(-r*r*1.4);return min((h*(0.72+0.56*w)-q.y)*8.0,(0.74-q.y)*6.0);}
+float mass(vec3 q,out float skin){vec3 p=q-vec3(-0.05*q.y,0.06,0.02*q.y);float l=length(p),r=length(p.xz);skin=1.0;if(q.y<-0.05)return 0.0;vec3 d=p/max(1e-4,l);float a=acos(clamp(d.y,-1.0,1.0)),e1=v3(d*3.4+uQ),e2=v3(d*10.0+uQ*2.0),e3=v3(d*31.0+uQ),puff=smoothstep(-0.1,0.7,dot(d.xz,vec2(0.75,-0.55))+e1-0.5);
+ float E=reach(d,a,e1)*(0.86+0.28*e2+mix(0.44,0.12,puff)*(e3*e3-0.20)*(0.45+0.75*smoothstep(0.2,1.2,l))
+#if STEPS > 50
+ +0.10*(v3(d*83.0+uQ)-0.5)
+#endif
+ ),side=1.17+0.26*(e1-0.5)+0.16*(e2-0.5),w=0.5*v3(q*6.5+uQ)+0.3*v3(q*15.0)+0.2*v3(q*37.0),b=0.6*bil(q*5.0+uQ)+0.4*bil(q*11.0+uQ);w=mix(w,1.0-b,0.55*puff);
+ float s=min((E-l)*5.5,(side-a)*l*7.5),st=foot1(q,e1,w);skin=max(s,min(st,0.5));return clamp(max(s,st)+(w-0.52)*1.7*smoothstep(-0.05,0.10,q.y+0.06),0.0,1.0);}
+// The same without its small parts, for its shadows.
+float thick(vec3 q){vec3 p=q-vec3(-0.05*q.y,0.06,0.02*q.y);float l=length(p);if(q.y<-0.05||l>1.9)return 0.0;vec3 d=p/max(1e-4,l);float a=acos(clamp(d.y,-1.0,1.0)),e1=v3(d*3.4+uQ),e2=v3(d*10.0+uQ*2.0),s=min((reach(d,a,e1)*(0.86+0.28*e2)-l)*5.0,(1.17+0.26*(e1-0.5)+0.16*(e2-0.5)-a)*l*7.0),st=foot1(q,e1,0.5);return clamp(max(s,st)+0.05,0.0,1.0);}
+float shade(vec2 g,vec3 l,float n){float s=0.0;for(int i=1;i<=7;i++)s+=thick((vec3(g.x,0.10,g.y)+l*(float(i)-n)*0.24)/grow);return s;}
+// What hangs in the air at n: billows, large ones and small ones on them.
+float murk(vec3 n,vec3 w){vec3 p=n+w*0.12;return clamp(0.50*v3(p*3.6+uQ)+0.27*v3(p*9.0+w*0.5+uQ)+0.15*v3(p*23.0+w*0.8)+0.08*v3(p*61.0+w*1.0),0.0,1.0);}
+float zoneAt(vec3 q){float n=v3(q*4.3+uQ*2.3)-0.5,m=v3(q*11.0+uQ)-0.5;return smoothstep(0.66,0.86,q.y+0.30*n+0.10*m)*smoothstep(1.36,1.02,q.y+0.40*n+0.14*m)*smoothstep(0.66,0.36,length(q.xz)+0.30*n+0.10*m);}
+float fireAt(vec3 q){return smoothstep(0.53,0.62,0.72*v3(q*vec3(6.4,5.2,6.4)+uQ*1.7)+0.28*v3(q*17.0));}
+float rw0(float y,float rc){return rc+y*0.60;}
+void main(){
+ vec4 a4=uInv*vec4(vP,-1.0,1.0),b4=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b4.xyz/b4.w-a4.xyz/a4.w),o=(uEye-uPC)/uR;float B=dot(o,rd),oo=dot(o,o),H=B*B-oo+1.0,tp=H>=0.0&&B<=0.0?-B-sqrt(H):1e9;
+ grow=max(0.02,1.0-exp(-max(0.0,uT-1.5)/15.0));vec3 lsun=vec3(dot(uSun,uA),dot(uSun,uN),dot(uSun,uB)),acc=vec3(0.0);float al=0.0,foot0=uPix/uK,cool=0.30+0.70*exp(-uT/420.0);
+ // The murk: a layer of the air as high as hm over the whole world, that rolls out from the place behind the wave. Mh: its top on this ray.
+ float hm=min(0.0125,0.19*uK),Rm=1.0+hm,Hm=B*B-oo+Rm*Rm,Mh=oo<Rm*Rm?0.0:Hm>=0.0&&B<=0.0?-B-sqrt(Hm):1e9,air=mix(0.55,1.0,uAir),mt=max(0.0,uT-13.0)*uS,mf=3.4*(1.0-exp(-mt/60.0)),mh0=air*smoothstep(0.0,14.0,mt);
+ // The ball of fire inside the crown: layers of burning gas, gold, then red; it is gone when the wall stands.
+ float fr=uK*(0.07+0.15*(1.0-exp(-uT/2.2))),ff=exp(-uT*uT/75.0);if(ff>0.004){vec3 oc=o-uN*(1.0+0.12*fr);float fb=dot(oc,rd),fh=fb*fb-dot(oc,oc)+fr*fr;if(fh>0.0){float s=sqrt(fh),t0=max(0.0,-fb-s),t1=min(-fb+s,tp);if(t1>t0){vec3 m=normalize(oc+rd*t0+rd*1e-5);float my=dot(m,uN),nb=0.40*v3(m*4.0+vec3(uQ,-uT*0.25,0.0))+0.25*v3(m*10.0+vec3(0.0,-uT*0.4,uQ))+0.35*v3(vec3(m.x*1.6,my*11.0,m.z*1.6)+uQ),L=(t1-t0)/fr,T=clamp(0.72*exp(-uT/6.0)+1.5*(nb-0.5)*min(1.0,uT/0.8+0.3),0.0,1.2);
+  vec3 c=mix(mix(vec3(0.10,0.055,0.04),vec3(0.95,0.27,0.06),smoothstep(0.02,0.30,T)),mix(vec3(1.7,0.88,0.33),vec3(3.6,2.9,2.0),smoothstep(0.60,0.98,T)),smoothstep(0.25,0.62,T));float a=(1.0-exp(-L*(1.5+4.0*nb)))*ff;acc+=c*a;al+=a;}}}
+ // The crown: a ring of ground splashed up and outward round the ball, lit from within.
+ float rc=0.13+0.52*(1.0-exp(-uT/8.0)),hc=0.17*(1.0-exp(-uT/1.2))*exp(-uT*uT/260.0),young=uT<34.0?1.0:0.0;
+ // The volume, between the two ends of the ball it lies in.
+ float br0=max(1.50*grow,young*0.92),bc0=max(0.74*grow,0.05);vec3 bc=uN*(1.0+bc0*uK),oc=o-bc;float bb=dot(oc,rd),bh=bb*bb-dot(oc,oc)+br0*br0*uK*uK;
+ if(bh>0.0&&al<0.97){float s=sqrt(bh),t0=max(0.0,-bb-s),t1=min(-bb+s,tp);if(t1>t0){float dt=(t1-t0)/float(STEPS),t=t0+dt*h2(gl_FragCoord.xy*0.71),first=1.0;
+  for(int i=0;i<STEPS+24;i++){if(al>0.98||t>t1)break;vec3 w=o+rd*t,d=w-uN;vec3 q0=vec3(dot(d,uA),length(w)-1.0,dot(d,uB))/uK,q=q0/grow;float skin,k=uT>1.5?mass(q,skin):0.0,ck=0.0,zz=0.0,ff0=0.0,low=(1.0-mh0*smoothstep(1.0,0.45,q0.y*uK/hm)*smoothstep(1.2,3.2,length(q0.xz)))*smoothstep(1.49,1.36,length(q-vec3(0.0,0.74,0.0)));k*=low;if(k>0.0&&q.y>0.52&&q.y<1.56){zz=zoneAt(q);if(zz>0.0){ff0=fireAt(q);k*=1.0-smoothstep(0.35,0.75,zz*ff0)*smoothstep(0.95,0.45,skin);}}
+   if(young>0.5&&q0.y<0.30){float r=length(q0.xz),rw=rc+q0.y*0.60;vec2 az=q0.xz/max(1e-4,r);float sp=v2(az*17.0+uQ)*0.5+v2(az*43.0)*0.5;ck=clamp((0.040-abs(r-rw-0.05*(sp-0.5)))*30.0,0.0,1.0)*smoothstep(1.0,0.75,q0.y/max(1e-3,hc*(0.55+0.9*sp)));}
+   if(max(k,ck)>0.01&&first>0.5){first=0.0;t-=dt*0.7;dt*=0.5;continue;}
+   if(k+ck>0.004){float r=length(q.xz);
+#if STEPS > 50
+    float sh=thick(q+lsun*0.06)+thick(q+lsun*0.16)+thick(q+lsun*0.34)+0.8*thick(q+lsun*0.6);
+#else
+    float sh=1.6*thick(q+lsun*0.09)+2.0*thick(q+lsun*0.30);
+#endif
+    float day=smoothstep(-0.10,0.10,dot(uSun,normalize(w))+0.35*sqrt(max(0.0,2.0*q0.y*uK))),gr=0.35*v3(q*8.0+uQ)+0.35*v3(q*vec3(40.0,18.0,40.0))+0.30*v3(q*vec3(95.0,50.0,95.0));vec3 rock=mix(vec3(0.075,0.060,0.055),vec3(0.56,0.44,0.375),smoothstep(0.22,0.80,gr));
+    // Broken rock on the underside of the bowl: dark and light grains.
+    rock*=mix(1.0,0.30+1.5*step(0.52,v3(q*64.0)),0.25+0.55*smoothstep(0.75,0.45,q.y)*smoothstep(0.10,0.20,q.y));
+    float zone=zz,fire=ff0,crack=0.05+1.0*smoothstep(0.42,0.66,0.5*v3(q*24.0+uQ)+0.5*v3(q*54.0));
+    vec3 c=rock*(vec3(0.040,0.037,0.042)+uSunCol*1.45*exp(-1.15*sh)*day);c*=mix(vec3(1.0),vec3(1.05,0.82,0.72),smoothstep(0.55,0.85,q.y));
+    float glow=zone*fire*crack*cool*(0.45+0.55*grow);c=mix(c,vec3(0.0),0.6*zone*fire)+mix(vec3(1.0,0.13,0.015),vec3(1.0,0.44,0.09),clamp(glow*1.2-0.45,0.0,1.0))*glow*2.6+vec3(0.55,0.12,0.03)*zone*0.10*cool;
+    // The foot, lit by the open mantle.
+    float ft=smoothstep(0.42,0.0,q0.y)*exp(-uT/40.0);c+=rock*vec3(0.20,0.17,0.16)*day*smoothstep(0.9,0.1,q.y);c+=vec3(1.0,0.42,0.13)*ft*(0.25*gr*gr*4.0*smoothstep(0.75,0.35,r)+0.9*exp(-uT/9.0));
+    if(ck>0.0){float in0=exp(-uT/13.0),st=v2(q0.xz/max(1e-4,length(q0.xz))*48.0);vec3 cc=mix(vec3(0.16,0.085,0.055),vec3(0.80,0.50,0.28),st*st)*(0.35+1.0*in0)*(0.45+1.5*smoothstep(0.35,1.0,q0.y/max(1e-3,hc)))+vec3(1.0,0.62,0.28)*in0*smoothstep(0.02,-0.06,length(q0.xz)-rw0(q0.y,rc))*0.9;c=mix(c,cc,ck/(k+ck));}
+    float a=1.0-exp(-(k*60.0/grow+ck*70.0)*dt/uK);acc+=c*a*(1.0-al);al+=a*(1.0-al);}
+   else if(first<0.5)t+=dt;
+   t+=dt;}}}
+ // The ground and the layer of murk over it, and the layer alone where the ray goes past the edge of the world.
+ float over=tp>1e8?1.0:0.0,tg=tp;vec3 pg=o+rd*tp;float alt=0.0;if(over>0.5){tg=max(0.0,-B);pg=o+rd*tg;alt=length(pg)-1.0;}
+ if((over<0.5||(B<0.0&&alt<hm*4.0))&&al<0.99){vec3 n=normalize(pg),d=n-uN;vec2 g=vec2(dot(d,uA),dot(d,uB))/uK;float dn=dot(n,uN),th=acos(clamp(dn,-1.0,1.0)),r=length(g)+(dn<0.0?99.0:0.0),foot=foot0*tg/max(0.08,abs(dot(rd,n))),edge=over>0.5?exp(-max(0.0,alt-0.003)/0.012):1.0;
+  float sun=dot(n,uSun),day=smoothstep(-0.08,0.12,sun);vec3 lit=vec3(0.03)+uSunCol*1.1*max(0.0,sun);vec3 c=vec3(0.0);float a=0.0;
+  float tau=50.0/uS,front=3.1416*(1.0-exp(-uT/tau));vec2 dir=normalize(vec2(dot(n,uA),dot(n,uB))+1e-5);
+  // How thick the murk is here: V, opaque a little behind its rolling edge.
+  vec3 nm=n;if(Mh<1e8)nm=normalize(o+rd*max(Mh,0.0));vec3 wv=vec3(v3(nm*3.7+uQ),v3(nm*3.7+uQ+7.0),v3(nm*3.7+uQ+13.0))-0.5;float mk=murk(nm,wv),thm=acos(clamp(dot(nm,uN),-1.0,1.0)),lead0=mf-thm+0.34*min(1.0,mf)*(mk-0.5),V=air*smoothstep(0.0,0.05+0.10*min(1.0,mf),lead0)*smoothstep(0.0,14.0,mt+4.0*mk),near=uFirst>0.5?1.0:smoothstep(6.0,2.5,r),op=V*near*(1.0-0.94*smoothstep(3.9,1.0,r+1.5*(v2(g*1.1+uQ*3.0)-0.5)+0.7*(v2(g*3.7+uQ)-0.5)+0.3*(v2(g*11.0)-0.5)));
+  if(over>0.5)op*=max(smoothstep(hm*1.25,hm*0.55,alt+hm*0.7*(mk-0.5)),0.42*exp(-max(0.0,alt-hm*0.7)/(hm*0.9)));
+  float sw=0.0;if(day>0.0&&r<6.5)sw=shade(g,lsun,0.5);
+  if(r<9.0&&over<0.5&&op<0.985){
+   a=0.80*(1.0-exp(-sw*0.8))*day;
+   // The land round it, red and brown, and lit by the fire.
+   float hz=0.62*exp(-r*0.42)*(1.0-exp(-uT/3.0));vec3 hc=vec3(0.52,0.30,0.21)*lit*(0.7+0.5*v2(g*5.0))+vec3(0.80,0.33,0.10)*exp(-uT/13.0)*exp(-r*0.9);c=mix(c,hc,hz/max(1e-4,hz+a*(1.0-hz)));a=a+hz*(1.0-a);
+   // Broken ground: lumps of pale rubble thrown outward, plates that have come loose and dark cracks at their edge, the open mantle in the middle.
+   float far=max(0.02,3.9*(1.0-exp(-uT/11.0))),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.26*(v2(g*8.0+uQ)-0.5)+0.22*(v2(g*21.0)-0.5)));
+   if(br>0.0){float fine=1.0-smoothstep(0.02,0.12,foot);vec2 wg=g+0.16*vec2(v2(g*2.6+uQ)-0.5,v2(g*2.6+uQ+9.0)-0.5),pl=plates(wg*3.6+uQ),lp=lsun.xz*0.05;float out0=smoothstep(far*0.35,far*0.95,r),ck=(1.0-smoothstep(0.0,0.03+0.10*v2(g*7.0),pl.x))*mix(0.35,1.0,out0);
+    float ra=v2(vec2(atan(g.y,g.x)*9.0,r*2.2)+uQ),pt=smoothstep(0.30,0.62,0.55*v2(g*1.7+uQ*5.0)+0.30*v2(g*5.3+uQ)+0.15*v2(g*15.0)+0.34*smoothstep(2.4,0.9,r)-0.10),l1=0.38*lumps(wg*5.0+uQ)+0.36*lumps(wg*13.0)+0.26*lumps(wg*31.0),l2=0.38*lumps((wg+lp)*5.0+uQ)+0.36*lumps((wg+lp)*13.0)+0.26*lumps((wg+lp)*31.0),rl=clamp((l1-l2)*2.4,-0.70,0.9)*(0.30+0.70*pt);
+    vec3 gr=mix(vec3(0.27,0.20,0.17),vec3(0.82,0.67,0.55),clamp(l1*1.35-0.15+0.5*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr=mix(vec3(0.33,0.185,0.13)*(0.65+0.7*v2(g*9.0+uQ))*lit*(1.0+rl),gr,pt);gr*=1.0-0.82*ck;
+    float lava=smoothstep(0.75,0.20,r)*(0.35+0.9*v2(g*9.0))*(0.45+0.55*exp(-uT/300.0));gr+=mix(vec3(0.95,0.17,0.02),vec3(1.0,0.62,0.22),clamp(lava-0.45,0.0,1.0))*lava*1.7;gr*=1.0-0.75*day*(1.0-exp(-sw*0.8))*step(0.75,r);
+    float ba=br*0.96;c=mix(c,gr,ba/max(1e-4,ba+a*(1.0-ba)*0.35));a=ba+a*(1.0-ba);}}
+  // The murk itself: rubble and cooled drops in billows with a lit and a dark side; the open mantle shines through from below, red and without an outline.
+  if(op>0.003){float sn=dot(nm,uSun);vec3 ls=uSun-nm*sn;float rel=clamp((mk-murk(normalize(nm+ls*0.012),wv))*3.4,-0.50,0.55),big=v3(nm*2.3+uQ*3.0);vec3 vc=mix(vec3(0.27,0.225,0.195),vec3(0.60,0.515,0.44),clamp(1.9*mk-0.42+0.45*(big-0.5),0.0,1.0));vc*=vec3(0.020)+uSunCol*1.15*smoothstep(-0.15,0.25,sn)*max(0.0,sn*0.8+0.16)*(1.0+rel);vc*=1.0-0.68*day*(1.0-exp(-sw*0.8));
+   vec3 dm=nm-uN;g=vec2(dot(dm,uA),dot(dm,uB))/uK;r=length(g)+(dot(nm,uN)<0.0?99.0:0.0);if(r<9.0){float open=min(1.0,uT/12.0)*(0.55+0.45*exp(-uT/900.0)),core=exp(-r*r*1.7)*(0.25+1.2*v2(g*2.6+uQ)),gl=core*1.0*smoothstep(0.85,0.30,mk)*open+0.24*exp(-r*0.75)*(0.5+0.9*v2(g*1.3+uQ*2.0))*open;vc+=mix(vec3(0.95,0.15,0.025),vec3(1.0,0.42,0.12),clamp(gl-0.45,0.0,1.0))*gl*0.95;}
+   c=mix(c,vc,op/max(1e-4,op+a*(1.0-op)));a=op+a*(1.0-op);}
+  // The wave along the ground: a wall of dust with height, billowed, drawn as layers one over another from its top down; the dust it leaves behind lies lower and thins out.
+  if(uT<tau*5.0){float w=0.012+0.030*min(1.0,front),str=exp(-front*0.62)*mix(0.45,1.0,uAir)*smoothstep(0.0,0.5,uT),Hw=min(0.034,0.36*uK)*str,fresh=exp(-uT/7.0),s0=front-th;
+   if(s0>(over>0.5?-0.60:-0.12)&&s0<w*16.0){vec3 wa3=vec3(0.0);float wo=0.0,jt=h2(gl_FragCoord.xy*0.37); 
+    for(int i=0;i<2*WAVE;i++){if(wo>0.97||(i>=WAVE&&over<0.5))break;float x=1.0-(float(i)+0.5+0.6*(jt-0.5))/float(WAVE),h=Hw*1.6*x*x,dh=Hw*3.2*x/float(WAVE),tw=0.0;
+     if(over>0.5){float hf=(1.0+Hw*1.6)*(1.0+Hw*1.6)-(1.0+alt)*(1.0+alt);if(hf<=0.0)break;hf=sqrt(hf);tw=tg+hf*((float(i)+jt)/float(WAVE)-1.0);h=length(o+rd*tw)-1.0;dh=Hw*0.2;}
+     else{float hh=B*B-oo+(1.0+h)*(1.0+h);if(hh<0.0)continue;tw=-B-sqrt(hh);}
+     if(tw<0.0)continue;vec3 wn=normalize(o+rd*tw);float ww=front-acos(clamp(dot(wn,uN),-1.0,1.0))+0.030*min(1.0,front*3.0)*(v3(wn*5.0+uQ)-0.5);if(ww<-0.02||ww>w*14.0)continue;
+     vec3 bp=wn*(1.0/w);float bl=0.55*v3(bp*0.85+vec3(uQ,h/Hw*0.7,0.0))+0.30*v3(bp*2.3+vec3(0.0,h/Hw,uQ))+0.15*v3(bp*6.1),pr=smoothstep(-0.25*w,0.55*w,ww+w*0.9*(bl-0.5))*(0.80*exp(-max(0.0,ww-0.6*w)/(w*1.5))+0.20*exp(-max(0.0,ww)/(w*5.0))),top=Hw*pr*(over>0.5?0.35+0.85*bl:0.30+1.55*bl),dd=clamp((top-h)/(dh+Hw*0.06),0.0,1.0);if(dd<=0.0)continue;
+     float hr=clamp(h/max(1e-5,Hw),0.0,1.0),hot=fresh*exp(-max(0.0,ww)/(w*2.0));vec3 wl=vec3(0.03)+uSunCol*1.1*max(0.0,dot(wn,uSun));vec3 wc=mix(vec3(0.27,0.215,0.18),vec3(0.80,0.69,0.58),clamp(0.15+0.75*hr+0.9*(bl-0.5),0.0,1.0))*wl+mix(vec3(0.95,0.36,0.10),vec3(1.0,0.74,0.42),hr)*hot*(0.25+0.75*hr);
+     float wa=(1.0-exp(-dd*((over>0.5?9.0:18.0)/float(WAVE))))*min(1.0,0.30+str*1.4);wa3+=wc*wa*(1.0-wo);wo+=wa*(1.0-wo);}
+    wo*=1.0-0.6*op;wa3*=1.0-0.6*op;float ao=wo+a*(1.0-wo);c=(wa3+c*a*(1.0-wo))/max(1e-4,ao);a=ao;}}
+  // The fire lights the land round it.
+  float fg=(1.5*exp(-uT/0.5)*exp(-th/(uK*3.0))+0.34*exp(-uT/11.0)*exp(-th/(uK*1.8)))*edge;c=c*a+vec3(1.0,0.62,0.30)*fg*0.55;a=max(a,min(1.0,fg*0.45));
+  acc+=c*(1.0-al);al+=a*(1.0-al);}
+ // The flash, small and short, and the light of the ball.
+ if(uT<60.0){vec3 fc=uN*(1.0+0.07*uK),of=o-fc;float tb=max(0.0,-dot(of,rd));if(tb<tp+0.2*uK){vec3 m=of+rd*tb;float r2=dot(m,m)/(uK*uK),fl=2.4*exp(-uT/0.28)*exp(-r2*22.0)+0.45*exp(-uT/0.4)*exp(-r2*3.2),ball=1.5*exp(-r2*110.0)*exp(-uT/8.0)+0.26*exp(-r2*8.0)*exp(-uT/9.0);
+   vec3 e=mix(vec3(1.0,0.60,0.28),vec3(1.0,0.96,0.86),clamp(fl+ball*0.6,0.0,1.0))*(fl+ball);float ea=clamp(max(e.r,max(e.g,e.b)),0.0,1.0);acc=acc*(1.0-ea*0.5)+e;al=max(al,ea);}}
+ if(al<0.003)discard;vec3 col=acc/max(al,1e-3);col=1.0-exp(-col*1.35);if(uVeil>0.0){gl_FragColor=vec4(col*al*uVeil,1.0);return;}gl_FragColor=vec4(col,al);}
+`;
+// How wide the wall is, in radii of the planet, by the energy (ZT): the wall of the low shot (2 ZT) reaches about 1/9 of the radius of a world of 6,400 km; it grows with the cube root of the energy, and is as many metres on any world.
+const strikeSize = (zt, R) => Math.min(.5, .072 * Math.cbrt(Math.max(1e-6, zt) / 2) * 6.4e6 / Math.max(1e5, R)), STRIKE_LONG = 2400/* s: it stays as it is then */;
+// ---- STRIKE END ----
 const FS_BELT = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -3756,7 +3880,7 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);this.gunShapes?.clear();if(this.guns)gl.deleteBuffer(this.guns.buf);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pharbor,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pguns,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pharbor,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pguns,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt,this.pstrike22,this.pstrike32,this.pstrike72])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);if(this.squareBuf)gl.deleteBuffer(this.squareBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.psun||{}))if(p?.p)gl.deleteProgram(p.p);if(this.sunBuf)gl.deleteBuffer(this.sunBuf);for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
@@ -4335,7 +4459,16 @@ class Renderer {
     const cor = pk === 0 && this.corTex?.day && this.corTex?.aux;
     if (p.u.uCorOn) gl.uniform1f(p.u.uCorOn, cor ? 1 : 0);
     if (cor) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.corTex.day); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.corTex.aux); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uCorDay, 6); gl.uniform1i(p.u.uCorAux, 7); }
-    this.fillSquare(p, square); if (planet.belt) this.drawBelt(m, planet);
+    this.fillSquare(p, square); if (planet.belt) this.drawBelt(m, planet); (planet.strikes || []).forEach((q, i) => this.drawStrike(m, planet, q, i > 0));
+  }
+  // q: {n: the place (unit, from the planet's centre), t: seconds since, zt: its energy, seed}
+  drawStrike(m, planet, q, later/* the first strike's murk is over the whole world already: this one adds its own place, and its wave while that runs */) {
+    const k = strikeSize(q.zt, planet.radius), pace = Math.max(.4, Math.cbrt(Math.max(1e-6, q.zt) / 2))/* a stronger shot: the wave and the murk are faster */, n = q.n; if (!(k > 0)) return; const at = [0, 1, 2].map(i => planet.center[i] + n[i] * planet.radius), hit = this.ballSquare(m, at, planet.radius * k * 9.2), world = later && q.t * pace > 430 ? null : this.ballSquare(m, planet.center, planet.radius * 1.045), square = hit && world ? [0, 1, 2, 3].map(i => i < 2 ? Math.min(hit[i], world[i]) : Math.max(hit[i], world[i])) : hit || world; if (!square) return;/* the wave and the murk go round the whole world */
+    const near = !q.fine && hit && (hit[2] - hit[0]) * (hit[3] - hit[1]) > 1.6, steps = q.fine ? 72 : near ? 22 : 32;/* a phone takes fewer steps where it fills the picture */
+    const p = this.skyProgram('pstrike' + steps, `#define STEPS ${steps}\n` + FS_STRIKE, m, planet); if (!p) return; const gl = this.gl; gl.disable(gl.DEPTH_TEST);/* over the land that drawGlobe has put there, whose depths would hide it; ships are drawn after it */ const T = planet.turn, own = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v;
+    const a = C.norm(Math.abs(n[1]) < .9 ? C.cross(n, [0, 1, 0]) : C.cross(n, [1, 0, 0])), b = C.cross(n, a);
+    gl.uniform3fv(p.u.uN, own(n)); gl.uniform3fv(p.u.uA, own(a)); gl.uniform3fv(p.u.uB, own(b)); gl.uniform1f(p.u.uK, k); gl.uniform1f(p.u.uT, Math.min(STRIKE_LONG, Math.max(0, q.t))); gl.uniform1f(p.u.uQ, q.seed || 3.7); gl.uniform1f(p.u.uAir, planetAiry(planet)); gl.uniform1f(p.u.uS, pace); gl.uniform1f(p.u.uFirst, later ? 0 : 1);
+    this.fillSquare(p, square);
   }
   // ground: {P: the flown vehicle's place about the planet's centre (the view's origin), R: the planet's radius, sun, star}; shadows: the units' shadow maps
   drawGround(m, ground, shadows) {

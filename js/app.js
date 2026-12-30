@@ -11426,7 +11426,7 @@ function trialCruiseHTML(u){
 }
 function trialReset(){
  const flown=trial.fly?trialFlyRestore():false;if(flown)setTimeout(()=>{if(trial.on)trialHudRemount();},0);
- trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;
+ trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.skySide=0;trial.skyIn=false;trial.skyHits=null;trial.resetGen=(trial.resetGen||0)+1;trial.planetBlast=null;trial.planetGone=null;trial.strikes=null;
  if(trial.cine)spaceCineEnd();if(typeof trialStationPlace==='function')trialStationPlace();let pose=trialInitialPose(trialSys());if(typeof trialStationPose==='function')pose=trialStationPose(trialSys(),pose);Object.assign(trial,{controlBrake:false,controlSpeed:null,paused:false,noLock:false,gunPassed:null,noThrust:null,recoilAt:null/* 2026-12-09 #97 (regression review) the governor's state does not outlive a restart */,P:pose.P,V:[0,0,0],R:pose.R,w:[0,0,0],tele:1,throttle:0,rudder:0,sideWay:0,sideUse:0,sideHold:0,helm:null,course:null,banked:false,feet:null,keyFeet:0,padFeet:0,rollStick:false,zoom:false,zoomK:0,freeLook:null,watch:null,targetSeen:null,askedAt:null,skyTap:null,drive:null,pedal:null,pad:null,level:false,t:0,last:0,scrapeT:0,vf:0,thrust:0,camF:null,warn:'',bolts:[],missiles:[],fx:[],wrecks:[],dying:[],puffs:[],shocks:[],blasts:[],booms:[],wounds:[],vbolts:[],fireTap:0,aim:null,lead:null,mslOrder:false,jump:null,navigation:null,flash:0,hitFlash:0,camSave:null,drones:[],gunTarget:null,heldLock:null,air0:0,low:false,fell:0,land:null,chart:null,ruins:null,cityThru:null,field:trial.ground?{u:pose.P[0],v:pose.P[2],r:trialFieldR()}:null});if(typeof wreckSweep==='function')wreckSweep();if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  trial.rec={top:0,accel:null,run:null,turn:null,turnSpeed:0};trial.gun={shots:0,hits:0,kills:0,missiles:0};for(const l of trial.launchers){l.reload=0;l.queue=0;l.next=0;if(l.ammo0!=null)l.ammo=l.ammo0;}
  // The charging banks start full; their size is one volley per gun (more where a gun stores extra salvos).
@@ -11436,7 +11436,7 @@ function trialReset(){
  trial.targets=[];trial.battle=null;trial.wing=null;trial.deck=null;if(trial.p?.loadTonnes!=null&&trial.asset?.p)trial.p=trial.asset.p;/* 2026-12-26 nothing hangs under it any more */if(trial.rts)voyPilotInit();else if(trial.mode==='battle'&&trial.battlePlan){spaceBattleInit(trial.battlePlan);if(trial.battlePlan.targets)trialTargetsBattle();}else if(trial.returnTo==='title')patrolReset();else{trial.mode='trial';trial.battlePlan=null;trialTargetsBattle();}
  escortsInit();
  if(typeof trialLandBegin==='function')trialLandBegin();/* 2026-12-27 */
- trial.swSelect='all';trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.craftBeams=[];trial.swPend=[];
+ trial.swSelect='all';trial.swPower=null;trial.swSolo=null;trial.systemsUnit=null;trial.surfaceTurretPoses=new Map();trial.swfx=[];trial.craftBeams=[];trial.swPend=[];
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));view.cam.th=Math.PI;if(trial.camMode==='cockpit'){trial.chaseR=r;view.cam.ph=Math.PI/2;}else{view.cam.ph=TRIAL_CAM_PH;view.cam.r=r;}}
  trialFoilReset();trialCraftSystemsReset();if(typeof trialWeaponKeep==='function')trialWeaponKeep();
 }
@@ -12648,7 +12648,7 @@ function trialRenderSets(){
  const b=trial.vbolts?.length||trial.cbolts?.length?[...trial.bolts,...(trial.vbolts||[]).filter(x=>!(x.delay>0)),...(trial.cbolts||[])]:trial.bolts,P=trial.P,K=7,bs=b.filter(q=>!q.solid),pos=new Float32Array(bs.length*K*3),col=new Uint8Array(bs.length*K*4),size=new Float32Array(bs.length*K);
  bs.forEach((q,i)=>{const d=tv.norm(q.vel);for(let k=0;k<K;k++){const j=i*K+k,s=k/(K-1),p=tv.add(tv.sub(q.pos,P),d,-q.len*s);pos.set(p,j*3);col.set([q.col[0],q.col[1],q.col[2],Math.round(235*(1-s*.7))],j*4);size[j]=q.size*(1-s*.55);}});
  view.setPoints('trialBolts',pos,col,size);
- const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);const beams=(trial.turrets||[]).filter(t=>t.beam&&!t.dead&&(t.warm>0||trial.t-(t.beamAt??-9)<1.2/C.CRAFT_BEAM.perS));if(solid.length||glow.length||beams.length||trial.standing?.length||trial.hatchBeams?.length||trial.craftBeams?.length||trial.solidOn)trialSolidBars(solid,glow,beams,trial.hatchBeams?.length?[...(trial.standing||[]),...trial.hatchBeams]:trial.standing);
+ const solid=b.filter(q=>q.solid),glow=trial.fx.filter(e=>e.solid);const beams=(trial.turrets||[]).filter(t=>t.beam&&!t.dead&&(t.warm>0||trial.t-(t.beamAt??-9)<1.2/C.CRAFT_BEAM.perS));if(solid.length||glow.length||beams.length||trial.standing?.length||trial.hatchBeams?.length||trial.craftBeams?.length||trial.swfx?.some(slaserLit)||trial.solidOn)trialSolidBars(solid,glow,beams,trial.hatchBeams?.length?[...(trial.standing||[]),...trial.hatchBeams]:trial.standing);
  const now=performance.now()/1000,swDt=trial.swAt?Math.min(.1,now-trial.swAt):0;trial.swAt=now;if(trial.craftBeams?.length)compositeBeamsStep(trial.paused?0:swDt);
  const fires=[...(trial.battle?spaceFires(now):[]),...(trial.air0>0?trialEntryGlow(now):[]),...swFxPoints(trial.paused?0:swDt),...trialSwArcPoints(),...(trial.cord?.length?craftOrdPoints(P):[])],f=trial.ground||glow.length?trial.fx.filter(e=>!e.puff&&!e.solid):trial.fx,ms0=trial.battle?[...trial.missiles,...spaceMissileView()]:trial.missiles,nf=f.length+ms0.length*2+fires.length,fp=new Float32Array(nf*3),fc=new Uint8Array(nf*4),fs=new Float32Array(nf);
  fires.forEach((q,j)=>{const i=f.length+ms0.length*2+j;fp.set(q[0],i*3);fc.set(q[1],i*4);fs[i]=q[2];});
@@ -12667,7 +12667,7 @@ function trialRenderSets(){
 // 2026-12-24 Bolts and muzzle glows with a color of their own are bars of light (gfx setBars). A heavy bolt covers all it has flown since the last picture. A short one is drawn where it was one picture
 // ago, so that the first one shows it leaving its muzzle. None begins behind its muzzle.
 function trialSolidBars(solid,glow,beams=[],standing=null){
- const P=trial.P,eye=view.eye(),bars=[];trial.solidOn=solid.length+glow.length+beams.length+(standing?.length||0)>0;for(const t of beams)bars.push(...trialBeamBars(t));if(trial.craftBeams?.length){trial.solidOn=true;bars.push(...compositeBeamBars());}for(const q of standing||[]){const k=Math.min(1,q.left*5),a=tv.sub(q.a,P),b=tv.sub(q.b,P);if(q.dish)bars.push(...beamRig(a,tv.norm(tv.sub(b,a)),q.r,q.col,q.dish,k));bars.push(...beamBars(a,b,q.r,q.col,k,q.hit!==false));}
+ const P=trial.P,eye=view.eye(),bars=[];trial.solidOn=solid.length+glow.length+beams.length+(standing?.length||0)>0;for(const t of beams)bars.push(...trialBeamBars(t));if(trial.craftBeams?.length){trial.solidOn=true;bars.push(...compositeBeamBars());}if(trial.swfx?.some(slaserLit)){trial.solidOn=true;bars.push(...slaserBars());}for(const q of standing||[]){const k=Math.min(1,q.left*5),a=tv.sub(q.a,P),b=tv.sub(q.b,P);if(q.dish)bars.push(...beamRig(a,tv.norm(tv.sub(b,a)),q.r,q.col,q.dish,k));bars.push(...beamBars(a,b,q.r,q.col,k,q.hit!==false));}
  for(const q of solid){const d=tv.norm(q.vel),gone=Math.max(.5,q.age*q.spd),one=q.spd*(trial.frameS||0),late=q.solid>1?0:gone-Math.max(Math.min(gone,q.len),gone-one),a=tv.add(tv.sub(q.pos,P),d,-late),tail=Math.min(q.solid>1?Math.max(q.len,one):q.len,gone-late);bars.push({a,b:tv.add(a,d,-tail),ra:q.size*.5,rb:q.size*.4,ka:1,kb:.7,col:q.col});}
  for(const e of glow){const c=tv.sub(e.pos,P),E=tv.sub(c,eye),p=tv.add(c,E,-.2*e.size/Math.max(1,tv.len(E)))/* a little toward the eye: the edge of the barrel does not cut into it */,k=Math.min(1,e.life/e.max*1.4);bars.push({a:p,b:p,ra:e.size*.5,rb:e.size*.5,ka:k,kb:k,col:e.col});}
  view.setBars?.('trialBars',bars);
@@ -13053,7 +13053,7 @@ function trialHudHTML(){
  <button type="button" class="th-fire" data-th-fire aria-label="射撃">${trialIcon('fire')}射撃${many?'<em data-th="fire1"></em>':''}</button>${second?`<button type="button" class="th-fire th-fire2" data-th-fire2 aria-label="第2の引き金">${trialIcon('fire')}射撃2<em data-th="fire2"></em></button>`:''}
  <button type="button" class="th-msl" data-trial-cmd="missile" data-th="msl" aria-label="ミサイル発射" ${trial.launchers.length?'':'hidden'}>${trialIcon('msl')}ミサイル<small data-th="mslstate">${trialMissileHudState().text}</small></button>
  <button type="button" class="th-rb th-zoom" data-trial-cmd="zoom" data-th="zoom" aria-pressed="false" title="拡大">${trialIcon('zoom')}<span>拡大</span></button><button type="button" class="th-rb th-target" data-th-target aria-label="目標（押すと次の敵、押し続けると敵の方を見る）" title="目標（Tab）。押し続けると敵の方を見ます">${trialIcon('lock')}<span>目標</span></button><button type="button" class="th-free" data-trial-cmd="gun:free" data-th="free" hidden>固定を解く</button>
- ${trialSwKinds().length?`<button type="button" class="th-sw" data-trial-cmd="sw" data-th="sw" aria-label="超兵器発射">超兵器<small data-th="swstate">充電</small></button>${(trial.p?.sw?.length||0)>1?`<button type="button" class="th-swmode" data-trial-cmd="swnext" data-th="swmode" aria-label="発射する超兵器を選択">全門</button>`:''}<p class="th-swinfo${trialSwKinds().includes('sbeam')?'':' low'}" data-th="swinfo" aria-live="off" hidden></p>`:''}
+ ${trialSwKinds().length?`<button type="button" class="th-sw" data-trial-cmd="sw" data-th="sw" aria-label="超兵器発射">超兵器<small data-th="swstate">充電</small></button>${(trial.p?.sw?.length||0)>1?`<button type="button" class="th-swmode" data-trial-cmd="swnext" data-th="swmode" aria-label="発射する超兵器を選択">全門</button>`:''}${trialSwKinds().includes('slaser')?`<button type="button" class="th-swmode th-swpow" data-trial-cmd="swpower" data-th="swpow" aria-label="スーパーレーザーの出力を選択">出力</button>`:''}<p class="th-swinfo${trialSwKinds().some(k=>k==='sbeam'||k==='slaser')?'':' low'}" data-th="swinfo" aria-live="off" hidden></p>`:''}
  <button type="button" class="th-keyq" data-trial-cmd="keys" data-th="keyq" aria-controls="thKeys" aria-label="キーの説明を開く">キー</button><dl class="th-keys" id="thKeys" data-th="keys">${trialKeyRows({drive,craft,still,walk,sea:!G,second,many}).map(([k,t])=>`<div><dt>${k.map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
 }
 function trialKeyRows({drive,craft,still,walk,sea,second,many}){
@@ -13443,6 +13443,7 @@ function trialCommand(cmd){
  else if(cmd==='mslaim'){const i=(TRIAL_MSL_AIM.indexOf(trial.mslAim||'auto')+1)%TRIAL_MSL_AIM.length;trial.mslAim=TRIAL_MSL_AIM[i];toast('ミサイルの照準：'+TRIAL_MSL_AIM_NAME[trial.mslAim]);const b=$('#trialHud [data-th="mslaim"]');if(b)b.textContent='ミサイル '+TRIAL_MSL_AIM_NAME[trial.mslAim];}
  else if(cmd==='sw')trialSwFire();
  else if(cmd==='swmode'||cmd==='swnext')trialSwMode();
+ else if(cmd==='swpower')trialSwPowerNext();
  else if(cmd.startsWith('swselect:'))trialSwSelect(cmd.slice(9));
  else if(cmd.startsWith('swfire:'))trialSwFire(Number(cmd.slice(7)));
  else if(cmd==='swarc'){trial.swArc=trial.swArc===false;toast(trial.swArc?'超兵器の射界（射程と射角）を表示します':'超兵器の射界を隠しました');}
@@ -13490,7 +13491,7 @@ function trialSceneBodies(){if(trial.jump)return null;const rts=!!trial.rts;if(r
  return out;}
 // The clock by which burnt ground cools: the fleet battle's, else the flight's.
 const trialScarNow=()=>trial.rts?.w?.time??trialSys().planet.now??trial.t??0;
-const trialPlanet=()=>{const s=trialSys(),T=typeof trialFace==='function'?trialFace():null,gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,belt:gone===1&&s.planet.belt||null,...(s.planet.belt&&typeof rockField==='function'&&rockField()?{hole:[tv.sub(trial.battle.O,trial.P),Rocks.RULES.R]}:{})/* 2026-12-30 the battle's own rocks are there */,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,docks:typeof trialDocks==='function'&&gone===1?trialDocks(s):null,...(typeof trialPort==='function'?trialPort():null),look:s.planet.look||null,world:s.planet.world??null,...(T?{turn:T}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{}),star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null,twins:s.twins||null};};
+const trialPlanet=()=>{const s=trialSys(),T=typeof trialFace==='function'?trialFace():null,gone=trial.planetGone===s.key?trial.planetBlast?Math.max(1e-6,1-trial.planetBlast.age/PLANET_BLAST.shrink):1e-6:1;return {center:tv.scale(trial.P,-1),radius:s.planet.radius*gone,sun:s.sun,kind:s.planet.kind,axis:s.planet.axis,ring:s.planet.ring,belt:gone===1&&s.planet.belt||null,...(s.planet.belt&&typeof rockField==='function'&&rockField()?{hole:[tv.sub(trial.battle.O,trial.P),Rocks.RULES.R]}:{})/* 2026-12-30 the battle's own rocks are there */,yard:typeof trialYardR==='function'&&gone===1?trialYardR(s):0,docks:typeof trialDocks==='function'&&gone===1?trialDocks(s):null,...(typeof trialPort==='function'?trialPort():null),look:s.planet.look||null,world:s.planet.world??null,...(trial.strikes&&gone===1&&typeof trialStrikes==='function'?trialStrikes(s.key):{}),...(T?{turn:T}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{}),star:s.star?{dir:s.sun,ang:s.star.ang,color:s.star.color}:null,twins:s.twins||null};};
 // 2026-12-02 (user「公試でも遠くに出現できるようにして」) Where the trial begins: the usual low orbit, 1,000 km or 10,000 km up, or near the edge of the
 // system's space (the same disc as the fleet game's: R.SPACE; a body over R.SPACE.bigBody across is measured from its surface). A far
 // start faces the planet. Chosen in the trial menu (開始位置); the choice lasts for the session.
@@ -15152,7 +15153,7 @@ function trialFlyAdopt(a,u,kept=null){
  if(view)view.loadFleet(a.key,a.geometry);/* a redraw rebuild keeps only the flown ship's model */
  const bank=a.p.wCap||trial.turrets.reduce((n,t)=>n+t.power*t.cycle*t.charge/TT_J,0);
  Object.assign(trial,{P:spaceWorld(u),V:spaceVel(u),R:spaceRotU(B.E,u),w:[0,0,0],rudder:0,sideWay:u.sideV||0,sideHold:0,level:false,vf:0,thrust:0,camF:null,warn:'',aim:null,lead:null,mslOrder:false,gunTarget:null,heldLock:null,fire:false,fireKey:false,stick:{x:0,y:0},keyStick:{x:0,y:0},helm:null,course:null,banked:false,feet:null,keyFeet:0,padFeet:0,rollStick:false,zoom:false,targetSeen:null,gunPassed:null,
-  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false,land:null,landFold:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
+  energy:{E:Math.min(bank,Number.isFinite(u.energy)?u.energy:bank),cap:bank},engF:0,thrustWant:0,mainThrustShare:0,steeringWant:0,turnUse:0,power:null,propulsion:null,systemsUnit:null,swSelect:'all',swPower:null,swSolo:null,surfaceTurretPoses:new Map(),fire2:false,fireKey2:false,land:null,landFold:null});if(typeof trialRigReset==='function')trialRigReset();/* 2026-12-24 */
  {const back=!!u.astern&&tv.dot(trial.V,trialCol(trial.R,0))<0;trial.astern=back;trial.throttle=(back?-1:1)*C.clamp(tv.len(trial.V)/Math.max(1,a.p.maxSpeed),0,1);}/* 2026-12-28 one that is backing off goes on backing off */
  u.manual=true;delete u.pass;delete u.trialParked;delete u.clampIn;u.order={...u.order,power:trial.powerMode,volley:trial.volley==='salvo'?'salvo':'stream'};B.me=u;if(typeof trialWeaponKeep==='function')trialWeaponKeep();if(kept?.turrets)trialPilotFiringOrder(true);/* its guns kept the turns of what was chosen in it then */B.modIndex=new Map((a.p.modules||[]).map((m,i)=>[m.fit,i]).filter(([f])=>f!=null));
  if(view){const asp=(view.canvas.clientWidth||900)/(view.canvas.clientHeight||600),r=trialCamRange((Math.max(L*1.35,(trial.walk?.w.h||0)*5)/* 2026-12-24 a walker's legs are in the picture too */+260*trialCamPad(L))*Math.max(1,.95/asp));if(trial.camMode==='cockpit')trial.chaseR=r;else view.cam.r=r;}
@@ -16174,12 +16175,23 @@ function trialSwHud(q,set){
  const selected=trialSwIndexes(me,trial.swSelect??'all').map(i=>st[i]).filter(Boolean),ready=selected.filter(x=>x.st==='ready').length,beam=selected.some(x=>x.st==='beam'),cool=selected.filter(x=>x.st==='cool'),chg=selected.filter(x=>x.st==='charge');
  const f=ready||beam?1:chg.length?Math.max(...chg.map(x=>x.c)):cool.length?1-Math.min(...cool.map(x=>x.t))/C.SW_COMBAT[sw[0].k].over.T:0;
  el.style.setProperty('--fill',C.clamp(f,0,1).toFixed(3));el.classList.toggle('ready',ready>0);el.classList.toggle('firing',beam);
- const early=chg.some(x=>{const i=st.indexOf(x);return sw[i]?.k==='hion'&&x.c>=C.ION_BOLT.fireMin;});el.classList.toggle('ready',ready>0||early);
+ const early=chg.some(x=>trialSwCan(sw[st.indexOf(x)],x));el.classList.toggle('ready',ready>0||early);
  set('swstate',beam?'照射中':ready?`発射可 ${ready}`:chg.length?`充電 ${Math.round(f*100)}%${early?'・発射可':''}`:cool.length?`冷却 ${Math.ceil(Math.min(...cool.map(x=>x.t)))} 秒`:st.some(x=>x.st==='down')?'損傷':'—');
+ const pw=q('swpow');if(pw){const w=trialSwChoice()&&sw.find(w=>w.k==='slaser');if(pw.hidden!==!w)pw.hidden=!w;if(w){const t='出力 '+trialSwPowerText(w);if(sourceText(pw)!==t)pw.textContent=t;}}
  const m=q('swmode');if(m){const t=trialSwSelection(me);if(sourceText(m)!==t)m.textContent=t;}
 }
 function trialSwIndexes(u,selection='all'){
  const n=u?.p?.sw?.length||0;if(selection==null||selection==='all')return Array.from({length:n},(_,i)=>i);const i=Number(selection);return Number.isInteger(i)&&i>=0&&i<n?[i]:[];
+}
+// 2026-12-30 The output of a superlaser: a share of its full shot (C.SW_COMBAT.slaser.outputs). Where battles are fought it stays the ship shot (2 ZT, user 2026-11-15); on a trial, with targets or without, it is chosen, the full shot to begin with.
+const trialSwChoice=()=>!trial.battle||!!trial.battle.plan?.targets;
+const trialSwShare=w=>w?.k==='slaser'&&trialSwChoice()?trial.swPower??1:0;
+const trialSwCan=(w,x)=>x.st==='ready'||w.k==='hion'&&x.st==='charge'&&x.c>=C.ION_BOLT.fireMin||C.swShareReady(w,x,trialSwShare(w));
+const trialSwPowerText=(w,share=trialSwShare(w))=>trialSwZT(superweaponEnergyTT(w)*share/1e9);
+// The next output that what is charged now allows; after the largest of them the smallest again.
+function trialSwPowerNext(){
+ const me=trial.battle?.me||trialSwSolo(),i=me?.p?.sw?.findIndex(w=>w.k==='slaser')??-1;if(i<0||!trialSwChoice())return;const w=me.p.sw[i],x=me.sw[i],all=C.SW_COMBAT.slaser.outputs,can=x.st==='charge'?all.filter(s=>s<=x.c+1e-9):all,list=can.length?can:[all[0]],now=trial.swPower??1;
+ trial.swPower=list.find(s=>s>now+1e-9)??list[0];sndUI('ui_toggle',.5);toast(`スーパーレーザーの出力：${trialSwPowerText(w)}${superweaponEnergyTT(w)*trial.swPower>=C.SW_COMBAT.slaser.breakTT?'（惑星を破壊）':''}${can.length&&can.length<all.length?'。これより上は充電が足りません':''}`);
 }
 function trialSwUnitLabel(w,i){return w.aim==='port'?'左舷':w.aim==='stbd'?'右舷':(w.mz?.[2]||0)<0?'左砲':(w.mz?.[2]||0)>0?'右砲':`#${i+1}`;}
 function trialSwSelection(me){const ids=trialSwIndexes(me,trial.swSelect??'all');return ids.length===1?trialSwUnitLabel(me.p.sw[ids[0]],ids[0]):'全門';}
@@ -16204,9 +16216,9 @@ function trialSwTargets(w){
 function trialSwFire(selection=trial.swSelect??'all'){
  const B=trial.battle,me=B?.me;if(!B){const u=trialSwSolo();if(u)trialSwSoloFire(u,selection);else toast('超兵器がありません');return;}if(!me){toast('超兵器を使えません');return;}if(me.out){toast(me.out==='電源喪失'?'自艦は電源喪失：超兵器を撃てません':'自艦は戦闘不能です');return;}
  trialSwSyncFrame();const sw=me.p.sw||[];let fired=0,waiting=0,none=0;
- for(const i of trialSwIndexes(me,selection)){const w=sw[i],x=me.sw[i];if(!x||!(x.st==='ready'||w.k==='hion'&&x.st==='charge'&&x.c>=C.ION_BOLT.fireMin)){if(x&&x.st!=='down')waiting++;continue;}
+ for(const i of trialSwIndexes(me,selection)){const w=sw[i],x=me.sw[i];if(!x||!trialSwCan(w,x)){if(x&&x.st!=='down')waiting++;continue;}
   const tg=w.k==='sbeam'?[]:trialSwTargets(w),options=tg.length?{free:false,to:tg.map(t=>t.u.id)}:{free:true,dir:trialApplyT(B.E,swAxisWorld(me,w))};
-  const result=C.superweaponCommand(me,{indexes:[i]},{...options,holdOthers:fired===0});fired+=result.queued;if(!tg.length)none+=result.queued;
+  const result=C.superweaponCommand(me,{indexes:[i]},{...options,holdOthers:fired===0,...(trialSwShare(w)?{share:trialSwShare(w)}:{})});fired+=result.queued;if(!tg.length)none+=result.queued;
  }
  if(fired){sndUI('ui_click',.4);if(none===fired)toast('射軸の方向へ発射');return;}toast(waiting?'充電中です':'超兵器を使えません');
 }
@@ -16221,10 +16233,14 @@ function compositeShotFx(s,byId){
  if(s.mode==='warm')return;if(e.glow>0||!e.lit){e.lit=true;const at=spaceWorld(a);sndAt(sndPick('superlaser','turbolaser_heavy'),at,{gain:.9,pitch:1.5,near:900,far:24000});}
  e.glow=0;e.warm=1;e.left=SPACE_RULES.step*1.6;e.u=s.to?.length?byId.get(s.to[0])||null:null;
 }
+// A beam is drawn on until its next report: 1.6 times the part of the beam this one stands for (2026-12-30: 1.6 steps were over before the next report came, so a superlaser's beam began anew each time and was never seen).
+function swBeamLife(s){return Math.max(SPACE_RULES.step,s.dur||0)*1.6;}
 function swShotFx(s,byId){
- const a=byId.get(s.from),w=a?.p?.sw?.[s.i];if(!a||!w)return;trial.swfx=trial.swfx||[];
- if(s.mode==='beam'){const e=trial.swfx.find(e=>e.from===a.id&&e.i===s.i&&e.mode==='beam');if(e){e.life=SPACE_RULES.step*1.6;e.to=s.to[0];e.free=!s.to.length;e.distance=s.distance;e.axis=s.axis;return;}}
- const life=s.mode==='bolt'?(s.dur||20):s.mode==='beam'?SPACE_RULES.step*1.6:s.mode==='pulse'?.7:2.2;trial.swfx.push({from:a.id,i:s.i,k:s.k,mode:s.mode,bolt:s.bolt,to:s.mode==='ring'?s.to:s.to[0],free:!s.to.length,distance:s.distance,axis:s.axis,life,max:life,age:0});
+ const a=byId.get(s.from),w=a?.p?.sw?.[s.i];if(!a||!w)return;trial.swfx=trial.swfx||[];let ground=null;
+ // 2026-12-30 (docs/code-audit-2026-12-30.md, 3-4: the planet only broke in the first seconds of a trial, before its targets were there) The flown ship's superlaser that meets no ship goes on to the planet, as on a flight without targets.
+ if(a.manual&&s.k==='slaser'&&s.mode==='beam'&&a.sw?.[s.i]){const x=a.sw[s.i];if(s.started){x.planetBurn=0;x.planetHit=false;}const m=swMuzzleWorld(a,w),ax=slaserBeamAxis({axis:s.axis},swAxisWorld(a,w)),r=s.to.length?null:trialPlanetHit(m,ax,trialPlanetReach());trialPlanetBurn(x,r==null?null:tv.add(m,ax,r),ax,s.dur||0);if(r!=null){ground=r;s={...s,distance:r};}}
+ if(s.mode==='beam'){const e=trial.swfx.find(e=>e.from===a.id&&e.i===s.i&&e.mode==='beam');if(e){e.life=swBeamLife(s);e.to=s.to[0];e.free=!s.to.length;e.distance=s.distance;e.axis=s.axis;e.planet=ground!=null;return;}}
+ const life=s.mode==='bolt'?(s.dur||20):s.mode==='beam'?swBeamLife(s):s.mode==='pulse'?.7:2.2;trial.swfx.push({from:a.id,i:s.i,k:s.k,mode:s.mode,bolt:s.bolt,to:s.mode==='ring'?s.to:s.to[0],free:!s.to.length,distance:s.distance,axis:s.axis,planet:ground!=null,life,max:life,age:0});
  const at=a.manual?trial.P:spaceWorld(a);sndAt(s.k==='hion'?sndPick('ion_cannon','ion_heavy'):s.k==='slaser'?sndPick('superlaser','turbolaser_heavy'):sndPick('turbolaser_heavy','turbolaser'),at,{gain:1.3,pitch:s.k==='hion'||s.k==='slaser'?1:s.mode==='pulse'?.6:.75,near:Math.max(3000,a.p.len*2),far:120000});
  if(a.manual)trial.flash=Math.min(1,(trial.flash||0)+.5);
 }
@@ -16302,13 +16318,13 @@ function trialSwScan(w,objs=trialSwObjects()){
 function trialSwSoloFire(u,selection=trial.swSelect??'all'){
  if(typeof trialJumpCommitted==='function'?trialJumpCommitted():trial.jump){toast('ハイパードライブ中は超兵器を撃てません');return;}if(trial.paused){toast('一時停止中です（K で再開）');return;}
  const sw=u.p.sw,objs=trialSwObjects();let fired=0,waiting=0,none=0;
- for(const i of trialSwIndexes(u,selection)){const w=sw[i],x=u.sw[i],K=C.SW_COMBAT[w.k],mi=u.p.modules?.findIndex(m=>m.part===w.id);if(u.dead||u.out||typeof C.powerFactor==='function'&&C.powerFactor(u,'superweapon',mi)<=0||(u.ht?.swLim?.[i]??1)<=0){waiting++;continue;}if(!(x.st==='ready'||w.k==='hion'&&x.st==='charge'&&x.c>=C.ION_BOLT.fireMin)){waiting++;continue;}
+ for(const i of trialSwIndexes(u,selection)){const w=sw[i],x=u.sw[i],K=C.SW_COMBAT[w.k],mi=u.p.modules?.findIndex(m=>m.part===w.id);if(u.dead||u.out||typeof C.powerFactor==='function'&&C.powerFactor(u,'superweapon',mi)<=0||(u.ht?.swLim?.[i]??1)<=0){waiting++;continue;}if(!trialSwCan(w,x)){waiting++;continue;}
   const tg=trialSwScan(w,objs).filter(s=>s.ok).sort((a,b)=>a.off-b.off||a.r-b.r);if(!tg.length)none++;
-  const total=superweaponEnergyTT(w)*C.clamp(x.c,0,1);if(u.p.energyModel?.version===1&&C.superweaponDischarge)C.superweaponDischarge(u,i,0);x.c=0;fired++;trial.gun.sw=(trial.gun.sw||0)+1;
+  const share=trialSwShare(w),total=superweaponEnergyTT(w)*C.clamp(share?Math.min(share,x.c):x.c,0,1);if(u.p.energyModel?.version===1&&C.superweaponDischarge)C.superweaponDischarge(u,i,0);x.c=share?Math.max(0,x.c-share):0;/* what a superlaser did not use it keeps (swCoolDone) */fired++;trial.gun.sw=(trial.gun.sw||0)+1;
   if(w.k==='hion'){const E=trialSwSoloEnergy(u,i,total),m=tv.add(trial.P,trialApply(trial.R,w.mz||[0,0,0])),dir=tg.length?tv.norm(tv.sub(tg[0].o.ref.pos,m)):trialApply(trial.R,w.axis||[0,0,w.aim==='port'?-1:1]),b={id:'sb'+(++trialSoloBoltSeq),o:m,dir,x:0,E,E0:E,d:w.d||310.8,hit:new Set()};
    x.st='cool';x.t=K.over.T;C.swOverload(u,w);(trial.soloBolts||(trial.soloBolts=[])).push(b);trial.swfx=trial.swfx||[];trial.swfx.push({solo:true,i,k:w.k,mode:'bolt',bolt:b.id,life:C.ION_BOLT.maxRange/C.ION_BOLT.v,max:C.ION_BOLT.maxRange/C.ION_BOLT.v,age:0});
    sndAt(sndPick('ion_cannon','ion_heavy'),trial.P,{gain:1.3,pitch:1,near:Math.max(3000,trial.p.len*2),far:120000});trial.flash=Math.min(1,(trial.flash||0)+.5);continue;}
-  x.mode='beam';x.st='beam';x.t=K.beamT;x.practiceLeft=total;x.practiceRate=total/Math.max(.01,K.beamT);x.tgt=null;x.free=true;x.burn=0;trialSwSoloFx(i,w,'beam',null,C.swRange(u,w));
+  x.mode='beam';x.st='beam';x.t=K.beamT;x.practiceLeft=total;x.practiceRate=total/Math.max(.01,K.beamT);x.shotTT=total;x.planetBurn=0;x.planetHit=false;x.tgt=null;x.free=true;x.burn=0;trialSwSoloFx(i,w,'beam',null,C.swRange(u,w));
  }
  if(fired){sndUI('ui_click',.4);if(none===fired)toast('射軸の方向へ発射');return;}toast(waiting?'充電中です':'超兵器を使えません');
 }
@@ -16318,14 +16334,30 @@ function trialSwSoloFire(u,selection=trial.swSelect??'all'){
 // then a fireball swells from it, a bright ring runs out across the beam's line, and glowing debris flies apart.
 // The planet stays destroyed until the flight is restarted. Altitude, the horizon line and the sky's light keep
 // their values (nothing else in the flight depends on the planet's body).
-const PLANET_BLAST={hold:1.2,shrink:.9,life:45};
+const PLANET_BLAST={hold:.35,shrink:.9,life:45};
 function trialPlanetHit(origin,axis,range){
- if(trial.battle||trialSys().noBody||trial.planetGone===trialSys().key)return null;return trialSurfaceHit(origin,axis,range);
+ if(trial.battle&&!trial.battle.plan?.targets/* 2026-12-30 the targets of a trial are ships of a battle; those of the map and of the menu's battles still break no planet */||trialSys().noBody||trial.planetGone===trialSys().key)return null;return trialSurfaceHit(origin,axis,range);
 }
+// 2026-12-30 (user「デススターのレーザーは出力によりこのように着弾が変わるように」「こんな感じの破壊」, docs/superlaser-impact-2026-12-30.md) x: the superlaser's state, at: where its beam meets the ground now (null: nowhere). A shot of breakTT or more that
+// is held there breaks the planet; a smaller one strikes it, once a shot, where the beam first stands on it.
+const STRIKES=3;/* the last ones are drawn */
+function trialPlanetBurn(x,at,axis,spent){
+ if(!at){x.planetBurn=0;return;}x.planetBurn=(x.planetBurn||0)+spent;const tt=x.shotTT??x.beamEnergyTT??0;
+ if(tt>=C.SW_COMBAT.slaser.breakTT){if(x.planetBurn>=SLASER_FX.main+PLANET_BLAST.hold)trialPlanetDestroy(at,axis);}else if(tt>0&&!x.planetHit&&x.planetBurn>=SLASER_FX.main+SLASER_FX.run){x.planetHit=true;trialPlanetStrike(at,tt/1e9);}
+}
+// The strike comes when the beam is seen to reach the ground, where the calculation has not told of it yet.
+function trialPlanetSeen(x,at){const tt=x.shotTT??x.beamEnergyTT??0;if(x.planetHit||!(tt>0)||tt>=C.SW_COMBAT.slaser.breakTT)return;x.planetHit=true;trialPlanetStrike(at,tt/1e9);}
+const trialSwZT=zt=>zt>=1?`${+zt.toFixed(zt<10?1:0)} ZT`:zt>=1e-3?`${+(zt*1e3).toFixed(zt<.01?1:0)} ET`:`${+(zt*1e6).toFixed(0)} PT`;
+function trialPlanetStrike(point,zt){
+ const s=trialSys();(trial.strikes||(trial.strikes=[])).push({key:s.key,n:tv.norm(point),t:0,zt,seed:1+Math.random()*40});if(trial.strikes.length>STRIKES)trial.strikes.splice(1,1);/* the first one's murk hangs over the whole world: it stays, and the next oldest goes */trial.flash=Math.min(1,(trial.flash||0)+.6);
+ sndAt(sndPick('explosion_large','ship_breakup'),trial.P,{gain:1.3,pitch:.4,near:1e9,far:2e9});setTimeout(()=>{if(trial.on)sndAt(sndPick('wreck_boom','explosion_large'),trial.P,{gain:1.1,pitch:.3,near:1e9,far:2e9});},1600);
+ toast(`${s.name||'惑星'}に着弾（${trialSwZT(zt)}）`);
+}
+const trialStrikes=key=>{const l=trial.strikes?.filter(q=>q.key===key);return l?.length?{strikes:l.map(q=>({...q,fine:!(typeof heavyPage==='function'&&heavyPage())}))}:{};};
 function trialPlanetDestroy(point,axis){
  if(trial.planetBlast||trialSys().noBody||trial.planetGone===trialSys().key)return;const R=trialSys().planet.radius,rnd=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),ax=tv.norm(axis),v=tv.norm(Math.abs(ax[1])<.9?tv.cross(ax,[0,1,0]):tv.cross(ax,[1,0,0])),v2=tv.cross(ax,v);
  trial.planetBlast={age:0,R,point:point.slice(),ax,v,v2,fire:Array.from({length:420},()=>({d:rnd(),k:.35+.65*Math.random()})),debris:Array.from({length:320},()=>({d:rnd(),v:.08+.5*Math.random()*Math.random(),s:.012+.03*Math.random()}))};
- trial.planetGone=trialSys().key;trial.flash=1;sndAt(sndPick('ship_breakup','explosion_large'),trial.P,{gain:1.5,pitch:.35,near:1e9,far:2e9});setTimeout(()=>{if(trial.on)sndAt(sndPick('wreck_boom','explosion_large'),trial.P,{gain:1.5,pitch:.3,near:1e9,far:2e9});},900);
+ trial.planetGone=trialSys().key;trial.strikes=null;trial.flash=1;sndAt(sndPick('ship_breakup','explosion_large'),trial.P,{gain:1.5,pitch:.35,near:1e9,far:2e9});setTimeout(()=>{if(trial.on)sndAt(sndPick('wreck_boom','explosion_large'),trial.P,{gain:1.5,pitch:.3,near:1e9,far:2e9});},900);
  toast(`${trialSys().name||'惑星'}を破壊しました`);
 }
 // The blast's sprites, relative to P. The planet is far beyond the view's far plane, so each point is drawn on its
@@ -16383,7 +16415,7 @@ function trialSwSoloStep(dt){
    // A superlaser's beam that meets the planet with no ship before it is the full shot (user decision 2026-11-15
    // 「最大出力の惑星射撃は惑星が破壊されるように」): held on the surface, it destroys the planet.
    const onPlanet=w.k==='slaser'&&!ref?trialPlanetHit(trace.origin,trace.axis,Math.max(trace.distance,trialPlanetReach())/* 2026-12-02 the planet is in reach from the edge of the space */):null;
-   if(onPlanet!=null){x.planetBurn=(x.planetBurn||0)+spent;if(x.planetBurn>=SLASER_FX.main+PLANET_BLAST.hold)trialPlanetDestroy(tv.add(trace.origin,trace.axis,onPlanet),trace.axis);}else x.planetBurn=0;
+   trialPlanetBurn(x,onPlanet==null?null:tv.add(trace.origin,trace.axis,onPlanet),trace.axis,spent);
    trialSwSoloFx(i,w,'beam',ref,onPlanet??trace.distance,onPlanet!=null);
    if(x.t<=0){trialSwSoloBeamEnergy(u,i,x,0,true);x.st='cool';x.t=K.over.T;x.tgt=null;C.swOverload(u,w);}continue;
   }
@@ -16462,7 +16494,7 @@ function trialSwMenu(){
  const m=document.getElementById('thMenu');if(!m)return;const u=trial.battle?.me||trialSwSolo();if(!u?.p?.sw?.length)return;
  if(!m.querySelector('[data-th="swarcbtn"]')){const b=document.createElement('button');b.type='button';b.className='th-btn';b.dataset.trialCmd='swarc';b.dataset.th='swarcbtn';b.textContent=trial.swArc===false?'超兵器の射界を表示':'超兵器の射界を隠す';const r=m.querySelector('[data-trial-cmd="reset"]');if(r)m.insertBefore(b,r);else m.append(b);}
  let units=m.querySelector('[data-th="swunits"]');if(!units){units=document.createElement('div');units.dataset.th='swunits';m.append(units);}
- const html=`<p>超兵器を個別に操作</p><button type="button" class="th-btn" data-trial-cmd="swselect:all">全門を選択</button>${u.p.sw.map((w,i)=>`<div><button type="button" class="th-btn" data-trial-cmd="swselect:${i}">${esc(trialSwUnitLabel(w,i))}を選択</button><button type="button" class="th-btn" data-trial-cmd="swfire:${i}" ${u.sw[i]?.st==='ready'||w.k==='hion'&&u.sw[i]?.c>=C.ION_BOLT.fireMin?'':'disabled'}>${esc(trialSwUnitLabel(w,i))}を発射</button></div>`).join('')}`;
+ const html=`<p>超兵器を個別に操作</p><button type="button" class="th-btn" data-trial-cmd="swselect:all">全門を選択</button>${u.p.sw.map((w,i)=>`<div><button type="button" class="th-btn" data-trial-cmd="swselect:${i}">${esc(trialSwUnitLabel(w,i))}を選択</button><button type="button" class="th-btn" data-trial-cmd="swfire:${i}" ${u.sw[i]&&trialSwCan(w,u.sw[i])?'':'disabled'}>${esc(trialSwUnitLabel(w,i))}を発射</button></div>`).join('')}`;
  if(units._html!==html){units.innerHTML=html;units._html=html;}
 }
 // The line on the trial record.
@@ -16474,18 +16506,27 @@ window.__trialSw={step:dt=>trialSwSoloStep(dt),solo:()=>trialSwSolo(),scan:w=>tr
 // focus swells, and the main beam leaves it toward the target. m: the focus (the weapon's muzzle), dish: the dish's
 // axis, ax: the beam's line (the dish's axis, or the line laid on a target inside the cone); all in world space.
 // Returns the emitters, how far each tributary has reached (0..1), the focus' glow and the main beam's reach (0..1).
-const SLASER_FX={lead:.09,grow:.25,main:1,run:.35};
+const SLASER_FX={lead:.09,grow:.25,main:1,run:.12,fade:.12};
 function slaserFx(e,w,m,dish){
  const a=(w.d||54720)/2,d=tv.norm(dish),v=tv.norm(Math.abs(d[1])<.9?tv.cross(d,[0,1,0]):tv.cross(d,[1,0,0])),v2=tv.cross(d,v),c=tv.add(m,d,-a*.62),em=[],tr=[];
  for(let j=0;j<8;j++){const an=(j+.5)/8*Math.PI*2;em.push(tv.add(c,tv.add(tv.scale(v,Math.cos(an)*a*.8),tv.scale(v2,Math.sin(an)*a*.8))));tr.push(clamp01((e.age-j*SLASER_FX.lead)/SLASER_FX.grow));}
  return {a,em,tr,focus:clamp01(e.age/SLASER_FX.main),main:clamp01((e.age-SLASER_FX.main)/SLASER_FX.run)};
 }
 const slaserBeamAxis=(e,dish)=>e.axis&&!e.solo&&trial.battle?tv.norm(trialApply(trial.battle.E,e.axis)):tv.norm(dish);
+// The superlaser's main beam as one bar of light from the focus to where it ends: whole from any distance, a planet's side included.
+// 2026-12-31 (user「照射はもっと短くていい」) The picture of a shot ends by its own clock: where the calculation runs behind the pictures, a beam of half a second stood for a second and a half.
+const slaserEnd=e=>clamp01((C.SW_COMBAT.slaser.beamT+SLASER_FX.run+SLASER_FX.fade-e.age)/SLASER_FX.fade),slaserLit=e=>e.mode==='beam'&&e.k==='slaser'&&e.life>0&&slaserEnd(e)>0;
+const slaserReach=(e,u,w)=>{const range=e.planet?Math.max(C.swRange(u,w),trialPlanetReach()):C.swRange(u,w);return C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);};
+function slaserBars(){
+ const B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P,out=[];
+ for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1){const b=tv.add(o,slaserBeamAxis(e,axis),L),f=(.95+.05*Math.sin(e.age*37))*slaserEnd(e),bar=(r,k,col)=>({a:o,b,ra:F.a*r*f,rb:F.a*r*f,ka:k,kb:k,col});out.push(bar(.12,.22,[0,190,60]),bar(.055,.75,[20,255,85]),bar(.024,1,[170,255,190]));}}
+ return out;
+}
 // Two vertices per beam keep the luminous core continuous at every view distance.
 // The bounded point sprites below add glow; they do not define the beam's line.
 function trialSwBeamLines(){
  const pos=[],col=[],B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P;
- for(const e of trial.swfx||[]){if(e.mode!=='beam'||e.k!=='sbeam'&&e.k!=='slaser'||!(e.life>0))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),range=C.swRange(u,w),distance=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);if(!(distance>1))continue;const origin=tv.sub(m,P);
+ for(const e of trial.swfx||[]){if(e.mode!=='beam'||e.k!=='sbeam'&&e.k!=='slaser'||!(e.life>0)||e.k==='slaser'&&!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),distance=slaserReach(e,u,w);if(!(distance>1))continue;const origin=tv.sub(m,P);
   if(e.k==='slaser'){const F=slaserFx(e,w,m,axis),g=[190,255,200,255];for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P);pos.push(...a0,...tv.add(a0,tv.sub(origin,a0),F.tr[j]));col.push(...g,...g);}if(F.main>0){pos.push(...origin,...tv.add(origin,slaserBeamAxis(e,axis),distance*F.main));col.push(...g,...g);}continue;}
   pos.push(...origin,...tv.add(origin,axis,distance));col.push(255,226,205,255,255,226,205,255);}
  return {pos:new Float32Array(pos),col:new Uint8Array(col)};
@@ -16505,11 +16546,11 @@ function ionChargePoints(){
  return out;
 }
 function swFxPoints(dt){
- const B=trial.battle,out=ionChargePoints();if(trial.planetBlast)out.push(...planetBlastPoints(dt));if(!trial.swfx?.length)return out;const byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P;
+ const B=trial.battle,out=ionChargePoints();if(trial.planetBlast)out.push(...planetBlastPoints(dt));for(const q of trial.strikes||[])q.t+=dt;if(!trial.swfx?.length)return out;const byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P;
  // v21.2 A trial flight's shots (e.solo) leave the flown ship and strike buoys and drones, held by reference.
  const rnd=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]);
  const tgt=(e,id)=>{if(e.solo)return id?.pos?{w:id.pos,L:id.kind==='craft'?40:(trial.asset?.geometry?.targetRadius||60)*2,pt:k=>tv.add(id.pos,rnd(),(trial.asset?.geometry?.targetRadius||60)*k*2*Math.random())}:null;const t=byId?.get(id);return t?{w:t.manual?trial.P:spaceWorld(t),L:t.p.len||300,pt:k=>spaceHullPoint(t,k)}:null;};
- for(const e of trial.swfx){e.age+=dt;e.life-=dt;let w,m,ax;
+ for(const e of trial.swfx){e.age+=dt;e.life-=dt;let w,m,ax;if(e.mode==='beam'&&!(e.life>0)&&(e.solo?!B&&trial.swSolo:byId?.get(e.from))?.sw?.[e.i]?.st==='beam')e.life=dt+.01;/* it still fires: on a device whose battle runs behind its pictures the next report is late, and the beam would begin anew */
   if(e.solo){w=trial.p?.sw?.[e.i];if(!w)continue;m=tv.add(trial.P,trialApply(trial.R,w.mz||[0,0,0]));ax=trialApply(trial.R,w.axis||(w.aim==='bow'?[1,0,0]:[0,0,w.aim==='port'?-1:1]));}
   else{const a=byId?.get(e.from);w=a?.p?.sw?.[e.i];if(!a||!w)continue;m=swMuzzleWorld(a,w);ax=swAxisWorld(a,w);}
   // v21.2 A hyper-ion bolt: a crackling violet disc across its flight, as wide as it has spread, a white core.
@@ -16518,14 +16559,14 @@ function swFxPoints(dt){
    // each ship the pulse washes over crackles with it (the battle's log of the bolt; the solo flight's strikes sound on their own)
    if(!e.solo&&b.log&&b.log.length>(e.heard||0)){for(const h of b.log.slice(e.heard||0)){const t=byId?.get(h.id);if(t)sndAt(sndPick('ion_wash','ion'),t.manual?trial.P:spaceWorld(t),{gain:1.2,near:Math.max(2500,(t.p.len||300)*2),far:80000});}e.heard=b.log.length;}
    continue;}
-  if(e.mode==='beam'&&w.k==='slaser'){const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=e.planet?Math.max(C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),trialPlanetReach()):C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
+  if(e.mode==='beam'&&w.k==='slaser'){if(!slaserLit(e))continue;const F=slaserFx(e,w,m,ax),u=slaserBeamAxis(e,ax),range=e.planet?Math.max(C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),trialPlanetReach()):C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),fl=.85+.15*Math.sin(e.age*37),a=F.a,f=tv.sub(m,P);
    // the tributaries: a bright thread from each emitter to the focus, and a glow at the emitter
    for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P),d=tv.sub(f,a0);out.push([a0,[150,255,170,230],a*.09*fl]);for(let q=1;q<=16;q++){const k=q/16;if(k>F.tr[j])break;out.push([tv.add(a0,d,k),[205,255,210,235],a*.022*fl],[tv.add(a0,d,k),[40,255,90,120],a*.07*fl]);}}
    // the focus: it swells as the tributaries arrive and stays lit under the beam
    out.push([f,[235,255,235,Math.round(255*F.focus)],a*(.1+.16*F.focus)*fl],[f,[60,255,110,Math.round(170*F.focus)],a*(.3+.5*F.focus)*fl]);
    // the main beam: dense near the station, sparser far out, then the strike
-   if(F.main>0&&L>1){const Lm=L*F.main,n=360;/* cubic spacing: close together by the station, each sprite as wide as the gap to the next */for(let j=1;j<=n;j++){const k=j/n,k0=(j-1)/n,q=tv.add(f,u,Lm*k*k*k),gap=Lm*(k*k*k-k0*k0*k0),sz=Math.max(a*.05,gap*1.3);out.push([q,[215,255,220,255],sz*fl]);if(j%2===0)out.push([q,[40,255,95,140],Math.max(a*.17,gap*2.6)*fl]);}
-    if(e.planet&&F.main>=1){const g=clamp01((e.age-SLASER_FX.main-SLASER_FX.run)/PLANET_BLAST.hold),hit=tv.add(f,u,L);out.push([hit,[240,255,240,255],a*(.3+1.2*g)*fl],[hit,[90,255,130,170],a*(.9+3.5*g)*fl],[hit,[255,255,255,Math.round(200*g)],a*(.5+2*g)]);}
+   if(F.main>0&&L>1){const Lm=L*F.main,n=360;/* cubic spacing: close together by the station, each sprite as wide as the gap to the next */for(let j=1;j<=n;j++){const k=j/n,k0=(j-1)/n,q=tv.add(f,u,Lm*k*k*k),gap=Lm*(k*k*k-k0*k0*k0),sz=Math.max(a*.05,gap*1.3);if(sz>a*.12)break;/* farther out it is a bar of light (slaserBars): these stood apart as beads */out.push([q,[215,255,220,255],sz*fl]);if(j%2===0)out.push([q,[40,255,95,140],Math.max(a*.17,gap*2.6)*fl]);}
+    if(e.planet&&F.main>=1){const x=(e.solo?trial.swSolo:byId?.get(e.from))?.sw?.[e.i];if(x)trialPlanetSeen(x,tv.add(m,u,L));const g=clamp01((e.age-SLASER_FX.main-SLASER_FX.run)/PLANET_BLAST.hold),hit=tv.add(f,u,L);out.push([hit,[240,255,240,255],a*(.3+1.2*g)*fl],[hit,[90,255,130,170],a*(.9+3.5*g)*fl],[hit,[255,255,255,Math.round(200*g)],a*(.5+2*g)]);}
     const t=e.to!=null?tgt(e,e.to):null;if(t&&F.main>=1)out.push([tv.add(f,u,L),[235,255,235,255],Math.max(600,t.L*.5)*fl],[tv.add(f,u,L),[80,255,120,160],Math.max(1500,t.L*1.4)*fl]);}
    continue;}
   if(e.mode==='beam'||e.mode==='pulse'){const t=e.to!=null?tgt(e,e.to):null,range=C.swRange(e.solo?trial.swSolo:byId?.get(e.from),w),L=C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range),to=tv.add(m,ax,L);if(!(L>1))continue;const u=tv.norm(ax),n=Math.min(420,Math.max(40,Math.round(L/45))),k=e.mode==='pulse'?Math.max(0,e.life/e.max):1,fl=.8+.2*Math.sin(e.age*40);
