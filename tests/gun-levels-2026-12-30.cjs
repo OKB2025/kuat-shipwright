@@ -200,6 +200,16 @@ test('what a battle measures on a ship is measured on all of its points: its map
  }
 });
 
+test('the linkages keep the skin of their drawing in a battle’s model, triangle by triangle, while the walls about them lose their cuts',async()=>{
+ const s=C.newShip({L:900,W:300,H:120,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'連接装置');s.parts=[];s.fits=[];s.nextId=1;
+ for(const [k,x]of [['linkage26',160],['linkage27',400]]){const e=C.EQUIPMENT[k],size=C.REFERENCE_ASSETS[e.assets[0]].size,top=C.rayEnv(s,[x,1e4,0],[0,-1,0],{}).p[1],r=C.placePart(s,e.k,[x,top+size[1]/2,0],e.s,{...C.equipmentOptions(k)},true);assert.ok(!r.err,r.err);}
+ const got=[],scope={postMessage:m=>{if(m.type!=='ready')got.push(structuredClone(m));}};design=plain(C.serialize(s));E.listenWorker(scope);scope.onmessage({data:{type:'fleet',id:900,design,trial:false,statsKnown:true}});
+ let model;for(let i=0;i<6000&&!model;i++){const m=got.find(q=>q.id===900&&(q.type==='fleet'||q.type==='error'));if(m){assert.equal(m.type,'fleet',m.message);model=m.geometry;}else await new Promise(r=>setTimeout(r,10));}assert.ok(model,'no answer');
+ const F=G.fleetGeometry(C.deserialize(plain(design)),{center:model.center}),face=(g,i)=>{const c=[0,1,2].map(k=>{const v=g.idx[i+k];return [g.pos[v*3],g.pos[v*3+1],g.pos[v*3+2],g.col[v*4],g.col[v*4+1],g.col[v*4+2],g.col[v*4+3]].join();}),o=c.indexOf(c.slice().sort()[0]);return [c[o],c[(o+1)%3],c[(o+2)%3]].join('|');},all=g=>{const m=new Map();for(const x of Object.values(g.meshes)){const q=x.geo;if(!q?.ni||x.stand)continue;for(let i=0;i<q.ni;i+=3){const k=face(q,i);m.set(k,(m.get(k)||0)+1);}}return m;},now=all(model);
+ let n=0;for(const p of s.parts){const row=F.parts.find(q=>q.id===p.id);let mine=0;for(const [name,spans]of Object.entries(row.spans)){const g=F.meshes[name].geo;for(const [a,c]of spans)for(let i=a;i<a+c;i+=3){assert.ok(now.get(face(g,i))>0,`${p.skinAsset}: triangle ${i/3} of ${name}`);mine++;}}assert.ok(mine>=1292,p.skinAsset+' '+mine);n+=mine;}
+ const count=g=>Object.values(g.meshes).reduce((n,m)=>n+(m.geo?.ni||0)/3,0);assert.ok(n>=2584&&count(model)<count(F),`${count(model)} of ${count(F)} faces`);
+});
+
 test('the coarse meshes of the guns count in nothing that is measured on a ship',()=>{
  for(const trial of [true,false]){const F=G.fleetGeometry(guns(),{trial}),less={...F,meshes:Object.fromEntries(Object.entries(F.meshes).filter(([n])=>!/^(turMin|gunFar|gunMin)/.test(n)))};assert.ok(Object.keys(less.meshes).length<Object.keys(F.meshes).length);
   for(const f of ['bodyBox','bodyKeel','bodyUnder'])assert.deepEqual(plain(G[f]({...F})),plain(G[f]({...less})),f);assert.deepEqual(plain(G.wreckParts(F)),plain(G.wreckParts(less)));}

@@ -1233,11 +1233,13 @@ function builtModels(d, {surfaces, trial, picture, offset, beamFeed, len}, trans
   const center = {...(offset ? {center: offset} : {}), ...(beamFeed ? {beamFeed} : {})}, built = surfaces && !picture ? G.fleetGeometry(d, {variants: true, ...center}) : {model: null, trial: null};
   const asked = (trial ? built.trial : built.model) || G.fleetGeometry(d, {trial: !!trial, ...center});
   // 2026-12-25 what it comes apart into when it is destroyed (Gfx.wreckParts), worked out here, off the page; the same for both variants, whose meshes, parts and links are the same.
+  // The R24 linkages keep the skin of their drawing, triangle by triangle (user 2026-12-17「連接装置は特に簡略化などは行わずに、JSONの外装そのままで」).
+  const linkages = new Set((d.parts || []).filter(p => /^r24_linkage/.test(p.skinAsset || '')).map(p => p.id)), asDrawn = linkages.size ? (asked.parts || []).filter(q => linkages.has(q.id)).map(q => q.spans) : [];
   let plan = null; for (const g of new Set([asked, built.trial, built.model])) if (g?.parts) { try { g.wreck = plan || (plan = G.wreckParts(g)); delete g.parts; } catch (e) { console.error(e); /* the page tries once more, and keeps it whole if that fails too */ } }
   // 2026-12-30 (docs/memory-2026-12-30.md) Only then the points and cuts that nothing needs go: the spans of the plan, the parts and the links are rewritten with them. What a battle measures on a model is measured before,
   // on all of its points, and both variants carry it from here: where another hull meets it (radial, its map: see keptRadial), and what a walker falls on and a landed ship stands on (Gfx.measured).
   const other = built.trial ? (trial ? built.model : built.trial) : null, radial = picture ? null : geometryRadial(asked, len);
-  if (!picture) asked.radial = radial/* null: none could be made; it is not tried again on what is left of the points */; G.leanModel(asked); if (other) Object.assign(other, {radial}, G.measured(asked));
+  if (!picture) asked.radial = radial/* null: none could be made; it is not tried again on what is left of the points */; G.leanModel(asked, asDrawn); if (other) Object.assign(other, {radial}, G.measured(asked));
   const out = new Map(); for (const m of Object.values(asked.meshes)) { if (!out.has(m.geo)) out.set(m.geo, geoOut(m.geo, transfer)); m.geo = out.get(m.geo); }/* a shape that several guns share (Gfx.gunShape) stays one */
   return {asked, other};
 }

@@ -7375,14 +7375,16 @@ function fleetGeometry(ship,opts){
 // doubled ones go, and a point goes where all that meets at it is flat (or lies along one straight edge) and has one colour, one normal and one unbroken picture. The surface, its edges and the order of the
 // triangles stay, so the spans of parts and links still hold (they are rewritten for the triangles that are gone). A point that another mesh has too stays, or a gap could open between the two.
 const LEAN={tol:1e-3/* m, the most a surface may move: a face's points lie within half of it of one plane, those of an edge within half of it of one line */,rel:1e-5/* the same in lengths of the model, for small craft */,uv:2e-4,thin:1e-5/* m: a triangle less wide than this covers nothing */,slim:1e-3/* the slimmest new triangle: its height against its longest side */};
-function leanModel(geometry){
- measured(geometry);const b=geometry.bounds,tol=C.clamp(b?Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*LEAN.rel:LEAN.tol,5e-5,LEAN.tol),lists=[...new Set([...(geometry.parts||[]),...(geometry.links||[]),...(geometry.wreck?.whole||[])].map(l=>l.spans))],own=Object.entries(geometry.meshes).filter(([n,m])=>m?.geo?.pos&&!m.stand&&n!=='trialTarget');
+// asDrawn: the spans of the parts that keep every triangle they have (engine.js builtModels).
+function leanModel(geometry,asDrawn=[]){
+ measured(geometry);const b=geometry.bounds,tol=C.clamp(b?Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*LEAN.rel:LEAN.tol,5e-5,LEAN.tol),lists=[...new Set([...[...(geometry.parts||[]),...(geometry.links||[]),...(geometry.wreck?.whole||[])].map(l=>l.spans),...asDrawn])],own=Object.entries(geometry.meshes).filter(([n,m])=>m?.geo?.pos&&!m.stand&&n!=='trialTarget');
  const total=own.reduce((n,[,m])=>n+(m.geo.ni?m.geo.n:0),0),shared=pointTable(total),mesh=new Int32Array(shared.max).fill(-1);
  for(const [k,[,m]] of own.entries()){const g=m.geo;if(!g.ni)continue;const F=bitsOf(g.pos,g.n*3);for(let i=0;i<g.n;i++){const e=shared.of(F[i*3],F[i*3+1],F[i*3+2]);mesh[e]=mesh[e]<0||mesh[e]===k?k:0x7fffffff;}}
  const of=new Map();for(const [n,m]of own)if(of.has(m.geo))of.get(m.geo).push(n);else of.set(m.geo,[n]);/* (a mesh may go under two names) */
  for(const [g,names] of of){const spans=lists.flatMap(s=>names.filter(n=>s[n]?.length).map(n=>[s,n])),F=g.ni?bitsOf(g.pos,g.n*3):null;let label=null;
   if(spans.length){const ids=new Map();label=new Int32Array(g.ni/3);spans.forEach(([s,name],j)=>{for(const [from,n]of s[name])for(let t=Math.floor(from/3);t<Math.min(label.length,(from+n)/3);t++){const k=label[t]*65536+j+1;let id=ids.get(k);if(id==null)ids.set(k,id=ids.size+1);label[t]=id;}});if(spans.some(([s,name])=>s[name].some(([a,n])=>a%3||n%3)))continue;}
-  const r=leanGeo(g,{label,tol,held:i=>mesh[shared.of(F[i*3],F[i*3+1],F[i*3+2])]===0x7fffffff});for(const n of names)geometry.meshes[n].geo=r.geo;
+  let fixed=null;for(const [s,name]of spans)if(asDrawn.includes(s)){fixed||(fixed=new Uint8Array(g.ni/3));for(const [a,n]of s[name])fixed.fill(1,a/3,(a+n)/3);}
+  const r=leanGeo(g,{label,tol,fixed,held:i=>mesh[shared.of(F[i*3],F[i*3+1],F[i*3+2])]===0x7fffffff});for(const n of names)geometry.meshes[n].geo=r.geo;
   for(const [s,name] of spans){s[name]=s[name].map(([a,n])=>[r.before[a/3]*3,(r.before[(a+n)/3]-r.before[a/3])*3]).filter(q=>q[1]>0);if(!s[name].length)delete s[name];}}
  return geometry;
 }
@@ -7394,7 +7396,8 @@ function pointTable(max){
  return {max:Math.max(1,max),get n(){return n;},of(x,y,z){let h=Math.imul(Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791),0x9e3779b1);h=(h^h>>>15)&mask;for(;;){const e=slot[h];if(e<0){slot[h]=n;K[n*3]=x;K[n*3+1]=y;K[n*3+2]=z;return n++;}if(K[e*3]===x&&K[e*3+1]===y&&K[e*3+2]===z)return e;h=h+1&mask;}}};
 }
 // One mesh: {geo, before: how many of its triangles are left before each of the old ones}. label: a number for each triangle; those of two numbers are not joined. held(vertex): its point stays unless it lies inside a flat face.
-function leanGeo(g,{label=null,tol=LEAN.tol,held=()=>false}={}){
+// fixed: 1 for each triangle that stays as it is.
+function leanGeo(g,{label=null,tol=LEAN.tol,fixed=null,held=()=>false}={}){
  const T=g.ni/3,V=g.n,P=g.pos,before=new Int32Array(T+1);if(!T)return {geo:cornersOf(g,new Uint32Array(0)),before};
  // The different points, and the different corners: a point with its normal, colour and place in the picture.
  const F=bitsOf(P,V*3),U=bitsOf(g.uv,V*2),points=pointTable(V),corners=pointTable(V),marks=pointTable(V),at=new Int32Array(V),same=new Int32Array(V).fill(-1),X=g.nor,Q=g.col,I=new Int32Array(T*3);
@@ -7402,11 +7405,11 @@ function leanGeo(g,{label=null,tol=LEAN.tol,held=()=>false}={}){
  for(let i=0;i<V;i++)at[i]=points.of(F[i*3],F[i*3+1],F[i*3+2]);for(let i=0;i<T*3;i++){const v=g.idx[i],c=corners.of(at[v],marks.of(U[v*2],U[v*2+1],skin(v)),tint(v));I[i]=same[c]<0?same[c]=v:same[c];}
  const N=points.n,dead=new Uint8Array(T),n=new Float64Array(T*3),area=new Float64Array(T),twins=pointTable(T),one=new Int32Array(T)/* the first of those that are alike */;
  for(let t=0;t<T;t++){const a=I[t*3],b=I[t*3+1],c=I[t*3+2],ax=P[a*3],ay=P[a*3+1],az=P[a*3+2],ux=P[b*3]-ax,uy=P[b*3+1]-ay,uz=P[b*3+2]-az,vx=P[c*3]-ax,vy=P[c*3+1]-ay,vz=P[c*3+2]-az,x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,l=Math.sqrt(x*x+y*y+z*z),s=Math.sqrt(Math.max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz,(ux-vx)**2+(uy-vy)**2+(uz-vz)**2));
-  if(!(l>LEAN.thin*s)){dead[t]=1;continue;}n[t*3]=x/l;n[t*3+1]=y/l;n[t*3+2]=z/l;area[t]=l;const o=a<b&&a<c?0:b<c?1:2,m=twins.n,e=twins.of(I[t*3+o],I[t*3+(o+1)%3],I[t*3+(o+2)%3]);if(e===m)one[e]=t;else if(!label||label[t]===label[one[e]])dead[t]=1;/* the same triangle once more; not that of another part, which may be all that is left when the first has gone */}
+  if(fixed?.[t])continue;if(!(l>LEAN.thin*s)){dead[t]=1;continue;}n[t*3]=x/l;n[t*3+1]=y/l;n[t*3+2]=z/l;area[t]=l;const o=a<b&&a<c?0:b<c?1:2,m=twins.n,e=twins.of(I[t*3+o],I[t*3+(o+1)%3],I[t*3+(o+2)%3]);if(e===m)one[e]=t;else if(!label||label[t]===label[one[e]])dead[t]=1;/* the same triangle once more; not that of another part, which may be all that is left when the first has gone */}
  // The triangle over each side, where just one is there and it runs the other way.
  const mate=new Int32Array(T*3).fill(-1);{const sides=pointTable(T*3),first=new Int32Array(T*3),many=new Uint8Array(T*3);for(let t=0;t<T;t++)if(!dead[t])for(let k=0;k<3;k++){const a=at[I[t*3+k]],b=at[I[t*3+(k+1)%3]],e=sides.of(a<b?a:b,a<b?b:a,0),h=t*3+k;if(!many[e]){many[e]=1;first[e]=h;}else if(many[e]===1&&at[I[first[e]]]===b){many[e]=2;mate[h]=first[e];mate[first[e]]=h;}else{if(many[e]===2){const f=first[e],m=mate[f];mate[f]=-1;if(m>=0)mate[m]=-1;}many[e]=3;}}}
  // Flat faces: from the largest triangle outward, all that lies in its plane with its colour, its normal and its picture carried on.
- const face=new Int32Array(T).fill(-1),order=[];const plain=t=>{const a=I[t*3],b=I[t*3+1],c=I[t*3+2];return tint(a)===tint(b)&&tint(a)===tint(c)&&skin(a)===skin(b)&&skin(a)===skin(c);};for(let t=0;t<T;t++)if(!dead[t]&&plain(t))order.push(t);order.sort((p,q)=>area[q]-area[p]);
+ const face=new Int32Array(T).fill(-1),order=[];const plain=t=>{const a=I[t*3],b=I[t*3+1],c=I[t*3+2];return !fixed?.[t]&&tint(a)===tint(b)&&tint(a)===tint(c)&&skin(a)===skin(b)&&skin(a)===skin(c);};for(let t=0;t<T;t++)if(!dead[t]&&plain(t))order.push(t);order.sort((p,q)=>area[q]-area[p]);
  const near=(a,b)=>Math.abs(X[a*3]-X[b*3])<2&&Math.abs(X[a*3+1]-X[b*3+1])<2&&Math.abs(X[a*3+2]-X[b*3+2])<2;let faces=0;
  for(const s of order){if(face[s]>=0)continue;const id=faces++,a=I[s*3],b=I[s*3+1],c=I[s*3+2],nx=n[s*3],ny=n[s*3+1],nz=n[s*3+2],ox=P[a*3],oy=P[a*3+1],oz=P[a*3+2],e1=[P[b*3]-ox,P[b*3+1]-oy,P[b*3+2]-oz],e2=[P[c*3]-ox,P[c*3+1]-oy,P[c*3+2]-oz],w=[nx,ny,nz],k=1/area[s],g1=C.mul(C.cross(e2,w),k),g2=C.mul(C.cross(w,e1),k)/* how far along the two sides a point lies */,uv=[0,1].map(i=>{const o=g.uv[a*2+i],p=g.uv[b*2+i]-o,q=g.uv[c*2+i]-o;return [o,g1[0]*p+g2[0]*q,g1[1]*p+g2[1]*q,g1[2]*p+g2[2]*q];}),[U0,V0]=uv,blind=g.uv[a*2]!==g.uv[a*2];
   const fits=t=>{if(!near(a,I[t*3])||tint(I[t*3])!==tint(a)||n[t*3]*nx+n[t*3+1]*ny+n[t*3+2]*nz<.9)return false;for(let j=0;j<3;j++){const v=I[t*3+j],x=P[v*3]-ox,y=P[v*3+1]-oy,z=P[v*3+2]-oz;if(Math.abs(x*nx+y*ny+z*nz)>tol/2)return false;if(!blind&&!(Math.abs(U0[0]+U0[1]*x+U0[2]*y+U0[3]*z-g.uv[v*2])<LEAN.uv&&Math.abs(V0[0]+V0[1]*x+V0[2]*y+V0[3]*z-g.uv[v*2+1])<LEAN.uv))return false;}return true;};
