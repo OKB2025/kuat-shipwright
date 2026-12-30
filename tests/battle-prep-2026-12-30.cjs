@@ -56,6 +56,15 @@ test('the weapon load of a squadron is chosen in the 編成 menu, where the wing
  const k = run(`Object.keys(R.CRAFT).find(k => R.CRAFT[k].example && R.CRAFT[k].stations?.length && voyLoadPresets(R.CRAFT[k]).length > 1)`); assert.ok(k); const h = run(`fmStoresHTML({craft: '${k}', n: 12})`); assert.match(h, /data-fmset="load"/); assert.match(h, /お任せ（/); assert.equal((h.match(/ selected/g) || []).length, 1); assert.match(run(`fmStoresHTML({craft: '${k}', n: 12, load: voyLoadPresets(R.CRAFT['${k}']).find(p => p.id === 'none').load})`), /value="none" selected/);
 });
 
+test('the formation editor fills the screen, starts from any formation and gives it to the task group it was opened from', () => {
+ withShip('imperial'); run(`globalThis.fe = {hidden: true, innerHTML: ''}; globalThis.wasQ = document.querySelector; document.querySelector = q => q === '#voyFed' ? fe : q === '#voySide' || q === '#fedCanvas' ? null : wasQ.call(document, q); voyFedOpen({tg: t0.id}); 1`);
+ try {
+  assert.equal(run('fe.hidden'), false); const h = run('fe.innerHTML'); assert.match(h, /data-fed="apply"/); assert.match(h, /id="fedCanvas"/); assert.equal((h.match(/data-fed="base:/g) || []).length, J('Object.keys(R.FORMATIONS).length')); assert.doesNotMatch(h, /data-fedf=/, 'no fields until a place is chosen');
+  run(`voyFedAction('base:wedge'); fed.sel = new Set([0]); voyFedRender()`); assert.match(run('fe.innerHTML'), /data-fedf="role"/); run(`voyFedAction('apply')`); assert.match(run('t0.formation'), /^tpl:/);
+ } finally { run('voyFedClose(); document.querySelector = wasQ; 1'); }
+ assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /voy-side voy-fed/);
+});
+
 test('every word of the pages has its English', () => {
  fresh(); const jp = /[぀-ヿ㐀-鿿]/, miss = new Set(), v2 = require('node:vm');
  const c = v2.createContext({console, navigator: {language: 'en'}, localStorage: {getItem() { return null; }}}); for (const f of ['js/lang-en.js', 'js/i18n.js']) v2.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), c); const t = s => c.KSI18n.t(s);
@@ -63,6 +72,6 @@ test('every word of the pages has its English', () => {
  for (const f of ['voySortieHTML(voy.setup)', 'voyOrbatHTML(voy.setup, voyEdOb(voy.setup))', 'voyLoadHTML(voy.setup)', 'voySidesHTML(voy.setup)', 'voySideChips("side")', ...['base', 'win', 'place', 'save'].map(k => `(vpr.cond = '${k}', voyCondHTML(voy.setup))`), 'VPR_TABS.map(x => "<i>" + x[1] + "</i>").join("")', 'Object.values(VPR_TITLE).map(x => "<i>" + x + "</i>").join("")']) look(run(f));
  look(run(`voy.setup.siege = R.normalizeSiege({attacker: 0, fort: 2, shield: true}); vpr.cond = 'base'; voyCondHTML(voy.setup)`)); look(run(`voy.setup.siege = R.normalizeSiege({attacker: 1, base: R.BELT.design}); voyCondHTML(voy.setup)`)); look(run(`voy.setup.siege = null; voy.setup.rocks = {where: 'belt', density: 'sparse'}; voyCondHTML(voy.setup)`));
  withShip('imperial'); run('vprPress("add")'); look(load()); for (let i = 0; i < 3; i++) run(`vprPress('add'); vprPress('put:std:empire:air:mixed')`); look(load()); run('vprPress("at:1")'); look(load()); run('vprPress("kind:ground"); vprPress("add")'); look(load()); run('vprPress("kind:ship")'); look(load()); look(run(`voyOrbatHTML(voy.setup, voyEdOb(voy.setup))`));
- const {tg, ctg} = J(`(ob => ({tg: ob.ctgs[0].tgs[0].id, ctg: ob.ctgs[0].id}))(voyEdOb(voy.setup))`); for (const k of ['tg:' + tg, 'ctg:' + ctg]) look(run(`obq.set = '${k}'; voyOrbatHTML(voy.setup, voyEdOb(voy.setup))`)); run('obq.set = null; vpr.lib = true'); look(run(`voyOrbatHTML(voy.setup, voyEdOb(voy.setup))`)); look(run(`fmStoresHTML({craft: Object.keys(R.CRAFT).find(k => R.CRAFT[k].example && R.CRAFT[k].stations?.length), n: 12})`));
+ const {tg, ctg} = J(`(ob => ({tg: ob.ctgs[0].tgs[0].id, ctg: ob.ctgs[0].id}))(voyEdOb(voy.setup))`); for (const k of ['tg:' + tg, 'ctg:' + ctg]) look(run(`obq.set = '${k}'; voyOrbatHTML(voy.setup, voyEdOb(voy.setup))`)); run('obq.set = null; vpr.lib = true'); run(`globalThis.fe = {}; globalThis.wasQ = document.querySelector; document.querySelector = q => q === '#voyFed' ? fe : q === '#voySide' || q === '#fedCanvas' ? null : wasQ.call(document, q); voyFedOpen({tg: '${tg}'}); 1`); for (const n of ['', 'fed.sel = new Set([0]);', 'fed.sel = new Set([0, 1]); fed.json = true;']) look(run(`${n} voyFedRender(); fe.innerHTML`).replace(/<textarea[\s\S]*?<\/textarea>/g, '')); run('voyFedClose(); document.querySelector = wasQ; 1'); look(run(`voyOrbatHTML(voy.setup, voyEdOb(voy.setup))`)); look(run(`fmStoresHTML({craft: Object.keys(R.CRAFT).find(k => R.CRAFT[k].example && R.CRAFT[k].stations?.length), n: 12})`));
  assert.deepEqual([...miss], []);
 });

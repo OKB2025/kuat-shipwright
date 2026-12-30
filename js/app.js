@@ -21608,61 +21608,56 @@ function voyFedRender() {
  const el = $('#voyFed');if (!el) return;if (!fed.open) { el.hidden = true; return; }
  el.hidden = false;const side = $('#voySide');if (side) side.hidden = true;
  const t = fed.tpl, sel = [...fed.sel].filter(i => t.slots[i]), one = sel.length === 1 ? t.slots[sel[0]] : null, tpls = voyFormStore(), ships = fedShips(), chk = R.formationCheck(t, ships);
- const num = (k, v, step, lab) => `<label>${lab}<input type="number" step="${step}" data-fedf="${k}" value="${v}" ${one ? '' : 'disabled'}></label>`;
+ const num = (k, v, step, lab) => `<label>${lab}<input type="number" step="${step}" data-fedf="${k}" value="${v}"></label>`;
  const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
- const target = fed.src?.g ? voy.w?.groups.get(fed.src.g)?.name : fed.src?.tg ? voyObTgs(voyEdOb(voy.setup)).find(x => x.id === fed.src.tg)?.name : null;
- el.innerHTML = `<div class="vs-card fed">
-  <div class="vs-head"><h3>陣形エディター</h3><button type="button" class="fm-b ic" data-fed="close" aria-label="閉じる">${fmIc('x')}</button></div>
-  <label class="fed-name">名前<input data-fedname maxlength="40" value="${esc(t.name)}"></label>
-  <div class="seg fed-view" role="group" aria-label="表示"><button type="button" data-fed="view:top" aria-pressed="${fed.view === 'top'}">上から（X・Z）</button><button type="button" data-fed="view:side" aria-pressed="${fed.view === 'side'}">横から（X・Y）</button></div>
-  <canvas class="fed-cv" id="fedCanvas" aria-label="陣形のスロット。ドラッグで移動、タップで選択"></canvas>
-  <p class="vs-sub">スロット ${t.slots.length} · 選択 ${sel.length} · 1目盛り＝艦間隔</p>
-  <div class="fed-num">${num('x', one ? one.x : '', FED_STEP, 'X 前方')}${num('y', one ? one.y : '', FED_STEP, 'Y 上方')}${num('z', one ? one.z : '', FED_STEP, 'Z 右舷')}${num('hdg', one ? one.hdg : '', 15, '向き°')}${num('prio', one ? one.prio : '', 1, '優先度')}</div>
-  <div class="fed-num"><label>役割<select data-fedf="role" ${one ? '' : 'disabled'}>${opt(R.SLOT_ROLES, one?.role)}</select></label><label>大きさ<select data-fedf="size" ${one ? '' : 'disabled'}>${opt(R.SLOT_SIZES, one?.size)}</select></label></div>
-  <div class="vs-acts"><button type="button" class="btn sm" data-fed="add">追加</button><button type="button" class="btn sm" data-fed="dup" ${sel.length ? '' : 'disabled'}>複製</button><button type="button" class="btn sm" data-fed="del" ${sel.length ? '' : 'disabled'}>削除</button><button type="button" class="btn sm${fed.multi ? ' on' : ''}" data-fed="multi" aria-pressed="${fed.multi}">複数選択</button><button type="button" class="btn sm ghost" data-fed="all">全選択</button></div>
-  <div class="vs-acts"><button type="button" class="btn sm" data-fed="mirror">左右反転</button><button type="button" class="btn sm" data-fed="flip">上下反転</button><button type="button" class="btn sm" data-fed="rot:-45">左回転45°</button><button type="button" class="btn sm" data-fed="rot:45">右回転45°</button><button type="button" class="btn sm" data-fed="scale:1.25">拡大</button><button type="button" class="btn sm" data-fed="scale:0.8">縮小</button><button type="button" class="btn sm" data-fed="even" ${sel.length >= 3 ? '' : 'disabled'}>等間隔</button></div>
-  <p class="note${chk.close.length || chk.extra ? ' bad' : ''}">${ships.length} 隻に適用：${chk.close.length ? `安全距離不足 ${chk.close.length} 組` : '安全距離 良好'}${chk.extra ? ` · スロット不足 ${chk.extra} 隻（後方に単縦で配置）` : ''}</p>
-  ${fed.msg ? `<p class="note">${esc(fed.msg)}</p>` : ''}
-  <div class="vs-acts"><button type="button" class="btn sm" data-fed="save">保存</button>${target ? `<button type="button" class="btn sm" data-fed="apply">${esc(target)}に適用</button>` : ''}<label class="fed-base">新規<select data-fedbase><option value="">—</option>${opt(R.FORMATIONS, '')}</select></label></div>
-  ${tpls.length ? `<p class="vs-sub">保存した陣形</p><div class="vs-acts">${tpls.map(x => `<button type="button" class="btn sm${x.id === t.id ? ' on' : ''}" data-fed="load:${esc(x.id)}">${esc(x.name)}</button>`).join('')}${tpls.some(x => x.id === t.id) ? '<button type="button" class="btn sm ghost" data-fed="remove">この陣形を削除</button>' : ''}</div>` : ''}
-  <div class="vs-acts"><button type="button" class="btn sm ghost" data-fed="json">JSON 書き出し・読み込み</button></div>
-  ${fed.json ? `<textarea class="fed-json" data-fedjson rows="5" spellcheck="false" aria-label="陣形のJSON">${esc(JSON.stringify(t))}</textarea><div class="vs-acts"><button type="button" class="btn sm" data-fed="import">JSONを読み込む</button><button type="button" class="btn sm ghost" data-fed="copy">コピー</button></div>` : ''}
- </div>`;
+ const target = fed.src?.g ? voy.w?.groups.get(fed.src.g)?.name : fed.src?.tg ? voyObTgs(voyEdOb(voy.setup)).find(x => x.id === fed.src.tg)?.name : null, keep = el.querySelector?.('.fed-tools')?.scrollTop || 0;
+ const B = (act, text, off) => `<button type="button" class="fm-b sm" data-fed="${act}"${off ? ' disabled' : ''}>${text}</button>`;
+ // 2026-12-30 the whole screen (docs/battle-prep-2026-12-30.md): the plan where the ships are moved, and beside it one group of tools at a time.
+ el.innerHTML = `<header class="voy-head fm-hd"><button type="button" class="fm-b ic" data-fed="close" aria-label="戻る">${fmIc('back')}</button><input data-fedname maxlength="40" value="${esc(t.name)}" aria-label="陣形の名前"><span class="sp"></span><button type="button" class="fm-b${target ? '' : ' pr'}" data-fed="save">保存</button>${target ? `<button type="button" class="fm-b pr" data-fed="apply">${esc(target)}に適用</button>` : ''}</header>
+ <div class="fed-main"><div class="fed-map"><canvas class="fed-cv" id="fedCanvas" aria-label="陣形のスロット。ドラッグで移動、タップで選択"></canvas><div class="vpr-chips fed-view" role="group" aria-label="表示">${vprB('data-fed="view:top"', '上から', fed.view === 'top')}${vprB('data-fed="view:side"', '横から', fed.view === 'side')}</div>
+  <p class="fed-say${chk.close.length || chk.extra ? ' bad' : ''}" role="status">${fed.msg ? esc(fed.msg) : `${ships.length} 隻に適用：${chk.close.length ? `安全距離不足 ${chk.close.length} 組` : '安全距離 良好'}${chk.extra ? ` · スロット不足 ${chk.extra} 隻（後方に単縦で配置）` : ''}`}</p></div>
+  <div class="fed-tools"><div class="fed-row">${B('add', '艦の場所を足す')}${B('dup', '複製', !sel.length)}${B('del', '削除', !sel.length)}</div>
+  <div class="fed-row"><button type="button" class="fm-b sm${fed.multi ? ' on' : ''}" data-fed="multi" aria-pressed="${fed.multi}">複数選択</button>${B('all', '全選択')}${B('even', '等間隔', sel.length < 3)}</div>
+  ${one ? `<h3>選んだ場所</h3><div class="fed-num">${num('x', one.x, FED_STEP, '前方')}${num('y', one.y, FED_STEP, '上方')}${num('z', one.z, FED_STEP, '右舷')}${num('hdg', one.hdg, 15, '向き°')}<label>役割<select data-fedf="role">${opt(R.SLOT_ROLES, one.role)}</select></label><label>大きさ<select data-fedf="size">${opt(R.SLOT_SIZES, one.size)}</select></label>${num('prio', one.prio, 1, '優先度')}</div>` : `<h3>${sel.length ? `${sel.length}か所を選択中` : '全体を動かす'}</h3><div class="fed-row">${B('mirror', '左右反転')}${B('flip', '上下反転')}${B('rot:-45', '左回転45°')}${B('rot:45', '右回転45°')}${B('scale:1.25', '広げる')}${B('scale:0.8', '縮める')}</div>`}
+  <h3>もとにする陣形</h3><div class="fed-row">${Object.entries(R.FORMATIONS).map(([k, n]) => `<button type="button" class="fm-b sm" data-fed="base:${k}">${n}</button>`).join('')}${tpls.map(x => `<button type="button" class="fm-b sm${x.id === t.id ? ' on' : ''}" data-fed="load:${esc(x.id)}">${cadreOwnName(x.name)}</button>`).join('')}</div>${tpls.some(x => x.id === t.id) ? `<div class="fed-row">${B('remove', 'この陣形を削除')}</div>` : ''}
+  <div class="fed-row">${B('json', 'JSON 書き出し・読み込み')}</div>
+  ${fed.json ? `<textarea class="fed-json" data-fedjson rows="5" spellcheck="false" aria-label="陣形のJSON">${esc(JSON.stringify(t))}</textarea><div class="fed-row">${B('import', 'JSONを読み込む')}${B('copy', 'コピー')}</div>` : ''}</div></div>`;
+ { const x = el.querySelector?.('.fed-tools'); if (x) x.scrollTop = keep; }
  fed.chk = chk;voyFedDraw();
 }
 // The canvas: grid every interval, the flagship's slot square, slots too close for the ships red-ringed.
 function voyFedDraw() {
  const cv = $('#fedCanvas');if (!cv || !fed.open) return;
- const W = Math.max(160, cv.clientWidth || 260), H = Math.round(Math.min(220, Math.max(140, W * .7))), dpr = Math.min(2, window.devicePixelRatio || 1);
- if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
+ const W = Math.max(160, cv.clientWidth || 260), H = Math.max(140, cv.clientHeight || 180), dpr = Math.min(2, window.devicePixelRatio || 1);
+ if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
  const ctx = window.KSI18n?.canvas ? KSI18n.canvas(cv.getContext('2d')) : cv.getContext('2d'), t = fed.tpl, side = fed.view === 'side';ctx.setTransform(dpr, 0, 0, dpr, 0, 0);ctx.clearRect(0, 0, W, H);
  // screen axes: top view x ahead → up, z starboard → right; side view x ahead → right, y up → up
  const P = s => side ? [s.x, s.y] : [s.z, s.x];let a0 = -2, a1 = 2, b0 = -2, b1 = 2;
  for (const s of t.slots) { const [a, b] = P(s); a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
- const k = Math.min((W - 30) / (a1 - a0 || 1), (H - 30) / (b1 - b0 || 1), 60), ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
+ const k = Math.min((W - 60) / (a1 - a0 || 1), (H - 130) / (b1 - b0 || 1), 70), ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
  fed.fit = {k, ca, cb, W, H, side};
  const X = a => W / 2 + (a - ca) * k, Y = b => H / 2 - (b - cb) * k;
  ctx.strokeStyle = 'rgba(143,220,255,.13)';ctx.lineWidth = 1;ctx.beginPath();
  for (let a = Math.floor(a0 - 2); a <= a1 + 2; a++) { ctx.moveTo(X(a), 0); ctx.lineTo(X(a), H); }
  for (let b = Math.floor(b0 - 2); b <= b1 + 2; b++) { ctx.moveTo(0, Y(b)); ctx.lineTo(W, Y(b)); }ctx.stroke();
  ctx.strokeStyle = 'rgba(143,220,255,.4)';ctx.beginPath();ctx.moveTo(X(0), 0);ctx.lineTo(X(0), H);ctx.moveTo(0, Y(0));ctx.lineTo(W, Y(0));ctx.stroke();
- ctx.fillStyle = 'rgba(143,220,255,.7)';ctx.font = '600 10px system-ui,sans-serif';ctx.fillText(side ? '前方 →' : '↑ 前方', side ? W - 52 : X(0) + 4, side ? Y(0) - 4 : 12);ctx.fillText(side ? '↑ 上' : '右舷 →', side ? X(0) + 4 : W - 48, side ? 12 : Y(0) - 4);
+ ctx.fillStyle = 'rgba(143,220,255,.7)';ctx.font = '600 12px system-ui,sans-serif';ctx.fillText(side ? '前方 →' : '↑ 前方', side ? W - 58 : X(0) + 6, side ? Y(0) - 6 : 72);ctx.fillText(side ? '↑ 上' : '右舷 →', side ? X(0) + 6 : W - 58, side ? 72 : Y(0) - 6);
  const close = new Set((fed.chk?.close || []).flatMap(c => [c.a, c.b]));
  t.slots.forEach((s, i) => {
-  const [a, b] = P(s), x = X(a), y = Y(b), on = fed.sel.has(i), flag = s.role === 'flag', r = 9;
+  const [a, b] = P(s), x = X(a), y = Y(b), on = fed.sel.has(i), flag = s.role === 'flag', r = 13;
   ctx.beginPath();if (flag) ctx.rect(x - r, y - r, r * 2, r * 2);else ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = flag ? 'rgba(255,210,122,.85)' : on ? 'rgba(143,220,255,.85)' : 'rgba(143,220,255,.35)';ctx.fill();
   ctx.lineWidth = on ? 2.5 : 1.2;ctx.strokeStyle = on ? '#ffffff' : 'rgba(255,255,255,.5)';ctx.stroke();
   // the slot's resting heading (top view)
-  if (!side) { const h = (s.hdg || 0) * Math.PI / 180; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(h) * 15, y - Math.cos(h) * 15); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; ctx.stroke(); }
-  ctx.fillStyle = '#04121c';ctx.font = '700 9px system-ui,sans-serif';ctx.textAlign = 'center';ctx.fillText(String(i + 1), x, y + 3);ctx.textAlign = 'left';
+  if (!side) { const h = (s.hdg || 0) * Math.PI / 180; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(h) * 21, y - Math.cos(h) * 21); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+  ctx.fillStyle = '#04121c';ctx.font = '700 12px system-ui,sans-serif';ctx.textAlign = 'center';ctx.fillText(String(i + 1), x, y + 4);ctx.textAlign = 'left';
  });
  // slots whose ships would stand closer than safe: ringed red (the check pairs ships in slot order of assignment)
- if (close.size && fed.chk?.offs) { ctx.strokeStyle = '#ff8a70';ctx.lineWidth = 2;for (const i of close) { const o = fed.chk.offs[i], g = fed.chk.gaps; if (!o) continue; const s = {x: o[0] / g.gx, y: o[1] / g.gy, z: o[2] / g.gz}, f = t.slots.find(q => q.role === 'flag') || {x: 0, y: 0, z: 0}; s.x += f.x; s.y += f.y; s.z += f.z; const [a, b] = P(s); ctx.beginPath(); ctx.arc(X(a), Y(b), 13, 0, Math.PI * 2); ctx.stroke(); } }
+ if (close.size && fed.chk?.offs) { ctx.strokeStyle = '#ff8a70';ctx.lineWidth = 2;for (const i of close) { const o = fed.chk.offs[i], g = fed.chk.gaps; if (!o) continue; const s = {x: o[0] / g.gx, y: o[1] / g.gy, z: o[2] / g.gz}, f = t.slots.find(q => q.role === 'flag') || {x: 0, y: 0, z: 0}; s.x += f.x; s.y += f.y; s.z += f.z; const [a, b] = P(s); ctx.beginPath(); ctx.arc(X(a), Y(b), 18, 0, Math.PI * 2); ctx.stroke(); } }
 }
 function fedHit(e) {
  const cv = $('#fedCanvas'), f = fed.fit;if (!cv || !f) return {i: -1};const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
- const P = s => f.side ? [s.x, s.y] : [s.z, s.x];let best = -1, bd = 16;
+ const P = s => f.side ? [s.x, s.y] : [s.z, s.x];let best = -1, bd = 26;
  fed.tpl.slots.forEach((s, i) => { const [a, b] = P(s), d = Math.hypot(f.W / 2 + (a - f.ca) * f.k - px, f.H / 2 - (b - f.cb) * f.k - py); if (d < bd) { bd = d; best = i; } });
  return {i: best, px, py};
 }
@@ -21672,6 +21667,7 @@ function voyFedAction(a) {
  const t = fed.tpl, S = t.slots;
  if (a === 'close') { voyFedClose(); return; }
  if (a.startsWith('view:')) { fed.view = a.slice(5); voyFedRender(); return; }
+ if (a.startsWith('base:')) { const k = a.slice(5); if (R.FORMATIONS[k]) { fed.tpl = {...R.formationTemplate(k, Math.max(2, fedShips().length)), id: voyFedId()}; fed.sel = new Set(); fed.msg = ''; voyFedRender(); } return; }
  if (a === 'multi') { fed.multi = !fed.multi; voyFedRender(); return; }
  if (a === 'all') { fed.sel = new Set(S.map((_, i) => i)); voyFedRender(); return; }
  if (a === 'add') { if (S.length >= 64) return; const minX = Math.min(0, ...S.map(s => s.x)); S.push({x: minX - 1, y: 0, z: 0, role: 'any', size: 'any', prio: 5, hdg: 0}); fed.sel = new Set([S.length - 1]); fedChanged(); return; }
@@ -21702,7 +21698,6 @@ function voyFedBind() {
  el.addEventListener('click', e => { const b = e.target.closest('button[data-fed]');if (b && !b.disabled) voyFedAction(b.dataset.fed); });
  el.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (d.fedbase != null && t.value) { fed.tpl = {...R.formationTemplate(t.value, Math.max(2, fedShips().length)), id: voyFedId()}; fed.sel = new Set(); voyFedRender(); return; }
   if (d.fedname != null) { fed.tpl.name = t.value.slice(0, 40) || '自作陣形'; fedChanged(false); return; }
   if (d.fedf) { const i = [...fed.sel][0], s = fed.tpl.slots[i]; if (!s || fed.sel.size !== 1) return; if (d.fedf === 'role' || d.fedf === 'size') s[d.fedf] = t.value; else { const v = +t.value; if (Number.isFinite(v)) s[d.fedf] = d.fedf === 'prio' ? Math.round(v) : d.fedf === 'hdg' ? v : fedR(v); } fedChanged(); }
  });

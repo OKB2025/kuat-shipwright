@@ -1067,11 +1067,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 /* v22.3 rows keep their content height (grid-auto-rows): the tab bar clips, so once the panel overflowed it shrank to its border and 部隊／飛行隊／増援／記録 could not be pressed */
 .voy-side{position:absolute;right:var(--gr);top:74px;bottom:12px;width:min(350px,40cqw);overflow:auto;display:grid;align-content:start;grid-auto-rows:max-content;gap:8px;padding-bottom:10px;z-index:2;scrollbar-width:thin}
 .voy-side[hidden]{display:none}
-/* v24 formation editor (FORM-006〜008): a panel in the side panel's place */
-.voy-fed{z-index:45}.fed .fed-cv{width:100%;display:block;border:1px solid var(--hud-line);border-radius:8px;background:rgba(4,18,28,.55);touch-action:none;cursor:pointer}
-.fed-num{display:flex;flex-wrap:wrap;gap:4px 8px}.fed-num label,.fed-name,.fed-base{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--hud-dim)}
-.fed-num input{width:70px}.fed-name input{flex:1;min-width:0}.fed input,.fed select{min-height:44px;box-sizing:border-box;padding:4px 10px;border:1px solid var(--line-2);border-radius:11px;background:var(--panel-2);color:var(--fg);font:600 13px var(--font-ui)}.fed .note.bad{color:#ffb29e}.fed-view{display:flex}.fed-view button{flex:1}
-.fed-json{width:100%;box-sizing:border-box;padding:8px 10px;font:12px ui-monospace,monospace;background:var(--panel-2);color:inherit;border:1px solid var(--line-2);border-radius:11px}
+
 .vs-card{background:var(--hud-bg);border:1px solid var(--hud-line);border-radius:12px;padding:10px 12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;gap:6px;min-width:0}
 .vs-card h3{margin:0;font:700 14px var(--font-ui)}.vs-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.vs-head span{font-size:12px;color:var(--muted)}.vs-head:has(>button){align-items:center}.vs-head svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .vs-where{margin:0;font-size:12.5px}.vs-sub{margin:0;font-size:12px;color:var(--hud-dim)}.vs-sub.bad{color:#ffb29e}.vs-card p{margin:0}.vs-card .foe{color:#ffb29e;font-size:12px}
@@ -1651,7 +1647,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <aside class="voy-side" id="voySide" aria-label="部隊と命令"></aside>
       <div class="voy-log" id="voyLog" aria-live="polite"></div>
     </div>
-    <aside class="voy-side voy-fed" id="voyFed" hidden aria-label="陣形エディター"></aside>
+    <aside class="voy-fed" id="voyFed" hidden aria-label="陣形エディター"></aside>
     <div class="varr" id="voyArr" hidden role="dialog" aria-label="リアルスペースに出る位置"></div>
     <div class="voy-sheet" id="voySheet" hidden></div>
   </section>
