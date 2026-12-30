@@ -5,30 +5,37 @@ on:
     branches: ['shots/**']
 permissions:
   contents: read
-concurrency:
-  group: ui-shots-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   shots:
-    name: 写真 ${{ matrix.group }}
+    name: 写真 ${{ matrix.j.g }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        group: [hx]
+        j: [{g: hx, ref: claude/hexagon-own-ships-2026-12-30}, {g: mend-side, ref: claude/mission-repair-list-2026-12-30}, {g: mend-up, ref: claude/mission-repair-list-2026-12-30}, {g: mend-en, ref: claude/mission-repair-list-2026-12-30}]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          path: s
+          sparse-checkout: .github
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: g
+          ref: ${{ matrix.j.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: |
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps ${{ matrix.group == 'kbw' && 'webkit' || 'chromium' }}
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps ${{ matrix.j.b || 'chromium' }}
       - run: |
-          (python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
-          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          export BROWSER=${{ matrix.group == 'kbw' && 'webkit' || 'chromium' }}
-          GROUP=${{ matrix.group == 'kbw' && 'kb' || matrix.group }} node .github/ui-shots/ui-shots.cjs http://127.0.0.1:8765/
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules" BROWSER=${{ matrix.j.b || 'chromium' }}
+          S=s/.github/ui-shots
+          case "${{ matrix.j.g }}" in
+            mend-*) PART=$(echo "${{ matrix.j.g }}" | cut -c6-) node $S/mend.cjs http://127.0.0.1:8765/ ;;
+            *) GROUP=${{ matrix.j.g }} node $S/ui-shots.cjs http://127.0.0.1:8765/ ;;
+          esac
