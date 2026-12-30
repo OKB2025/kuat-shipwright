@@ -76,6 +76,13 @@ test('one call for many guns puts every point where a call for each gun puts it'
    const p=[P[v*3],P[v*3+1],P[v*3+2]],one=C.add(C.add(off,mul(R,C.sub(t.pivot,center))),mul(R,mul(Q,C.sub(p,t.pivot))));assert.ok(C.len(C.sub(stands,p))<1e-3&&C.len(C.sub(turned,one))<1e-3,`gun ${i} point ${v}: ${C.len(C.sub(turned,one))} m`);}});
 });
 
+test('the hologram is made and let go on a device that draws many guns at once and on one that does not',()=>{
+ const X={vertexAttribDivisorANGLE(){},drawArraysInstancedANGLE(){},drawElementsInstancedANGLE(){}},atts=['aPos','aNor','aP','aUv','aCol','aI0','aI1','aI2','aI3','aI4','aI5'];
+ for(const can of [true,false]){let made=0,gone=0;const gl=new Proxy({getExtension:n=>can&&n==='ANGLE_instanced_arrays'?X:null,getParameter:()=>16,getShaderParameter:()=>true,getProgramParameter:(p,k)=>k==='attributes'?atts.length:k==='uniforms'?0:true,ACTIVE_ATTRIBUTES:'attributes',ACTIVE_UNIFORMS:'uniforms',getActiveAttrib:(p,i)=>({name:atts[i]}),getAttribLocation:(p,n)=>atts.indexOf(n),isContextLost:()=>false,createProgram:()=>{made++;return {program:made};},deleteProgram:p=>{assert.ok(p?.program);gone++;}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&/^[A-Z0-9_]+$/.test(k)?k:()=>({})});
+  const r=Object.assign(Object.create(G.Renderer.prototype),{gl,cam:{ortho:false},meshes:{},holoBox:()=>null,holoDrop(){},postDrop(){},dropWorld(){}});assert.equal(r.drawHolo({},{}),false,'nothing to stand there');assert.equal(r.pholo.length,can?3:2);assert.ok(r.pholo.every(p=>p?.p));
+  r.dispose();assert.equal(gone,made,'every program of it is given back');}
+});
+
 test('the edit screen has the same fittings from one shape for each type, and hides and moves a gun by its number',()=>{
  for(const s of [guns(),C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,data.blueprints.imperial.url)))))]){
   const old={},now={},whole=G.meshFits(s,null,old),m=G.fitMeshes(s,now),one=G.gunsStanding(m.guns);assert.ok(m.guns.sets.length>1);assert.equal(one.each.length-1,m.guns.sets.reduce((n,q)=>n+q.at.length/12,0));assert.equal(m.fits.ni+one.ni,whole.ni);

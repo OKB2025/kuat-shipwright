@@ -1506,7 +1506,11 @@ function receive(msg) {
 // ---------- hosting ----------
 function listenWorker(scope) {
   inlineHost = false;
-  post = (msg, transfer) => scope.postMessage(msg, transfer || []);
+  post = (msg, transfer = []) => {
+    // 2026-12-30 A battle's profile goes to the page with its faces in one block (Core.packFaces); the editor's own figures (stats) go piece by piece and keep the pieces that did not change (YardWire).
+    if (msg.profile && (msg.type === 'fleet' || msg.type === 'figures')) msg = {...msg, profile: C.packFaces(msg.profile, transfer = [...transfer])};
+    scope.postMessage(msg, transfer);
+  };
   scope.onmessage = (e) => receive(e.data);
   post({type: 'ready'});
 }

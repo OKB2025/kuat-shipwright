@@ -4081,7 +4081,7 @@ const LOOKS = {
 const SHADOW_CASTERS = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'gen', 'shield', 'hyper', 'engine', 'refEngine', 'nozzle', 'hangar', 'fits', 'fitGuns', 'refFits'];
 SHADOW_CASTERS.push('surfaceArmor','surfaceDevices','surfaceDetail');
 const GUN_LEVEL = /^(tur|gun)(Far|Min)/;// a gun's coarser meshes (gunLevels)
-const GUN_NEW = /^(turMin|gunFar|gunMin)/;// those of them that came on 2026-12-30: what is measured on a model (its box, what it stands on, how it falls and breaks) goes without them, and so stays the number it was
+const GUN_NEW = /^(turMin|gunFar|gunMin)/;// those of them that came on 2026-12-30: what is measured on a model (its box, what it stands on, how it falls) goes without them, and so stays the number it was
 const SHADOW_SKIP = /^(hatchOpen|hatchRay|trialTarget|slideRay_|slideDoor_|refSlideDoor_|preview|(tur|gun)(Far|Min))/;
 // Star metadata describes the illuminant, independent of painted materials and
 // locally emitted port lights, nozzles and shields. Missing metadata remains white.
@@ -4357,7 +4357,7 @@ Renderer.prototype.holoBox = function () {
 };
 // Whether the ship stands on the canvas as a hologram; false: this device has no room or no program for it, and the ship is drawn as always.
 Renderer.prototype.drawHolo = function (m, opt) {
-  const gl = this.gl; if (this.pholo === undefined) { try { this.pholo = [compile(gl, VS_HOLO, FS_HOLO), compile(gl, VS_POST, FS_HOLOGRAM), this.gunBatch() && compile(gl, '#define GUNS\n' + VS_HOLO, FS_HOLO)]; } catch (e) { console.warn('hologram off', e); this.pholo = null; } }
+  const gl = this.gl; if (this.pholo === undefined) { try { this.pholo = [compile(gl, VS_HOLO, FS_HOLO), compile(gl, VS_POST, FS_HOLOGRAM), ...(this.gunBatch() ? [compile(gl, '#define GUNS\n' + VS_HOLO, FS_HOLO)] : [])/* where guns are drawn many at a time */]; } catch (e) { console.warn('hologram off', e); this.pholo = null; } }
   const X = this.holoBox(), S = this.pholo && X && !this.cam.ortho ? this.holoTargets() : null; if (!S) return false; const [p, q, pg] = this.pholo, b = X.b, V = m.V, e = m.eye;
   let lo = Infinity, hi = -Infinity; for (let k = 0; k < 8; k++) { const z = -(V[2] * b[k & 1 ? 3 : 0] + V[6] * b[k & 2 ? 4 : 1] + V[10] * b[k & 4 ? 5 : 2] + V[14]); lo = Math.min(lo, z); hi = Math.max(hi, z); } const pad = (hi - lo) * .02 + 1; hi += pad; lo = Math.max(hi * .002, lo - pad); if (!(hi > lo)) return false;
   const P = Float32Array.from(m.P); P[10] = (hi + lo) / (lo - hi); P[14] = 2 * hi * lo / (lo - hi); const VP = M4.mul(P, V);
@@ -6520,6 +6520,7 @@ function skinPoints(geometry,most=360){
 const BREAK_SKIP=/^(tur|refTur|gun|trialTarget|slide|refSlide|hatchRay|hatchOpen)/,GUN_MESH=/^(tur|refTur|gun)/;
 function breakUp(...a){const it=breakSteps(...a);let r;do r=it.next();while(!r.done);return r.value;}
 // The same in steps of 4,096 triangles: the page takes them a few at a time while the ship still burns.
+// The middle, the box and the area of a piece are those of the hull's own triangles: guns that stand still count as little there as those that turn (2026-12-30: they are no part of the other fittings' mesh any more; up to 6.5 m on a piece of 120 m).
 function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
  const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],Q=seeds.length/* the torn pieces */,to=[...seeds.keys(),...more.map(q=>q.to)]/* the piece each seed is of */,S=[...seeds,...more.map(q=>q.p)].map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),K=S.length,N=Math.max(Q,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
  const W=new Float64Array(K*K);for(let i=0;i<K;i++)for(let j=0;j<K;j++)if(i!==j)W[i*K+j]=1/(2*Math.max(1e-6,Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1],S[i][2]-S[j][2])));/* (|x-sj|² - |x-si|²)·W: how far x lies on i's side of the plane midway */
