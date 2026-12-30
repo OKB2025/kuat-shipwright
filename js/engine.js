@@ -256,12 +256,16 @@ const RADIAL_CACHE_MAX = 24, radialCache = new Map(), RADIAL_SKIP = /^(gen|shiel
 // (every solid mesh of the model: hull, structures and plates, engines and nozzles, fittings, turrets; not the interior
 // machinery drawn in cutaways, the open hatches, the trial's target marker or the coarse meshes that guns got on 2026-12-30: the map is the one it was)
 const radialMeshes = geometry => Object.keys(geometry.meshes).filter(name => !RADIAL_SKIP.test(name));
+const RADIAL_STRETCH = 3 * 1000000;/* points: 1,000,000 triangles, 36 MB; a ship with fewer is one stretch, as before (the largest of the bundled ones, the Secutor, has 970,000) */
 function geometryRadial(geometry, len) {
   if (!geometry?.meshes || typeof C.hullRadialMap !== 'function') return null;
   const names = radialMeshes(geometry); let n = 0; for (const name of names) { const g = geometry.meshes[name]?.geo; if (g?.pos && g?.idx) n += (g.ni ?? g.idx.length); }
-  if (!n) return null; const T = new Float32Array(n * 3); let k = 0;
-  for (const name of names) { const g = G.standingGeo(geometry.meshes[name])/* a gun that shares its shape: its points where it stands */; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; } }
-  try { return C.hullRadialMap(T, geometry.center || [0, 0, 0], len); } catch (e) { return null; }
+  if (!n) return null;
+  // Stretch by stretch: the triangles of a thousand standing guns are 100 MB when they all lie side by side.
+  const T = new Float32Array(Math.min(n, RADIAL_STRETCH) * 3), walk = part => { let k = 0;
+  for (const name of names) { const g = G.standingGeo(geometry.meshes[name])/* a gun that shares its shape: its points where it stands */; if (!g?.pos || !g?.idx) continue; const ni = g.ni ?? g.idx.length; for (let i = 0; i < ni; i++) { const v = g.idx[i] * 3; T[k++] = g.pos[v]; T[k++] = g.pos[v + 1]; T[k++] = g.pos[v + 2]; if (k === T.length) { part(T); k = 0; } } }
+  if (k) part(T.subarray(0, k)); };
+  try { return C.hullRadialMap(walk, geometry.center || [0, 0, 0], len); } catch (e) { return null; }
 }
 // 2026-12-28 (docs/kept-hit-maps-2026-12-28.md) The map goes with the model it was made from: kept on the device beside it (a record of its own, 'h|' and the model's id, known by the same design), so that the
 // next visit reads it. It was worked out again in every session, about 0.5 s a class, before a battle could begin.
@@ -495,7 +499,9 @@ function meshPartsRanged(s, opt) {
   return m;
 }
 // In steps (2026-12-28): between two groups of meshes an edit that waits is let in and drops the rest (handleUpdate).
+const FITS_MOST = 250;/* ★ guns beyond which a phone does not keep the shape of each (as DRAFT_GUNS, js/app.js) */
 function* geometryPass(job, flags) {
+  G.keepFits(!(job.apart && ship.fits.length > FITS_MOST));
   const transfer = [], geos = {}, out = {type: 'geometry', gen: job.gen, geos, transfer};
   const t0 = now();
   if (flags.hull) {
@@ -600,6 +606,7 @@ const abandoned = [];
 function phaseYield() { return new Promise(resolve => setTimeout(resolve, 0)); }
 // 2026-12-28 (user「前の計算を終えてから次にではなく直接今の状態を計算するようにして」): long work in steps (Core.steppedWork). Every STEP_MS the messages that wait are let in, and an edit among them drops the
 // rest: null. What was kept with the design along the way (zones, solids, sections) serves the next pass. done: the answer of work that has none.
+const SOLID_ROOM = 64e6;/* ★ bytes: beyond it the solids' library gives its memory back in the middle of the work as well (144 MB in the figures of a ship of 952 guns, docs/great-guns-2-2026-12-30.md) */
 const STEP_MS = 25, EDIT_WAITS = () => queue.some(j => j.type === 'update');
 // A placement that is being tried waits for its own check alone, not for the figures of the design before it: it works on a copy of its own (placementCandidate).
 async function placementsFirst() {
@@ -612,7 +619,7 @@ async function runJob(job, run) {
 }
 async function inSteps(steps, stop, done) {
   const work = C.steppedWork(steps); let began = now(), step;
-  while (!(step = work.next()).done) if (now() - began > STEP_MS) { await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
+  while (!(step = work.next()).done) if (now() - began > STEP_MS) { C.solidRest?.(SOLID_ROOM); await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
   return step.value ?? done;
 }
 function abandonedAt(job, phase) { abandoned.push({gen: job.gen, phase}); if (abandoned.length > 32) abandoned.shift(); }
@@ -1203,6 +1210,12 @@ async function loadExample(key){
 // JSON has no Infinity or NaN (a heat preset's limitSeconds is Infinity): the file writes them as {"$num":"Infinity"}.
 const PREPARED_NUMBERS={Infinity:Infinity,'-Infinity':-Infinity,NaN:NaN};
 function preparedReviver(k,v){return v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.$num==='string'&&Object.keys(v).length===1&&Object.hasOwn(PREPARED_NUMBERS,v.$num)?PREPARED_NUMBERS[v.$num]:v;}
+// 2026-12-31 (docs/planet-pick-memory-2026-12-31.md) The numbers are put back in place. A reviver is called for every value of a file of some 30 million letters, and Safari's engine keeps a note of each beside it: several times the memory of the figures themselves.
+function preparedParse(text){
+ const f=JSON.parse(text);if(!text.includes('"$num"'))return f;const todo=[f],see=(o,k)=>{const v=o[k];if(v===null||typeof v!=='object')return;const w=preparedReviver(k,v);if(w!==v)o[k]=w;else todo.push(v);};
+ while(todo.length){const o=todo.pop();if(Array.isArray(o))for(let i=0;i<o.length;i++)see(o,i);else for(const k of Object.keys(o))see(o,k);}
+ return f;
+}
 function preparedReplacer(k,v){return typeof v==='number'&&!Number.isFinite(v)?{$num:String(v)}:v;}
 function preparedAsset(key){const row=exampleRow(key),a=row?.model?.preparedFigures;return a&&typeof a.url==='string'&&/^[a-f0-9]{64}$/.test(a.jsonSha256||'')?a:null;}
 async function loadPreparedFigures(key){
@@ -1212,7 +1225,7 @@ async function loadPreparedFigures(key){
   if(asset.sha256&&typeof KSAssetCache==='undefined'&&await sha256Hex(await gz.arrayBuffer())!==asset.sha256)throw Error('file checksum mismatch');
   const raw=await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   if(await sha256Hex(raw)!==asset.jsonSha256)throw Error('figures checksum mismatch');
-  const f=JSON.parse(new TextDecoder().decode(raw),preparedReviver);
+  const f=preparedParse(new TextDecoder().decode(raw));
   if(f?.format!=='ks-example-prepared'||f.v!==2||f.modelKey!==C.profileModelKey(C.storedKinds(f))||f.displayKey!==displayProjectionHash()||f.blueprintSha256!==row.model?.blueprintSha256||!f.profile?.surface||!f.displayStats)return null;
   const name=exampleVariant(key)?.name;if(name){f.profile.name=name;if(typeof f.displayStats.name==='string')f.displayStats.name=name;}
   return f;
@@ -1456,6 +1469,8 @@ async function fleetJob(job) {
   let rec = job.made ? null : fleetBuilt.get(dkey), src = rec ? 'memory' : '', save = false;
   const matches = r => !djson || r.designJSON === djson || JSON.stringify(r.serial) === djson;
   if (rec && !matches(rec)) { rec = null; src = ''; }
+  const complete = async r => !!(r?.profile && r.displayStats && r.serial && (job.statsOnly || (await diskGet('g|' + r.cacheId + (job.trial ? '|t' : '|m')))?.identity === JSON.stringify(r.serial)));
+  if (rec && job.keptOnly && !(await complete(rec))) { rec = null; src = ''; }/* 2026-12-31 its figures were asked for before its model was made: the model is not made here (docs/planet-pick-memory-2026-12-31.md) */
   if (rec) fleetKeep([dkey, rec.alias], rec);
   else {
     rec = null;
@@ -1477,7 +1492,7 @@ async function fleetJob(job) {
     // (the records of calculations that a design carries are no part of what it is: the page has the shipped ones before the Worker has made its own)
     const bare = d => JSON.stringify({...d, name: undefined/* 2026-12-30 the page tells the Worker of a new name with the next edit alone: the ship is the same */, doctrine: undefined, structuralMaterial: undefined, armoredMaterial: undefined});
     const here = !rec && djson && ship && shown && (job.made || bare(C.serialize(ship)) === bare(job.design));
-    if (job.keptOnly && !here && !(rec?.profile && rec.displayStats && rec.serial && (job.statsOnly || (await diskGet('g|' + rec.cacheId + (job.trial ? '|t' : '|m')))?.identity === JSON.stringify(rec.serial)))) { post({type: 'fleet', id: job.id, src: 'none', ms: now() - t0}); return; }
+    if (job.keptOnly && !here && !(await complete(rec))) { post({type: 'fleet', id: job.id, src: 'none', ms: now() - t0}); return; }
     if (here && !job.made && typeof job.design.name === 'string' && ship.name !== job.design.name) { const was = ship.name, name = ship.name = job.design.name, called = o => o && o.name === was ? {...o, name} : o; Object.assign(shown, {S: called(shown.S), displayStats: called(shown.displayStats), profile: called(shown.profile)}); if (shown.profile?.craft?.name === was) shown.profile = {...shown.profile, craft: {...shown.profile.craft, name}}; if (shippedStats?.f?.profile && shown !== lastStats) shippedStats = {...shippedStats, f: {...shippedStats.f, displayStats: shown.displayStats, profile: shown.profile}}; }
     if (here) {
       // 2026-12-30 lean (a phone's trial of the design on the screen): the model is made from the editor's own ship and answered, and nothing else is: no packed copy of the ship's caches, no second model, no record on the
@@ -1488,7 +1503,7 @@ async function fleetJob(job) {
     if (!rec) {
       const d = job.key ? await loadExample(job.key) : C.deserialize(job.design); delete d.consolidatedParts;/* additional save-format review (FAIL-a) */ if (job.paint) { d.paint = job.paint; if (job.paint !== 'republic') delete d.livery; }
       C.remount(d, {keepFitPose: true}); C.syncCompartments(d);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */
-      rec = {d, state: C.publicJSON(d), stats: null, profile: null, serial: null}; src = 'built'; save = true;
+      rec = {d, state: C.publicJSON(d), stats: null, profile: null, serial: null, ...(job.slim && job.key ? {slim: true} : {})}; src = 'built'; save = true;
     }
     if (!rec.serial) rec.serial = C.serialize(recShip(rec));
     if (typeof C.placementDraftStatus === 'function' && !C.placementDraftStatus(rec.serial).ok)
@@ -1864,8 +1879,31 @@ async function makeApart({lean, ...payload}, pace) {
     if (!flown) return r; w.terminate(); return await request('fleet', {...payload, slim: true, whole: true});
   } catch (e) { if (!lost) throw e; console.warn('a design could not be made by several Workers:', e.message); w.terminate(); return request('fleet', {...payload, slim: true, whole: true}); } finally { w.terminate(); }
 }
+// 2026-12-31 (docs/planet-pick-memory-2026-12-31.md) A bundled ship on a phone: its model is taken from what the device keeps, or made by Workers of its own that are ended after it, one ship at a time, as a great design of the player's is. The Worker that
+// stays used to make them, and what it had let lie stayed with it: 1 GB after a few ships, beside the page and the Worker that reads the figures.
+async function exampleApart(payload, pace) {
+  const kept = await request('fleet', {...payload, keptOnly: true}); if (kept.src !== 'none') return kept;
+  let w = null, lost = true;
+  const answer = () => new Promise((resolve, reject) => {
+    w.onmessage = e => { const m = e.data; if (m.type === 'error') reject(Object.assign(new Error(m.message), {stack: m.stack}, m.code ? {code: m.code} : {})); else if (m.type === 'fleet') resolve(m); };
+    w.onerror = e => { e.preventDefault?.(); lost = true; reject(new Error(e.message || 'worker error')); };
+  });
+  try {
+    const factory = globalThis.KSBoot?.createBackgroundWorker; w = await (factory ? factory.call(globalThis.KSBoot) : bootWorker(sources)); lost = false; pace.used = true;
+    const made = answer(); w.postMessage({...payload, type: 'fleet', id: 1, slim: true}); return await made;
+  } catch (e) { if (!lost) throw e; console.warn('a bundled ship could not be made by a Worker of its own:', e.message); w?.terminate(); return request('fleet', {...payload, whole: true}); } finally { w?.terminate(); }
+}
+// The Worker that reads figures (and answers for placements): on a phone it is asked for one ship at a time, another one goes on after a few (what it has read and let go stays with it, 650 MB after fourteen), and it is put away once nothing is left to do.
+const FIGURES_EACH = 4; let reading = Promise.resolve(), read = 0, figuresRest = 0;
+function figuresAway() { if (!placementWorker || placementWaiting.size) return; placementFail(); placementUnavailable = false; read = 0; }
+function figuresApart(payload) {
+  clearTimeout(figuresRest); const r = reading.then(() => request('figures', {...payload, whole: true}));
+  const last = reading = r.catch(() => {}).then(() => { if (++read >= FIGURES_EACH) figuresAway(); if (reading === last) { clearTimeout(figuresRest); figuresRest = setTimeout(figuresAway, 400); } }); return r;
+}
 function request(type, payload = {}, transfer) {
   if (type === 'fleet' && heavy && payload.design && mode === 'worker' && !payload.picture && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => makeApart(payload, pace)); making = r.catch(() => {}); return r; } }
+  if (type === 'figures' && mode === 'worker' && !payload.whole && heavy?.(payload)) return figuresApart(payload);
+  if (type === 'fleet' && heavy && payload.key && mode === 'worker' && !payload.picture && !payload.trial && !payload.prepareOnly && !payload.ground && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => exampleApart(payload, pace)); making = r.catch(() => {}).then(() => pace.used && new Promise(go => setTimeout(go, pace.rest)))/* what an ended Worker held is given back a moment later */; return r; } }
   const id = nextId++;
   const operationKey = JSON.stringify([payload.designId, payload.operationId]), cancellation = placementCancellations.get(operationKey) || 0;
   return ready.then(async () => {
