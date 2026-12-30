@@ -120,16 +120,4 @@ test('a persisted old snapshot without a blueprint stays explicitly read-only an
   assert.equal(R.craftPowerOf(registered), null, 'a historical power snapshot cannot bypass the missing-blueprint state');
   assert.equal(registered.powerProfile, undefined);
 });
-
-test('the existing squadron status row labels historical values in both languages', () => {
-  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), start = app.indexOf('function voySquadFitHTML(');
-  const stop = app.indexOf('\nfunction voyBattleWingListHTML(', start); assert.ok(start >= 0 && stop > start);
-  const context = vm.createContext({R: {CRAFT: {legacy: {snapshot: {requiresBlueprint: true}}}}, esc: String, num: String});
-  vm.runInContext(fs.readFileSync(path.join(root, 'js/lang-en.js'), 'utf8'), context);
-  vm.runInContext("let english=false;const T=s=>english?(KS_EN.terms[s]||s):s;" + app.slice(start, stop), context);
-  const japanese = vm.runInContext("voySquadFitHTML({craft:'legacy'},null)", context);
-  assert.match(japanese, /図面がないため再計算できません/); assert.match(japanese, /role="status"/);
-  const english = vm.runInContext("english=true;voySquadFitHTML({craft:'legacy'},null)", context);
-  assert.match(english, /cannot be recalculated without the blueprint/);
-  assert.equal(vm.runInContext("voySquadFitHTML({craft:'fresh'},null)", context), '');
-});
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」; docs/battle-prep-2026-12-30.md): the squadron and vehicle numbers of a ship are no longer typed in on the preparation page, so the tests of the status line of such a row (図面がないため再計算できません) left with the row.

@@ -46,7 +46,7 @@ test('a wing left to itself leaves a ship already 無力化 for one that can sti
  const first=pick(false);assert.ok(first>=0,'it strikes one');assert.equal(pick(true),1);
 });
 test('the screens of the menu battles show the states apart from 戦闘不能, in English too',()=>{
- assert.match(app,/const voyTagSuffix = .*C\.fleetLossText\(u\)\)/);assert.match(app,/lost = C\.fleetLossText\(u\)/);assert.match(app,/隻中 撃沈 .* · 無力化 \$\{us\.filter\(u => shipNeutral\(u\) && !u\.captured\)\.length\}/);
+ assert.match(app,/const voyTagSuffix = .*C\.fleetLossText\(u\)\)/);assert.match(app,/lost = C\.fleetLossText\(u\)/);/* 2026-12-31 (docs/results-and-drill-2026-12-31.md) the result names each ship's state on its picture, and counts them */assert.match(app,/u\.dead \? '撃沈' : u\.captured \? '拿捕された' : u\.out \? '戦闘不能' : shipNeutral\(u\) \? '無力化' : ''/);
  const w=vm.createContext({navigator:{language:'en-US'}});for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),w,{filename:f});const T=x=>{w.x=x;return vm.runInContext('KSI18n.t(x)',w);};
  for(const [ja,en] of [['（主砲沈黙）','(Guns silenced)'],['（航行不能）','(Adrift)'],['（無力化）','(Neutralized)'],['主砲沈黙 · 待機','Guns silenced · Standby'],['5 隻中 撃沈 1 · 戦闘不能 0 · 無力化 2 · 艦載機 10 / 24 機','Of 5 Ships: Destroyed 1 · Disabled 0 · Neutralized 2 · Craft 10 / 24']])assert.equal(T(ja),en);
 });
