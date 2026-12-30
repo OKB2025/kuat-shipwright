@@ -41,7 +41,7 @@ test('on a field it bursts as on a ship\'s and leaves nothing; on the hull it th
 });
 
 test('one shot down burns, falls and lies where it came down; it no longer goes in one blast in the air', () => {
- const {gs, l, L} = scene();const h0 = C.len(L.P) - flight.RADIUS;l.lost = gs.time;run('log.length=0');const hs = [];
+ const {gs, l, L} = scene();const drawn = run('gsLanderDown').toString();assert.ok(!/dead: true/.test(drawn) && /char: /.test(drawn), 'a hull that is dead is not drawn (Gfx)');const h0 = C.len(L.P) - flight.RADIUS;l.lost = gs.time;run('log.length=0');const hs = [];
  for (let i = 0; i < 300 && !L.down?.hit; i++) { gs.time += .05;trial.t += .05;run('gsLanders(.05)');hs.push(C.len(L.P) - flight.RADIUS); }
  assert.ok(L.down.hit, 'it reaches the ground');assert.ok(hs.length > 20, `it takes a while: ${hs.length * .05} s from ${h0} m`);assert.ok(hs.at(-1) < h0 - 15);const kinds = run('log').map(p => p[0]);assert.equal(kinds.filter(k => k === 'fxGreat').length, 1);assert.ok(kinds.indexOf('fxGreat') > kinds.indexOf('fxPuff'), 'the great blast is at the ground');assert.ok(kinds.filter(k => k === 'fxPuff').length > 20);
  const P = [...L.P];for (let i = 0; i < 20; i++) { trial.t += 1;gs.time += 1;run('gsLanders(.05)'); }assert.ok(C.len(C.sub(P, L.P)) < .01, 'it lies there');assert.equal(L.gone, undefined);trial.t += 60;run('gsLanders(.05)');assert.equal(L.gone, true);run('gsClose()');

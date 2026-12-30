@@ -27624,15 +27624,19 @@ function gsLanders(dt) {
 // 2026-12-31 (user 「なぜ降下中のシャトルが攻撃を受けても撃墜されないの？」; docs/ground-hits-seen-2026-12-31.md) What strikes a landing craft is seen on it. sore: the places its hull was struck at, in its own frame, which smoke for `sore` s (at most `sores` of them).
 // One shot down burns and falls (it was one blast in the air, and gone): by its own speed and its weight, turning over, and bursts where it meets the ground; what is left lies there for `lie` s and burns for `burn` of them. most: wrecks at once.
 const GS_DOWN = Object.freeze({sore: 14, sores: 3, spin: .55, drag: .12, lie: 55, burn: 45, most: 12});
+// How far back along its way (0 to 1) the puffs of a picture's `dt` leave a craft at v: one for every `every` m, that they run together, and as often as every `s` s when it stands.
+function gsTrail(D, dt, v, every, s, far) {
+ D.trail = (D.trail || 0) + dt * Math.max(1 / s, tv.len(v) / every) * (far > 1500 ? .4 : 1); const n = Math.min(10, Math.floor(D.trail)); D.trail -= Math.floor(D.trail); return Array.from({length: n}, (_, i) => (i + Math.random()) / n);
+}
 function gsLanderSore(L, dt) {
- if (!L.sore?.length || !(dt > 0)) return; L.sore = L.sore.filter(q => trial.t - q.t < GS_DOWN.sore); if (!L.sore.length || (L.reek = (L.reek || 0) - dt) > 0) return; L.reek = gsRnd(.05, .1); if (tv.len(tv.sub(L.P, trial.P)) > 4000) return;
- const q = L.sore[Math.floor(Math.random() * L.sore.length)], n = L.l.dims[0], k = 1 - (trial.t - q.t) / GS_DOWN.sore; fxPuff({pos: tv.add(L.P, trialApply(L.R, q.p)), vel: tv.scale(L.V || [0, 0, 0], .25), max: gsRnd(1.6, 2.8), r0: n * .035, r1: n * gsRnd(.12, .22), heat: .8, fire: .7, cool: .3, drag: 1.2, rise: 1, k: .2 + .4 * k});
+ if (!L.sore?.length || !(dt > 0)) return; L.sore = L.sore.filter(q => trial.t - q.t < GS_DOWN.sore); if (!L.sore.length) return; const far = tv.len(tv.sub(L.P, trial.P)); if (far > 4000) return; const n = L.l.dims[0], V = L.V || [0, 0, 0];
+ for (const b of gsTrail(L, dt, V, n * .18, .08, far)) { const q = L.sore[Math.floor(Math.random() * L.sore.length)], k = 1 - (trial.t - q.t) / GS_DOWN.sore; fxPuff({pos: tv.add(tv.add(L.P, trialApply(L.R, q.p)), V, -dt * b), vel: tv.scale(V, .12), max: gsRnd(1.6, 2.8), r0: n * .05, r1: n * gsRnd(.16, .28), heat: .8, fire: .7, cool: .2, drag: 1.2, rise: 1, k: .16 + .3 * k}); }
 }
 function gsLanderDown(L, dt, a, box) {
  const l = L.l, n = l.dims[0]; if (L.gone || !L.P) { L.gone = true; return null; }
  if (!L.down) {
   const low = [...gs.landers.values()].filter(q => q.down && !q.gone); if (low.length >= GS_DOWN.most) low.sort((p, q) => p.down.t - q.down.t)[0].gone = true;
-  const R = [0, 1, 2].map(() => gsRnd(-1, 1)), v = L.V && tv.len(L.V) < 900 ? L.V : [0, 0, 0]; L.down = {t: trial.t, v: [...v], w: [gsRnd(.5, 1) * (R[0] < 0 ? -1 : 1), R[1] * .25, -gsRnd(.25, .6)], hit: 0, puff: 0}; fxBlast(L.P, v, n * .7, {}); fxLight(L.P, v, n * 5, .5); sndAt('explosion_small', L.P, {gain: 1, near: 700, far: 15000});
+  const R = [0, 1, 2].map(() => gsRnd(-1, 1)), v = L.V && tv.len(L.V) < 900 ? L.V : [0, 0, 0]; L.down = {t: trial.t, v: [...v], w: [gsRnd(.5, 1) * (R[0] < 0 ? -1 : 1), R[1] * .25, -gsRnd(.25, .6)], hit: 0}; fxBlast(L.P, v, n * .7, {}); fxLight(L.P, v, n * 5, .5); sndAt('explosion_small', L.P, {gain: 1, near: 700, far: 15000});
  }
  const D = L.down, age = trial.t - D.t, up = tv.norm(L.P);
  if (!D.hit && dt > 0) for (let s = Math.max(1, Math.ceil(dt / .05)), h = dt / s; s > 0 && !D.hit; s--) {
@@ -27642,8 +27646,8 @@ function gsLanderDown(L, dt, a, box) {
   const f = trialCol(L.R, 0), e = tv.norm(tv.add(f, up, -tv.dot(f, up) * .85)); L.R = trialFrame(e, tv.norm(tv.add(up, trialCol(L.R, 2), D.w[0] * .35)));
  }
  const lies = D.hit ? trial.t - D.hit : 0; if (lies > GS_DOWN.lie || !D.hit && age > 30) { L.gone = true; return null; }
- if (dt > 0 && (!D.hit || lies < GS_DOWN.burn) && (D.puff -= dt) <= 0 && tv.len(tv.sub(L.P, trial.P)) < 5000) { D.puff = D.hit ? .35 : .035; const o = trialApply(L.R, [gsRnd(-.35, .35) * n, 0, gsRnd(-.2, .2) * l.dims[1]]); fxPuff(D.hit ? {pos: tv.add(L.P, o), vel: tv.scale(up, 3), max: gsRnd(3, 5.5), r0: n * .1, r1: n * gsRnd(.3, .55), heat: .5, fire: .6, cool: .25, drag: .6, rise: 1.4, k: .55} : {pos: tv.add(L.P, o), vel: tv.scale(D.v, .3), max: gsRnd(1.4, 2.6), r0: n * .09, r1: n * gsRnd(.25, .4), heat: 1, fire: 1, cool: .35, drag: 1.4, rise: 1, k: .65}); }
- if (a && box) return {key: a.key, id: 'l' + l.id, pos: tv.sub(L.P, trial.P), rot: L.R, foils: undefined, turrets: undefined, glow: 0, hatchOpen: 0, dead: true, stretch: 1};
+ const far = tv.len(tv.sub(L.P, trial.P)); if (dt > 0 && (!D.hit || lies < GS_DOWN.burn) && far < 5000) for (const b of gsTrail(D, dt, D.hit ? [0, 0, 0] : D.v, n * .14, D.hit ? .3 : .04, far)) { const o = trialApply(L.R, [gsRnd(-.35, .35) * n, 0, gsRnd(-.2, .2) * l.dims[1]]); fxPuff(D.hit ? {pos: tv.add(L.P, o), vel: tv.scale(up, 3), max: gsRnd(3, 5.5), r0: n * .1, r1: n * gsRnd(.3, .55), heat: .5, fire: .6, cool: .25, drag: .6, rise: 1.4, k: .55} : {pos: tv.add(tv.add(L.P, o), D.v, -dt * b), vel: tv.scale(D.v, .15), max: gsRnd(1.8, 3.2), r0: n * .09, r1: n * gsRnd(.28, .45), heat: 1, fire: 1, cool: .3, drag: 1.4, rise: 1, k: .5}); }
+ if (a && box) return {key: a.key, id: 'l' + l.id, pos: tv.sub(L.P, trial.P), rot: L.R, foils: undefined, turrets: undefined, glow: 0, hatchOpen: 0, dead: false/* that would be not drawn at all */, char: .75, stretch: 1};
  gsPut('shuttle', L.P, trialCol(L.R, 0), trialCol(L.R, 1), [l.dims[0], l.dims[2], l.dims[1]], [.16, .15, .14], 0, 0, 0, 0, 1, -l.dims[2] / 2); return null;
 }
 // 2026-12-27 (docs/ship-landing-2026-12-27.md) A ship that has come down itself (Ground: shipSpot): it settles on its legs, square to the ground under its feet, and lets down the ramps on its sides.
