@@ -30,7 +30,7 @@ test('a world that can be attacked here is one the siege\'s own rules accept, an
 test('the side that holds a world defends it, and the last choice is kept where it can be',()=>{
  run("mm.mode='fleet';mm.era='cw';mm.own='';voy.setup=null");
  assert.deepEqual(run("ppSides('sluisvan')"),[{own:'cis',foe:'republic',role:'att'},{own:'republic',foe:'cis',role:'def'}].map((o,i,l)=>run("Galaxy.allegiance('cw','sluisvan')")==='cis'?{...l[1-i],role:o.role}:o));
- for(const era of ['cw','gcw'])for(const k of run('Galaxy.SYSTEMS.map(s=>s.key)'))for(const mode of ['fleet','siege']){const l=run(`mm.era='${era}';mm.mode='${mode}';ppSides('${k}')`);assert.equal(l.length,2,k);for(const o of l){assert.notEqual(o.own,o.foe);assert.ok(run(`Galaxy.ERAS['${era}'].factions`).includes(o.own));}if(mode==='siege')assert.deepEqual(l.map(o=>o.role),['att','def']);}
+ for(const era of ['cw','gcw'])for(const k of run('Galaxy.SYSTEMS.map(s=>s.key)'))for(const mode of ['fleet','siege']){const l=run(`mm.era='${era}';mm.mode='${mode}';ppSides('${k}')`);assert.equal(l.length,2,k);for(const o of l){assert.notEqual(o.own,o.foe);assert.ok(run(`Galaxy.ERAS['${era}'].factions`).includes(o.own));}if(mode==='siege'){assert.deepEqual(l.map(o=>o.role),['att','def']);assert.notEqual(l[0].own,l[1].own,k);}}
  run("mm.mode='fleet';mm.era='gcw';mm.own='rebel';mm.role='att'");assert.equal(run("ppSide('coruscant').own"),'rebel');assert.equal(run("ppSide('hoth').own"),'rebel');run("mm.own=''");assert.equal(run("ppSide('hoth').own"),run('Galaxy.BATTLES.hoth.own'));
 });
 

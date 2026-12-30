@@ -14037,7 +14037,7 @@ function ppSides(key){
  const era=ppEra(),pair=Galaxy.ERAS[era].factions,other=f=>pair[0]===f?pair[1]:pair[0],t=ppTheater(key),s=voy.setup||voy.draft,al=t?null:Galaxy.allegiance(era,key),hold=pair.includes(al)?al:null,mine=mm.own||s?.own;
  if(R.isCustomFaction(mine)&&R.FACTIONS[mine]){const h=hold||(mine===s?.own&&s.foe!==mine&&R.FACTIONS[s.foe]?s.foe:pair[0]);return [{own:mine,foe:h,role:'att'},{own:mine,foe:hold?other(hold):h,role:'def'}];}
  if(hold)return [{own:other(hold),foe:hold,role:'att'},{own:hold,foe:other(hold),role:'def'}];
- if(mm.mode==='siege'){const p=pair.includes(mine)?mine:pair[0];return [{own:p,foe:other(p),role:'att'},{own:p,foe:other(p),role:'def'}];}
+ if(mm.mode==='siege')return [{own:pair[0],foe:pair[1],role:'att'},{own:pair[1],foe:pair[0],role:'def'}];/* held by neither: the Republic or the Empire comes for it */
  return pair.map(own=>({own,foe:other(own),role:''}));}
 // An enemy of the player's own making (a faction, a fleet put together by hand) stays the enemy wherever the battle is.
 const ppFoe=o=>{const s=voy.msn?voy.custom:voy.setup||voy.draft;return s&&R.FACTIONS[s.foe]&&s.foe!==o.own&&(s.foeMode==='manual'||R.isCustomFaction(s.foe))?s.foe:o.foe;};
