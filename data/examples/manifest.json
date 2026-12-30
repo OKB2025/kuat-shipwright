@@ -968,16 +968,16 @@
   },
   "dh_omni": {
    "combat": {
-    "sha256": "43f46db97d201ee710aa10dc6126204c169b91063dcf35b6d945639fe0c8ded7"
+    "sha256": "784d27142d8d6cac8f8802b953aae83d87bad6feeb6cf8380c6b41be8680723f"
    },
    "design": {
-    "sha256": "ad7865c9400e5eae0cbf7b88c001fa7f907e43f534d3f38989ef65610422ad84",
-    "jsonSha256": "a557274b7457f2a2046e343eb3e2574697650ed538c0f77b47e09f7ca1a36eb1",
-    "blueprintSha256": "72f464509aca36206ae24688ad2c6621df01675da01f9f8df7b3d5f651abe995"
+    "sha256": "a0ab8adb9c0e5e825b9e989629d1d7385aaf1f6871ffc17938c4ce28afd5eecb",
+    "jsonSha256": "b6b59675fb16538c6cad8e587b2501cd635048e2b3906837abffbf976b11c8dd",
+    "blueprintSha256": "e5f6e81db41b22805f0236f14085236851fb5247fd2174b3e27ebe6a7e2427ea"
    },
    "prepared": {
-    "sha256": "fd2f16d126e1494d16e0c6f9ef2efdfea39911937927ed881db85eb2dc80a474",
-    "jsonSha256": "e8c2c0bd9e8559247ca425a489a8c83d7cd375e7dfe623ffa300bc8764e7f491"
+    "sha256": "f3b2aa89a05f3235827a1706168dc3d3b737256e364fd0beb605d857c67c788b",
+    "jsonSha256": "9a5dd9c40d00d57a56ad56224c280c383a34bc5e6f8e5b27328282ba6951e0ad"
    },
    "listing": {
     "name": "DH-Omni Support Vessel",
@@ -3592,7 +3592,7 @@
   "consular": "78cbc7ba9d271025",
   "container_transport": "fa9ed0a055fd6e47",
   "cr90": "1c8b92f836c6901a",
-  "dh_omni": "1882fd85fa57f9bf",
+  "dh_omni": "64eced37da8cfd66",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",

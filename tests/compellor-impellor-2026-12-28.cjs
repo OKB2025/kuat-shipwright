@@ -40,7 +40,7 @@ function fleet(key,squads){
  return {w,u,S:[...w.squads.values()].filter(s=>s.home===u.id)};
 }
 function outAndHome(key,squads,most){
- const {w,S}=fleet(key,squads),run=(s,stop)=>{for(let i=0;i<s*4;i++){R.tick(w,.25);if(stop?.())return (i+1)/4;}return null;};for(const g of w.wings.values())R.orderWing(w,g.id,{type:'auto'});
+ const {w,S}=fleet(key,squads),run=(s,stop)=>{for(let i=0;i<s*4;i++){R.tick(w,.25);if(stop?.())return (i+1)/4;}return null;};for(const g of w.wings.values())R.orderWing(w,g.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */);
  const out=run(300,()=>S.every(s=>s.state==='out'&&w.time>=(s.ops?.t1??0)));assert.ok(out,key+': all out');run(10);for(const g of w.wings.values())g.recall=true;const mouths=new Set(),home=run(most,()=>{for(const s of S)if(s.ops?.k==='land')mouths.add(s.ops.m);return S.every(s=>s.state==='docked');});
  assert.ok(home,`${key}: ${S.filter(s=>s.state==='docked').length} of ${squads} squadrons home in ${most} s`);assert.equal(S.reduce((n,s)=>n+s.n,0),squads*12,key+': none lost');return {out,home,mouths:mouths.size};
 }
@@ -53,7 +53,7 @@ test('squadrons shut out by vehicles standing in the only hatch do not hold up t
  const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d,e],sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],fleets:[[{design:'A',air:[...Array.from({length:4},()=>({craft:big,n:3,wingNo:1})),...Array.from({length:8},(_,i)=>({craft:TIE,n:12,wingNo:2+Math.floor(i/6)}))],ground:R.canonGround([{kind:'vehicle',type:'atat',count:20}],'empire')}],[{design:'B',air:[]}]]});
  const u=[...w.units.values()].find(u=>u.side===0),t=[...w.units.values()].find(u=>u.side===1);w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul([Math.cos(u.yaw),0,Math.sin(u.yaw)],400000));R.orderGroup(w,t.group,{type:'hold'});R.orderGroup(w,u.group,{type:'hold'});u.p={...u.p,airCtl:9999};
  const S=[...w.squads.values()].filter(s=>s.home===u.id),run=(s,stop)=>{for(let i=0;i<s*4;i++){R.tick(w,.25);if(stop?.())return true;}return false;};
- for(const g of w.wings.values())R.orderWing(w,g.id,{type:'auto'});assert.ok(run(600,()=>S.every(s=>s.state==='out'&&w.time>=(s.ops?.t1??0))),'all out');
+ for(const g of w.wings.values())R.orderWing(w,g.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id});assert.ok(run(600,()=>S.every(s=>s.state==='out'&&w.time>=(s.ops?.t1??0))),'all out');
  assert.equal(R.orderHatch(w,u.id,0,'atat',3).ok,true);run(200);
  for(const g of w.wings.values())if(S.some(s=>s.wing===g.id&&s.craft===big))g.recall=true;run(60);for(const g of w.wings.values())g.recall=true;
  const T=S.filter(s=>s.craft===TIE),home=run(700,()=>T.every(s=>s.state==='docked'));assert.ok(S.filter(s=>s.craft===big).every(s=>s.state!=='docked'),'the larger craft are shut out');assert.ok(home,T.filter(s=>s.state==='docked').length+' of 8 squadrons home');
