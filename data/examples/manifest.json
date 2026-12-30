@@ -2574,6 +2574,27 @@
     "sha256": "ff6228cc75d6055a6d44ceabc637b232cf7fe3ee7509fa3580d00fb1f46a7619"
    }
   },
+  "subjugator": {
+   "combat": {
+    "sha256": "0960ed65b82e2609ad3093579d715a1a91a093175a3e3d3c10ea2701edfc6864"
+   },
+   "design": {
+    "sha256": "f0356bf2faed7c9a8f81f0312e9bcd6b2547c3a2c87d007f835f9e155a6c0521",
+    "jsonSha256": "a2e652a71b46e7f759f4d6077f57ae0bf80f5320d93313479887725de8e692b7",
+    "blueprintSha256": "f714da52571e0a31c70e8d8fddbd4b0066532c082cbf809a01a1f11d5aeee0f2"
+   },
+   "prepared": {
+    "sha256": "ce9f219ce727032fa0bba5ccb4f44260df2aa9ea67aef85b3049d8114df95cb9",
+    "jsonSha256": "9de82c535e14fa820c670ecb1ba87ec68e5375d5f4d592a17bf3176558d87dbb"
+   },
+   "listing": {
+    "name": "Subjugator-class Heavy Cruiser",
+    "faction": "cis",
+    "len": 4838.047,
+    "cls": "バトルクルーザー",
+    "craft": false
+   }
+  },
   "t2_apc": {
    "design": {
     "sha256": "5083b628bd7b4dcce8f67a72b964192b39df5467baf70eaa2da55ec10a11d3fa",

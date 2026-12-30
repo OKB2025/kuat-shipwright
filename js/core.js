@@ -3490,6 +3490,8 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  secutor:'heavyDestroyer hunter carrier',gladiator:'mediumFrigate escort line carrier',provocator:'heavyFrigate line',arquitens_546:'lightFrigate utility',ton_falk:'mediumFrigate carrier',republic_sd:'lineDestroyer hunter wing line',nebula:'lightDestroyer line',kontos:'mediumFrigate utility',
  // 2026-12-30 user「アクラメイターは護衛艦ではない。輸送と揚陸艦」「プロクラメイターが護衛艦」; the other ships of ours that carry and land go by it too
  proclamator:'heavyFrigate escort line',acclamator:'heavyFrigate transport',gozanti:'lightCorvette transport',gr75:'lightCorvette transport',
+ // 2026-12-30 the user's Subjugator and Bellator (docs/subjugator-bellator-2026-12-30.md): the type by the name of the class
+ subjugator:'heavyCruiser hunter siege',bellator:'battlecruiser hunter wing line',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
  imperator:'lineDestroyer hunter wing line',tector_republic:'heavyDestroyer hunter wing line',victory_republic:'lightDestroyer line',secutor_republic:'heavyDestroyer hunter carrier',arquitens_republic:'lightFrigate utility',
  // the three ships of one 600 m hull (docs/vindicator-enforcer-2026-12-27.md)

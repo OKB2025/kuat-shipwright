@@ -145,6 +145,12 @@
    "source_sha256": "9ae41434d1d7f426f8b27c79b660b2e6d8e1bca3ddd6b15aab294905100af448",
    "source_bytes": 485335
   },
+  "bellator": {
+   "file": "assets/source/examples/bellator.json.gz",
+   "gzip_sha256": "15aa566edbe4b807b87e6f42ac4275bf2b506b5cc255bf046a22900711f60b04",
+   "source_sha256": "be3ff1fb0f4cc8f34a0f4b16a180d7ae23445b7f81b15475d0d7f13de6d33cea",
+   "source_bytes": 2401531
+  },
   "blade_wing": {
    "file": "assets/source/examples/blade_wing.json.gz",
    "gzip_sha256": "e54114faf51aeaee0b3fdca12d44e88af9cab52a8e9cb1baa3fbc72455b90165",
@@ -786,6 +792,12 @@
    "gzip_sha256": "42e63aa1679aa972c5ca5489a0b5316118158a897be1a2945eec0f211581ad6a",
    "source_sha256": "3ddb9245ebff568a790bf734ed98145fe19f39e8e6bd0139a3f4aaf64e0d318a",
    "source_bytes": 118333
+  },
+  "subjugator": {
+   "file": "assets/source/examples/subjugator.json.gz",
+   "gzip_sha256": "17a5ea9fcaff5896cfecf3fadbd1ce30cf30327475387ada229684882426bade",
+   "source_sha256": "72c31629badb4b5be866dd3b822493e67d934f1243b4de466c15dc4f8f7592b8",
+   "source_bytes": 1295596
   },
   "t2_apc": {
    "file": "assets/source/examples/t2_apc.json.gz",
