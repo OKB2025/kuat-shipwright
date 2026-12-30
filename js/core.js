@@ -3007,11 +3007,11 @@ function* baseStatsWork(ship,options={}) {let structuralRecordOut=null;
   for (const pt of physical) {
     yield;
     if(pt.turretRoom){info[pt.id]={inside:1,inHull:1,exposed:0,overlap:invalid.has(pt.id),turretRoom:true};continue;}
-    const d = PARTS[pt.k], V = partVolume(pt), materialV=isStructuralPart(pt)?Math.max(0,(material.volumes.get(pt.id)??V)-(voidIn.get(pt.id)||0)):isAeroPart(pt)?(material.envelopeVolumes.get(pt.id)??V):V,/* 2026-11-14 user decisions: every overlap is counted once; a structure owns its overlap with a wing or panel, which counts only what it adds (all parts, with or without a placement record) */materialRatio=V>0?materialV/V:0,vs = pt.distributedWiring?[]:ZONE_PART_TAKEN.has(pt)?volSamples(pt).filter(q=>!zonePartTaken(pt,q))/* 2026-12-07 #89 (physics review): a zone part displaces hull material only where it kept its room */:volSamples(pt);
+    const d = PARTS[pt.k], V = partVolume(pt), materialV=isStructuralPart(pt)?Math.max(0,(material.volumes.get(pt.id)??V)-(voidIn.get(pt.id)||0)):isAeroPart(pt)?(material.envelopeVolumes.get(pt.id)??V):V,/* 2026-11-14 user decisions: every overlap is counted once; a structure owns its overlap with a wing or panel, which counts only what it adds (all parts, with or without a placement record) */materialRatio=V>0?materialV/V:0,vs = pt.distributedWiring?[]:ZONE_PART_TAKEN.has(pt)?volSamples(pt).filter(q=>!zonePartTaken(pt,q))/* 2026-12-07 #89 (physics review): a zone part displaces hull material only where it kept its room */:passKept(ship,'volSamples',pt,()=>volSamples(pt))/* 2026-12-31 kept as their answers below are */;
     const lie=ZONE_PART_TAKEN.has(pt)?partLie(ship,pt,vs):passKept(ship,'partLie',pt,()=>bodyAnswer(ship,'lie',pt,vs,()=>partLie(ship,pt,vs)));let inH = lie.inH, inE = lie.inE, newHull = 0;
     for (let i=0;i<vs.length;i++) if (lie.material[i]&&!inAccepted(vs[i]))newHull++;
     const fH = vs.length ? inH / vs.length : 0, fE = vs.length ? inE / vs.length : 0;
-    const ss = pt.distributedWiring?[]:surfSamples(pt), out = ss.length?passKept(ship,'partOut',pt,()=>bodyAnswer(ship,'out',pt,ss,()=>pointsOutside(ship,ss,pt))):0;
+    const ss = pt.distributedWiring?[]:passKept(ship,'surfSamples',pt,()=>surfSamples(pt)), out = ss.length?passKept(ship,'partOut',pt,()=>bodyAnswer(ship,'out',pt,ss,()=>pointsOutside(ship,ss,pt))):0;
     const expF=pt.distributedWiring?0:pt.surfacePatch&&!pt.surfaceUnplaced&&Number.isFinite(pt.surfaceExposure)?clamp(pt.surfaceExposure,0,1):ss.length?out/ss.length:1,A=partArea(pt);
     info[pt.id] = {inside: fE, inHull: fH, exposed: expF, overlap:invalid.has(pt.id)||detached.has(pt.id),...(detached.has(pt.id)?{detached:true}:{}),...(zoneHeld.has(pt.id)?{zoneHeld:zoneHeld.get(pt.id),...(clashed.has(pt.id)?{}:{zoneOnly:true})}:{})};/* physics review 2026-11-14: every reader of info.overlap treats a detached part as inactive; the overlap warning counts invalid only */
     exposedArea += A * expF;
@@ -3047,7 +3047,7 @@ function* baseStatsWork(ship,options={}) {let structuralRecordOut=null;
     if (V > 0 && fE < 0.02 && expF > 0.98 && !passKept(ship,'attached',pt,()=>pt.k==='engine'&&!(pt.machineryLengthM>0)/* its length goes by the way to its reactor */?attachedEngine(ship,pt):bodyAnswer(ship,'held',pt,publicJSON(pt)+engineSupportGeometryId(pt._engineMountSupportGeometry),()=>attachedEngine(ship,pt)))) { floating++; info[pt.id].floating = true; }
     if (d.crit) {
       critN += V; critExp += V * expF;
-      const sh = surfSamples(pt, 14), deep = sh.length-(sh.length?passKept(ship,'partDeep',pt,()=>bodyAnswer(ship,'deep',pt,sh,()=>pointsOutside(ship,sh,pt))):0);
+      const sh = passKept(ship,'surfSamples14',pt,()=>surfSamples(pt, 14)), deep = sh.length-(sh.length?passKept(ship,'partDeep',pt,()=>bodyAnswer(ship,'deep',pt,sh,()=>pointsOutside(ship,sh,pt))):0);
       critProt += V * deep / Math.max(1,sh.length);
       if (pt.k === 'gen') genExpFrac = Math.max(genExpFrac, expF);
     }
