@@ -102,8 +102,8 @@ test('the actual strategic sortie button translates restored intermediate stops 
  const before=run('JSON.stringify(sortieState)');
  for(const intermediate of [true,false])for(const seconds of [0,30,1800,7140,216000]){
   run(`sortieIntermediate=${intermediate};sortieSeconds=${seconds}`);const html=run('msBattlePanel(sortieState)'),button=html.match(/<button\b[^>]*data-msn="go"[^>]*>([\s\S]*?)<\/button>/);assert.ok(button,'real strategic go button');
-  const prefix=intermediate?'Proceed to the Next Mandatory Stop':'Sail to Final System',duration=t(run('msDur(sortieSeconds)')),expected=prefix+(seconds?` (Current Segment: ${duration})`:'');
-  assert.equal(t(button[1]),expected);assert.doesNotMatch(t(button[1]),/[\u3040-\u30ff\u3400-\u9fff]/);
+  const prefix=intermediate?'Proceed to the Next Mandatory Stop':'Sail to Final System',duration=t(run('msDur(sortieSeconds)')),words=[...button[1].matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/g)].map(m=>t(m[1]));/* 2026-12-30 the place and the time are two words, so that neither breaks */
+  assert.deepEqual([...words],seconds?[prefix,duration]:[prefix]);assert.doesNotMatch(words.join(' '),/[\u3040-\u30ff\u3400-\u9fff]/);
  }
  assert.equal(run('JSON.stringify(sortieState)'),before,'rendering cannot advance a restored pending itinerary');
 });

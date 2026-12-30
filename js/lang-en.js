@@ -16785,7 +16785,6 @@ Object.assign(root.KS_EN.messages,{
 // <planet-picker-2026-12-30> the page that chooses where to fight
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
  "戦場を選ぶ": "Choose the Battlefield",
- "どんな戦いにする？": "What kind of battle?",
  "軌道リング": "Orbital Ring",
  "側": "Side",
  "戦いの形": "Kinds of battle",
