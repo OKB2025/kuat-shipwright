@@ -5,12 +5,12 @@ const {test} = require('node:test'), assert = require('node:assert/strict'), fs 
 const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')), gz = f => zlib.gunzipSync(fs.readFileSync(path.join(root, 'data/examples', f))).toString();
 const context = vm.createContext({console, structuredClone, performance});for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, G, F} = vm.runInContext('({C:Core,R:Rts,G:Ground,F:YardFleetData})', context), parse = vm.runInContext('JSON.parse', context), plain = v => JSON.parse(JSON.stringify(v)), size = k => fs.statSync(path.join(root, 'data/examples', k, 'battle.json.gz')).size;
-const NEW = {aat: 'aat', mtt: 'mtt', ig227: 'ig_227', tx130: 'tx_130', barc: 'barc_speeder', juggernaut: 'havw_a6'}, HOVER = ['aat', 'mtt', 'tx130', 'barc'], NONE = ['t47', 't2b', 'speeder', 'droideka']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT and the APC are the Chariot (was: with them) */;
+const NEW = {aat: 'aat', mtt: 'mtt', ig227: 'ig_227', tx130: 'tx_130', barc: 'barc_speeder', juggernaut: 'havw_a6', t2b: 't2_b'/* 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md) */}, HOVER = ['aat', 'mtt', 'tx130', 'barc', 't2b'], NONE = ['t47', 'speeder', 'droideka']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): the ITT and the APC are the Chariot (was: with them) */;
 const FLAT = {at: () => [0, null]}, veh = (key, n, more = {}) => ({kind: 'veh', key, n, name: key, ...more});
 const start = (seed, a, d, fa = 'cis', fd = 'republic') => { const b = G.createBattle({seed, planet: {kind: 6}, land: FLAT, sides: [{faction: fa, ai: true, role: 'attack', forces: a}, {faction: fd, ai: true, role: 'defend', forces: d}]});G.start(b);return b; };
 for (const k of ['aat', 'tx_130', 'havw_a6', 'ig_227']) G.body(k, parse(gz(k + '/battle.json.gz')));
 
-test('six types without legs go by the design made as them, and no other design stands for a type without one', () => {
+test('seven types without legs go by the design made as them, and no other design stands for a type without one', () => {
  for (const [type, ref] of Object.entries(NEW)) { const p = G.vehicleProfile(type), g = F.blueprints[ref].ground;assert.equal(p.ref, ref);assert.deepEqual(plain(p.dims), plain(g.dims));assert.equal(p.hp, g.hp);assert.deepEqual(plain(p.armor), plain(g.armor));assert.equal(p.weapons.length, g.guns.length);assert.equal(p.legs, 0); }
  for (const type of NONE) assert.equal(G.vehicleProfile(type).ref, null, type);
 });

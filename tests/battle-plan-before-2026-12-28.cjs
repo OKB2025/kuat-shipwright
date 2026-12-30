@@ -100,3 +100,33 @@ test('the fleet’s page: nothing of an enemy who is not found; its words in Eng
  for(const k of Object.keys(R.MISSIONS))words.add(R.MISSIONS[k].name),words.add(R.MISSIONS[k].line);for(const k of Object.keys(R.DOCTRINE_PICKS))for(const v of Object.values(R.DOCTRINE_PICKS[k]))words.add({lead:'主役 ',loss:'損害 ',reserve:'予備 '}[k]?({lead:'主役 ',loss:'損害 ',reserve:'予備 '})[k]+v:k==='reach'?v:'');
  const bad=[...words].map(t=>t.trim()).filter(t=>jp.test(t)&&!/^第\d群$/.test(t)).map(t=>[t,KSI18n.english(t)]).filter(([,e])=>jp.test(e));assert.deepEqual(bad,[]);
 });
+// 2026-12-30 supplies, the post and taking turns (補給と交代; docs/battle-plan-supply-2026-12-30.md)
+const key=q=>`${q.ship}/${q.ri}/${q.bi}`,who=(s,r)=>s.P().roles.filter(e=>e.role===r).flatMap(e=>e.who.map(key));
+test('three roles: a battalion goes to the reserve or to the supply line in one press; the steps and the rules follow it',()=>{
+ const s=siege({regiments:2}).open();s.press('tab:roles');assert.equal((s.html().match(/class="opr-col"/g)||[]).length,3);assert.match(s.html(),/補給線の護衛/);const rows=plain(s.run('OPR.rows')),[a,b]=rows.filter(r=>!s.run(`oprBack(${JSON.stringify(r.key)})`));
+ s.press('role:escort:'+a.key);assert.ok(who(s,'escort').includes(a.key));assert.ok(s.P().steps.filter(q=>q.act==='advance').every(q=>!q.who.some(e=>key(e)===a.key)));s.press('role:reserve:'+a.key);assert.ok(!who(s,'escort').includes(a.key)&&who(s,'reserve').includes(a.key));
+ s.press('unit:'+b.key);s.press('by:'+a.key);assert.deepEqual(s.P().relief[0].by.map(key),[a.key]);s.press('role:escort:'+a.key);assert.ok(!s.P().relief.some(q=>q.by),'whoever guards takes nobody’s place');s.press('undo');assert.deepEqual(s.P().relief[0].by.map(key),[a.key]);
+ s.press('role:fight:'+a.key);assert.ok(s.P().steps.filter(q=>q.act==='advance').every(q=>q.who.some(e=>key(e)===a.key)));assert.ok(G.planSet(s.w,0,s.P()));
+});
+test('at how much left a battalion is relieved, and by whom: for all at once or for one; the usual rule leaves nothing in the plan',()=>{
+ const s=siege({regiments:2}).open();s.press('tab:supply');const was=JSON.stringify(s.P());assert.match(s.html(),/data-opr="all:0.5" aria-pressed="true"/);s.press('all:0.5');assert.equal(JSON.stringify(s.P()),was);assert.equal(s.run('OPR.past.length'),0,'no change');
+ s.press('all:0.7');assert.equal(s.P().relief.length,1);assert.equal(s.P().relief[0].worn,.7);const f=plain(s.run('OPR.rows.filter(r=>!oprBack(r.key)).map(r=>r.key)'));s.press('unit:'+f[0]);s.press('worn:stay');assert.equal(plain(s.run(`oprRule(${JSON.stringify(f[0])})`)).act,'stay');assert.equal(s.P().relief.length,2);s.press('close');assert.match(s.html(),/交代しない/);assert.doesNotMatch(s.html(),/data-opr="all:[^"]*" aria-pressed="true"/);
+ assert.ok(G.planSet(s.w,0,s.P()));assert.deepEqual(plain(G.planOf(s.w,0).relief),s.P().relief);s.press('all:0.5');assert.deepEqual(s.P().relief,[]);for(let i=0;i<9&&s.run('OPR.past.length');i++)s.press('undo');assert.equal(JSON.stringify(s.P()),was);
+ for(const r of plain(s.run('oprSpare()')))s.press('role:fight:'+r.key);assert.match(s.html(),/予備の大隊がいない/);assert.doesNotMatch(s.html(),/data-opr="all:/);
+});
+test('where the supplies come down and where the post stands: behind an objective, or where the map is pressed; not where the battle would not take it',()=>{
+ const s=siege().open();s.press('tab:supply');assert.match(s.html(),/<small>自動<\/small>/);s.press('put:train');s.press('at:0');let q=s.P().places;assert.equal(q.length,1);assert.deepEqual([q[0].kind,q[0].site],['train','fort']);assert.ok(s.run("GD.placeCheck(GD.planField(w,'fort'),'train',OPR.P.places[0].at).ok"));
+ const o=s.run('oprField("fort").map.objectives[0].pos'),n=s.c.calls.length;assert.equal(s.run(`oprStand('train',${JSON.stringify([...o])})`),false);assert.match(s.c.calls.at(-1)[1],/敵の陣地に近すぎます/);assert.equal(s.c.calls.length,n+1);assert.deepEqual(s.P().places,q,'as it was');
+ s.press('put:post');s.press('at:0');q=s.P().places;assert.deepEqual(q.map(e=>e.kind),['train','post']);assert.ok(Math.hypot(q[0].at[0]-q[1].at[0],q[0].at[1]-q[1].at[1])>60,'beside one another');s.run('OPR.v={p:(x,y)=>[x/10,y/10],w:(x,y)=>[x*10,y*10],k:.1};OPR.marks=[]');const at=q[1].at;s.run(`oprTap(${at[0]/10+20},${at[1]/10})`);assert.equal(s.P().places.find(e=>e.kind==='post').at[0],Math.round(at[0]+200));
+ assert.ok(G.planSet(s.w,0,s.P()));assert.equal(G.planOf(s.w,0).places.length,2);s.press('at:auto');assert.equal(s.P().places.length,1);s.press('close');s.run('oprTap(5,5)');assert.match(s.c.calls.at(-1)[1],/先に/);
+});
+test('a larger field is taken as it is; without the battle’s supplies there is no such tab and there are two roles',()=>{
+ const s=siege().open();s.press('tab:supply');s.run("{const F=oprField('fort'),W=F.map.W;F.map.W=W*2;F.map.H*=2;}");s.press('put:train');s.press('at:lz');assert.ok(s.P().places[0].at[1]>s.run("oprField('fort').map.H")/2);
+ const o=siege();o.c.GD={...G};delete o.c.GD.placeCheck;o.open();assert.doesNotMatch(o.html(),/tab:supply/);o.press('tab:roles');assert.equal((o.html().match(/class="opr-col"/g)||[]).length,2);
+});
+test('every word of the supply page has an English form; the figures of the fleet’s reliefs are the battle’s own',()=>{
+ const s=three(),jp=/[\u3040-\u30ff\u4e00-\u9fff]/,words=new Set(),eat=()=>{for(const m of s.html().matchAll(/>([^<>]+)</g))words.add(m[1]);for(const m of s.html().matchAll(/aria-label="([^"]+)"/g))words.add(m[1]);};s.press('tab:supply');eat();assert.match(s.html(),new RegExp(`燃料が${Math.round(R.RELIEF.fuel*100)}%か、砲のガスが${Math.round(R.RELIEF.gas*100)}%`));
+ for(const k of ['put:train','at:0','put:post','close'])s.press(k),eat();const f=s.run('OPR.rows.find(r=>!oprBack(r.key)).key');s.press('unit:'+f);eat();s.press('worn:stay');eat();s.press('close');eat();s.press('tab:roles');eat();for(const r of plain(s.run('oprSpare()')))s.press('role:escort:'+r.key);eat();s.press('tab:supply');eat();
+ for(const m of source('// ---- supplies, the post and taking turns','// A new step: after').matchAll(/(?:T|say)\('([^']+)'/g))words.add(m[1]);for(const t of ['補給（自動）','指揮（自動）','補給地点','指揮所','降りる所'])words.add(t);
+ const bad=[...words].map(t=>t.trim()).filter(t=>jp.test(t)&&!/^(第\d+大隊|P群|第\d群)/.test(t)).map(t=>[t,KSI18n.english(t).replace(/第\d群/,'')]).filter(([,e])=>jp.test(e));assert.deepEqual(bad,[]);
+});
