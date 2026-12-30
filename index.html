@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=dad460e2852f">
+<link rel="stylesheet" href="js/design-ui.css?v=fa76745d8a76">
 
 
 
@@ -880,12 +880,13 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .th-foil,.shot-btn[data-shot="foil"]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 7px;max-width:200px;min-width:0;text-align:left;overflow-wrap:anywhere}
 .th-foil>span,.shot-btn[data-shot="foil"]>span{display:flex;align-items:center;justify-content:space-between;gap:7px}
 .foil-progress{display:block;grid-column:1/-1;color:var(--hud-dim,#bdcbd4);font:500 9.5px/1.25 var(--font-ui);font-variant-numeric:tabular-nums;white-space:normal}
+.foil-limit{display:block;grid-column:1/-1;color:var(--hud-dim,#bdcbd4);font:500 9.5px/1.25 var(--font-ui);font-variant-numeric:tabular-nums;white-space:normal}.foil-limit[hidden]{display:none}.foil-limit.near{color:#ffd07a}.foil-limit.over{color:#ff9a86;font-weight:700}
 .th-foil kbd,.shot-btn[data-shot="foil"] kbd{flex:none;border:1px solid var(--hud-line,rgba(255,255,255,.25));border-radius:3px;padding:0 3px;color:var(--hud-dim,#bdcbd4);font:500 9px/1.25 var(--font-ui)}
 .th-landbtn{display:grid;gap:1px;text-align:left;max-width:180px}.th-landbtn small{color:var(--hud-dim,#bdcbd4);font-size:9.5px;line-height:1.2}.th-landbtn small:empty{display:none}
 .landing-kv{margin:8px 0 0}
 .th-foil[aria-pressed="true"]{color:#ffd59a;border-color:rgba(255,180,90,.6)}
 .shot-actions{flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;max-width:100%}
-@container ks (max-width:640px){.th-actions{gap:4px}.th-foil,.shot-btn[data-shot="foil"]{max-width:160px}.foil-progress{font-size:9px}}
+@container ks (max-width:640px){.th-actions{gap:4px}.th-foil,.shot-btn[data-shot="foil"]{max-width:160px}.foil-progress,.foil-limit{font-size:9px}}
 .th-menu{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:4px;min-width:150px;padding:6px;z-index:3}.th-menu[hidden]{display:none}
 .th-power{min-width:min(300px,86cqw);max-height:min(70cqh,420px);overflow:auto}.th-power-head{margin:2px 4px 4px;font-size:11px;color:var(--hud-dim);display:flex;justify-content:space-between}#thPower .th-pmode{display:grid;gap:2px;justify-content:stretch;text-align:left}#thPower .th-pmode b{font-size:12.5px}#thPower .th-pmode small{font-weight:500;font-size:10.5px;color:var(--hud-dim);line-height:1.4}#thPower .th-pmode[aria-pressed="true"]{border-color:rgba(255,190,90,.8);background:rgba(90,60,20,.7)}.th-power kbd{font:500 10px var(--font-ui);border:1px solid var(--hud-line);border-radius:4px;padding:0 4px}
 .th-card.th-spawn{width:min(300px,92cqw);box-sizing:border-box;grid-template-columns:minmax(0,1fr);padding:10px;gap:8px}.th-spawn-row,.th-spawn-num{display:flex;align-items:center;gap:6px;font-size:12px}.th-spawn-row select{flex:1;min-width:0;min-height:30px}.th-spawn-roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.th-spawn-roles .th-btn{padding-left:4px;padding-right:4px;white-space:nowrap}.th-spawn-roles .th-btn{justify-content:center}.th-spawn-roles .th-btn[aria-pressed="true"]{border-color:#ffd391;color:#ffd391}.th-spawn-pos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.th-spawn-num{flex-direction:column;align-items:stretch;gap:2px}.th-spawn-num input{width:100%;min-height:30px;box-sizing:border-box}.th-spawn-num em{font-style:normal;color:var(--hud-dim);font-size:10px;text-align:right}.th-spawn .th-spawn-go{justify-content:center}
@@ -933,20 +934,37 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .gm-side .th-jumpbtn{width:100%;min-height:40px;justify-content:center;align-items:center;text-align:center;font-size:13px}
 .gm{position:relative;width:100%;height:100%;min-height:180px;border-radius:8px;overflow:hidden;border:1px solid var(--hud-line);background:#050811}
 .gm-svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.gm-svg:active{cursor:grabbing}
-.gm-bg{fill:#050811}.gm-band{stroke:rgba(200,215,240,.12);stroke-width:1;vector-effect:non-scaling-stroke}
-.gm-zone{fill:rgba(140,34,44,.45);stroke:rgba(255,120,120,.5);stroke-width:1;vector-effect:non-scaling-stroke}
+.gm-svg{position:relative}.gm-cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transform-origin:0 0}
+/* 2026-12-30 over the picture of the galaxy the regions are fine rings in their names' colours; their old fill is for a map without the picture */
+/* 2026-12-30 one map: near by, the galaxy's own lines give way (--gm-far) to the battle area's */
+.gm[data-near="mix"] .gm-static{opacity:var(--gm-far)}.gm[data-near="near"] .gm-static,.gm[data-near="near"] .gm-cfts{display:none}.gm[data-near="mix"] .gm-area{opacity:calc(1 - var(--gm-far))}
+.gm-sq{fill:none;stroke:rgba(150,205,240,.5);stroke-width:1.2;vector-effect:non-scaling-stroke}.gm-sqn text{fill:#bfe4f7;font:700 11.5px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.ga-w,.ga-l{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.ga-l{stroke:rgba(172,210,255,.6);stroke-width:1.2}.ga-w.g{stroke:rgba(82,146,255,.26);stroke-width:10}.ga-w.h{stroke:rgba(116,178,255,.5);stroke-width:4.4}.ga-w.l{stroke:rgba(240,248,255,.97);stroke-width:1.7}.ga text{fill:#93a2ae;font:500 10.5px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:2.5px;stroke-linejoin:round}.ga.in text{fill:#c9d6dc}
+.voy-sky{position:absolute;overflow:hidden;pointer-events:none}.voy-sky[hidden],.voy.over3d:not(.opswin) :is(.voy-sky,.voy-gal){display:none}.voy-gal{position:absolute;transform:translateY(-100%);min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line-2);background:rgba(10,16,21,.88);color:var(--fg);font:700 13px/1 var(--font-ui);pointer-events:auto;touch-action:manipulation;cursor:pointer;z-index:1}.voy-gal[hidden]{display:none}
+.gm-dive{position:fixed;inset:0;z-index:90;overflow:hidden;background:#05080f;touch-action:none;cursor:pointer}.gm-dive-n{position:absolute;left:0;right:0;bottom:calc(16px + var(--sa-bottom,0px));z-index:9;text-align:center;color:#ffe2b0;font:700 17px var(--font-ui);letter-spacing:.08em;text-shadow:0 0 4px #05070c,0 1px 8px #05070c;pointer-events:none}
+.gm-dive-d{position:absolute;inset:0;z-index:1;background:#05080f;opacity:0;will-change:opacity}
+.gm-dive canvas{position:absolute;inset:0;width:100%;height:100%;will-change:transform,opacity}
+.gm:not(.nopic) :is(.gm-bg,.gm-band){fill:none}.gm-band{stroke:rgba(200,215,240,.4);stroke-opacity:.5;stroke-width:1.1;stroke-dasharray:1.5 4;stroke-linecap:round;vector-effect:non-scaling-stroke}.gm-band.b0{stroke:#ffb3a6}.gm-band.b1{stroke:#ffd27a}.gm-band.b2{stroke:#d3c2ff}.gm-band.b3{stroke:#ffb47a}.gm-band.b4{stroke:#9fe2ff}.gm-band.b5{stroke:#ffabd6}.gm-band.b6{stroke:#b4c9ff}
+.gm.nopic .gm-bg{fill:#050811}.gm.nopic .gm-band{stroke:rgba(200,215,240,.12);stroke-opacity:1;stroke-width:1;stroke-dasharray:none}
+.gm-zone{fill:rgba(170,34,44,.26);stroke:rgba(255,130,130,.7);stroke-width:1;vector-effect:non-scaling-stroke}
 .gm-grid{fill:none;stroke:rgba(160,190,230,.08);stroke-width:1;vector-effect:non-scaling-stroke}
-.gm-gl text{fill:rgba(170,195,225,.4);font:600 10px var(--font-mono);text-anchor:middle}
-.gm-rl text{fill:rgba(220,228,245,.32);font:700 10px var(--font-ui);letter-spacing:.14em;text-anchor:middle}.gm-zl text{fill:rgba(255,175,175,.58)}
-.gm-links line{stroke:rgba(140,172,214,.45);stroke-width:1;vector-effect:non-scaling-stroke}
-.gm-route{fill:none;stroke:rgba(236,244,255,.88);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gm-gl text{fill:rgba(190,212,238,.62);font:600 10px var(--font-mono);text-anchor:middle}
+.gm-rl text{fill:rgba(226,234,250,.74);font:700 10px var(--font-ui);letter-spacing:.14em;text-anchor:middle;paint-order:stroke;stroke:rgba(5,8,17,.6);stroke-width:2.5px;stroke-linejoin:round}.gm-zl text{fill:rgba(255,190,190,.9)}
+/* 2026-12-30 the lanes as light: a dark edge (c), a glow (g, h), the bright thread (l) and streaks running along it (s) */
+.gm-lanes path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.gm:not(.nopic) .gm-lanes{display:none}
+.gm-lane{stroke:rgba(172,210,255,.6);stroke-width:1}.gm-route{stroke:rgba(232,243,255,.94);stroke-width:2}.gm-route.c{stroke:rgba(82,146,255,.4);stroke-width:6}
+.gm-names{pointer-events:none}.gs.off:not(.sel):not(.here){opacity:.3}
+.gm[data-far="2"] .gs:not(.t1):not(.sel):not(.here) :is(.gs-dk,.gs-dot,.gs-ring,.gs-al){transform:scale(.56)}
+.gm[data-far="2"] .gs:not(.t1):not(.sel):not(.here) .gs-ring{display:none}
+.gm[data-far="2"] .gs.t1:not(.sel):not(.here) :is(.gs-dk,.gs-dot,.gs-ring,.gs-al,.gs-ray){transform:scale(.8)}
+.gm[data-far="2"] .gs-bt{transform:translate(1px,2px) scale(.7)}
+.gm[data-far="2"] .gm-badge :is(circle,text){transform:scale(.8)}
 .gm-badge circle{fill:#0b1220;stroke:rgba(236,244,255,.92);stroke-width:1.4}.gm-badge text{fill:#eef4ff;font:700 10px var(--font-mono);text-anchor:middle}
 .gm-path{fill:none;stroke:#62d6ff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.92}
-.gs .gs-dot{stroke:#05070c;stroke-width:1.2}.gs.approx .gs-dot{stroke:#dfe6ee;stroke-dasharray:2 2}
-.gs-n{fill:#e9f0f6;font:600 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.gs.t1 .gs-n{font-weight:700}
+.gs-dk{fill:rgba(4,7,15,.52)}.gs-ray{fill:#fff;fill-opacity:.82}.gs-ring{fill:none;stroke-width:1;stroke-opacity:.72}.gs.approx .gs-ring{stroke-dasharray:2 2.4}
+.gs-n{fill:#e9f0f6;font:600 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.gn.t1 .gs-n{font-weight:700}
 .gs-sub{fill:#ffd391;font:700 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}
 .gs-sel,.gs-here{fill:none;display:none}.gs.sel .gs-sel{display:inline;stroke:#62d6ff;stroke-width:1.8;stroke-dasharray:3 2.5}.gs.here .gs-here{display:inline;stroke:#ffd391;stroke-width:1.8}
-.gs.sel .gs-n{fill:#c4f1ff;font-size:12px;font-weight:700}.gs.sel .gs-sub{fill:#8fe3ff}.gs.here .gs-n{fill:#ffe2b0;font-size:12px;font-weight:700}
+.gn.sel .gs-n{fill:#c4f1ff;font-size:12px;font-weight:700}.gn.sel .gs-sub{fill:#8fe3ff}.gn.here .gs-n{fill:#ffe2b0;font-size:12px;font-weight:700}
 .gs-bt{fill:#f0a03a;stroke:#05070c;stroke-width:1}.gm[data-gm="trial"] .gs-bt{display:none}
 .gm-era-cw,.gm-th,.gm-thl,.gs-al,.gm-era-key{display:none}.gm[data-era="cw"] .gm-era-cw,.gm[data-era="cw"] .gs-al{display:inline}.gm[data-era="cw"] .gm-era-key{display:flex}
 .gm[data-era="cw"] .gm-th.e-cw,.gm[data-era="cw"] .gm-thl.e-cw,.gm:not([data-era="cw"]) .gm-th.e-gcw,.gm:not([data-era="cw"]) .gm-thl.e-gcw{display:inline}
@@ -978,7 +996,10 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .gm-list summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-size:13px;font-weight:700}.gm-list-h{margin:8px 0 4px;font-size:12px;color:var(--hud-dim);}
 .gm-list-b{display:flex;flex-wrap:wrap;gap:6px}.gm-list-b button{min-height:44px;padding:2px 12px;border-radius:11px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:600 12.5px var(--font-ui);cursor:pointer}
 @container ks (max-width:620px){.gm-wrap{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) minmax(0,42%)}}
-@container ks (orientation:landscape) and (max-height:560px){.gm-ctl{flex-direction:row}#trialHud>.th-card.th-map{padding:6px 8px;gap:5px;height:calc(100cqh - 10px)}.gm-wrap{grid-template-columns:minmax(0,1fr) minmax(250px,40cqw)}}
+/* beside the galaxy, in a column: at the whole view no world is behind a button (gmFit) */
+@container ks (orientation:landscape) and (max-height:560px){.gm-ctl{gap:2px}.camp-map .gm-ctl{flex-direction:row}.gm-era-key{left:auto;right:6px;top:54px;flex-direction:column;align-items:flex-start;gap:2px;max-width:none}.gm-era-key b{display:none}}
+@container ks (orientation:landscape) and (max-height:385px){.gm-era-key{left:6px;right:auto;top:6px;flex-direction:row;max-width:calc(100% - 130px)}}
+@container ks (orientation:landscape) and (max-height:560px){#trialHud>.th-card.th-map{padding:6px 8px;gap:5px;height:calc(100cqh - 10px)}.gm-wrap{grid-template-columns:minmax(0,1fr) minmax(250px,40cqw)}}
 .mmap{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:max(10px,var(--sa-top,0px)) max(12px,var(--sa-right,0px)) max(10px,var(--sa-bottom,0px)) max(12px,var(--sa-left,0px));background:radial-gradient(120% 90% at 70% 20%,#0c1622,#05080c 70%);color:var(--fg)}
 .mmap[hidden]{display:none}
 .mm-head{display:flex;align-items:center;gap:8px 9px;flex-wrap:wrap}.mm-head svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mm-title{flex:1;min-width:0}.mm-title h2{margin:0;font:800 17px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mm-title .eyebrow{display:block;letter-spacing:0;font-size:12px}
@@ -1294,14 +1315,11 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 .tmenu.tsoon:disabled{opacity:.45;cursor:default}.tmenu.tsoon::after{content:none}
 .tmenu[data-msn="continue"]:not(:disabled) b{color:var(--accent)}
 .ms-head .ms-clock{display:grid;justify-items:end;line-height:1.2}.ms-clock span{font-size:12px;color:var(--muted);letter-spacing:.12em}.ms-clock b{font:600 15px var(--font-mono);color:var(--fg);white-space:nowrap}
-.ms-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:sticky;top:-10px;z-index:2;padding:2px 0 6px;background:var(--panel)}
-.ms-menu button{min-height:46px;padding:5px 6px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:700 14px/1.2 var(--font-ui);display:grid;place-items:center;gap:1px;cursor:pointer;touch-action:manipulation}
-.ms-menu button small{font:500 12px/1.2 var(--font-ui);color:var(--muted);letter-spacing:0}
-.ms-menu button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:#ffc36e}
 .ms-panel{display:grid;gap:8px;align-content:start;min-width:0}.ms-panel h3{margin:6px 0 0}.ms-panel h4{margin:4px 0 0;font-size:12.5px}
 .ms-sum p{margin:0 0 2px;font-size:12.5px;line-height:1.55}.ms-sum b{font-size:14px}
 .ms-list{display:grid;gap:6px}
 .ms-row,.ms-pick{display:grid;gap:2px;text-align:left;width:100%;padding:9px 11px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation}
+.ms-hurt{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2)}.ms-hurt span{display:grid;gap:2px;flex:1;min-width:0;font-size:13px}.ms-hurt small{font-size:12px;color:var(--muted);line-height:1.45}.ms-hurt .btn{flex:none}
 .ms-row b,.ms-pick b{font-size:13px}.ms-row span,.ms-pick span{font-size:12px;color:var(--muted);line-height:1.45}
 .ms-pick[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}.ms-pick:disabled{opacity:.5;cursor:default}
 .ms-row.foe b,.ms-pick.foe b{color:#ffb9ab}.ms-pick.foe[aria-pressed="true"]{border-color:#ff8a70;background:rgba(255,138,112,.1)}
@@ -1320,7 +1338,7 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 .ob-ship.ms-docked>.ob-name{opacity:.7}
 #trialHud .th-skip{position:absolute;left:50%;top:calc(50% - 60px);transform:translateX(-50%);display:grid;justify-items:center;gap:1px;min-height:42px;padding:5px 20px;border-radius:999px;font-weight:700;pointer-events:auto;color:#eaf3ff;border-color:rgba(170,205,255,.75);background:rgba(8,20,48,.86)}#trialHud .th-skip[hidden]{display:none}#trialHud .th-skip small{font-size:12px;font-weight:500;opacity:.8}
 @container ks (max-width:640px){#trialHud .th-skip{top:calc(50% + 104px)}}
-@container ks (orientation:landscape) and (max-height:560px){.ms-head .ms-clock b{font-size:13px}.ms-clock span{display:none}.ms-menu button{font-size:13px}#trialHud .th-skip{top:calc(50% + 50px);min-height:36px;padding:3px 16px}}
+@container ks (orientation:landscape) and (max-height:560px){.ms-head .ms-clock b{font-size:13px}.ms-clock span{display:none}#trialHud .th-skip{top:calc(50% + 50px);min-height:36px;padding:3px 16px}}
 /* v20 The app covers the whole screen, the safe areas too. The frame pads the root by the
    insets, which left the home indicator's strip black under the 3D view; the body now spans
    the screen and the controls keep clear of the insets themselves (--sa-*). */
@@ -1710,7 +1728,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>部品を探す</dt><dd>部品一覧の上の検索欄に名前や用途（反応炉・砲塔・格納庫など）を入れると、全分類から探して選べる。「最近」には最後に使った部品が並ぶ</dd>
         <dt>説明文</dt><dd>操作盤の説明は2行に縮めてある。タップで全文を表示</dd>
         <dt>区画の配置</dt><dd>面をタップし、配置深さを選ぶ。内部区画のうち、外殻からはみ出した部分は切り取られる。船体の外に区画を張り出させるには、先にその部分を覆う構造物を配置する。内部の位置は「座標を指定して配置」でも指定できる</dd>
-        <dt>選択・調整</dt><dd>部品をタップして情報を確認し、「編集」で小ウィンドウを開く。位置や大きさの変更中も、形状と性能はバックグラウンドで再計算される</dd>
+        <dt>選択・調整</dt><dd>部品をタップして、「設定」と「形」で変える。位置や大きさの変更中も、形状と性能はバックグラウンドで再計算される</dd>
         <dt>透視</dt><dd>内部の区画・機関を見る。内部の区画は透視で選択できる</dd>
         <dt>ウィンドウを閉じる</dt><dd>情報や編集ウィンドウを閉じてもカメラの姿勢は変わらない。「閉じる（適用）」または Esc キーで変更を適用する。編集前に戻すには「取消（破棄）」を選ぶ</dd>
         <dt>公試</dt><dd>上部の「公試」でコルサント低軌道を操艦する。左のレバーでスロットル（0〜100%。0%でいったん止まり、離してもう一度下げると逆噴射で後退する）。艦は、その右の舵を左右に倒すと曲がり、上下で艦首を上げ下げする（離すと回転が止まる。「ロール」を押すと左右がロールに替わる）。その上の2つの「横移動」は、押している間だけスラスターで向きを変えずに左右へ寄る（離すと止まる）。航空機は、操縦桿の左右がロール、上下が機首の上げ下げ。その右の2つのラダーペダルで機首を左右に向ける。機体を傾けて引くと曲がり、「水平」で傾きを戻す。メニューか設定で操縦桿を「傾けて曲がる」に替えると、左右に倒すだけで傾いて曲がり、離すと水平に戻る（ペダルは無くなる）。右下の「射撃」で砲撃、その左の「ミサイル」で全発射管から発射する（1回に撃つ数と再装填の時間は発射管による）。砲塔は視点の中心（照準）へ旋回し、大きな砲塔ほど遅い。射線が船体・構造物・他の砲塔に掛かる砲は撃てない。標的に照準を重ねるとロックし、ターボレーザーとイオン砲は見越し位置（◇）へ撃ち、ミサイルは追尾する。砲は溜めた電力で撃ち、撃つたびに溜め直す。電力は、シールドと艦内設備、兵装、推進の順に回る（順番は固定）ので、撃ち続けると推進が弱まることがある。最高速度は、通常航行では設計の MGLT 値（1 MGLT は光速の100万分の1、約300 m/s）、停止力が入っている間は 1 MGLT につき 20 m/s。僚艦がいる時の通常航行は、いちばん遅い僚艦が付いてこられる速さまで。ターボレーザーとイオン砲は停止力が入っている間だけ撃てる（レーザー砲と点防御はいつでも撃てる）。停止力は、敵がいる間と、ターボレーザーかイオン砲の引き金を引いた時に入り、撃ち終えて30秒で切れる。「停止力」のボタンで入れたままにもできる。噴射は実際の推進出力に従う。キーボードは W/S スロットル、A/D 舵、R/F 上げ下げ、Q/E ロール（航空機では、「ロールとペダル」なら A/D がロールで Q/E がラダーペダル、「傾けて曲がる」なら A/D が旋回で Q/E がロール）、Space 射撃、Y 武装を選ぶ、M ミサイル、Z 水平復帰、X 舵中央、V 視点</dd>
@@ -1721,7 +1739,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
         <dt>星図とハイパードライブ</dt><dd>公試では「星図」（J キー）を開き、ジャンプ先の星系を選ぶ。艦隊戦では作戦マップから移動先を指定する。ハイパードライブのある艦は亜光速まで急加速して惑星や塵が後方へ流れ、星が流れてハイパースペースへ突入する。到着時は亜光速から一瞬で減速して実空間に戻る。ほかの艦の出現は、引き伸ばされた姿から実寸に戻って見える。戦闘中にジャンプすると戦域から離脱し、僚艦も続く</dd>
         <dt>艦隊戦の損害</dt><dd>シールドが落ちると装甲が削れ、抜けた弾は区画と装備に当たる。反応炉・シールド発生器・機関・砲塔・格納庫などは壊れるとその能力を失う。撃沈は船体破断、炉心誘爆、反応物誘爆、弾薬庫誘爆。戦闘不能は全反応炉の停止か充電区画の電力切れ（電源喪失）、艦橋・指揮所の全損、乗員が必要数の35%を割ったとき。主砲か機関の働きが1割以下に落ちた艦は「主砲沈黙」「航行不能」、両方なら「無力化」と出て、撃沈・戦闘不能とは別に数える。出力配分で炉を上げるほど、炉に被弾したときの誘爆率が上がる。攻撃の「照準」で部位を狙える（命中率は2割落ちる）</dd>
         <dt>対称の武装</dt><dd>左右対称・上下対称で置いた武装は、片方を調整すると対の武装（左右・上下・対角）も鏡写しに変わる。位置・支持台・大きさ・旋回角・砲塔の交換・撤去が対象。片側だけ変えたいときは編集欄の「対の武装も同時に編集」を切る</dd>
-        <dt>配置と編集</dt><dd>部品の棚で写真を選び、艦をタップすると付く。置く前に大きさや親を決めたい時は「設定」を押す（全画面のカタログと設定が開き、「設置」で3D表示へ戻る）。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>「編集」で Shift＋クリック（スマホは編集ウィンドウの「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>画面の上に「警告」の件数が出る。押すと一覧が開き、項目を押すと、その部品が映って選ばれる</dd>
+        <dt>配置と編集</dt><dd>部品の棚で写真を選び、艦をタップすると付く。置く前に大きさや親を決めたい時は「設定」を押す（全画面のカタログと設定が開き、「設置」で3D表示へ戻る）。「設置一覧」は外装・内装それぞれの設置済み部品を表示する</dd><dt>複数選択・コピー</dt><dd>Shift＋クリック（スマホは「設定」の「付け方」の「複数」）で区画・構造物・装備を選択に追加したり、選択から外したりして、まとめて移動・回転・整列・複製・撤去・コピー・切り取りができる。選択した部品は3D表示でドラッグしてもまとめて動く。コピーはこの端末に残るので、設計図から別の艦を開いて「貼り付け」できる（同じ座標／艦の寸法に合わせる）。Ctrl+C・Ctrl+X・Ctrl+V も使える</dd><dt>グループ</dt><dd>選んだ部品を Ctrl+G（または「グループ化」）で1つのグループにすると、タップ1回でまとめて選べる。もう一度タップすると中の部品を選ぶ。Ctrl+Shift+G で解除。グループは設計図に保存され、部品カタログには登録されない</dd><dt>点検</dt><dd>画面の上に「警告」の件数が出る。押すと一覧が開き、項目を押すと、その部品が映って選ばれる</dd>
         <dt>横持ちの操作パネル</dt><dd>部品の棚は画面の左に出る。「部品」をもう一度押すと棚が閉じて、3D表示が広くなる</dd>
       </dl></div></details>
     </section>
@@ -1745,9 +1763,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:0;color:var(--muted)}.ks-language select{min-height:44px;font:inherit;font-weight:600;color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:0 10px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=9eb79bd384";window.KS_ROOM_SRC="js/room.js?v=bba89436e5";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
-<script src="js/i18n.js?v=b798cf9d94"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14945204,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12424735,"js/core.js":7612378,"js/gfx.js":1313335,"js/engine.js":151877,"js/app.js":3980348},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"b56f05bf9ca23a2dcf72e232e8c2d4a018884ca0fe3cfdeb070ba2574c96e7e6","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"6ddc079dcafaf682651c55f1ba5b3e2400854ae1e6a195843c1dd77288fa6a96","js/core.js":"878934935ba681af0a54f265b653a9120c2aa866db7eff470a5174543285cac0","js/gfx.js":"146cd390ec67d2077a1b655a393b55594ef29c557c66a7fb6553dc3e85ce9fab","js/engine.js":"7fdfda07e5388725c768a8d0ff1caad0f070e3b2cab42c1faa9f4723c42e1a48","js/app.js":"f2fc28ac689e8951e6cb721a3bd1635b842de76766235ef6aebf5834c818fc7a"},"preload":"js/asset-cache.js"};</script>
+window.KS_EN_SRC="js/lang-en.js?v=ddf04f6cf9";window.KS_ROOM_SRC="js/room.js?v=bba89436e5";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+<script src="js/i18n.js?v=ad694cd90c"></script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14945204,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12598935,"js/core.js":7664589,"js/gfx.js":1317001,"js/engine.js":152272,"js/app.js":4141602},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"b56f05bf9ca23a2dcf72e232e8c2d4a018884ca0fe3cfdeb070ba2574c96e7e6","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"fd7420c86bc9dcbd873a43cb2fdd7594079f3337ad7d67a377003b01cb996388","js/core.js":"bd880b2abc57c4b766102d5571cfa4f18c93300197500bc9700321e38b518cca","js/gfx.js":"6126ce472b7906ec6ef4e45e5682c5dcf2c4f3cdd1a7382916d59ded627ca436","js/engine.js":"fa037657d79226d042de7e95943bcb7b036e9448eed441bdfd51dc873db635d0","js/app.js":"ad57ca52a7a8779e4fc074fc90373d3445dc424352162dfe4614243c162d5940"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=db352d71d1d5"></script>
 <script>
 /* ============================================================
