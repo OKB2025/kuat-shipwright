@@ -2932,6 +2932,8 @@ function stepPacked(text, before) {
   }
   q ||= {own: new TextEncoder().encode(text), depth: 0}; if (stepText(q) !== text) return text; stepLast = {step: q, text}; return q;
 }
+// Where a step that somebody kept hold of (取消 in 区画, all faces at once) stands now: it may have been put by since, so what is not found as it is is looked for by its text, from the newest on. -1: nowhere.
+function stepFind(stack, held) { let i = stack.lastIndexOf(held); if (i >= 0 || held == null) return i; const text = stepText(held); for (i = stack.length - 1; i >= 0 && stepText(stack[i]) !== text; i--); return i; }
 function stepsPack(stack) { if (typeof TextEncoder === 'undefined') return; for (let i = 0; i < stack.length - STEP_WHOLE; i++) if (typeof stack[i] === 'string' && stack[i].length >= STEP_LEAST) stack[i] = stepPacked(stack[i], typeof stack[i - 1] === 'object' ? stack[i - 1] : null); }
 function undoTrim() { const step = undoStack.shift(); if (typeof dsMarkTrimmed === 'function') dsMarkTrimmed(step); }
 function updateUndo() { if (typeof stepsPack === 'function') { stepsPack(undoStack); stepsPack(redoStack); if (!undoStack.length && !redoStack.length) stepLast = null; } if (typeof dsMarkButton === 'function') dsMarkButton(); const session=typeof designUIEditSession==='function'?designUIEditSession():null;$('#btnUndo').disabled = !undoStack.length||!!session&&undoStack.length<=session.undo.length; $('#btnRedo').disabled = !redoStack.length; }
@@ -6930,7 +6932,7 @@ function dspFold(panel){
 // ---- 区画: the ship's inside, one compartment, one partition, one deck at a time ----
 // The buttons and sliders carry the names the zone windows' own handlers know (bindZones): what they do, and the undo steps, are theirs.
 function dszMark(P=dsPages.zones){// what 取消 goes back to: the design as it was when the page was opened, or at the last 決定
- if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,at=m.top===undefined?(undoStack.length>=m.n?m.n:0):undoStack.lastIndexOf(m.top)+1;
+ if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,i=m.top===undefined?-1:typeof stepFind==='function'?stepFind(undoStack,m.top):undoStack.lastIndexOf(m.top),at=m.top===undefined?(undoStack.length>=m.n?m.n:0):i+1;if(i>=0)m.top=undoStack[i];/* found at once the next time */
  return {at,dirty:undoStack.length>at};
 }
 function dszEnd(keep,P=dsPages.zones){const {at,dirty}=dszMark(P);P.mark=null;if(!keep&&dirty){if(dragSnap)endDrag();undoStack.length=at+1;undo();}renderPanel();refreshZoneOverlay(true);}
@@ -7619,7 +7621,7 @@ function dsetClick(b){
 // The thickness or density of all faces at once goes to each of them; one press, one step back.
 function dsetWrite(el,v,done,typed){
  const a=el.dataset.structureFaceArmor!=null?'structureFaceArmor':el.dataset.structureFaceDens!=null?'structureFaceDens':null;if(!a||dset.face!=='all'){if(a&&!done)return;dsetPut(el,v,done,typed);return;}if(!done)return;
- const keep=undoStack[undoStack.length-1],faces=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].map(e=>e.dataset[a]);for(const f of faces){const e=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].find(x=>x.dataset[a]===f);if(e)dsetPut(e,v,true);}const from=keep===undefined?1:undoStack.lastIndexOf(keep)+2;if(undoStack.length>from){undoStack.splice(from);updateUndo();}
+ const keep=undoStack[undoStack.length-1],faces=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].map(e=>e.dataset[a]);for(const f of faces){const e=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].find(x=>x.dataset[a]===f);if(e)dsetPut(e,v,true);}const from=keep===undefined?1:(typeof stepFind==='function'?stepFind(undoStack,keep):undoStack.lastIndexOf(keep))+2;if(undoStack.length>from){undoStack.splice(from);updateUndo();}
 }
 function dsetInput(t,done){
  const el=dsetFind(t.dataset.set);if(!el)return;if(t.type==='range'||t.type==='number'){const v=Number(t.value);if(t.value===''||!Number.isFinite(v)){if(!done)return;if(t.type==='number'&&el.type==='number'&&el.placeholder&&el.value!==''){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();}else shelfSync();return;}const s=dsetSpan(el),to=t.type==='range'&&s.hi>s.lo?+(Math.round(v/(s.step/10||1))*(s.step/10||1)).toPrecision(10):v;
