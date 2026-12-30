@@ -16211,7 +16211,7 @@ function trialSwSoloFire(u,selection=trial.swSelect??'all'){
 // then a fireball swells from it, a bright ring runs out across the beam's line, and glowing debris flies apart.
 // The planet stays destroyed until the flight is restarted. Altitude, the horizon line and the sky's light keep
 // their values (nothing else in the flight depends on the planet's body).
-const PLANET_BLAST={hold:1.2,shrink:.9,life:45};
+const PLANET_BLAST={hold:.35,shrink:.9,life:45};
 function trialPlanetHit(origin,axis,range){
  if(trial.battle&&!trial.battle.plan?.targets/* 2026-12-30 the targets of a trial are ships of a battle; those of the map and of the menu's battles still break no planet */||trialSys().noBody||trial.planetGone===trialSys().key)return null;return trialSurfaceHit(origin,axis,range);
 }
@@ -16381,7 +16381,7 @@ window.__trialSw={step:dt=>trialSwSoloStep(dt),solo:()=>trialSwSolo(),scan:w=>tr
 // focus swells, and the main beam leaves it toward the target. m: the focus (the weapon's muzzle), dish: the dish's
 // axis, ax: the beam's line (the dish's axis, or the line laid on a target inside the cone); all in world space.
 // Returns the emitters, how far each tributary has reached (0..1), the focus' glow and the main beam's reach (0..1).
-const SLASER_FX={lead:.09,grow:.25,main:1,run:.35};
+const SLASER_FX={lead:.09,grow:.25,main:1,run:.12};
 function slaserFx(e,w,m,dish){
  const a=(w.d||54720)/2,d=tv.norm(dish),v=tv.norm(Math.abs(d[1])<.9?tv.cross(d,[0,1,0]):tv.cross(d,[1,0,0])),v2=tv.cross(d,v),c=tv.add(m,d,-a*.62),em=[],tr=[];
  for(let j=0;j<8;j++){const an=(j+.5)/8*Math.PI*2;em.push(tv.add(c,tv.add(tv.scale(v,Math.cos(an)*a*.8),tv.scale(v2,Math.sin(an)*a*.8))));tr.push(clamp01((e.age-j*SLASER_FX.lead)/SLASER_FX.grow));}
