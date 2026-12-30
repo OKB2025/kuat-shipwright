@@ -113,7 +113,7 @@ test('behind a rock a ship is known only roughly: heat, radio and radar are stop
 
 test('a ship that runs into a rock takes the damage of a collision; the blow breaks a small rock and not a great one', () => {
   for (const r of [160, 2200]) {
-    const {w, a, b, F} = battle({own: ['imperial', 'imperial'], dist: 60000, rocks: [{pos: [0, 0, 0], r}]}); b.pos = [0, 0, 45000];
+    const {w, a, b, F} = battle({own: ['imperial', 'imperial'], dist: 60000, rocks: [{pos: [0, 0, 0], r}]}); b.pos = [0, 0, 45000];w.sides[0].fights = new Map([[a.sys, {sys: a.sys, t0: 0, at: Infinity, ids: new Set()}]]);/* 2026-12-28 in a fight, so that the port it lies off does not mend it at once: two fleets that have not found each other are in none (docs/unseen-enemy-2026-12-28.md) */
     a.pos = [-r - 1100, 0, 0]; a.velocity = [400, 0, 0]; a.p.modules.forEach((m, i) => { if (m.k === 'engine') a.mods[i] = 0; });/* a ship without engines drifts into it */ const k = F.list[0];
     let hit = null; run(w, 8, () => { if (a.lastBump?.rock) { hit = a.lastBump; return false; } });
     assert.ok(hit && hit.vn > 100, 'met ' + r);

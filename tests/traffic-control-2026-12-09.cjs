@@ -298,14 +298,15 @@ test('B: with an enemy there it comes out at the controlled speed, deployed, and
 // out by the resistance's way — it stays stowed and would brake on its engines. Measured before the fix: out 159 km from the centre, at rest
 // 487 km beyond it (557 km past its stop); after: out 1,619 km, at rest 2 km from the centre, with the enemy 39,400 km off and not detected.
 test('B: with an enemy there that its side has not found, an automatic ship comes out by its stowed braking way and stops at its stop',()=>{
+ for(const told of [false,true]){/* 2026-12-30: told by the people of its own world that he is there, it has its shields up, too, but only once it has braked (docs/recon-first-2026-12-30.md) */
  const p=design().profile,own=()=>({design:'own',air:[],ground:[],troops:0}),info={capital:false,sensor:1,hyper:1},w=still(R.createWorld)({region:'kuat',seed:13,sensors:true,designs:[{key:'own',name:'Own',p,info},{key:'enemy',name:'Enemy',p:JSON.parse(JSON.stringify(p)),info}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[own()],[{...own(),design:'enemy'}]]});
  const g=[...w.groups.values()].find(x=>x.side===0),eg=[...w.groups.values()].find(x=>x.side===1),u=w.units.get(g.units[0]),foe=w.units.get(eg.units[0]),S=w.sector.systems,dest=S[g.sys].links.map(ei=>w.sector.edges[ei]).map(e=>e.a===g.sys?e.b:e.a)[0];
  charge([u]);assert.equal(R.orderJump(w,g.id,dest).ok,true);g.spool.t=g.spool.need;for(let i=0;i<4000&&g.sys!=null;i++)R.tick(w,.25);assert.equal(g.sys,null);
- foe.sys=dest;eg.sys=dest;foe.pos=[0,0,-4e7];foe.velocity=[0,0,0];let k=0;while(g.sys==null&&k++<1e5)R.tick(w,2);assert.equal(g.sys,dest);
+ foe.sys=dest;eg.sys=dest;foe.pos=[0,0,-4e7];foe.velocity=[0,0,0];let k=0;while(g.sys==null&&k++<1e5){if(!told)w.sides[0].contacts.clear();R.tick(w,2);}if(told)assert.ok(w.sides[0].contacts.size);assert.equal(g.sys,dest);
  const fw=[Math.cos(u.yaw),0,Math.sin(u.yaw)],r0=Math.hypot(u.pos[0],u.pos[2]),a=C.stowedUsableAccel(u,C.propulsionMotion(u).acc0),back=T.controlledSpeedMps**2/(2*a*.3);
  assert.ok(Math.abs(r0-(R.RULES.arrive+back))<2e4,`it came out ${Math.round(r0/1e3)} km out: 70 km and its braking way ${Math.round(back/1e3)} km`);
- let rest=null,past=false;for(let i=0;i<800;i++){R.tick(w,.25);assert.equal(C.shieldStowed(u),true,'not found: it stays stowed');if(!u.warp&&C.dot(u.pos,fw)>2e4)past=true;if(i>40&&!u.warp&&C.len(u.velocity)<1){rest=(i+1)*.25;break;}}
- assert.ok(rest!=null,'at rest');assert.equal(past,false,'not past the middle');assert.ok(Math.hypot(u.pos[0],u.pos[2])<5e4,'near where it was to stop: '+Math.round(Math.hypot(u.pos[0],u.pos[2])));assert.ok(C.len(C.sub(u.pos,foe.pos))>3e7,'the enemy is far off');
+ let rest=null,past=false,up=null;for(let i=0;i<(told?2400:800);i++){if(!told)w.sides[0].contacts.clear();const v=C.len(u.velocity);R.tick(w,.25);if(!C.shieldStowed(u)&&up==null)up=v;if(!told)assert.equal(C.shieldStowed(u),true,'not found: it stays stowed');if(!u.warp&&C.dot(u.pos,fw)>2e4)past=true;if(i>40&&!u.warp&&C.len(u.velocity)<1){rest=(i+1)*.25;break;}}
+ assert.ok(rest!=null,'at rest');assert.equal(past,false,'not past the middle');assert.ok(Math.hypot(u.pos[0],u.pos[2])<5e4,'near where it was to stop: '+Math.round(Math.hypot(u.pos[0],u.pos[2])));assert.ok(C.len(C.sub(u.pos,foe.pos))>3e7,'the enemy is far off');if(told)assert.ok(up!=null&&up<=u.p.maxSpeed*1.01,'told: the shields go up once it has braked');}
 });
 
 // Physics review 2026-12-09 (stage B): the emergence is moved out from the stop by the way the ship then runs in; the convoys in the way
