@@ -3124,7 +3124,7 @@ function tool() {
 function curFit() { return C.canonicalWeaponKind?.(st.fit)||st.fit; }
 function hintText() {
   if(typeof motionHint==='function'){const said=motionHint();if(said)return said;}
-  if(typeof designUIInspectMode==='function'&&designUIInspectMode())return '部品をタップすると情報を表示します。変更するときは「編集」を選んでください。';
+  if(typeof designUIInspectMode==='function'&&designUIInspectMode())return '部品をタップすると情報を表示します。変更するときは「設定」か「形」を選んでください。';
   if(st.repeatPlacement?.pick)return '連続配置の基準点を面の上で選んでください（数値でも指定できます）';
   const t = tool();
   // 1b In the designer a tap places nothing until 設置 arms the tool, so the hint says so first.
@@ -3956,7 +3956,7 @@ function specCarryHTML(){
  const a=aviationNumbers();if(!a)return '';const bays=ship.parts.filter(p=>p.k==='hangar'),g=groundNumbers();
  const bayList=bays.length?`<ul class="ilist">${bays.map(p=>`<li><button type="button" class="btn sm ghost" data-layout-part="${p.id}">${esc(C.partLabel(p))}</button><span data-aviation-capacity="${p.id}">${esc(bayText(p,a))}</span></li>`).join('')}</ul>`:'<p class="note">格納庫はありません。「配置」から格納庫を置けます。</p>';
  const landing=landingNoteHTML();
- return `${landing?`<div class="spec-carry spec-landing"><h4>着陸</h4>${landing}</div>`:''}<div class="spec-carry"><h4>搭載と地上部隊</h4><p class="note">設計で決めるのは格納区画の大きさと出入口、乗せられる量だけです。航空機・搭載艦・陸戦隊を積むのは「編成」画面です。格納区画を選ぶと、用途と接触面の出入口を「編集」で変えられます。</p>${aviationRoomHTML(a)}${bayList}<dl class="kv"><div><dt>兵員枠</dt><dd>${num(g.troops.capacity)} 名</dd></div><div><dt>停止保管ドロイド</dt><dd>${num(g.droids.capacity)} 体</dd></div><div><dt>車両（格納庫と共用）</dt><dd>${aviationSize(S.aviation?.capacity||0)} サイズ · ${num(S.vehicleCapacity||0)} 両</dd></div><div><dt>着陸</dt><dd>${S.canLand?'できる（車両を直接降ろせる）':'できない'}</dd></div></dl></div>`;
+ return `${landing?`<div class="spec-carry spec-landing"><h4>着陸</h4>${landing}</div>`:''}<div class="spec-carry"><h4>搭載と地上部隊</h4><p class="note">設計で決めるのは格納区画の大きさと出入口、乗せられる量だけです。航空機・搭載艦・陸戦隊を積むのは「編成」画面です。格納区画を選ぶと、用途と接触面の出入口を「設定」で変えられます。</p>${aviationRoomHTML(a)}${bayList}<dl class="kv"><div><dt>兵員枠</dt><dd>${num(g.troops.capacity)} 名</dd></div><div><dt>停止保管ドロイド</dt><dd>${num(g.droids.capacity)} 体</dd></div><div><dt>車両（格納庫と共用）</dt><dd>${aviationSize(S.aviation?.capacity||0)} サイズ · ${num(S.vehicleCapacity||0)} 両</dd></div><div><dt>着陸</dt><dd>${S.canLand?'できる（車両を直接降ろせる）':'できない'}</dd></div></dl></div>`;
 }
 // 2026-12-11 #112 §1, §6 (user「想定搭載」): the planned load is entered here. It is not carried: it checks the hangars, the crew zones, the
 // troop space and the store zones, and gives the planned-full figures. A fleet's 編成 starts each ship from it.
@@ -5827,6 +5827,7 @@ function designUIInfoEdit(){
  if(!designEntityEditable(ref.list,ship[ref.list].find(p=>p.id===ref.id))){designUI.info=null;designUIPanel();return;}
  st.sel={list:ref.list,id:ref.id};
  const it=selItem();designUI.mode=null;designUI.parentId=it.host??it.placement?.parentStructureId??null;designUI.hostId=null;if(C.isTrenchBatteryGroup?.(it)){designUI.info=null;trenchArmamentOpen(it);designUI.details=false;designUI.layout='edit';renderPanel();return;}
+ if(typeof dsEditShelf==='function'&&dsEditShelf({list:ref.list,id:ref.id}))return;/* 2026-12-30 the part's settings are on the shelf */
  designUIOpen('edit');
 }
 function designUIInfoDuplicate(){
@@ -6067,7 +6068,7 @@ function designUIReadPanel(){
  else if(designUI.layout==='gunsys')panel.innerHTML=gunSystemHTML();
 }
 function designUIContextOpen(context){
- if(context==='back'){designUI.resetScroll=true;designUI.context=null;st.tab='edit';renderPanel();return;}
+ if(context==='back'){if(typeof dsEditShelf==='function'&&dsEditShelf(st.sel&&{...st.sel}))return;designUI.resetScroll=true;designUI.context=null;st.tab='edit';renderPanel();return;}
  const item=selItem();if(st.sel?.list!=='parts'||!designEntityEditable('parts',item))return;
  if(context==='shiparmor'&&C.isStructuralPart(item)){designUI.resetScroll=true;designUI.context='armor';st.tab='armor';renderPanel();return;}/* 2026-12-22 #186 the citadel, the plating of the faces without their own value: a design without a hull structure had no way to it */
  if(context==='armor'){
@@ -7089,7 +7090,7 @@ function bindShape(){
 const dset={page:null,at:{},field:{},face:null,row:0,help:false,slide:false,of:null,src:new Map(),busy:false};
 // page:group of a control, by its data attribute; '' = the shelf has it already (動かす, 回す, 大きさ, 複製, 消す, 対称) or it is no setting. @c, @n, @k: the group's name goes by the kind of part.
 const DSET_AT={selinfo:'',desel:'',delsel:'',duplicate:'',designSymmetry:'',designSelectionMulti:'',hullsub:'',edpick:'',edcat:'',edfold:'',edtool:'',veopen:'',ve:'',
- ed:'set:付け方',up:'set:付け方',upname:'set:付け方',upcat:'set:付け方',groupname:'set:付け方',alignselected:'set:付け方',designMode:'set:@m',designAction:'set:@m',btnClear:'set:付け方',designContact:'set:@m',designDepth:'set:@m',designInteriorDepth:'set:@m',designHere:'set:付け方',designParent:'set:@m',
+ ed:'set:付け方',up:'set:付け方',upname:'set:付け方',upcat:'set:付け方',groupname:'set:付け方',alignselected:'set:付け方',designMode:'set:@m',designAction:'set:@m',btnClear:'set:付け方',dsetTool:'tool',dsetMulti:'set:付け方',designContact:'set:@m',designDepth:'set:@m',designInteriorDepth:'set:@m',designHere:'set:付け方',designParent:'set:@m',
  solidArmor:'set:働き',solidArmorDens:'set:働き',plateFace:'set:装甲',plateClear:'set:装甲',structureFaceArmor:'set:装甲',structureFaceDens:'set:装甲',structzone:'set:区画',partlabel:'set:@n',padOn:'set:働き',padSet:'set:働き',footingOn:'set:働き',footingSet:'set:働き',clampOn:'set:働き',clampSet:'set:働き',
  partskin:'set:@c',bands:'set:@c',stripes:'set:@c',partpaint:'set:@c',partpaintclear:'set:@c',fitpaint:'set:色',fitpaintclear:'set:色',doorpaint:'set:扉と口',doorpaintclear:'set:扉と口',replacement:'set:@k',habitationMenu:'set:働き',
  techGen:'set:種類',refweapon:'set:種類',launchersize:'set:種類',launcherround:'set:種類',fitpair:'set:取付',weaponmount:'set:取付',pedshapesel:'set:取付',gunMountPlaced:'set:取付',fitsupportlower:'set:取付',fireSet:'set:撃ち方',claser:'set:撃ち方',claserNozzle:'set:撃ち方',magazine:'set:弾',
@@ -7099,6 +7100,7 @@ const DSET_AT={selinfo:'',desel:'',delsel:'',duplicate:'',designSymmetry:'',desi
  loft:'form:断面',addloft:'form:断面',droploft:'form:断面',station:'form:断面',stationpick:'form:断面',insertstation:'form:断面',dropstation:'form:断面',bowlink:'form:断面',hullshapetool:'form:削る',meshconvert:'form:つかむ',aeropreset:'form:平面形',wingtipside:'form:平面形',aerobracing:'form:支柱',
  wingkind:'set:Sフォイル',foiluse:'set:Sフォイル',foilaxis:'set:Sフォイル',foilview:'set:Sフォイル',foilpickmode:'set:回転の中心',foilpickview:'set:回転の中心',foilpivot:'set:回転の中心',foilpivotcoord:'set:回転の中心',wingthermal:'set:強さと熱',motionDo:'set:動き',motionRate:'set:動き',
  yardfaction:'ship:陣営',facedit:'ship:陣営',yarddoc:'ship:ドクトリン',yardpaint:'ship:外板',yardlights:'ship:明かり',yardengine:'ship:明かり',yardenginecolor:'ship:明かり'};
+const DSET_TOOLS={shiparmor:['set:装甲','艦全体の装甲'],paint:['set:外板と色','塗装・エンブレム'],battery:['set:働き','砲列'],carve:['form:削る','穴や溝を削る'],hull:['form:削る','船体の形状加工']};/* tools with lists of their own: they open in the wide window and lead back here */
 const DSET_SL={ex:'',ey:'',ez:'',el:'',ew:'',eh:'',ed:'',fitX:'',fitZ:'',eyaw:'',gunSize:'',surfacePitch:'turn:',surfaceRoll:'turn:',gunYaw:'turn:',gunPitch:'turn:',lineYaw:'turn:',linePitch:'turn:',launchYaw:'turn:',launchPitch:'turn:',launchRoll:'turn:',engineYaw:'turn:',enginePitch:'turn:',
  room0:'size:',room1:'size:',room2:'size:',cylLength:'size:',brainD:'size:',engineD:'size:',engineL:'size:',ehoop:'form:種類',throatRatio:'form:種類',et:'form:傾きと厚み',eoffsetX:'form:傾きと厚み',eoffsetZ:'form:傾きと厚み',eangle0:'form:傾きと厚み',eangle1:'form:傾きと厚み',eangle2:'form:傾きと厚み',eangle3:'form:傾きと厚み',eshellCurve:'form:傾きと厚み',eshellThick:'form:傾きと厚み',wallInset:'form:傾きと厚み',ridge:'form:傾きと厚み',deckSlope:'form:傾きと厚み',
  aftWidth:'form:輪郭',foreWidth:'form:輪郭',corner:'form:輪郭',aeroWingTip:'form:平面形',aeroPanelFold:'form:平面形',aeroPanelKnee:'form:平面形',aeroPanelFrame:'form:支柱',aeroPanelRib:'form:支柱',bowW:'form:甲板と帯',deckWidth:'form:甲板と帯',keelWidth:'form:甲板と帯',hullStart:'form:甲板と帯',chineHeight:'form:甲板と帯',belt:'form:甲板と帯',
@@ -7107,7 +7109,7 @@ const DSET_SL={ex:'',ey:'',ez:'',el:'',ew:'',eh:'',ed:'',fitX:'',fitZ:'',eyaw:''
 const DSET_ORDER={set:['装甲','種類','扉と口','中身','Sフォイル','回転の中心','動き','撃ち方','取付','充電','弾','区画','甲板','働き','収め方','強さと熱','外板と色','名前と色','色','付け方','そのほか'],form:['つかむ','平面形','種類','傾きと厚み','輪郭','断面','甲板と帯','支柱','削る','そのほか'],ship:['陣営','ドクトリン','外板','明かり','そのほか']};
 // Short names for the narrow rows; a control not named here keeps its own.
 const DSET_NAMES={pedsel:'台の高さ',pedsizesel:'台の幅',gunSink:'めり込み',wingFeed:'伝達',wingReinf:'補強',foilStow:'収納角',foilOpen:'展開角',foilT:'時間',foilShift0:'前後',foilShift1:'上下',foilShift2:'左右',fireHz:'速さ',aeroWingTip:'翼端',aeroPanelFold:'折れ角',aeroPanelKnee:'平らな所',aeroPanelFrame:'縁の幅',aeroPanelRib:'支柱の幅',eoffsetX:'上面 前後',eoffsetZ:'上面 左右',eangle0:'後面',eangle1:'前面',eangle2:'左壁',eangle3:'右壁',eshellCurve:'反り',eshellThick:'板厚',wallInset:'絞り',ridge:'舷側の下げ',deckSlope:'甲板の傾き',aftWidth:'艦尾側',foreWidth:'艦首側',corner:'隅',bowW:'艦首の絞り',deckWidth:'甲板の幅',keelWidth:'船底の幅',hullStart:'艦尾位置',chineHeight:'帯の位置',belt:'帯の厚さ',chargeScale:'容積',launcherCols:'列',launcherRows:'段',launcherColSpacing:'列の間隔',launcherRowSpacing:'段の間隔',cylLength:'全長',throatRatio:'奥の径',launchYaw:'左右角',launchPitch:'上下角',launchRoll:'ひねり',lineYaw:'左右角',linePitch:'上下角',gunYaw:'砲の向き',gunPitch:'仰角',engineYaw:'左右の向き',enginePitch:'上下の向き',surfacePitch:'前後',surfaceRoll:'左右',
- solidArmor:'装甲の塊',padOn:'離着陸場',footingOn:'逆さの足場',clampOn:'吊り下げ',bands:'識別帯',stripes:'縦の帯',autofit:'自動で統合',deckOn:'甲板にそろえる',bowlink:'艦首を連動',shellflip:'左右を反転',tanklog:'圧縮率',zoneStoreCompress:'圧縮率',reactorWallT:'壁の厚さ',reactorWallD:'壁の密度',structzone:'区画',replacement:'交換',partlabel:'名前',groupname:'組の名前',partpaint:'色',fitpaint:'色',doorpaint:'扉の色',yardenginecolor:'好きな色',engineMachinery:'つなぐ機関',engineRoute:'つなぐ炉',designDepth:'取付面',designInteriorDepth:'奥へ',designMode:'方式',designContact:'接する側',motionRate:'速さ',techGen:'世代',weaponmount:'面',pedshapesel:'台の形',wingkind:'方式',foiluse:'使い方',foilaxis:'軸',foilview:'見る',foilpickmode:'選ぶ所',foilpickview:'図の向き',wingthermal:'放出面',aeropreset:'形',editform:'形',sec:'断面の型',cmdrole:'働き',sensuse:'働き',sensband:'帯域',partaxis:'筒の向き',gunLineTo:'砲の向き',yardfaction:'陣営',yardpaint:'外板',yardlights:'窓明かり',yardengine:'エンジンの光',partskin:'外板',fitpair:'対の砲',wheelform:'形',hullshapetool:'削り方',aerobracing:'支柱',nozzleAppearance:'ノズル',bayForm:'形式',claserNozzle:'ノズル',launchersize:'大きさ',launcherround:'弾',alignselected:'そろえる',designAction:'付け直す',designHere:'ここに足す',roomoutline:'頂点で編集',chamfer:'角を落とす',btnClear:'全部外す',roomconvert:'別々にする',fitroom:'殻に収める'};
+ solidArmor:'装甲の塊',padOn:'離着陸場',footingOn:'逆さの足場',clampOn:'吊り下げ',bands:'識別帯',stripes:'縦の帯',autofit:'自動で統合',deckOn:'甲板にそろえる',bowlink:'艦首を連動',shellflip:'左右を反転',tanklog:'圧縮率',zoneStoreCompress:'圧縮率',reactorWallT:'壁の厚さ',reactorWallD:'壁の密度',structzone:'区画',replacement:'交換',partlabel:'名前',groupname:'組の名前',partpaint:'色',fitpaint:'色',doorpaint:'扉の色',yardenginecolor:'好きな色',engineMachinery:'つなぐ機関',engineRoute:'つなぐ炉',designDepth:'取付面',designInteriorDepth:'奥へ',designMode:'方式',designContact:'接する側',motionRate:'速さ',techGen:'世代',weaponmount:'面',pedshapesel:'台の形',wingkind:'方式',foiluse:'使い方',foilaxis:'軸',foilview:'見る',foilpickmode:'選ぶ所',foilpickview:'図の向き',wingthermal:'放出面',aeropreset:'形',editform:'形',sec:'断面の型',cmdrole:'働き',sensuse:'働き',sensband:'帯域',partaxis:'筒の向き',gunLineTo:'砲の向き',yardfaction:'陣営',yardpaint:'外板',yardlights:'窓明かり',yardengine:'エンジンの光',partskin:'外板',fitpair:'対の砲',wheelform:'形',hullshapetool:'削り方',aerobracing:'支柱',nozzleAppearance:'ノズル',bayForm:'形式',claserNozzle:'ノズル',launchersize:'大きさ',launcherround:'弾',alignselected:'そろえる',designAction:'付け直す',designHere:'ここに足す',roomoutline:'頂点で編集',chamfer:'角を落とす',btnClear:'全部外す',roomconvert:'別々にする',dsetMulti:'複数',fitroom:'殻に収める'};
 Object.assign(DS_ICON,{set:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
  padOn:'<path d="M4 17h16M7 17l2-9h6l2 9M12 3v3"/>',footingOn:'<path d="M4 6h16M8 6v7l-2 5M16 6v7l2 5"/>',clampOn:'<path d="M12 3v5M6 9h12v4M6 9v4l3 3M18 13l-3 3"/>',solidArmor:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/>',tick:'<path d="M5 12.5l4.5 4.5L19 7"/>',
  lr:'<path d="M12 5v14M9 12H4l2-2M4 12l2 2M15 12h5l-2-2M20 12l-2 2"/>',ud:'<path d="M5 12h14M12 9V4l-2 2M12 4l2 2M12 15v5l-2-2M12 20l2-2"/>',flap:'<path d="M5 6h14v5M5 6v12l9 2"/>',open:'<rect x="5" y="6" width="14" height="12" rx="1"/>',shut:'<path d="M4 9h16M4 15h16"/>',ray:'<path d="M6 4c3 5 3 11 0 16M12 4c3 5 3 11 0 16M18 4c3 5 3 11 0 16"/>',
@@ -7116,7 +7118,7 @@ const dsetClass=it=>!it?'':C.FITS[it.k]&&ship.fits.includes(it)?'gun':C.isHullSt
 // Where a control goes: [page, group], or null.
 function dsetPlace(el,cls){
  const d=el.dataset;let at=d.sl!=null?DSET_SL[d.sl]:DSET_AT[el.id];if(at===undefined&&d.sl!=null&&/^mo-/.test(d.sl))at='set:動き';if(at===undefined)for(const k of Object.keys(d))if(k in DSET_AT){at=DSET_AT[k];break;}
- if(at===undefined)at=Object.keys(d).some(k=>/^xf|^ve/.test(k))?'':cls==='hull'&&el.closest('.hull-shape-tools')?'form:削る':'set:そのほか';if(!at)return null;if(d.ed==='dup'||d.ed==='delete')return null;
+ if(at===undefined)at=Object.keys(d).some(k=>/^xf|^ve/.test(k))?'':cls==='hull'&&el.closest('.hull-shape-tools')?'form:削る':'set:そのほか';if(!at)return null;if(d.dsetTool)at=DSET_TOOLS[d.dsetTool][0];if(d.ed==='dup'||d.ed==='delete')return null;
  const [p,g]=at.split(':');return [p,g==='@c'?{struct:'外板と色',hull:'外板と色',wing:'色',joint:'色'}[cls]||'名前と色':g==='@n'?{struct:'区画',hull:'外板と色',wing:'色',joint:'色',gun:'色'}[cls]||'名前と色':g==='@k'?cls==='struct'||cls==='hull'?'働き':'種類':g==='@m'?cls==='room'?'収め方':'付け方':g];
 }
 const dsetText=el=>sourceText(el).replace(/\s+/g,' ').trim();
@@ -7130,7 +7132,7 @@ function dsetLabel(el){
 function dsetExtras(q){
  const panel=$('#panel');panel.querySelector(':scope > [data-dset-more]')?.remove();const box=document.createElement('div'),it=q.it,fit=q.list==='fits';box.dataset.dsetMore='';box.hidden=true;let h='';const add=(on,fn)=>{if(on)try{h+=fn()||'';}catch(e){console.warn('設定',e);}};
  if(!panel.querySelector('[data-tech-gen-editor]'))add(selSingle(),()=>techGenHTML(q.list,it,false));if(fit){add(C.CRAFT_LASER_GEOMETRY?.[it.k],()=>craftLaserHTML(it));add(C.FITS[it.k]?.store?.craftTube,()=>craftMagazineHTML(it));}else{add(it.k==='bombBay',()=>bombBayFormHTML(it));add(it.k==='shellMag',()=>shellMagHTML(it));}
- if(selSingle())add(!C.isHullStructure?.(it),designUIPlacementHTML);box.innerHTML=h;box.querySelector('#designPartPreview')?.remove();if(!fit&&C.isStructuralPart(it))box.insertAdjacentHTML('beforeend','<button type="button" data-design-here>ここに構造物を追加</button>');panel.append(box);
+ add(true,()=>`<button type="button" data-dset-multi aria-pressed="${st.editTool==='multi'}">複数</button>`);if(selSingle())add(!C.isHullStructure?.(it),designUIPlacementHTML);box.innerHTML=h;box.querySelector('#designPartPreview')?.remove();if(!fit&&C.isStructuralPart(it))box.insertAdjacentHTML('beforeend','<button type="button" data-design-here>ここに構造物を追加</button>'+(selSingle()?Object.entries(DSET_TOOLS).filter(([k])=>k!=='hull'||C.isHullStructure?.(it)).map(([k,[,n]])=>`<button type="button" data-dset-tool="${k}">${n}</button>`).join(''):''));panel.append(box);
 }
 // The window is drawn for the part the shelf shows, and as the design is now.
 function dsetFresh(force){
@@ -7249,6 +7251,13 @@ function dsetOpen(page){
  const q=dsItem();if(!q)return;dshelf.pop=null;dset.help=false;if(page==='form'&&typeof shpPart==='function'&&shpPart()&&(dset.at.form||'つかむ')==='つかむ'){dset.page=null;dset.at.form='つかむ';dsetFresh(true);shpPress('open');return;}
  if(typeof shpClear==='function'&&shp.kind)shpClear();dset.page=page;xfReset();dsetFresh(true);shelfSync();refreshOverlay();requestDraw();
 }
+// A tool with a list of its own (the ship's plating, cuts, emblems, a row of guns) opens in the wide window; 「部品の編集に戻る」 and closing it lead back to the part.
+function dsetTool(k){const q=dsItem();if(!q)return;dsetClose();if(typeof shpClear==='function'&&shp.kind)shpClear();st.sel={list:q.list,id:q.it.id};designUIOpen('edit');designUIContextOpen(k);}
+// Any other screen that means 「this part's settings」 comes here: the part is chosen, and the shelf opens the group.
+function dsEditShelf(ref,group,page='set'){
+ if(!ref||!dsOn()||!['parts','fits'].includes(ref.list))return false;const it=ship[ref.list].find(q=>q.id===ref.id);if(!it||C.isTrenchBatteryGroup?.(it)||!designEntityEditable(ref.list,it))return false;if(designUIEditSession())designUIEditApply({close:true});designUICancel();
+ Object.assign(designUI,{drawer:false,details:false,layout:null,context:null,mode:null,armed:false,info:{source:ship,list:ref.list,id:ref.id}});st.tab='edit';selPick(ref.list,ref.id,false,true);xfReset();hideInspect();if(!dsItem())return false;if(group)dset.at[page]=group;designUIPanel();dsetOpen(page);syncHud();return true;
+}
 // Called from other screens: the settings of the part that is chosen.
 function dsSetOpen(){dsetOpen('set');}
 function dsShipOpen(){
@@ -7270,7 +7279,7 @@ function dsetClick(b){
  if(d.setFace){dset.face=d.setFace;const f=$('#panel').querySelector(`[data-plate-face="${CSS.escape(d.setFace)}"]`);if(f&&f.getAttribute('aria-pressed')!=='true'){f.click();dsetAfter();}else shelfSync();return;}
  if(d.setRow){dset.row=Math.max(0,dset.row+ +d.setRow);shelfSync();return;}if(d.setCell){const [a,i]=d.setCell.split(':');dset.field['t-'+a]=+i;shelfSync();return;}
  if(d.setDoor){dsetDoor(d.setDoor);dsetAfter();return;}
- const el=dsetFind(d.set);if(!el||el.disabled)return;
+ const el=dsetFind(d.set);if(!el||el.disabled)return;if(el.dataset.dsetMulti!=null){st.editTool=st.editTool==='multi'?'select':'multi';if(st.editTool==='multi')toast('続けて部品をタップすると、まとめて選べます');dsetAfter();return;}if(el.dataset.dsetTool){dsetTool(el.dataset.dsetTool);return;}
  if(d.setBy){const s=dsetSpan(el),v=+(Math.round((s.v+ +d.setBy*s.step)/s.step)*s.step).toPrecision(10);dsetWrite(el,C.clamp(v,el.min!==''&&el.min!=null?+el.min:-Infinity,(s.twin||el).max?+(s.twin||el).max:Infinity),true);dsetAfter();return;}
  if(d.setOpt!=null){el.value=d.setOpt;el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();return;}
  if(el.type==='checkbox'){el.checked=!el.checked;el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();return;}
@@ -7462,7 +7471,7 @@ function motionChip(){const b=$('#chipWalk');if(!b)return;const on=!!ship&&fleet
 // ---- to its settings from anywhere ----
 // A tap on a leg takes its whole outer group; this leads straight to the one joint or mount.
 function motionOpen(id){
- const p=motionMover(id);if(!p||fleet.mode!=='design'||trial.on)return;if(designUI.space!=='exterior')designUISpace('exterior');motionEnd();if(designUIEditSession())designUIEditApply({close:true});
+ const p=motionMover(id);if(!p||fleet.mode!=='design'||trial.on)return;if(designUI.space!=='exterior')designUISpace('exterior');motionEnd();if(designUIEditSession())designUIEditApply({close:true});if(typeof dsEditShelf==='function'&&dsEditShelf({list:'parts',id:p.id},'動き'))return;
  st.tab='edit';selPick('parts',p.id,false,true);xfReset();hideInspect();st.foldWant='motion-editor';designUIOpen('edit');refreshOverlay();requestDraw();
 }
 function motionInfoButton(ref,part){
@@ -7907,7 +7916,7 @@ function titleNewHTML() {
   <h3>2 · ${veh ? '車体' : '船体'}の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
   <h3>3 · ${veh ? '完成した車両' : '完成艦'}の予定寸法</h3><div class="sliders">${(() => { const cr = veh || !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id); /* a station's gauges reach four times the present size and grow with it: there is no upper limit */ return metreSlider('tL', '予定全長', t.L, cls.min, stn ? Math.max(400000, t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '予定全幅', t.W, cr ? .5 : 20, stn ? Math.max(400000, t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '予定全高', t.H, cr ? .3 : 10, stn ? Math.max(400000, t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * (veh ? 2 : .6)/* a walker is taller than it is long */))), fLen(t.H)); })()}</div>
   ${veh ? `<h3>4 · 車体の始め方</h3><div class="chips">${[['raised', '上半分（下に脚・車輪の余地）'], ['full', '全高いっぱい（リパルサー）']].map(([k, n]) => `<button type="button" class="chip" data-title-body="${k}" aria-pressed="${titleOther.body === k}">${n}</button>`).join('')}</div>
-  <p class="note">脚は「アクチュエーター」と構造物をつないで組み、車輪は「車輪」を面に据えます。リパルサー車両は航空機と同じくノズルで進みます。車体の高さと位置は後から自由に変えられます。</p><p class="note">電源は充電区画です。「内装」の「動力・推進」にある「充電区画」を車体の中に置くと、容積 1 m³ あたり ${C.MAIN_FEED.ttM3} TT を蓄えて、全出力で ${C.STORE_RUN.fullPowerS/3600} 時間使えます。反応炉は基本積みません。</p>` : `<p class="note">構造物・装備を含む完成艦のおおよその寸法です。この寸法で設計を始めます。船体だけを小さくするには、「設置一覧」で「船体構造物」を選び、「編集」→「形状」→「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。小数で入力でき、ゲージでは0.01 mずつ調整できます。</p>`}
+  <p class="note">脚は「アクチュエーター」と構造物をつないで組み、車輪は「車輪」を面に据えます。リパルサー車両は航空機と同じくノズルで進みます。車体の高さと位置は後から自由に変えられます。</p><p class="note">電源は充電区画です。「内装」の「動力・推進」にある「充電区画」を車体の中に置くと、容積 1 m³ あたり ${C.MAIN_FEED.ttM3} TT を蓄えて、全出力で ${C.STORE_RUN.fullPowerS/3600} 時間使えます。反応炉は基本積みません。</p>` : `<p class="note">構造物・装備を含む完成艦のおおよその寸法です。この寸法で設計を始めます。船体だけを小さくするには、船体をタップして「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。小数で入力でき、ゲージでは0.01 mずつ調整できます。</p>`}
   <h3>${veh ? 5 : 4} · 内部の扱い</h3>${zoningPick(t.zoning, 'data-title-zoning')}<p class="note">${veh ? '車両は基本、甲板なし（区画化しない）で組みます。充電区画・熱エネルギー変換装置・座席を部品として置きます。大きな車両で甲板が要るときは「甲板で区画化する」を選びます。設計を始めた後も「区画割」の窓で切り替えられます。' : 'どの大きさの設計でも選べます。設計を始めた後も「区画割」の窓で切り替えられます。'}</p>
   <h3>${veh ? 6 : 5} · 最初の世代</h3><div class="tclass">${C.TECH_GENS.map(g => `<button type="button" class="tcard" data-title-gen="${g.id}" aria-pressed="${g.id === t.gen}"><b>第${g.id}世代</b><span>${esc(g.years)}</span><small>${esc(g.name)}</small></button>`).join('')}</div><p class="note">これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、${veh ? '車両' : '艦'}の世代は載せた中で一番新しい装備に合わせます。</p>
   <label class="field-label">${veh ? '車両名' : '艦名'}<input type="text" data-title-name value="${esc(t.name)}" maxlength="40"></label>
@@ -8775,7 +8784,7 @@ function wingControls(p){
    if(W.foil)h+=x.hits.length?`<ul class="ilist">${x.hits.map(c=>`<li><span><b>${esc(c.name)}</b></span><span>${deg(c.angle)}で干渉</span></li>`).join('')}</ul>`:`<p class="note">可動範囲の干渉：なし</p>`;}
   if(W.foil)h+=foilDiagramSVG(p)+`<div class="vs-acts"><button type="button" class="btn sm${st.foilView==='stow'?' on':''}" data-foilview="stow">収納状態を3Dで表示</button><button type="button" class="btn sm${st.foilView!=='stow'?' on':''}" data-foilview="open">展開状態（設計形状）</button></div><p class="note">O キーでも展開・収納表示を切り替えられます。</p><p class="note">形は展開状態で作ります。収納すると主翼の散熱面がふさがれて最大散熱能力が下がり、赤外・電磁の放射の一部が隠れます。負荷が収納時の能力以下なら実際の散熱量（と放射）は変わりません。</p>`;
   if(p.form!=='mesh')h+=`<button type="button" class="btn sm" data-meshconvert>翼の形を頂点編集できる形に変換</button>`;
-  return h+`<p class="note">翼の形は「編集」タブの頂点編集で変えられます。内装の部品は翼内に配置できます。</p></div>`;
+  return h+`<p class="note">翼の形は「形」の頂点編集で変えられます。内装の部品は翼内に配置できます。</p></div>`;
 }
 // E-11 (2026-12-05) what the part does is set here, not by its name: communications gear (no sensing, no tracking channel) and a
 // droid control computer (it directs squadrons by its volume) are marks on the part.
@@ -9846,8 +9855,8 @@ function selectPaletteDefinition(type,key){
 function zoneGuide(k){
  const name=zoneEntryName(k),fits=p=>!!p&&!!structureZoneFillHTML(p),sel=selItem(),own=st.sel?.list==='parts'&&fits(sel)?sel:(ship?.parts||[]).find(p=>p.id===designUI.parentId),p=fits(own)?own:null;
  st.palQuery='';st.template=null;st.equipmentId=null;
- if(p){designUISpace('exterior');st.sel={list:'parts',id:p.id};designUI.mode=null;designUIOpen('edit');const box=$('#panel [data-structzone]');if(box){box.scrollIntoView?.({block:'center'});box.focus?.({preventScroll:true});}toast(T(`「構造物の区画」で「${name}」を選んでください`),6000);return p.id;}
- designUIClose();designUISpace('exterior');toast(T(`艦の構造物をタップして「編集」を開き、「構造物の区画」で「${name}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます`),9000);return null;
+ if(p){designUISpace('exterior');st.sel={list:'parts',id:p.id};designUI.mode=null;const shelf=typeof dsEditShelf==='function'&&dsEditShelf({list:'parts',id:p.id},'区画');if(!shelf)designUIOpen('edit');const box=shelf?null:$('#panel [data-structzone]');if(box){box.scrollIntoView?.({block:'center'});box.focus?.({preventScroll:true});}toast(T(shelf?`「区画」で「${name}」を選んでください`:`「構造物の区画」で「${name}」を選んでください`),6000);return p.id;}
+ designUIClose();designUISpace('exterior');toast(T(`艦の構造物をタップして「設定」を開き、「区画」で「${name}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます`),9000);return null;
 }
 function palettePick(type,key){
  if(type==='part'&&!partOffered(key))return;
@@ -10046,7 +10055,7 @@ function armorPlateOpen(id){
  const r=armorPlatesNow().rows.find(x=>x.id===id)||(designUI.info?.plate===id?designUI.info.row:null),p=armorHost(r?.part),seen=st.view,near=el=>el?.scrollIntoView?.({block:'nearest'});if(!r)return;
  if(r.what==='cut'){st.zone.leaf=null;st.zone.cut=r.cut;designUIOpen('zones');armorCutShow(r.cut);return;}
  if(r.what==='citadel'||r.what==='face'&&!C.isStructuralPart(p)){if(designUIEditSession())designUIEditApply({close:true});selClear();designUIOpen('edit');designUI.resetScroll=true;designUI.context='armor';st.tab='armor';renderPanel();near($(r.what==='face'?'#sl-arh':'#sl-arc')?.closest('label'));return;}
- if(!p)return;const face=r.what!=='reactor';designUISpace(face?'exterior':'interior');st.view=seen;st.folds.edit=face?'面ごとの装甲':'反応炉の装甲';/* the section that stands open in the window */if(face)plateFaceShow(p.id,r.face);
+ if(!p)return;const face=r.what!=='reactor';if(typeof dset!=='undefined'){dset.at.set=face?'装甲':'働き';if(face)dset.face=r.face;}designUISpace(face?'exterior':'interior');st.view=seen;st.folds.edit=face?'面ごとの装甲':'反応炉の装甲';/* the section that stands open in the window */if(face)plateFaceShow(p.id,r.face);
  designUI.info={source:ship,list:'parts',id:p.id};designUIInfoEdit();
  const box=$(face?'[data-structure-face-armor-editor]':'.reactor-wall'),row=face?box?.querySelector('.plate-row.on'):null,hidden=row?.closest('.plate-hidden');if(hidden)hidden.open=true;near(box);near(row);
 }
@@ -16249,11 +16258,11 @@ function inspectionHTML(w){
 function openLayoutTarget(t){
  if(fleet.mode!=='design')fleetSetMode('design');
  if(t.tab==='zones'){designUIOpen('zones');return;}/* 2026-12-08 #82 a warning about what the storage zones hold opens the zones screen */
- if(t.list==='hatches'){const hatch=ship.hatches.find(h=>h.id===t.id),bay=hatch&&ship.parts.find(p=>p.id===hatch.bay);if(bay){openLayoutTarget({list:'parts',id:bay.id});if(designEntityEditable('parts',bay)){const control=$('#panel [data-door="'+hatch.id+'"]'),fold=control?.closest('details');if(fold)fold.open=true;control?.scrollIntoView?.({block:'nearest'});}}return;}
+ if(t.list==='hatches'){const hatch=ship.hatches.find(h=>h.id===t.id),bay=hatch&&ship.parts.find(p=>p.id===hatch.bay);if(bay){openLayoutTarget({list:'parts',id:bay.id});if(typeof dset!=='undefined'&&dset.page==='set'&&dsItem()?.it===bay){dset.at.set='扉と口';shelfSync();return;}if(designEntityEditable('parts',bay)){const control=$('#panel [data-door="'+hatch.id+'"]'),fold=control?.closest('details');if(fold)fold.open=true;control?.scrollIntoView?.({block:'nearest'});}}return;}
  if(t.patch){const patch=C.surfacePatches(ship).find(p=>p.id===t.patch),host=patch&&ship.parts.find(p=>'p'+p.id===patch.host);if(host)openLayoutTarget({list:'parts',id:host.id});return;}
  if(t.routeId){const route=enginePickParts().find(p=>p.routeId===t.routeId&&!!p.drivetrain===!!t.drivetrain);if(route){designUIClose();selClear();st.view='xray';designUI.info={source:ship,part:route};designUIPanel();syncHud();if(view){view.cam.target=C.add(route.c,view.off);view.cam.r=Math.max((view.cam.min||20)*1.5,C.partDims(route).r*6);}refreshOverlay();requestDraw();}return;}
  if(t.part&&!t.list){if(!designEntityEditable('parts',{k:t.part})){designSpaceNotice();return;}designUIOpen('new');palettePick('part',t.part);return;}
- if(!t.list){if(t.tab==='zones'){designUIOpen('zones');return;}/* 2026-12-07 the habitation warning opens the zone editor (the crew live in the crew zones and the seats) */if(t.tab==='systems'||t.tab==='spec'){designUIOpen('performance');return;}if(['hull','armor','carve'].includes(t.tab)){const selected=selItem();if(st.sel?.list==='parts'&&designEntityEditable('parts',selected)){designUIOpen('edit');if(t.tab!=='hull')designUIContextOpen(t.tab);}else toast('修正する構造物を選択してください。');return;}if(t.tab==='arm'){designUIOpen('new');designUI.category='weapon';const first=designUICatalog()[0];if(first)palettePick(first.type,first.key);return;}}
+ if(!t.list){if(t.tab==='zones'){designUIOpen('zones');return;}/* 2026-12-07 the habitation warning opens the zone editor (the crew live in the crew zones and the seats) */if(t.tab==='systems'||t.tab==='spec'){designUIOpen('performance');return;}if(['hull','armor','carve'].includes(t.tab)){const selected=selItem();if(st.sel?.list==='parts'&&designEntityEditable('parts',selected)){if(t.tab==='armor'&&typeof dsEditShelf==='function'&&dsEditShelf({...st.sel},'装甲'))return;if(t.tab==='hull'&&typeof dsEditShelf==='function'&&dsEditShelf({...st.sel},null,'form'))return;designUIOpen('edit');if(t.tab!=='hull')designUIContextOpen(t.tab);}else toast('修正する構造物を選択してください。');return;}if(t.tab==='arm'){designUIOpen('new');designUI.category='weapon';const first=designUICatalog()[0];if(first)palettePick(first.type,first.key);return;}}
  const target=t.list&&ship[t.list]?.find(p=>p.id===t.id);if(target&&['parts','fits'].includes(t.list)&&!designEntityEditable(t.list,target)){designSpaceNotice();return;}
  const aggregate=t.list==='fits'&&ship.fits.find(f=>f.id===t.id&&C.isTrenchBatteryGroup?.(f));if(aggregate){trenchArmamentOpen(aggregate);return;}
  st.dockCollapsed=false;$('#dock').classList.remove('collapsed');st.sel=null;st.equipmentId=null;st.hatchA=null;
@@ -16269,7 +16278,7 @@ function openLayoutTarget(t){
  }else if(t.patch){const patch=C.surfacePatches(ship).find(q=>q.id===t.patch),host=patch&&ship.parts.find(q=>'p'+q.id===patch.host);if(host){st.tab='mod';st.group=C.PARTS[host.k].group;st.partTool='select';st.sel={list:'parts',id:host.id};}else st.tab='hull';}
  else if(t.part){st.tab='mod';st.group=C.PARTS[t.part].group;st.part=t.part;st.partTool='place';}
  else{st.tab=legacyTab(t.tab||'mod');if(st.tab==='bridge'){st.tab='mod';st.group='command';}if(st.tab==='arm'){st.tab='mod';st.group='weapons';st.fitTool='adjust';}}
- if(p&&['parts','fits'].includes(t.list)){st.tab='edit';designUI.drawer=true;designUI.details=false;designUI.context=null;designUI.layout='edit';designUI.mode=null;designUI.parentId=p.host??p.placement?.parentStructureId??null;designUI.hostId=null;}
+ const shelf=!!p&&typeof dsEditShelf==='function'&&dsEditShelf({list:t.list,id:p.id});if(!shelf&&p&&['parts','fits'].includes(t.list)){st.tab='edit';designUI.drawer=true;designUI.details=false;designUI.context=null;designUI.layout='edit';designUI.mode=null;designUI.parentId=p.host??p.placement?.parentStructureId??null;designUI.hostId=null;}
  syncHud();renderPanel();
  if(p&&view){const c=p.c||p.p||C.mul(C.add(p.a,p.b),.5);view.cam.target=C.add(c,view.off);view.cam.r=Math.max((view.cam.min||20)*9,p.c?C.partDims(p).r*6:(view.cam.min||20)*12.5);}
  if(t.list==='hatches'&&p){const el=$(`#panel [data-door="${p.id}"]`),d=el?.closest('details.fold');if(d&&!d.open)d.open=true;el?.closest('.bay-control')?.scrollIntoView?.({block:'center'});el?.focus?.();}
@@ -17180,9 +17189,9 @@ function userPartPanelHTML(){
  const card=t=>`<button type="button" class="part up-card" data-uppick="${esc(t.id)}" aria-pressed="${st.userPart===t.id}"><span class="up-prev" aria-hidden="true">${t.preview||''}</span><span class="pn" translate="no">${esc(t.name)}</span><span class="pd">${esc(upCat(t.category))} · ${t.size.map(v=>Math.round(v)).join('×')} m</span></button>`;
  return `<div class="pgroup">${seg('parttool',[['place','配置'],['select','選択・調整'],['multi','複数選択'],['remove','撤去']],st.partTool)}</div><div class="pgroup panel-nav">${seg('group',layoutGroups(),'user')}</div>
  <label class="pal-search up-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" data-upsearch placeholder="ユーザー部品を探す" value="${esc(st.upQuery||'')}" aria-label="ユーザー部品を検索"></label>
- <div class="parts up-list pal-strip hscroll">${list.map(card).join('')||`<p class="note keep">${all.length?'見つかりません。':'まだありません。「編集」で部品を選び「部品として登録」を押すと、ここに並びます。'}</p>`}</div>
+ <div class="parts up-list pal-strip hscroll">${list.map(card).join('')||`<p class="note keep">${all.length?'見つかりません。':'まだありません。部品をタップして「設定」の「付け方」で「部品として登録」を押すと、ここに並びます。'}</p>`}</div>
  ${sel?`<div class="pgroup up-sel"><h4 translate="no">${esc(sel.name)}</h4><p class="note">${esc(upCat(sel.category))} · ${userPartCounts(sel)} · ${esc(C.ASSEMBLY_MOUNTS[sel.mount])}${sel.description?'<br>'+esc(sel.description):''}</p>${sel.ports.length?`<p class="note warn">外部接続ポート ${sel.ports.length}：${sel.ports.map(p=>esc(p.label)).join('・')}。置いた先で接続してください。</p>`:''}
-  <p class="note">船体・構造物の面をタップすると、基準点をそこに合わせて独立したコピーを置きます${st.mirror?'（左右対称がオンなので反対舷にも鏡写しを置きます）':''}。置いた後は「編集」で1つのグループとして移動・回転・複製・撤去・分解できます。</p>
+  <p class="note">船体・構造物の面をタップすると、基準点をそこに合わせて独立したコピーを置きます${st.mirror?'（左右対称がオンなので反対舷にも鏡写しを置きます）':''}。置いた後は1つのグループとして移動・回転・複製・撤去・分解できます。</p>
   <label class="field-label">名前を変更<input type="text" maxlength="40" data-uprename="${esc(sel.id)}" value="${esc(sel.name)}"></label>
   <div class="chips hscroll"><button type="button" class="chip" data-up="dup">複製</button><button type="button" class="chip" data-up="export">JSON に書き出す</button><button type="button" class="chip danger" data-up="delete">${st.upDel===sel.id?'もう一度押すと削除':'削除'}</button></div>
   <p class="note">テンプレートを削除しても、すでに置いた部品は設計図に残ります。</p></div>`:''}
@@ -17202,7 +17211,7 @@ function placeUserPart(hit){
  if(ok===false||!r||r.error)return;
  st.multi={parts:new Set(r.parts.map(p=>p.id)),fits:new Set(r.fits.map(f=>f.id))};const l=r.parts.length?'parts':'fits';st.sel={list:l,id:(r[l][0]||{}).id};
  showPreview('parts',r.parts);if(designPlacementActive())designUIFinishPlacement();renderPanel();
- toast(`「${esc(t.name)}」を${r.groups.length>1?'左右に':''}配置しました。「編集」で移動・回転・分解できます`);
+ toast(`「${esc(t.name)}」を${r.groups.length>1?'左右に':''}配置しました。タップして移動・回転・分解できます`);
 }
 function bindUserParts(){
  const panel=$('#panel');
@@ -17264,7 +17273,7 @@ function placeImportedMesh(hit){
  if(!hit?.p||hit.fit){toast('船体か構造物の面をタップしてください');return;}
  const n=hit.n||[0,1,0],ext=Math.abs(n[0])*res.part.s[0]+Math.abs(n[1])*res.part.s[2]+Math.abs(n[2])*res.part.s[1];
  let made=null;const ok=withPlacementSeedAnchor(hit.p,()=>mutate(`3D形状「${st.importRaw.name}」を取り込み`,()=>{const p=JSON.parse(JSON.stringify(res.part));p.id=ship.nextId++;p.c=C.add(hit.p,C.mul(n,ext*.35));p.label=st.importRaw.name.replace(/\.[^.]+$/,'').slice(0,60);ship.parts.push(p);made=p;},'parts'));
- if(ok===false||!made)return;st.sel={list:'parts',id:made.id};st.multi={parts:new Set([made.id]),fits:new Set()};renderPanel();toast('構造物として取り込みました。「編集」で頂点を編集できます');
+ if(ok===false||!made)return;st.sel={list:'parts',id:made.id};st.multi={parts:new Set([made.id]),fits:new Set()};renderPanel();toast('構造物として取り込みました。「形」で頂点を編集できます');
 }
 function bindImport(){
  const panel=$('#panel');
@@ -17371,7 +17380,7 @@ function tutOpenHangar(){
   p.c[1]=Math.max(...under)+h/2+4;/* the deck sits just over the belly's skin */
   const bot=Math.min(...under,...ahead)-10,top=p.c[1]+h/2+2,cut=C.normalizeSolidCut({id:ship.nextId++,shape:'box',c:[x1+len/2-.5,(bot+top)/2,p.c[2]],s:[len,r[1]+10,top-bot],rotation:[0,0,0],mirror:false,structures:false});cut.tutorialBay=true;
   if(!tutBellyCut())(ship.solidCuts||(ship.solidCuts=[])).push(cut);C.setAviationSurfaceMode(ship,p,'fore','ray');ok=p.aviationSurfaces?.fore==='ray';},'all');
- if(!ok)toast('発着口を開けられませんでした。運用甲板の「編集」で、船体や外装の表面に接する面を選び、開口方式を設定してください');renderPanel();return ok;
+ if(!ok)toast('発着口を開けられませんでした。運用甲板の「設定」で、船体や外装の表面に接する面を選び、開口方式を設定してください');renderPanel();return ok;
 }
 function tutTap(o,d){const t=tool(),hit=pickRay(o,d,tapWant(t));if(!hit){toast('置く面が見つかりませんでした');return false;}tapHit(t,hit);return true;}
 // One step can ask for several compartments; it selects the first one still missing.
@@ -17384,7 +17393,7 @@ function tutPartStep(o){
   auto(){for(const it of o.items)if(!has(it)){pick(it);tutTap(...it.at());}pick(next());syncHud();o.after?.();}};
 }
 const TUT_STEPS=[
- {title:'船体を用意する',text:'全長 1,600 m・全幅 1,000 m のくさび形船体（艦種：デストロイヤー）を用意しました。インペリアル級の要点は<b>平たい三角形の船体</b>・<b>艦尾寄りの艦橋</b>・<b>艦尾の大型エンジン</b>の3つです。寸法は、「設置一覧」で「船体構造物」を選び、「編集」→「形状」→「大きさ」でいつでも変えられます。',
+ {title:'船体を用意する',text:'全長 1,600 m・全幅 1,000 m のくさび形船体（艦種：デストロイヤー）を用意しました。インペリアル級の要点は<b>平たい三角形の船体</b>・<b>艦尾寄りの艦橋</b>・<b>艦尾の大型エンジン</b>の3つです。寸法は、船体をタップして「大きさ」でいつでも変えられます。',
   focus:['#tabs [data-tab="edit"]'],setup(){selectInitialHull();st.view='normal';tutCam('iso');},done:()=>true},
  {title:'艦橋を置く',text:'艦橋は<b>構造物</b>で組み、中を<b>指揮区画</b>にします。幅 268 m の台形の構造物を選んであります。甲板の<b>艦尾寄り（後ろから約1/5）の中心線</b>をタップして設置し、続けて「中を指揮区画にする」を押してください（その構造物の「構造物の区画」で選んでも同じです）。指揮区画のある構造物が、艦橋として働きます。',
   focus:['#tabs [data-tab="mod"]','[data-group="shape"]','[data-part="struct"]'],
@@ -25099,7 +25108,7 @@ function campZones() {
 }
 const campHouse = fill => ship?.parts.find(p => C.isStructuralPart(p) && !C.isHullStructure?.(p) && (C.structureZoneFill(p) || '') === fill);
 const CAMP_BUILD_STEPS = [
- {title: '新しい艦を任される', text: '副官「拿捕の功績で新しい艦の建造を要求できるようになりました！」 <b>ルーサン体制</b>の制限の中で新しい巡洋艦を設計します。全長と一斉射には上限があります。船体は用意したので中身を順に載せていきましょう。寸法は「編集」タブで変えられます。', focus: ['#tabs [data-tab="edit"]'],
+ {title: '新しい艦を任される', text: '副官「拿捕の功績で新しい艦の建造を要求できるようになりました！」 <b>ルーサン体制</b>の制限の中で新しい巡洋艦を設計します。全長と一斉射には上限があります。船体は用意したので中身を順に載せていきましょう。寸法は部品をタップして変えられます。', focus: ['#tabs [data-tab="edit"]'],
   setup() { selectInitialHull(); st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => true, summary: campBuildSummary},
  {title: '艦橋を置く', text: '台形の<b>構造物</b>を選んであります。甲板の<b>艦尾寄りの中心線</b>をタップして置き続けて「中を指揮区画にする」を押してください。', focus: ['[data-group="shape"]', '[data-part="struct"]'],
   setup() { Object.assign(st, {tab: 'mod', group: 'shape', part: 'struct', equipmentId: null, template: null, partTool: 'place', sel: null, structPlacement: 'normal', structForm: 'trap', structSize: CAMP_BRIDGE.slice(), structAngles: [10, 10, 15, 15], structTaper: 0, structYaw: 0, structOffsetX: 0, structOffsetZ: 0, mirror: false, view: 'normal'}); syncHud(); tutCam('iso'); },
@@ -25122,7 +25131,7 @@ const CAMP_BUILD_STEPS = [
 // Back on the board with the sum known: おまかせ takes guns off by pairs from the bow (four stay), then thins the armour, then makes the reactor smaller, until the cost fits.
 const campFits = () => { const f = campFigures(), d = campBuildRow();return !!f && !!d && (d.grant == null || campBuildMeasure(f).build <= d.grant); };
 const CAMP_CUT_STEPS = [
- {title: '承認額に収める', text: '建造費を承認額まで下げます。いちばん効くのは<b>装甲を薄くする</b>ことです。<b>砲を外す</b>、<b>反応炉やエンジンを小さくする</b>といった直し方もあります。部品はタップして選び「編集」で寸法を変えるか削除してください。', focus: ['#tabs [data-tab="edit"]'], ask: '設備を減らしてください。', summary: campBuildSummary,
+ {title: '承認額に収める', text: '建造費を承認額まで下げます。いちばん効くのは<b>装甲を薄くする</b>ことです。<b>砲を外す</b>、<b>反応炉やエンジンを小さくする</b>といった直し方もあります。部品はタップして選び「大きさ」で寸法を変えるか削除してください。', focus: ['#tabs [data-tab="edit"]'], ask: '設備を減らしてください。', summary: campBuildSummary,
   setup() { st.sel = null; st.tab = 'edit'; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: campFits,
   auto() { campTrim(this); }},
  {title: 'もう一度確かめる', text: '建造費が承認額に収まっていれば発注できます。', setup() { st.tab = 'spec'; st.view = 'normal'; st.sel = null; syncHud(); tutCam('iso'); }, done: () => true, summary: campBuildSummary}
@@ -25149,7 +25158,7 @@ async function campBoard(k) {
 }
 const campOnBoard = k => camp.edit?.at === k && ship === camp.edit.boards[k];
 const campGun = () => ship?.fits.filter(f => f.k === 'claser').sort((a, b) => (b.boreM || 0) - (a.boreM || 0) || a.id - b.id)[0], campNozzle = () => ship?.parts.find(p => p.k === 'engine');
-function campPick(list, id) { st.tab = 'edit';st.view = 'normal';st.sel = {list, id};st.multi = {parts: new Set(list === 'parts' ? [id] : []), fits: new Set(list === 'fits' ? [id] : [])};syncHud();renderPanel(); }
+function campPick(list, id, group, tool) { st.tab = 'edit';st.view = 'normal';st.sel = {list, id};st.multi = {parts: new Set(list === 'parts' ? [id] : []), fits: new Set(list === 'fits' ? [id] : [])};syncHud();renderPanel();if(typeof dsEditShelf==='function'&&dsEditShelf({list,id},group)&&tool){dsetClose();dshelf.tool=tool;dshelf.more=null;shelfSync();} }
 async function campArms() {
  const base = {};await campEdit({base, at: 'walker', boards: {}, steps: CAMP_ARMS_STEPS, kicker: 'キャンペーン · 兵装と車両の設計', end: '演習を終える',
   open: async () => { const s = await openExample('at_st');if (!s) return null;camp.edit.boards.walker = s;const g = campGun();Object.assign(base, {barrel: g.barrelM, bore: g.boreM, plate: s.armor.hull});return s; },
@@ -25158,11 +25167,11 @@ async function campArms() {
 const campBase = () => camp.edit?.base || {}, campArmsStep = (o, board = 'walker') => ({...o, board, setup() { if (!campOnBoard(board)) { campBoard(board); return; } o.setup?.(); }, done: () => campOnBoard(board) && !!o.done(), auto: o.auto && (() => { if (campOnBoard(board)) o.auto(); })});
 const CAMP_ARMS_STEPS = [
  campArmsStep({title: '自分で作る兵装', text: '副官「造船所の技師が兵装の設計も見てほしいそうです。」 まず偵察ウォーカー<b>AT-ST</b>を開きました。砲と装甲を作り変えて性能がどう変わるかを見ます。ここで変えた所は保存されないので思い切って試してください。', setup() { st.sel = null; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => true}),
- campArmsStep({title: '砲身を延ばす', text: '顎の<b>レーザー砲</b>を選んであります。「編集」の<b>「長さ」</b>を延ばすと弾が速くなり射程と命中が伸びます。そのぶん重くなり出っ張ります。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '長さを延ばしてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id); tutCam('iso'); }, done: () => campGun()?.barrelM >= campBase().barrel * 1.2, auto() { campPick('fits', campGun().id); changeCraftLaser('barrelM', campBase().barrel * 1.5); }}),
+ campArmsStep({title: '砲身を延ばす', text: '顎の<b>レーザー砲</b>を選んであります。「設定」の「撃ち方」にある<b>「長さ」</b>を延ばすと弾が速くなり射程と命中が伸びます。そのぶん重くなり出っ張ります。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '長さを延ばしてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id, '撃ち方'); tutCam('iso'); }, done: () => campGun()?.barrelM >= campBase().barrel * 1.2, auto() { campPick('fits', campGun().id); changeCraftLaser('barrelM', campBase().barrel * 1.5); }}),
  campArmsStep({title: '口径を広げる', text: '<b>「口径」</b>を広げると1発の威力が上がります。太い砲は熱がこもるので続けて撃てる数は減ります。下の欄に1発の威力と射程が出ます。', focus: ['#tabs [data-tab="edit"]', '[data-craft-laser]'], ask: '口径を広げてください。', setup() { const g = campGun(); if (g) campPick('fits', g.id); }, done: () => campGun()?.boreM >= campBase().bore * 1.15, auto() { campPick('fits', campGun().id); changeCraftLaser('boreM', campBase().bore * 1.3); }}),
  campArmsStep({title: '装甲と脚', text: 'ウォーカーは<b>脚</b>で全重量を支えます。「設置一覧」の下のほうにある<b>外殻装甲</b>を厚くすると撃たれ強くなりますが脚の負担が増え歩みも遅くなります。少し厚くしてみてください。', focus: ['#tabs [data-tab="edit"]'], ask: '外殻装甲の厚さを変えてください。', setup() { st.sel = null; st.tab = 'edit'; st.view = 'normal'; syncHud(); tutCam('iso'); }, done: () => Math.abs(ship.armor.hull - campBase().plate) > 1e-4, auto() { mutate('外殻装甲を厚くする', () => { ship.armor.hull = Math.round(campBase().plate * 1250) / 1000; }, 'none'); renderPanel(); }, summary: () => { const f = campFigures(); return f ? `<dl class="tut-sum"><div><dt>外殻装甲</dt><dd>${num(ship.armor.hull * 1000)} mm</dd></div><div><dt>重さ</dt><dd>${num(f.mass, 1)} t</dd></div></dl>` : '<p class="tut-wait">性能を計算中…</p>'; }}),
- campArmsStep({title: 'エンジンを作り変える', text: '次は艦のエンジンです。<b>ノズル</b>を選んであります。「編集」の<b>「ノズル径」</b>を大きくすると受け止められる推力が増えます。', focus: ['#tabs [data-tab="edit"]', '#engine-nozzle-editor'], ask: 'ノズル径を大きくしてください。', setup() { const p = campNozzle(); if (p) { const b = campBase(); if (!b.nozzle) b.nozzle = p.d; campPick('parts', p.id); } tutCam('back'); }, done: () => campNozzle()?.d >= campBase().nozzle * 1.05, auto() { campPick('parts', campNozzle().id); engineSpecAction('d', Math.round(campBase().nozzle * 1.15 * 10) / 10); }}, 'ship'),
- campArmsStep({title: '技師の仕事を終える', text: '砲も装甲もエンジンもすべて同じ「編集」から作り変えられます。気に入った砲は「登録パーツ」にしてほかの設計でも使えます。', setup() { st.tab = 'spec'; st.sel = null; syncHud(); tutCam('iso'); }, done: () => true}, 'ship')
+ campArmsStep({title: 'エンジンを作り変える', text: '次は艦のエンジンです。<b>ノズル</b>を選んであります。「大きさ」の<b>「ノズル径」</b>を大きくすると受け止められる推力が増えます。', focus: ['#tabs [data-tab="edit"]', '#engine-nozzle-editor'], ask: 'ノズル径を大きくしてください。', setup() { const p = campNozzle(); if (p) { const b = campBase(); if (!b.nozzle) b.nozzle = p.d; campPick('parts', p.id, null, 'size'); } tutCam('back'); }, done: () => campNozzle()?.d >= campBase().nozzle * 1.05, auto() { campPick('parts', campNozzle().id); engineSpecAction('d', Math.round(campBase().nozzle * 1.15 * 10) / 10); }}, 'ship'),
+ campArmsStep({title: '技師の仕事を終える', text: '砲も装甲もエンジンもすべて同じ「設定」から作り変えられます。気に入った砲は「登録パーツ」にしてほかの設計でも使えます。', setup() { st.tab = 'spec'; st.sel = null; syncHud(); tutCam('iso'); }, done: () => true}, 'ship')
 ];
 
 // ---- バトルステーションと3D設計 (PLAN-025, stage 12) ----
