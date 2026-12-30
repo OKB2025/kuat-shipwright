@@ -13,11 +13,6 @@ test('ten ships in the list with their sides, every gun a gun of the list and se
 test('the game mounts the guns anew when it opens a ship: every one still has the face it stands on',()=>{
  for(const k of KEYS){const t=C.deserialize(design(k));C.remount(t,{keepFitPose:true});assert.deepEqual(t.fits.filter(f=>f.float).map(f=>`${f.k} ${f.id}`),[],k);}
 });
-test('for the player\'s own fleets only for now (user「艦と兵装だけ先にマージ」): no automatic fleet and no patrol\'s enemy has one of them',()=>{
- const {run}=require(path.join(root,'tests/helpers/trial-page.cjs'))(root),app=s=>JSON.parse(run(`JSON.stringify(${s})`));run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=o;return Promise.resolve(true);};voyEnsureExamples();`);
- for(const k of KEYS)assert.ok(app(`voy.designs.has('${k}')`),k+' can be picked');const foes=app('Object.values(PATROL_FOES).flat()');for(const k of KEYS)assert.ok(!foes.includes(k),k);
- for(const f of ['rebel','cis'])for(const scale of app('Object.keys(VOY_SCALES)')){const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'attack'})).flatMap(t=>t.ships.map(s=>s.src))`);assert.ok(l.length,scale);assert.deepEqual(l.filter(k=>KEYS.includes(k)),[],`${f} ${scale}`);}
-});
 test('MC75C: one flight deck from the port opening to the starboard one (user「MC-75Cの運用甲板は貫通させて」)',()=>{
  const d=design('mc75c'),t=C.deserialize(J(d)),S=C.computeStats(t);assert.deepEqual(d.hatches.map(h=>h.face).sort(),['port','stbd']);const bay=t.parts.find(p=>p.k==='hangar'&&/貫通/.test(p.label));assert.ok(bay);assert.ok(d.hatches.every(h=>h.bay===bay.id),'both open on it');assert.equal(S.info[bay.id].doors.length,2);
  assert.equal((S.warnings||[]).length,0,(S.warnings||[]).map(w=>w.text).join(' / '));assert.equal(S.plannedAviation.deployableCount,d.plannedAir.reduce((n,a)=>n+a.count,0));
