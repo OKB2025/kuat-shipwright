@@ -15,9 +15,9 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 4
       matrix:
-        group: [phone, phoneb]
+        group: [endurance+venator, endurance, starhawk+venator, imperial2+venator]
     steps:
       - uses: actions/checkout@v7
         with:

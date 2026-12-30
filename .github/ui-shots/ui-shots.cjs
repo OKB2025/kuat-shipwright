@@ -6,8 +6,10 @@ const say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
 const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:1440,height:900},se:{width:667,height:375}};
 (async()=>{
  const browser=await pw[kind].launch(kind==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}:{});
- const open=async(size='land',store={})=>{
+ const open=async(size='land',store={})=>{const browser=await pw[kind].launch(kind==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}:{});
   const desk=size==='desk',context=await browser.newContext({viewport:SIZE[size],deviceScaleFactor:desk?1:2,isMobile:!desk,hasTouch:!desk,locale:'ja-JP'}),page=await context.newPage();
+  await page.addInitScript(()=>{const L=window.__wl=[],W=Worker;let n=0;const T=()=>Math.round(performance.now())/1000,put=(i,d,m)=>{L.push([T(),i,d,m?.type??String(m).slice(0,60),m?.gen??'',m?.id??'',m?.ok??'',m?.next??m?.step??m?.stage??'']);if(L.length>400)L.splice(0,100);};
+   window.Worker=class extends W{constructor(...a){super(...a);this.__i=++n;(window.__ws||=[]).push(this);put(this.__i,'new',{type:'new'});this.addEventListener('message',e=>put(this.__i,'<',e.data));this.addEventListener('error',e=>put(this.__i,'ERR',{type:e.message}));this.addEventListener('messageerror',()=>put(this.__i,'MERR',{type:'messageerror'}));}postMessage(m,t){put(this.__i,'>',m);return super.postMessage(m,t);}terminate(){put(this.__i,'end',{type:'terminate'});return super.terminate();}};});
   await page.addInitScript(({size,store})=>{for(const [k,v] of Object.entries(store))try{if(localStorage.getItem(k)==null)localStorage.setItem(k,v);}catch(e){}
    const css=size==='se'?'':size==='land'?'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}':size==='port'?'html:root{--sa-top:62px!important;--sa-bottom:34px!important;--sa-left:0px!important;--sa-right:0px!important} html:root.ks-rot{--sa-left:62px!important;--sa-right:34px!important;--sa-top:0px!important;--sa-bottom:0px!important}':'';
    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=css+(size==='land'?'':'');document.head.appendChild(s);});},{size,store});
@@ -31,16 +33,20 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
 
 
 
- const m=await open(group.startsWith('phone')?'land':'desk');
- const ready=async()=>{await m.until(()=>{const y=__yard,e=y.eng;return y.ship?._geoProxy&&y.meshStore.bounds&&e.geoGen>=e.gen&&!e.uploading;},600000);await m.until(()=>__yard.stats,300000);await m.settle();};
- const cam=(th,ph,k=1)=>m.js(([th,ph,k])=>{const c=__yard.view().cam;c.th=th;c.ph=ph;if(!window.__r0||k===0)window.__r0=c.r||c.dist||0;const f=c.r!=null?'r':'dist';if(k>0&&c[f])c[f]=window.__r0*k;dispatchEvent(new Event('resize'));},[th,ph,k]);
- const mem=()=>m.js(()=>{const p=performance.memory;return p?Math.round(p.usedJSHeapSize/1e6)+' MB':'?';});
- const openIt=async k=>{const t=Date.now();await m.js(k=>__yard.openExample(k),k);await m.js(()=>__yard.title.hide());await m.until(()=>{const y=__yard,e=y.eng;return y.ship?._geoProxy&&y.meshStore.bounds&&e.geoGen>=e.gen&&!e.uploading;},600000);const a=Date.now()-t;await m.until(()=>__yard.stats,300000);await m.settle();say('OPEN',k,'shown',(a/1000).toFixed(1),'s all',((Date.now()-t)/1000).toFixed(1),'s',await mem());};
- const state=()=>m.js(()=>{const y=__yard,e=y.eng,o={};for(const [k,v] of Object.entries(e||{}))if(typeof v!=='object'&&typeof v!=='function')o[k]=v;else if(v&&typeof v==='object')o[k]='{'+(v.size??Object.keys(v).length)+'}';return JSON.stringify({eng:o,ship:y.ship?.name,proxy:!!y.ship?._geoProxy,bounds:!!y.meshStore.bounds,stats:!!y.stats,mem:performance.memory&&Math.round(performance.memory.usedJSHeapSize/1e6),load:document.querySelector('#splash,.load,.loading')?.className}).slice(0,1500);});
- const slow=async(k)=>{let on=true;const t=Date.now();const p=openIt(k).finally(()=>{on=false;});p.catch(()=>{});while(on&&Date.now()-t<420000){await new Promise(r=>setTimeout(r,30000));if(on)say('STATE',k,await state().catch(e=>String(e.message).slice(0,200)));}if(on)throw Error('stuck '+k);await p;};
- if(group==='phone')await m.step('venator',()=>slow('venator'));
- await m.step('endurance',()=>slow('endurance'));await m.shot('endurance');
- if(group==='phoneb')await m.step('again',async()=>{await slow('imperial2');await slow('endurance');});
- await m.step('trial',async()=>{await m.js(()=>__yard.trialStart({}));await m.until(()=>__yard.trial.on,300000);await m.settle();await m.wait(5000);await m.shot('trial');say('TRIAL',await mem());});
+
+ // Many openings at an iPhone's size, side by side: which ship, which step, which Worker stands still. GROUP=ship|before|run
+ const [ship,before]=group.split('+'),END=Date.now()+(+process.env.MIN||22)*60000,GIVE=300000;
+ const one=async lane=>{for(let r=0;Date.now()<END;r++){let m;const tag=ship+' lane'+lane+' #'+r;try{m=await open('land');
+   const go=async(k,limit)=>{const t=Date.now();await m.js(k=>{window.__wl.push([Math.round(performance.now())/1000,0,'open',k]);__yard.openExample(k);},k);await m.js(()=>__yard.title.hide());let ok=false;while(Date.now()-t<limit){ok=await m.js(()=>{const y=__yard,e=y.eng;return !!(y.ship?._geoProxy&&y.meshStore.bounds&&e.geoGen>=e.gen&&!e.uploading&&y.stats);});if(ok)break;await m.wait(500);}return [ok,((Date.now()-t)/1000).toFixed(1)];};
+   if(before)await go(before,240000);
+   const cdp=await m.context.newCDPSession(m.page);const mem=async()=>{const u=await cdp.send('Runtime.getHeapUsage').catch(()=>({}));const ws=[];for(const w of m.page.workers())ws.push(await Promise.race([w.evaluate(()=>Math.round((performance.memory?.usedJSHeapSize||0)/1e6)).catch(()=>'gone'),new Promise(r=>setTimeout(()=>r('busy'),4000))]));return 'page '+Math.round((u.usedSize||0)/1e6)+' MB workers '+JSON.stringify(ws);};
+   const [ok,s]=await go(ship,GIVE);say(ok?'OK':'HANG',tag,s+' s',await mem(),require('os').loadavg()[0].toFixed(1),Math.round(require('os').freemem()/1e6)+' MB free');
+   if(!ok){say('HANGEVENTS',tag,JSON.stringify(await m.js(()=>window.__wl.slice(-60))).slice(0,6000));say('HANGSTATE',tag,await m.js(()=>{const y=__yard,e=y.eng,o={};for(const [k,v] of Object.entries(e||{}))if(typeof v!=='object'&&typeof v!=='function')o[k]=v;return JSON.stringify({o,pace:e.pace,failed:!!e.failed,error:String(e.error||''),proxy:!!y.ship?._geoProxy,bounds:!!y.meshStore.bounds,stats:!!y.stats,mode:YardEngineClient?.mode});}).catch(e=>e.message));
+    await m.shot('hang-'+ship+'-'+lane+'-'+r).catch(()=>{});
+    // the Worker's own stack, if it is at work
+    try{const got=[];cdp.on('Target.attachedToTarget',e=>got.push(e));const from={};cdp.on('Target.receivedMessageFromTarget',e=>{const q=JSON.parse(e.message);if(q.method==='Debugger.paused')say('STACK',tag,JSON.stringify(q.params.callFrames.slice(0,14).map(f=>f.functionName+':'+f.location.lineNumber)));});await cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:false});await m.wait(1500);for(const g of got){let id=0;for(const method of ['Debugger.enable','Debugger.pause'])await cdp.send('Target.sendMessageToTarget',{sessionId:g.sessionId,message:JSON.stringify({id:++id,method})});}await m.wait(15000);say('ATTACHED',got.length);}catch(e){say('CDP',e.message.slice(0,200));}
+    await m.wait(60000);say('LATER',tag,JSON.stringify(await m.js(()=>window.__wl.slice(-6))));}
+  }catch(e){say('BROKE',tag,String(e.message).slice(0,300));}finally{await m?.context.browser()?.close().catch(()=>{});}}};
+ await Promise.all([1,2,3].slice(0,+process.env.LANES||2).map(one));
  await browser.close();
 })().catch(e=>{say('FAILED all',String(e.message).slice(0,500));process.exit(1);});
