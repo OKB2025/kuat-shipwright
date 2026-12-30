@@ -31,14 +31,14 @@ test('a device with no room keeps the picture for the visit, and the save is wri
 });
 test('saves of before are made one at a time while the list is shown; a very heavy one is left alone',async()=>{
  const {run,store,c}=setup();run(`Object.assign(designs,{a:{name:'A',fits:[],parts:[]},b:{name:'B',fits:[],parts:[]},h:{name:'H',fits:Array(PIC.fits+1).fill(0),parts:[]}});listedSaves=[{id:'h',savedAt:9,here:true},{id:'a',savedAt:5,here:true},{id:'b',savedAt:4,here:true},{id:'p',savedAt:3,here:true,provisional:true},{id:'e',savedAt:2,here:true,example:'alpha'}]`);
- run('designPics.pump()');assert.equal(c.workers.length,0,'what is kept is read first');await run('designPics.load()');run('designPics.pump()');await until(()=>!run('designPics.busy'));assert.equal(c.workers.length,0,'heavy');
- run('designPics.pump()');assert.equal(run('designPics.busy'),true);run('designPics.pump()');await until(()=>store.has('a')&&!run('designPics.busy'));assert.equal(c.workers.length,1);assert.equal(c.workers[0].ended,true);assert.equal(run('view.fleetCache.size'),0,'its model does not stay');assert.equal(c.tab.size,0);
- run('designPics.pump()');await until(()=>store.has('b')&&!run('designPics.busy'));run('designPics.pump()');assert.equal(run('designPics.busy'),false,'nothing is left to do');assert.deepEqual([...c.posted],['A','B']);
- run("delay=60;store.clear();designPics.map.clear();designPics.tried.clear();listedSaves=listedSaves.slice(1,2);designPics.pump()");await until(()=>c.workers.length===3);run('titleState.panel=null;designPics.pump()');await until(()=>!run('designPics.busy'));assert.equal(c.workers[2].ended,true,'left: its Worker ends');assert.equal(store.size,0);
- run("titleState.panel='examples';designPics.pump()");await until(()=>store.has('a'));run('clearTimeout(designPics.timer);titleState.panel=null');await until(()=>!run('designPics.busy'));run('clearTimeout(designPics.timer)');
+ run('designPics.pump()');assert.equal(c.workers.length,0,'what is kept is read first');await run('designPics.load()');run('designPics.pump()');await until(()=>!run('!!designPics.job'));assert.equal(c.workers.length,0,'heavy');
+ run('designPics.pump()');assert.equal(run('!!designPics.job'),true);run('designPics.pump()');await until(()=>store.has('a')&&!run('!!designPics.job'));assert.equal(c.workers.length,1);assert.equal(c.workers[0].ended,true);assert.equal(run('view.fleetCache.size'),0,'its model does not stay');assert.equal(c.tab.size,0);
+ run('designPics.pump()');await until(()=>store.has('b')&&!run('!!designPics.job'));run('designPics.pump()');assert.equal(run('!!designPics.job'),false,'nothing is left to do');assert.deepEqual([...c.posted],['A','B']);
+ run("delay=60;store.clear();designPics.map.clear();designPics.tried.clear();listedSaves=listedSaves.slice(1,2);designPics.pump()");await until(()=>c.workers.length===3);run('titleState.panel=null;designPics.pump()');await until(()=>!run('!!designPics.job'));assert.equal(c.workers[2].ended,true,'left: its Worker ends');assert.equal(store.size,0);
+ run("titleState.panel='examples';designPics.pump()");await until(()=>store.has('a'));run('clearTimeout(designPics.timer);titleState.panel=null');await until(()=>!run('!!designPics.job'));run('clearTimeout(designPics.timer)');
 });
 test('a page that was ended while a picture was being made does not try that design again',async()=>{
- const {run,c}=setup();c.tab.set('yard.picture',JSON.stringify({id:'a',at:5}));await run('designPics.load()');run("designs.a={name:'A'};listedSaves=[{id:'a',savedAt:5,here:true}];designPics.pump()");assert.equal(run('designPics.busy'),false);assert.equal(run("designPics.has('a')"),false);run('clearTimeout(designPics.timer)');
+ const {run,c}=setup();c.tab.set('yard.picture',JSON.stringify({id:'a',at:5}));await run('designPics.load()');run("designs.a={name:'A'};listedSaves=[{id:'a',savedAt:5,here:true}];designPics.pump()");assert.equal(run('!!designPics.job'),false);assert.equal(run("designPics.has('a')"),false);run('clearTimeout(designPics.timer)');
  const again=setup(c.store);await again.run('designPics.load()');assert.equal(again.run("designPics.fresh('a',5)"),true,'nor on a later visit, until it is saved again');
 });
 test('a picture that cannot be taken just now is tried again and not kept as none; one in the kinds\' colours stands until the list has made its own; a copy takes only the picture of the state it copies',async()=>{
@@ -47,7 +47,7 @@ test('a picture that cannot be taken just now is tried again and not kept as non
  run("answers=['data:v'];ship.parts.push({k:'wing'});designPics.ask('a',8);designPics.step()");assert.deepEqual([run("designPics.has('a')"),run("designPics.fresh('a',8)")],[true,false]);
  run("answers=['data:w'];ship.fits=Array(PIC.fits+1).fill(0);designPics.ask('a',9);designPics.step()");assert.equal(run("designPics.fresh('a',9)"),true,'the list never makes a very heavy one');
  run("designPics.copy('a',8,'c',10)");assert.equal(run("designPics.map.has('c')"),false);run("designPics.copy('a',9,'c',10)");assert.equal(run("designPics.fresh('c',10)"),true);
- run("answers=[null,null,'data:x'];Object.assign(designs,{l:{name:'L',fits:[],parts:[]}});listedSaves=[{id:'l',savedAt:5,here:true}]");await run('designPics.load()');run('designPics.pump()');await until(()=>store.has('l'));assert.equal(store.get('l').u,'data:x');await until(()=>!run('designPics.busy'));run('clearTimeout(designPics.timer)');
+ run("answers=[null,null,'data:x'];Object.assign(designs,{l:{name:'L',fits:[],parts:[]}});listedSaves=[{id:'l',savedAt:5,here:true}]");await run('designPics.load()');run('designPics.pump()');await until(()=>store.has('l'));assert.equal(store.get('l').u,'data:x');await until(()=>!run('!!designPics.job'));run('clearTimeout(designPics.timer)');
 });
 test('the view stands as before once its picture is taken: its table of meshes, what each holds, its camera',()=>{
  const c=vm.createContext({console}),run=s=>vm.runInContext(s,c);
