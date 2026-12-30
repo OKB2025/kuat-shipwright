@@ -7916,7 +7916,7 @@ root.KS_EN={
   "削除しました": "Deleted",
   "削除できませんでした": "Could not delete",
   "無名艦": "Unnamed Ship",
-  "設計図は2MB以内にしてください": "Design files must be no larger than 2 MB",
+  "設計図は8MB以内にしてください": "Design files must be no larger than 8 MB",
   "設計エンジンを起動できませんでした": "Could not start the design engine",
   "この端末では音を鳴らせません（Web Audio に対応していません）。": "Audio is unavailable on this device (Web Audio is not supported).",
   "一覧を確認中…": "Loading list…",
