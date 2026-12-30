@@ -8,7 +8,7 @@ run(`const st={part:'wing',structWing:{thermal:'high'},structSize:[2,4,.064],str
 const C=CoreExports;
 const addComp=(k,name,shape,dens,col,group,desc)=>C.PARTS[k]={name,shape,dens,col,group,desc};
 const esc=String,num=String,deg=v=>v+'°',fW=v=>v+' W',fMass=v=>v+' t',fPct=v=>(v*100)+'%',fmtM=v=>v+' m',rgb=c=>c.join(',');
-const activeEquipment=()=>null,wingFigures=()=>figures,foilPivotControls=()=>'',foilDiagramSVG=()=>'';
+const activeEquipment=()=>null,zoneEntry=()=>false,wingFigures=()=>figures,foilPivotControls=()=>'',foilDiagramSVG=()=>'';
 const FOIL_AXIS_ROWS=[['x','前後軸（X）']];let figures=null;
 `);
 const sectionDeclaration=core.match(/^const AERO_WING_SECTION=.*$/m);assert.ok(sectionDeclaration);run(sectionDeclaration[0]+'\nC.AERO_WING_SECTION=AERO_WING_SECTION;');
