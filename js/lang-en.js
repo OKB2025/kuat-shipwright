@@ -16634,6 +16634,17 @@ Object.assign(root.KS_EN.terms,{
  "標的を消しています。右上の「標的なし」を押すと出ます": "The targets are off. Press “Targets off” at the top right to put them out"
 ,
  // 2026-12-30 shipyards that are fought for (docs/yard-targets-2026-12-30.md)
+ "停泊中の艦隊が逃げのびた": "The moored fleet got away",
+ "{0}の艦隊が{1}から逃げのびた": "The fleet of {0} got away from {1}",
+ "停泊中の艦隊に逃げられました。": "The moored fleet got away.",
+ "停泊中の艦隊を逃がしました。": "Your moored fleet got away.",
+ "停泊中の艦隊の半分を失わせる": "destroy half the moored fleet",
+ "建造中の艦を撃つ": "Firing on ships being built",
+ "ドックを攻める": "Attacking a dock",
+ "状況 ▸": "Status ▸",
+ "戦いの目標を開く": "Open the objective",
+ "援軍": "Relief",
+ "敵 {0}%": "Enemy {0}%",
  "造船ドック（1基）": "Single Dock",
  "造船ドック（1基） {0}番": "Single Dock No. {0}",
  "大型造船ドック": "Large Dock",
