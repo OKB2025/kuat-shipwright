@@ -16289,6 +16289,15 @@ Object.assign(root.KS_EN.terms,{
  "下ろす": "Lower",
  "張る": "Raise",
  "下ろしている": "Lowered",
- "敵の下ろしている": "Enemy · Lowered"
+ "敵の下ろしている": "Enemy · Lowered",
+ // 2026-12-30 doors made of the design's own structures (docs/doors-that-open-2026-12-30.md)
+ "扉板": "Door Leaf",
+ "艦の扉板": "The Ship's Own Leaf",
+ "置いた構造物をそのまま扉にする": "Placed Structures as the Door",
+ "扉板の厚さ (m)": "Door Leaf Thickness (m)",
+ "開口の奥行き": "Depth of the Opening",
+ "開口の中にある構造物が、形も色もそのまま扉として動きます。外側の面から、この厚さまでが動きます。": "The structures standing in the opening move as the door, in their own shape and colors, from the outer face down to this thickness.",
+ "扉板の種類": "Door Leaf Type",
+ "扉板の厚さ": "Door Leaf Thickness"
  });
 })(typeof window!=='undefined'?window:globalThis);

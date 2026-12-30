@@ -4589,7 +4589,9 @@ function mouthCornerPlates(ship,h,b){
 }
 function roomMesh(ship,p,g,col){
   if(p.placement?.pendingGeometry||p.placement?.validationFailed){triangleMesh(g,C.structTriangles(C.roomShape(p)),col,36);return;}
-  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));const T0=T,corners=[];for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b){T=C.subtractBoxMesh(T,C.openingSquare(b));if(C.openingChamfered(b))corners.push(...mouthCornerPlates(ship,h,b));}}
+  let T=p._clip?.tris||C.structTriangles(C.roomShape(p));
+  for(const h of ship.hatches)if(h.bay===p.id&&h.leaf==='parts'&&h.leafM>0){const b=C.openingBounds(ship,h),k=[0,1,2].reduce((m,i)=>Math.abs(h.n[i])>Math.abs(h.n[m])?i:m,0);if(b){const q=b.slice(0,6).map((v,i)=>v+(i<3?-1:1));if(h.n[k]<0)q[k+3]=b[k]+h.leafM;else q[k]=b[k+3]-h.leafM;T=C.subtractBoxMesh(T,q);}}/* 2026-12-30 the room ends behind a door that is drawn: its floor and walls do not look out past the leaf's edges */
+  const T0=T,corners=[];for(const h of ship.hatches.filter(h=>h.bay===p.id)){const b=C.openingBounds(ship,h);if(b){T=C.subtractBoxMesh(T,C.openingSquare(b));if(C.openingChamfered(b))corners.push(...mouthCornerPlates(ship,h,b));}}
   let front=T,back=T;
   if(ship.hatches.some(h=>h.bay===p.id&&h.hullOwner)){
     // The clipped room and its owning hull share aperture walls. Retain the
@@ -4630,7 +4632,7 @@ function deckRunway(ship,p){
  for(const m of ship.hatches||[]){if(m.bay!==p.id||!m.n)continue;const a=Math.abs(C.dot(m.n,fr.fw)),b=Math.abs(C.dot(m.n,fr.rt));if(Math.max(a,b)>.5){along=a>=b?0:1;break;}}
  if(along==null)along=r[0]>=r[1]?0:1;
  const A=along?fr.rt:fr.fw,B=along?fr.fw:fr.rt,ha=along?h[2]:h[0],hb=along?h[0]:h[2],lanes=Math.max(1,Math.min(16,Math.round(2*hb/12))),w=Math.max(.3,Math.min(1.4,hb/40)),seg=Math.max(2,Math.min(12,ha/20)),ns=Math.max(1,Math.ceil(2*ha/seg)),lift=Math.max(.04,h[1]*.006),rects=[];
- for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes,e=Math.max(-hb+w,Math.min(hb-w,b));rects.push({a0:-ha,a1:ha,b0:e-w/2,b1:e+w/2,col:RUNWAY_EDGE});
+ if(!(p.troopSeats&&(ship.hatches||[]).some(m=>m.bay===p.id&&C.drawnLeaf(m))))/* 2026-12-30 men go out by such a door, no craft: no lines on its floor */for(let i=0;i<=lanes;i++){const b=-hb+2*hb*i/lanes,e=Math.max(-hb+w,Math.min(hb-w,b));rects.push({a0:-ha,a1:ha,b0:e-w/2,b1:e+w/2,col:RUNWAY_EDGE});
   if(i<lanes){const m=b+hb/lanes;for(let k=0;k<ns;k+=2)rects.push({a0:-ha+2*ha*k/ns,a1:-ha+2*ha*(k+1)/ns,b0:m-w/2,b1:m+w/2,col:RUNWAY_CENTRE});}}
  return {fr,c,h,along,A,B,lift,rects};
 }
@@ -5409,7 +5411,7 @@ function meshHandDoor(ship,h,panel,open){
  for(const [id,n] of panel.by){const p=ship.parts.find(q=>q.id===id),col=doorCol({paint:p?.paint})||[174,180,184],end=at+n*9;for(;at<end;at+=9){triangleMesh(g,[0,3,6].flatMap(j=>turn(at+j,0)),col,42);triangleMesh(g,[0,6,3].flatMap(j=>turn(at+j,-.004)),col,42);}}return g;
 }
 function meshSlidingHatchPanel(ship,h,panel,open=0){
- if(panel.by&&!h.paint&&C.hatchLeafM2(h)<=C.HAND_DOOR_M2)return meshHandDoor(ship,h,panel,open);
+ if(panel.by&&C.drawnLeaf(h))return meshHandDoor(ship,h,panel,open);
   const own=doorCol(h),ob=own&&C.openingBounds(ship,h),sc=ob?doorScale(ob):1,shade=k=>own.map(v=>Math.round(v*k));
   const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
   const flap=panel.flap/* #87 a flap leaf turns about its hinge instead of sliding */,point=(i,lift)=>{const q=[T[i],T[i+1],T[i+2]].map((v,k)=>v+offset[k]+h.n[k]*lift);return flap?C.flapPoint(q,flap,open):q;},thick=flap&&T.length?C.sub(C.flapPoint(C.add([T[0],T[1],T[2]],h.n),flap,open),C.flapPoint([T[0],T[1],T[2]],flap,open)):h.n,key=p=>p.map(v=>Math.round(v*1000)).join(',');
