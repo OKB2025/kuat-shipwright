@@ -30,7 +30,7 @@ test('several parts: one added to those picked belongs to the same opening', () 
   const {c} = stage(); c.ship.parts = [P(1), P(2)]; c.st.multi.parts = new Set([1]); c.pick(1); c.edit(p => { p[0].x = 5; }); c.st.multi.parts = new Set([1, 2]); c.pick(2); c.edit(p => { p[0].x = p[1].x = 8; }); c.dsCancel(); assert.equal(xs(c), '1:0 2:0');
 });
 test('a part put on or copied just now is taken away again', () => {
-  const {c, said} = stage(); c.ship.parts = [P(1)]; c.edit(p => { p.push(P(2)); }); c.edit(p => { p[1].x = 4; }); c.dshelf.came = 'put'; c.pick(2); assert.equal(c.dsDirty(), true, 'its heading was set after it was put on'); c.edit(p => { p[1].x = 5; }); c.dsCancel(); assert.equal(xs(c), '1:0'); assert.deepEqual(said, ['置くのをやめました']);
+  const {c, said} = stage(); c.ship.parts = [P(1)]; c.edit(p => { p.push(P(2)); }); c.edit(p => { p[1].x = 4; }); c.open = 2; c.dsItem = () => ({list: 'parts', it: c.ship.parts[1]}); c.dsMarkMade('put'); assert.equal(c.dsDirty(), true, 'its heading was set after it was put on'); c.edit(p => { p[1].x = 5; }); c.dsCancel(); assert.equal(xs(c), '1:0'); assert.deepEqual(said, ['置くのをやめました']);
   c.pick(1); c.edit(p => { p[0].x = 3; }); c.edit(p => { p.push(P(3)); }); c.dshelf.came = 'copy'; c.pick(3); c.dsCancel(); assert.equal(xs(c), '1:3', 'the copy goes, what was done to the first stays');
   c.edit(p => { p.push(P(12)); }); c.pick(1); c.pick(12); assert.equal(c.dsDirty(), false, 'tapped later it is a part like any other');
 });

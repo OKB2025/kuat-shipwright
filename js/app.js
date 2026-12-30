@@ -6478,7 +6478,7 @@ function dsPick(type,key){
 }
 function dsArm(){if(st.tab==='edit')return false;designUI.quick={was:!!designUI.continuous};designUI.continuous=true;designUIArm();shelfSync();return designUI.armed;}
 function dsFix(){// 「直す」: the part that was put there last
- const last=designUI.lastStamp?.source===ship?designUI.lastStamp:null,it=last&&ship[last.list].find(q=>q.id===last.ids[0]);if(!it)return;designUICancel();st.tab='edit';st.editTool='select';dshelf.mark=null;dshelf.came='put';designUIInspectTap(last.list==='parts'?{part:it}:{fit:it});dshelf.came=null;
+ const last=designUI.lastStamp?.source===ship?designUI.lastStamp:null,it=last&&ship[last.list].find(q=>q.id===last.ids[0]);if(!it)return;designUICancel();st.tab='edit';st.editTool='select';designUIInspectTap(last.list==='parts'?{part:it}:{fit:it});dsMarkMade('put');
 }
 function dsCategory(space,cat){
  const held=designUI.quick||designUI.armed;if(held)designUICancel();designUI.info=null;selClear();xfReset();if(space!==designUI.space)designUISpace(space);designUI.category=cat;designUI.mode=null;st.palQuery='';dshelf.find=false;dshelf.fold=false;dshelf.look='';st.tab='edit';renderPanel();refreshOverlay();
@@ -6528,6 +6528,8 @@ function dsMarkSync(q){
  let at=undoStack.length;if(came){const has=s=>new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(undoStack[i])){at=i;break;}}
  dshelf.mark={ship,ids,at,past:0,before:null,made:at<undoStack.length};
 }
+// The part now open is one that was put on or copied a moment ago.
+function dsMarkMade(how){dshelf.mark=null;dshelf.came=how;dsMarkSync(dsItem());dshelf.came=null;dsMarkButton();}
 function dsDirty(){const m=dshelf.mark;return !!m&&m.ship===ship&&undoStack.length>m.at;}
 // 元に戻す pressed past the opening: from there on the part counts as opened there, and やり直し brings the opening back with it.
 function dsMarkUndone(){const m=dshelf.mark;if(m&&undoStack.length<m.at){m.at=undoStack.length;m.past++;m.made=false;}}
@@ -6684,7 +6686,7 @@ function dsPress(k){
  const q=dsItem();
  if(['move','turn','size'].includes(k)){dshelf.tool=k;xfReset();st.xf.ang=90;refreshOverlay();shelfSync();}
  else if(k==='shape')shpPress('open');
- else if(k==='copy'){dshelf.came='copy';designUIInfoDuplicate();dshelf.came=null;}
+ else if(k==='copy'){const was=q?.it.id;designUIInfoDuplicate();const now=dsItem();if(now&&now.it.id!==was)dsMarkMade('copy');}
  else if(k==='del'){designUIInfoDelete();}
  else if(k==='edit'){dshelf.pop=null;designUIInfoEdit();}
  else if(k==='deselect')dsDeselect();
