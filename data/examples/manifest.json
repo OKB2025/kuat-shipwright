@@ -1847,23 +1847,44 @@
   },
   "lucrehulk": {
    "combat": {
-    "sha256": "f8e1df0e50c2e053d562c21e1a181976bfc268dfb25dcfabe0cc1836de8d8bbd"
+    "sha256": "8403d8a15f5bddaea4138e0db04b177601f656d4efb7b730dce4b31f0b26d104"
    },
    "design": {
-    "sha256": "198159e07f84d570e94ed8bf282f81e2021552cdff29dcedb839faddcbe92171",
-    "jsonSha256": "85b0a793e33bca07f355172c688e44edcb2b414f2523367069eda73c47ef431a",
-    "blueprintSha256": "e3f22208e26fad7d39372ed9cefe9c6a7c09cf85c0ac42470c8688be1f586704"
+    "sha256": "cecde37b518bc570cdbc4bcbb2b9755dc98826da2a1bbd0040edacd45e4099fa",
+    "jsonSha256": "eca49d9fb02fa2b888bbc865e8eededde3a3923c602cd4ff9f58182a2e1fcffb",
+    "blueprintSha256": "9db16ae156edd860a5efdc78c8dc98b4031047911bb616a8f3f051e0a4d67c65"
    },
    "listing": {
-    "name": "Lucrehulk-class Droid Control Ship",
+    "name": "Lucrehulk-class Battleship",
     "faction": "cis",
     "len": 3170,
     "cls": "スター・フリゲート",
     "craft": false
    },
    "prepared": {
-    "sha256": "54a98da120661abd75e13f3aaf2f8c53d7ae1a6cb2319cc57900b28504c7053e",
-    "jsonSha256": "2974334c70cf982655dd2399d079f6dabbc5c5e84094a72bfe23c5d3eddb5192"
+    "sha256": "5f2996af30b7ef1b8840680d2e90b2729ee0a789d0e718fb93e541c4923e7048",
+    "jsonSha256": "71cdff01e1d5ca2143736cd06a7f4945a77723e42f5f56c9ddfe1e568496c01a"
+   }
+  },
+  "lucrehulk_transport": {
+   "combat": {
+    "sha256": "35b540a53a6ddd6d3635f251171687a99c7321723af726d9b4f57b92f01c240c"
+   },
+   "design": {
+    "sha256": "b76b7b8aa7fc34714de03691ffe8657307e61b26d295994f3e537a4b9e2747b4",
+    "jsonSha256": "815a3782a891930d97d7d82f7487dd7f6882991bbb46e8c2883e25fc47ad960d",
+    "blueprintSha256": "9019f25f3d0d5fe760aa513af9db63a9f1f8f2c9c9fd4d58607f3021cb5d7104"
+   },
+   "prepared": {
+    "sha256": "f252fc389d15d91ecaf465eb8917aae09e2b229e2f85502371eeb6fd891ac16b",
+    "jsonSha256": "244bf269348ea37bc444f6bf12b3e5e18ebe53826542ca25b743a50d744cee41"
+   },
+   "listing": {
+    "name": "Lucrehulk-class LH-3210 Transport",
+    "faction": "cis",
+    "len": 3170,
+    "cls": "コルベット",
+    "craft": false
    }
   },
   "marauder": {
@@ -3208,7 +3229,8 @@
   "kuat_harbor_tier_m": "2cb4cfe998f73584",
   "kuat_harbor_tier_xl": "80aaca78b7ed4edb",
   "kuat_ring_gate": "929d5917c18e276c",
-  "lucrehulk": "9b09506f1622ac8a",
+  "lucrehulk": "e12a0c3394689b8b",
+  "lucrehulk_transport": "92b660d7bb756c90",
   "marauder": "9356ed722b488e86",
   "mc70": "10b3a6db402f5826",
   "mon_mothma": "efb654a37187e607",
