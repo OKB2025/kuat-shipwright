@@ -80,6 +80,7 @@ node scripts/browser-<name>.cjs http://127.0.0.1:8765/ "$OUT/<name>.json"
 | 接地・接触判定 | `tests/structure-contact.cjs`、`tests/structure-contact-cut.cjs`、`tests/native-structure-contact-cut.cjs`、`tests/external-engine-enclosure.cjs` | 判定ロジックだけ。原本一致は見ない |
 | 生成物の整合 | `node scripts/update-asset-manifest.cjs --check`、`scripts/audit-ship-examples.cjs`、`scripts/replay-ship-examples.cjs` | |
 | 生成物の再生成 | `node scripts/refresh-examples.cjs --keys <a,b>` | `data/examples/`・`data/fleet.js`・マニフェストを書き換える。意図した変更のときだけ |
+| 遠くの砲の粗いモデル（2026-12-30） | `node scripts/build-turret-coarse.cjs --check`（1 秒ほど） | 砲のモデル（`data/reference.js`）を変えたら `--write` で作り直す（[memory-2026-12-30.md](memory-2026-12-30.md)） |
 | STL 測定 | `scripts/stl-measure/*.py`（README 参照）、`scripts/import-*.py`、`scripts/analyze-arquitens-reference.py` | スクリプト内に原本パスが直書き。多くの原本はリポジトリにない |
 | 支持材の数 | 生成物の `parts` からラベル「接続支柱」を数える（下の例） | |
 | 画像 | `scripts/browser-ship-examples.cjs`、`scripts/browser-arquitens.cjs` | 比較画像の視点は固定されていない |
