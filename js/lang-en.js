@@ -17051,6 +17051,12 @@ Object.assign(root.KS_EN.messages,{
  "ここで戦う": "Fight Here",
  "{0}か所": "{0}",
  "{0}の戦域": "{0} theater",
+ "傷んだ艦": "Damaged Ships",
+ "出撃できる": "Can sail",
+ "本修理へ": "Full Repair",
+ "戻るのを待つ艦": "On the Way Back",
+ "無傷の艦": "Ships Unharmed",
+ "{0}：本修理へ（{1}）": "{0}: full repair ({1})",
  "{0}から出発": "Depart from {0}",
  "場面を飛ばす": "Skip this scene"
 });
