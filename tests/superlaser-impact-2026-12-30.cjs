@@ -42,7 +42,7 @@ test('a ship in a battle fires the chosen share, and its ship shot where none is
 });
 test('a beam stays one beam between its reports, and its line reaches the planet',()=>{
  const run=flight();run(`{const u=board();trial.battle={E:identity,O:[0,0,0],me:u,plan:{targets:true},b:{units:[u]}};u.sw[0].beamEnergyTT=5e9;for(let i=0;i<4;i++){swShotFx({from:'me',i:0,k:'slaser',mode:'beam',to:[],free:true,axis:[1,0,0],distance:2e6,dur:.5,started:!i},new Map([['me',u]]));for(let k=0;k<10;k++)swFxPoints(.05);}}`);
- assert.equal(run('trial.swfx.length'),1);assert.ok(run('trial.swfx[0].age')>1.9);const L=run('[...trialSwBeamLines().pos]').slice(-6);assert.ok(Math.hypot(L[3]-L[0],L[4]-L[1],L[5]-L[2])>1e7,'the line: '+L);
+ assert.equal(run('trial.swfx.length'),1);assert.ok(run('trial.swfx[0].age')>1.9);run("trial.battle.b.units[0].sw[0].st='beam';for(let k=0;k<30;k++)swFxPoints(.05)");assert.ok(run('trial.swfx[0]?.age')>3.3,'late reports do not end it');const L=run('[...trialSwBeamLines().pos]').slice(-6);assert.ok(Math.hypot(L[3]-L[0],L[4]-L[1],L[5]-L[2])>1e7,'the line: '+L);
 });
 test('its size goes by the cube root of the energy, and is as many metres on any world',()=>{
  const m=gfx.match(/const strikeSize = (.*?), STRIKE_LONG/);assert.ok(m);const size=vm.runInNewContext('('+m[1]+')');assert.ok(Math.abs(size(16,6.4e6)/size(2,6.4e6)-2)<1e-9);assert.ok(Math.abs(size(2,3.2e6)/size(2,6.4e6)-2)<1e-9);

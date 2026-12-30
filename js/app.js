@@ -16424,7 +16424,7 @@ function swFxPoints(dt){
  // v21.2 A trial flight's shots (e.solo) leave the flown ship and strike buoys and drones, held by reference.
  const rnd=()=>tv.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]);
  const tgt=(e,id)=>{if(e.solo)return id?.pos?{w:id.pos,L:id.kind==='craft'?40:(trial.asset?.geometry?.targetRadius||60)*2,pt:k=>tv.add(id.pos,rnd(),(trial.asset?.geometry?.targetRadius||60)*k*2*Math.random())}:null;const t=byId?.get(id);return t?{w:t.manual?trial.P:spaceWorld(t),L:t.p.len||300,pt:k=>spaceHullPoint(t,k)}:null;};
- for(const e of trial.swfx){e.age+=dt;e.life-=dt;let w,m,ax;
+ for(const e of trial.swfx){e.age+=dt;e.life-=dt;let w,m,ax;if(e.mode==='beam'&&!(e.life>0)&&(e.solo?trial.swSolo:byId?.get(e.from))?.sw?.[e.i]?.st==='beam')e.life=dt+.01;/* it still fires: on a device whose battle runs behind its pictures the next report is late, and the beam would begin anew */
   if(e.solo){w=trial.p?.sw?.[e.i];if(!w)continue;m=tv.add(trial.P,trialApply(trial.R,w.mz||[0,0,0]));ax=trialApply(trial.R,w.axis||(w.aim==='bow'?[1,0,0]:[0,0,w.aim==='port'?-1:1]));}
   else{const a=byId?.get(e.from);w=a?.p?.sw?.[e.i];if(!a||!w)continue;m=swMuzzleWorld(a,w);ax=swAxisWorld(a,w);}
   // v21.2 A hyper-ion bolt: a crackling violet disc across its flight, as wide as it has spread, a white core.
