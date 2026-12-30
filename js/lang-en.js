@@ -561,9 +561,7 @@ root.KS_EN={
  "R24 45。低い砲室に2門×20 TT。": "R24 sheet 45. A low gunhouse with 2 × 20 TT.",
  "25TT 3連装ターボレーザー": "25 TT Triple Turbolaser",
  "25TT 3連装": "25 TT Triple",
- "25TT 3連装ターボレーザー（フリゲート用）": "25 TT Triple Turbolaser (frigate size)",
- "25TT 3連装（フリゲート用）": "25 TT Triple (frigate)",
- "25TT 3連装と同じ形を、長さ34 mに縮めた砲塔。3門×25 TT。1発の威力は同じで、連射は遅い。600 m級の艦の主砲。": "The 25 TT triple turret's shape at a length of 34 m. 3 barrels x 25 TT. The same power per shot, but a slower rate of fire. A main gun for ships of about 600 m.",
+ "長さ34 mの砲塔。3門×25 TT。600 m級の艦の主砲。": "A turret 34 m long. 3 barrels x 25 TT. A main gun for ships of about 600 m.",
  "R24 54。3門×25 TT。": "R24 sheet 54. 3 × 25 TT.",
 // 2026-12-17 the R24 launchers and linkage parts (user「JSONに入ってる装備は全て実装して」)
 "艦縁ミサイル発射装置": "Edge Missile Launcher",
@@ -7821,6 +7819,7 @@ root.KS_EN={
   "プロヴィデンス級キャリア／デストロイヤー": "Providence-class Carrier/Destroyer",
   "船体につながっていない部品があります（赤枠 {0} 個）。船体か、船体につながる部品に接するように移動してください": "Some components are not attached ({0} outlined in red). Move them into contact with the hull or a component connected to it.",
   "空き区画（箱）{0} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）": "Removed {0} empty-zone boxes (withdrawn: they work as the partition's empty zone and do nothing).",
+  "25TT 3連装ターボレーザー {0} 基を、長さ53 mの物から34 mの物へ置き換えました。場所と向きは同じです": "Replaced {0} of the 25 TT triple turbolasers, 53 m long, with the 34 m one, in the same place and facing the same way.",
   "廃止された居住区・兵員室を {0} 区画外しました。乗員の収容人数は、甲板の居住区画と座席の数から計算します": "Removed {0} accommodation/troop compartments. Since v19, crew and troops occupy free internal volume.",
   "廃止された居住設備区画を {0} 区画外しました。乗員の収容人数は、甲板の居住区画と座席の数から計算します": "Removed {0} habitation compartments (the crew live in the free internal volume; habitation compartments are retired).",
   "車両格納区画 {0} 区画を、航空機と車両で共用する格納区画に変更しました。ハッチか、ハッチにつながる格納区画に接するように配置してください": "Converted {0} vehicle bays to hangar compartments. Since v20, vehicles use the same dimension checks as aircraft. Connect these compartments to a hatch or a hangar linked to one.",
