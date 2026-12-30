@@ -12612,10 +12612,17 @@ function trialSetCam(mode){
 // sweep, drawing back a little, until he is in the picture past her. It sets out as she slows down out of hyperspace, and a hand on the view ends it.
 const HALT_TURN={s:2.4/* ★ s, on the clock on the wall */,back:1.25/* ★ how much further off it ends */,calm:1.6/* ★ s after it in which no hit card comes up */};
 function haltLook(){
- const B=trial.battle,q=trial.rts,j=trial.jump,coming=!!(j?.follow&&j.arrived&&j.halted&&j.phase!=='tunnel');if(!B?.rts||!q?.w||j&&!coming||trial.cine||trial.opening?.on)return;const u=coming?q.w.units.get(j.uid):B.spectate?q.w.units.get(B.follow):B.me;if(!u||u.emergencyStop==null||B.haltSeen===u.id+':'+u.emergencyStop||u.warp&&!coming||u.sys!==q.sys)return;
+ const B=trial.battle,q=trial.rts,j=trial.jump,slow=B?.halt;if(!B?.rts||!q?.w||j||slow&&slow.left>HALT_TURN.s||trial.cine||trial.opening?.on)return;const u=B.spectate?q.w.units.get(B.follow):B.me;if(!u||u.emergencyStop==null||B.haltSeen===u.id+':'+u.emergencyStop||u.warp||u.sys!==q.sys)return;
  if(q.w.time-u.emergencyStop>8){B.haltSeen=u.id+':'+u.emergencyStop;return;}
- let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!voy3DSeen(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}
+ const near=haltFoe(u);
  if(near){B.haltSeen=u.id+':'+u.emergencyStop;trial.haltTurn={e:near,sys:q.sys,uid:u.id,own:R.systemUnits(q.w,q.sys).filter(e=>e.side===u.side&&e!==u&&!C.craftUnit(e)&&R.alive(e)),t:0};}
+}
+function haltFoe(u){const q=trial.rts;let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!voy3DSeen(e)&&!voyInSight(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}return near;}
+// Out of hyperspace the eye needs no sweep: it stands from the start where the sweep would have ended, and the ships come in past it (voyFollowStep).
+function haltView(u){
+ const q=trial.rts,B=trial.battle,c=view?.cam;if(!c||u.emergencyStop==null||q.w.time-u.emergencyStop>8)return;const e=haltFoe(u);if(!e)return;B.haltSeen=u.id+':'+u.emergencyStop;trial.haltTurn=null;
+ const from=trial.jump?.to||spaceWorld(u),far=trialCamRange(c.r*HALT_TURN.back),loc=trialApplyT(trial.camF,tv.norm(tv.sub(spaceWorld(e),from))),ph=C.clamp(Math.acos(C.clamp(-loc[1],-1,1))-.2,.12,2.9),own=R.systemUnits(q.w,q.sys).filter(x=>x.side===u.side&&x!==u&&!C.craftUnit(x)&&R.alive(x));
+ c.th=Math.atan2(-loc[2],-loc[0])-haltSide({...e,own},{r:far,ph},from);c.ph=ph;c.r=far;trial.haltCalm=performance.now()+(trial.jump?.S||0)*1000+HALT_TURN.calm*1000;
 }
 // The battle that opens as she is halted: true where the sweep is on, or sets out now, and does what the battle's turn to the nearest enemy (t) would.
 function haltLookAt(t){
@@ -12636,7 +12643,7 @@ function haltSide(t,c,from){
 function haltTurnStep(c,dt){
  const h=trial.haltTurn;if(!h)return;const w=trial.rts?.w,u=w?.units.get(h.uid),B=trial.battle;
  if(!u||!R.alive(u)||!h.e.pos||trial.rts.sys!==h.sys||trial.cine||B?.spectate&&(B.follow!==h.uid||B.followSq!=null||trial.specCam==='fleet')||h.last&&(c.th!==h.last[0]||c.ph!==h.last[1]||c.r!==h.last[2])){trial.haltTurn=null;return;}
- const from=trial.jump?.to||trial.P,wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));if(!h.from)h.from=[c.th,c.ph,c.r];const far=trialCamRange(h.from[2]*HALT_TURN.back);
+ const from=trial.jump?.to||(B?.halt?spaceWorld(u):trial.P),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));if(!h.from)h.from=[c.th,c.ph,c.r];const far=trialCamRange(h.from[2]*HALT_TURN.back);
  const loc=trialApplyT(trial.camF,tv.norm(tv.sub(spaceWorld(h.e),from))),ph=C.clamp(Math.acos(C.clamp(-loc[1],-1,1))-.2,.12,2.9);if(h.side==null)h.side=haltSide({...h.e,own:h.own},{r:far,ph},from);
  h.t+=dt;const x=Math.min(1,h.t/HALT_TURN.s),k=x*x*x*(10-15*x+6*x*x);c.th=h.from[0]+wrap(Math.atan2(-loc[2],-loc[0])-h.side-h.from[0])*k;c.ph=h.from[1]+(ph-h.from[1])*k;c.r=trialCamRange(h.from[2]*Math.pow(far/h.from[2],k));h.last=[c.th,c.ph,c.r];if(x>=1){trial.haltTurn=null;trial.haltCalm=performance.now()+HALT_TURN.calm*1000;}
 }
@@ -12731,7 +12738,7 @@ function trialMarkers(){
  const hud=$('#trialHud'),box=hud?.querySelector('.th-tmarks');if(!box||!view)return;const rect=view.canvas.getBoundingClientRect(),hr=trialHudRect(hud),eye=view.eye(),B=trial.battle,items=[],seen=new Set();
  if(trial.jump?.phase!=='tunnel'&&!trial.jump?.follow){
   for(const t of trial.targets)if(t.alive&&!t.ship)items.push({id:'d'+t.id,pos:t.pos,cls:'',t});
-  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0&&!B.came?.has(u.id)||!u.team&&B.arrive?.get(u.id)?.t<.9)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
+  if(B&&!B.left)for(const u of B.b.units){if(u.manual||u.dead||u.absent||u.hidden||B.spectate&&u.id===B.follow&&B.followSq==null&&trial.specCam!=='fleet'/* 2026-12-28 the fleet view follows nobody: every ship has its mark */||B.spectate&&B.rts&&(u.warp&&u.warp.t<0&&!B.came?.has(u.id)||!u.team&&B.arrive?.get(u.id)?.t<.9||B.ride?.has(u.id)&&voyRideLeft(u,B.ride.get(u.id))>0)/* not out of hyperspace yet, or still coming in (spaceDrawUnits): nothing stands at its place */)continue;if(B.rts&&!voy3DSeen(u)/* Q-4 2026-12-07: flying too, not only watching */){const est=voyContactPos(u);if(est)items.push({id:'u'+u.id,pos:spaceWorldPos(est),cls:'foe',lab:dist=>`敵 未確認 · 約 ${dist} km`});continue;}/* 2026-12-02 a contact without a fix: its mark stands where the sensors put it, nameless; an enemy not found has no mark */items.push({id:'u'+u.id,pos:spaceWorld(u),cls:u.team?'foe':'ally',u,t:trial.targets.find(x=>x.unit===u)});}
   // v22 the squadrons in the air, a chevron each: tap one to ride with it (its wing is then drawn craft by craft)
   if(B?.spectate&&!B.left&&B.cf?.sqPos)for(const [id,x] of B.cf.sqPos){const s=x.s;if(!s||s.n<=0||B.followSq===id)continue;if(tv.len(tv.sub(x.pos,trial.P))>60000)continue;items.push({id:'q'+id,pos:x.pos,cls:'sq '+(x.team?'foe':'ally'),sq:true,lab:dist=>`${x.team?'敵':'友'} ${voySqLabel(s)}${x.team?' ·':''} ${s.n}機 · ${dist} km`});}}
  if(trial.pat&&trial.jump?.phase!=='tunnel')patrolMarks(items);if(typeof seaYardMark==='function')seaYardMark(items);
@@ -14013,7 +14020,7 @@ function trialDust(){const L=trial.p.len,H=C.clamp(L*2,1400,30000),n=280,pos=new
 // the planet and the ships there rushing in and halting. Another ship
 // dropping out is seen from outside as a long streak that snaps back to the
 // ship's true length.
-const JUMP={spool:1.8,accel:1.4,enter:C.HYPERSPACE_BURST_SECONDS,close:.45,exit:1.1,brake:1.3,arrive:.4},SUBLIGHT=C.HYPERSPACE_BURST_SPEED_MPS,LIGHT=299792458,STREAK=1.9;
+const JUMP={spool:1.8,accel:1.4,enter:C.HYPERSPACE_BURST_SECONDS,close:.45,exit:1.1,arrive:.4},SUBLIGHT=C.HYPERSPACE_BURST_SPEED_MPS,LIGHT=299792458,STREAK=1.9;
 // v22 Along the lanes of the galaxy map: the quickest way's cost (a grid square on a major route counts 1, on a
 // hyperlane 2), so neighbouring systems are a few seconds apart and the far side of the galaxy under half a minute.
 const jumpSeconds=(hc,from,to)=>{const p=Galaxy.path(from,to),d=p?p.cost:3;return C.clamp((3+2.2*hc)*(.45+.2*Math.pow(d,.8)),3.5,40);};
@@ -14201,17 +14208,17 @@ const trialTunnelLeft=j=>j.end!=null?j.end-j.t:Infinity;
 // end): none on the way up to sublight, growing to STREAK by the tunnel and a
 // little more as it closes over them; the same in reverse coming out.
 function trialStreak(){
- const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?STREAK*C.clamp(b.t/Math.max(.001,b.duration),0,1)**2.5:0;}
+ const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?STREAK*C.clamp(b.t/Math.max(.001,b.duration),0,1)**2.5:trial.battle?.halt?STREAK*C.clamp(trial.vf/SUBLIGHT,0,1)**2.2/* halted in the burst: they draw in as it slows (voyGlide) */:0;}
  if(j.phase==='enter')return STREAK*C.clamp(j.t/(j.burst?.duration??JUMP.enter),0,1)**2.5;
  if(j.phase==='tunnel')return STREAK+2.5*Math.max(0,Math.min(j.t,trialTunnelLeft(j),.4));
- if(j.phase==='exit')return STREAK*Math.max(0,1-j.t/JUMP.exit)**2.5;
+ if(j.phase==='exit')return STREAK*Math.max(0,1-j.t/trialExitSecs(j))**2.5;
  return 0;}
 // The tunnel fades in over the stretched stars and out over the new system's.
 function trialTunnelK(j){return j?.phase==='tunnel'?C.clamp(Math.min(j.t/.35,trialTunnelLeft(j)/JUMP.close),0,1):0;}
 // v27 The hyperdrive supplies the short, shared real-space burst to half light speed before the ship leaves the
 // system; ordinary flight sets no speed for it. 'accel' is only the camera transition of a followed strategic-map ship.
 const trialCoasting=()=>{const j=trial.jump,p=j?.phase;return p==='enter'||p==='accel'&&!!j?.follow;};
-const trialFast=()=>{const j=trial.jump,p=j?.phase;return p==='enter'||p==='accel'&&!!j?.follow||p==='exit'||p==='brake'||!!(trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow)?.hyperBurst);};
+const trialFast=()=>{const j=trial.jump,p=j?.phase;return p==='enter'||p==='accel'&&!!j?.follow||p==='exit'||p==='brake'||!!(trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow)?.hyperBurst)||!!trial.battle?.halt;};
 function trialSublight(dt){
  const j=trial.jump;if(!trialCoasting())return;
  if(!j.follow){
@@ -14227,18 +14234,22 @@ function trialSublight(dt){
  const start=Math.max(1,j.v0||0),v=j.phase==='accel'?Math.min(SUBLIGHT,start*Math.exp(j.t*Math.log(SUBLIGHT/start)/JUMP.accel)):SUBLIGHT,f=j.dir;
  trial.P=tv.add(trial.P,f,v*dt);trial.V=tv.scale(f,v);trial.vf=v;trial.w=[0,0,0];
 }
-// Reversion: still at sublight while the streaks shrink, then slowing as
-// v1·e^(t'/τ) (t' the time left) to the arrival point; the chase camera rides along.
-function trialRevTau(j){return JUMP.brake/Math.log(SUBLIGHT/Math.max(50,j.v1||0));}
-function trialRevDist(j,phase=j.phase,t=j.t){
- const v1=Math.max(50,j.v1||0),tau=trialRevTau(j);
- if(phase==='tunnel'||phase==='exit')return tau*(SUBLIGHT-v1)+SUBLIGHT*Math.max(0,JUMP.exit-(phase==='exit'?t:0));
- if(phase==='brake')return v1*tau*(Math.exp(Math.max(0,JUMP.brake-t)/tau)-1);
- return 0;}
+// Reversion. 2026-12-31 (user「敵が突然出現してるように見える」「止まり方が急な気がする」「動画を参考に」, docs/jump-blocked-2026-12-30.md) As in the film they gave: a rush that dies away in a moment, then a glide that goes on
+// getting slower; never from kilometres a second to a stand in one picture. How far from its place a ship is (D, m) and how fast it comes there (V, m/s), s seconds before it is there:
+// the last `glide` seconds over `run` of its lengths, before them e-fold after e-fold (tau) up to half light speed. ★ all: how it looks; where and when it comes to rest is the calculation's.
+const RIDE={out:1.25/* s, not ★: the step in which the calculation has done with a ship's coming out, and has it run into what is there (Rts.TICK, u.warp) */,glide:2.6,run:2.5,least:900,most:4500,tau:.18,p:2.5,ram:.8/* s in which one that cannot halt draws ahead of the others */,quiet:.45/* s in which the streaks draw in */,eye:{lead:2.1,glide:.9,run:1500}/* the eye comes out first, and the ships go past it */};
+function rideCurve(L,glide=RIDE.glide,run=C.clamp((L||0)*RIDE.run,RIDE.least,RIDE.most)){const v=RIDE.p*run/glide;return {glide,run,v,T:glide+RIDE.tau*Math.log(SUBLIGHT/v)};}
+function rideD(c,s){if(!(s>0))return 0;if(s<=c.glide)return c.run*(s/c.glide)**RIDE.p;const x=Math.min(s,c.T)-c.glide;return c.run+c.v*RIDE.tau*(Math.exp(x/RIDE.tau)-1)+SUBLIGHT*Math.max(0,s-c.T);}
+function rideV(c,s){return !(s>0)?0:s<=c.glide?c.v*(s/c.glide)**(RIDE.p-1):c.v*Math.exp((Math.min(s,c.T)-c.glide)/RIDE.tau);}
+function rideAt(c,D){let lo=0,hi=c.T;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(rideD(c,m)<D)lo=m;else hi=m;}return hi;}/* the s at which it is D away */
+// The jump of the ship flown: it slows so to the speed it goes on with (v1), and the eye rides with it.
+function trialBrakeSecs(j){return j.follow?j.S-RIDE.quiet:(j.curve||=rideCurve(trial.p?.len)).T;}
+function trialExitSecs(j){return j.follow?RIDE.quiet:JUMP.exit;}
+function trialRevLeft(j){return j.phase==='brake'?Math.max(0,trialBrakeSecs(j)-j.t):trialBrakeSecs(j)+Math.max(0,trialExitSecs(j)-(j.phase==='exit'?j.t:0));}
 function trialReversion(){
- const j=trial.jump;if(!j?.to||!(j.phase==='exit'||j.phase==='brake'||j.phase==='tunnel'&&j.arrived))return;
- const v1=Math.max(50,j.v1||0),v=j.phase==='brake'?v1*Math.exp(Math.max(0,JUMP.brake-j.t)/trialRevTau(j)):SUBLIGHT;
- trial.P=tv.add(j.to,j.dir,-trialRevDist(j));trial.V=tv.scale(j.dir,v);trial.vf=v;trial.w=[0,0,0];
+ const j=trial.jump;if(!j?.to||j.follow||!(j.phase==='exit'||j.phase==='brake'||j.phase==='tunnel'&&j.arrived))return;
+ const s=trialRevLeft(j),c=(j.curve||=rideCurve(trial.p?.len)),v1=Math.max(50,j.v1||0),v=Math.min(SUBLIGHT,v1+rideV(c,s));
+ trial.P=tv.add(j.to,j.dir,-rideD(c,s)-v1*s);trial.V=tv.scale(j.dir,v);trial.vf=v;trial.w=[0,0,0];
 }
 function trialJumpStep(dt){
  if(trial.air0&&trial.jump&&trial.jump.phase!=='spool'){trial.air0=0;trial.low=false;const u=trialSystemsUnit();if(u){delete u.inAir;delete u.borne;delete u.sinks;}}/* 2026-12-25 it leaves the air it was in behind */
@@ -14251,7 +14262,7 @@ function trialJumpStep(dt){
   j.dir=trialCol(trial.R,0);j.readiness=trialHyperspaceReadiness();
   if(j.readiness.reason==='hyper-unpowered')return;
  }
- if(j.halted)dt*=j.halted;/* 2026-12-30 stopped short by an enemy in her way (voyFollowStep) */
+ if(j.follow&&j.arrived)dt*=voyRideRate();/* 2026-12-31 the way in is the battle's own clock too (voyRideHold) */
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
  if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit){unit.hyperBurst=j.burst;C.shieldStowUpdate(unit,false)/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」) */;}for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));{const eu=escortSystemsUnit(e);if(eu){C.shieldStowSet(eu,true);C.cruiseSet(eu,true);}}e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
@@ -14265,8 +14276,8 @@ function trialJumpStep(dt){
  else if(j.phase==='tunnel'){
   if(!j.arrived&&!j.follow&&trialTunnelLeft(j)<=JUMP.close){j.arrived=true;trialArrive(j.dest);}
   if(trialTunnelLeft(j)<=0){next('exit');trial.flash=Math.max(trial.flash||0,.7);}}
- else if(j.phase==='exit'){if(j.t>=JUMP.exit)next('brake');}
- else if(j.phase==='brake'){if(j.t>=JUMP.brake){trial.P=j.to.slice();trial.V=tv.scale(j.dir,j.v1);trial.vf=j.v1;next('arrive');}}
+ else if(j.phase==='exit'){if(j.t>=trialExitSecs(j))next('brake');}
+ else if(j.phase==='brake'){if(j.t>=trialBrakeSecs(j)){if(!j.follow)trial.P=j.to.slice();if(!j.follow){trial.V=tv.scale(j.dir,j.v1);trial.vf=j.v1;}next('arrive');}}
  else if(j.phase==='arrive'){if(j.t>=JUMP.arrive){if(j.burst&&unit?.hyperBurst===j.burst){delete unit.hyperBurst;unit.velocity=trial.battle?.E?trialApplyT(trial.battle.E,trial.V):trial.V.slice();}trial.jump=null;if(trial.battle?.result&&!trial.battle.rts)spaceShowResult();}}
  trialReversion();
 }
@@ -16747,19 +16758,20 @@ function glowOf(id,lvl){
 function spaceDrawUnits(){
  const B=trial.battle;if(!B||B.left)return [];const j=trial.jump?.follow?trial.jump:null,out=j?voyFollowDraw(j):[];
  // In the tunnel only the followed group is there; coming out, it is drawn by the ride.
- if(j&&!j.arrived)return out;const skip=j?j.with:null;
- for(const u of B.b.units){if(u.manual||u.dead||u.hidden||skip?.has(u.id))continue;
+ if(j&&(!j.arrived||j.phase==='tunnel'))return out;
+ for(const u of B.b.units){if(u.manual||u.dead||u.hidden)continue;const ride=B.ride?.get(u.id),left=ride?voyRideLeft(u,ride):0;
   // (in a fleet battle, a ship whose turn to come out of hyperspace has not yet come is not there)
   if(B.rts&&u.warp&&u.warp.t<0&&!B.came?.has(u.id))continue;
-  if(B.rts&&B.spectate&&!voy3DSeen(u))continue;if(B.rts&&B.standAt!==trial.last&&voyStandIn(u))B.standAt=trial.last;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
+  if(B.rts&&B.spectate&&!voy3DSeen(u)&&!voyInSight(u))continue;if(B.rts&&B.standAt!==trial.last&&voyStandIn(u))B.standAt=trial.last;/* 2026-12-02 an enemy the player's side holds no fix on is not drawn (the tactical map never showed it where it is) */
   let w=spaceWorld(u),stretch=1,flash=0;const R=spaceRotU(B.E,u),f=trialCol(R,0);
   // A ship dropping out of hyperspace, timed on the battle's clock (or, watching a fleet battle, the screen's).
   const aw=B.rts?trial.opening&&openingArrive(u)||B.arrive?.get(u.id):null,tt=B.rts?(aw?aw.t:null):u.warp?(u.warp.at!=null?u.warp.t-u.warp.at:u.warp.t):null;
-  if(tt!=null&&tt<.9){if(tt<0)continue;const k=warpLook(tt,u.p.len,B.rts?aw?.run:0);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
+  if(left>0){const v=voyRideV(ride,left);w=tv.add(w,f,-voyRideD(ride,left));stretch=1+Math.min(12,v*.012/Math.max(1,u.p.len));flash=C.clamp((stretch-1)/16,0,.45);}/* 2026-12-31 on its way in (voyRide) */
+  else if(tt!=null&&tt<.9&&!ride){if(tt<0)continue;const k=warpLook(tt,u.p.len,B.rts?aw?.run:0);w=tv.add(w,f,-k.D);stretch=k.stretch;flash=k.tint;}
   else if(u.absent&&!u.depart)continue;
   if(u.hyperBurst){const k=C.clamp(tv.len(u.velocity||[0,0,0])/SUBLIGHT,0,1);stretch=1+12*k;flash=.35*k;}
   if(u.depart&&u.depart.t>0){const t=u.depart.t;w=tv.add(w,f,u.p.len*40*(t/.8)**3);stretch=1+25*t*t;flash=C.clamp((stretch-1)/16,0,.45);}
-  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)||spaceSkyMark(u)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),char:hurtChar(u),glow:u.depart?1:glowOf(u.id,C.engineLevel(u)),...(u.gunDoor?{gunDoor:u.gunDoor}:{}),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});if(stretch===1&&hurtOf.get(u)?.hang)out.push(...hurtHang(hurtOf.get(u),{key:u.key,g:wreckGeometry(u.key),pos:tv.sub(w,trial.P),R,vel:spaceVel(u)}));}   // Carriers use the actual launch/landing door state, including the piloted ship.
+  const turned=u.sling?.rig||(typeof spaceMountPose==='function'?spaceMountPose(u):null)/* 2026-12-26 a walker let down stands and walks on its own legs */;out.push({key:u.key,...(turned?{id:'b'+u.id,links:trialRigLinks(turned)}:{}),foils:unitFoilDeployments(u),turrets:spaceSurfaceTurrets(u,B.b.units.find(t=>t.id===u.firingAt)||spaceSkyMark(u)),pos:tv.sub(w,trial.P),rot:R,vel:B.follow===u.id&&B.followSq==null?null:spaceVel(u),burns:hullBurns(u),char:hurtChar(u),glow:u.depart?1:ride?Math.max(voyRideGlow(ride,left),glowOf(u.id,C.engineLevel(u))):glowOf(u.id,C.engineLevel(u)),...(u.gunDoor?{gunDoor:u.gunDoor}:{}),hatchOpen:u.hatchOpen||0,hatchOpenById:u.hatchOpenById,hatchLegacy:u.hatchLegacy,districtsLeft:typeof districtsLeftOf==='function'?districtsLeftOf(u):null,dead:false,stretch,flash});if(stretch===1&&hurtOf.get(u)?.hang)out.push(...hurtHang(hurtOf.get(u),{key:u.key,g:wreckGeometry(u.key),pos:tv.sub(w,trial.P),R,vel:spaceVel(u)}));}   // Carriers use the actual launch/landing door state, including the piloted ship.
  // Ships that jumped out, seen from outside: stretched along their heading and gone.
  for(const g of B.ghosts||[]){const t=g.t,stretch=g.burstDone?13:1+25*t*t;out.push({key:g.key,pos:tv.sub(g.burstDone?g.w:tv.add(g.w,g.f,g.L*40*(t/.8)**3),trial.P),rot:g.rot,glow:.55,hatchOpen:0,dead:false,stretch,flash:C.clamp((stretch-1)/16,0,.45)});}
   if(!j&&typeof trialPortDraw==='function')out.push(...trialPortDraw());/* 2026-12-28 */
@@ -20861,6 +20873,7 @@ function voyLoop(now) {
 function voyTick(real) {
  const w = voy.w;if (!w || typeof DIVE !== 'undefined' && DIVE.now || trial.opening?.w === w) return;/* the clock stands until the way there and the opening (openingRun) are over */
  voySim(w, real, voy.speed);
+ if (voyRideOn()) return;/* 2026-12-31 what is told of the battle waits until the ships are seen where it happens (voyRideHold) */
  voyEvents();
  if (w.result && !voy.result) voyShowResult();
 }
@@ -20868,12 +20881,13 @@ function voyTick(real) {
 // battle makes ticks dear, the clock runs slower than asked (shown in the HUD).
 const VOY_SIM_MS = 14;
 function voySim(w, real, speed) {
+ const held = voyRideHold(w);if (held != null) { real = held; if (!(held > 0)) return; speed = 1; }
  if (typeof roomOn === 'function' && roomOn(w)) { roomSim(real, speed); return; }/* 2026-12-28 a battle by turns runs only while a turn is carried out */
  if (!(speed > 0) || w.result || !(real > 0)) { voy.eff = speed; return; }
- const t0 = performance.now(), g0 = w.time, n = R.step(w, real * speed, voy.tickCap || 8), ms = performance.now() - t0;
+ const t0 = performance.now(), g0 = w.time, n = R.step(w, real * speed, Math.min(voy.tickCap || 8, voyRideCap(w))), ms = performance.now() - t0;
  if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .9 + ms / n * .1 : ms / n;
  voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 600);
- voy.eff = (voy.eff ?? speed) * .96 + (w.time - g0) / real * .04;
+ if (held == null) voy.eff = (voy.eff ?? speed) * .96 + (w.time - g0) / real * .04;
 }
 // Events the player should hear about: contacts, battles, losses. A battle
 // involving our ships slows the clock to real time.
@@ -24354,14 +24368,51 @@ function voyFollowStep(j, dt) {
  if (!f || !R.alive(f)) { trial.jump = null; return; }
  if (j.phase === 'accel' || j.phase === 'enter') trialSublight(dt);
  else if (j.phase === 'tunnel' && !j.arrived && f.sys != null && !R.pendingWarp(f)) {
-  // Out with it come only the ships of its turn; the rest of the group stream in after, seen from outside.
-  const t0 = f.warp?.t ?? 1;j.with = new Set(R.systemUnits(w, f.sys).filter(u => u === f || u.group === j.gid && u.warp && Math.abs(u.warp.t - t0) < 1e-3).map(u => u.id));
-  j.arrived = true;j.halted = f.emergencyStop != null && w.time - f.emergencyStop < 8 ? 2.6 : 0;/* how much faster the view comes out with a ship halted at her exit: she lies there after 1 s and the fight is on, while the view took 2.9 s and showed the enemy only after his first salvoes (2026-12-30) */voySpectateRebase(f);const B = trial.battle;
-  j.dir = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]);j.v1 = Math.max(150, (f.p.maxSpeed || 0) * .3);j.end = Math.max(j.t, 1.2) + JUMP.close;j.mates = [];for (const id of j.with) (B.came ||= new Set()).add(id);/* 2026-12-31 the ride itself shows them come out: they do not do so a second time when it is over (the ship was gone from the picture for half a second, halted in her way) */
+  j.arrived = true;voySpectateRebase(f);const B = trial.battle;
+  j.dir = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]);j.end = Math.max(j.t, 1.2) + JUMP.close;j.mates = [];
   trial.R = trialFrame(j.dir, tv.norm(spaceWorld(f)));trial.camF = trialFrame(j.dir, tv.norm(spaceWorld(f)));
+  const at = f.warp?.t ?? 1;voyRideSet(B, f, R.systemUnits(w, f.sys).filter(u => u === f || u.group === j.gid && u.warp), u => at - (u.warp?.t ?? RIDE.out));
+  const E = RIDE.eye;j.eye = rideCurve(0, E.glide, E.run);j.S = Math.max(B.ride.get(f.id).c.T, E.lead + j.eye.T);
  }
- if (j.arrived) { j.to = spaceWorld(f); if (j.phase === 'arrive') { trial.P = j.to; trial.V = spaceVel(f); } else trialReversion(); }
+ // 2026-12-31 The eye comes out of hyperspace first and slows to the place it has behind the ship's; the ships go past it to theirs, those of the later turns after them. It stands still from then on.
+ if (j.arrived) { j.at = performance.now();j.to = spaceWorld(f);const s = trialRevLeft(j), e = s - RIDE.eye.lead, ride = trial.battle.ride.get(f.id);
+  if (j.phase === 'arrive') { trial.P = j.to; trial.V = spaceVel(f); trial.vf = tv.len(trial.V); }
+  else { trial.P = tv.add(j.to, j.dir, -rideD(j.eye, e));trial.V = tv.scale(j.dir, rideV(j.eye, e));trial.vf = voyRideV(ride, s) + tv.len(spaceVel(f));trial.w = [0, 0, 0]; }
+  if (j.phase !== 'tunnel' && !j.look) { j.look = true;haltView(f); }
+  }
 }
+// ---------- the way in, as it is seen (2026-12-31, docs/jump-blocked-2026-12-30.md) ----------
+// The ships that come out with the one the view is on (and those halted with it in a burst: voyGlide) are where the calculation has them from the first moment; the picture brings them there. B.ride: id → {c its curve,
+// off how many seconds after the followed ship it is there, X how far past the others it runs on, ram whether into somebody}. The battle's clock stands meanwhile, and runs out the second in which the calculation has the
+// followed ship come in with the last second of its way: a crash is reckoned as the ship is seen to come to the hull, and nothing of it is told before.
+function voyRideSet(B, f, us, off = () => 0, out = false) {
+ const v = R.dirVec(f.yaw, f.climb || 0), along = u => C.dot(u.pos, v), rests = us.filter(u => u.emergencyStop != null && !u.hyperImpact), base = rests.length ? Math.min(...rests.map(along)) : null, c = rideCurve(f.p.len);B.ride = new Map();
+ for (const u of us) { const halt = u.emergencyStop != null, more = halt && base != null ? Math.max(0, along(u) - base) : 0, ram = halt && !!u.hyperImpact;B.ride.set(u.id, {c, off: off(u), X: ram ? Math.max(more, 1200) : Math.min(more, 6000), ram, out}); (B.came ||= new Set()).add(u.id); }
+}
+function voyRideLeft(u, r) { const B = trial.battle, j = trial.jump;if (r.out) return B.halt ? B.halt.left : 0;if (j?.follow && j.arrived && j.phase !== 'arrive') return trialRevLeft(j) + (j.phase === 'tunnel' ? Math.max(0, trialTunnelLeft(j)) : 0) + r.off;return u.warp ? Math.max(0, RIDE.out - u.warp.t - (voy.w.acc || 0)) : 0; }
+// One that runs on further than the others is level with them while they rush, and draws ahead as they slow; one that runs into a hull has way on to the last.
+function voyRideD(r, s) { const x = s / RIDE.ram;return rideD(r.c, s) + r.X * (1 - (r.ram ? 1 : 1 + x) * Math.exp(-x)); }
+function voyRideV(r, s) { const x = s / RIDE.ram;return Math.min(SUBLIGHT, rideV(r.c, s) + r.X / RIDE.ram * (r.ram ? 1 : x) * Math.exp(-x)); }
+// Its engines burn all the way in, and die down after it is there.
+function voyRideGlow(r, s) { if (s > 0) { r.end = null;return .9; }const now = performance.now();r.end ??= now;return .9 * Math.exp(-(now - r.end) / 900); }
+const voyRideRate = () => voy.speed > 0 ? C.clamp(voy.speed, 1, 4) : 0;
+function voyRideOn() { const j = trial.jump, B = trial.battle;if (!trial.on || !trial.spectate || !trial.rts || trial.rts.w !== voy.w) return false;if (B?.halt) return performance.now() - B.halt.at < 500;
+ if (!j?.follow || j.phase === 'arrive') return false;return j.arrived ? performance.now() - j.at < 500/* (a picture that has stopped does not stop the battle) */ : voy.w.units.get(j.uid)?.sys != null; }
+// How far the battle's clock may run in this picture (s); null: as ever.
+function voyRideHold(w) { const j = trial.jump;if (!voyRideOn() || trial.rts.w !== w) return null;if (trial.battle?.halt) return 0;if (!j.arrived) return null;const f = w.units.get(j.uid);return f?.warp && j.phase !== 'tunnel' ? Math.max(0, RIDE.out - trialRevLeft(j) - f.warp.t - (w.acc || 0)) : 0; }
+// So many steps at once and no more, that the moment the followed ship comes out, or is halted, is not run past.
+function voyRideCap(w) { if (!trial.on || !trial.spectate || trial.rts?.w !== w) return Infinity;const j = trial.jump, u = w.units.get(j?.follow ? j.uid : trial.battle?.follow);if (!u) return Infinity;if (!j) return u.hyperBurst ? 1 : Infinity;const t = !j.arrived && u.sys == null ? w.groups.get(u.group)?.transit?.t1 : null;return Number.isFinite(t) ? Math.max(1, Math.ceil((t - w.time) / R.TICK)) : Infinity; }
+function voyRideSound(B) { const now = performance.now();for (const [id, r] of B.ride || []) { const u = voy.w.units.get(id);if (!u || !R.alive(u) || r.end && now - r.end > 4000) { B.ride.delete(id); continue; }if (r.heard || r.out ||  voyRideLeft(u, r) > r.c.glide + .25) continue;r.heard = true;sndAt('hyperspace_in', spaceWorld(u), {gain: .5, far: 90000}); } }
+// Halted in the burst by one in its way: the calculation puts it before him at once; the eye goes the rest of the way with it, in the same glide.
+function voyGlideBegin(f) {
+ const B = trial.battle, dir = trialApply(B.E, R.dirVec(f.yaw, f.climb || 0)), X = tv.dot(tv.sub(spaceWorld(f), trial.P), dir), us = R.systemUnits(voy.w, f.sys).filter(u => u.group === f.group && u.emergencyStop === f.emergencyStop);voyRideSet(B, f, us, () => 0, true);const r = B.ride.get(f.id);
+ B.halt = {uid: f.id, dir, left: rideAt(r.c, Math.max(X, r.c.run)), at: performance.now()};
+}
+function voyGlide(f, dt) { const B = trial.battle, h = B.halt;if (!h) return;if (!f || f.id !== h.uid || !R.alive(f)) { B.halt = null; return; }h.at = performance.now();h.left -= dt * voyRideRate();if (h.left <= 0) { B.halt = null; return; }
+ const r = B.ride.get(f.id);trial.P = tv.add(spaceWorld(f), h.dir, -voyRideD(r, h.left));trial.vf = voyRideV(r, h.left);trial.V = tv.scale(h.dir, trial.vf); }
+// By eye: a hull that is more than a point in the picture is drawn whether the sensors have a fix on it or not; its mark, its name and its number go by them (2026-12-31, user「敵が突然出現してるように見える」).
+const VOY_SIGHT = .004;   // ★ rad: 1,600 m at 400 km, three points of a phone's picture
+function voyInSight(u) { return !C.craftUnit(u) && (u.p?.len || 0) > VOY_SIGHT * tv.len(tv.sub(spaceWorld(u), trial.P)); }
 // The followed group as drawn during the ride: around the camera on the way
 // out and in the tunnel; at its true places, set back along the line of
 // approach, on the way in.
@@ -24373,8 +24424,7 @@ function voyFollowDraw(j) {
  // between its entry and ours, at hyperspace pace — so far that the others are hardly to be seen.
  const tf = f.hyperT, hs = (m, off) => { if (j.phase !== 'tunnel' || tf == null || m.u.hyperT == null || !j.dir) return off; const al = tv.dot(off, j.dir); return tv.add(tv.add(off, j.dir, -al), j.dir, (tf - m.u.hyperT) * VOY_HYPER_SEP); };
  if (!j.arrived) return [row(f, [0, 0, 0], j.rot), ...j.mates.filter(m => R.alive(m.u) && (!m.tunnel || j.phase === 'tunnel')).map(m => row(m.u, hs(m, m.off), m.rot))];
- const B = trial.battle, back = tv.scale(j.dir, -trialRevDist(j));
- return R.systemUnits(w, trial.rts.sys).filter(u => j.with?.has(u.id)).map(u => row(u, tv.sub(tv.add(spaceWorld(u), back), trial.P), spaceRot(B.E, u.yaw)));
+ return j.phase === 'tunnel' ? [row(f, [0, 0, 0], spaceRot(trial.battle.E, f.yaw))] : [];/* out of it they are drawn with the others (spaceDrawUnits) */
 }
 // A ship leaving a system that the camera does not follow: seen from outside,
 // it stretches and is gone.
@@ -24423,11 +24473,12 @@ function voySpectateStep(dt) {
   const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;
   for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;spaceLog(line.replace(/^[^：]*：/, ''), u ? {...u, manual: false} : null); }
  }
+ voyRideSound(B);
  // Ships coming out of hyperspace, timed on the screen's clock.
  // (while the camera rides with a group through hyperspace, its group's arrivals wait for the ride to come out)
  const jr = trial.jump?.follow ? trial.jump : null;
- voyWarpFx(B, w, sys, dt, u => jr && (jr.arrived ? jr.with?.has(u.id) : u.group === jr.gid));
- const j = trial.jump;
+ voyWarpFx(B, w, sys, dt, u => jr && !jr.arrived && u.group === jr.gid);
+ const j = trial.jump, P0 = trial.P;
  if (j?.follow) voyFollowStep(j, dt);
  else {
   let f = w.units.get(B.follow);
@@ -24442,7 +24493,9 @@ function voySpectateStep(dt) {
    if (f?.dead && f.sys === sys && (!B.hold || B.hold.id !== f.id)) { B.hold = {id: f.id, t: 0}; toast(`${esc(f.name)}は${f.fate === 'scuttle' ? '自沈しました' : f.fate === 'fall' ? '大気圏に落下しました' : '撃沈されました'}`); }
    if (B.hold && f && B.hold.id === f.id && (B.hold.t += dt) < 6) { trial.P = tv.add(trial.P, trial.V, dt); f = null; }
    else { B.hold = null; const next = voySpectateNext(1) || (f && !f.dead && !voySpecCan(f) ? R.systemUnits(w, sys).find(u => u.side === 0 && R.alive(u) && !u.warp) : null); if (next && next !== f) { if (f && !f.dead) toast(f.sys === sys ? `追っていた敵艦を見失いました。${esc(next.name)}を追います` : `${esc(f.name)}は星系を離れました — ${esc(next.name)}を追います`); f = next; voySpectateFollow(f, true); } } }
-  if (f && !f.dead && f.sys === trial.rts.sys && !trial.jump) voySpectateFollow(f, false);
+  if (f && !f.dead && f.sys === trial.rts.sys && !trial.jump) { voySpectateFollow(f, false);
+   if (!B.halt && f.emergencyStop > t0 && f.emergencyStop <= w.time && w.groups.get(f.group)?.emergencyStop?.leaving) { trial.P = P0;voyGlideBegin(f); }
+   voyGlide(f, dt); }
   }
  }
  if (trial.jump?.follow && !trial.jump.arrived) { trial.foeCraft = []; trial.ownCraft = []; trial.foeMissiles = [];  trial.hatchBeams = null; } else voyPilotThreats();

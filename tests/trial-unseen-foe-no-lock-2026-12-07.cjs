@@ -47,6 +47,6 @@ test('the flown view brackets such a ship only where the side holds it to be; it
  const marks=fn('trialMarkers');
  assert.match(marks,/if\(B\.rts&&!voy3DSeen\(u\)\/\*[^*]*\*\/\)\{const est=voyContactPos\(u\);if\(est\)items\.push\(\{id:'u'\+u\.id,pos:spaceWorldPos\(est\),cls:'foe',lab:/,'flying as well as watching: the estimate, no t (so no lock bracket)');
  assert.doesNotMatch(marks,/B\.rts&&B\.spectate&&!voy3DSeen/);
- assert.match(fn('spaceDrawUnits'),/if\(B\.rts&&B\.spectate&&!voy3DSeen\(u\)\)continue;/,'the model is hidden only when watching (user: 目を凝らせば見えるならそのままで)');
+ assert.match(fn('spaceDrawUnits'),/if\(B\.rts&&B\.spectate&&!voy3DSeen\(u\)&&!voyInSight\(u\)\)continue;/,'the model is hidden only when watching (user: 目を凝らせば見えるならそのままで)');
  assert.doesNotMatch(fn('spaceRefresh'),/voy3DSeen|trialUnseenFoe/,'trial.targets (what bolts and missiles strike) keeps every ship');
 });

@@ -27,7 +27,7 @@ test('the eye goes back without a jump and ends exactly in the usual view',async
 });
 test('nothing of the battle is touched, and its clock stands until the opening is over',async()=>{
  const units=line(12),before=JSON.stringify(units),{r}=await play(units);assert.equal(JSON.stringify(units),before);assert.equal(r.w.time,0);assert.deepEqual(Object.keys(r.w),['time','result','units']);
- let ran=0;const cx=vm.createContext({trial:{},voy:{w:{},speed:1},voySim(){ran++;},voyEvents(){},DIVE:{now:null}});vm.runInContext(cut('function voyTick(real) {','// The world advances')+';this.voyTick=voyTick;',cx);cx.trial.opening={w:cx.voy.w};cx.voyTick(.1);assert.equal(ran,0);cx.trial.opening=null;cx.voyTick(.1);assert.equal(ran,1);
+ let ran=0;const cx=vm.createContext({trial:{},voy:{w:{},speed:1},voySim(){ran++;},voyEvents(){},voyRideOn:()=>false/* 2026-12-31 no ship is on its way in */,DIVE:{now:null}});vm.runInContext(cut('function voyTick(real) {','// The world advances')+';this.voyTick=voyTick;',cx);cx.trial.opening={w:cx.voy.w};cx.voyTick(.1);assert.equal(ran,0);cx.trial.opening=null;cx.voyTick(.1);assert.equal(ran,1);
 });
 test('a tap or a key ends it at once, with every ship in its place and the controls up',async()=>{
  const units=line(10),r=rig(units);r.openingArm(r.w);r.openingBegin(units[0]);assert.ok(r.cls.has('opening')&&r.hud.inert);let told=0;const run=r.openingRun(null,()=>told++);r.frame(.03);await r.flush(30000);await run;for(let i=0;i<20;i++)r.frame(1/30);
