@@ -24,7 +24,7 @@ test('the fire of a ship is what its gas gives for an hour; all it has at an ene
   const b = battle([['venator']], [['venator']], 40), [a] = b.us(0), [z] = b.us(1);run(b.w, 60);const g = a.p.systems.laserGasSeconds;assert.ok(a.firingAt === z.id, 'they fire');assert.ok(Math.abs(a.steady - g / L.loadS) < 1e-9, `${a.steady}`);
   z.shield = z.shieldMax * .5;R.tick(b.w, .25);assert.equal(a.steady, 1, 'its field is half gone');z.shield = z.shieldMax;R.tick(b.w, .25);assert.ok(a.steady < 1);
   const at = [...z.pos];z.pos = [a.pos[0] + 4500 * Math.sign(at[0] - a.pos[0]), at[1], a.pos[2]];R.tick(b.w, .25);assert.equal(a.steady, 1, 'he is near');
-  const c = battle([['venator']], [['venator']], 40, {ai: [false, true]}), [p] = c.us(0), [q] = c.us(1);run(c.w, 60);assert.ok(p.steady < 1, 'the player\'s own, left to itself');R.orderGroup(c.w, c.G(0)[0].id, {type: 'attack', target: q.id});R.tick(c.w, .25);assert.ok(p.firingAt == null || p.steady === 1, 'sent at him');
+  const c = battle([['venator']], [['venator']], 40, {ai: [false, true]}), [p] = c.us(0), [q] = c.us(1);run(c.w, 60);assert.ok(p.steady < 1, 'the player\'s own, left to itself');R.orderGroup(c.w, c.G(0)[0].id, {type: 'attack', target: q.id});run(c.w, 5);assert.ok(p.firingAt === q.id && p.steady === 1, 'sent at him');
   for (const k of ['imperial2', 'venator', 'munificent', 'providence']) { const u = battle([[k]], [['venator']]).us(0)[0], s = u.p.systems.laserGasSeconds;assert.ok(Math.max(L.least, Math.min(1, s / L.loadS)) <= .6, `${k}: ${s}`); }
 });
 
@@ -47,8 +47,21 @@ test('a side a quarter the weaker accepts battle; one of a third the strength go
   const left = (n, m) => { const b = battle([Array(n).fill('venator')], [Array(m).fill('venator')], 60);run(b.w, 150);return b.w.events.some(e => e.side === 1 && /が撤退を開始/.test(e.text)); };assert.equal(left(4, 3), false);assert.equal(left(6, 2), true);
 });
 
-test('a group at the tankers turns to the enemy who comes on; in a lull one group stays in the line', () => {
-  const b = battle([['venator'], ['venator']], [['venator'], ['venator']], 30), {w} = b;run(w, 60);const g = b.G(0)[0], u = w.units.get(g.units[0]);u.laserGas = u.p.systems.laserGasSeconds * .5;g.relief = {sys: 8, b: w.battles.get(8).t0, st: 'out', t: w.time, clear: true};R.reliefTick(w, 8, [...w.units.values()].filter(v => v.sys === 8));
-  assert.equal(R.reliefOn(w, g)?.st, 'in', 'he is upon it');assert.ok(w.events.some(e => /給油を切り上げて前を向く/.test(e.text)), w.events.slice(-4).map(e => e.text).join(' | '));
-  u.laserGas = 0;g.relief = {sys: 8, b: w.battles.get(8).t0, st: 'out', t: w.time - 60};R.reliefTick(w, 8, [...w.units.values()].filter(v => v.sys === 8));assert.equal(R.reliefOn(w, g)?.st, 'out', 'with no gas it goes on back');
+const relief = (w, n = 1) => { for (let i = 0; i < n; i++) R.reliefTick(w, 8, [...w.units.values()].filter(v => v.sys === 8)); };
+test('a group at the tankers turns to the enemy who comes on, and stays turned; not with its field down, nor when the player or its mission sent it back', () => {
+  const at = (gas, field, more, gap = 28) => { const b = battle([['venator'], ['venator']], [['venator'], ['venator']], 60), {w} = b;run(w, 5);const g = b.G(0)[0], u = w.units.get(g.units[0]), e = b.us(1);
+    b.us(0).forEach((v, i) => { v.pos = [i ? 15000 : 0, 0, i * 9000]; });e.forEach((v, i) => { v.pos = [gap * 1000 + i * 9000, 0, i * 9000]; });for (const v of b.us(0)) v.raised = w.battles.get(8).t0;
+    u.laserGas = u.p.systems.laserGasSeconds * gas;u.shield = u.shieldMax * field;g.relief = {sys: 8, b: w.battles.get(8).t0, st: 'out', t: w.time, clear: true, ...more};const l = [];for (let i = 0; i < 4; i++) { relief(w);l.push(R.reliefOn(w, g)?.st); }return l.join(); };
+  assert.equal(at(.5, 1), 'in,in,in,in');assert.equal(at(.5, 1, {}, 36), 'out,out,out,out', 'he is not near yet');assert.equal(at(0, 1), 'out,out,out,out', 'with no gas');assert.equal(at(.5, .05), 'out,out,out,out', 'with its field down');
+  assert.equal(at(.5, 1, {held: true}), 'out,out,out,out');assert.equal(at(.5, 1, {asked: true}), 'out,out,out,out');
+});
+
+test('an order of the player\'s is carried out: a group sent at the enemy closes, spent or not', () => {
+  const b = battle([['venator']], [['venator']], 40, {ai: [false, false]}), {w} = b, [p] = b.us(0), [q] = b.us(1);R.orderGroup(w, b.G(1)[0].id, {type: 'hold'});p.laserGas = p.p.systems.laserGasSeconds * .5;R.orderGroup(w, b.G(0)[0].id, {type: 'attack', target: q.id});run(w, 60);
+  assert.ok(len(sub(p.pos, q.pos)) < 15000, `${len(sub(p.pos, q.pos)) | 0} m`);
+});
+
+test('spent on both sides, or with no field at all, they do not stand out of reach of each other for ever', () => {
+  const b = battle([Array(2).fill('venator')], [Array(2).fill('venator')], 22);for (const u of b.w.units.values()) u.laserGas = u.p.systems.laserGasSeconds * .55;let fired = 0;run(b.w, 600, () => { if (b.us(0).some(u => u.firingAt)) fired += .25; });assert.ok(fired > 150 || b.w.events.some(e => /給油/.test(e.text)), `${fired} s of fire`);
+  const c = battle([['venator']], [['venator']], 40, {ai: [false, false]});R.orderGroup(c.w, c.G(1)[0].id, {type: 'hold'});for (const u of c.us(0)) { u.shieldMax = 0;u.shield = 0; }run(c.w, 60);assert.ok(c.least() < 15000, `${c.least() | 0} m`);
 });
