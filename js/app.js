@@ -12610,7 +12610,7 @@ function trialSetCam(mode){
 }
 // 2026-12-30 (docs/jump-blocked-2026-12-30.md, user「敵艦が出てくるまで遅すぎない？」「不自然にカメラ移動があるのは何故？」) The ship the view is on has just been halted by an enemy in its way: the eye goes round her in one
 // sweep, drawing back a little, until he is in the picture past her. It sets out as she slows down out of hyperspace, and a hand on the view ends it.
-const HALT_TURN={s:2.4/* ★ s, on the clock on the wall */,back:1.25/* ★ how much further off it ends */};
+const HALT_TURN={s:2.4/* ★ s, on the clock on the wall */,back:1.25/* ★ how much further off it ends */,calm:1.6/* ★ s after it in which no hit card comes up */};
 function haltLook(){
  const B=trial.battle,q=trial.rts,j=trial.jump,coming=!!(j?.follow&&j.arrived&&j.halted&&j.phase!=='tunnel');if(!B?.rts||!q?.w||j&&!coming||trial.cine||trial.opening?.on)return;const u=coming?q.w.units.get(j.uid):B.spectate?q.w.units.get(B.follow):B.me;if(!u||u.emergencyStop==null||B.haltSeen===u.id+':'+u.emergencyStop||u.warp&&!coming||u.sys!==q.sys)return;
  if(q.w.time-u.emergencyStop>8){B.haltSeen=u.id+':'+u.emergencyStop;return;}
@@ -12638,7 +12638,7 @@ function haltTurnStep(c,dt){
  if(!u||!R.alive(u)||!h.e.pos||trial.rts.sys!==h.sys||trial.cine||B?.spectate&&(B.follow!==h.uid||B.followSq!=null||trial.specCam==='fleet')||h.last&&(c.th!==h.last[0]||c.ph!==h.last[1]||c.r!==h.last[2])){trial.haltTurn=null;return;}
  const from=trial.jump?.to||trial.P,wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));if(!h.from)h.from=[c.th,c.ph,c.r];const far=trialCamRange(h.from[2]*HALT_TURN.back);
  const loc=trialApplyT(trial.camF,tv.norm(tv.sub(spaceWorld(h.e),from))),ph=C.clamp(Math.acos(C.clamp(-loc[1],-1,1))-.2,.12,2.9);if(h.side==null)h.side=haltSide({...h.e,own:h.own},{r:far,ph},from);
- h.t+=dt;const x=Math.min(1,h.t/HALT_TURN.s),k=x*x*x*(10-15*x+6*x*x);c.th=h.from[0]+wrap(Math.atan2(-loc[2],-loc[0])-h.side-h.from[0])*k;c.ph=h.from[1]+(ph-h.from[1])*k;c.r=trialCamRange(h.from[2]*Math.pow(far/h.from[2],k));h.last=[c.th,c.ph,c.r];if(x>=1)trial.haltTurn=null;
+ h.t+=dt;const x=Math.min(1,h.t/HALT_TURN.s),k=x*x*x*(10-15*x+6*x*x);c.th=h.from[0]+wrap(Math.atan2(-loc[2],-loc[0])-h.side-h.from[0])*k;c.ph=h.from[1]+(ph-h.from[1])*k;c.r=trialCamRange(h.from[2]*Math.pow(far/h.from[2],k));h.last=[c.th,c.ph,c.r];if(x>=1){trial.haltTurn=null;trial.haltCalm=performance.now()+HALT_TURN.calm*1000;}
 }
 function trialCamera(dt){
  if(trial.opening?.end)Object.assign(view.cam,trial.opening.end);/* 2026-12-30 while a battle opens the usual view is worked out as ever, and the eye is then set on its way there (openingEye) */
@@ -12868,6 +12868,7 @@ function hitcamOffer(u,rec,role){
 }
 function hitcamStep(now){
  const hud=$('#trialHud'),el=hud?.querySelector('[data-th="hitcam"]'),H=trial.hitcam;if(!el)return;const show=on=>{if(el.hidden===on)el.hidden=!on;hud.classList.toggle('hc-on',on);};if(!H){show(false);return;}
+ if(trial.haltTurn||now<(trial.haltCalm||0)){H.cur=null;show(false);return;}/* 2026-12-31 while the eye goes round to the enemy in the way, and a moment after: the card stood over him just as a small ship ran into him */
  if(H.cur&&now-H.at>HITCAM_DUR*1000+500)H.cur=null;
  if(!H.cur){H.queue=H.queue.filter(q=>now-q.at<5000);const q=H.queue.shift();if(q){H.cur=q;H.at=now;H.last=now;}}
  if(!H.cur){show(false);return;}
