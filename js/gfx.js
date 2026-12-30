@@ -1325,7 +1325,46 @@ void corTex(vec3 n,out vec3 day,out vec3 aux){
  float u2=fract(u+0.5)-0.5;if(fwidth(u2)<fwidth(u))u=u2;
 #endif
  day=texture2D(uCorDay,vec2(u,v)).rgb;aux=texture2D(uCorAux,vec2(u,v)).rgb;}
+// The lamps of Coruscant's night side (2026-12-30, user「この画角のコルサントのヴェネターも」, after a picture of the city seen from low orbit; docs/coruscant-night-2026-12-30.md): great rings with their ways and the roads that
+// join them, of two sizes, and grains of light as fine as the picture shows them from any height. A pattern of its own; from far out (over some 4 km a pixel) the supplied surface shows its own lamps.
+float kh(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float lit(float d,float w,float foot){float e=max(w,foot*0.8);return (1.0-smoothstep(e*0.35,e,d))*w/e+0.07*exp(-d/(w*5.0+foot));}
+vec2 netAt(vec2 k){return k+0.5+0.62*(vec2(kh(k+3.1),kh(k+7.7))-0.5);}
+float road(vec2 g,vec2 a,vec2 b,float w,float foot){vec2 q=g-a,u=b-a;return lit(length(q-u*clamp(dot(q,u)/dot(u,u),0.0,1.0)),w,foot);}
+// the roads that come through this square of the net, and the rings about the four nearest middles; x: their light, y: how far in a town
+vec2 cityNet(vec2 g,float foot,float w){
+ vec2 c=floor(g),X=vec2(1.0,0.0),Y=vec2(0.0,1.0),o0=netAt(c);float s=0.0,m=0.0;
+ if(kh(c+2.2)>0.58)s+=road(g,o0,netAt(c+X),w,foot);if(kh(c-X+2.2)>0.58)s+=road(g,netAt(c-X),o0,w,foot);
+ if(kh(c+6.6)>0.58)s+=0.8*road(g,o0,netAt(c+Y),w*0.8,foot);if(kh(c-Y+6.6)>0.58)s+=0.8*road(g,netAt(c-Y),o0,w*0.8,foot);
+ vec2 n0=floor(g-0.5);
+ for(int i=0;i<4;i++){
+  vec2 k=n0+vec2(mod(float(i),2.0),floor(float(i)*0.5));float r=kh(k+1.3);if(r>0.52)continue;
+  vec2 q=g-netAt(k);float R=0.10+0.75*r,l=length(q);if(l>R*1.45)continue;float o=l/R,N=2.0+floor(kh(k+5.9)*3.0),id=floor(o*N+0.5),d=abs(o*N-id)/N*R,h=kh(k+id*3.0),z=atan(q.y,q.x);
+  s+=(o<1.0+0.5/N&&o>0.5/N?1.0:0.0)*lit(d,w*0.9,foot)*(0.22+1.0*smoothstep(-0.5,0.8,sin(z+h*6.28)+0.6*sin(z*3.0+h*44.0)))*(0.45+1.1*kh(k+4.7));
+  float M=4.0+floor(kh(k+8.8)*5.0),t=abs(fract(z*0.1591549*M+h+0.5)-0.5)*6.2831853/M*l;
+  s+=(1.0-smoothstep(0.95,1.05,o))*smoothstep(0.10,0.2,o)*0.6*lit(t,w*0.6,foot);m+=1.0-smoothstep(0.1,1.45,o);}
+ return vec2(s,m);}
+vec2 dots(vec2 g){vec2 c=floor(g),k=mod(c,4096.0);float r=kh(k+0.7),d=length(fract(g)-0.5-0.5*(vec2(kh(k+3.3),kh(k+6.1))-0.5));return vec2((1.0-smoothstep(0.08,0.10+0.24*r,d))*(0.25+1.6*r*r*r),kh(k+8.9));}
+vec3 cityNight(vec3 n,float foot){
+ vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?step(0.0,n.x):a.y>a.z?2.0+step(0.0,n.y):4.0+step(0.0,n.z);
+ vec2 g=f*uR+face*7.3e5;vec3 q=n*uR;
+ float lo=vn(q/3600.0+4.0),mid=vn(q/900.0+1.0),wide=vn(q/70000.0),some=vn(q/26000.0+6.0);g+=vec2(lo-0.5,mid*0.3)*600.0;
+ float rim=1.0-smoothstep(0.93,0.985,max(abs(f.x),abs(f.y)));/* the faces of the cube each have a net of their own: it thins out before their edges */
+ vec2 A=cityNet(g/64000.0,foot/64000.0,0.0050)*rim,B=cityNet(g/17000.0+31.0,foot/17000.0,0.0068)*rim;
+ float den=smoothstep(0.36,0.66,0.66*wide+0.34*some),lv=log2(clamp(foot*3.2,4.0,20000.0)),e=exp2(floor(lv)),mx=fract(lv);
+ vec2 d1=dots(g/e),d2=dots(g/(e*2.0)),d3=dots(g/(e*4.0));float fine=mix(d1.x,d2.x,mx),big=mix(d2.x,d3.x,mx),hue=mix(d1.y,d2.y,step(0.5,mx));
+ float spots=smoothstep(0.30,0.80,lo)*(0.35+0.65*smoothstep(0.25,0.75,mid)),way=(A.x*(0.40+0.9*spots)+B.x*(0.15+0.85*den)*(0.20+1.0*spots))*(0.10+0.55*mid+1.7*fine+0.5*big),town=clamp(A.y*0.8+B.y*0.55*den,0.0,1.6);
+ float st=lines(q,n,2300.0,45.0,foot)*smoothstep(0.55,0.80,lo);
+ vec3 c=vec3(1.0,0.35,0.09)*(way*2.3+st*(0.04+0.45*den+0.35*town)*(0.2+fine))+vec3(1.0,0.74,0.40)*max(0.0,way-0.45)*1.5;
+ float pop=(0.03+1.15*town+0.35*den)*spots;
+ c+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.66,0.32),hue)*(fine*1.3+big*0.7)*pop+vec3(1.0,0.36,0.11)*(0.10*town*town*(0.3+mid)+0.09*pop*mid);
+ c+=vec3(0.70,0.80,1.0)*big*step(0.80,hue)*(0.10+0.7*den)*1.3*smoothstep(0.35,0.7,lo);
+ float mist=smoothstep(0.35,0.85,(1.0-some)*0.6+wide*0.4);
+ return c*(1.0-0.45*mist)+vec3(0.016,0.022,0.080)+vec3(0.026,0.010,0.040)*den+vec3(0.040,0.026,0.062)*mist;}
 vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
+ float far=1.0-smoothstep(500.0,6500.0,foot);far*=far;vec3 lamps=vec3(0.0);if(night*far>0.0)lamps=cityNight(n,foot)*night*far;
+ vec3 td=vec3(0.0),ta=vec3(0.0);if(uCorOn>0.5)corTex(n,td,ta);float own=1.0-smoothstep(0.90,0.98,far);/* the supplied lamps and the old grid are gone where the short way begins */
+ if(day<=0.0&&far>0.98){if(uCorOn<0.5)return lamps*1.1;return mix(lamps*(0.85+0.9*ta.r),vec3(0.86,0.85,0.83)*0.006,ta.g*0.85);}
  vec3 q=n*uR;
  mat3 R1=mat3(0.819,0.0,0.574,0.0,1.0,0.0,-0.574,0.0,0.819),R2=mat3(0.966,0.0,-0.259,0.0,1.0,0.0,0.259,0.0,0.966);
  vec3 q1=R1*q,n1=R1*n,q2=R2*q,n2=R2*n;
@@ -1334,19 +1373,18 @@ vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
  float density=(0.30+0.95*smoothstep(0.28,0.72,dens))*(0.55+0.7*region)*(0.3+1.4*smoothstep(0.25,0.8,cluster));
  float b1=blocks(q1,n1,2600.0,foot),b2=blocks(q1+vec3(311.0),n1,640.0,foot),b3=blocks(q2+vec3(57.0),n2,170.0,foot);
  float arter=lines(q2,n2,7000.0,140.0,foot)*mix(0.35,1.0,step(0.4,h3(floor(q2/7000.0)+vec3(5.0)))),street=lines(q1,n1,1300.0,26.0,foot);
- float lit=density*(0.55*b1+0.4*b2+0.3*b3)+arter*1.5+street*0.45*density;
  vec3 warm=mix(vec3(1.0,0.56,0.20),vec3(1.0,0.84,0.58),h3(floor(q1/2600.0)+vec3(7.0)));
- vec3 lightc=warm*lit;
+ vec3 lightc=warm*density*(0.55*b1+0.4*b2+0.3*b3)*mix(1.0,0.12,far);
  vec3 dayc=mix(vec3(0.30,0.31,0.33),vec3(0.56,0.54,0.50),0.35*b1+0.35*b2+0.3*b3)*(0.8+0.3*region);
  dayc*=1.0-0.45*arter-0.25*street;
- if(uCorOn>0.5){vec3 td,ta;corTex(n,td,ta);
+ if(uCorOn>0.5){
   // From orbit the supplied surface shows; close in, the city grid keeps its own detail, tinted by it.
   float near=1.0-smoothstep(1500.0,9000.0,foot);vec3 tl=vec3(1.0,0.66,0.32)*ta.r*1.7;
-  vec3 texc=td*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+tl*night+tl*0.05*day;
-  vec3 proc=dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day*(0.5+1.4*dot(td,vec3(0.333)))+lightc*night*0.95*(0.25+2.5*ta.r);
-  vec3 col=mix(texc,proc,near*0.7);
+  vec3 texc=td*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+tl*night*(1.0-0.75*far)*own+tl*0.05*day;
+  vec3 proc=dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day*(0.5+1.4*dot(td,vec3(0.333)))+lightc*night*0.95*own*(0.25+2.5*ta.r);
+  vec3 col=mix(texc,proc,near*0.7)+lamps*(0.85+0.9*ta.r);
   vec3 cc=vec3(0.86,0.85,0.83)*(vec3(0.04)+uSunCol*max(0.0,sun))*(0.15+0.85*day);return mix(col,cc,ta.g*0.85);}
- return dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+lightc*night*0.95+lightc*0.08*day;}
+ return dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+lightc*night*0.95*own+lightc*0.08*day+lamps*1.1;}
 // Kuat: oceans, green and ochre continents, ice caps and cloud bands; the
 // shipyard cities light the coasts at night.
 vec3 kuat(vec3 n,float view,float foot,float sun,float day,float night,vec3 rd,vec3 sd,float wet,float cityK){
@@ -1361,7 +1399,6 @@ vec3 kuat(vec3 n,float view,float foot,float sun,float day,float night,vec3 rd,v
  float city=(land+coast*1.5)*(1.0-ice)*smoothstep(0.55,0.9,vn(n*140.0))*mix(0.35,1.0,smoothstep(0.6,0.9,vn(n*420.0)))*(1.0-cl*0.7);
  return dayc*day+vec3(1.0,0.72,0.42)*city*night*0.9*cityK;}
 // The lamps of Kuat's night side (2026-12-25, user「クアットの造船リングや都市地形も」, after a picture): grains of gold in clusters, and here and there a town whose rings and ways are seen, round or six-cornered. A pattern: the towns one comes down to (TOWN) are not the same ones.
-float kh(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float kuatLamps(vec3 n,float foot,float land){
  vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?1.0+step(0.0,n.x):a.y>a.z?3.0+step(0.0,n.y):5.0+step(0.0,n.z);vec2 g=f*7.0,c=floor(g);float s=0.0;
  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 k=c+vec2(float(i),float(j)),w=k+face*17.0;float r1=kh(w);if(r1>0.22)continue;vec2 q=g-k-0.5-0.35*vec2(kh(w+3.1)-0.5,kh(w+7.7)-0.5);float R=0.20+0.26*kh(w+1.3),l=length(q),o=l,t=kh(w+5.9)*1.05,cs=cos(t),sn=sin(t);if(l>R*1.5)continue;vec2 p=vec2(cs*q.x+sn*q.y,cs*q.y-sn*q.x),b=abs(p);if(kh(w+9.3)<0.5)o=max(b.x,b.x*0.5+b.y*0.866);o/=R;
@@ -2532,6 +2569,20 @@ function landSite(W, n, R, share, {flat = false, plain = flat/* a level field */
       const q = {steep: steep / N, wet: wet / N, slope: sum / N}, cost = flat ? q.slope + q.wet * 60 + q.steep * 40 : Math.abs(q.steep - hills) * 2.5 + Math.max(0, q.steep - .2) * 6 + Math.abs(q.wet - water) * 2.5 + Math.max(0, q.wet - .14) * 8 + (plain ? q.slope * .06 : share[1] > .25 ? -Math.min(9, q.slope) * .04/* in the mountains */ : 0) + bad / (2 * (nx + 1)) * 1.1 + r / 4e5; if (!best || cost < best.cost) best = {cost, uv: [u0, v0], ...q}; }
     return {S, ...best}; });
 }
+//HSITE-BEGIN
+// The place of a harbour (HARBOR) on a planet: a stretch of water as large as its wharves and islands with land behind it. high: the sines of how high the sun is to stand there, the most welcome first. → {n, x: the way out to sea, S, u, v, land: how much of what lies behind it is land}, or null; the same planet and sun give the same place.
+const HARBOR_SITE = Object.freeze({day: Object.freeze([.42, .55, .3, .68, .8]), dusk: Object.freeze([-.10, -.13, -.07, -.16, -.19, -.22, -.26, -.30]), turns: 420, e: Object.freeze([-.03, -.002]), ways: 16, near: 17000, tries: 60, ms: 700}), harborSites = new Map();
+function harborSite(planet, sun, high = HARBOR_SITE.day) {
+  const W = typeof World !== 'undefined' && planet?.world != null && planet.kind ? World.of(planet) : null, K = LAND.kinds[planet?.kind]; if (!W?.wet || !K || K.lava || K.ice) return null; const R = planet.radius, d0 = C.norm(sun), key = [W.key, R, high.join(), d0.map(x => x.toFixed(4))].join(); if (harborSites.has(key)) return harborSites.get(key);
+  const Q = HARBOR_SITE, base = Math.abs(d0[1]) < .99 ? [0, 1, 0] : [0, 0, 1], t0 = C.dot(base, d0), x = C.norm(base.map((v, i) => v - d0[i] * t0)), y = C.cross(d0, x), list = [], go = (n, a, d) => C.norm([0, 1, 2].map(i => n[i] + a[i] * d / R)), wet = n => World.at(W, n).e;
+  high.forEach((c, k) => { const s = Math.sqrt(1 - c * c); for (let i = 0; i < Q.turns; i++) { const b = (i + k * .25) * 2 * Math.PI / Q.turns, n = C.norm([0, 1, 2].map(j => d0[j] * c + (x[j] * Math.cos(b) + y[j] * Math.sin(b)) * s)), e = wet(n); if (!(e > Q.e[0] && e < Q.e[1])) continue; const p = C.norm(C.cross(n, d0)), q = C.cross(n, p); let sx = 0, sy = 0, m = 0;
+    for (let g = 0; g < Q.ways; g++) { const a = g * 2 * Math.PI / Q.ways, l = wet(go(n, [0, 1, 2].map(j => p[j] * Math.cos(a) + q[j] * Math.sin(a)), Q.near)); if (l > .001) { sx += Math.cos(a); sy += Math.sin(a); m++; } } const l = Math.hypot(sx, sy); if (!(m > 1) || l < m * .45) continue; list.push({n, x: [0, 1, 2].map(j => -(p[j] * sx + q[j] * sy) / l), cost: Math.abs(m - Q.ways * .36) + k * .6 + (1 - l / m) * 4}); } });
+  let out = null; const t1 = performance.now(); list.sort((a, b) => a.cost - b.cost); for (const q of list.slice(0, Q.tries)) { if (out && performance.now() - t1 > Q.ms) break; const at = World.frameAt(q.n, R), S = landOf(W, at); if (!S) break; const z = C.cross(q.x, q.n), look = (a, b) => { const g = C.norm([0, 1, 2].map(i => q.n[i] + (q.x[i] * a + z[i] * b) / R)), [u, v] = World.spotAt(at, g); return landAt(planet.kind, u, v, 200); }; let dry = 0, all = 0, land = 0, back = 0;
+    landWith(S, () => { for (let a = -1500; a <= 19000 && dry < all * .3 + 3; a += 2050) for (let b = -10000; b <= 10000; b += 2000) { const e = Math.hypot(a - 9000, b) < 9500 ? 3 : 1; all += e; if (look(a, b) > -1.2) dry += e; } for (let a = -21000; a <= -13000; a += 2000) for (let b = -9000; b <= 9000; b += 3000) { back++; if (look(a, b) > 0) land++; } });
+    const cost = dry / all * 10 + (1 - land / back) * 1.2 + q.cost * .05; if (dry / all < .06 && (!out || cost < out.cost)) { const [u, v] = World.spotAt(at, q.n); out = {n: q.n, x: q.x, S, u, v, land: land / back, dry: dry / all, cost}; if (cost < .35) break; } }
+  harborSites.set(key, out); return out;
+}
+//HSITE-END
 // The height of what a hull or a round meets: the ground, or the water over it.
 function landHeight(kind, u, v, fine) { const h = landAt(kind, u, v, fine); return Math.max(h, LAND.kinds[kind]?.sea > -5 ? 0 : -1e4, Math.abs(landAt.river) < 1 ? landAt.water : -1e4); }
 // The bare ground under a foot, and what stands over it (its water, else the ground itself), always as finely as the ground is drawn next to the eye.
@@ -2591,6 +2642,253 @@ vec3 hazeAt(vec3 rd,vec3 up,vec3 sun,vec3 sunCol,vec3 haze,float day){float s=do
 // A point of a model as the graphics card has it, 20 bytes instead of 32: place, way along the wall, normal and what it is (127: 1).
 function cityPack(f) { const n = f.length / 8, b = new ArrayBuffer(n * 20), F = new Float32Array(b), I = new Int8Array(b); for (let i = 0; i < n; i++) { const k = i * 8, j = i * 5, m = i * 20 + 16; F[j] = f[k]; F[j + 1] = f[k + 1]; F[j + 2] = f[k + 2]; F[j + 3] = f[k + 6]; for (let q = 0; q < 3; q++) I[m + q] = Math.round(f[k + 3 + q] * 127); I[m + 3] = f[k + 7]; } return F; }
 const cityPoints = (gl, a) => { gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(a.aNor, 4, gl.BYTE, true, 20, 16); gl.vertexAttribPointer(a.aWay, 1, gl.FLOAT, false, 20, 12); };
+//HARBOR-BEGIN
+// ---------- The harbour of the shipyards in the sea (2026-12-30) ----------
+// User「コレリアは「アソーカ」で出てきたような海上の造船施設を作って」「宇宙港とつながる軌道エレベータも作って」, with pictures of long wharves with round ends side by side, a ring among them, hulls on slips, an industrial shore; docs/sea-shipyard-2026-12-30.md. Our own lay-out and forms; ★ every size and share.
+// Bodies as the shipyard ring has them (YARD): each is one of a few forms, put up as often as it is needed in one drawing, and nothing of it is stored: the same seed gives the same harbour. Its frame: x out to sea, y up from the water, z along the shore; the ball of the planet falls away under it.
+// A body: {s: its form, p: its middle, h: its half sizes (m), yaw, m: what it is made of, seed, reach: how far off it is drawn (0: always)}. deck: m of the wharves over the water.
+const HARBOR = Object.freeze({deck: 44, wide: 11000, land: -15500, sea: 21000, from: 9e3/* m: over this height it is drawn by depths of its own */, far: 9e5, step: 420/* m the eye goes before what is near is gathered anew */,
+  ring: Object.freeze([4700, -900]), core: Object.freeze([13600, 1500])/* the middle of the wharf that is a design of its own (its pads, hall and traffic) */});
+const HARBOR_M = Object.freeze({stone: 0, house: 1, works: 2, steel: 3, hull: 4, tank: 5, line: 6, fire: 7, frame: 8, lift: 9, red: 10, crate: 11, street: 12, gleam: 20, beam: 21, smoke: 22});
+const HARBOR_FORMS = ['box', 'taper', 'round', 'stack', 'ball', 'wharf', 'skirt', 'ring', 'vault', 'lean', 'crane', 'portal', 'still', 'arches', 'gleam', 'tube', 'puff', 'leaf'], harborForm = k => HARBOR_FORMS.indexOf(k), HARBOR_HULLS = HARBOR_FORMS.length;
+// A form's faces: place and normal (−1 … 1), and two figures: of the wharf's forms which end a corner belongs to (their ends are round whatever their length), and how far out it lies on the water's gleam.
+function harborMesh(s) {
+  const out = []; if (s >= HARBOR_HULLS) { const f = yardForm(yardHullForm(YARD_HULL_KEYS[(s - HARBOR_HULLS) >> 2], (s - HARBOR_HULLS) & 3)); for (let i = 0; i < f.length; i += 6) out.push(f[i], f[i + 1], f[i + 2], f[i + 3], f[i + 4], f[i + 5], 0, 0); return new Float32Array(out); }
+  const face = (...v) => { const w = v.map(p => [p[0] + (p[3] || 0), p[1], p[2]])/* a wharf's long sides: its two ends drawn apart */, e = w[1].map((x, k) => x - w[0][k]), f = w[2].map((x, k) => x - w[0][k]); let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const l = Math.hypot(...n) || 1; n = n.map(x => x / l); for (let k = 2; k < v.length; k++) for (const p of [v[0], v[k - 1], v[k]]) out.push(p[0], p[1], p[2], ...n, p[3] || 0, p[4] || 0); };
+  const prism = (lo, hi, open) => { const n = lo.length; for (let k = 0; k < n; k++) { const j = (k + 1) % n; face(lo[j], lo[k], hi[k], hi[j]); } if (!open) { face(...hi.slice().reverse()); face(...lo); } };
+  const box = (x0, x1, y0, y1, z0, z1) => prism([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]);
+  const circle = (n, r, y, w) => Array.from({length: n}, (_, i) => { const a = (i + .5) * 2 * Math.PI / n; return [Math.cos(a) * r, y, Math.sin(a) * r, 0, w]; });
+  // the outline of a wharf: two half rounds, x counted in half widths from the middle of its own end
+  const ends = (y, r = 1, w = 0, n = 9) => [...Array.from({length: n + 1}, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / n; return [Math.cos(a) * r, y, Math.sin(a) * r, 1, w]; }), ...Array.from({length: n + 1}, (_, i) => { const a = Math.PI / 2 + i * Math.PI / n; return [Math.cos(a) * r, y, Math.sin(a) * r, -1, w]; })];
+  // a bar from a to b: upright ones t thick along x and u along z, level ones t across and u up
+  const beam = (a, b, t, u = t) => { const d = b.map((x, i) => x - a[i]), l = Math.hypot(...d), high = Math.abs(d[1]) > l * .5, m = Math.hypot(d[0], d[2]) || 1, P = high ? [1, 0, 0] : [-d[2] / m, 0, d[0] / m], Q = high ? [0, 0, 1] : [0, 1, 0], c = o => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => o.map((x, k) => x + P[k] * i * t + Q[k] * j * u)); prism(c(a), c(b)); };
+  switch (HARBOR_FORMS[s]) {
+    case 'box': box(-1, 1, -1, 1, -1, 1); break;
+    case 'taper': prism([[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], [[-.78, 1, -.78], [.78, 1, -.78], [.78, 1, .78], [-.78, 1, .78]]); break;
+    case 'round': prism(circle(14, 1, -1), circle(14, 1, 1)); break;
+    case 'stack': { const l = [[1, -1], [.8, -.35], [.7, .35], [.76, 1]].map(([r, y]) => circle(14, r, y)); for (let i = 0; i < 3; i++) prism(l[i], l[i + 1], i < 2); break; }
+    case 'ball': { const n = 7, at = (i, j) => { const a = -Math.PI / 2 + i * Math.PI / n, b = (j + (i % 2) / 2) * Math.PI / 6; return [Math.cos(a) * Math.cos(b), Math.sin(a), Math.cos(a) * Math.sin(b)]; }; for (let i = 0; i < n; i++) for (let j = 0; j < 12; j++) { const o = i % 2; if (i < n - 1) face(at(i + 1, j + (o ? 1 : 0)), at(i + 1, j + (o ? 0 : -1)), at(i, j)); if (i > 0) face(at(i, j), at(i, j + 1), at(i + 1, j + (o ? 1 : 0))); } break; }
+    case 'wharf': prism(ends(-1), ends(1)); break;
+    case 'skirt': prism(ends(-1, 1), ends(1, .86)); break;
+    case 'ring': { const n = 40, p = (i, r, y) => { const a = i * 2 * Math.PI / n; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, q = .84; for (let i = 0; i < n; i++) { face(p(i + 1, 1, -1), p(i, 1, -1), p(i, 1, 1), p(i + 1, 1, 1)); face(p(i, q, -1), p(i + 1, q, -1), p(i + 1, q, 1), p(i, q, 1)); face(p(i, q, 1), p(i + 1, q, 1), p(i + 1, 1, 1), p(i, 1, 1)); } break; }
+    case 'vault': { const n = 12, l = x => [[x, -1, -1], ...Array.from({length: n + 1}, (_, i) => { const a = Math.PI * (1 - i / n); return [x, -.25 + 1.25 * Math.sin(a), Math.cos(a)]; }), [x, -1, 1]]; const a = l(-1), b = l(1); for (let k = 0; k + 1 < a.length; k++) face(a[k], b[k], b[k + 1], a[k + 1]); face(...b); face(...a.slice().reverse()); break; }
+    // a wall that leans inward from its foot: its face toward +z is steep below and curves back
+    case 'lean': prism([[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], [[-1, -.35, -1], [1, -.35, -1], [1, -.35, .45], [-1, -.35, .45]], true); prism([[-1, -.35, -1], [1, -.35, -1], [1, -.35, .45], [-1, -.35, .45]], [[-1, .75, -1], [1, .75, -1], [1, .75, -.35], [-1, .75, -.35]], true); prism([[-1, .75, -1], [1, .75, -1], [1, .75, -.35], [-1, .75, -.35]], [[-1, 1, -1], [1, 1, -1], [1, 1, -.62], [-1, 1, -.62]]); break;
+    // a mast with a long flat bridge across its head; its reach along +x
+    case 'crane': for (const x of [-.075, .075]) for (const z of [-1, 1]) beam([x * 1.6 - .2, -1, z * .9], [x - .2, .62, z * .55], .014, .12); box(-.32, -.08, .6, .68, -.8, .8); for (const y of [-.5, -.1, .3]) box(-.29, -.11, y, y + .04, -.8, .8); box(-.62, 1, .74, .8, -.62, -.38); box(-.62, 1, .74, .8, .38, .62); box(-.62, 1, .9, .93, -.6, .6); for (let i = 0; i < 9; i++) beam([-.55 + i * .17, .8, -.5 + (i % 2)], [-.47 + i * .17, .9, -.5 + (i % 2)], .008, .06); box(-.62, -.42, .66, .92, -.9, .9); box(-.26, -.14, .68, .76, -.7, .7); box(.42, .54, .64, .74, -.7, .7); beam([.48, .64, 0], [.48, -.12, 0], .003, .02); box(.45, .51, -.2, -.12, -.2, .2); break;
+    case 'portal': for (const x of [-1, 1]) for (const z of [-1, 1]) beam([x * .95, -1, z], [x * .86, .7, z * .35], .035, .13); for (const x of [-.9, .9]) box(x - .03, x + .03, -.2, -.1, -.6, .6); box(-1.25, 1.25, .7, .92, -.42, -.12); box(-1.25, 1.25, .7, .92, .12, .42); box(-.3, -.08, .92, 1.08, -.6, .6); box(.5, .68, .92, 1.08, -.6, .6); beam([-.2, .7, 0], [-.2, .1, 0], .006, .05); break;
+    case 'still': prism(circle(10, .42, -1), circle(10, .42, .8)); prism(circle(10, .5, .8), circle(10, .3, 1)); for (const y of [-.55, -.1, .35, .72]) prism(circle(10, .78, y), circle(10, .78, y + .025)); for (const a of [.6, 2.6, 4.4]) beam([Math.cos(a) * .7, -1, Math.sin(a) * .7], [Math.cos(a) * .7, .75, Math.sin(a) * .7], .05, .05); break;
+    // the open roof over a dock: ribs with purlins between them, along x
+    case 'arches': { const n = 10, p = (x, i, r) => { const a = Math.PI * (i / n); return [x, -1 + 2 * r * Math.sin(a), Math.cos(a) * r]; }; for (let k = 0; k < 9; k++) { const x = -1 + k * .25; for (let i = 0; i < n; i++) { const a = p(x - .02, i, 1), b = p(x - .02, i + 1, 1), c = p(x - .02, i + 1, .95), d = p(x - .02, i, .95), o = q => [q[0] + .04, q[1], q[2]]; face(a, b, c, d); face(o(d), o(c), o(b), o(a)); face(b, a, o(a), o(b)); face(d, c, o(c), o(d)); } } for (let i = 1; i < n; i++) { const a = p(-1, i, .975), b = p(1, i, .975); beam(a, b, .006, .012); } for (const i of [0, 1, 2, 7, 8, 9]) { const a = p(-1, i, .985), b = p(-1, i + 1, .985), c = p(1, i + 1, .985), d = p(1, i, .985); face(a, d, c, b); face(b, c, d, a); } break; }
+    case 'gleam': { const a = ends(0, 1, 1), b = ends(0, 1, 0); for (let k = 0; k < a.length; k++) { const j = (k + 1) % a.length; face(a[j], a[k], b[k], b[j]); } break; }
+    case 'tube': { const a = circle(12, 1, -1), b = circle(12, 1, 1); prism(a, b, true); break; }
+    case 'puff': face([-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]); break;
+    case 'leaf': face([-1, 0, 1], [1, 0, 1], [1, 0, -1], [-1, 0, -1]); break;
+  }
+  return new Float32Array(out);
+}
+const harborKept = new Map();
+// The harbour of a seed: {list: its bodies, lift: {at, foot}: where the lift to the port stands}. lift: whether one goes up from its ring.
+function harborOf(seed = 0, core = true) {
+  const key = seed + '|' + core, was = harborKept.get(key); if (was) return was; const D = HARBOR.deck, M = HARBOR_M, list = []; let n = 0; const r = () => cityRand(seed, n++, 900), R = (a, b) => a + (b - a) * r();
+  const put = (s, x, y, z, hx, hy, hz, m, o = {}) => { const q = {s: typeof s === 'number' ? s : harborForm(s), p: [x, y, z], h: [hx, hy, hz], yaw: 0, m, seed: r(), reach: 0, ...o}; list.push(q); return q; };
+  const reach = k => 2600 + k * 105/* m, of a body so large */;
+  // in the frame of a wharf turned by yaw about x, z: along, up, across
+  const at = (x, z, yaw) => { const c = Math.cos(yaw), v = Math.sin(yaw); return (s, a, y, b, hx, hy, hz, m, o = {}) => put(s, x + a * c + b * v, y, z + b * c - a * v, hx, hy, hz, m, {...o, yaw: yaw + (o.yaw || 0)}); };
+  // the body of a wharf: a foot that spreads under the water's edge, its wall, a lip with lamps, and their gleam on the water
+  const wharf = (x, z, half, w, yaw, top = D) => { const P = at(x, z, yaw); P('skirt', 0, -4, 0, half + w * .10 + 10, 20, w * 1.10 + 10, M.stone); P('wharf', 0, (top + 8) / 2, 0, half, (top - 8) / 2, w, M.stone); P('wharf', 0, top - 6, 0, half + 5, 2.4, w + 5, M.line); P('gleam', 0, .9, 0, half, 130 + w * .45, w, M.gleam); return P; };
+  // houses and works on a field of a wharf: rows with lanes, the higher toward `peak`; a street of lamps down the middle
+  const town = (P, a0, a1, b0, b1, y, {cell = 92, tall = 60, peak = .5, fill = .86, big = .12, street = true} = {}) => {
+    const nb = Math.max(1, Math.round((b1 - b0) / cell)), cb = (b1 - b0) / nb, na = Math.max(1, Math.round((a1 - a0) / (cell * 1.25))), ca = (a1 - a0) / na;
+    if (street && nb > 1) { const m = nb >> 1; for (let i = 0; i < na; i += 6) { const l = Math.min(6, na - i) * ca / 2; P('leaf', a0 + i * ca + l, y + .7, b0 + m * cb, l, 1, 11, M.street, {reach: 3.2e4}); } }
+    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { if (r() > fill) continue; const u = (i + .5) / na, k = 1 - Math.min(1, Math.abs(u - peak) * 1.7), wide = r() < big && i + 1 < na, hx = ca * (wide ? .92 : .5) - R(5, 13), hz = cb * .5 - R(5, 12), h = (10 + tall * Math.pow(r(), 2.1) * (.55 + .75 * k)) * (wide ? .8 : 1), a = a0 + (i + (wide ? 1 : .5)) * ca, b = b0 + (j + .5) * cb, c = r(), m = c < .46 ? M.house : c < .86 ? M.works : M.crate, f = c > .80 && c < .86 ? 'vault' : r() < .28 ? 'taper' : 'box'; if (wide) i++;
+      P(f, a, y + h, b, hx, h, hz, m, {reach: reach(Math.max(h * 1.6, hx, hz) * 1.7)});
+      if (h > 13 && f === 'box') { const e = R(.3, .62), g = R(3, 11); P('box', a + hx * (1 - e) * (r() * 2 - 1), y + 2 * h + g, b + hz * (1 - e) * (r() * 2 - 1), hx * e, g, hz * e, m === M.crate ? M.works : m, {reach: reach(g * 2 + 14)}); }
+      if (r() < .05) P('round', a, y + 2 * h + 14, b, R(3, 6), R(12, 22), R(3, 6), M.steel, {reach: reach(34)}); } };
+  const smoke = (x, y, z, w, k = 7) => { for (let i = 0; i < k; i++) put('puff', x, y, z, w, 0, 0, M.smoke, {seed: (i + r() * .5) / k, reach: 2.6e4}); };
+  const stacks = (P, x, z, yaw, a, b, k, gap, w, h) => { for (let i = 0; i < k; i++) { P('stack', a + i * gap, D + h, b, w, h, w, M.stone, {tone: 1}); P('ring', a + i * gap, D + 2 * h + 1, b, w * .8, 3, w * .8, M.red, {reach: 2.6e4}); const c = Math.cos(yaw), v = Math.sin(yaw), A = a + i * gap; smoke(x + A * c + b * v, D + 2 * h, z + b * c - A * v, w * .8, 6); } };
+  const crane = (P, a, b, yaw, h, long, y = D) => P('crane', a, y + h, b, long, h, 13 + h * .05, M.steel, {yaw, reach: 3.4e4});
+  // a slip on a wharf: a sunken floor between low walls, a hull at some stage of its building, frames across it and cranes beside it
+  const slip = (P, a, w, key, stage, turn = 1) => { const [L, wide, high] = YARD_HULLS[key], S = YARD_HULL_KEYS.indexOf(key); P('box', a, D + 3, 0, L / 2 + 60, 3, wide / 2 + 46, M.stone, {tone: .6}); for (const e of [-1, 1]) { P('box', a, D + 15, e * (wide / 2 + 62), L / 2 + 50, 15, 12, M.stone, {tone: .3}); P('leaf', a, D + 6.6, e * (wide / 2 + 32), L / 2 + 40, 1, 10, M.street, {reach: 5e4}); }
+    P(HARBOR_HULLS + S * 4 + stage, a, D + 22 + high / 2, 0, wide / 2, high / 2, L / 2, stage > 1 ? M.frame : M.hull, {yaw: turn > 0 ? Math.PI / 2 : -Math.PI / 2, raw: stage}); for (let i = 0, k = Math.max(3, Math.round(L / 190)); i < k; i++) P('box', a - L * .42 + i * L * .84 / (k - 1), D + 12, 0, 11, 10, wide * .3, M.steel, {reach: 1.4e4});
+    const span = Math.min(wide / 2 + 62, w - 50); if (stage || L < 1000) P('portal', a + L * (stage > 1 ? .2 : -.1), D + high * .75 + 60, 0, span, high * .75 + 60, 34, M.steel, {yaw: Math.PI / 2, reach: 6e4}); for (let i = 0, k = Math.max(2, Math.round(L / 420)); i < k; i++) for (const e of [-1, 1]) crane(P, a - L * .38 + (i + (e > 0 ? .5 : 0)) * L * .8 / k, e * Math.min(span + 26, w - 70), e > 0 ? Math.PI / 2 : -Math.PI / 2, high * .55 + R(60, 90), Math.min(wide * .42, 330) + 60); };
+  // a dock under an open roof: walls that lean, ribs in a flat arch over them, a hull inside, the cores of its drives laid up along the sides; open at both ends
+  const hall = (P, a, k, yaw, key, stage, y = D) => { const c = Math.cos(yaw), v = Math.sin(yaw), Q = (s, u, h, w, hx, hy, hz, m, o = {}) => P(s, a + u * c + w * v, y + h, w * c - u * v, hx, hy, hz, m, {...o, yaw: yaw + (o.yaw || 0)}), S = YARD_HULL_KEYS.indexOf(key), [L, wide, high] = YARD_HULLS[key], W = 250 * k, l = 330 * k;
+    Q('box', 0, 2, 0, l + 60, 2, W + 90 * k, M.stone, {tone: .7}); for (const e of [-1, 1]) { Q('lean', 0, 88 * k, e * (W + 52 * k), l, 88 * k, 52 * k, M.stone, {yaw: e > 0 ? Math.PI : 0}); for (let i = 0; i < 9; i++) Q('lean', (i - 4) * l * .245, 94 * k, e * (W + 30 * k), 9 * k, 94 * k, 74 * k, M.stone, {yaw: e > 0 ? Math.PI : 0, tone: 1}); for (let i = 0; i < 6; i++) { Q('round', (i - 2.5) * l * .32, 26 * k, e * W * .72, 17 * k, 30 * k, 17 * k, M.tank, {pitch: true}); Q('box', (i - 2.5) * l * .32, 7 * k, e * W * .72, 22 * k, 5 * k, 30 * k, M.steel); } Q('leaf', 0, 4.6, e * W * .45, l, 1, 9, M.street); for (const u of [-.55, .35]) Q('box', u * l, 186 * k, e * W * .55, 9 * k, 8 * k, W * .55, M.steel); }
+    Q('arches', 0, 176 * k + 62 * k, 0, l, 62 * k, W + 26 * k, M.steel); Q('box', l * .8, 200 * k, 0, 16 * k, 13 * k, W + 20 * k, M.house); Q('taper', l * .8, 194 * k, 0, 26 * k, 22 * k, 58 * k, M.house, {bands: 1}); if (S >= 0) { const f = Math.min(1, W * 1.25 / wide); P(HARBOR_HULLS + S * 4 + stage, a, y + 20 + high * f / 2, 0, wide * f / 2, high * f / 2, L * f / 2, stage > 1 ? M.frame : M.hull, {yaw: yaw + Math.PI / 2, raw: stage}); } };
+  // ---- the great wharves, side by side, out from the shore ----
+  // [z, from, to, half its width, what stands on it]
+  const W = [[-9300, -2400, 3600, 430, 'works'], [-7900, -2400, 6200, 520, 'town'], [-6350, -2400, 7600, 480, 'fires'], [-4350, -2400, 8700, 840, 'slipsA'], [-900, -2400, 10100, 760, 'ring'], [1500, -2400, 8400, 800, 'slipsB'], [3700, -2400, 6900, 470, 'town'], [5150, -2400, 7400, 430, 'fires'], [6700, -2400, 5200, 560, 'slipsC'], [8500, -2400, 4300, 520, 'tanks']];
+  for (const [z, x0, x1, w, kind] of W) {
+    const x = (x0 + x1) / 2, half = (x1 - x0) / 2, P = wharf(x, z, half, w, 0), a0 = -half, end = half - w * .8, edge = (b0, b1, o) => { for (const e of [-1, 1]) town(P, a0, end, e > 0 ? b0 : -b1, e > 0 ? b1 : -b0, D, o); };
+    if (kind === 'town') { town(P, a0, end - 800, -w + 46, w - 46, D, {tall: 74, peak: .42}); stacks(P, x, z, 0, end - 2100, w * .1, 3, 420, 62, 120); }
+    else if (kind === 'fires') { town(P, a0, end - 620, -w + 40, -60, D, {tall: 46}); town(P, a0, end - 620, 110, w - 40, D, {tall: 52, peak: .7}); for (let a = a0 + 300; a < end - 900; a += R(620, 1100)) { P('box', a, D + 9, 24, 150, 6, 34, M.fire); for (const e of [-1, 1]) P('box', a, D + 34, 24 + e * 46, 168, 30, 9, M.stone, {tone: .7}); for (let i = 0; i < 5; i++) P('box', a - 140 + i * 70, D + 66, 24, 5, 4, 54, M.steel, {reach: 1.6e4}); if (r() < .7) { P('tube', a, D + 520, 24, 74, 500, 74, M.beam); smoke(x + a, D + 40, z + 24, 60, 5); } } }
+    else if (kind === 'works') town(P, a0, end - 850, -w + 40, w - 40, D, {tall: 40, big: .4});
+    else if (kind === 'tanks') { town(P, a0, end - 1300, -w + 40, w - 40, D, {tall: 40}); for (let i = 0; i < 7; i++) { const a = end - 1150 + (i % 4) * 330, b = i < 4 ? -190 : 170, q = 84 + (i % 3) * 16; P('round', a, D + 60, b, q * .78, 60, q * .78, M.works); P('ball', a, D + 120 + q * .7, b, q, q, q, M.tank); } }
+    else if (kind === 'ring') {
+      const c = HARBOR.ring[0] - x; edge(330, w - 44, {tall: 58, peak: .3}); town(P, a0, c - 900, -250, 250, D, {tall: 86, peak: .7}); town(P, c + 900, end - 900, -250, 250, D, {tall: 66, peak: .2}); stacks(P, x, z, 0, end - 620, 60, 3, 430, 84, 170);
+      // the ring: steps of stone round a court, ways over the water to it
+      P('round', c, D * .5, 0, 1130, D * .5 + 3, 1130, M.stone); P('ring', c, D - 4, 0, 1138, 3, 1138, M.line); for (const [q, h] of [[1040, 34], [880, 62], [735, 96]]) { P('ring', c, D + h, 0, q, h, q, M.house, {bands: 1}); P('ring', c, D + 2 * h + 2, 0, q * .985, 2.5, q * .985, M.line); } P('round', c, D + 9, 0, 560, 9, 560, M.stone, {tone: .5});
+      for (let i = 0; i < 12; i++) { const a = (i + .5) * Math.PI / 6; P('lean', c + Math.cos(a) * 1010, D + 88, Math.sin(a) * 1010, 26, 88, 120, M.stone, {yaw: Math.PI / 2 - a}); } }
+    else { // slips
+      const K = {slipsA: [[-3900, 'imperial2', 0], [-2050, 'imperial2', 1], [-200, 'imperial2', 2], [1450, 'victory', 0], [2850, 'venator', 1]], slipsB: [[-3500, 'venator', 0], [-2150, 'venator', 1], [-700, 'imperial2', 1], [1150, 'imperial2', 0]], slipsC: [[-2300, 'acclamator', 0], [-1350, 'acclamator', 2], [-420, 'victory', 1], [650, 'dreadnaught_vwing', 0], [1500, 'dreadnaught_vwing', 1], [2300, 'arquitens_546', 0]]}[kind];
+      for (const [a, k, st] of K) if (YARD_HULLS[k]) slip(P, a, w, k, st); edge(w - 230 + (kind === 'slipsC' ? 60 : 0), w - 40, {tall: 26, cell: 84, street: false, fill: .7}); if (kind !== 'slipsB') town(P, end - 300, half - w * .35, -w * .5, w * .5, D, {tall: 44}); }
+    { const H = {works: [1.15, 'arquitens_546', 1], fires: [1, z > 0 ? 'dreadnaught_vwing' : 'arquitens_546', 2], slipsB: [1.9, 'acclamator', 1], town: [1.2, 'dreadnaught_vwing', 1]}[kind]; if (H) hall(P, half - w * (1 - Math.sqrt(1 - Math.min(.97, 345 * H[0] / w) ** 2)) - 330 * H[0] - 75, H[0], 0, H[1], H[2]); }/* where the round of the end is wide enough for it */
+    // cranes along the edges, piles in the water
+    for (let a = a0 + 500; a < end; a += R(900, 1500)) { const e = r() < .5 ? -1 : 1; crane(P, a, e * (w - 30), e > 0 ? Math.PI / 2 : -Math.PI / 2, R(70, 120), R(150, 230)); }
+  }
+  // the channels between them: ways over the water, pipes beside them
+  const bridge = (x, z0, z1, y = 26, w = 15) => { const z = (z0 + z1) / 2, h = Math.abs(z1 - z0) / 2; put('box', x, y, z, w, 4, h, M.stone, {tone: .4}); put('box', x, y + 7, z, w * .3, 3, h, M.line, {reach: 4e4, way: true}); for (const e of [-1, 1]) put('round', x + e * (w + 8), y - 3, z, 6, h, 6, M.steel, {pitch: true, reach: 2.4e4}); for (let i = 0, k = Math.max(1, Math.round(h / 90)); i < k; i++) put('box', x, y / 2 - 8, z - h + (i + .5) * 2 * h / k, w * .8, y / 2 + 6, 7, M.stone, {reach: 1.4e4}); };
+  for (let i = 0; i + 1 < W.length; i++) { const a = W[i], b = W[i + 1], x1 = Math.min(a[2], b[2]) - 900; for (let x = -1700 + r() * 500; x < x1; x += R(1500, 2600)) if (Math.hypot(x - HARBOR.ring[0]) > 1300 || Math.abs(a[0] + b[0]) > 9000) bridge(x, a[0] + a[3] - 6, b[0] - b[3] + 6); }
+  // ---- the made land behind them, up to the coast: works without end ----
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) { if (i > 1 && (j === 0 || j === 6) && r() < .7) continue; const g = i ? R(.72, 1) : 1, k = R(.80, 1), x = -3950 - i * 3150 + (i ? R(-90, 90) : 0), z = -9300 + j * 3100 + R(-120, 120), hx = 1560 * (i ? .55 + .45 * g : 1), hz = 1470 * k, y = D - 2 + (i + j) % 3 * 3; put('box', x, y / 2 - 12, z, hx, y / 2 + 12, hz, M.stone); put('box', x, y - 6, z, hx + 4, 2, hz + 4, M.line, {reach: 6e4}); const P = at(x, z, 0), f = r();
+    town(P, -hx + 50, hx - 50, -hz + 50, hz - 50, y, {cell: i ? 190 : 150, tall: i ? 74 : 92, peak: r(), fill: .82, big: .22});
+    if (f < .34) stacks(P, x, z, 0, R(-900, 100), R(-900, 900), 4, 260, 58, R(110, 170)); else if (f < .62) for (let k = 0; k < 5; k++) { const a = R(-1200, 1200), b = R(-1200, 1200), q = R(80, 125); P('round', a, y + 70, b, q * .8, 70, q * .8, M.works); P('ball', a, y + 140 + q * .7, b, q, q, q, M.tank); } else { const a = R(-700, 700), b = R(-900, 900); P('box', a, y + 9, b, 260, 6, 44, M.fire); for (const e of [-1, 1]) P('box', a, y + 44, b + e * 62, 285, 40, 12, M.stone, {tone: .7}); P('tube', a, y + 620, b, 90, 600, 90, M.beam); smoke(x + a, y + 60, z + b, 80, 6); }
+    for (let k = 0; k < 3; k++) P('still', R(-1300, 1300), y + 95, R(-1300, 1300), 34, 95, 34, M.steel, {reach: 2.4e4}); if (r() < .6) P('taper', R(-1100, 1100), y + 190, R(-1100, 1100), 70, 190, 62, M.house, {bands: 1}); if (r() < .7) P('lean', R(-800, 800), y + 120, R(-800, 800), 420, 120, 190, M.stone, {yaw: r() < .5 ? 0 : Math.PI}); }
+  // ---- the islands before it ----
+  const taken = W.map(([z, , x1, w]) => [x1 - 1500, z, 2400, w]); if (core) taken.push([HARBOR.core[0], HARBOR.core[1], 2300, 1500]);
+  for (let k = 0, t = 0; k < 24 && t < 700; t++) { const x = R(6200, HARBOR.sea), z = R(-HARBOR.wide, HARBOR.wide), half = R(520, 1250), w = half * R(.19, .27), yaw = r() < .68 ? R(-.06, .06) : r() < .5 ? R(.5, 1.1) : R(-1.1, -.5), far = Math.hypot(half, w) + 160; if (taken.some(([a, b, c, d]) => Math.abs(x - a) < c * Math.abs(Math.cos(0)) + half * Math.abs(Math.cos(yaw)) + w + 220 && Math.abs(z - b) < d + half * Math.abs(Math.sin(yaw)) + w + 220)) continue; void far; k++; taken.push([x, z, half * Math.abs(Math.cos(yaw)) + w, half * Math.abs(Math.sin(yaw)) + w]);
+    const P = wharf(x, z, half, w, yaw, 30), y = 32; P('wharf', -half * .06, y + 11, 0, half * .84, 11, w * .72, M.house, {bands: 1}); P('wharf', -half * .12, y + 30, 0, half * .66, 9, w * .5, M.house, {bands: 1}); town(P, -half * .7, half * .48, -w * .42, w * .42, y + 38, {cell: 62, tall: 17, street: false, fill: .8}); for (const e of [-1, 1]) if (r() < .7) crane(P, half * R(-.5, .6), e * w * .82, e > 0 ? Math.PI / 2 : -Math.PI / 2, R(45, 70), R(90, 150), y); if (r() < .4) { P('round', half * .7, y + 34, 0, w * .3, 34, w * .3, M.works); P('ball', half * .7, y + 68 + w * .2, 0, w * .36, w * .36, w * .36, M.tank); } if (r() < .5) smoke(x, y + 60, z, 26, 4);
+    if (k > 1 && r() < .75) { const q = taken.filter((q, i) => i >= W.length + (core ? 1 : 0) && i < taken.length - 1).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0]; if (q) { const l = Math.hypot(q[0] - x, q[1] - z); if (l < 5200) { const a = Math.atan2(-(q[1] - z), q[0] - x); put('box', (x + q[0]) / 2, 14, (z + q[1]) / 2, l / 2, 3, 9, M.stone, {yaw: a, tone: .4}); put('box', (x + q[0]) / 2, 18, (z + q[1]) / 2, l / 2, 1, 2, M.line, {yaw: a, reach: 4e4, way: true}); } } } }
+  const out = {key, list, lift: {at: HARBOR.ring, foot: D + 18}}; if (harborKept.size > 6) harborKept.clear(); harborKept.set(key, out); return out;
+}
+// ---------- The lift to the port in orbit ----------
+// Its shaft goes up from the ring to `top` m (a low orbit: the planets of the game stand still, so a station there stands over one place, as those with a gate do, C.GATE.altM). ★ three rails about a core, tied by a collar every so often, a foot that spreads into the ring; cars on each rail, going up on one and down on the next.
+const LIFT = Object.freeze({r: 46/* m, from its middle to a rail */, core: 21, rail: 9, tie: 2500, foot: 2600/* m: up to here its struts reach */, cars: 4/* on each rail */, speed: 620/* m/s at most */, acc: 9, stop: 90/* s at each end */, car: Object.freeze([15, 34, 13])});
+const liftKept = new Map();
+function liftOf(top, foot = 0) {
+  const key = top + '|' + foot, was = liftKept.get(key); if (was) return was; const M = HARBOR_M, l = [], put = (s, x, y, z, hx, hy, hz, m, o = {}) => l.push({s: harborForm(s), p: [x, y, z], h: [hx, hy, hz], yaw: 0, m, seed: cityRand(l.length, 3, 901), reach: 0, ...o}), n = Math.ceil((top - foot) / LIFT.tie), S = (top - foot) / n;
+  for (let i = 0; i < n; i++) { const y = foot + (i + .5) * S; put('round', 0, y, 0, LIFT.core, S / 2, LIFT.core, M.lift); for (let k = 0; k < 3; k++) { const a = k * 2 * Math.PI / 3; put('box', Math.cos(a) * LIFT.r, y, Math.sin(a) * LIFT.r, LIFT.rail, S / 2, LIFT.rail * .7, M.lift, {yaw: -a, tone: 1}); } put('round', 0, y + S / 2 - 14, 0, LIFT.r + 20, 14, LIFT.r + 20, M.lift, {tone: 2}); put('ring', 0, y + S / 2 - 30, 0, LIFT.r + 24, 3, LIFT.r + 24, M.line); for (let e = 1; e < 6; e++) put('ring', 0, foot + (i + e / 6) * S, 0, LIFT.r + 13, 5, LIFT.r + 13, M.lift, {reach: 1.6e4, tone: 2}); }
+  // the foot: buttresses in steps out to the court of the ring
+  for (const [h, w, k] of [[900, 150, 6], [320, 300, 6], [110, 420, 12]]) { put('stack', 0, foot + h / 2, 0, w * .52, h / 2, w * .52, M.lift, {tone: 1}); for (let i = 0; i < k; i++) { const a = (i + .5) * 2 * Math.PI / k; put('lean', Math.cos(a) * w * .72, foot + h * .5, Math.sin(a) * w * .72, w * .07 + 8, h * .5, w * .5, M.stone, {yaw: Math.PI / 2 - a}); } } put('ring', 0, foot + 6, 0, 470, 5, 470, M.line);
+  // where it meets the port: a head that widens under it
+  put('stack', 0, top - 420, 0, 130, 420, 130, M.lift, {tone: 1}); put('round', 0, top - 60, 0, 260, 50, 260, M.lift, {tone: 2}); put('ring', 0, top - 112, 0, 268, 4, 268, M.line);
+  const out = {key, list: l, top, foot}; if (liftKept.size > 8) liftKept.clear(); liftKept.set(key, out); return out;
+}
+// Where the cars are at a time t (s): [{y: over the water, a: which rail, up: 1 or −1, v: m/s}]. They set out one after the other, gain speed, run and brake; at both ends they stand and are loaded.
+function liftCars(L, t) {
+  const s = L.top - 260 - (L.foot + 60), T = LIFT, ramp = T.speed / T.acc, way = T.speed * ramp, run = s > way ? s / T.speed + ramp : 2 * Math.sqrt(s / T.acc), turn = 2 * (run + T.stop), out = [];
+  const pos = q => { if (s <= way) { const h = run / 2; return q < h ? [T.acc * q * q / 2, T.acc * q] : [s - T.acc * (run - q) ** 2 / 2, T.acc * (run - q)]; } return q < ramp ? [T.acc * q * q / 2, T.acc * q] : q > run - ramp ? [s - T.acc * (run - q) ** 2 / 2, T.acc * (run - q)] : [way / 2 + T.speed * (q - ramp), T.speed]; };
+  for (let a = 0; a < 3; a++) for (let k = 0; k < T.cars; k++) { const q = ((t + (k + a / 3) * turn / T.cars) % turn + turn) % turn, up = q < run + T.stop, z = up ? Math.min(run, q) : Math.max(0, turn - T.stop - q), [y, v] = pos(Math.max(0, z)); out.push({y: L.foot + 60 + y, a, up: up ? 1 : -1, v: up && q > run || !up && turn - T.stop - q < 0 ? 0 : v}); }
+  return out;
+}
+// ---------- What of the harbour is solid ----------
+// Its bodies as plain shapes in the harbour's frame (y over the water): an upright box turned by yaw, an upright cylinder, a ball. A form of several pieces gives several, so that one flies between a crane's legs or through a dock; lamps, smoke, streets and pipes are none.
+const HARBOR_CELL = 320/* m, the squares they are looked up by */;
+const HARBOR_PIECES = Object.freeze({ // [middle, half size] of its boxes, in shares of the body's own
+  box: [[0, 0, 0, 1, 1, 1]], taper: [[0, 0, 0, .9, 1, .9]], vault: [[0, -.15, 0, 1, .85, 1], [0, .8, 0, 1, .2, .55]],
+  lean: [[0, -.67, -.12, 1, .33, .88], [0, .2, -.5, 1, .55, .5], [0, .87, -.75, 1, .13, .25]],
+  crane: [[-.2, -.19, .72, .14, .81, .16], [-.2, -.19, -.72, .14, .81, .16], [.19, .8, .5, .81, .14, .14], [.19, .8, -.5, .81, .14, .14], [-.5, .8, 0, .12, .14, .9]],
+  portal: [[-.92, -.15, .68, .09, .85, .33], [-.92, -.15, -.68, .09, .85, .33], [.92, -.15, .68, .09, .85, .33], [.92, -.15, -.68, .09, .85, .33], [0, .81, 0, 1.25, .12, .42]],
+  arches: [[0, -.55, .95, 1, .45, .06], [0, -.55, -.95, 1, .45, .06], [0, .3, .78, 1, .4, .1], [0, .3, -.78, 1, .4, .1], [0, .9, 0, 1, .12, .68]],
+});
+const harborSolids = new Map(), hullPieces = new Map();
+// A hull on its slip, in slices along its length: the box about each.
+function harborHullPieces(s) {
+  const was = hullPieces.get(s); if (was) return was; const M = harborMesh(s), n = 10, box = Array.from({length: n}, () => [1, -1, 1, -1]);
+  for (let i = 0; i < M.length; i += 24) { const p = [0, 8, 16].map(k => [M[i + k], M[i + k + 1], M[i + k + 2]]); for (let a = 0; a <= 3; a++) for (let b = 0; a + b <= 3; b++) { const q = [0, 1, 2].map(k => (p[0][k] * a + p[1][k] * b + p[2][k] * (3 - a - b)) / 3), l = box[Math.max(0, Math.min(n - 1, Math.floor((q[2] + 1) / 2 * n)))]; l[0] = Math.min(l[0], q[0]); l[1] = Math.max(l[1], q[0]); l[2] = Math.min(l[2], q[1]); l[3] = Math.max(l[3], q[1]); } }
+  const out = box.flatMap(([a, b, c, d], i) => b > a && d > c ? [[(a + b) / 2, (c + d) / 2, -1 + (i + .5) * 2 / n, (b - a) / 2, (d - c) / 2, 1 / n]] : []); hullPieces.set(s, out); return out;
+}
+// The shapes of a harbour's bodies and the squares they stand in: {of: Map square -> shapes, top: the highest, span: how far they reach along x and z}.
+function harborSolidOf(H) {
+  const was = harborSolids.get(H.key); if (was) return was; const of = new Map(), D = HARBOR_CELL, span = [Infinity, -Infinity, Infinity, -Infinity]; let top = 0, n = 0;
+  const add = q => { n++; top = Math.max(top, q.y + q.hy); const c = Math.abs(q.c ?? 1), s = Math.abs(q.s ?? 0), ex = q.r || q.hx * c + q.hz * s, ez = q.r || q.hx * s + q.hz * c; span[0] = Math.min(span[0], q.x - ex); span[1] = Math.max(span[1], q.x + ex); span[2] = Math.min(span[2], q.z - ez); span[3] = Math.max(span[3], q.z + ez); for (let i = Math.floor((q.x - ex) / D); i <= Math.floor((q.x + ex) / D); i++) for (let j = Math.floor((q.z - ez) / D); j <= Math.floor((q.z + ez) / D); j++) { const k = i * 8192 + j; let l = of.get(k); if (!l) of.set(k, l = []); l.push(q); } };
+  for (const b of H.list) {
+    if (b.m >= 20 || b.m === HARBOR_M.line || b.m === HARBOR_M.street || b.m === HARBOR_M.red) continue; const f = HARBOR_FORMS[b.s], [x, y, z] = b.p; let [hx, hy, hz] = b.h; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), box = ([a, u, w, i, j, k]) => add({x: x + c * a * hx + s * w * hz, y: y + u * hy, z: z + c * w * hz - s * a * hx, hx: i * hx, hy: j * hy, hz: k * hz, c, s});
+    if (b.s >= HARBOR_HULLS) harborHullPieces(b.s).forEach(box);
+    else if (b.pitch) { [hy, hz] = [hz, hy]; box([0, 0, 0, 1, 1, 1]); }/* lies along z */
+    else if (f === 'round' || f === 'stack' || f === 'still') add({x, y, z, r: hx * (f === 'stack' ? .85 : f === 'still' ? .7 : 1), hy});
+    else if (f === 'ball') add({x, y, z, r: hx, hy, ball: true});
+    else if (f === 'wharf') { box([0, 0, 0, (hx - hz) / hx, 1, 1]); for (const e of [-1, 1]) add({x: x + e * c * (hx - hz), y, z: z - e * s * (hx - hz), r: hz, hy}); }
+    else if (f === 'ring') { const k = 24, w = hx * Math.tan(Math.PI / k); for (let i = 0; i < k; i++) { const a = i * 2 * Math.PI / k; add({x: x + Math.cos(a) * hx * .92, y, z: z + Math.sin(a) * hx * .92, hx: hx * .08, hy, hz: w, c: Math.cos(-a), s: Math.sin(-a)}); } }
+    else if (HARBOR_PIECES[f]) HARBOR_PIECES[f].forEach(box);
+  }
+  const L = H.lift; if (L) for (const [y0, y1, r] of [[L.foot, L.foot + 110, 300], [L.foot + 110, L.foot + 320, 200], [L.foot + 320, L.foot + 900, 105], [L.foot + 900, L.top, LIFT.r + LIFT.rail]]) add({x: L.x, y: (y0 + y1) / 2, z: L.z, r, hy: (y1 - y0) / 2, lift: true});
+  const out = {of, top, n, span}; if (harborSolids.size > 3) harborSolids.clear(); harborSolids.set(H.key, out); return out;
+}
+// A place of the harbour's frame with its height over the water in place of that over the plane.
+const harborLow = (H, p) => [p[0], p[1] + (p[0] * p[0] + p[2] * p[2]) / (2 * H.R), p[2]];
+const harborLocal = (q, p) => { const x = p[0] - q.x, z = p[2] - q.z; return q.r ? [x, p[1] - q.y, z] : [q.c * x - q.s * z, p[1] - q.y, q.c * z + q.s * x]; }, harborWorld = (q, v) => q.r ? v : [q.c * v[0] + q.s * v[2], v[1], q.c * v[2] - q.s * v[0]];
+// The first of it that a line from a to b meets (its frame): {t, n: the way out, lift}, or null.
+function harborStruck(H, a, b) {
+  const S = harborSolidOf(H), A = harborLow(H, a), B = harborLow(H, b); if (Math.min(A[1], B[1]) > S.top) return null; const d = [0, 1, 2].map(i => B[i] - A[i]), D = HARBOR_CELL, far = Math.hypot(d[0], d[2]); let T0 = 0, T1 = 1, best = null; for (const [i, k] of [[0, 0], [2, 2]]) { if (Math.abs(d[i]) < 1e-9) { if (A[i] < S.span[k] || A[i] > S.span[k + 1]) return null; continue; } let x = (S.span[k] - A[i]) / d[i], y = (S.span[k + 1] - A[i]) / d[i]; if (x > y) [x, y] = [y, x]; T0 = Math.max(T0, x); T1 = Math.min(T1, y); if (T0 > T1) return null; }
+  const test = q => { // an upright box or cylinder: between its floor and its roof, and within its outline
+    const l = harborLocal(q, A), v = q.r ? d : [q.c * d[0] - q.s * d[2], d[1], q.c * d[2] + q.s * d[0]]; let t0 = 0, t1 = best ? best.t : 1, n = null; const cut = (p, u, h, i) => { if (Math.abs(u) < 1e-9) return Math.abs(p) <= h; let x = (-h - p) / u, y = (h - p) / u; if (x > y) [x, y] = [y, x]; if (x > t0) { t0 = x; n = [0, 0, 0]; n[i] = u > 0 ? -1 : 1; } t1 = Math.min(t1, y); return t0 <= t1; };
+    if (q.ball) { const k = q.r / q.hy, L = [l[0], l[1] * k, l[2]], V = [v[0], v[1] * k, v[2]], aa = V[0] ** 2 + V[1] ** 2 + V[2] ** 2, bb = L[0] * V[0] + L[1] * V[1] + L[2] * V[2], cc = L[0] ** 2 + L[1] ** 2 + L[2] ** 2 - q.r * q.r, e = bb * bb - aa * cc; if (!(aa > 0) || e < 0) return; const t = cc < 0 ? 0 : (-bb - Math.sqrt(e)) / aa; if (t < 0 || t > t1) return; const m = L.map((x, i) => x + V[i] * t), g = Math.hypot(...m) || 1; best = {t, n: m.map(x => x / g)}; return; }
+    if (!cut(l[1], v[1], q.hy, 1)) return; if (q.r) { const aa = v[0] ** 2 + v[2] ** 2, bb = l[0] * v[0] + l[2] * v[2], cc = l[0] ** 2 + l[2] ** 2 - q.r * q.r; if (aa < 1e-12) { if (cc > 0) return; } else { const e = bb * bb - aa * cc; if (e < 0) return; const r = Math.sqrt(e), x = (-bb - r) / aa; if (x > t0) { t0 = x; const g = [l[0] + v[0] * x, 0, l[2] + v[2] * x]; n = [g[0] / q.r, 0, g[2] / q.r]; } t1 = Math.min(t1, (-bb + r) / aa); if (t0 > t1) return; } }
+    else if (!cut(l[0], v[0], q.hx, 0) || !cut(l[2], v[2], q.hz, 2)) return; if (best && t0 >= best.t) return; best = {t: t0, n: harborWorld(q, n || [0, 1, 0]), lift: q.lift}; };
+  // square by square along the line; what lies in several is asked once
+  const seen = new Set(), n = Math.max(1, Math.ceil(far * (T1 - T0) / (D * .5))), e = (T1 - T0) / n; let was = null; for (let i = 0; i <= n; i++) { const t = T0 + e * i; if (best && best.t < t - e) break; const y = A[1] + d[1] * t; if (Math.min(y, y - d[1] * e) > S.top) { was = null; continue; } const I = Math.floor((A[0] + d[0] * t) / D), J = Math.floor((A[2] + d[2] * t) / D), k = I * 8192 + J; if (k === was) continue; const go = k => { for (const q of S.of.get(k) || []) if (!seen.has(q)) { seen.add(q); test(q); } }; if (was != null && Math.abs(k - was) !== 1 && Math.abs(k - was) !== 8192) { const pi = Math.floor((A[0] + d[0] * (t - e)) / D), pj = Math.floor((A[2] + d[2] * (t - e)) / D); go(pi * 8192 + J); go(I * 8192 + pj); } go(k); was = k; }
+  return best;
+}
+// How a ball of r m about p has to go to be clear of it: [x, y, z] (lift: true beside the lift), or null.
+function harborPush(H, p, r) {
+  const S = harborSolidOf(H), P = harborLow(H, p), D = HARBOR_CELL; if (P[1] - r > S.top) return null; let any = false, lift = false, went = 0, roof = -Infinity; const from = P.slice(), seen = new Set();
+  for (let i = Math.floor((P[0] - r) / D); i <= Math.floor((P[0] + r) / D); i++) for (let j = Math.floor((P[2] - r) / D); j <= Math.floor((P[2] + r) / D); j++) for (const q of S.of.get(i * 8192 + j) || []) {
+    if (seen.has(q)) continue; seen.add(q); const l = harborLocal(q, P); let out = null;
+    if (q.ball) { const k = q.r / q.hy, g = Math.hypot(l[0], l[1] * k, l[2]); if (g < q.r + r) { const v = g > 1e-6 ? [l[0] / g, l[1] * k / g, l[2] / g] : [0, 1, 0]; out = v.map(x => x * (q.r + r - g)); } }
+    else { const h = q.r ? null : [q.hx, q.hy, q.hz], g = q.r ? Math.hypot(l[0], l[2]) : 0, in2 = q.r ? g - q.r : Math.max(Math.abs(l[0]) - q.hx, Math.abs(l[2]) - q.hz), iy = Math.abs(l[1]) - q.hy; if (in2 >= r || iy >= r) continue;
+      if (in2 < 0 && iy < 0) { // its middle is inside: out by the nearest face, but never downward
+        const up = q.hy - l[1]; if (up <= -in2) out = [0, up + r, 0]; else if (q.r) out = [l[0] / (g || 1) * (r - in2), 0, l[2] / (g || 1) * (r - in2)]; else { const k = Math.abs(l[0]) - q.hx > Math.abs(l[2]) - q.hz ? 0 : 2; out = [0, 0, 0]; out[k] = Math.sign(l[k] || 1) * (r - in2); } }
+      else { const c = q.r ? [l[0] * Math.min(1, q.r / (g || 1)), Math.max(-q.hy, Math.min(q.hy, l[1])), l[2] * Math.min(1, q.r / (g || 1))] : l.map((x, k) => Math.max(-h[k], Math.min(h[k], x))), v = l.map((x, k) => x - c[k]), m = Math.hypot(...v); if (m < r && m > 1e-9) out = v.map(x => x * (r / m - 1)); } }
+    if (out) { any = true; lift = lift || !!q.lift; const w = harborWorld(q, out); went += Math.hypot(...w); if (!q.lift) roof = Math.max(roof, q.y + q.hy); for (let k = 0; k < 3; k++) P[k] += w[k]; } }
+  if (!any) return null; if (roof > -1e9 && Math.hypot(P[0] - from[0], P[1] - from[1], P[2] - from[2]) < went * .7) { P[0] = from[0]; P[2] = from[2]; P[1] = Math.max(from[1], Math.min(roof + r, from[1] + Math.max(12, r))); }/* wedged between two of them: up, over their roofs */ const out = [P[0] - from[0], P[1] - from[1], P[2] - from[2]]; if (lift) out.lift = true; return out;
+}
+const VS_HARBOR = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aWay;attribute vec4 aI;attribute vec4 aJ;attribute vec4 aK;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uX;uniform vec3 uY;uniform vec3 uZ;uniform vec3 uO;uniform float uR;uniform float uT;uniform vec3 uSide;uniform vec3 uLift;uniform float uDeep;uniform float uThin;
+varying vec3 vW;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec4 vM;varying vec4 vS;
+void main(){vec3 h=aJ.xyz,o=aI.xyz,p=aPos*h,n=normalize(aNor/h);float away=length(uO+uX*o.x+uY*o.y+uZ*o.z),k=1.0,m=aK.x;if(aK.y>0.0)k=1.0-smoothstep(aK.y*0.82,aK.y*0.98,away);
+ if(aWay.x!=0.0){p.x=aWay.x*(h.x-h.z)+aPos.x*h.z;n=normalize(vec3(aNor.x/h.z,aNor.y/h.y,aNor.z/h.z));if(m>19.5&&m<20.5){float w=(1.0-aWay.y)*h.y;p.x+=aPos.x*w;p.z+=aPos.z*w;p.y=0.0;n=vec3(0.0,1.0,0.0);}}
+ vS=vec4(aPos.y,aWay.y,0.0,k);vQ=p+vec3(h.x,0.0,h.z);vL=n;p.y=k<1.0?(p.y+h.y)*k-h.y:p.y;
+ if(aK.w>1.5){p=vec3(p.x,-p.z,p.y);n=vec3(n.x,-n.z,n.y);}/* lies along z */
+ float c=cos(aI.w),s=sin(aI.w);vec3 q=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x)+o,w=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
+ if(m>8.5&&m<9.5)q.xz*=max(1.0,uThin*away/75.0);/* the lift from afar: no thinner than a line can be drawn */
+ if(m>21.5){float a=fract(aJ.w+uT*0.011),e=h.x*(0.7+a*6.0);q=o+vec3(a*(420.0+300.0*aJ.w),40.0+a*(620.0-240.0*a),a*150.0);vS=vec4(aPos.xy,a,k);vW=uO+uX*q.x+uY*(q.y-dot(q.xz,q.xz)/(2.0*uR))+uZ*q.z+(uSide*aPos.x+uLift*aPos.y)*e;vN=uY;}
+ else{vW=uO+uX*q.x+uY*(q.y-dot(q.xz,q.xz)/(2.0*uR))+uZ*q.z;vN=uX*w.x+uY*w.y+uZ*w.z;}
+ vM=vec4(m,aJ.w,aK.z,q.y);gl_Position=uVP*vec4(uEye+vW,1.0);if(k<=0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);if(uDeep>0.5)gl_Position.z=min(gl_Position.z,gl_Position.w*0.999999);}`;
+const FS_HARBOR = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec3 uUp;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec3 uHaze;uniform float uH;uniform float uPix;uniform float uMist;uniform float uT;uniform float uR;varying vec3 vW;varying vec3 vN;varying vec3 vL;varying vec3 vQ;varying vec4 vM;varying vec4 vS;
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vn(vec2 g){vec2 i=floor(g),f=g-i;f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+1.0),f.x),f.y);}
+${GLSL_LOWSKY}
+float tone(vec2 g,vec2 c,float f,float s){return mix(h2(floor(g/c)+s),0.5,smoothstep(0.2,0.8,f/min(c.x,c.y)));}
+float net(vec2 g,vec2 c,float w,float f){vec2 e=(0.5-abs(fract(g/c)-0.5))*c;float a=max(w,f);return (1.0-smoothstep(a*0.35,a,min(e.x,e.y)))*w/a;}
+void main(){
+ float dist=length(vW),y=vM.w,sd=vM.y,m=floor(vM.x+0.5),t=vM.z,day=dayOf(uUp,uSun),night=1.0-day;vec3 rd=vW/dist,N=normalize(vN),n=abs(vL);if(!gl_FrontFacing)N=-N;float foot=uPix*dist/max(0.14,abs(dot(N,rd)));
+ float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-min(x,60.0)))/x),veil=exp(-thick/uMist);
+ if(m>19.5){
+  if(m<20.5){vec3 ga=normalize(cross(uUp,abs(uUp.y)<0.8?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));float k=vS.y,az=atan(dot(vW,ga),dot(vW,cross(uUp,ga)))*260.0,st=0.25+0.95*vn(vec2(az,sd*40.0))*vn(vec2(az*3.1,sd*9.0));gl_FragColor=vec4(vec3(1.0,0.72,0.36)*k*k*st*night*veil*1.35*smoothstep(0.004,0.05,abs(dot(rd,uUp))+0.03),1.0);return;}
+  if(m<21.5){float e=abs(dot(N,rd));gl_FragColor=vec4(vec3(1.0,0.70,0.34)*e*e*(1.0-smoothstep(-1.0,1.0,vS.x))*night*exp(-thick/16000.0)*0.40,1.0);return;}
+  float r=length(vS.xy),a=vS.z,p=(1.0-smoothstep(0.25,1.0,r+0.55*(vn(vS.xy*2.3+sd*31.0+a*2.0)-0.5)))*smoothstep(0.0,0.05,a)*pow(1.0-a,1.6)*0.62;vec3 c=mix(vec3(0.045,0.040,0.042),vec3(0.62,0.62,0.64)*uSunCol*(0.75+0.35*vS.y*0.5),day)+vec3(1.0,0.50,0.18)*0.30*night*pow(1.0-a,6.0);gl_FragColor=vec4(mix(hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),c,veil),p*veil*vS.w);return;}
+ vec2 g=n.y>0.6?vQ.xz:vec2(dot(vQ.xz,vec2(-vL.z,vL.x)),vQ.y+y*0.0);bool top=n.y>0.6;vec3 col=vec3(0.5),lamp=mix(vec3(1.0,0.66,0.28),vec3(1.0,0.86,0.62),fract(sd*17.3));float lit=0.0,s7=floor(sd*911.0);
+ float stain=vn(g/vec2(23.0,top?23.0:140.0)+s7)*(1.0-smoothstep(8.0,40.0,foot))+0.5*smoothstep(8.0,40.0,foot),big=vn(g/190.0+s7*0.7);
+ if(m<0.5||(m>8.5&&m<9.5)){
+  col=mix(vec3(0.44,0.435,0.41),vec3(0.36,0.355,0.35),clamp(t,0.0,1.0));if(m>8.5)col=mix(vec3(0.52,0.53,0.54),vec3(0.38,0.36,0.35),step(0.5,t)*step(t,1.5));
+  col*=(0.70+0.34*stain+0.26*big)*(1.0-0.30*net(g,vec2(46.0,22.0),1.6,foot))*(1.0-0.22*net(g+7.0,vec2(210.0,88.0),4.0,foot));if(!top)col*=mix(vec3(0.62,0.60,0.52),vec3(1.0),smoothstep(3.0,17.0,y+5.0*stain));/* weed and wet up to the tide's line */
+  float b=0.55*smoothstep(0.45,0.8,big);lit=lamps(g+s7,vec2(26.0,17.0),foot,0.045+0.07*b,step(0.8,fract(g.x/26.0))*step(0.8,fract(g.y/17.0)))*1.5;if(m>8.5)lit=lamps(g,vec2(9.0,24.0),foot,0.16,0.7)*1.1;
+ }else if(m<1.5||m<2.5||(m>10.5&&m<11.5)){
+  float w=step(1.5,m);col=mix(mix(vec3(0.45,0.44,0.41),vec3(0.36,0.37,0.38),fract(sd*7.7)),mix(vec3(0.25,0.24,0.23),vec3(0.33,0.27,0.23),fract(sd*5.1)),w*step(m,2.5));if(m>10.5){vec2 q=floor(g/vec2(24.0,top?9.0:8.0));float c=mix(h2(q+s7),0.5,smoothstep(3.0,10.0,foot));col=mix(mix(vec3(0.16,0.24,0.34),vec3(0.38,0.20,0.14),step(0.42,c)),vec3(0.38,0.34,0.24),step(0.74,c));}
+  col*=(0.66+0.30*stain+0.40*fract(sd*13.7));
+  if(top){float a=tone(g,vec2(9.0),foot,s7),b=tone(g,vec2(31.0,23.0),foot,s7+5.0);col*=0.66+0.34*a*b+0.36*b;lit=lamps(g+s7,vec2(33.0),foot,0.10,step(length(fract(g/33.0)-0.5)*33.0,1.5+foot*0.4))*1.2;}
+  else{vec2 c=vec2(5.2,4.4),f=fract(g/c);float win=mix(step(0.3,f.x)*step(0.45,f.y),0.38,smoothstep(1.0,3.2,foot)),row=step(0.62,h2(vec2(floor(g.y/4.4)+s7,floor(g.x/88.0))));col*=(1.0-0.40*win*(1.0-0.7*w))*(1.0-0.26*net(g,vec2(17.0,1e6),1.2,foot));float busy=(0.10+0.24*fract(sd*5.3))*(1.0-0.55*w);if(t>0.5&&m<1.5){float bd=mix(step(0.72,fract(g.y/17.0)),0.28,smoothstep(4.0,14.0,foot));col*=1.0-0.45*bd;lit=bd*mix(step(0.35,h2(vec2(floor(g.x/12.0),floor(g.y/17.0)+s7))),0.65,smoothstep(4.0,12.0,foot))*0.9;}
+   lit+=lamps(g+s7,c,foot,busy+0.4*row*(1.0-w),step(0.3,f.x)*step(0.45,f.y))*1.3;}
+ }else if(m<3.5||(m>7.5&&m<8.5)){col=mix(vec3(0.27,0.17,0.13),vec3(0.30,0.26,0.24),m>7.5?fract(sd*3.3):step(0.45,fract(sd*3.3)))*(0.7+0.6*stain);{vec2 f=(fract((g+s7)/vec2(21.0,15.0))-0.5)*vec2(21.0,15.0);lit=lamps(g+s7,vec2(21.0,15.0),foot,m>7.5?0.16:0.09,step(length(f),1.3+foot*0.5)*1.6)*1.5;}lamp=mix(vec3(1.0,0.80,0.50),vec3(0.85,0.92,1.0),step(0.75,h2(floor(g/60.0)+s7)));}
+ else if(m<4.5){col=vec3(0.50,0.51,0.52)*(0.74+0.20*tone(g,vec2(74.0,38.0),foot,s7)+0.14*tone(g,vec2(17.0,11.0),foot,s7+3.0)+0.16*big);if(t>0.5)col=mix(col,vec3(0.36,0.24,0.18),0.75*step(0.55,tone(g,vec2(120.0,64.0),foot*0.5,s7+9.0)));{vec2 f=(fract((g+s7)/vec2(38.0,26.0))-0.5)*vec2(38.0,26.0);lit=lamps(g+s7,vec2(38.0,26.0),foot,t>0.5?0.18:0.08,step(length(f),1.5+foot*0.5)*1.6)*1.6;}lamp=mix(vec3(1.0,0.82,0.52),vec3(0.86,0.93,1.0),step(0.6,h2(floor(g/90.0)+s7)));}
+ else if(m<5.5){vec2 a=vec2(atan(vL.x,vL.z)*8.0,vL.y*6.0);col=vec3(0.50,0.51,0.50)*(0.72+0.30*h2(floor(a+s7))+0.2*stain);lit=0.0;}
+ else if(m<6.5){float l=dot(vQ.xz,vec2(-vL.z,vL.x));if(top)l=vQ.x+vQ.z;col=vec3(0.30,0.28,0.24);float c=34.0,k=smoothstep(5.0,20.0,foot);lit=mix(step(abs(fract(l/c)-0.5)*c,2.4+foot*0.5),min(1.0,0.16+3.0/max(foot,3.0)),k)*2.6*mix(0.35,1.0,step(0.25,h2(vec2(floor(l/900.0),s7))));if(top)lit*=0.35;lamp=vec3(1.0,0.76,0.40);}
+ else if(m<7.5){float a=vn(g/14.0+vec2(uT*0.15,s7)),b=vn(g/4.0-vec2(uT*0.3,0.0));col=vec3(0.10,0.05,0.03);lit=(top?1.0:0.35)*(1.2+2.6*a*b+0.9*a);lamp=mix(vec3(1.0,0.36,0.07),vec3(1.0,0.62,0.22),a);}
+ else if(m<10.5){col=vec3(0.25,0.05,0.04);lit=2.2;lamp=vec3(1.0,0.14,0.07);}
+ else{col=vec3(0.16,0.155,0.15);float a=vn(g/vec2(31.0,9.0)+s7),b=tone(g,vec2(120.0,40.0),foot,s7);lit=0.30+0.75*a*b+lamps(g,vec2(26.0,22.0),foot,0.35,step(length(fract(g/vec2(26.0,22.0))-0.5),0.12))*1.2;lamp=vec3(1.0,0.68,0.28);}
+ lit=lit*1.7+(m<2.5||m>10.5&&m<11.5?0.20*smoothstep(6.0,40.0,foot)*(0.4+1.2*big)*step(y,900.0):0.0);
+ float deep=m<0.5||m>7.5||m>2.5&&m<5.5?1.0:mix(0.62,1.0,smoothstep(${HARBOR.deck.toFixed(1)},${(HARBOR.deck + 46).toFixed(1)},y)),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun));
+ col*=vec3(0.27,0.30,0.36)*uSunCol*mix(0.05,1.0,day)*(0.72+0.28*dot(N,uUp))*deep+uSunCol*vec3(2.0,1.86,1.62)*sun*mix(0.45,1.0,deep);
+ col+=night*(vec3(1.0,0.56,0.22)*0.20*exp(-max(0.0,y-${HARBOR.deck.toFixed(1)})/(m<0.5?120.0:70.0))*(top?0.25+1.5*big*big:0.5+big)*mix(0.5,1.0,step(0.5,m))+vec3(0.008,0.013,0.024)*(0.7+0.5*N.x));
+ if(m>2.5&&m<4.5||m>7.5&&m<8.5)col+=night*vec3(1.0,0.72,0.42)*(m<3.5?0.012:0.075)*(0.55+0.45*dot(N,uUp)+0.6*big)*exp(-max(0.0,y-60.0)/420.0);/* the working light on what is being built */
+ vec3 seen=mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-veil);float glow=m>6.5&&m<7.5?0.55:m>9.5&&m<10.5?0.4:0.05;gl_FragColor=vec4(1.0-(1.0-min(seen,1.0))*exp(-lamp*lit*mix(glow,1.5,night)*exp(-thick/(uMist*1.5))),1.0);}`;
+//HARBOR-END
 const VS_CITY = `attribute vec3 aPos;attribute vec4 aNor;attribute float aWay;attribute vec4 aI;attribute vec4 aJ;
 uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;uniform float uH;uniform float uR;uniform float uFade;uniform vec4 uTilt;uniform vec3 uPivot;uniform vec3 uDrop;
 varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
@@ -3398,7 +3696,7 @@ class Renderer {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
     for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt])if(p?.p)gl.deleteProgram(p.p);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pharbor,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);if(this.squareBuf)gl.deleteBuffer(this.squareBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.psun||{}))if(p?.p)gl.deleteProgram(p.p);if(this.sunBuf)gl.deleteBuffer(this.sunBuf);for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
@@ -3724,7 +4022,7 @@ class Renderer {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if (!opt.holo && this.holo) this.holoDrop();
     if(opt.fleet){this.postMotion(m,opt);this.drawFleet(m,opt);this.shTile=null;this.postEnd(m,opt);if(gl.isContextLost())return false;this._lastDrawOptions=opt;return true;}
-    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); }/* 2026-12-28 the title's ship */
+    if (opt.holo && this.drawHolo(m, opt)) { this._lastDrawOptions = opt; return !gl.isContextLost(); }/* 2026-12-28 the title's ship; since 2026-12-30 only for its recording, scripts/film/ */
     if (this.look.shadow && !this.noShadow && !this.linkSet) this.shTile = this.shadowDesign(opt);
     this.drawLines('grid', m, 1);
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -4048,6 +4346,37 @@ class Renderer {
     const gl = this.gl; gl.uniform3fv(p.u.uUp, up); gl.uniform3fv(p.u.uA, S.a); gl.uniform3fv(p.u.uB, S.b); gl.uniform1f(p.u.uH, S.h); gl.uniform1f(p.u.uR, ground.R);
     if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, airLightColor(ground)); } if (p.u.uSoil) gl.uniform3fv(p.u.uSoil, townSoil(ground.kind || 0, S.town)); if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, S.town ? CITY_GLOW.map(v => v * .4) : CITY_GLOW);
   }
+  // ---------- The harbour in the sea and the lift from it (2026-12-30) ----------
+  // H: {key, list: its bodies (harborOf), O: its middle on the water about the view's origin, X, Y, Z: its ways, R, P: the view's origin about the planet's middle, kind, sun, star, t: s, lift: {list, key, x, z, cars} or none}; ground: the ground's picture it stands in (drawGround), or none in space.
+  drawHarbor(m, H, ground) {
+    if (this.cam.ortho) return; if (this.inst === undefined) this.inst = this.gl.getExtension?.('ANGLE_instanced_arrays') || null; const gl = this.gl, X = this.inst; if (!X) return; const E = H.P.map((v, i) => v + m.eye[i]), r = Math.hypot(...E), h = r - H.R, O = H.O.map((v, i) => v - m.eye[i]), off = Math.hypot(...O), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; if (!(h > -50)) return;
+    const at = [H.X, H.Y, H.Z].map(a => -dot(O, a)), L = H.lift, axis = L ? Math.hypot(at[0] - L.x, at[2] - L.z, Math.max(0, at[1] - L.top)) : Infinity, own = h > HARBOR.from; if (Math.min(off, axis) > HARBOR.far) return;
+    if (this.pharbor === undefined) { try { this.pharbor = compile(gl, VS_HARBOR, FS_HARBOR); } catch (e) { console.error(e); this.pharbor = null; } } const p = this.pharbor; if (!p) return;
+    const Q = this.harbor?.key === H.key ? this.harbor : (this.dropHarbor(), this.harbor = {key: H.key, mesh: []}), a = p.a, all = ['aPos', 'aNor', 'aWay', 'aI', 'aJ', 'aK'], many = ['aI', 'aJ', 'aK'];
+    const step = Math.max(HARBOR.step, off * .06), stale = S => !S || Math.hypot(...at.map((v, k) => v - S.eye[k])) > S.step;
+    if (stale(Q.set)) { if (Q.set) gl.deleteBuffer(Q.set.b); Q.set = this.harborSet(H.list, at, step, H.share || 1); }
+    if (L && (Q.liftKey !== L.key || stale(Q.lift))) { if (Q.lift) gl.deleteBuffer(Q.lift.b); Q.liftKey = L.key; Q.lift = this.harborSet(L.list, [at[0] - L.x, at[1], at[2] - L.z], Math.max(300, axis * .06), H.share || 1); Q.lift.eye = at; }
+    if (L?.cars) { const l = L.cars.map(c => { const w = c.a * 2 * Math.PI / 3, k = LIFT.r + LIFT.rail + LIFT.car[0]; return {s: 0, p: [Math.cos(w) * k, c.y, Math.sin(w) * k], h: LIFT.car, yaw: -w, m: HARBOR_M.house, seed: .31 + c.a * .2, reach: 0, tone: 1}; }); if (Q.cars) gl.deleteBuffer(Q.cars.b); Q.cars = this.harborSet(l, at, 1); }
+    const kind = H.kind || 0, G0 = WORLD_GROUND[kind] || WORLD_GROUND[0], W = ground && this.lookNow || G0; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uX, H.X); gl.uniform3fv(p.u.uY, H.Y); gl.uniform3fv(p.u.uZ, H.Z); gl.uniform1f(p.u.uR, H.R); gl.uniform1f(p.u.uT, H.t || 0); gl.uniform3f(p.u.uSide, m.V[0], m.V[4], m.V[8]); gl.uniform3f(p.u.uLift, m.V[1], m.V[5], m.V[9]);
+    gl.uniform3fv(p.u.uUp, H.Y); gl.uniform3fv(p.u.uSun, H.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(H)); gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3f(p.u.uGlow, 0, 0, 0); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uThin, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W === G0 ? (G0.mist || 9000) * landClear(h) : W.mist || 9000);
+    for (const k of all) gl.enableVertexAttribArray(a[k]); for (const k of many) X.vertexAttribDivisorANGLE(a[k], 1); this.harborDrawn = 0;
+    const body = s => { const f = harborMesh(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); return Q.mesh[s] = {b, n: f.length / 8}; };
+    const put = (S, clear, x = 0, z = 0) => { if (!S) return; gl.uniform3fv(p.u.uO, O.map((v, i) => v + H.X[i] * x + H.Z[i] * z)); for (const [s, first, n, thin] of S.sets) { if (thin !== clear) continue; const M = Q.mesh[s] || body(s); gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a.aWay, 2, gl.FLOAT, false, 32, 24); gl.bindBuffer(gl.ARRAY_BUFFER, S.b); many.forEach((k, j) => gl.vertexAttribPointer(a[k], 4, gl.FLOAT, false, 48, first * 48 + j * 16)); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.harborDrawn += M.n / 3 * n; } };
+    const whole = () => { put(Q.set, 0); if (L) { put(Q.lift, 0, L.x, L.z); put(Q.cars, 0, L.x, L.z); } gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); put(Q.set, 2); gl.blendFunc(gl.ONE, gl.ONE); put(Q.set, 1); gl.depthMask(true); gl.disable(gl.BLEND); };
+    if (own) { // from high up: by depths of its own, then once more what stands among the ships
+      const near = Math.max(12, Math.min(axis, off) * .3), P = M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), near, Math.max(off, axis) * 1.2 + 3e5); if (this.cam.shift) { P[8] -= this.cam.shift[0]; P[9] -= this.cam.shift[1]; }
+      gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform1f(p.u.uDeep, 0); gl.uniformMatrix4fv(p.u.uVP, false, M4.mul(P, m.V)); whole(); gl.clear(gl.DEPTH_BUFFER_BIT); if (L && axis < 6e4) { gl.uniformMatrix4fv(p.u.uVP, false, m.VP); put(Q.lift, 0, L.x, L.z); put(Q.cars, 0, L.x, L.z); } }
+    else { gl.uniform1f(p.u.uDeep, 1); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); whole(); }
+    for (const k of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.enable(gl.CULL_FACE);
+  }
+  // The bodies that can be seen from a place (share: of the distance each is drawn from; a phone has it smaller), those of a form together: {b, sets: [[form, first, how many, 0 solid, 1 light, 2 smoke]], eye, step}.
+  harborSet(list, at, step, share = 1) {
+    const gl = this.gl, by = new Map(); let n = 0; for (const q of list) { if (q.reach > 0 && Math.hypot(q.p[0] - at[0], q.p[1] - at[1], q.p[2] - at[2]) > q.reach * share + step) continue; const k = q.s * 3 + (q.m < 20 ? 0 : q.m < 22 ? 1 : 2); let l = by.get(k); if (!l) by.set(k, l = []); l.push(q); n++; }
+    const F = new Float32Array(n * 12), sets = []; n = 0; for (const [k, l] of by) { sets.push([Math.floor(k / 3), n, l.length, k % 3]); for (const q of l) F.set([q.p[0], q.p[1], q.p[2], q.yaw, q.h[0], q.h[1], q.h[2], q.seed, q.m, q.reach * share, q.bands || (q.raw === 1 ? 1 : 0) || q.tone || 0, q.pitch ? 2 : 0], 12 * n++); }
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); return {b, sets, n, eye: [...at], step};
+  }
+  dropHarbor() { const Q = this.harbor, gl = this.gl; if (!Q) return; for (const M of [...Q.mesh, Q.set, Q.lift, Q.cars]) if (M) gl.deleteBuffer(M.b); this.harbor = null; }
   // The shipyard ring about the planet, when it has one (planet.yard) and the context can draw many of one thing.
   yardOn(planet) { if (!(planet?.yard > 1 || planet?.docks) || this.cam.ortho) return false; if (this.inst === undefined) this.inst = this.gl.getExtension?.('ANGLE_instanced_arrays') || null; return !!this.inst && this.pyard !== null; }
   // In space: the whole of it behind everything, by depths of its own; then what is near, in the ships' picture. In the air (air > 0) only the first, as light added to the sky.
@@ -4250,7 +4579,7 @@ class Renderer {
     let wet = 9; for (let k = 0; k < 150 * K.fern; k++) wet = Math.min(wet, put('fern', k, .55 + 1.05 * Math.pow(R(k, 7), 1.6))); for (let k = 160; k < 160 + 3 * K.fern; k++) put('bush', k, 1.3 + 2.2 * R(k, 7)); if (R(1, 8) < .34 * K.log) put('log', 164, (K.log === 1 ? 14 : 9) + 22 * R(1, 9) * K.log); for (let k = 166; k < 166 + (wet < 2.4 ? 9 : R(2, 8) < .4 ? 2 : 0); k++) put('stone', k, .5 + 2.6 * Math.pow(R(k, 7), 3), false); return f;
   }
   dropTrees() { const Q = this.trees, gl = this.gl; if (!Q) return; for (const c of [...Q.chunks.values(), ...Object.values(Q.gather?.sets || {})]) if (c.b) gl.deleteBuffer(c.b); for (const M of Object.values(Q.mesh)) gl.deleteBuffer(M.b); this.trees = null; }
-  dropWorld() { this.dropCity(); this.dropLand(); this.dropGlobe(); this.dropFigures(); this.dropSoldiers(); this.dropRocks(); this.dropYard(); cityWorld(0); }
+  dropWorld() { this.dropCity(); this.dropLand(); this.dropGlobe(); this.dropFigures(); this.dropSoldiers(); this.dropRocks(); this.dropHarbor(); this.dropYard(); cityWorld(0); }
   dropLand() { const Q = this.land, gl = this.gl; if (!Q) return; this.dropTrees(); for (const t of Q.tiles.values()) { gl.deleteBuffer(t.b); if (t.q) gl.deleteBuffer(t.q); } if (Q.grid) { gl.deleteBuffer(Q.grid); gl.deleteBuffer(Q.index); } this.land = null; }
   // The lights of the traffic, over what is drawn already.
   drawCars(m, ground) {
@@ -7285,7 +7614,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
  let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=fleetModel(this.fleetCache,u.key);if(!a?.bounds)continue;const turned=fleetFoilMoving(a,u);if(turned&&(!u.foilShade||u.links))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,F:turned?foilShade(a,u):null,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
  if(opt.rocks)this.drawRocks(m,opt.rocks);/* 2026-12-27, before the hulls: the far ones clear the depth */
- if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */
+ if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */if(opt.harbor)this.drawHarbor(m,opt.harbor,opt.ground);/* 2026-12-30 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
  this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
   const L=(u.piece?u.piece.B.pieces[u.piece.i].len:a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz),px=L/Math.max(1,dist)*focal,ahead=rx*vd[0]+ry*vd[1]+rz*vd[2];
@@ -8603,6 +8932,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose};
+return {linkSpans, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
