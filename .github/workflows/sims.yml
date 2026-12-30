@@ -1,0 +1,48 @@
+# 勝率を測るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 造船所の勝率（一時）
+on:
+  push:
+    branches: ['shots/yard-sims']
+permissions:
+  contents: read
+concurrency:
+  group: yard-sims
+  cancel-in-progress: true
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      j: ${{ steps.g.outputs.j }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: g
+        run: echo "j=$(tr -d '\n' < jobs.json)" >> "$GITHUB_OUTPUT"
+  sim:
+    needs: list
+    name: ${{ matrix.j.a }} ${{ matrix.j.s }}
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        j: ${{ fromJson(needs.list.outputs.j) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: s
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: g
+          ref: ${{ matrix.j.r }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          cd s/sim; export KS="$GITHUB_WORKSPACE/g" A=${{ matrix.j.a }} S=${{ matrix.j.s }} READY=${{ matrix.j.ready }} SC=${{ matrix.j.sc }} WALL=3600 T=11000
+          one() { k=raze; [ $A = take ] && k=take; DUMP=/tmp/d-$1-$2 node yn.cjs $k $1 $2 $S $SC; AIM=$A EV=1 node pl.cjs /tmp/d-$1-$2 $S > /tmp/$1-$2.json 2>/tmp/$1-$2.ev; echo "@@RES $(cat /tmp/$1-$2.json)"; grep -v "再充填\|ロック\|火災\|飛行\|撃墜\|帰艦\|破壊\|鎮火\|中隊" /tmp/$1-$2.ev | tail -40 | sed "s/^/@@EV $1-$2 /"; }
+          for m in "empire rebel" "rebel empire" "republic cis" "cis republic"; do one $m & sleep 3; done; wait
