@@ -14,7 +14,8 @@ const drive=async(s,ground,sec)=>{const own=G.landFloor;G.landFloor=(k,u,v)=>{co
 test('a vehicle of 600 m stays one through a file, and the texts say so; its wheels carry it by the same rules as a small one\'s',()=>{
  const s=longCar(600),t=C.deserialize(plain(C.serialize(s)));assert.equal(C.shipClassOf(t).id,'vehicle');assert.equal(C.isCraft(t),false,'from 60 m the rules of ships hold');
  const f=C.rollFigures(s),W=C.MOTION.roll;assert.equal(f.wheels,12);assert.ok(Math.abs(f.speedMps-W.speed*Math.sqrt(12.5))<1e-6,'speed by the radius of its wheels');
- for(const file of ['index.html','js/lang-en.js','js/app.js'])assert.doesNotMatch(read(file),/全長 1\.5(?: m)?〜300 m|1\.5–300 m/,file);assert.match(read('index.html'),/全長 1\.5〜600 m/);
+ for(const file of ['index.html','js/lang-en.js','js/app.js'])assert.doesNotMatch(read(file),/全長 1\.5(?: m)?〜300 m|1\.5–300 m/,file);
+ const range=C.shipClassRow('vehicle');assert.deepEqual([range.min,range.max],[1.5,600],'2026-12-30 the page of a new design writes the range of the kind itself; the old menu that spelled it out is gone');
 });
 test('it drives, and the open ground of its trial is as wide as its length or its guns ask; that of a shorter one is as before',async()=>{
  const flat=()=>300,big=await drive(longCar(600),flat,30);assert.ok(big.gone>900,big.gone+' m');assert.equal(big.warn,'');assert.equal(big.field,12000);
