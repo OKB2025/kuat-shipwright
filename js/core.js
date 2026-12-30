@@ -29279,7 +29279,7 @@ const skyGunInfo = (w, sys) => (w?.skyGuns || []).filter(g => g.sys === sys).map
 // without a fleet over it go by (AIR.sky, Ground.skyHit): hunt: the share of a chance a second for a point of the enemy's fighters (CRAFT aa); many: half of the most they can come to; pack: craft in the sky at once from
 // which they share the danger; busy: s a squadron counts as fighting after its last shot at another. Under a fleet battle the landing craft are really there and shot at (Ground.skyLanders).
 const SIEGE = Object.freeze({
- gunFort: 3/* 2026-12-28 (user「大要塞だけに置く」) the level of the fortress from which an orbital gun stands beside it */, timeLimit: 7200, look: 5, least: 144, ai: Object.freeze({first: 60, odds: .8, wait: 480}),
+ gunFort: 3/* 2026-12-28 (user「大要塞だけに置く」) the level of the fortress from which an orbital gun stands beside it */, timeLimit: 21600/* 2026-12-30: six hours, as the battle on the ground may take (FAR_HOURS); 7200 until then */, look: 5, least: 144, ai: Object.freeze({first: 60, odds: .8, wait: 480}),
  garrison: Object.freeze([null, Object.freeze({men: 0, guns: 2, veh: 1}), Object.freeze({men: 3, guns: 4, veh: 1.5}), Object.freeze({men: 6, guns: 7, veh: 2.5})]),
  keep: Object.freeze({name: '要塞', hp: 6000, armor: Object.freeze({front: 45, side: 45, rear: 45}), weapons: Object.freeze([['ltl', .3, 2], ['cturret', 1, 6]]), dims: Object.freeze([60, 60, 18]), profile: 2, sight: 1600, worth: 300}),
  // 2026-12-28 The shield generator of a siege's planet, a stronghold of its own (Ground.SITES.shield). id, name: what it is to the shield (skyShieldGround); d: m, the mouth over its dish, as the example ground_shield_gate's; cap: TT the shield stands (Core.planetShieldStrike), feed: TT/s that fill it again (Core.PLANET_SHIELD.refill of that example's plant).
@@ -36906,8 +36906,8 @@ function makeMap(seed, kind = 2, biome = null, lie = null) {
 }
 // In a country's woods the ground about an objective is clear: the squares round it.
 function clearings(m) { for (const o of m.objectives) { const c = Math.floor(o.pos[0] / m.cell), r = Math.floor(o.pos[1] / m.cell);for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (x >= 0 && y >= 0 && x < m.cols && y < m.rows && m.t[y * m.cols + x] === 1) m.t[y * m.cols + x] = 0; }m.goers?.clear(); }
-const cellOf = (m, x, y) => { const c = clamp(Math.floor(x / m.cell), 0, m.cols - 1), r = clamp(Math.floor(y / m.cell), 0, m.rows - 1);return r * m.cols + c; };
-const terrainAt = (m, x, y) => m.t[cellOf(m, x, y)];
+const cellOf = (m, x, y) => { if (m.free) return clamp(Math.floor(y / m.cell) + FAR.cellMid, 0, FAR.cells - 1) * FAR.cells + clamp(Math.floor(x / m.cell) + FAR.cellMid, 0, FAR.cells - 1); const c = clamp(Math.floor(x / m.cell), 0, m.cols - 1), r = clamp(Math.floor(y / m.cell), 0, m.rows - 1);return r * m.cols + c; };
+const terrainAt = (m, x, y) => kindAt(m, cellOf(m, x, y));
 // Line of sight between two points with eye heights ha, hb (m above their ground): hills stand HILL_M above the
 // plain and block a line that passes below their tops; woods (blocks) stand WOOD_M and block after 100 m inside them.
 // Units on a hill see from its top. Cached by cell pair and eye class (the map does not change).
@@ -36933,10 +36933,184 @@ function los(b, a, z, ha, hb) {
 // standoff: how close a vehicle closes in on what it shoots at — outside the men's rifles and rockets (450 and 350 m), and of others' rockets that go farther (the clones': 500 m) clear by so many m (2026-12-27); pace: a march beside men (m/s). All provisional.
 const LAND = Object.freeze({step: 50, manClimb: 35, manWade: 1, climb: 17, level: 10, standoff: 460, clear: 60, duel: 900, pace: 2.2});
 const RAD = Math.PI / 180;let NC = MAP.W / LAND.step, NR = MAP.H / LAND.step, NN = NC * NR;
-function inField(m) { const W = m?.W || FIELD.W, H = m?.H || FIELD.H;if (MAP.W === W && MAP.H === H) return;MAP.W = W;MAP.H = H;COLS = W / MAP.cell;ROWS = H / MAP.cell;NC = W / LAND.step;NR = H / LAND.step;NN = NC * NR; }
+function inField(m) { if (m?.free) { MAP.plan = m.plan;MAP.axis = m.axis;if (MAP.free) return;MAP.free = true;MAP.W = MAP.H = NaN/* nothing may ask for an edge there */;NC = NR = FAR.wide;NN = 0;return; }const W = m?.W || FIELD.W, H = m?.H || FIELD.H;if (!MAP.free && MAP.W === W && MAP.H === H) return;MAP.free = false;MAP.plan = null;MAP.W = W;MAP.H = H;COLS = W / MAP.cell;ROWS = H / MAP.cell;NC = W / LAND.step;NR = H / LAND.step;NN = NC * NR; }
 const groundSizeOf = f => { if (!Array.isArray(f)) return null;const [W, H] = [0, 1].map(i => clamp(Math.round((+f[i] || 0) / 100) * 100, i ? FIELD.H : FIELD.W, FIELD.most[i]));return {W, H}; };
-const navOf = (x, y) => clamp(Math.floor(y / LAND.step), 0, NR - 1) * NC + clamp(Math.floor(x / LAND.step), 0, NC - 1);
-const navMid = c => [(c % NC + .5) * LAND.step, (Math.floor(c / NC) + .5) * LAND.step];
+const navOf = (x, y) => MAP.free ? clamp(Math.floor(y / LAND.step) + FAR.mid, 0, FAR.wide - 1) * FAR.wide + clamp(Math.floor(x / LAND.step) + FAR.mid, 0, FAR.wide - 1) : clamp(Math.floor(y / LAND.step), 0, NR - 1) * NC + clamp(Math.floor(x / LAND.step), 0, NC - 1);
+const navMid = c => MAP.free ? [((c & 32767) - FAR.mid + .5) * LAND.step, ((c >> 15) - FAR.mid + .5) * LAND.step] : [(c % NC + .5) * LAND.step, (Math.floor(c / NC) + .5) * LAND.step];
+// ---------- a field without an edge (2026-12-30, user「事実上無制限にするべきでは？宇宙空間と統合してて航空機も艦船もどこにでも降りれるんだし」「地上戦は射程に対して近くに展開しすぎ」; docs/ground-unlimited-2026-12-30.md) ----------
+// cfg.land.free: the battle has no edge. A place is still [x, y] in metres (Globe.at lays it on the ball), anywhere, also below 0. The land is worked out in tiles of FAR.tile squares, each when somebody first asks for a place in it, and from nothing but its own place: whoever asks first, and in what order, changes nothing.
+// A square's number is y * FAR.wide + x from FAR.mid (whole numbers of 31 bits: 819 km each way from the middle ★), so that what counts in squares counts as before; what was a table of the whole field is asked by vAt, slopeAt and their like.
+// win: squares each way that the ways to a place are worked out in one table for everybody who goes there; beyond that each finds its own (farWay: A*, lean: how much it trusts the straight line, most: squares it looks at before it gives up). roomy: squares that are more than a pocket nobody gets out of.
+const FAR = Object.freeze({wide: 32768, mid: 16384, cells: 16384, cellMid: 8192, tile: 32, win: 40, lean: 1.25, most: 30000, first: 9000/* squares looked at for a way before it is sought from tile to tile */, roomy: 250, net: Object.freeze([160, 14]), short: 24, o: Object.freeze([1500, 1000])});
+const outside = (x, y, m = 0) => !MAP.free && (x < m || y < m || x > MAP.W - m || y > MAP.H - m);
+// A value kept on the field, where that has an edge.
+const kept = (v, lo, hi) => MAP.free ? v : clamp(v, lo, hi);
+const tileKey = c => (c >> 20) * 1024 + ((c & 32767) >> 5), inTile = c => ((c >> 15) & 31) * 32 + (c & 31);
+function freeTile(m, k) {
+ if (m.lastK === k) return m.last;let T = m.tiles.get(k);if (!T) m.tiles.set(k, T = layTile(m, k % 1024, Math.floor(k / 1024)));m.lastK = k;return m.last = T;
+}
+function layTile(m, I, J) {
+ const s = LAND.step, n = FAR.tile, X = n + 1, H = new Float32Array(X * X), W = new Float32Array(X * X).fill(-Infinity), slope = new Float32Array(n * n), deep = new Float32Array(n * n), mid = new Float32Array(n * n), fall = new Float32Array(n * n * 2), t = new Uint8Array(n * n / 4), x0 = I * n - FAR.mid, y0 = J * n - FAR.mid, land = m.from;let gap = null, see = null, tall = null;
+ for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const q = land.at((x0 + i) * s, (y0 + j) * s) || [0, null], k = j * X + i;H[k] = Number.isFinite(q[0]) ? q[0] : 0;if (q[1] != null && q[1] > H[k]) W[k] = q[1]; }
+ for (let c = 0; c < n * n; c++) { const k = (c >> 5) * X + (c & 31), a = H[k], b = H[k + 1], d = H[k + X], e = H[k + X + 1];
+  slope[c] = Math.atan(hyp(Math.max(Math.abs(b - a), Math.abs(e - d)), Math.max(Math.abs(d - a), Math.abs(e - b))) / s) / RAD;deep[c] = Math.max(0, W[k] - a, W[k + 1] - b, W[k + X] - d, W[k + X + 1] - e);mid[c] = (a + b + d + e) / 4;const gx = b + e - a - d, gy = d + e - a - b, g = hyp(gx, gy);if (g > 0) { fall[2 * c] = gx / g;fall[2 * c + 1] = gy / g; } }
+ for (let r = 0; r < n / 2; r++) for (let c = 0; c < n / 2; c++) { const p = 2 * r * n + 2 * c, q = [p, p + 1, p + n, p + n + 1], x = (x0 / 2 + c + .5) * m.cell, y = (y0 / 2 + r + .5) * m.cell, i = r * n / 2 + c;let wood = m.wood(x, y);
+  if (wood && m.clear.some(z => hyp(z[0] - x, z[1] - y) < z[2])) wood = false;/* about an objective and where one comes down the ground is open */
+  if (wood && land.stand) { const g = land.stand(x, y);if (g) { (gap ||= new Float32Array(n * n).fill(99));(see ||= new Float32Array(t.length).fill(100))[i] = g.sight;(tall ||= new Float32Array(t.length).fill(WOOD_M))[i] = g.tall * .8;for (const k of q) gap[k] = g.gap; } }
+  t[i] = q.filter(k => deep[k] > LAND.manWade).length > 1 ? 3 : q.filter(k => slope[k] > LAND.climb).length > 1 ? 2 : wood ? 1 : 0;if (gap && t[i] !== 1) for (const k of q) gap[k] = 99; }
+ for (const z of m.blocks) blockTile(z, x0, y0, slope);
+ return {H, W, slope, deep, mid, fall, t, gap, see, tall};
+}
+// What stands there bars the squares under it (sitePlace).
+function blockTile(z, x0, y0, slope) { for (let c = 0; c < slope.length; c++) if (hyp((x0 + (c & 31) + .5) * LAND.step - z[0], (y0 + (c >> 5) + .5) * LAND.step - z[1]) < z[2]) slope[c] = 90; }
+const slopeAt = (m, c) => m.free ? freeTile(m, tileKey(c)).slope[inTile(c)] : m.slope[c], deepAt = (m, c) => m.free ? freeTile(m, tileKey(c)).deep[inTile(c)] : m.deep[c], midAt = (m, c) => m.free ? freeTile(m, tileKey(c)).mid[inTile(c)] : m.mid[c];
+// The cells of 100 m by their number (cellOf): what grows there, how far one sees in it, how high it stands.
+const cellTile = (m, c) => freeTile(m, (c >> 18) * 1024 + ((c & 16383) >> 4)), cellIn = c => ((c >> 14) & 15) * 16 + (c & 15), kindAt = (m, c) => m.free ? cellTile(m, c).t[cellIn(c)] : m.t[c];
+// Woods by chance where the land says nothing of them: the planet's share of the ground, in patches of some 500 m.
+function woodsBy(seed, share) {
+ const h = (i, j) => { let a = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(seed | 0, 1274126177) | 0;a = Math.imul(a ^ a >>> 13, 1274126177);return ((a ^ a >>> 16) >>> 0) / 4294967296; }, s = t => t * t * (3 - 2 * t);
+ const v = (x, y, w) => { const X = x / w, Y = y / w, i = Math.floor(X), j = Math.floor(Y), p = s(X - i), q = s(Y - j);return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q; }, f = (x, y) => v(x, y, 600) * .8 + v(x + 7e5, y, 200) * .2;
+ if (!(share > 0)) return () => false;const l = [];for (let i = 0; i < 2048; i++) l.push(f(i * 331.7, i * 787.3));l.sort((a, b) => b - a);const top = l[Math.min(2047, Math.floor(share * 2048))];return (x, y) => f(x, y) > top;
+}
+function freeMap(seed, kind, land, biome, lie, plan, out = false/* who attacks drives out from its base: such a battle is looked for a level place */) {
+ const p = terrainShares(kind, biome, lie), m = {kind, ...(biome ? {biome, lie} : {}), urban: !!p[3], free: true, ...(out ? {out} : {}), land: true, poor: false, cell: MAP.cell, cols: FAR.cells, rows: FAR.cells, W: FIELD.W, H: FIELD.H, plan, from: land, at: land.at, tiles: new Map(), blocks: [], clear: [], goers: new Map(), last: null, lastK: -1, wood: land.cover ? (x, y) => !!land.cover(x, y) : woodsBy(seed, p[0]), objectives: []};
+ const s = LAND.step, X = FAR.tile + 1, S = {T: null, k: 0, u: 0, v: 0}, spot = (x, y) => { const fx = x / s + FAR.mid, fy = y / s + FAR.mid, i = Math.floor(fx), j = Math.floor(fy);S.T = freeTile(m, (j >> 5) * 1024 + (i >> 5));S.k = (j & 31) * X + (i & 31);S.u = fx - i;S.v = fy - j; };
+ m.height = (x, y) => { spot(x, y);const {T: {H}, k, u, v} = S;return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + X] * (1 - u) + H[k + X + 1] * u) * v; };
+ m.water = (x, y) => { const g = m.height(x, y), {T: {W}, k, u, v} = S;let n = 0, l = 0;for (const [q, f] of [[k, (1 - u) * (1 - v)], [k + 1, u * (1 - v)], [k + X, (1 - u) * v], [k + X + 1, u * v]]) if (W[q] > -Infinity) { n += f + 1e-9;l += W[q] * (f + 1e-9); }return n > 0 && l / n > g ? l / n : null; };
+ m.far = (x, y) => { const q = land.at(x, y);return q && Number.isFinite(q[0]) ? q[0] : 0; };/* one height far off, for which no tile is laid */
+ inField({free: true, plan, axis: [0, 1]});freePlaces(m, seed);return m;
+}
+// goTable's table for such a field: its tiles are worked out like the land's.
+function freeTable(m, climb, wade, rough, wet, walk = null, width = 0) {
+ const tight = m.from.stand && width > 0 ? Math.ceil(width) : 0, key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : []), ...(tight ? ['w' + tight] : [])].join();let K = m.goers.get(key);
+ if (!K) m.goers.set(key, K = {free: true, m, key, climb, wade, rough, wet, walk, tight, lean: !!walk, up: !!walk, tiles: new Map(), flows: new Map(), ways: new Map(), nets: new Map(), links: new Map(), asks: new Map(), last: null, lastK: -1});return K;
+}
+function goTile(K, c) {
+ const k = tileKey(c);if (K.lastK === k) return K.last;let T = K.tiles.get(k);if (!T) K.tiles.set(k, T = layGo(K, freeTile(K.m, k)));K.lastK = k;return K.last = T;
+}
+function layGo(K, G) {
+ const n = FAR.tile * FAR.tile, v = new Float32Array(n), {climb, wade, rough, wet, walk, tight} = K, [lean, up, down, side] = [0, 0, 0, 0].map(() => walk ? new Float32Array(n) : null);
+ for (let c = 0; c < n; c++) if (G.slope[c] <= climb && G.deep[c] <= wade && !(tight && G.gap && G.gap[c] < tight)) {
+  if (lean && G.slope[c] > walk.side) { const s = Math.tan(G.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }
+  const ease = (G.t[(c >> 6) * 16 + ((c & 31) >> 1)] === 1 ? rough : 1) * (G.deep[c] > .1 ? wet : 1);if (walk) { for (const [l, p] of [[up, walk.pace.up], [down, walk.pace.down], [side, walk.pace.side]]) l[c] = Math.max(.1, paceAt(p, G.slope[c]) * ease);v[c] = 2 / (1 / up[c] + 1 / down[c]); }else v[c] = Math.max(.1, (1 - .6 * G.slope[c] / climb) * ease); }
+ return {v, lean, up, down, side, fall: G.fall};
+}
+// The share of its speed a unit of the table K has in the square c (0: it cannot be there). dim: a table that shuns places (shade).
+const vAt = (K, c) => { if (!K.free) return K.v[c];const v = goTile(K, c).v[inTile(c)];return K.dim && v > 0 ? v * K.dim(c) : v; };
+const WAYS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], STEP8 = WAYS8.map(([x, y]) => y * FAR.wide + x);
+// The squares x0 … x0 + n − 1 each way, as a table of their own: v; can(a, i): may one step from a the i-th way of the eight?
+function windowOf(K, x0, y0, n) {
+ const v = new Float32Array(n * n);for (let y = 0; y < n; y++) for (let x = 0; x < n;) { const c = (y0 + y) * FAR.wide + x0 + x, T = goTile(K, c), i = inTile(c), l = Math.min(n - x, 32 - (i & 31));for (let k = 0; k < l; k++) v[y * n + x + k] = T.v[i + k];x += l; }
+ if (K.dim) for (let c = 0; c < v.length; c++) if (v[c] > 0) v[c] *= K.dim((y0 + Math.floor(c / n)) * FAR.wide + x0 + c % n);
+ const id = a => (y0 + Math.floor(a / n)) * FAR.wide + x0 + a % n;
+ return {v, n, x0, y0, id, can(a, i) { const [dx, dy] = WAYS8[i], x = a % n + dx, y = Math.floor(a / n) + dy;if (x < 0 || y < 0 || x >= n || y >= n) return -1;const z = y * n + x;if (!(v[z] > 0) || i > 3 && !(v[a + dx] > 0 && v[a + dy * n] > 0) || K.lean && !(along(K, id(a), dx, dy) && along(K, id(z), dx, dy))) return -1;return z; }};
+}
+// The countries within one tile and how they meet those of the four tiles beside it: whether one gets from a to c, however far, goes from tile to tile over these (gets).
+function tileOf(K, k0, c) {
+ let T = K.nets.get(k0);if (T) return T;const n = FAR.tile, w = windowOf(K.dim ? K.plain : K, (c & 32767) >> 5 << 5, (c >> 15) >> 5 << 5, n), lab = new Int16Array(n * n), size = [0], q = [];let id = 0;
+ for (let s = 0; s < n * n; s++) { if (!(w.v[s] > 0) || lab[s]) continue;lab[s] = ++id;size[id] = 0;q.push(s);while (q.length) { const a = q.pop();size[id]++;for (let i = 0; i < 8; i++) { const z = w.can(a, i);if (z >= 0 && !lab[z]) { lab[z] = id;q.push(z); } } } }
+ K.nets.set(k0, T = {lab, n: id, size, wide: [], c0: w.y0 * FAR.wide + w.x0, next: null});return T;
+}
+function netOf(K, c) {
+ const T = tileOf(K, tileKey(c), c), n = FAR.tile;if (T.next) return T;T.next = Array.from({length: T.n + 1}, () => new Set());
+ for (let i = 0; i < 4; i++) { const [dx, dy] = WAYS8[i], c1 = T.c0 + (dy * FAR.wide + dx) * n;if ((c1 & 32767) < 32 || (c1 & 32767) > 32700 || c1 < 0 || c1 >> 15 > 32700) continue;const N = tileOf(K, tileKey(c1), c1);
+  for (let j = 0; j < n; j++) { const x = dx > 0 ? n - 1 : dx < 0 ? 0 : j, y = dy > 0 ? n - 1 : dy < 0 ? 0 : j, a = T.lab[y * n + x], z = N.lab[((y + dy + n) % n) * n + (x + dx + n) % n];if (!a || !z) continue;const ca = T.c0 + y * FAR.wide + x, cz = ca + dy * FAR.wide + dx;if (K.lean && !(along(K, ca, dx, dy) && along(K, cz, dx, dy))) continue;T.next[a].add(c1 * 1024 + z); } }
+ return T;
+}
+const labAt = (K, c) => tileOf(K, tileKey(c), c).lab[inTile(c)];
+function gets(K, a, c, short = 0) {
+ if (K.nets.size > 4000) K.nets.clear();const la = labAt(K, a), lc = labAt(K, c);if (!la || !lc) return false;const base = q => (q >> 20 << 20) + ((q & 32767) >> 5 << 5), p = base(a) * 1024 + la, q = base(c) * 1024 + lc;if (p === q) return [base(a)];const s = Math.min(p, q), g = Math.max(p, q), key = s + ':' + g/* whoever asks: always from the same end, so that the answer is the same */;let r = K.links.get(key);if (r !== undefined) return r;if (short) { r = K.links.get(key + 's');if (r !== undefined) return r; }
+ // From both ends by turns, the tile nearest to the other end first: over open land a straight line of them; whichever runs out of tiles first is shut in. ★ FAR.net: so many times as many tiles as lie in between and no way: too far round to go. What is kept is the row of tiles.
+ const base_ = q => (q - q % 1024) / 1024, side = (from, to) => ({x: to & 32767, y: to >> 15, h: heap(), from: new Map([[from, null]])}), A = side(s, base_(g)), B = side(g, base_(s));A.h.push(0, s);B.h.push(0, g);const most = short || FAR.net[0] + FAR.net[1] * Math.max(Math.abs(B.x - A.x), Math.abs(B.y - A.y)) / FAR.tile;r = null;
+ for (let n = 0; r === null; n++) { const [P, Q] = n % 2 ? [B, A] : [A, B];if (!P.h.size() || n > most) { r = false;break; }const q = P.h.pop(), l = q % 1024, c0 = (q - l) / 1024;for (const z of netOf(K, c0).next[l]) { if (P.from.has(z)) continue;P.from.set(z, q);if (Q.from.has(z)) { r = [];for (const T of [A, B]) for (let e = z; e != null; e = T.from.get(e)) r.push((e - e % 1024) / 1024);break; }const b = (z - z % 1024) / 1024, x = (b & 32767) - P.x, y = (b >> 15) - P.y;P.h.push(x * x + y * y, z); } }
+ if (K.links.size > 5000) K.links.clear();K.links.set(short && !r ? key + 's' : key, r);return r;
+}
+// Whether the country the square c is in is a wide one: FAR.roomy squares in its tile and those next to it.
+const roomy = (K_, c) => { const K = K_.dim ? K_.plain : K_, T = tileOf(K, tileKey(c), c), l = T.lab[inTile(c)];if (!l) return false;return T.wide[l] ??= T.size[l] >= FAR.roomy || [...netOf(K, c).next[l]].reduce((n, z) => { const k = z % 1024, c0 = (z - k) / 1024;return n + tileOf(K, tileKey(c0), c0).size[k]; }, T.size[l]) >= FAR.roomy; };
+// Whether a unit of the table K that is in the square a gets to the square c; close: only by a way near by (within the tiles about a).
+// The same for one place a and many c, one after another: what is asked of a country is asked once.
+function linkedTo(K, a, most = 0/* tiles looked at: for a place close by nobody looks for a way round a mountain range */) { if (!K.free) return c => linked(K, a, c);const P = K.dim ? K.plain : K, was = new Map();return c => { if (!(vAt(K, c) > 0)) return false;const n = tileKey(c) * 1024 + labAt(P, c);let r = was.get(n);if (r === undefined) was.set(n, r = linked(K, a, c, false, most));return r; }; }
+function linked(K, a, c, close = false, most = 0) {
+ if (!K.free) return K.v[c] > 0 && K.comp[c] === K.comp[a];if (!(vAt(K, c) > 0)) return false;const P = K.dim ? K.plain : K, la = labAt(P, a);if (!la) return roomy(P, c);/* it stands where it cannot be: anywhere open */const same = tileKey(a) === tileKey(c) && labAt(P, c) === la;if (same) return true;
+ if (close) { const q = c >> 20 << 20 | (c & 32767) >> 5 << 5, z = labAt(P, c);return netOf(P, a).next[la].has(q * 1024 + z); }return roomy(P, a) && roomy(P, c) && !!gets(P, a, c, most);
+ if (R.size[l] < FAR.roomy || !roomy(K, c)) return false;return gets(K.dim ? K.plain : K, a, c);
+}
+// The ways of all to the square g within FAR.win squares of it, as flowTo has them of a whole field: dist(c), next(c) (−1: none).
+function flowNear(K, g) {
+ let f = K.flows.get(g);if (f) return f;if (K.flows.size > 160) K.flows.clear();
+ const n = 2 * FAR.win + 1, x0 = (g & 32767) - FAR.win, y0 = (g >> 15) - FAR.win, w = windowOf(K, x0, y0, n), v = w.v, dist = new Float32Array(n * n).fill(Infinity), next = new Int16Array(n * n).fill(-1), done = new Uint8Array(n * n), h = heap(), S = LAND.step / 2, g0 = FAR.win * n + FAR.win;dist[g0] = 0;h.push(0, g0);
+ while (h.size()) { const c = h.pop();if (done[c]) continue;done[c] = 1;const q = 1 / (v[c] || 1);for (let i = 0; i < 8; i++) { const z = c === g0 && !(v[c] > 0) ? c + WAYS8[i][0] + WAYS8[i][1] * n : w.can(c, i);if (z < 0 || done[z] || !(v[z] > 0)) continue;const dx = -WAYS8[i][0], dy = -WAYS8[i][1], m = dist[c] + (i < 4 ? S : S * 1.41421) * (K.up ? 1 / (speedOn(K, w.id(c), dx, dy) || 1) + 1 / speedOn(K, w.id(z), dx, dy) : q + 1 / v[z]);if (m < dist[z]) { dist[z] = m;next[z] = c;h.push(m, z); } } }
+ const at = c => { const x = (c & 32767) - x0, y = (c >> 15) - y0;return x < 0 || y < 0 || x >= n || y >= n ? -1 : y * n + x; };K.flows.set(g, f = {dist: c => { const i = at(c);return i < 0 ? Infinity : dist[i]; }, next: c => { const i = at(c), z = i < 0 ? -1 : next[i];return z < 0 ? -1 : w.id(z); }});return f;
+}
+function heap() {
+ const hk = [], hv = [];return {size: () => hk.length,
+  push(k, c) { let i = hk.length;hk.push(k);hv.push(c);while (i > 0) { const p = (i - 1) >> 1;if (hk[p] <= k) break;hk[i] = hk[p];hv[i] = hv[p];i = p; }hk[i] = k;hv[i] = c; },
+  pop() { const c = hv[0], k = hk.pop(), q = hv.pop(), n = hk.length;if (n) { let i = 0;for (;;) { let l = 2 * i + 1;if (l >= n) break;if (l + 1 < n && hk[l + 1] < hk[l]) l++;if (hk[l] >= k) break;hk[i] = hk[l];hv[i] = hv[l];i = l; }hk[i] = k;hv[i] = q; }return c; }};
+}
+// The way from the square s to the square g, however far: {cells: s … g, cost: m gone up to each}; null: none was found.
+function farWay(K, s, g) {
+ const N = K.dim ? K.plain : K, row = labAt(N, s) ? gets(N, s, g) : null;if (row === false) return null;
+ const key = s + '>' + g;let w = K.ways.get(key);if (w !== undefined) return w;if (K.ways.size > 600) K.ways.clear();
+ const idx = new Map([[s, 0]]), cell = [s], G = [0], from = [-1], shut = [0], h = heap(), S = LAND.step / 2, gx = g & 32767, gy = g >> 15, left = c => { const x = Math.abs((c & 32767) - gx), y = Math.abs((c >> 15) - gy);return (x > y ? x + .41421 * y : y + .41421 * x) * LAND.step * lean; };const lean = Math.abs((s & 32767) - gx) + Math.abs((s >> 15) - gy) > 80 ? FAR.lean + .35/* a long way needs no hair's breadth */ : FAR.lean;h.push(left(s), 0);let n = 0, on = null;w = null;
+ while (n < FAR.most) {
+  // Not found soon: along the row of tiles that leads there and those beside them, and no other.
+  if (!on && row?.length && (n >= FAR.first || !h.size())) { on = new Set();for (const c of row) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) on.add(tileKey(c + (j * FAR.wide + i) * FAR.tile));idx.clear();idx.set(s, 0);cell.length = G.length = from.length = shut.length = 1;shut[0] = 0;while (h.size()) h.pop();h.push(left(s), 0);n = 0; }
+  if (!h.size()) break;
+  const a = h.pop();if (shut[a]) continue;shut[a] = 1;n++;const c = cell[a];if (c === g) { const cells = [], cost = [];for (let i = a; i >= 0; i = from[i]) { cells.push(cell[i]);cost.push(G[i]); }w = {cells: cells.reverse(), cost: cost.reverse()};break; }
+  const va = vAt(K, c) || .2, x = c & 32767, y = c >> 15;if (x < 2 || y < 2 || x > 32765 || y > 32765) continue;
+  for (let i = 0; i < 8; i++) { const z = c + STEP8[i];if (on && !on.has(tileKey(z))) continue;const vz = vAt(K, z);if (!(vz > 0)) continue;const [dx, dy] = WAYS8[i];if (i > 3 && !(vAt(K, c + dx) > 0 && vAt(K, c + dy * FAR.wide) > 0) || K.lean && !(along(K, c, dx, dy) && along(K, z, dx, dy))) continue;
+   const m = G[a] + (i < 4 ? S : S * 1.41421) * (K.up ? 1 / (speedOn(K, c, dx, dy) || 1) + 1 / speedOn(K, z, dx, dy) : 1 / va + 1 / vz);let j = idx.get(z);if (j === undefined) { j = cell.length;idx.set(z, j);cell.push(z);G.push(m);from.push(a);shut.push(0); }else if (shut[j] || m >= G[j]) continue;else { G[j] = m;from[j] = a; }h.push(m + left(z), j); }
+ }
+ K.ways.set(key, w);return w;
+}
+// The nearest square to p that `ok` takes, ring by ring, no farther off than `most` squares; null: none.
+function ringTo(p, ok, most = 80) {
+ const X = Math.floor(p[0] / LAND.step) + FAR.mid, Y = Math.floor(p[1] / LAND.step) + FAR.mid;let best = null, bd = Infinity;
+ for (let r = 0; r <= most; r++) { if (best && (r - 1) * LAND.step > Math.sqrt(bd)) break;for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r || !r ? 1 : 2 * r) { const c = (Y + j) * FAR.wide + X + i, q = navMid(c), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;if (d < bd && ok(c)) { bd = d;best = q; } } }
+ return best;
+}
+// How far a unit has still to go to p (m of open level ground): by the ways round p, or straight, with a share for the detours ★, from farther off.
+function leftBy(K, from, p) {
+ if (!MAP.free) return flowTo(K, navOf(p[0], p[1])).dist[navOf(from[0], from[1])];const d = hyp(p[0] - from[0], p[1] - from[1]);if (d < (FAR.win - 2) * LAND.step) { const l = flowNear(K, navOf(p[0], p[1])).dist(navOf(from[0], from[1]));if (l < Infinity) return l; }const c = navOf(p[0], p[1]);return vAt(K, c) > 0 && !linked(K, navOf(from[0], from[1]), c) ? Infinity : d * 1.25;
+}
+// What the battle is laid out by: the reach and the pace of those that fight it, and no figure of a map. R: how far the main direct guns of the two sides' vehicles reach (the middle of all of them); gap: m between vehicles, so that no one shell of the heaviest gets two; pace: of the main body of who attacks (m/s); apart: between the two lines in an open battle: each
+// opens out from column to line two reaches before the other's, and there is as much again to find him in (six reaches), but no farther off than FAR_MARCH s at the pace of its main body: those that walk are set down nearer; land: how far from the first objective one comes down: beyond the reach of those that hold it, and as much again for walkers to form up in; those that come by raids just beyond it. space: from one objective to the next: FAR_MARCH s at the main body's pace. ★ All shares.
+const FAR_MARCH = 2400;
+function farPlan(cfg) {
+ const guns = [], S = (cfg.sides || []).slice(0, 2), body = [];let burst = 60, walk = 0, seats = 0;
+ for (const s of S) for (const q of s.forces || []) { if (q?.kind !== 'veh' || !(q.n > 0)) { if (q?.kind === 'inf' && s.role !== 'defend') walk += q.troops ?? q.n ?? 0;continue; }const p = vehicleProfile(q.key);if (!p) continue;let r = 0, d = 0;for (const w of p.weapons) { if (w.lob) burst = Math.max(burst, SUPPORT.blast * lobWide(w));else if (!w.ion && !(w.beam?.chargeS > 0) && w.dmg * w.count > d) { d = w.dmg * w.count;r = w.range; } }if (r > 0) guns.push([r, q.n]);if (s.role !== 'defend' && p.speedMs > 0) { body.push([p.speedMs, q.n]);seats += vehSeats({key: q.key, prof: p}) * q.n; } }
+ const middle = (l, none, share = .5) => { if (!l.length) return none;l.sort((a, b) => a[0] - b[0]);let n = l.reduce((k, q) => k + q[1], 0) * share;for (const [v, k] of l) if ((n -= k) <= 0) return v;return l.at(-1)[0]; };
+ const R_ = clamp(middle(guns, 1500, .7), 1200, 4000), quick = clamp(middle(body, 2.2, .3), 1.5, 30), M = Object.hasOwn(MISSIONS, cfg.mission || '') ? MISSIONS[cfg.mission] : null, A = S.find(s => s.role !== 'defend'), raid = wayOfWar(A) === 'raid', foot = walk > 0 && (wayOfWar(A) !== 'deep' || walk > seats * 1.2)/* its men go on foot */, pace = foot ? Math.min(quick, RANK.pace) : quick, apart = clamp(pace * FAR_MARCH, 2.6 * R_, 6 * R_);
+ return Object.freeze({R: R_, gap: clamp(burst, 60, 100), pace, raid, foot, apart, land: M?.open ? apart : (raid ? 1.2 : 2.6) * R_ * (S.some(q => q.post) ? BASE.far : 1)/* from its base: as on the field of 3 km */, space: clamp(pace * FAR_MARCH, 2.2 * R_, 8000), wide: R_ / 2, row: 300});
+}
+// The way back from the enemy for a side: from the objectives to where it came from, for the attacker; the other way for who defends. right: across it.
+const rearWay = sd => { const a = MAP.free ? MAP.axis : [0, 1];return sd.role === 'attack' ? a : [-a[0], -a[1]]; };
+// A place `back` m behind p for that side and `x` m to the side.
+const behindOf = (sd, p, back, x = 0) => { const a = MAP.free ? MAP.axis : [0, 1], r = rearWay(sd);return [p[0] + r[0] * back + a[1] * x, p[1] + r[1] * back - a[0] * x]; };
+// Where a side has its rear: its landing zone, or behind the objective in the middle.
+const fieldBase = (b, sd) => sd.role === 'attack' ? b.map.lz : behindOf(sd, middleOf(b.map.objectives).pos, 1.5 * MAP.plan.R);
+// Where the aircraft of a side come from.
+const flyFrom = (b, sd) => MAP.free ? behindOf(sd, fieldBase(b, sd), 4000) : [sd.lz ?? MAP.W / 2, sd.role === 'defend' ? 0 : MAP.H];
+// The objectives and the landing zone: the one that counts by the middle of the map (FAR.o), the two others behind it to its sides, plan.space off, the zone plan.land before it; each on the most level ground near its place, and all within a walk of one another for walkers of LAND.climb. Where the land has a sea or a gorge in between, the whole is turned.
+function freePlaces(m, seed) {
+ const rand = R.rng((seed >>> 0) * 57 + 29), P = m.plan, K = freeTable(m, LAND.climb, LAND.manWade, .8, .5);let best = null;
+ // How level the 150 m about a square are, and whether it is part of a country.
+ const level = c => { let s = 0, n = 0;for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { if (i * i + j * j > 10) continue;const q = c + j * FAR.wide + i;n++;s += !(vAt(K, q) > 0) ? 0 : slopeAt(m, q) <= LAND.level && !(deepAt(m, q) > 0) ? 1 : .4; }return s / n; };
+ const find = (p, reach, to = null) => { let pick = null;for (let i = 0; i < 90; i++) { const a = i * 2.399963, r = reach * Math.sqrt(i / 90), q = [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r], c = navOf(...q);if (!(vAt(K, c) > 0)) continue;const l = level(c), s = l * 2 - r / reach + rand() * .1;if ((!pick || s > pick.s) && l > .3 && roomy(K, c)) pick = {s, c, l}; }if (!pick) return null;if (to != null && !linked(K, to, pick.c)) return null;return pick; };
+ for (let k = 0; k < 24 && !(best?.n === 4); k++) {
+  const near = [1, .7, .5][Math.floor(k / 8)]/* in broken country they lie closer together */, a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil((k % 8) / 2) * Math.PI / 4 + (rand() - .5) * .3, ax = [Math.cos(a), Math.sin(a)], O = find(FAR.o, k % 8 < 4 ? 700 : 2500);if (!O) continue;const o = navMid(O.c), at = (y, w) => { const back = y * near, x = w * near;return [o[0] + ax[0] * back + ax[1] * x, o[1] + ax[1] * back - ax[0] * x]; };
+  const lz = find(at(P.land, 0), P.land * .25 * near, O.c), A = find(at(-.35 * P.space, -.94 * P.space), P.space * .3 * near, O.c), B = find(at(-.35 * P.space, .94 * P.space), P.space * .3 * near, O.c), n = [O, lz, A, B].filter(Boolean).length, s = n * 10 + (lz ? 20 : 0) + [O, lz, A, B].reduce((q, z) => q + (z?.l || 0), 0);if (!best || s > best.s) best = {s, n, O, lz, A, B, ax, at}; }
+ // Where the land has no such places, those that are missing go to wherever one can stand near by, and the map says so.
+ m.poor = best?.n !== 4;best ||= {O: null, ax: [0, 1], at: (back, x) => [FAR.o[0] + x, FAR.o[1] + back]};const spot = (z, p) => z ? navMid(z.c) : ringTo(p, c => vAt(K, c) > 0 && (!best.O || linked(K, best.O.c, c)), 120) || (best.O ? navMid(best.O.c) : [...p]);
+ const o = spot(best.O, FAR.o), a = spot(best.A, best.at(-.35 * P.space, -.94 * P.space)), z = spot(best.B, best.at(-.35 * P.space, .94 * P.space)), goal = P.goal ?? 2, side = [a, z], pos = [0, 1, 2].map(i => i === goal ? o : side.shift());
+ m.objectives = pos.map((p, i) => ({id: i, name: '目標' + 'ABC'[i], pos: p, owner: null, prog: 0, by: null}));m.lz = spot(best.lz, best.at(P.land, 0));m.ring = Math.max(OBJ_RADIUS, P.wide * .6);turnAxis(m);m.clear = [...pos.map(p => [...p, 165]), [...m.lz, 350]];anewAt(m, pos, 165);anewAt(m, [m.lz], 350);
+}
+// The tiles about these places are laid anew when they are next asked for.
+function anewAt(m, l, r) { const old = new Set();for (const p of l) for (const [i, j] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) old.add(tileKey(navOf(p[0] + i * r, p[1] + j * r)));for (const k of old) m.tiles.delete(k);m.lastK = -1;for (const K of m.goers.values()) { for (const k of old) K.tiles.delete(k);K.flows.clear();K.ways.clear();K.nets.clear();K.links.clear();K.lastK = -1; } }
+const turnAxis = m => { const o = m.objectives[m.plan.goal ?? 2].pos, d = hyp(m.lz[0] - o[0], m.lz[1] - o[1]);m.axis = MAP.axis = d > 1 ? [(m.lz[0] - o[0]) / d, (m.lz[1] - o[1]) / d] : [0, 1]; };
+// The figures of the ways of war that are measured in metres of ground, by the reach of the guns (farPlan).
+let marchFor = null, marchAs = null;const march = () => { if (!MAP.free) return MARCH;if (marchFor !== MAP.plan) { const {R: r, wide, row} = marchFor = MAP.plan;marchAs = {...MARCH, file: 2 * r, line: r, meet: 1.1 * r, gap: row, wide, follow: r, flank: .6 * r, ward: Math.max(MARCH.ward, r)}; }return marchAs; };
+const far = m => MAP.free ? m * MAP.plan.R / 1000 : m/* m of a figure made for the field of 3 km */, seek = (u, m) => MAP.free ? clamp(maxRange(u) * .9, m, 4000) : m, gunsBack = u => { let n = 0;for (const w of u.prof.weapons) if (w.lob) n = Math.max(n, w.lob[1] || 0);return Math.max(2 * n, MAP.plan.R); };
 function landMap(seed, kind, land, biome = null, lie = null, base = false) {
  const m = makeMap(seed, kind, biome, lie), s = LAND.step, X = NC + 1, H = new Float32Array(X * (NR + 1)), W = new Float32Array(H.length).fill(-Infinity), slope = new Float32Array(NN), deep = new Float32Array(NN), mid = new Float32Array(NN), fall = new Float32Array(NN * 2)/* the way it rises, a unit vector */;
  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NC; i++) { const q = land.at(i * s, j * s) || [0, null], k = j * X + i;H[k] = Number.isFinite(q[0]) ? q[0] : 0;if (q[1] != null && q[1] > H[k]) W[k] = q[1]; }
@@ -36958,6 +37132,7 @@ function landMap(seed, kind, land, biome = null, lie = null, base = false) {
 // share one table. 2026-12-26 walk {side, pace}: a walker's (Core.groundRecord). It slows on a slope only by what its strides lose there on the way it goes (up, down, side: speedOn), and on one steeper than `side` it goes up or down but not across: lean, the sine of the most it may turn off the way the square rises (0: any way).
 // width (m): what is broader than the gaps between giant trunks does not get through there.
 function goTable(m, climb, wade, rough, wet, walk = null, width = 0) {
+ if (m.free) return freeTable(m, climb, wade, rough, wet, walk, width);
  const tight = m.gap && width > 0 ? Math.ceil(width) : 0, key = [climb, wade, rough, wet, ...(walk ? [walk.side, JSON.stringify(walk.pace)] : []), ...(tight ? ['w' + tight] : [])].join();let K = m.goers.get(key);if (K) return K;
  const v = new Float32Array(NN), comp = new Int16Array(NN), size = [0], q = [], nb = new Int16Array(NN * 8).fill(-1), [lean, up, down, side] = [0, 0, 0, 0].map(() => walk ? new Float32Array(NN) : null), fall = m.fall;
  for (let c = 0; c < NN; c++) if (m.slope[c] <= climb && m.deep[c] <= wade && !(tight && m.gap[c] < tight)) { const [x, y] = navMid(c);if (lean && m.slope[c] > walk.side) { const s = Math.tan(m.slope[c] * RAD) ** 2, A = s / Math.tan(climb * RAD) ** 2;lean[c] = Math.max(1e-3, Math.sqrt(Math.max(0, 1 - A) / Math.max(1e-9, s / Math.tan(walk.side * RAD) ** 2 - A))); }/* the slopes it stands on, ahead and across, fill about an ellipse */const ease = (terrainAt(m, x, y) === 1 ? rough : 1) * (m.deep[c] > .1 ? wet : 1);if (walk) { for (const [l, p] of [[up, walk.pace.up], [down, walk.pace.down], [side, walk.pace.side]]) l[c] = Math.max(.1, paceAt(p, m.slope[c]) * ease);v[c] = 2 / (1 / up[c] + 1 / down[c]); }else v[c] = Math.max(.1, (1 - .6 * m.slope[c] / climb) * ease); }
@@ -36969,10 +37144,10 @@ function goTable(m, climb, wade, rough, wet, walk = null, width = 0) {
 }
 const paceAt = (pace, deg) => { const x = clamp(deg / 5, 0, pace.length - 1), i = Math.min(pace.length - 2, Math.floor(x));return i < 0 ? pace[0] : pace[i] + (pace[i + 1] - pace[i]) * (x - i); };
 // The share of its speed a unit of the table K makes over the square c on the way dx, dy: a walker's own up, down or across the way the square rises, and between these by the angle; any other's is K.v.
-const speedOn = (K, c, dx, dy) => { if (!K.up || !(K.v[c] > 0)) return K.v[c];const l = dx * dx + dy * dy, q = dx * K.fall[2 * c] + dy * K.fall[2 * c + 1], a = l > 0 ? q * q / l : 0;return a * (q > 0 ? K.up : K.down)[c] + (1 - a) * K.side[c]; };
+const speedOn = (K, c, dx, dy) => { if (!K.up) return vAt(K, c);const T = K.free ? goTile(K, c) : K, i = K.free ? inTile(c) : c;if (!(T.v[i] > 0)) return T.v[i];const l = dx * dx + dy * dy, q = dx * T.fall[2 * i] + dy * T.fall[2 * i + 1], a = l > 0 ? q * q / l : 0;return (a * (q > 0 ? T.up : T.down)[i] + (1 - a) * T.side[i]) * (K.dim ? K.dim(c) : 1); };
 // Whether a unit of the table K may go the way dx, dy over the square c (goTable: lean); and whether it may be at x, y having come there by the way a.
-const along = (K, c, dx, dy) => { const l = K.lean?.[c];return !l || Math.abs(dx * K.fall[2 * c + 1] - dy * K.fall[2 * c]) <= l * hyp(dx, dy) + 1e-9; };
-const goes = (K, x, y, a) => { const c = navOf(x, y);return K.v[c] > 0 && (!K.lean?.[c] || along(K, c, Math.cos(a), Math.sin(a))); };
+const along = (K, c, dx, dy) => { if (!K.lean) return true;const T = K.free ? goTile(K, c) : K, i = K.free ? inTile(c) : c, l = T.lean[i];return !l || Math.abs(dx * T.fall[2 * i + 1] - dy * T.fall[2 * i]) <= l * hyp(dx, dy) + 1e-9; };
+const goes = (K, x, y, a) => { const c = navOf(x, y);return vAt(K, c) > 0 && along(K, c, Math.cos(a), Math.sin(a)); };
 // The ways a unit tries in turn, h: ahead, way: to where it is going, wide: how far off it turns at last. free: over ground that lies too steeply across for its strides (off the middle of a square the next one may lie so): there it works its way over
 // slowly, before it turns far off or stands there for good.
 const waysOn = (K, h, way, wide) => K.lean ? [[h, false], [way, false], [h + .5, false], [h - .5, false], [h, true], [way, true], ...wide.map(d => [h + d, false]), ...wide.map(d => [h + d, true])] : [h, way, h + .5, h - .5, ...wide.map(d => h + d)].map(a => [a, false]);
@@ -36994,20 +37169,23 @@ function flowTo(K, g) {
  f = {dist, next};K.flows.set(g, f);return f;
 }
 // The nearest place to p where a unit of this table can stand; near: a place it must be able to go to from there.
+const FAR_PULL = [96, 48, 24, 16, 11, 8, 5, 3, 2];
 function fitTo(K, p, near = null) {
- const x = clamp(p[0], 10, MAP.W - 10), y = clamp(p[1], 10, MAP.H - 10), c0 = navOf(x, y), z = near ? K.comp[navOf(near[0], near[1])] : 0, ok = c => z ? K.comp[c] === z : K.comp[c] > 0;if (ok(c0)) return [x, y];
+ if (K.free) { const from = near ? navOf(near[0], near[1]) : -1, ok = from < 0 ? c => vAt(K, c) > 0 && roomy(K, c) : linkedTo(K, from), c0 = navOf(p[0], p[1]);return ok(c0) ? [p[0], p[1]] : ringTo(p, ok, 48) || (near ? [...near] : [p[0], p[1]]); }
+ const x = kept(p[0], 10, MAP.W - 10), y = kept(p[1], 10, MAP.H - 10), c0 = navOf(x, y), z = near ? K.comp[navOf(near[0], near[1])] : 0, ok = c => z ? K.comp[c] === z : K.comp[c] > 0;if (ok(c0)) return [x, y];
  let best = null, bd = Infinity;for (let c = 0; c < NN; c++) if (ok(c)) { const q = navMid(c), d = (q[0] - x) ** 2 + (q[1] - y) ** 2;if (d < bd) { bd = d; best = q; } }
  return best || [x, y];
 }
 // What a straight line costs (m, as flowTo counts), Infinity where it leaves the ground the unit can be on.
 function lineCost(K, a, z) { const d = hyp(z[0] - a[0], z[1] - a[1]), n = Math.max(1, Math.ceil(d / 10));let t = 0;for (let i = 0; i <= n; i++) { const c = navOf(a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n), v = speedOn(K, c, z[0] - a[0], z[1] - a[1]);if (!(v > 0) || !along(K, c, z[0] - a[0], z[1] - a[1])) return Infinity;t += 1 / v; }return t / (n + 1) * d; }
 // The waypoints of a unit to a place (null: no way there): square by square, and straight across wherever that costs no more. exact: every square's middle, for one that got stuck on a corner.
-function wayTo(b, u, to, exact = false) {
+function wayTo(b, u, to, exact = false, look = false/* only looked at, by the screen: it leaves no trace in what is asked next */) {
  const K = goer(b, u), s = navOf(u.pos[0], u.pos[1]), g = navOf(to[0], to[1]);if (s === g || !exact && lineCost(K, u.pos, to) <= hyp(to[0] - u.pos[0], to[1] - u.pos[1]) * 1.3/* nearly level all the way */) return [[...to]];
- const f = flowTo(K, g);if (!(f.dist[s] < Infinity)) return null;
- const cells = [];for (let c = f.next[s]; c >= 0; c = f.next[c]) cells.push(c);const pts = cells.map(navMid);pts[pts.length - 1] = [...to];if (exact) return [navMid(s), ...pts];
- const out = [];let p = u.pos, i = -1, d0 = f.dist[s];
- while (i < pts.length - 1) { let j = i + 1;for (const k of [24, 16, 11, 8, 5, 3, 2]) { const q = Math.min(i + k, pts.length - 1);if (q <= j) continue;if (lineCost(K, p, pts[q]) <= (d0 - f.dist[cells[q]]) * 1.03 + 3) { j = q; break; } }out.push(pts[j]);p = pts[j];i = j;d0 = f.dist[cells[j]]; }
+ const cells = [], left = [];if (K.free) { const n = K.asks.get(g) || 0, f = look ? K.flows.get(g) : n || K.flows.has(g) ? flowNear(K, g) : null/* one alone looks for its own way; where several go to the same square they share one table */;if (!look) { if (K.asks.size > 2000) K.asks.clear();K.asks.set(g, n + 1); }if (f?.dist(s) < Infinity) for (let c = f.next(s); c >= 0; c = f.next(c)) { cells.push(c);left.push(f.dist(c)); }else { const w = farWay(K, s, g);if (!w || w.cells.length < 2) return null;const all = w.cost.at(-1);for (let i = 1; i < w.cells.length; i++) { cells.push(w.cells[i]);left.push(all - w.cost[i]); }left.first = all; } }
+ else { const f = flowTo(K, g);if (!(f.dist[s] < Infinity)) return null;for (let c = f.next[s]; c >= 0; c = f.next[c]) { cells.push(c);left.push(f.dist[c]); }left.first = f.dist[s]; }
+ const pts = cells.map(navMid);pts[pts.length - 1] = [...to];if (exact) return [navMid(s), ...pts];
+ const out = [];let p = u.pos, i = -1, d0 = left.first ?? (K.free ? flowNear(K, g).dist(s) : 0);
+ while (i < pts.length - 1) { let j = i + 1;for (const k of MAP.free ? FAR_PULL : [24, 16, 11, 8, 5, 3, 2]) { const q = Math.min(i + k, pts.length - 1);if (q <= j) continue;if (lineCost(K, p, pts[q]) <= (d0 - left[q]) * 1.03 + 3) { j = q; break; } }out.push(pts[j]);p = pts[j];i = j;d0 = left[j]; }
  return out;
 }
 // The landing zone and the three objectives on this land: dry, fairly level, and all in one country for walkers of LAND.climb and for men, the first 600 to 900 m from the zone (by the way
@@ -37019,7 +37197,7 @@ function landPlaces(m, seed) {
  if (!best || best.k < 24) m.poor = true;
  if (!best) { let c = -1;for (let q = NN - 1; q >= 0 && c < 0; q--) if (K.comp[q] && K.size[K.comp[q]] >= Math.max(...K.size)) c = q;if (c < 0) { m.lz = [MAP.W / 2, MAP.H - LZ_ROWS * MAP.cell / 2]; return; }best = {x: clamp(c % NC, 7, NC - 7), z: K.comp[c]}; }
  let at = -1, bd = Infinity;for (let c = 0; c < NN; c++) if (K.comp[c] === best.z) { const [x, y] = navMid(c), d = hyp(x - best.x * LAND.step, y - (top + 2.5) * LAND.step) + (flat[c] ? 0 : 200);if (d < bd) { bd = d; at = c; } }
- m.lz = [clamp(best.x * LAND.step, 350, MAP.W - 350), navMid(at)[1]];
+ m.lz = [kept(best.x * LAND.step, 350, MAP.W - 350), navMid(at)[1]];
  // How level the 150 m about a square are: 1, all of it level and dry.
  const lev = new Float32Array(NN);for (let c = 0; c < NN; c++) { if (K.comp[c] !== best.z || !flat[c]) continue;const x = c % NC, y = (c - x) / NC;let n = 0, s = 0;for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { if (i * i + j * j > 10) continue;n++;const X = x + i, Y = y + j, q = Y * NC + X;if (X >= 0 && Y >= 0 && X < NC && Y < NR && K.comp[q] === best.z) s += flat[q] ? 1 : .4; }lev[c] = s / n; }
  const home = flowTo(K, at).dist, got = [], jit = Float32Array.from({length: NN}, () => rand()), wide = MAP.W / FIELD.W/* 2026-12-27 on a larger field they lie as much farther apart */, far = m.base ? BASE.far : 1/* 2026-12-30 the first of them */;
@@ -37039,22 +37217,24 @@ function landPlaces(m, seed) {
 // two stand in). Kept by the pair of squares, the same both ways.
 function losLand(b, a, z, ha, hb) {
  const m = b.map;let ca = navOf(a[0], a[1]), cz = navOf(z[0], z[1]), ea = eyeClass(ha), ez = eyeClass(hb);if (ca === cz) return true;if (ca > cz) { [ca, cz] = [cz, ca]; [ea, ez] = [ez, ea]; }
- const key = (ca * 4 + ea) * 131072 + cz * 4 + ez;let v = b.los.get(key);if (v !== undefined) return v;
- const [xa, ya] = navMid(ca), [xz, yz] = navMid(cz), za = m.mid[ca] + EYE[ea], zz = m.mid[cz] + EYE[ez], d = hyp(xz - xa, yz - ya), n = Math.ceil(d / 40), ta = cellOf(m, xa, ya), tz = cellOf(m, xz, yz);let woods = 0;v = true;
- for (let i = 1; i < n; i++) { const f = i / n, x = xa + (xz - xa) * f, y = ya + (yz - ya) * f, h = za + (zz - za) * f, g = m.height(x, y);if (h < g) { v = false; break; }const c = cellOf(m, x, y);if (h < g + (m.woodM || WOOD_M) && m.t[c] === 1 && c !== ta && c !== tz && (woods += d / n * (m.see ? 100 / m.see[c] : 1)) > 100) { v = false; break; } }
+ const key = !m.free ? (ca * 4 + ea) * 131072 + cz * 4 + ez : ((cz >> 15) - (ca >> 15) < 256 && Math.abs((cz & 32767) - (ca & 32767)) < 256 ? ((ca * 256 + (cz >> 15) - (ca >> 15)) * 512 + (cz & 32767) - (ca & 32767) + 256) * 16 + ea * 4 + ez : ca + '/' + cz + '/' + (ea * 4 + ez));let v = b.los.get(key);if (v !== undefined) return v;
+ const [xa, ya] = navMid(ca), [xz, yz] = navMid(cz), za = midAt(m, ca) + EYE[ea], zz = midAt(m, cz) + EYE[ez], d = hyp(xz - xa, yz - ya), n = Math.ceil(d / 40), ta = cellOf(m, xa, ya), tz = cellOf(m, xz, yz);let woods = 0;v = true;
+ for (let i = 1; i < n; i++) { const f = i / n, x = xa + (xz - xa) * f, y = ya + (yz - ya) * f, h = za + (zz - za) * f, g = m.height(x, y);if (h < g) { v = false; break; }const c = cellOf(m, x, y);if (m.free) { const T = cellTile(m, c), i = cellIn(c);if (T.t[i] === 1 && h < g + (T.tall ? T.tall[i] : WOOD_M) && c !== ta && c !== tz && (woods += d / n * (T.see ? 100 / T.see[i] : 1)) > 100) { v = false;break; }continue; }if (h < g + (m.woodM || WOOD_M) && m.t[c] === 1 && c !== ta && c !== tz && (woods += d / n * (m.see ? 100 / m.see[c] : 1)) > 100) { v = false; break; } }
  if (b.los.size > 4e5) b.los.clear();b.los.set(key, v);return v;
 }
 const angleOff = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 function turnTo(u, to, dt) { const d = angleOff(to - u.heading), w = turnRate(u) * dt;u.heading = angleOff(u.heading + clamp(d, -w, w));return angleOff(to - u.heading); }
 // How close a unit closes in on a target it is told to attack. (bigGame, 2026-12-26: what their own weapons do nothing to, men with charges go right up to.)
 const bigGame = (u, t) => !!u.P?.charge && t.kind === 'veh' && t.prof.armor.side > u.P.at.pen * .55;
-const reachOf = (u, t) => bigGame(u, t) ? u.P.charge.range * .8 : Math.min(maxRange(u, t) * .85, u.kind === 'inf' ? Infinity : t.kind === 'inf' ? Math.max(LAND.standoff, (t.P?.at?.range || 0) + LAND.clear) : LAND.duel);
+const reachOf = (u, t) => bigGame(u, t) ? u.P.charge.range * .8 : Math.min(maxRange(u, t) * .85, u.kind === 'inf' ? Infinity : t.kind === 'inf' ? Math.max(LAND.standoff, (t.P?.at?.range || 0) + LAND.clear) : MAP.free ? Math.max(LAND.duel, maxRange(u, t) * FAR_DUEL) : LAND.duel);
+// 2026-12-30 On a field without an edge a vehicle fights from the same share of its own gun's reach at which a tank of 1,500 m fought on the small one (duel), and its shots fall off over the same share of it (fall: 700 m of 1,500).
+const FAR_DUEL = .6, FAR_FALL = .47, fallOf = w => MAP.free ? Math.max(700, w.range * FAR_FALL) : 700;
 // ---------- fast vehicles fight on the move (2026-12-27, user「リパルサーの地上部隊は惑星の広域を高速で移動しながら巨大な作戦域で戦う」「射程はそのままでいい、むしろ移動速度の話」; docs/ground-swift-2026-12-27.md) ----------
 // A vehicle without legs that makes SWIFT.least m/s and more never stands to fire: it goes round what it fires at, to the flank and the rear of a vehicle, out of the reach of men's rockets, off again when it is come close to, and after `stay` s on to another target. Walkers go straight
 // for the enemy as before. Its speed is its design's. ★ ring: the share of its reach at which it goes round; close: the share of that nearer than which it makes off; foot: how far beyond the reach of men's launchers; step: rad round its target at a time; pass: the share of ring to which one with its guns fixed ahead comes in on a run; clear: m from another enemy that it keeps;
 // aside: m/s of speed across the line of fire that leaves a gun half its hits at `far` m, over `free` m/s that no gunner notices.
 const SWIFT = Object.freeze({least: 8, ring: .75, close: .55, foot: 1.25, step: [.35, .9], pass: .4, stay: 45, clear: 420, aside: 25, far: 600, free: 5});
-const roam = m => m * MAP.W / FIELD.W/* how far they go for an enemy: as much farther as the field is wider */, swift = u => u.kind === 'veh' && !u.fixed && !(u.prof.legs > 0) && !DRIVES[u.prof.drive]?.legs && u.prof.speedMs >= SWIFT.least;
+const roam = m => MAP.free ? far(m) : m * MAP.W / FIELD.W/* how far they go for an enemy: as much farther as the field is wider */, swift = u => u.kind === 'veh' && !u.fixed && !(u.prof.legs > 0) && !DRIVES[u.prof.drive]?.legs && u.prof.speedMs >= SWIFT.least;
 const runs = u => !!u.run?.to && u.order.type === 'attack' && u.run.t === u.order.target;
 // The next place of its way round t (null: there is none, it stands and fires as others do).
 function swiftWay(b, u, t, d) {
@@ -37065,7 +37245,7 @@ function swiftWay(b, u, t, d) {
  if (R.to && T < R.till && hyp(R.to[0] - u.pos[0], R.to[1] - u.pos[1]) > 30 && d > ring * .3) return R.to;
  const K = goer(b, u), a = Math.atan2(u.pos[1] - t.pos[1], u.pos[0] - t.pos[0]), rel = angleOff(a - t.heading), others = foesOf(b, b.sides[u.side]).filter(e => e !== t && !(e.kind === 'inf' && headsOf(e) < 12)), near = d < ring * SWIFT.close, w = R.pass ? 1.9 : clamp(u.prof.speedMs * 7 / ring, ...SWIFT.step);
  let best = null, bs = Infinity;for (const s of [1, -1]) for (const k of near ? [.4, 1] : [1, .5]) {
-  const f = a + s * w * k, p = [t.pos[0] + Math.cos(f) * ring, t.pos[1] + Math.sin(f) * ring];if (p[0] < 40 || p[1] < 40 || p[0] > MAP.W - 40 || p[1] > MAP.H - 40) continue;const c = navOf(p[0], p[1]);if (!(K.v[c] > 0) || K.comp[c] !== K.comp[navOf(u.pos[0], u.pos[1])]) continue;
+  const f = a + s * w * k, p = [t.pos[0] + Math.cos(f) * ring, t.pos[1] + Math.sin(f) * ring];if (outside(p[0], p[1], 40)) continue;const c = navOf(p[0], p[1]);if (!linked(K, navOf(u.pos[0], u.pos[1]), c)) continue;
   const back = Math.abs(angleOff(f - t.heading)), v = (men ? 0 : -back * .8/* toward its rear */) + (R.s === s ? -.5 : 0)/* it does not turn about without a reason */ + others.reduce((n, e) => n + Math.max(0, 1 - hyp(e.pos[0] - p[0], e.pos[1] - p[1]) / SWIFT.clear), 0) + (los(b, p, t.pos, u.eye, t.eye) ? 0 : 1.5) + (k < 1 ? .15 : 0);if (v < bs) { bs = v;best = {p, s}; } }
  if (!best) { R.to = null;return null; }R.s = !men && Math.abs(rel) > 2.7 ? -best.s : best.s;R.to = best.p;R.till = T + 12;return best.p;
 }
@@ -37092,11 +37272,11 @@ function moveLand(b, u, dt) {
   if (seen && d <= reachOf(u, t) && los(b, u.pos, t.pos, u.eye, t.eye)) { to = swift(u) && !b.units.some(q => q.in === u.id && q.n > 0) ? swiftWay(b, u, t, d) : null;if (!to) { turnTo(u, Math.atan2(t.pos[1] - u.pos[1], t.pos[0] - u.pos[0]), dt); return; } }else to = seen ? t.pos : sd.seen.get(t.id)?.pos || t.pos; }
  const K = goer(b, u), gk = to ? navOf(to[0], to[1]) : -1;
  if (to && (u.pathTo !== gk || !u.path)) { u.pathTo = gk;u.goal = fitTo(K, to, u.pos);u.path = wayTo(b, u.shade/* 2026-12-26 round what is known of the enemy (shade) */ ? {go: u.shade, pos: u.pos} : u, u.goal);u.stuck = 0;u.nigh = null;if (!u.path) { u.path = [];u.goal = [...u.pos];u.noway = true; }else u.noway = false; }
- else if (to && K.comp[gk] && K.comp[gk] === K.comp[navOf(u.pos[0], u.pos[1])]) u.goal = to/* a target that moves about in its square */;
- if (!to || u.path.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= stop) { if (o.type === 'move') u.order = {type: 'hold'};if (o.type === 'rank') { u.nigh = null;u.vain = 0;turnTo(u, rankOf(b, u)?.h ?? u.heading, dt); }else if (u.face != null && Math.abs(turnTo(u, u.face, dt)) < .02) u.face = null;return; }
+ else if (to && linked(K, navOf(u.pos[0], u.pos[1]), gk)) u.goal = to/* a target that moves about in its square */;
+ if (!to || u.path.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= stop) { if (o.type === 'mount') u.door ??= b.time;if (o.type === 'move') u.order = {type: 'hold'};if (o.type === 'rank') { u.nigh = null;u.vain = 0;turnTo(u, rankOf(b, u)?.h ?? u.heading, dt); }else if (u.face != null && Math.abs(turnTo(u, u.face, dt)) < .02) u.face = null;return; }
  u.face = null;let sp = (u.kind === 'inf' ? u.P.speed * (1 - u.sup * .5) * (u.rush ? .5 : 1)/* 2026-12-28 half of the squad at a time (DRILL) */ : u.prof.speedMs);if (own && u.pace > 0) sp = Math.min(sp, u.pace);/* 2026-12-26 its army's pace (lead) */if (u.rock > 0) sp *= C.rockPace(u.rock, u.prof?.speedMs || 0);
  // A force under the AI's lead goes together: its vehicles at the men's pace and not far before them, the men close behind the vehicles (sd.van, sd.rear: thinkLand).
- if (own && !sd.way && sd.role === 'attack' && o.type === 'capture' && !u.hurry) { const sf = sd.forces?.[u.force] || sd/* 2026-12-28 its own force of a plan */, left = flowTo(K, navOf(b.map.objectives[o.obj].pos[0], b.map.objectives[o.obj].pos[1])).dist[navOf(u.pos[0], u.pos[1])];
+ if (own && !sd.way && sd.role === 'attack' && o.type === 'capture' && !u.hurry) { const sf = sd.forces?.[u.force] || sd/* 2026-12-28 its own force of a plan */, left = leftBy(K, u.pos, b.map.objectives[o.obj].pos);
   if (u.kind === 'veh') { if (sf.rear != null && !(swift(u) && left > sf.rear - 700)/* 2026-12-27 fast ones go before */ && dutyOf(u) !== 'scout') { sp = Math.min(sp, LAND.pace);if (left < sf.rear - 180) sp *= .4; } } else if (sf.van != null && left < sf.van + 50) sp *= .35; }
  if (o.pack && !own) sp = Math.min(sp, packPace(b, o.pack));/* several under one order of the player's go at the pace of the slowest (order) */
  if (u.line) sp = formPace(u, K, sp);
@@ -37121,7 +37301,7 @@ function stepLand(b, u, K, sp, dt, veh) {
  const to = way + clamp(side, -1, 1), left = turnTo(u, to, dt);u.moving = true;if (veh && Math.abs(left) > .9) return true/* it turns on the spot first */;
  const st = Math.min(d, sp * dt * (speedOn(K, navOf(u.pos[0], u.pos[1]), dx, dy) || .2) * (veh ? Math.max(.3, Math.cos(left)) : 1)), h = veh ? u.heading + clamp(left, -.45, .45) : to;
  for (const [a, free] of waysOn(K, h, way, [1, -1, 1.6, -1.6])) {
-  if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const sf = free ? st * .4 : st, q = [u.pos[0] + Math.cos(a) * sf, u.pos[1] + Math.sin(a) * sf];if (q[0] < 5 || q[1] < 5 || q[0] > MAP.W - 5 || q[1] > MAP.H - 5 || !(free ? K.v[navOf(q[0], q[1])] > 0 : goes(K, q[0], q[1], a))) continue;
+  if (veh && Math.abs(angleOff(a - u.heading)) > 1.05) continue;const sf = free ? st * .4 : st, q = [u.pos[0] + Math.cos(a) * sf, u.pos[1] + Math.sin(a) * sf];if (outside(q[0], q[1], 5) || !(free ? vAt(K, navOf(q[0], q[1])) > 0 : goes(K, q[0], q[1], a))) continue;
   if (hull.some(L => { const r = hyp(L.dims[0], L.dims[1]) * .42, e = hyp(q[0] - L.at[0], q[1] - L.at[1]);return e < r && e < hyp(u.pos[0] - L.at[0], u.pos[1] - L.at[1]); })) continue;
   if (one && barred(b, one, body, q[0], q[1], hulls)) { if (d < 3 * body + 20 && u.path.length < 2 && u.order.type === 'move') { u.order = {type: 'hold'};return false; }continue; }/* as near as it gets: another one stands there */
   if (Math.abs(angleOff(a - way)) > .8 && ++u.stuck > 3) { u.stuck = 0; u.path = wayTo(b, u, u.goal, true) || []; }u.pos = q;if (one) { one.x = q[0];one.y = q[1]; }return true; }
@@ -37138,7 +37318,7 @@ const FORMS = Object.freeze({wedge: '楔形', abreast: '横隊', column: '縦隊
 // it goes round them; vain: s after which one whose place is taken stays where it got to. All provisional.
 const FORM = Object.freeze({long: 2.2, longM: 30, wide: 1.8, wideM: 25, pace: .9, lag: 60, least: .25, ahead: 150, clear: 100, near: 10, snap: 60, look: 60, join: 150, tau: 5, jam: 3, vain: 25});
 const newForm = () => ({want: 'wedge', kind: 'wedge', h: null, dir: null, offs: [], r: 0, trail: [], at: null, went: 0, clear: 0, lag: 0, busy: false, slots: null});
-const bodyOf = u => hyp(u.prof.dims[0], u.prof.dims[1]) / 2, gapsOf = u => ({gx: Math.max(FORM.longM, FORM.long * u.prof.dims[0]), gz: Math.max(FORM.wideM, FORM.wide * u.prof.dims[0]), gy: 0});
+const bodyOf = u => hyp(u.prof.dims[0], u.prof.dims[1]) / 2, gapsOf = u => ({gx: Math.max(MAP.free ? MAP.plan.gap : FORM.longM, FORM.long * u.prof.dims[0]), gz: Math.max(MAP.free ? MAP.plan.gap : FORM.wideM, FORM.wide * u.prof.dims[0]), gy: 0}), lagOf = () => MAP.free ? FORM.lag * MAP.plan.gap / 40 : FORM.lag, nearOf = () => MAP.free ? FORM.near * 2 : FORM.near;
 // What stands in a vehicle's way: every vehicle and gun position on the field, as the circle about it, and the landing craft from the time they are on their way down.
 function bodies(b) { if (b.bodies?.t === b.time && b.bodies.n === b.units.length) return b.bodies.list;const list = [];for (const u of b.units) { if (!onField(u)) continue;if (u.line) { const r = bodyOf(u);for (const q of u.line) if (q.x != null) list.push({q, r}); }else if (u.kind === 'fort') list.push({q: {x: u.pos[0], y: u.pos[1]}, r: bodyOf(u)}); }b.bodies = {t: b.time, n: b.units.length, list};return list; }
 function hullGap(L, x, y) { const c = Math.cos(L.heading), s = Math.sin(L.heading), dx = x - L.at[0], dy = y - L.at[1];return hyp(Math.max(0, Math.abs(dx * c + dy * s) - L.dims[0] / 2), Math.max(0, Math.abs(dy * c - dx * s) - L.dims[1] / 2)); }
@@ -37151,8 +37331,8 @@ function barred(b, q, r, x, y, hulls, all = bodies(b)) {
 }
 // The nearest free place to p for one more vehicle of the platoon (foot: p is the foot of a craft's ramp, where the first one stands whatever its own size).
 function roomAt(b, u, p, foot = false) {
- const K = goer(b, u), r = bodyOf(u), z = K.comp[navOf(u.pos[0], u.pos[1])], none = {x: null}, hulls = hullsOf(b);
- for (const strict of [true, false]) for (let i = 0; i < 400; i++) { const d = Math.max(r, 6) * .6 * Math.sqrt(i), x = p[0] + Math.cos(i * 2.399963) * d, y = p[1] + Math.sin(i * 2.399963) * d;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(K.v[navOf(x, y)] > 0) || z && K.comp[navOf(x, y)] !== z) continue;if (!barred(b, none, r, x, y, strict && !(foot && !i) ? hulls : [])) return [x, y]; }
+ const K = goer(b, u), r = bodyOf(u), c0 = navOf(u.pos[0], u.pos[1]), z = vAt(K, c0) > 0, none = {x: null}, hulls = hullsOf(b);
+ for (const strict of [true, false]) for (let i = 0; i < 400; i++) { const d = Math.max(r, 6) * .6 * Math.sqrt(i), x = p[0] + Math.cos(i * 2.399963) * d, y = p[1] + Math.sin(i * 2.399963) * d;if (outside(x, y, 5) || !(vAt(K, navOf(x, y)) > 0) || z && !linked(K, c0, navOf(x, y), true)) continue;if (!barred(b, none, r, x, y, strict && !(foot && !i) ? hulls : [])) return [x, y]; }
  return fitTo(K, p, u.pos);
 }
 const atPlace = (u, h, o) => { const c = Math.cos(h), s = Math.sin(h);return [u.pos[0] + o[0] * c - o[2] * s, u.pos[1] + o[0] * s + o[2] * c]; };
@@ -37197,13 +37377,13 @@ function joinUp(b, u) {
 function formPace(u, K, sp) {
  const f = u.form;if (u.line.length < 2) return sp;let slow = 1;for (const q of u.line) if (q.ok) slow = Math.min(slow, speedOn(K, navOf(q.x, q.y), Math.cos(q.h), Math.sin(q.h)) || .1);
  const own = speedOn(K, navOf(u.pos[0], u.pos[1]), Math.cos(u.heading), Math.sin(u.heading)) || .2, wheel = f.kind === 'column' || f.dir == null ? 0 : Math.min(1, Math.abs(angleOff(f.dir - f.h)) / .1);
- return Math.min(sp, (FORM.pace - (FORM.pace - .5) * wheel) * u.prof.speedMs) * Math.min(1, slow / own) * Math.max(FORM.least, 1 - f.lag / FORM.lag);
+ return Math.min(sp, (FORM.pace - (FORM.pace - .5) * wheel) * u.prof.speedMs) * Math.min(1, slow / own) * Math.max(FORM.least, 1 - f.lag / lagOf());
 }
 // The way before it: the point d metres on, and the farthest of the next FORM.ahead metres at which the formation it is told to keep has a place no vehicle of it can be at (-1: none).
 const wayOf = u => u.path?.length > 1 ? [...u.path.slice(0, -1), u.goal] : u.goal ? [u.goal] : [];
 function pointOn(u, d) { let p = u.pos;for (const q of wayOf(u)) { const e = hyp(q[0] - p[0], q[1] - p[1]);if (e >= d) return [p[0] + (q[0] - p[0]) * d / e, p[1] + (q[1] - p[1]) * d / e];d -= e;p = q; }return p; }
 function tightAt(u, K) {
- const f = u.form, offs = f.kind === f.want ? f.offs : R.formationOffsets(f.want, u.line, false, gapsOf(u)), bad = (p, h) => offs.some(o => { const c = Math.cos(h), s = Math.sin(h), x = p[0] + o[0] * c - o[2] * s, y = p[1] + o[0] * s + o[2] * c;return x < 0 || y < 0 || x > MAP.W || y > MAP.H || !(K.v[navOf(x, y)] > 0); });
+ const f = u.form, offs = f.kind === f.want ? f.offs : R.formationOffsets(f.want, u.line, false, gapsOf(u)), bad = (p, h) => offs.some(o => { const c = Math.cos(h), s = Math.sin(h), x = p[0] + o[0] * c - o[2] * s, y = p[1] + o[0] * s + o[2] * c;return outside(x, y) || !(vAt(K, navOf(x, y)) > 0); });
  let last = f.kind === f.want && bad(u.pos, f.h) ? 0 : -1, p = u.pos, s = 0;for (const q of wayOf(u)) { const e = hyp(q[0] - p[0], q[1] - p[1]), h = Math.atan2(q[1] - p[1], q[0] - p[0]);if (e < 1) continue;for (let d = s ? 0 : 25; d <= e && s + d <= FORM.ahead; d += 25) if (bad([p[0] + (q[0] - p[0]) * d / e, p[1] + (q[1] - p[1]) * d / e], h)) last = s + d;s += e;p = q;if (s > FORM.ahead) break; }
  return last;
 }
@@ -37225,12 +37405,12 @@ function formUp(b, u, dt) {
   else if (Math.abs(e) > FORM.snap * RAD) { f.h = dir;refit(u); }
   else { const w = clamp(Math.min(d / dt, V - d / dt) / Math.max(1, f.r), .02 * V / Math.max(1, f.r), turnRate(u)) * dt;/* the outermost can keep up, and no place goes backward */f.h = angleOff(f.h + clamp(e, -w, w)); }
  }else f.dir = null;
- const gx = gapsOf(u).gx, z = K.comp[navOf(u.pos[0], u.pos[1])], places = u.line.map((q, i) => { const p = f.kind === 'column' ? behind(u, i * gx) : atPlace(u, f.h, f.offs[i]);return p[0] >= 5 && p[1] >= 5 && p[0] <= MAP.W - 5 && p[1] <= MAP.H - 5 && K.comp[navOf(p[0], p[1])] === z ? p : fitTo(K, p, u.pos); }), hulls = hullsOf(b);let lag = 0;
+ const gx = gapsOf(u).gx, c0 = navOf(u.pos[0], u.pos[1]), places = u.line.map((q, i) => { const p = f.kind === 'column' ? behind(u, i * gx) : atPlace(u, f.h, f.offs[i]);return !outside(p[0], p[1], 5) && (K.free ? linked(K, c0, navOf(p[0], p[1]), true) : K.comp[navOf(p[0], p[1])] === K.comp[c0]) ? p : fitTo(K, p, u.pos); }), hulls = hullsOf(b);let lag = 0;
  u.line.forEach((q, i) => {
   const p = places[i], o = f.slots?.[i], v = o ? [(p[0] - o[0]) / dt, (p[1] - o[1]) / dt] : [mx / dt, my / dt], vv = hyp(v[0], v[1]), k = vv > V ? V / vv : 1;if (q.ok) goCar(b, u, q, K, p, [v[0] * k, v[1] * k], dt, hulls);
   q.off = hyp(p[0] - q.x, p[1] - q.y);if (q.ok) lag = Math.max(lag, q.off);
  });
- f.slots = places;f.lag = lag;if (lag <= FORM.near) f.busy = false;
+ f.slots = places;f.lag = lag;if (lag <= nearOf()) f.busy = false;
 }
 // One vehicle toward its place p, which moves on at v: as a platoon does it (stepLand), it turns at its own rate, on the spot first where it has far to turn, and goes about where it faces, over ground it can be on and round what stands in its way.
 function goCar(b, u, q, K, p, v, dt, hulls) {
@@ -37244,25 +37424,26 @@ function goCar(b, u, q, K, p, v, dt, hulls) {
   if (d > 20 && lineCost(K, [q.x, q.y], T) === Infinity) { const g = navOf(T[0], T[1]);if (q.to !== g || !q.path?.length) { q.to = g;q.path = wayTo(b, {go: K, pos: [q.x, q.y]}, T) || [T]; }while (q.path.length > 1 && hyp(q.path[0][0] - q.x, q.path[0][1] - q.y) < 8) q.path.shift();way = Math.atan2(q.path[0][1] - q.y, q.path[0][0] - q.x);near = hyp(q.path[0][1] - q.y, q.path[0][0] - q.x); }
   else { q.path = null;const x = v[0] + dx / FORM.tau, y = v[1] + dy / FORM.tau;go = hyp(x, y);way = Math.atan2(y, x);if (rest) go = Math.max(go, .35 * V);else if (d < 30 && x * v[0] + y * v[1] < .15 * (v[0] * v[0] + v[1] * v[1])) { turn(Math.atan2(v[1], v[0]));continue; }/* it is ahead of its place, and waits for it */ }
   // Shut in behind others for some seconds, it goes off to the side that is open, and tries again from there.
-  if (q.jam > FORM.jam) { q.jam = 0;q.round = null;for (let k = 1; k < 15 && !q.round; k++) { const a = way + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35;if ([r * .5, r, r * 2, r * 3].every(e => { const x = q.x + Math.cos(a) * e, y = q.y + Math.sin(a) * e;return x > 5 && y > 5 && x < MAP.W - 5 && y < MAP.H - 5 && goes(K, x, y, a) && !barred(b, q, r, x, y, hulls, by); })) q.round = {h: a, t: b.time + Math.max(4, 3 * r / V)}; } }
+  if (q.jam > FORM.jam) { q.jam = 0;q.round = null;for (let k = 1; k < 15 && !q.round; k++) { const a = way + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35;if ([r * .5, r, r * 2, r * 3].every(e => { const x = q.x + Math.cos(a) * e, y = q.y + Math.sin(a) * e;return !outside(x, y, 5) && goes(K, x, y, a) && !barred(b, q, r, x, y, hulls, by); })) q.round = {h: a, t: b.time + Math.max(4, 3 * r / V)}; } }
   if (q.round) { if (b.time > q.round.t) q.round = null;else { way = q.round.h;go = Math.min(V, 3 * r / 4);near = 3 * r; } }
   let side = 0;for (const o of by) { const ex = o.q.x - q.x, ey = o.q.y - q.y, R0 = r + o.r + Math.max(8, r * .6), e2 = ex * ex + ey * ey;if (e2 >= R0 * R0) continue;const e = Math.sqrt(e2);if (e > near + R0 / 2) continue;const a = angleOff(Math.atan2(ey, ex) - way);if (Math.abs(a) < 1.6) side += (a > 0 ? -1 : 1) * (1 - e / R0) * 1.6; }
   const to = way + clamp(side, -1, 1), left = turn(to);if (Math.abs(left) > .9) continue;shut = true;
   const st = Math.min(rest ? near : Infinity, Math.min(go, V * (speedOn(K, navOf(q.x, q.y), Math.cos(way), Math.sin(way)) || .1)) * s * Math.max(.3, Math.cos(left))), h = q.h + clamp(left, -.45, .45);
-  for (const [a, free] of waysOn(K, h, way, [1, -1])) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const sf = free ? st * .4 : st, x = q.x + Math.cos(a) * sf, y = q.y + Math.sin(a) * sf;if (x < 5 || y < 5 || x > MAP.W - 5 || y > MAP.H - 5 || !(free ? K.v[navOf(x, y)] > 0 : goes(K, x, y, a)) || barred(b, q, r, x, y, hulls, by)) continue;q.x = x;q.y = y;shut = false;break; }
+  for (const [a, free] of waysOn(K, h, way, [1, -1])) { if (Math.abs(angleOff(a - q.h)) > 1.05) continue;const sf = free ? st * .4 : st, x = q.x + Math.cos(a) * sf, y = q.y + Math.sin(a) * sf;if (outside(x, y, 5) || !(free ? vAt(K, navOf(x, y)) > 0 : goes(K, x, y, a)) || barred(b, q, r, x, y, hulls, by)) continue;q.x = x;q.y = y;shut = false;break; }
  }
  q.jam = shut ? (q.jam || 0) + dt : 0;
 }
 // How far a unit reaches to each side of its place (a platoon: its formation), and the places of several side by side (m from the middle: [to the right, back]), more rows behind where they would stand too far out for an objective.
 const reachWide = u => u.line ? Math.max(...R.formationOffsets(u.form.want, Array(Math.max(1, u.n + u.pending)).fill(0), false, gapsOf(u)).map(o => Math.abs(o[2]))) + u.prof.dims[1] / 2 + 8 : 22;
-function berths(us) { const m = new Map();let l = 0, r = 0, row = 0;for (const u of us) { const w = reachWide(u);if (l + r && Math.min(l, r) + w > OBJ_RADIUS * .8) { row += 60;l = r = 0; }const x = !(l + r) ? 0 : r <= l ? r + w : -(l + w);if (!(l + r)) l = r = w;else if (x > 0) r += 2 * w;else l += 2 * w;m.set(u, [x, row]); }return m; }
+const berthWide = () => MAP.free ? 4 * MAP.plan.gap : OBJ_RADIUS * .8, berthRow = () => MAP.free ? MAP.plan.gap * 1.5 : 60;
+function berths(us) { const m = new Map();let l = 0, r = 0, row = 0;for (const u of us) { const w = reachWide(u);if (l + r && Math.min(l, r) + w > berthWide()) { row += berthRow();l = r = 0; }const x = !(l + r) ? 0 : r <= l ? r + w : -(l + w);if (!(l + r)) l = r = w;else if (x > 0) r += 2 * w;else l += 2 * w;m.set(u, [x, row]); }return m; }
 // The same for those the player sends to an objective one after another: in what the ones that stand or go there already (`there`) leave free, also where one of them has fallen. The companies stand within its ring, the AI's fifteen places first, then between and round them.
 const POSTS = (() => { const l = [], free = (x, y) => hyp(x, y) <= OBJ_RADIUS - 15 && !l.some(p => p[0] === x && p[1] === y);for (let k = 0; k < 15; k++) l.push([((k % 5) - 2) * 45, (Math.floor(k / 5) - 1) * 45 + 25]);for (const h of [0, 22.5]) { const more = [];for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = i * 45 + h, y = j * 45 + 25 + h;if (free(x, y)) more.push([x, y]); }l.push(...more.sort((p, q) => hyp(...p) - hyp(...q) || q[1] - p[1] || p[0] - q[0])); }return l; })();
 function postsAt(there, come) {
- const m = new Map(), rows = [], feet = POSTS.map(p => there.filter(u => u.kind === 'inf' && hyp(u.order.off[0] - p[0], u.order.off[1] - p[1]) < 20).length), put = (k, x, w) => (rows[k] ||= []).push([x - w, x + w]);for (const u of there) if (u.kind === 'veh') put(Math.max(0, Math.round((u.order.off[1] + 25) / 60)), u.order.off[0], reachWide(u));
+ const m = new Map(), rows = [], feet = POSTS.map(p => there.filter(u => u.kind === 'inf' && hyp(u.order.off[0] - p[0], u.order.off[1] - p[1]) < 20).length), put = (k, x, w) => (rows[k] ||= []).push([x - w, x + w]);for (const u of there) if (u.kind === 'veh') put(Math.max(0, Math.round((u.order.off[1] + 25) / berthRow())), u.order.off[0], reachWide(u));
  for (const u of come) {
   if (u.kind === 'inf') { const k = feet.indexOf(Math.min(...feet));feet[k]++;m.set(u, [...POSTS[k]]);continue; }
-  const w = reachWide(u);for (let k = 0;; k++) { const l = rows[k] || [], x = [0, ...l.flatMap(q => [q[1] + w, q[0] - w])].filter(x => !l.length || Math.abs(x) <= OBJ_RADIUS * .8 && l.every(q => x + w < q[0] + .01 || x - w > q[1] - .01)).sort((p, q) => Math.abs(p) - Math.abs(q) || q - p)[0];if (x != null) { put(k, x, w);m.set(u, [x, k * 60 - 25]);break; } }
+  const w = reachWide(u);for (let k = 0;; k++) { const l = rows[k] || [], x = [0, ...l.flatMap(q => [q[1] + w, q[0] - w])].filter(x => !l.length || Math.abs(x) <= berthWide() && l.every(q => x + w < q[0] + .01 || x - w > q[1] - .01)).sort((p, q) => Math.abs(p) - Math.abs(q) || q - p)[0];if (x != null) { put(k, x, w);m.set(u, [x, k * berthRow() - 25]);break; } }
  }
  return m;
 }
@@ -37281,23 +37462,27 @@ function groups(b, side) {
 }
 // Where the units of a group go when it is sent to a place: as they stand to one another now, no farther out than GROUP.r, and beside one another, not in one another. All of it turns to the way it goes, but not for a way shorter than it is wide (GROUP.near at least), nor to go back (GROUP.back).
 const GROUP = Object.freeze({r: 250, near: 60, rim: 40, back: 2.1});
+// How far about an objective its holders count (m): on a field without an edge a company's front, in which its platoons stand apart.
+const ringOf = m => m.ring || OBJ_RADIUS;
+const groupR = () => MAP.free ? MAP.plan.R : GROUP.r;
 function arrange(b, us, to) {
  const n = us.length, wide = us.map(u => Math.max(35, reachWide(u))), mid = [0, 0];for (const u of us) { mid[0] += u.pos[0] / n;mid[1] += u.pos[1] / n; }
- const most = Math.max(1, ...us.map(u => hyp(u.pos[0] - mid[0], u.pos[1] - mid[1]))), dx = to[0] - mid[0], dy = to[1] - mid[1], far = hyp(dx, dy) > Math.max(GROUP.near, Math.min(GROUP.r, most)), fc = us.reduce((q, u) => q + Math.cos(u.heading), 0) / n, fs = us.reduce((q, u) => q + Math.sin(u.heading), 0) / n;
+ const most = Math.max(1, ...us.map(u => hyp(u.pos[0] - mid[0], u.pos[1] - mid[1]))), dx = to[0] - mid[0], dy = to[1] - mid[1], far = hyp(dx, dy) > Math.max(GROUP.near, Math.min(groupR(), most)), fc = us.reduce((q, u) => q + Math.cos(u.heading), 0) / n, fs = us.reduce((q, u) => q + Math.sin(u.heading), 0) / n;
  const now = hyp(fc, fs) > .5 ? Math.atan2(fs, fc) : far ? Math.atan2(dy, dx) : 0, next = far && Math.abs(angleOff(Math.atan2(dy, dx) - now)) < GROUP.back ? Math.atan2(dy, dx) : now, c0 = Math.cos(now), s0 = Math.sin(now), P = us.map(u => { const x = u.pos[0] - mid[0], y = u.pos[1] - mid[1];return [x * c0 + y * s0, y * c0 - x * s0]; });
- const k = Math.min(1, GROUP.r / most);for (const p of P) { p[0] *= k;p[1] *= k; }
+ const k = Math.min(1, groupR() / most);for (const p of P) { p[0] *= k;p[1] *= k; }
  for (let t = 0, more = true; more && t < 200; t++) { more = false;for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let x = P[j][0] - P[i][0], y = P[j][1] - P[i][1], d = hyp(x, y);const e = wide[i] + wide[j] - d;if (e <= .5) continue;more = true;if (d < 1) { const a = (i * n + j) * 2.4;x = Math.cos(a);y = Math.sin(a);d = 1;/* on one spot: each its own way out */ }const q = e / d * .5;P[i][0] -= x * q;P[i][1] -= y * q;P[j][0] += x * q;P[j][1] += y * q; } }
  const m = [0, 0], c = Math.cos(next), z = Math.sin(next);for (const p of P) { m[0] += p[0] / n;m[1] += p[1] / n; }
  const Q = P.map(p => { const x = p[0] - m[0], y = p[1] - m[1];return [to[0] + x * c - y * z, to[1] + x * z + y * c]; });
  // At the edge of the field all of it moves in, so that nobody is pressed against the edge on another's place.
- for (const [a, size] of [[0, MAP.W], [1, MAP.H]]) { const l = Q.map(q => q[a]), lo = Math.min(...l), hi = Math.max(...l), by = lo < GROUP.rim ? GROUP.rim - lo : hi > size - GROUP.rim ? Math.max(GROUP.rim - lo, size - GROUP.rim - hi) : 0;if (by) for (const q of Q) q[a] += by; }
+ if (!MAP.free) for (const [a, size] of [[0, MAP.W], [1, MAP.H]]) { const l = Q.map(q => q[a]), lo = Math.min(...l), hi = Math.max(...l), by = lo < GROUP.rim ? GROUP.rim - lo : hi > size - GROUP.rim ? Math.max(GROUP.rim - lo, size - GROUP.rim - hi) : 0;if (by) for (const q of Q) q[a] += by; }
  return Q;
 }
 // Those places on this land: each its own where it can be there; one that cannot goes as near to its own as it can get and is clear of the others.
 function settle(b, us, to) {
  const K = us.map(u => goer(b, u)), wide = us.map(u => Math.max(35, reachWide(u))), at = us.map((u, i) => fitTo(K[i], to[i], u.pos)), set = [], rest = [];us.forEach((u, i) => (hyp(at[i][0] - to[i][0], at[i][1] - to[i][1]) < 1 ? set : rest).push(i));
  for (const i of rest) {
-  const clear = q => set.every(j => hyp(at[j][0] - q[0], at[j][1] - q[1]) >= wide[i] + wide[j] - 1);if (!clear(at[i])) { const comp = K[i].comp, z = comp[navOf(us[i].pos[0], us[i].pos[1])];let best = null, bd = Infinity;for (let c = 0; c < NN; c++) { if (z ? comp[c] !== z : !(comp[c] > 0)) continue;const q = navMid(c), d = (q[0] - to[i][0]) ** 2 + (q[1] - to[i][1]) ** 2;if (d < bd && clear(q)) { bd = d;best = q; } }if (best) at[i] = best; }
+  const clear = q => set.every(j => hyp(at[j][0] - q[0], at[j][1] - q[1]) >= wide[i] + wide[j] - 1);if (!clear(at[i]) && MAP.free) { const c0 = navOf(us[i].pos[0], us[i].pos[1]);at[i] = ringTo(to[i], c => clear(navMid(c)) && linked(K[i], c0, c)) || at[i]; }
+  else if (!clear(at[i])) { const comp = K[i].comp, z = comp[navOf(us[i].pos[0], us[i].pos[1])];let best = null, bd = Infinity;for (let c = 0; c < NN; c++) { if (z ? comp[c] !== z : !(comp[c] > 0)) continue;const q = navMid(c), d = (q[0] - to[i][0]) ** 2 + (q[1] - to[i][1]) ** 2;if (d < bd && clear(q)) { bd = d;best = q; } }if (best) at[i] = best; }
   set.push(i);
  }
  return at;
@@ -37312,9 +37497,9 @@ function aimOf(b, u) {
 function inReach(b, u) { const t = u.order.type === 'attack' && b.units.find(x => x.id === u.order.target);return !!t && onField(t) && b.sides[u.side].vis.has(t.id) && hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]) <= reachOf(u, t) && los(b, u.pos, t.pos, u.eye, t.eye); }
 // What a unit is doing, for the screen: move; form (it goes slowly or stands until its vehicles are in their places); join (after its platoon); fight; take (at its objective); land (on its way down); hold; noway (there is no way there, or none to where it could fire); shut (something stands in its way); lame (it has lost a leg: leaveBehind).
 function doing(b, u) {
- if (!u.landed || !(u.n > 0)) return 'land';if (u.in) return 'ride';if (u.fixed) return 'lame';const o = u.order, late = u.line?.length > 1 && (u.form.lag > FORM.near || u.form.busy);
+ if (!u.landed || !(u.n > 0)) return 'land';if (u.in) return 'ride';if (u.fixed) return 'lame';const o = u.order, late = u.line?.length > 1 && (u.form.lag > nearOf() || u.form.busy);
  if (o.type === 'hold') return u.noway ? 'noway' : late ? 'form' : 'hold';if (u.moving) return late ? 'form' : o.type === 'join' ? 'join' : 'move';
- if (o.type === 'attack' && inReach(b, u)) return 'fight';if (o.type === 'rank') return rankOf(b, u)?.state === 'volley' ? 'volley' : 'rank';if (o.type === 'capture') { const p = b.map.objectives[o.obj]?.pos;if (p && hyp(p[0] - u.pos[0], p[1] - u.pos[1]) < OBJ_RADIUS + 60) return 'take'; }
+ if (o.type === 'attack' && inReach(b, u)) return 'fight';if (o.type === 'rank') return rankOf(b, u)?.state === 'volley' ? 'volley' : 'rank';if (o.type === 'capture') { const p = b.map.objectives[o.obj]?.pos;if (p && hyp(p[0] - u.pos[0], p[1] - u.pos[1]) < ringOf(b.map) + 60) return 'take'; }
  const at = aimOf(b, u);if (!at) return 'hold';if (u.pathTo !== navOf(at[0], at[1])) return o.type === 'join' ? 'join' : 'move'/* it sets out with its next second */;
  const there = u.path?.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= 15;if (there && o.type === 'capture' && hyp(at[0] - u.goal[0], at[1] - u.goal[1]) < 60) return 'take';/* its own place, far out where many are there */
  return u.noway || there && o.type !== 'move' ? 'noway' : 'shut';
@@ -37322,10 +37507,12 @@ function doing(b, u) {
 // The way a unit is to go by its order, from where it is (u.path as it goes along it; before its next second has come, the way it is about to take), or null where it stands.
 function wayOn(b, u) {
  if (!b.map.land || u.kind === 'fort' || !u.landed || inReach(b, u)) return null;const to = aimOf(b, u);if (!to) return null;if (u.path && u.pathTo === navOf(to[0], to[1])) return u.moving && u.path.length ? [u.pos, ...u.path] : null;
- const way = wayTo(b, u, fitTo(goer(b, u), to, u.pos));return way?.length ? [u.pos, ...way] : null;
+ const way = wayTo(b, u, fitTo(goer(b, u), to, u.pos), false, true);return way?.length ? [u.pos, ...way] : null;
 }
 // The squares (LAND.step wide, 60 in a row) this unit can get to from where it is: 1, else 0.
-function canGo(b, u) { const K = goer(b, u), z = K.comp[navOf(u.pos[0], u.pos[1])] || 0;K.can ||= new Map();let a = K.can.get(z);if (!a) K.can.set(z, a = Uint8Array.from(K.comp, c => c > 0 && (!z || c === z) ? 1 : 0));return a; }
+// How steep the ground may be for a unit (degrees) and how deep the water (m).
+const legsOf = (b, u) => { inField(b.map);const K = goer(b, u);return {climb: K.climb, wade: K.wade}; };
+function canGo(b, u, at = null/* on a field without an edge: may it be there? */) { if (MAP.free) { const K = goer(b, u);return at ? vAt(K, navOf(at[0], at[1])) > 0 : null; }const K = goer(b, u), z = K.comp[navOf(u.pos[0], u.pos[1])] || 0;K.can ||= new Map();let a = K.can.get(z);if (!a) K.can.set(z, a = Uint8Array.from(K.comp, c => c > 0 && (!z || c === z) ? 1 : 0));return a; }
 // The battalion a platoon goes with (u.bn), changed until its first vehicle is down: one of its regiment that is here, or null for the regiment itself.
 function attach(b, id, bn) { const u = b.units.find(x => x.id === id), s = u?.src;if (!u?.line || !s || b.phase !== 'deploy' && (u.landed || u.n > 0) || bn !== null && !b.units.some(x => x.side === u.side && x.src?.tag === s.tag && x.src.ri === s.ri && x.src.bi === bn)) return false;u.bn = bn;return true; }
 // The formation these platoons are to keep (FORMS).
@@ -37356,10 +37543,10 @@ const dutyOf = u => u.kind === 'veh' ? R.VEHICLES[u.key]?.duty || R.VEHICLES['dv
 function thinkLand(b, sd, mine, vis) {
  const objs = b.map.objectives, near = (u, far, ok) => { let r = null, bd = far;for (const e of vis) { if (ok && !ok(e)) continue;const d = hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);if (d < bd && los(b, u.pos, e.pos, u.eye, e.eye)) { bd = d; r = e; } }return r; };
  const attack = (u, t) => { if (u.order.type !== 'attack' || u.order.target !== t.id) { u.order = {type: 'attack', target: t.id}; u.dig = 0; } }, still = u => u.order.type === 'attack' && vis.find(e => e.id === u.order.target);
- const left = (u, o) => flowTo(goer(b, u), navOf(o.pos[0], o.pos[1])).dist[navOf(u.pos[0], u.pos[1])];
+ const left = (u, o) => leftBy(goer(b, u), u.pos, o.pos);
  if (sd.role !== 'attack') {
   const post = new Map();for (const o of objs) for (const [u, p] of berths(mine.filter(u => u.kind === 'veh' && (objs[u.home ?? u.obj ?? 0] || objs[0]) === o))) post.set(u, p);
-  for (const [k, u] of mine.entries()) { const home = objs[u.home ?? u.obj ?? 0] || objs[0], t = u.kind === 'veh' ? near(u, REAR.has(dutyOf(u)) ? maxRange(u) * .8 : 1200, e => hyp(e.pos[0] - home.pos[0], e.pos[1] - home.pos[1]) < 700) : null;
+  for (const [k, u] of mine.entries()) { const home = objs[u.home ?? u.obj ?? 0] || objs[0], t = u.kind === 'veh' ? near(u, REAR.has(dutyOf(u)) ? maxRange(u) * .8 : seek(u, 1200), e => hyp(e.pos[0] - home.pos[0], e.pos[1] - home.pos[1]) < (MAP.free ? 2 * MAP.plan.R : 700)) : null;
    if (t) { attack(u, t); continue; }if (u.order.type !== 'capture' || u.order.obj !== home.id) u.order = {type: 'capture', obj: home.id, off: post.has(u) ? [post.get(u)[0], 40 + post.get(u)[1]] : [((k % 4) - 1.5) * 60, 40]}; }
   return;
  }
@@ -37367,15 +37554,15 @@ function thinkLand(b, sd, mine, vis) {
  const wait = new Set();let next = Infinity;for (const L of b.landers) { if (L.side !== sd.id || L.lost != null || b.time >= L.t3) continue;next = Math.min(next, L.t3);if (b.time >= L.t2) for (const c of L.cargo) wait.add(c.u); }
  if (!sd.off && (sd.mass ? massed(b, sd, next) : next - b.time > 90 || mine.reduce((n, u) => n + unitValue(u), 0) >= sd.initial * .5)) sd.off = true;
  // The objective nearest by the way there; it is kept until it is taken.
- let focus = b.goal ? goalOf(b) : objs[sd.focus];if (b.goal) sd.focus = focus.id;if (!focus || focus.owner === sd.id && !b.goal && !sd.only/* 2026-12-28 one force of a plan: this one and no other */) { const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;focus = null;for (const o of todo.length ? todo : objs) { const d = some.reduce((n, u) => n + Math.min(1e5, left(u, o)), 0);if (d < bd) { bd = d; focus = o; } }sd.focus = focus?.id; }
+ let focus = b.goal ? goalOf(b) : objs[sd.focus];if (b.goal) sd.focus = focus.id;if (!focus || focus.owner === sd.id && !b.goal && !sd.only/* 2026-12-28 one force of a plan: this one and no other */) { const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;focus = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1])/* nobody is down yet: from where they will be */ : some.reduce((n, u) => n + Math.min(1e5, left(u, o)), 0);if (d < bd) { bd = d; focus = o; } }sd.focus = focus?.id; }
  if (!focus) return;const go = mine.filter(u => !wait.has(u.id)), leads = u => !REAR.has(dutyOf(u)) && dutyOf(u) !== 'scout', dist = kind => go.filter(u => u.kind === kind && leads(u)).map(u => left(u, focus)).filter(d => d < 1e5).sort((p, q) => p - q), dv = dist('veh'), di = dist('inf');
  sd.van = dv.length ? dv[0] : null;sd.rear = di.length ? di[Math.floor(di.length / 2)] : null;const post = berths(mine.filter(u => u.kind === 'veh'));let ki = 0;
  for (const u of mine) {
   const veh = u.kind === 'veh', k = veh ? 0 : ki++, hot = still(u), duty = dutyOf(u);if (u.join && u.order.type !== 'attack' || swiftOn(b, u, vis)) continue;/* it goes after its platoon first */
-  if (hot && (!veh || hyp(hot.pos[0] - u.pos[0], hot.pos[1] - u.pos[1]) < (hot.kind === 'inf' ? 1000 : 1500))) continue;
-  const t = veh && (REAR.has(duty) || duty === 'scout') ? near(u, maxRange(u) * .8) : veh ? near(u, 1300, e => e.kind !== 'inf') || near(u, Math.min(900, maxRange(u) * 1.1)) : near(u, u.P.range * 1.1, e => e.kind === 'inf') || near(u, u.P.at.range * 1.2);if (t) { attack(u, t); continue; }
+  if (hot && (!veh || hyp(hot.pos[0] - u.pos[0], hot.pos[1] - u.pos[1]) < (hot.kind === 'inf' ? 1000 : seek(u, 1300) + 200))) continue;
+  const t = veh && (REAR.has(duty) || duty === 'scout') ? near(u, maxRange(u) * .8) : veh ? near(u, seek(u, 1300), e => e.kind !== 'inf') || near(u, Math.min(900, maxRange(u) * 1.1)) : near(u, u.P.range * 1.1, e => e.kind === 'inf') || near(u, u.P.at.range * 1.2);if (t) { attack(u, t); continue; }
   if (wait.has(u.id) || !sd.off) { if (u.order.type !== 'hold' && u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};continue; }
-  const head = dv.length ? dv[0] : di.length ? di[0] : null/* nobody left to go before them: they go themselves */;if (duty && (head != null ? REAR.has(duty) ? left(u, focus) < head + BEHIND : duty === 'scout' && left(u, focus) < head - AHEAD : REAR.has(duty) && leadersToCome(b, sd))) { if (u.order.type !== 'hold') u.order = {type: 'hold'};continue; }
+  const head = dv.length ? dv[0] : di.length ? di[0] : null/* nobody left to go before them: they go themselves */;if (duty && (head != null ? REAR.has(duty) ? left(u, focus) < head + far(BEHIND) : duty === 'scout' && left(u, focus) < head - far(AHEAD) : REAR.has(duty) && leadersToCome(b, sd))) { if (u.order.type !== 'hold') u.order = {type: 'hold'};continue; }
   if (!(u.order.type === 'capture' && u.order.obj === focus.id)) { u.order = {type: 'capture', obj: focus.id, off: veh ? [post.get(u)[0], post.get(u)[1] - 25] : [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45 + 25]};u.dig = 0; }
  }
 }
@@ -37417,7 +37604,7 @@ const ARMIES = {
   ['第1梯団', [['第1機械化中隊', 165, 40, 'storm', {atte: 3, atrt: 4, dv_chariot_lavr_turret: 4, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]], ['第2機械化中隊', 165, 40, 'storm', {atte: 3, atrt: 4, dv_chariot_lavr_turret: 4, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]]]],
   ['第2梯団', [['第3機械化中隊', 172, 40, 'storm', {atte: 4, atrt: 4, dv_chariot_lavr_turret: 4, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]], ['火力・支援中隊', 124, 40, 'storm', {tx130: 8, [SQUAD_CAR]: 4}, false, 0, [4, SQUAD_CAR]]]],
   ['大隊本部', [['本部中隊', 40, 40, 'storm', {}, true], ['偵察隊', 0, 0, null, {barc: 4}]]]]},
- cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, fires: Object.freeze([['division', null, 2/* ★ measured: docs/ground-deep-fires-2026-12-27.md */, 10]]), groups: 2/* 2026-12-27 one regiment is what one C-9979 lands (a Lucrehulk has fifty): two of them stand against one battalion of the Empire's */, attack: .9/* 2026-12-28 (user「攻める数を1割減らす」) that share of them when it is they who attack: the Empire's defence of an open battle goes from 62 % to 76 %, and garrisons stay as large (docs/ground-deep-fires-2026-12-27.md) */, mass: 5/* five where it is numbers that count (MISSIONS.push) */, wave: 2.13/* ★ droids fold up: so many more of them come down at once, one landing ship of the C-9979's size at a time */, guard: .85/* 2026-12-27 ★ so many times the share of another's group that is dug in (with its larger group it was 1.5: stage C) */, battalions: [
+ cis: {base: 'cis', way: 'line', name: 'バトル・ドロイド戦列連隊', air: 1, fires: Object.freeze([['division', null, 2/* ★ measured: docs/ground-deep-fires-2026-12-27.md */, 10]]), groups: 2/* 2026-12-27 one regiment is what one C-9979 lands (a Lucrehulk has fifty): two of them stand against one battalion of the Empire's */, attack: .9/* 2026-12-28 (user「攻める数を1割減らす」) that share of them when it is they who attack: the Empire's defence of an open battle goes from 62 % to 76 %, and garrisons stay as large (docs/ground-deep-fires-2026-12-27.md) */, mass: 7/* seven where it is numbers that count (MISSIONS.push); five until 2026-12-30, when the lines still began within reach (docs/ground-unlimited-2026-12-30.md) */, wave: 2.13/* ★ droids fold up: so many more of them come down at once, one landing ship of the C-9979's size at a time */, guard: .85/* 2026-12-27 ★ so many times the share of another's group that is dug in (with its larger group it was 1.5: stage C) */, battalions: [
   ['第1戦列大隊', [1, 2, 3, 4, 5, 6].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第2戦列大隊', [7, 8, 9, 10, 11, 12].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
   ['第3戦列大隊', [13, 14, 15, 16, 17, 18].map(i => [`第${i}戦列中隊`, 112, 0, 'b1', {}])],
@@ -37575,7 +37762,9 @@ const squadOf = (b, v) => { const ids = new Set(v.line.map(q => q.id));return b.
 // Seats of a platoon that others may take: in a carrier only those whose own squad is gone.
 const seatsLeft = (b, v) => { if (!v.apc) return seatsOf(v) * v.n - aboardOf(b, v).reduce((n, u) => n + u.n, 0);const own = new Set(b.units.filter(u => u.car && u.side === v.side && u.n + u.pending > 0).map(u => u.car));return (SQUAD.men - SQUAD.stay)/* the leader's place too */ * v.line.filter(q => !own.has(q.id)).length - aboardOf(b, v).reduce((n, u) => n + (u.car ? 0 : u.n), 0); };
 const seatsOf = v => v.kind === 'veh' ? vehSeats(v) : 0, aboardOf = (b, v) => b.units.filter(u => u.in === v.id && u.n > 0);
-function board(b, u, v) { u.in = v.id;u.order = {type: 'hold'};u.moving = false;u.dig = 0;u.path = null;const c = carOf(b, u)?.q;u.pos = c?.x != null ? [c.x, c.y] : [...v.pos];b.rides = true; }
+// 2026-12-30 What carries them stands where men on foot cannot come (a hoverer over steep ground or water): when they have come as near as they can, it drives up to them.
+const fetched = (b, u, v) => MAP.free && u.door != null && b.time - u.door > DRILL.wait && gap(u, v) < 400;
+function board(b, u, v) { u.door = null;u.in = v.id;u.order = {type: 'hold'};u.moving = false;u.dig = 0;u.path = null;const c = carOf(b, u)?.q;u.pos = c?.x != null ? [c.x, c.y] : [...v.pos];b.rides = true; }
 function alight(b, u) { const v = b.units.find(x => x.id === u.in), c = u.car && carOf(b, u)?.q;u.in = null;if (u.car) { u.path = null;u.pathTo = null;if (c?.x != null) { const r = bodyOf(carOf(b, u).v) + 5;u.heading = c.h;u.pos = fitTo(goer(b, u), [c.x - Math.cos(c.h) * r, c.y - Math.sin(c.h) * r], [c.x, c.y]); }u.order = {type: 'hold'};return; }/* a squad gets out behind its own */u.path = null;u.pathTo = null;const at = v?.pos || u.pos, k = +u.id.slice(1) % 5 - 2, h = (v?.heading ?? u.heading) + Math.PI / 2;u.pos = fitTo(goer(b, u), [at[0] + Math.cos(h) * k * 22, at[1] + Math.sin(h) * k * 22], at);u.order = {type: 'hold'};u.heading = v?.heading ?? u.heading; }
 function rideTick(b) { let any = false;for (const u of b.units) { if (!u.in) continue;if (u.car && u.n > 0) { const c = carOf(b, u);if (!c || !onField(c.v) || c.v.fixed) { if (!c && carLost(b, u)) { u.car = null;u.walks = true; }alight(b, u);continue; }u.in = c.v.id/* its platoon may have been joined to another */;u.pos = [c.q.x ?? c.v.pos[0], c.q.y ?? c.v.pos[1]];u.heading = c.q.h;any = true;continue; }const v = b.units.find(x => x.id === u.in);if (!(u.n > 0)) { u.in = null;continue; }if (!v || !onField(v) || v.fixed || (v.apc ? seatsLeft(b, v) < 0 : aboardOf(b, v).reduce((n, x) => n + x.n, 0) > seatsOf(v) * v.n)) { alight(b, u);continue; }/* also where one that cannot walk is left behind */u.pos = [...v.pos];u.heading = v.heading;any = true; }b.rides = any; }
 // Vehicles of a platoon are lost with men in them.
@@ -37604,23 +37793,24 @@ function relieve(b, sd, o, late) {
  const C = sd.cos, W = c => worthOf(ofCo(b, sd, c, true)), fresh = C.filter(c => c.e === 1 && ofCo(b, sd, c).some(v => !v.apc)).sort((p, q) => W(q) - W(p))[0], F = C.filter(c => c.e === 0).sort((p, q) => W(p) - W(q));
  for (const c of C) c.full = Math.max(c.full, W(c));const go = out => { out.e = 1;fresh.e = 0;for (const u of b.units) if (u.side === sd.id && u.kind === 'veh') { if (u.co === out.id) u.ech = 1;if (u.co === fresh.id) { u.ech = 0;if (u.order.type !== 'attack' && (sd.ai || !u.byHand)) u.order = {type: 'hold'}; } }sd.went = b.time;logB(b, `${sd.name}：${fresh.name}が${out.name}と交代して前へ出る`, sd.id); };
  if (sd.axis !== o.id) { const old = sd.axis != null ? b.units.filter(u => u.side === sd.id && u.kind === 'veh' && !u.co && !held.has(u.ech)) : [];if (sd.axis != null && fresh && F[0] && W(fresh) > W(F[0])) go(F[0]);sd.axis = o.id;for (const u of old) if (u.ech === 0 || u.ech === 1) u.ech = 1 - u.ech;return; }
- if (sd.depth/* teamsTick */ || !sd.off || late <= DEEP.late || b.time - (sd.went ?? -1e9) <= MARCH.relief) return;const tired = F.find(c => c.full > 0 && W(c) < c.full * MARCH.worn);if (!tired) return;
- if (fresh && W(fresh) >= fresh.full * MARCH.worn && W(fresh) > W(tired)) go(tired);
+ if (sd.depth/* teamsTick */ || !sd.off || late <= DEEP.late || b.time - (sd.went ?? -1e9) <= march().relief) return;const tired = F.find(c => c.full > 0 && W(c) < c.full * march().worn);if (!tired) return;
+ if (fresh && W(fresh) >= fresh.full * march().worn && W(fresh) > W(tired)) go(tired);
  else if (!sd.resOut && b.units.some(u => u.side === sd.id && u.ech === 'res' && onField(u))) { sd.resOut = true;sd.went = b.time;for (const u of b.units) if (u.side === sd.id && u.ech === 'res') u.ech = 0;logB(b, `${sd.name}：予備を前へ出す`, sd.id); }
 }
 // The places of the companies in front beside one another, each platoon in the sector of its company.
-function sectors(F) { const m = new Map(), cs = [...new Set(F.map(u => u.co))];cs.forEach((c, i) => { const mid = (i - (cs.length - 1) / 2) * MARCH.wide;for (const [u, p] of berths(F.filter(u => u.co === c))) m.set(u, [p[0] + mid, p[1]]); });return m; }
+function sectors(F) { const m = new Map(), cs = [...new Set(F.map(u => u.co))];cs.forEach((c, i) => { const mid = (i - (cs.length - 1) / 2) * march().wide;for (const [u, p] of berths(F.filter(u => u.co === c))) m.set(u, [p[0] + mid, p[1]]); });return m; }
 const shape = (sd, u, want) => { const f = u.form;if (f && f.want !== want && !(f.hand && !sd.ai)/* as the player has it */) { f.want = want;f.clear = 0; } };
 // Where the k-th of a column goes: on the way of the first, so far behind it; null: that one has not come so far yet.
 function inFile(c, lead, d) { const T = c.trail ||= [];if (!T.length || hyp(T.at(-1)[0] - lead.pos[0], T.at(-1)[1] - lead.pos[1]) > 20) T.push([...lead.pos]);let p = lead.pos;for (let i = T.length - 1; i >= 0; i--) { const l = hyp(T[i][0] - p[0], T[i][1] - p[1]);if (d <= l) return l > 0 ? [p[0] + (T[i][0] - p[0]) * d / l, p[1] + (T[i][1] - p[1]) * d / l] : p;d -= l;p = T[i]; }return null; }
 // Where a battle begins its companies stand each for itself: before an attack in platoons one behind the other, the second echelon in the middle, the carriers behind the tanks; in a garrison each at an objective, the second echelon at the one in the middle.
 function drawUp(b, sd, own) {
  const C = companies(b, sd);if (!C.length) return null;const of_ = u => coOf(u)?.split('/').slice(0, 2).join('/'), led = new Set(C.map(c => c.id.split('/').slice(0, 2).join('/'))), mid = Math.floor(C.length / 2), row = C.filter(c => c.e === 0), at = new Map();row.splice(mid, 0, ...C.filter(c => c.e === 1));
- const wide = Math.min(MARCH.wide, (MAP.W - 200) / row.length), n = new Map(), next = k => { const i = n.get(k) || 0;n.set(k, i + 1);return i; }, x0 = clamp(sd.lz, 100 + wide * row.length / 2, Math.max(100 + wide * row.length / 2, MAP.W - 100 - wide * row.length / 2));
+ const wide = MAP.free ? march().wide : Math.min(MARCH.wide, (MAP.W - 200) / row.length), n = new Map(), next = k => { const i = n.get(k) || 0;n.set(k, i + 1);return i; }, x0 = MAP.free ? 0 : clamp(sd.lz, 100 + wide * row.length / 2, Math.max(100 + wide * row.length / 2, MAP.W - 100 - wide * row.length / 2));
  for (const u of [...own].sort((p, q) => (q.hpEach || 0) - (p.hpEach || 0) || +p.id.slice(1) - +q.id.slice(1))) {
   if (!led.has(of_(u))) continue;const i = row.findIndex(c => c.id === coOf(u)), kind = u.kind === 'inf' ? 'i' : u.apc ? 'c' : 't', k = next(i + kind), x = i < 0 ? x0 + (k % 2 ? 1 : -1) * (wide * row.length / 2 + 50) : x0 + (i - (row.length - 1) / 2) * wide + (kind === 't' ? [0, -.33, .33][k % 3] : kind === 'c' ? [-.25, .25][k % 2] : [-.1, .1][k % 2]) * wide;
-  at.set(u, {i, x: clamp(x, 30, MAP.W - 30), y: MAP.H - (kind === 'c' ? 40 : kind === 'i' ? 70 : Math.max(40, 330 - Math.floor(k / (i < 0 ? 2 : 3)) * 110))}); }
- return {n: row.length, at, home: u => { const i = at.get(u)?.i;if (!(i >= 0)) return null;const O = b.map.objectives, m = middleOf(O), out = O.filter(o => o !== m);return i === mid ? m : out[(i < mid ? i : i - 1) % out.length]; }};
+  if (MAP.free) { const q = behindOf(sd, b.map.lz, (C.find(c => c.id === row[i]?.id)?.e === 1 ? march().follow : i < 0 ? march().follow / 2 : 0) + (kind === 'c' ? DRILL.tanks : kind === 'i' ? DRILL.tanks + 30 : 0) + Math.floor(k / (kind === 't' ? 3 : 2)) * march().gap, x);at.set(u, {i, x: q[0], y: q[1]});continue; }
+  at.set(u, {i, x: kept(x, 30, MAP.W - 30), y: MAP.H - (kind === 'c' ? 40 : kind === 'i' ? 70 : Math.max(40, 330 - Math.floor(k / (i < 0 ? 2 : 3)) * 110))}); }
+ return {n: row.length, back: new Set(row.flatMap((c, i) => c.e === 1 ? [i] : [])), at, home: u => { const i = at.get(u)?.i;if (!(i >= 0)) return null;const O = b.map.objectives, m = middleOf(O), out = O.filter(o => o !== m);return i === mid ? m : out[(i < mid ? i : i - 1) % out.length]; }};
 }
 const middleOf = O => O.reduce((p, o) => { const s = O.reduce((n, q) => n + hyp(q.pos[0] - o.pos[0], q.pos[1] - o.pos[1]), 0);return !p || s < p.s ? {o, s} : p; }, null).o;
 // ---------- the lead ----------
@@ -37631,7 +37821,7 @@ const nearest = (b, u, vis, far, ok = null) => { let r = null, bd = far;for (con
 const setOn = (u, t) => { if (u.order.type !== 'attack' || u.order.target !== t.id) { u.order = {type: 'attack', target: t.id};u.dig = 0; } };
 const sendTo = (u, o, off) => { if (u.order.type !== 'capture' || u.order.obj !== o.id) { u.order = {type: 'capture', obj: o.id, off};u.dig = 0; } };
 const goAt = (u, to) => { if (u.order.type !== 'move' || hyp(u.order.to[0] - to[0], u.order.to[1] - to[1]) > 40) { u.order = {type: 'move', to};u.dig = 0; } }, halt = u => { if (u.order.type !== 'hold') u.order = {type: 'hold'}; };
-const leftTo = (b, u, p) => flowTo(goer(b, u), navOf(p[0], p[1])).dist[navOf(u.pos[0], u.pos[1])];
+const leftTo = (b, u, p) => leftBy(goer(b, u), u.pos, p);
 const worthOf = us => us.reduce((n, u) => n + unitValue(u), 0);
 // 2026-12-28 Who storms a planet's shield generator from the ships (genBattle, sd.mass) gathers where the craft come down until nearly all are there: wave by wave they would be shot by the whole fortress. ★ share: of the force, wait: s after the first craft may come down; or nobody else can come (the shield is up again: sd.away).
 const MASS = Object.freeze({share: .85, wait: 900});
@@ -37642,7 +37832,8 @@ function gather(b, sd) {
  if (!sd.off && !(sd.fires?.until > b.time)/* its guns prepare the attack */ && (sd.mass ? massed(b, sd, next) : next - b.time > 90 || strength(b, sd.id, false) >= sd.initial * .5)) sd.off = true;return wait;
 }
 // The objective the force makes for: the nearest by the way there it does not hold, kept until it is taken.
-function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && (sd.only || f.owner !== sd.id)) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
+function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && (sd.only || f.owner !== sd.id)) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1]) : some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
+const MUSTER = 600;/* s ★ */
 // Two echelons on one axis. The first breaks in with its men aboard; the second follows and goes through it to the next objective when that one falls or the first is worn down, and the first becomes the second.
 function leadDeep(b, sd, mine, vis) {
  const objs = b.map.objectives, late = pastHq(b, sd), veh = mine.filter(u => u.kind === 'veh'), all = b.units.filter(u => u.side === sd.id && u.kind === 'inf' && u.n > 0 && u.landed && (sd.ai || !u.byHand) && (!b.depth || led(b, u))), wait = gather(b, sd);
@@ -37654,8 +37845,8 @@ function leadDeep(b, sd, mine, vis) {
  const near = (p, more = 0) => vis.reduce((n, e) => n + (hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < more + (e.kind === 'fort' ? DRILL.out * .7 : e.kind === 'inf' ? clamp(e.P.at.range + DRILL.clear, DRILL.out, DRILL.far) : DRILL.out) ? launchers(e) : 0), 0);
  // Men on foot get in where there is room near by, unless an enemy is close.
  const danger = (p, u = null) => u?.car ? near(p, DRILL.again) > 0 : vis.some(e => headsOf(e) > (e.kind === 'inf' ? 11 : 0) && hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < DEEP.again), room = new Map(veh.map(v => [v, seatsLeft(b, v)]));for (const u of all) if (!u.in && !u.car && u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v) room.set(v, room.get(v) - u.n); }
- const rideOn = u => { if (u.car) { const c = carOf(b, u);if (!c) { if (!carLost(b, u)) return false;/* not down yet: on foot till then */u.car = null;u.walks = true; }else { const q = c.q, off = q.x == null ? 0 : hyp(q.x - u.pos[0], q.y - u.pos[1]);if (c.v.byHand && !sd.ai || off > DRILL.fetch && u.order.type !== 'mount'/* it comes for them (fetch) */ || !onField(c.v) || c.v.fixed || q.x == null || danger(u.pos, u) || danger([q.x, q.y], u) || !(b.time - (u.near ?? -1e9) >= DRILL.calm) || sd.role === 'attack' && objs.some(o => o.owner !== sd.id && hyp(o.pos[0] - u.pos[0], o.pos[1] - u.pos[1]) < DEEP.home + 40)/* what it got out for */ || wait.has(u.id)) { if (u.order.type === 'mount') u.order = {type: 'hold'};return false; }if (off < bodyOf(c.v) + 12) board(b, u, c.v);else if (u.order.type !== 'mount' || u.order.v !== c.v.id) { u.order = {type: 'mount', v: c.v.id, t: b.time};u.dig = 0; }return true; } }
-  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v && !danger(u.pos)) { if (gap(u, v) < 32) board(b, u, v);return true; }u.order = {type: 'hold'}; }if (danger(u.pos) || wait.has(u.id)) return false;let best = null, bd = 500;for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n) { const d = gap(u, v) + (v.key === 'atat' ? 0 : 60);if (d < bd) { bd = d;best = v; } }if (!best) return false;room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id};u.dig = 0;return true; };
+ const rideOn = u => { if (u.car) { const c = carOf(b, u);if (!c) { if (!carLost(b, u)) return false;/* not down yet: on foot till then */u.car = null;u.walks = true; }else { const q = c.q, off = q.x == null ? 0 : hyp(q.x - u.pos[0], q.y - u.pos[1]);if (c.v.byHand && !sd.ai || off > DRILL.fetch && u.order.type !== 'mount'/* it comes for them (fetch) */ || !onField(c.v) || c.v.fixed || q.x == null || danger(u.pos, u) || danger([q.x, q.y], u) || !(b.time - (u.near ?? -1e9) >= DRILL.calm) || sd.role === 'attack' && objs.some(o => o.owner !== sd.id && hyp(o.pos[0] - u.pos[0], o.pos[1] - u.pos[1]) < DEEP.home + 40)/* what it got out for */ || wait.has(u.id)) { if (u.order.type === 'mount') u.order = {type: 'hold'};return false; }if (off < bodyOf(c.v) + 12 || u.order.type === 'mount' && fetched(b, u, c.v)) board(b, u, c.v);else if (u.order.type !== 'mount' || u.order.v !== c.v.id) { u.order = {type: 'mount', v: c.v.id, t: b.time};u.dig = 0;u.door = null; }return true; } }
+  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v && !danger(u.pos) && !(MAP.free && gap(u, v) > far(1200)/* it has gone without them */)) { if (gap(u, v) < 32 || fetched(b, u, v)) board(b, u, v);return true; }u.order = {type: 'hold'}; }if (danger(u.pos) || wait.has(u.id)) return false;let best = null, bd = far(500);for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n) { const d = gap(u, v) + (v.key === 'atat' ? 0 : 60);if (d < bd) { bd = d;best = v; } }if (!best) return false;room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id};u.dig = 0;u.door = null;return true; };
  const outAt = (v, o) => v.apc ? near(v.pos) >= DRILL.arms || !!o && o.owner !== sd.id && hyp(v.pos[0] - o.pos[0], v.pos[1] - o.pos[1]) < DEEP.home : vis.some(e => e.kind !== 'fort' ? gap(v, e) < DEEP.out : gap(v, e) < DEEP.out * .7) || o && o.owner !== sd.id && hyp(v.pos[0] - o.pos[0], v.pos[1] - o.pos[1]) < DEEP.home;
  // Squads in a fight go on by halves, one firing while the other runs. Their carriers fire over them from behind, going from one place to the next, and wait for them when they come back.
  for (const u of all) if (u.sq) { if (danger(u.pos, u) || u.sup > .2) u.near = b.time;u.rush = !u.in && !!nearest(b, u, vis, u.P.range * DRILL.rush); }
@@ -37663,17 +37854,17 @@ function leadDeep(b, sd, mine, vis) {
  const closeIn = v => { let e = null, bd = 1500;for (const x of vis) { const d = gap(v, x);if (d >= 1500) continue;if (x.kind !== 'inf') return null;if (d < bd) { bd = d;e = x; } }return e; };
  const covers = v => {
   if (!v.apc) return false;const S = squadOf(b, v).filter(u => !u.in && gap(u, v) < 900 && u.order.type !== 'mount');if (!S.length) return false;const m = [0, 1].map(i => S.reduce((n, u) => n + u.pos[i], 0) / S.length);let e = null, bd = 1500;for (const x of vis) { const d = hyp(x.pos[0] - m[0], x.pos[1] - m[1]);if (d < bd) { bd = d;e = x; } }if (!e) return false;
-  const back = clamp((e.kind === 'inf' ? e.P.at.range + DRILL.clear : 0) - bd, ...DRILL.back), d = Math.max(1, bd), to = [clamp(m[0] + (m[0] - e.pos[0]) / d * back, 20, MAP.W - 20), clamp(m[1] + (m[1] - e.pos[1]) / d * back, 20, MAP.H - 20)];v.pace = 0;
+  const back = clamp((e.kind === 'inf' ? e.P.at.range + DRILL.clear : 0) - bd, ...DRILL.back), d = Math.max(1, bd), to = [kept(m[0] + (m[0] - e.pos[0]) / d * back, 20, MAP.W - 20), kept(m[1] + (m[1] - e.pos[1]) / d * back, 20, MAP.H - 20)];v.pace = 0;
   if (hyp(to[0] - v.pos[0], to[1] - v.pos[1]) > DRILL.hop) goAt(v, to);else halt(v);return true; };
  const fetch = v => { if (!v.apc || danger(v.pos)) return false;const u = squadOf(b, v).find(u => !u.in && !wait.has(u.id) && !danger(u.pos, u) && (u.order.type === 'mount' ? b.time - u.order.t > DRILL.wait : gap(u, v) > DRILL.fetch));if (!u) return false;v.pace = 0;goAt(v, [...u.pos]);return true; };
  // Out of a carrier that the player leads as well, by the same rule.
  for (const u of all) if (u.in) { const v = b.units.find(x => x.id === u.in);if (v?.byHand && outAt(v, objs[v.order.type === 'capture' ? v.order.obj : -1])) alight(b, u); }
  if (sd.role !== 'attack') {
   // In depth: the first echelon at its objectives, the second in the middle as the reserve that strikes, all together, where the enemy has come nearest.
-  const open = !!b.open/* they know where the enemy comes from: all of it goes for him, together */, mid = objs.reduce((p, o) => { const s = objs.reduce((n, q) => n + hyp(q.pos[0] - o.pos[0], q.pos[1] - o.pos[1]), 0);return !p || s < p.s ? {o, s} : p; }, null).o, hit = vis.filter(e => objs.some(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < 750)), post = new Map();
+  const open = !!b.open/* they know where the enemy comes from: all of it goes for him, together */, mid = objs.reduce((p, o) => { const s = objs.reduce((n, q) => n + hyp(q.pos[0] - o.pos[0], q.pos[1] - o.pos[1]), 0);return !p || s < p.s ? {o, s} : p; }, null).o, hit = vis.filter(e => objs.some(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < (MAP.free ? 2 * MAP.plan.R : 750))), post = new Map();
   for (const o of objs) for (const [u, p] of berths(veh.filter(u => (u.ech === 1 || K.length && u.ech !== 0 || open ? mid : objs[u.home ?? 0]) === o))) post.set(u, p);
   if (open) for (const u of all) if (u.sq && u.car && !u.in) rideOn(u);
-  for (const u of veh) { if (u.apc) { for (const m of aboardOf(b, u)) if (outAt(u, null)) alight(b, m);if (K.length && !open && !aboardOf(b, u).length) {/* 2026-12-28 what the men have got out of is a reserve of its own (Bronegruppa): all of it strikes where the enemy has come nearest to an objective */const t = hit.reduce((p, e) => { const d = Math.min(...objs.map(q => hyp(e.pos[0] - q.pos[0], e.pos[1] - q.pos[1])));return !p || d < p.d ? {e, d} : p; }, null);u.pace = 0;if (t) { setOn(u, t.e);continue; }if (hit.length === 0 && !danger(u.pos)) { sendTo(u, mid, [post.get(u)[0], 40 + post.get(u)[1]]);continue; } }if (covers(u) || fetch(u)) continue;if (all.some(m => !m.in && m.order.type === 'mount' && m.order.v === u.id) && !danger(u.pos)) { halt(u);continue; }const X = open && aboardOf(b, u).length ? closeIn(u) : null;if (X) { goAt(u, [...X.pos]);continue; }const T = open ? veh.filter(v => !v.apc && v.ech !== 'back') : [];if (T.length) { const m = [0, 1].map(i => T.reduce((n, v) => n + v.pos[i], 0) / T.length), e = vis.reduce((p, x) => !p || hyp(x.pos[0] - m[0], x.pos[1] - m[1]) < hyp(p.pos[0] - m[0], p.pos[1] - m[1]) ? x : p, null);if (e) { const d = Math.max(1, hyp(e.pos[0] - m[0], e.pos[1] - m[1])), a = Math.atan2(m[1] - e.pos[1], m[0] - e.pos[0]), w = post.get(u)?.[0] || 0, to = [clamp(m[0] + Math.cos(a) * DRILL.tanks - Math.sin(a) * w, 20, MAP.W - 20), clamp(m[1] + Math.sin(a) * DRILL.tanks + Math.cos(a) * w, 20, MAP.H - 20)];if (hyp(to[0] - u.pos[0], to[1] - u.pos[1]) > DRILL.hop) goAt(u, to);else halt(u);continue; } } }if (swiftOn(b, u, vis)) continue;const back = u.ech === 1 || K.length && u.ech !== 0 || open, o = back ? mid : objs[u.home ?? 0], t = u.ech === 'back' ? nearest(b, u, vis, maxRange(u) * .8) : open && nearest(b, u, vis, 1300, e => e.kind !== 'inf') || nearest(b, u, vis, 1300, e => back || hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < 900) || (back && hit.length ? hit.reduce((p, e) => !p || gap(u, e) < gap(u, p) ? e : p, null) : null);if (t) setOn(u, t);else sendTo(u, o, [post.get(u)[0], 40 + post.get(u)[1]]);u.pace = 0; }
+  for (const u of veh) { if (u.apc) { for (const m of aboardOf(b, u)) if (outAt(u, null)) alight(b, m);if (K.length && !open && !aboardOf(b, u).length) {/* 2026-12-28 what the men have got out of is a reserve of its own (Bronegruppa): all of it strikes where the enemy has come nearest to an objective */const t = hit.reduce((p, e) => { const d = Math.min(...objs.map(q => hyp(e.pos[0] - q.pos[0], e.pos[1] - q.pos[1])));return !p || d < p.d ? {e, d} : p; }, null);u.pace = 0;if (t) { setOn(u, t.e);continue; }if (hit.length === 0 && !danger(u.pos)) { sendTo(u, mid, [post.get(u)[0], 40 + post.get(u)[1]]);continue; } }if (covers(u) || fetch(u)) continue;if (all.some(m => !m.in && m.order.type === 'mount' && m.order.v === u.id) && !danger(u.pos)) { halt(u);continue; }const X = open && aboardOf(b, u).length ? closeIn(u) : null;if (X) { goAt(u, [...X.pos]);continue; }const T = open ? veh.filter(v => !v.apc && v.ech !== 'back') : [];if (T.length) { const m = [0, 1].map(i => T.reduce((n, v) => n + v.pos[i], 0) / T.length), e = vis.reduce((p, x) => !p || hyp(x.pos[0] - m[0], x.pos[1] - m[1]) < hyp(p.pos[0] - m[0], p.pos[1] - m[1]) ? x : p, null);if (e) { const d = Math.max(1, hyp(e.pos[0] - m[0], e.pos[1] - m[1])), a = Math.atan2(m[1] - e.pos[1], m[0] - e.pos[0]), w = post.get(u)?.[0] || 0, to = [kept(m[0] + Math.cos(a) * DRILL.tanks - Math.sin(a) * w, 20, MAP.W - 20), kept(m[1] + Math.sin(a) * DRILL.tanks + Math.cos(a) * w, 20, MAP.H - 20)];if (hyp(to[0] - u.pos[0], to[1] - u.pos[1]) > DRILL.hop) goAt(u, to);else halt(u);continue; } } }if (swiftOn(b, u, vis)) continue;const back = u.ech === 1 || K.length && u.ech !== 0 || open, o = back ? mid : objs[u.home ?? 0], t = u.ech === 'back' ? nearest(b, u, vis, maxRange(u) * .8) : open && nearest(b, u, vis, seek(u, 1300), e => e.kind !== 'inf') || nearest(b, u, vis, seek(u, 1300), e => back || hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < (MAP.free ? 2 * MAP.plan.R : 900)) || (back && hit.length ? hit.reduce((p, e) => !p || gap(u, e) < gap(u, p) ? e : p, null) : null);if (t) setOn(u, t);else sendTo(u, o, [post.get(u)[0], 40 + post.get(u)[1]]);u.pace = 0; }
   let k = 0;for (const u of all) if (!u.in) { const t = open && (nearest(b, u, vis, u.P.at.range * 1.2, e => e.kind !== 'inf') || nearest(b, u, vis, u.P.range * 1.1));if (t) setOn(u, t);else if (!(open && u.car && rideOn(u))) sendTo(u, open ? mid : objs[u.home ?? 0], [((k++ % 4) - 1.5) * 60, 40]); }return;
  }
  const o = aimAt(b, sd, of(sd.first).length ? of(sd.first) : mine);if (!o) return;
@@ -37681,17 +37872,20 @@ function leadDeep(b, sd, mine, vis) {
  const lead1 = of(sd.first), next1 = of(1 - sd.first);if (sd.set == null && sd.off) sd.set = Math.max(1, worthOf(lead1));
  if (!K.length && sd.off && next1.length && sd.set > 0 && (worthOf(lead1) < sd.set * DEEP.commit || !lead1.some(v => !v.apc) && next1.some(v => !v.apc)/* only carriers are left of it */) && b.time - (sd.went ?? -1e9) > 120 && late > DEEP.late) { if (late !== Infinity && sd.hqLost + DEEP.late > b.time) sd.lateAt = b.time;else { sd.first = 1 - sd.first;sd.went = b.time;sd.set = Math.max(1, worthOf(of(sd.first)));logB(b, `${sd.name}：第2梯団を投入`, sd.id); } }
  const tanksOf = l => l.filter(v => !v.apc), cars = berths(veh.filter(v => v.apc)), T1 = tanksOf(of(sd.first)), T2 = tanksOf(of(1 - sd.first)), heavy = T1.length + T2.length > 0;/* 2026-12-28 the carriers go behind the tanks, of either echelon, as long as there are any */
- const follow = K.length ? Math.min(MARCH.most, MARCH.deep * MAP.H) : DEEP.follow, front = of(sd.first), back2 = K.length ? veh.filter(u => held.has(u.ech)) : of('back'), rear = [...of(1 - sd.first), ...back2]/* アーティラリー, アンチエア and サポート belong to neither echelon: always behind the one in front */, F = T1.length ? T1 : T2.length ? T2 : front.length ? front : rear.length > back2.length ? of(1 - sd.first) : rear, dF = F.map(u => leftTo(b, u, o.pos)).filter(d => d < 1e5).sort((p, q) => p - q), van = dF.length ? dF[Math.floor(dF.length / 2)] : 0, slow = F.reduce((n, u) => Math.min(n, paceOf(u)), Infinity), post = K.length ? sectors(F) : berths(F), back = berths(rear);
+ const follow = K.length ? (MAP.free ? march().follow : Math.min(MARCH.most, MARCH.deep * MAP.H)) : MAP.free ? march().follow : DEEP.follow, front = of(sd.first), back2 = K.length ? veh.filter(u => held.has(u.ech)) : of('back'), rear = [...of(1 - sd.first), ...back2]/* アーティラリー, アンチエア and サポート belong to neither echelon: always behind the one in front */, F = T1.length ? T1 : T2.length ? T2 : front.length ? front : rear.length > back2.length ? of(1 - sd.first) : rear, dF = F.map(u => leftTo(b, u, o.pos)).filter(d => d < 1e5).sort((p, q) => p - q), van = dF.length ? dF[Math.floor(dF.length / 2)] : 0, slow = F.reduce((n, u) => Math.min(n, paceOf(u)), Infinity), post = K.length ? sectors(F) : berths(F), back = berths(rear);
  // How the companies go: in one column each, by platoons, in line.
  let how = null, loose = [];if (K.length) {
-  if (F.some(u => u.order.type === 'attack' || vis.some(e => gap(u, e) < MARCH.meet))) sd.met = b.time;if (!sd.off) sd.met = null;how = b.time - (sd.met ?? -1e9) < MARCH.calm || van <= MARCH.line ? 'line' : van > MARCH.file && !(b.time < sd.jam) ? 'file' : 'files';
-  if (how !== 'file' || !sd.off || sd.how !== 'file') sd.stalled = [b.time, van];else if (b.time - sd.stalled[0] >= MARCH.stall) { if (sd.stalled[1] - van < 40) { sd.jam = b.time + 300;how = 'files'; }/* the first of them cannot get out from among the others: all of them go */sd.stalled = [b.time, van]; }
+  if (F.some(u => u.order.type === 'attack' || vis.some(e => gap(u, e) < march().meet))) sd.met = b.time;if (!sd.off) sd.met = null;how = b.time - (sd.met ?? -1e9) < march().calm || van <= march().line ? 'line' : van > march().file && !(b.time < sd.jam) ? 'file' : 'files';
+  if (how !== 'file' || !sd.off || sd.how !== 'file') sd.stalled = [b.time, van];else if (b.time - sd.stalled[0] >= march().stall) { if (sd.stalled[1] - van < 40) { sd.jam = b.time + 300;how = 'files'; }/* the first of them cannot get out from among the others: all of them go */sd.stalled = [b.time, van]; }
   if (sd.off && F.length && how !== sd.how) { sd.how = how;for (const c of K) c.file = null;logB(b, `${sd.name}：${{file: '中隊ごとの縦隊で進む', files: '小隊ごとの縦隊に開く', line: '横に開く'}[how]}`, sd.id); }
   for (const u of veh) if (!u.apc) shape(sd, u, how === 'line' ? 'wedge'/* ★ not abreast: while a platoon changes into it, it hardly gets on, and a landing lost by that half of its victories */ : 'column');
-  const rears = b.units.filter(u => u.side === sd.id && onField(u) && (u.hq || u.kind === 'veh' && (held.has(u.ech) || artillery(u))));loose = vis.filter(e => e.kind !== 'fort' && rears.some(u => gap(u, e) < MARCH.flank)); }
+  const rears = b.units.filter(u => u.side === sd.id && onField(u) && (u.hq || u.kind === 'veh' && (held.has(u.ech) || artillery(u))));loose = vis.filter(e => e.kind !== 'fort' && rears.some(u => gap(u, e) < march().flank)); }
+ // 2026-12-30 On a field without an edge the first echelon opens out before the other's reach and waits there, no longer than MUSTER s, until most of it is up: platoon by platoon they would be shot one after another.
+ if (MAP.free && sd.off && sd.mustered !== o.id) { const up = F.filter(u => leftTo(b, u, o.pos) < 2.6 * MAP.plan.R).length;sd.gather = up > 0 && how !== 'line' && van > 1.6 * MAP.plan.R || up > 0 && up < F.length * .7 ? sd.gather || b.time : null;if (up >= F.length * .7 || sd.gather && b.time - sd.gather > MUSTER) { sd.mustered = o.id;sd.gather = null; } }
+ const holdUp = v => sd.gather && F.includes(v) && leftTo(b, v, o.pos) < 2 * MAP.plan.R && !vis.some(e => gap(v, e) < maxRange(v));
  const filed = v => { if (how !== 'file' || !v.co) return false;const c = K.find(c => c.id === v.co), all = ofCo(b, sd, c).filter(u => !wait.has(u.id));if (!all.some(u => u.id === c.file?.[0])) {/* those farthest forward go first, and it stays so */c.trail = [];const far = new Map(all.map(u => [u.id, leftTo(b, u, o.pos)]));c.file = all.sort((p, q) => !!p.apc - !!q.apc || far.get(p.id) - far.get(q.id)).map(u => u.id); }
-  const L = c.file.map(id => all.find(u => u.id === id)).filter(Boolean), k = L.indexOf(v), n = L.filter(u => !u.apc).length;if (k < 1) return false;const p = inFile(c, L[0], (v.apc && n ? k - n + 1.5 : k) * MARCH.gap);
-  v.pace = 0;if (!p) halt(v);else { const h = L[0].heading, a = v.apc && n ? 35 : 0;/* the carriers in a file of their own beside the tanks */goAt(v, [clamp(p[0] - Math.sin(h) * a, 20, MAP.W - 20), clamp(p[1] + Math.cos(h) * a, 20, MAP.H - 20)]); }return true; };
+  const L = c.file.map(id => all.find(u => u.id === id)).filter(Boolean), k = L.indexOf(v), n = L.filter(u => !u.apc).length;if (k < 1) return false;const p = inFile(c, L[0], (v.apc && n ? k - n + 1.5 : k) * march().gap);
+  v.pace = 0;if (!p) halt(v);else { const h = L[0].heading, a = v.apc && n ? 35 : 0;/* the carriers in a file of their own beside the tanks */goAt(v, [kept(p[0] - Math.sin(h) * a, 20, MAP.W - 20), kept(p[1] + Math.cos(h) * a, 20, MAP.H - 20)]); }return true; };
  for (const u of all) if (u.sq && u.car && !u.in) rideOn(u);/* 2026-12-28 before the carriers choose where to go, or they leave without them */
  for (const v of veh) {
   if (v.join && v.order.type !== 'attack') continue;const riders = aboardOf(b, v), inFront = F.includes(v), fast = swift(v) && !riders.length;v.pace = v.ech === 'recon' || fast && !(how && how !== 'line' && v.co)/* in columns the fast do not run ahead */ ? 0 : slow;
@@ -37705,14 +37899,15 @@ function leadDeep(b, sd, mine, vis) {
    const d = heavy ? DRILL.tanks + (v.ech === sd.first ? 0 : follow) : 0;if (d && !(b.time < sd.jam) && leftTo(b, v, o.pos) < van + d - 40) halt(v);else sendTo(v, o, [cars.get(v)[0], cars.get(v)[1] + d]);continue;
   }
   if (swiftOn(b, v, vis)) continue;
-  const hot = v.order.type === 'attack' && vis.find(e => e.id === v.order.target);if (hot && gap(v, hot) < (hot.kind === 'inf' ? 1000 : 1500)) continue;
-  if (v.ech === 'recon') { if (wait.has(v.id) || !sd.off) { if (v.order.type !== 'move') halt(v);continue; }const s = swift(v) && nearest(b, v, vis, roam(1100), e => e.kind !== 'inf' || headsOf(e) < 40);if (s) { setOn(v, s);continue; }const t = nearest(b, v, vis, 700);if (t) { if (F[0] && leftTo(b, v, o.pos) < van + 60) goAt(v, [...F[0].pos]);else halt(v); }else if (leftTo(b, v, o.pos) < van - 450) halt(v);else sendTo(v, o, [0, 90]);continue; }
+  const hot = v.order.type === 'attack' && vis.find(e => e.id === v.order.target);if (hot && gap(v, hot) < (hot.kind === 'inf' ? 1000 : seek(v, 1300) + 200)) continue;
+  if (v.ech === 'recon') { if (wait.has(v.id) || !sd.off) { if (v.order.type !== 'move') halt(v);continue; }const s = swift(v) && nearest(b, v, vis, roam(1100), e => e.kind !== 'inf' || headsOf(e) < 40);if (s) { setOn(v, s);continue; }const t = nearest(b, v, vis, 700);if (t) { if (F[0] && leftTo(b, v, o.pos) < van + 60) goAt(v, [...F[0].pos]);else halt(v); }else if (leftTo(b, v, o.pos) < van - (MAP.free ? 2 * MAP.plan.R : 450)) halt(v);else sendTo(v, o, [0, 90]);continue; }
   if (v.ech === 'res' && loose.length) { setOn(v, loose.reduce((p, e) => gap(v, e) < gap(v, p) ? e : p));continue; }
-  if (v.ech === 'at') { const t = nearest(b, v, vis, MARCH.ward, e => e.kind === 'veh');if (t) { setOn(v, t);continue; } }
-  const t = nearest(b, v, vis, 1300, e => e.kind !== 'inf') || nearest(b, v, vis, Math.min(900, maxRange(v) * 1.1));if (t && (inFront || gap(v, t) < maxRange(v) * .95)) { setOn(v, t);continue; }
+  if (v.ech === 'at') { const t = nearest(b, v, vis, march().ward, e => e.kind === 'veh');if (t) { setOn(v, t);continue; } }
+  const t = nearest(b, v, vis, seek(v, 1300), e => e.kind !== 'inf') || nearest(b, v, vis, Math.min(900, maxRange(v) * 1.1));if (t && (inFront || gap(v, t) < maxRange(v) * .95)) { setOn(v, t);continue; }
   if (wait.has(v.id) || !sd.off) { if (v.order.type !== 'hold' && v.order.type !== 'move') halt(v);continue; }
   // The men who go for this one are waited for where nobody threatens.
   if (all.some(u => !u.in && u.order.type === 'mount' && u.order.v === v.id && gap(u, v) < 300) && !danger(v.pos)) { halt(v);continue; }
+  if (holdUp(v)) { halt(v);continue; }
   if (filed(v)) continue;
   if (inFront) sendTo(v, o, [post.get(v)[0], post.get(v)[1] - 25]);
   else { const d = leftTo(b, v, o.pos);if (d < van + (v.ech === 'at' ? DRILL.tanks : follow) - 40 && !(b.time < sd.jam)) halt(v);else sendTo(v, o, [back.get(v)[0], back.get(v)[1] + 120]); }
@@ -37727,22 +37922,33 @@ function leadDeep(b, sd, mine, vis) {
 // ---------- the line ----------
 // sd.lines: {at, h, state: 'form' | 'march' | 'volley', t: since when, obj, stand: it goes nowhere}; u.slot: {l: its line, x: m to the right, y: m back}. A company in a rank (u.rank) fires with the others.
 const rankOf = (b, u) => u.slot ? b.sides[u.side].lines?.[u.slot.l] : null;
-function rankAt(b, u) { const L = rankOf(b, u);if (!L) return u.pos;const c = Math.cos(L.h), s = Math.sin(L.h), p = [L.at[0] - u.slot.y * c - u.slot.x * s, L.at[1] - u.slot.y * s + u.slot.x * c];return [clamp(p[0], 12, MAP.W - 12), clamp(p[1], 12, MAP.H - 12)]; }
-const evenAt = (b, u) => { const s = b.map.slope;if (!s) return 1;const [a, z] = RANK.even;return clamp((z - s[navOf(u.pos[0], u.pos[1])]) / (z - a), 0, 1); };
+function rankAt(b, u) { const L = rankOf(b, u);if (!L) return u.pos;const c = Math.cos(L.h), s = Math.sin(L.h), p = [L.at[0] - u.slot.y * c - u.slot.x * s, L.at[1] - u.slot.y * s + u.slot.x * c];return [kept(p[0], 12, MAP.W - 12), kept(p[1], 12, MAP.H - 12)]; }
+const evenAt = (b, u) => { const m = b.map;if (!m.slope && !m.free) return 1;const c = navOf(u.pos[0], u.pos[1]), s = m.free ? slopeAt(m, c) : m.slope[c];const [a, z] = RANK.even;return clamp((z - s) / (z - a), 0, 1); };
 const volleyNow = (b, u) => { const L = rankOf(b, u);return !!L && L.state === 'volley' && Math.floor(b.time) % RANK.every === 0; };
+// 2026-12-30 A line whose companies are gone: its guns go on for the objective by themselves, at the pace of the slowest, and stand while one of them has an enemy in its reach.
+function gunsOn(b, sd, L, l, dt) {
+ const own = b.units.filter(u => u.side === sd.id && u.kind === 'veh' && u.slot?.l === l && onField(u) && !REAR.has(dutyOf(u)) && u.prof.speedMs > 0 && !u.hq);if (!own.length) return;L.state = 'march';
+ for (const id of sd.vis) { const e = b.units.find(x => x.id === id);if (e && onField(e) && own.some(u => gap(u, e) < Math.min(maxRange(u, e) * .85, seek(u, 1300)) && los(b, u.pos, e.pos, u.eye, e.eye))) return; }
+ const o = b.map.objectives[L.obj], slow = own.reduce((p, u) => u.prof.speedMs < p.prof.speedMs ? u : p), K = goer(b, slow), to = navOf(o.pos[0], o.pos[1]);if (L.to !== to || L.bare !== slow.id || !L.path) { L.to = to;L.bare = slow.id;L.path = wayTo(b, {go: K, pos: fitTo(K, L.at)}, o.pos) || [[...o.pos]]; }
+ const lag = own.reduce((n, u) => { const p = rankAt(b, u);return n + Math.min(400, hyp(p[0] - u.pos[0], p[1] - u.pos[1])); }, 0) / own.length;walkLine(L, slow.prof.speedMs * .6 * Math.max(0, 1 - lag / 200) * dt * (vAt(K, navOf(L.at[0], L.at[1])) || .5), dt, true);
+}
+// The line goes `go` m along its path and turns to it.
+function walkLine(L, go, dt, turn) { while (go > 0 && L.path.length) { const q = L.path[0], e = hyp(q[0] - L.at[0], q[1] - L.at[1]);if (e < 1) { L.path.shift();continue; }const m = Math.min(e, go), to = Math.atan2(q[1] - L.at[1], q[0] - L.at[0]);L.at = [L.at[0] + (q[0] - L.at[0]) * m / e, L.at[1] + (q[1] - L.at[1]) * m / e];if (turn) L.h = angleOff(L.h + clamp(angleOff(to - L.h), -.03 * dt, .03 * dt));go -= m; } }
 function rankTick(b, sd, dt) {
  const stood = pastHq(b, sd);sd.fog = stood === Infinity ? 1 : RANK.fog[stood < RANK.lost ? 0 : 1];
  for (const [i, L] of sd.lines.entries()) {
-  const own = b.units.filter(u => u.side === sd.id && u.rank && u.slot?.l === i && onField(u)), front = own.filter(u => u.slot.y < RANK.deep * .5);if (!own.length) continue;
+  const own = b.units.filter(u => u.side === sd.id && u.rank && u.slot?.l === i && onField(u)), front = own.filter(u => u.slot.y < RANK.deep * .5);if (!own.length) { if (MAP.free && !L.stand) gunsOn(b, sd, L, i, dt);continue; }
   let d = Infinity, who = null;for (const id of sd.vis) { const e = b.units.find(x => x.id === id);if (!e || !onField(e)) continue;for (const u of front) { const g = gap(u, e);if (g < d && los(b, u.pos, e.pos, u.eye, e.eye)) { d = g;who = e; } } }
   if (L.state === 'volley') { if (d > RANK.fire + 25 && b.time - L.t > 6) { L.state = 'march';L.t = b.time; }else if (!L.stand && b.time - L.t > RANK.halt && d > RANK.close && stood >= RANK.lost) { L.state = 'march';L.t = b.time;L.on = d; } }
   else if (d <= RANK.fire && !(L.on > 0 && d > Math.max(RANK.close, L.on - 60))) { L.state = 'volley';L.t = b.time;L.on = 0; }
   if (who) L.h = angleOff(L.h + clamp(angleOff(Math.atan2(who.pos[1] - L.at[1], who.pos[0] - L.at[0]) - L.h), -.03 * dt, .03 * dt));
-  if (L.state !== 'march' || L.stand || stood < RANK.lost) continue;
+  // Its objective is contested: it goes for the nearest of the others there, also one that stands in defence; that one goes back to its place after it.
+  const o = b.map.objectives[L.obj], P0 = L.home || L.at, foe = MAP.free && b.open ? rivalAt(b, o, sd.id, L.at) || (L.stand && who && d > RANK.fire && hyp(who.pos[0] - P0[0], who.pos[1] - P0[1]) < 2 * MAP.plan.R ? who/* shot at from farther off than its blasters reach, a line does not stand and wait: it goes for him */ : null) : null, back = L.stand && !foe && L.home && hyp(L.home[0] - L.at[0], L.home[1] - L.at[1]) > 60;if (L.stand && foe) L.home ||= [...L.at];
+  if (L.state !== 'march' || L.stand && !foe && !back || stood < RANK.lost) continue;
   // It goes on as fast as those that keep their places can, along the way to the objective.
-  const o = b.map.objectives[L.obj], K = goer(b, own[0]), g = navOf(o.pos[0], o.pos[1]);if (L.to !== g || !L.path) { L.to = g;L.path = wayTo(b, {go: K, pos: L.at}, o.pos) || [o.pos]; }
-  let lag = 0;for (const u of front) { const p = rankAt(b, u);lag += Math.min(120, hyp(p[0] - u.pos[0], p[1] - u.pos[1])); }lag /= Math.max(1, front.length);let go = RANK.pace * Math.max(0, 1 - lag / 50) * dt * (K.v[navOf(L.at[0], L.at[1])] || .5);
-  while (go > 0 && L.path.length) { const q = L.path[0], e = hyp(q[0] - L.at[0], q[1] - L.at[1]);if (e < 1) { L.path.shift();continue; }const m = Math.min(e, go), to = Math.atan2(q[1] - L.at[1], q[0] - L.at[0]);L.at = [L.at[0] + (q[0] - L.at[0]) * m / e, L.at[1] + (q[1] - L.at[1]) * m / e];if (!who) L.h = angleOff(L.h + clamp(angleOff(to - L.h), -.03 * dt, .03 * dt));go -= m; }
+  const K = goer(b, own[0]), to = foe ? foe.pos : back ? L.home : L.x ? behindOf(sd, o.pos, 0, L.x * .3) : o.pos, g = navOf(to[0], to[1]);if (L.to !== g || !L.path) { L.to = g;const q = L.x || foe || back ? fitTo(K, to, L.at) : to;L.path = wayTo(b, {go: K, pos: L.at}, q) || [q]; }
+  let lag = 0;for (const u of front) { const p = rankAt(b, u);lag += Math.min(120, hyp(p[0] - u.pos[0], p[1] - u.pos[1])); }lag /= Math.max(1, front.length);let go = RANK.pace * Math.max(0, 1 - lag / 50) * dt * (vAt(K, navOf(L.at[0], L.at[1])) || .5);
+  walkLine(L, go, dt, !who);
  }
 }
 // The companies of a line take their places: the strongest in front, a worn one of the front relieved by the one behind it.
@@ -37751,11 +37957,32 @@ function dress(sd, l, men) {
  if (L.of !== men.map(u => u.id).join()) { const old = men.slice().sort((p, q) => (p.slot?.l === l ? p.slot.r * 100 + p.slot.f : 1e4) - (q.slot?.l === l ? q.slot.r * 100 + q.slot.f : 1e4));old.forEach((u, i) => { const r = Math.floor(i / files), f = i % files, w = Math.min(files, n - r * files);u.slot = {l, r, f, x: (f - (w - 1) / 2) * RANK.wide, y: r * RANK.deep}; });L.of = men.map(u => u.id).join(); }
  if (ranks > 1) for (const u of men.filter(u => u.slot.r === 0 && u.n < u.n0 * RANK.worn)) { const q = men.filter(x => x.slot.r > 0 && x.n > x.n0 * .6).sort((p, z) => Math.abs(p.slot.x - u.slot.x) + p.slot.r * 100 - Math.abs(z.slot.x - u.slot.x) - z.slot.r * 100)[0];if (q) [q.slot, u.slot] = [u.slot, q.slot]; }
 }
+// Which line a vehicle goes with: one of its own regiment, by turns, and it stays with it.
+const lineFor = (sd, u) => { const n = sd.lines.length;if (!n) return 0;if (u.withLine == null || u.withLine >= n) { const ri = String(u.src?.ri ?? (u.line || [])[0]?.src?.ri ?? 0), l = sd.lines.flatMap((L, i) => L.k.split('/')[0] === ri ? [i] : []);u.withLine = l.length ? l[+u.id.slice(1) % l.length] : +u.id.slice(1) % n; }return u.withLine; };
+// 2026-12-30 The objectives lie kilometres apart: the fast vehicles of one where nothing is seen come to the aid of one that is attacked. Which objective a unit of a defender is for just now.
+function helpAt(b, sd, u, vis) {
+ const home = u.home ?? 0;if (!MAP.free || !swift(u) || !vis.length || b.surprise && !(b.time > (b.alarm ?? Infinity) + b.surprise)) return home;const O = b.map.objectives, near = o => vis.reduce((n, e) => n + (hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < 2 * MAP.plan.R ? headsOf(e) * (e.kind === 'veh' ? 20 : 1) : 0), 0);
+ if (near(O[home]) > 0) return home;let best = home, bs = 0;for (const o of O) { const n = near(o);if (n > bs) { bs = n;best = o.id; } }return best;
+}
+// Which place a regiment of a defender in the open holds, on a field without an edge: two of them the one that is fought for; where there are more, the others those beside it, by turns: fast ones of the enemy would take them behind the lines' backs.
+const heldBy = (m, ri) => { const o = m.objectives[m.plan.goal ?? 2];return ri > 1 ? m.objectives.filter(q => q !== o)[ri % 2] : o; };
 function leadLine(b, sd, mine, vis) {
  const objs = b.map.objectives, men = mine.filter(u => u.kind === 'inf'), veh = mine.filter(u => u.kind === 'veh'), attack = sd.role === 'attack';
- if (!attack) {
+ if (MAP.free && (attack || b.open)) {
+  // 2026-12-30 On a field without an edge each battalion of each regiment is a line of its own, beside the next (sd.lines, u.lk: which): an attacker's go for the objective side by side, those of a defender in the open stand before the place they hold, the next regiment a reach of the guns behind the first.
+  const wait = attack ? gather(b, sd) : new Set(), o = attack ? aimAt(b, sd, men.length ? men : mine) : b.map.objectives[MAP.plan.goal ?? 2];if (!o) return;if (attack && !sd.lines && !sd.off) { for (const u of men) if (wait.has(u.id) && u.order.type !== 'move') halt(u);return; }
+  sd.lines ||= [];const bns = new Map();for (const u of men) { if (wait.has(u.id)) { if (u.order.type !== 'move') halt(u);continue; }const k = u.src ? `${u.src.ri ?? 0}/${u.src.bi ?? 0}` : '0/0';if (!bns.has(k)) bns.set(k, []);bns.get(k).push(u); }
+  const of = [...new Set([...bns.keys()].map(k => k.split('/')[1]))].sort((p, q) => p - q);
+  for (const [k, us] of [...bns].sort((p, q) => p[0] < q[0] ? -1 : 1)) {
+   const o_ = attack ? o : heldBy(b.map, +k.split('/')[0]);
+   let L = sd.lines.find(L => L.k === k);if (!L) { const [ri, bi] = k.split('/'), x = (of.indexOf(bi) - (of.length - 1) / 2) * MAP.plan.wide * 1.4, p = attack ? midOf(us) : behindOf(sd, o_.pos, (ri > 1 ? 0 : ri) * MAP.plan.R - 150, x), at = fitTo(goer(b, us[0]), p, us[0].pos), h = attack ? Math.atan2(o_.pos[1] - at[1], o_.pos[0] - at[0]) : Math.atan2(MAP.axis[1], MAP.axis[0]);sd.lines.push(L = {k, x, obj: o_.id, at, h, state: 'march', t: b.time, files: RANK.files, ...(attack ? {} : {stand: true})}); }
+   L.obj = o_.id;dress(sd, sd.lines.indexOf(L), us);
+  }
+  if (!sd.lines.length && veh.length) sd.lines.push({k: '-', x: 0, obj: o.id, at: midOf(veh), h: Math.atan2(o.pos[1] - veh[0].pos[1], o.pos[0] - veh[0].pos[0]), state: 'march', t: b.time, files: RANK.files, ...(attack ? {} : {stand: true})});
+ }
+ else if (!attack) {
   // A line before each objective, across the way the enemy comes from.
-  const foe = b.sides.find(s => s.id !== sd.id).lz, from = [foe, MAP.H - LZ_ROWS * MAP.cell / 2];sd.lines ||= objs.map(o => { const h = Math.atan2(from[1] - o.pos[1], from[0] - o.pos[0]);return {obj: o.id, at: [o.pos[0] + Math.cos(h) * 70, o.pos[1] + Math.sin(h) * 70], h, state: 'march', t: 0, stand: true, files: 4}; });
+  const foe = b.sides.find(s => s.id !== sd.id).lz, from = MAP.free ? b.map.lz : [foe, MAP.H - LZ_ROWS * MAP.cell / 2];sd.lines ||= objs.map(o => { const h = Math.atan2(from[1] - o.pos[1], from[0] - o.pos[0]);return {obj: o.id, at: [o.pos[0] + Math.cos(h) * 70, o.pos[1] + Math.sin(h) * 70], h, state: 'march', t: 0, stand: true, files: 4}; });
   for (const o of objs) { const L = sd.lines[o.id], own = men.filter(u => (u.home ?? 0) === o.id);L.stand = o.owner === sd.id;if (own.length) dress(sd, o.id, own); }
  } else {
   const wait = gather(b, sd), o = aimAt(b, sd, men.length ? men : mine);if (!o) return;
@@ -37768,23 +37995,23 @@ function leadLine(b, sd, mine, vis) {
  // (a place by the use the player chose: 2026-12-27)
  const behind = [[0, 0, 230], [1, 90, 190], [-1, 90, 190]], ends = [[-1, 40, 20], [1, 40, 20]], DUTY_PL = {artillery: behind, antiair: behind, service: behind, assault: [[-1, 40, -30], [1, 40, -30]], tank: ends, scout: [[1, 260, -80], [-1, 260, -80]]};
  for (const u of veh) {
-  if (u.join && u.order.type !== 'attack') continue;const l = attack ? 0 : u.home ?? 0, L = sd.lines?.[l];if (!L) { if (u.order.type !== 'move') halt(u);continue; }
+  if (u.join && u.order.type !== 'attack') continue;const free = MAP.free && (attack || b.open), l = free ? lineFor(sd, u) : attack ? 0 : helpAt(b, sd, u, vis), L = sd.lines?.[l];if (!L) { if (u.order.type !== 'move') halt(u);continue; }
   const kk = l + u.key, k = n[kk] = (n[kk] ?? -1) + 1, pl = DUTY_PL[dutyOf(u)] || PL[u.key] || [[k % 2 ? 1 : -1, 60, 80]], [s, out, back] = pl[k % pl.length], half = (Math.min(L.files, L.of ? L.of.split(',').length : L.files) - 1) / 2 * RANK.wide, x = s * half + Math.sign(s) * out;
   u.slot = {l, r: 9, f: k, x: x + (k >= pl.length ? Math.sign(s || 1) * 70 * Math.floor(k / pl.length) : 0), y: back};if (u.hq) { if (u.order.type !== 'rank') u.order = {type: 'rank'};continue; }
   const fast = swift(u);if (fast && swiftOn(b, u, vis)) continue;
-  const p = rankAt(b, u), t = nearest(b, u, vis, fast ? roam(1500) : Math.min(maxRange(u) * .95, 1300), e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(maxRange(u) * .9, u.key === 'droideka' ? 420 : 700));
+  const p = rankAt(b, u), t = nearest(b, u, vis, fast ? roam(1500) : Math.min(maxRange(u) * .95, seek(u, 1300)), e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(maxRange(u) * .9, u.key === 'droideka' ? 420 : 700));
   if (t && (hyp(u.pos[0] - p[0], u.pos[1] - p[1]) < 260 || fast/* it goes where the enemy is and comes back to its wing */)) setOn(u, t);else if (u.order.type !== 'rank') { u.order = {type: 'rank'};u.pathTo = null; }
  }
 }
 // ---------- the raid ----------
 // A table that keeps clear of what is known of the enemy: the same ground, dearer within RAID.from m of one.
 function shade(b, sd, K) {
- const m = sd.shades ||= new Map(), old = m.get(K.key);if (old && b.time - old.t < 40) return old.K;const v = Float32Array.from(K.v), foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos);
+ const m = sd.shades ||= new Map(), old = m.get(K.key);if (old && b.time - old.t < 40) return old.K;if (K.free) { const foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos), kept_ = new Map(), wide = far(RAID.from), S = {...K, plain: K, dim: c => { let k = kept_.get(c);if (k === undefined) { const [x, y] = navMid(c);let d = Infinity;for (const p of foes) { const e = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y);if (e < d) d = e; }const f = 1 - Math.sqrt(d) / wide;kept_.set(c, k = f > 0 ? 1 / (1 + 5 * f) : 1); }return k; }, flows: new Map(), ways: new Map(), asks: new Map()};m.set(K.key, {t: b.time, K: S});return S; }const v = Float32Array.from(K.v), foes = [...sd.seen].filter(([id, s]) => !s.over && b.time - s.t < 300).map(([, s]) => s.pos);
  for (let c = 0; c < NN; c++) if (v[c] > 0) { const [x, y] = navMid(c);let f = 0;for (const p of foes) f = Math.max(f, 1 - hyp(p[0] - x, p[1] - y) / RAID.from);if (f > 0) v[c] *= 1 / (1 + 5 * f); }
  const S = {...K, v, flows: new Map()};m.set(K.key, {t: b.time, K: S});return S;
 }
 // Where a craft of the raiders comes down: out of reach of the next objective, the teams that hide with the others (set down alone nearer in, they fell before the platoons came).
-function insertAt(b, sd) { const o = b.goal ? goalOf(b) : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: RAID.insert[0], hi: RAID.insert[1]} : null; }
+function insertAt(b, sd) { const o = b.goal ? goalOf(b) : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? MAP.plan.R * 1.05 : RAID.insert[0], hi: MAP.free ? MAP.plan.R * 1.9 : RAID.insert[1]} : null; }
 // The Jedi goes at the head of a platoon, and leaves it for a vehicle or men close by.
 function leadJedi(b, sd, u, go, vis) {
  const men = go.filter(q => q.kind === 'inf' && !q.P.blade), t = nearest(b, u, vis, JEDI.hunt, e => e.kind !== 'inf') || nearest(b, u, vis, JEDI.foe, e => e.kind === 'inf');if (t) { setOn(u, t);return; }
@@ -37798,15 +38025,15 @@ function leadRaid(b, sd, mine, vis) {
  // Hurt since it last went in, a unit breaks off out of sight, rests, and comes back.
  const away = u => { const near = vis.reduce((p, e) => !p || gap(u, e) < gap(u, p) ? e : p, null);u.had ??= u.n;if (u.rest > b.time) { if (!near || gap(u, near) > 900) halt(u);return true; }if (u.rest) { u.rest = 0;u.had = u.n; }
   const led = ledNear(b, u), bad = u.kind === 'inf' ? u.n < u.had * (led ? JEDI.stand : RAID.hurt) || u.sup > (led ? .97 : .85) : u.n < u.had || u.hp < u.hpEach * .35 && u.n === 1;if (!bad || !near || gap(u, near) > 900) return false;const a = Math.atan2(u.pos[1] - near.pos[1], u.pos[0] - near.pos[0]);let best = null, bs = -Infinity;
-  for (const d of [0, .5, -.5, 1, -1, 1.5, -1.5]) for (const r of [RAID.back, RAID.back * .6]) { const p = fitTo(goer(b, u), [u.pos[0] + Math.cos(a + d) * r, u.pos[1] + Math.sin(a + d) * r], u.pos), s = hyp(p[0] - near.pos[0], p[1] - near.pos[1]) + (los(b, near.pos, p, near.eye, u.eye) ? 0 : 400);if (s > bs) { bs = s;best = p; } }
+  for (const d of [0, .5, -.5, 1, -1, 1.5, -1.5]) for (const r of [far(RAID.back), far(RAID.back) * .6]) { const p = fitTo(goer(b, u), [u.pos[0] + Math.cos(a + d) * r, u.pos[1] + Math.sin(a + d) * r], u.pos), s = hyp(p[0] - near.pos[0], p[1] - near.pos[1]) + (los(b, near.pos, p, near.eye, u.eye) ? 0 : 400);if (s > bs) { bs = s;best = p; } }
   u.rest = b.time + RAID.rest;u.order = {type: 'move', to: best};u.dig = 0;return true; };
- const go = mine.filter(u => !wait.has(u.id) && !(u.join && u.order.type !== 'attack')), hide = u => u.P?.hide, pathed = (u, on) => { const S = on ? shade(b, sd, goer(b, u)) : null;if (S !== (u.shade || null)) { u.shade = S;u.pathTo = null; } };
+ const go = mine.filter(u => !wait.has(u.id) && !(u.join && u.order.type !== 'attack')), hide = u => u.P?.hide, pathed = (u, on) => { const S = on ? shade(b, sd, goer(b, u)) : null;if (S !== (u.shade || null)) { if (MAP.free && S && u.shade && (mine.indexOf(u) + Math.round(b.time / RULES.aiEvery)) % 8) return;/* what is known has grown old: they look for a new way by turns, not all of them at once */u.shade = S;u.pathTo = null; } };
  for (const u of go) if (u.P?.blade) leadJedi(b, sd, u, go, vis);
  if (!attack) {
   // Defence by ambush: a platoon in each objective, the teams out before them, the vehicles together against whatever has come nearest.
-  const hit = vis.filter(e => objs.some(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < 800)), prey = hit.reduce((p, e) => { const d = Math.min(...objs.map(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1])));return !p || d < p.d ? {e, d} : p; }, null)?.e, from = [b.sides[1 - sd.id].lz, MAP.H];let k = 0;
-  for (const u of go) { if (u.P?.blade || away(u) || swiftOn(b, u, vis)) continue;const o = objs[u.home ?? 0], t = u.kind !== 'veh' ? null : REAR.has(dutyOf(u)) ? nearest(b, u, vis, maxRange(u) * .8) : nearest(b, u, vis, 1200) || prey;if (t) { setOn(u, t);continue; }
-   if (u.men === 'commando') { const h = Math.atan2(from[1] - o.pos[1], from[0] - o.pos[0]) + ((k++ % 3) - 1) * .7, p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * RAID.watch * .8, o.pos[1] + Math.sin(h) * RAID.watch * .8], o.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 60) goAt(u, p);else halt(u); }else sendTo(u, o, [((k++ % 4) - 1.5) * 60, 40]); }
+  const hit = vis.filter(e => objs.some(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1]) < (MAP.free ? 2 * MAP.plan.R : 800))), prey = hit.reduce((p, e) => { const d = Math.min(...objs.map(o => hyp(e.pos[0] - o.pos[0], e.pos[1] - o.pos[1])));return !p || d < p.d ? {e, d} : p; }, null)?.e, from = MAP.free ? b.map.lz : [b.sides[1 - sd.id].lz, MAP.H];let k = 0;
+  for (const u of go) { if (u.P?.blade || away(u) || swiftOn(b, u, vis)) continue;const o = objs[u.home ?? 0], t = u.kind !== 'veh' ? null : REAR.has(dutyOf(u)) ? nearest(b, u, vis, maxRange(u) * .8) : nearest(b, u, vis, seek(u, 1200)) || prey;if (t) { setOn(u, t);continue; }
+   if (u.men === 'commando') { const h = Math.atan2(from[1] - o.pos[1], from[0] - o.pos[0]) + ((k++ % 3) - 1) * .7, p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * far(RAID.watch) * .8, o.pos[1] + Math.sin(h) * far(RAID.watch) * .8], o.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 60) goAt(u, p);else halt(u); }else sendTo(u, o, [((k++ % 4) - 1.5) * 60, 40]); }
   return;
  }
  const todo = b.goal ? [goalOf(b)] : objs.filter(o => o.owner !== sd.id), list = todo.length ? todo : objs;
@@ -37816,17 +38043,17 @@ function leadRaid(b, sd, mine, vis) {
  for (const u of mine) if (wait.has(u.id) && u.order.type !== 'move') halt(u);
  // The teams lie about the objectives, one or more to each, see, and lead the aircraft in; they shoot what comes near them, and go in with the others.
  teams.forEach((u, i) => { if (away(u)) return;const o = list[i % list.length], strike = o === f && sd.in;pathed(u, !strike);const t = nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, RAID.hunt, e => bigGame(u, e)) || nearest(b, u, vis, u.P.at.range * .95);if (t) { setOn(u, t);return; }
-  if (strike) { sendTo(u, o, [((i % 3) - 1) * 50, 0]);return; }const h = Math.atan2(u.pos[1] - o.pos[1], u.pos[0] - o.pos[0]) , p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * RAID.watch, o.pos[1] + Math.sin(h) * RAID.watch], u.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 80) goAt(u, p);else halt(u); });
+  if (strike) { sendTo(u, o, [((i % 3) - 1) * 50, 0]);return; }const h = Math.atan2(u.pos[1] - o.pos[1], u.pos[0] - o.pos[0]) , p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * far(RAID.watch), o.pos[1] + Math.sin(h) * far(RAID.watch)], u.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 80) goAt(u, p);else halt(u); });
  if (!sd.off) { for (const u of rest) if (u.order.type !== 'move') halt(u);return; }
  // The others gather out of sight, and strike together once most are there.
- const D = rest.map(u => ({u, d: hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1])})), near = D.filter(q => q.d < 760 && !(q.u.rest > b.time)), ready = worthOf(near.map(q => q.u)) > worthOf(rest) * .5;if (sd.on !== f.id) { sd.on = f.id;sd.in = false; }if (ready) sd.in = true;else if (sd.in && worthOf(near.map(q => q.u)) < worthOf(rest) * .2) sd.in = false;
+ const D = rest.map(u => ({u, d: hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1])})), near = D.filter(q => q.d < far(760) && !(q.u.rest > b.time)), ready = worthOf(near.map(q => q.u)) > worthOf(rest) * .5;if (sd.on !== f.id) { sd.on = f.id;sd.in = false; }if (ready) sd.in = true;else if (sd.in && worthOf(near.map(q => q.u)) < worthOf(rest) * .2) sd.in = false;
  let k = 0;for (const u of rest) {
-  if (away(u) || swiftOn(b, u, vis)) continue;const veh = u.kind === 'veh', heavy = veh && u.prof.speedMs < 6, hot = u.order.type === 'attack' && vis.find(e => e.id === u.order.target);k++;pathed(u, !sd.in);if (hot && gap(u, hot) < (veh ? 1300 : 600)) continue;
+  if (away(u) || swiftOn(b, u, vis)) continue;const veh = u.kind === 'veh', heavy = veh && u.prof.speedMs < 6, hot = u.order.type === 'attack' && vis.find(e => e.id === u.order.target);k++;pathed(u, !sd.in);if (hot && gap(u, hot) < (veh ? seek(u, 1300) : 600)) continue;
   // Those the player chose for the rear stand off from the blow and fire from there, as long as others strike it.
-  if (REAR.has(dutyOf(u)) && (rest.some(q => !REAR.has(dutyOf(q))) || leadersToCome(b, sd))) { const e = nearest(b, u, vis, maxRange(u) * .8);if (e) { setOn(u, e);continue; }if (sd.in) { const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < 480) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * 420, f.pos[1] + Math.sin(h) * 420], u.pos));continue; } }
-  const t = veh ? nearest(b, u, vis, 1300, e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(900, maxRange(u) * 1.1)) : nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, u.P.at.range);if (t && (sd.in || heavy || gap(u, t) < (veh ? 700 : 420))) { setOn(u, t);continue; }
+  if (REAR.has(dutyOf(u)) && (rest.some(q => !REAR.has(dutyOf(q))) || leadersToCome(b, sd))) { const e = nearest(b, u, vis, maxRange(u) * .8);if (e) { setOn(u, e);continue; }if (sd.in) { const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < far(480)) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * far(420), f.pos[1] + Math.sin(h) * far(420)], u.pos));continue; } }
+  const t = veh ? nearest(b, u, vis, seek(u, 1300), e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(900, maxRange(u) * 1.1)) : nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, u.P.at.range);if (t && (sd.in || heavy || gap(u, t) < (veh ? 700 : 420))) { setOn(u, t);continue; }
   if (sd.in) { sendTo(u, f, veh ? [((k % 5) - 2) * 50, 60] : [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45]);continue; }
-  const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < 700) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * 640, f.pos[1] + Math.sin(h) * 640], u.pos));
+  const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < far(700)) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * far(640), f.pos[1] + Math.sin(h) * far(640)], u.pos));
  }
 }
 // An engagement of two of these armies on real land, for tests and the exercise: a and d the factions, opt {seed, kind, land, scale}.
@@ -37866,8 +38093,8 @@ function depthSetup(b, who = b.sides) {
   if (l.length >= 3 && !l.some(t => t.task && !coFor(sd, t))) { const small = all / l.length * .1, take = (want, task) => { let left = want * all;while (left > 0) { const f = l.filter(t => !t.task && t.v0 > small && !coFor(sd, t) && !t.us.some(artillery)/* guns shoot from where they are: none are kept back */), t = f.filter(t => t.v0 <= left * 1.7).sort((p, q) => q.v0 - p.v0 || (p.k < q.k ? 1 : -1))[0];if (!t || l.filter(t => !t.task).length < 2) return;t.task = task;left -= t.v0; } };if (!l.some(t => t.task)) take(res, 'reserve');take(esc, 'escort');for (const t of l) if (!t.task && t.v0 <= small) t.task = 'escort';/* a staff's few men stay with the trains */ }
   for (const t of l) t.st = t.task === 'reserve' ? 'wait' : t.task === 'escort' ? 'guard' : 'fight', echelon(sd, t);
   // Trains, posts, the reserve and those that guard start behind the others.
-  const front = own.filter(u => u.n > 0 && u.team && D.teams.get(u.team).st === 'fight'), m = front.length ? midOf(front) : [MAP.W / 2, dy > 0 ? MAP.H - 200 : 200];D.y = dy;
-  own.forEach((u, k) => { const t = u.team && D.teams.get(u.team), d = t && coFor(sd, t) ? 0 : u.cp ? DEPTH.far : u.train != null ? DEPTH.back : u.hq ? DEPTH.cpBack : t && t.st !== 'fight' ? DEPTH.back - 200 : 0;if (d > 0 && u.n > 0) place(b, u, [clamp(m[0] + ((k * .618034) % 1 - .5) * 900, 40, MAP.W - 40), clamp(m[1] + dy * d, 40, MAP.H - 40)]);if (u.cp) u.name = '連隊指揮所';if (u.train != null) { u.stock = 1;u.name = `${groupName(D, u.train)}段列 第${own.filter((x, i) => i <= k && x.train === u.train).length}小隊`;const n = own.filter(x => x.kind === 'veh' && x.train == null && !x.cp && bnOf(x) === u.train).reduce((q, x) => q + x.n0, 0), k2 = own.filter(x => x.train === u.train).length;u.room = Math.max(1, n * DEPTH.load / Math.max(1, k2)); } });
+  const front = own.filter(u => u.n > 0 && u.team && D.teams.get(u.team).st === 'fight'), m = front.length ? midOf(front) : MAP.free ? fieldBase(b, sd) : [MAP.W / 2, dy > 0 ? MAP.H - 200 : 200];D.y = dy;
+  own.forEach((u, k) => { const t = u.team && D.teams.get(u.team), d = t && coFor(sd, t) ? 0 : u.cp ? DEPTH.far : u.train != null ? DEPTH.back : u.hq ? DEPTH.cpBack : t && t.st !== 'fight' ? DEPTH.back - 200 : 0;if (d > 0 && u.n > 0) place(b, u, MAP.free ? behindOf(sd, m, far(d), ((k * .618034) % 1 - .5) * far(900)) : [clamp(m[0] + ((k * .618034) % 1 - .5) * 900, 40, MAP.W - 40), clamp(m[1] + dy * d, 40, MAP.H - 40)]);if (u.cp) u.name = '連隊指揮所';if (u.train != null) { u.stock = 1;u.name = `${groupName(D, u.train)}段列 第${own.filter((x, i) => i <= k && x.train === u.train).length}小隊`;const n = own.filter(x => x.kind === 'veh' && x.train == null && !x.cp && bnOf(x) === u.train).reduce((q, x) => q + x.n0, 0), k2 = own.filter(x => x.train === u.train).length;u.room = Math.max(1, n * DEPTH.load / Math.max(1, k2)); } });
  }
 }
 const midOf = l => [l.reduce((n, u) => n + u.pos[0], 0) / l.length, l.reduce((n, u) => n + u.pos[1], 0) / l.length];
@@ -37876,10 +38103,12 @@ function depthTick(b, dt) {
   const D = sd.depth;if (!D) continue;const own = b.units.filter(u => u.side === sd.id && onField(u));
   for (const u of own) if (u.kind === 'veh' && u.charge > 0) { u.charge = Math.max(0, u.charge - dt / DEPTH.hours * (u.moving || T - (u.shotAt ?? -99) < 4 ? 1 : DEPTH.idle));if (!(u.charge > 0)) logB(b, `${u.name}：蓄電が切れ、動けません`, sd.id); }
   for (const u of own) if (u.train != null) trainTick(b, sd, u, own, dt);
-  for (const u of b.units) if (u.side === sd.id && u.trip && T >= u.trip) { u.trip = 0;u.landed = true;u.stock = 1;u.charge = 1;const x = u.pos[0];place(b, u, [x, D.y > 0 ? MAP.H - 40 : 40]);logB(b, `${u.name}：補給を積んで戻った`, sd.id); }
+  for (const u of b.units) if (u.side === sd.id && u.trip && T >= u.trip) { u.trip = 0;u.landed = true;u.stock = 1;u.charge = 1;const x = u.pos[0];place(b, u, MAP.free ? homeOf(b, sd, u) : [x, D.y > 0 ? MAP.H - 40 : 40]);logB(b, `${u.name}：補給を積んで戻った`, sd.id); }
   if (T < D.next) continue;D.next = T + 5;postsTick(b, sd, own);teamsTick(b, sd, own);
  }
 }
+// Where a unit leaves the field for its own rear on one without an edge: a reach of the guns behind its side's base.
+const homeOf = (b, sd, u) => { const r = rearWay(sd), B = fieldBase(b, sd), a = [r[1], -r[0]], x = clamp((u.pos[0] - B[0]) * a[0] + (u.pos[1] - B[1]) * a[1], -2000, 2000);return [B[0] + r[0] * MAP.plan.R + a[0] * x, B[1] + r[1] * MAP.plan.R + a[1] * x]; }, atHome = (b, sd, u) => { const r = rearWay(sd), B = fieldBase(b, sd);return (u.pos[0] - B[0]) * r[0] + (u.pos[1] - B[1]) * r[1] > MAP.plan.R * .8; };
 // Who commands a battle group.
 function postsTick(b, sd, own) {
  const D = sd.depth, T = b.time, reg = own.some(u => u.cp);
@@ -37895,9 +38124,9 @@ function postsTick(b, sd, own) {
 function teamsTick(b, sd, own) {
  const D = sd.depth, T = b.time, of = t => own.filter(u => u.team === t.k), val = l => l.reduce((n, u) => n + unitValue(u), 0), teams = [...D.teams.values()].map(t => { t.us = of(t);t.v = val(t.us);const c = coFor(sd, t);if (c && (c.e === 0) !== (t.st === 'fight') && ['wait', 'fight'].includes(t.st)) t.st = c.e === 0 ? 'fight' : 'wait';/* its echelons have changed places at an objective (relieve) */return t; }).filter(t => t.us.length), front = teams.filter(t => ['fight', 'next', 'cover'].includes(t.st)), own1 = sd.ai || sd.assist, wait = teams.filter(t => t.st === 'wait' && t.us.every(u => heard(b, u)));
  const seen = b.units.filter(e => e.side !== sd.id && sd.vis.has(e.id) && onField(e)), foe = val(seen), us = val(teams.flatMap(t => t.us));if (foe > 0) { const L = [0, 0];for (const u of b.units) if (u.kind !== 'fort' && u.n0 > 0 && !u.sky && !(u.pending > 0)) L[u.side === sd.id ? 0 : 1] += Math.max(0, unitValue(u, u.n0) - unitValue(u, u.n));const all = D.v0 || 1;D.skill = L[0] + L[1] < all * .05 ? 1 : clamp(Math.sqrt((L[1] + all * .02) / (L[0] + all * .02)), .5, 2);/* how the exchange has gone so far: a regiment of tanks that has shot up five times its own losses is not outnumbered by droids */D.ratio = us / foe * D.skill;D.st = D.ratio >= DEPTH.strong ? 'strong' : D.ratio <= DEPTH.weak ? 'weak' : 'even'; }
- const inFront = front.flatMap(t => t.us), v0 = front.reduce((n, t) => n + t.v0, 0), v = val(inFront), m = inFront.length ? midOf(inFront) : D.m || [MAP.W / 2, D.y > 0 ? MAP.H - 200 : 200];D.m = m;if (inFront.some(u => T - (u.shotAt ?? -99) < DEPTH.lull || u.sup > .05)) D.hot = T;const y = d => clamp(m[1] + D.y * d, 40, MAP.H - 40), met = inFront.some(u => T - (u.shotAt ?? -99) < 15 || u.sup > .05), trains = own.filter(u => u.train != null);
- const go = (t, k, text = null, more = {}) => { t.st = k;t.t = T;Object.assign(t, more);echelon(sd, t);if (text) logB(b, text, sd.id); }, send = (u, x, py) => { if (u.byHand || u.fixed || u.in || !heard(b, u)) return;const to = fitTo(goer(b, u), [clamp(x, 40, MAP.W - 40), py], u.pos);if (hyp(u.pos[0] - to[0], u.pos[1] - to[1]) > 150) goAt(u, to);else halt(u); };
- if (!own1 && !D.asked) { for (const u of own) if (!u.byHand && !u.fixed && u.cp) send(u, m[0] + 200, y(DEPTH.far));return; }
+ const inFront = front.flatMap(t => t.us), v0 = front.reduce((n, t) => n + t.v0, 0), v = val(inFront), m = inFront.length ? midOf(inFront) : D.m || (MAP.free ? fieldBase(b, sd) : [MAP.W / 2, D.y > 0 ? MAP.H - 200 : 200]);D.m = m;if (inFront.some(u => T - (u.shotAt ?? -99) < DEPTH.lull || u.sup > .05)) D.hot = T;const rear = (d, x = 0) => MAP.free ? behindOf(sd, m, far(d), x) : [m[0] + x, clamp(m[1] + D.y * d, 40, MAP.H - 40)], met = inFront.some(u => T - (u.shotAt ?? -99) < 15 || u.sup > .05), trains = own.filter(u => u.train != null);
+ const go = (t, k, text = null, more = {}) => { t.st = k;t.t = T;Object.assign(t, more);echelon(sd, t);if (text) logB(b, text, sd.id); }, send = (u, [x, py]) => { if (u.byHand || u.fixed || u.in || !heard(b, u)) return;const to = fitTo(goer(b, u), [kept(x, 40, MAP.W - 40), py], u.pos);if (hyp(u.pos[0] - to[0], u.pos[1] - to[1]) > 150) goAt(u, to);else halt(u); };
+ if (!own1 && !D.asked) { for (const u of own) if (!u.byHand && !u.fixed && u.cp) send(u, rear(DEPTH.far, 200));return; }
  if (sd.ai) leaveField(b, sd, teams, seen, met, go);if (b.result) return;
  // The reserve: to the decisive place when those in front give way, sooner the weaker the side; or for a company that has to be relieved.
  if (own1 && wait.length && !D.leaving && (!front.length || v < v0 * (D.st === 'strong' ? DEPTH.grave : DEPTH.fell) || D.st === 'weak' && met)) { const t = wait.sort((p, q) => q.v - p.v)[0];wait.splice(wait.indexOf(t), 1);go(t, 'fight', `${t.name}：予備を投入`); }
@@ -37908,11 +38137,11 @@ function teamsTick(b, sd, own) {
   const h = wait.shift();if (h) { go(h, 'fight', `${h.name}：${t.name}と交代するため前へ`);go(t, 'next', null, {by: h.k}); }else if (dry && front.filter(x => x.st === 'fight').length > 1 && !teams.some(x => x.st === 'out')) go(t, 'out', `${t.name}：補給のため後ろへ下がる`);
  }
  for (const [i, t] of teams.entries()) {
-  if (t.st === 'leave') { if (mountUp(b, t)) continue;for (const [k, u] of t.us.entries()) if (u.order.type !== 'mount') send(u, u.pos[0] + ((k % 5) - 2) * 30, D.y > 0 ? MAP.H - 60 : 60);continue; }if (!['out', 'wait', 'guard'].includes(t.st) || t.st === 'wait' && coFor(sd, t)) continue;const tr = trains.filter(u => !u.trip).sort((p, q) => gap(p, t.us[0]) - gap(q, t.us[0]))[0], at = t.st === 'wait' || !tr ? null : t.st === 'out' ? t.at ||= [tr.pos[0], tr.pos[1] - D.y * 90]/* the trains wait for it there (trainTick) */ : [tr.pos[0], tr.pos[1] - D.y * 90], x = at ? at[0] : m[0] + ((i % 5) - 2) * 220, py = at ? at[1] : y(DEPTH.back - 200);if (t.st !== 'out') t.at = null;if (mountUp(b, t)) continue;for (const [k, u] of t.us.entries()) if (u.order.type !== 'mount') send(u, x + ((k % 5) - 2) * 45, py);
-  if (t.st === 'out') { const there = t.us.every(u => u.in || u.fixed || hyp(u.pos[0] - x, u.pos[1] - py) < DEPTH.by + 150);if (there && (!can || least(t, DEPTH.fit, DEPTH.fit) >= .9 && !t.us.some(u => u.mending > 0))) go(t, 'wait', `${t.name}：補給を終え、予備として待機`, {rested: t.v / t.v0}); }
+  if (t.st === 'leave') { if (mountUp(b, t)) continue;for (const [k, u] of t.us.entries()) if (u.order.type !== 'mount') send(u, MAP.free ? homeOf(b, sd, u) : [u.pos[0] + ((k % 5) - 2) * 30, D.y > 0 ? MAP.H - 60 : 60]);continue; }if (!['out', 'wait', 'guard'].includes(t.st) || t.st === 'wait' && coFor(sd, t)) continue;const tr = trains.filter(u => !u.trip).sort((p, q) => gap(p, t.us[0]) - gap(q, t.us[0]))[0], at = t.st === 'wait' || !tr ? null : t.st === 'out' ? t.at ||= (MAP.free ? behindOf(sd, tr.pos, -90) : [tr.pos[0], tr.pos[1] - D.y * 90])/* the trains wait for it there (trainTick) */ : (MAP.free ? behindOf(sd, tr.pos, -90) : [tr.pos[0], tr.pos[1] - D.y * 90]), q0 = at || rear(DEPTH.back - 200, ((i % 5) - 2) * far(220)), x = q0[0], py = q0[1];if (t.st !== 'out') t.at = null;if (mountUp(b, t)) continue;for (const [k, u] of t.us.entries()) if (u.order.type !== 'mount') send(u, MAP.free ? behindOf(sd, q0, 0, ((k % 5) - 2) * MAP.plan.gap) : [x + ((k % 5) - 2) * 45, py]);
+  if (t.st === 'out') { const there = t.us.every(u => u.in || u.fixed || hyp(u.pos[0] - x, u.pos[1] - py) < DEPTH.by + (MAP.free ? 400 : 150));if (there && (!can || least(t, DEPTH.fit, DEPTH.fit) >= .9 && !t.us.some(u => u.mending > 0))) go(t, 'wait', `${t.name}：補給を終え、予備として待機`, {rested: t.v / t.v0}); }
  }
  // The posts and the trains keep their distance behind the front.
- for (const u of own) { if (u.byHand || u.fixed) continue;if (u.hq && !u.team) send(u, m[0], y(DEPTH.cpBack));else if (u.cp) send(u, m[0] + 200, y(DEPTH.far)); }
+ for (const u of own) { if (u.byHand || u.fixed) continue;if (u.hq && !u.team) send(u, rear(DEPTH.cpBack));else if (u.cp) send(u, rear(DEPTH.far, 200)); }
 }
 // A company that goes back or waits rides: its men get aboard their own carriers, or any with room, before it moves off. True while they do (no longer than a minute and a half).
 function mountUp(b, t) {
@@ -37928,7 +38157,7 @@ function leaveField(b, sd, teams, seen, met, go) {
   if (D.weak == null || T - D.weak < DEPTH.lost || sd.column?.some(c => c.length)/* more of its own are on their way */ || b.goal) return;const can = teams.filter(t => t.us.some(u => heard(b, u)));if (can.length < 2) return;
   D.leaving = T;const c = can.find(t => t.st === 'wait') || can.slice().sort((p, q) => q.v - p.v)[0];go(c, 'cover', `${c.name}：逆襲して味方の撤退を援護`);for (const t of can) if (t !== c) go(t, 'leave');logB(b, `${sd.name}：劣勢と判断し、撤退を開始`, sd.id);return;
  }
- const home = u => u.fixed || (D.y > 0 ? MAP.H - u.pos[1] : u.pos[1]) < 230, run = teams.filter(t => t.st === 'leave'), away = l => { const v = l.reduce((n, t) => n + t.v, 0);return !(v > 0) || l.reduce((n, t) => n + t.us.reduce((k, u) => k + (home(u) || Math.min(Infinity, ...seen.map(e => gap(e, u))) > DEPTH.clear ? unitValue(u) : 0), 0), 0) >= v * DEPTH.off; }, cover = teams.find(t => t.st === 'cover');
+ const home = u => u.fixed || (MAP.free ? atHome(b, sd, u) : (D.y > 0 ? MAP.H - u.pos[1] : u.pos[1]) < 230), run = teams.filter(t => t.st === 'leave'), away = l => { const v = l.reduce((n, t) => n + t.v, 0);return !(v > 0) || l.reduce((n, t) => n + t.us.reduce((k, u) => k + (home(u) || Math.min(Infinity, ...seen.map(e => gap(e, u))) > DEPTH.clear ? unitValue(u) : 0), 0), 0) >= v * DEPTH.off; }, cover = teams.find(t => t.st === 'cover');
  if (cover && (away(run) || cover.v < cover.v0 * DEPTH.worn * .8 || T - D.leaving > DEPTH.late * 2)) go(cover, 'leave', `${cover.name}：援護を終えて離脱`);
  if (!cover && away(run) || T - D.leaving > 1800) withdraw(b, sd.id);
 }
@@ -37940,7 +38169,7 @@ function depthOrder(b, side, k, to) { const D = b.sides[side]?.depth, t = D?.tea
 // A platoon of trains: it follows at its distance, works for whoever stands by it and is not being shot at, fetches those that cannot move, and goes for more when it is empty.
 function trainTick(b, sd, u, own, dt) {
  const D = sd.depth, T = b.time;if (u.fixed || u.trip) return;const k = u.n / 4, goHome = u.stock <= 0;
- if (goHome) { const e = [u.pos[0], D.y > 0 ? MAP.H - 40 : 40];if (Math.abs(u.pos[1] - e[1]) < 80) { u.trip = T + 2 * DEPTH.depot / Math.max(3, u.prof.speedMs);u.landed = false;u.moving = false;logB(b, `${u.name}：積み荷が尽き、集積所へ取りに行く`, sd.id); }else if (!u.byHand && T % 5 < dt) goAt(u, fitTo(goer(b, u), e, u.pos));return; }
+ if (goHome) { const e = MAP.free ? homeOf(b, sd, u) : [u.pos[0], D.y > 0 ? MAP.H - 40 : 40];if (MAP.free ? atHome(b, sd, u) : Math.abs(u.pos[1] - e[1]) < 80) { u.trip = T + 2 * DEPTH.depot / Math.max(3, u.prof.speedMs);u.landed = false;u.moving = false;logB(b, `${u.name}：積み荷が尽き、集積所へ取りに行く`, sd.id); }else if (!u.byHand && T % 5 < dt) goAt(u, fitTo(goer(b, u), e, u.pos));return; }
  const quiet = x => T - (x.shotAt ?? -99) > DEPTH.calm && !(x.sup > .05), broken = x => x.fixed || x.line?.some(q => (q.lost || 0) > 0), need = x => x.kind === 'veh' && x !== u && x.train == null && (x.charge < .95 || roundsOf(x) < .95 || broken(x));
  const by = own.filter(x => need(x) && !x.moving && quiet(x) && gap(x, u) < DEPTH.by);let work = by.find(x => x.id === u.serves) || by.sort((p, q) => gap(p, u) - gap(q, u))[0];u.serves = work?.id || null;
  if (work && !u.moving) {
@@ -37956,7 +38185,7 @@ function trainTick(b, sd, u, own, dt) {
  const lame = own.filter(x => x.fixed && x.train == null && quiet(x) && !b.units.some(e => e.side !== sd.id && sd.vis.has(e.id) && onField(e) && gap(e, x) < 900)).sort((p, q) => gap(p, u) - gap(q, u))[0], m = D.m;if (!m) return;
  // In a lull they come up to those in front that need them.
  const ask = lame || T - (D.hot ?? 0) < DEPTH.lull ? null : own.filter(x => need(x) && !x.moving && (x.charge < .7 || roundsOf(x) < .7 || broken(x)) && !own.some(q => q !== u && q.train != null && q.serves === x.id)).sort((p, q) => gap(p, u) - gap(q, u))[0];
- const to = lame ? lame.pos : ask ? ask.pos : [m[0] + (u.train - 1) * 260 + (+u.id.slice(1) % 3 - 1) * 90, clamp(m[1] + D.y * DEPTH.back, 60, MAP.H - 60)];if (hyp(u.pos[0] - to[0], u.pos[1] - to[1]) > (lame || ask ? DEPTH.by * .6 : 300)) goAt(u, fitTo(goer(b, u), [...to], u.pos));else if (u.order.type === 'move') halt(u);
+ const to = lame ? lame.pos : ask ? ask.pos : MAP.free ? behindOf(sd, m, far(DEPTH.back), (u.train - 1) * far(260) + (+u.id.slice(1) % 3 - 1) * 200) : [m[0] + (u.train - 1) * 260 + (+u.id.slice(1) % 3 - 1) * 90, clamp(m[1] + D.y * DEPTH.back, 60, MAP.H - 60)];if (hyp(u.pos[0] - to[0], u.pos[1] - to[1]) > (lame || ask ? DEPTH.by * .6 : 300)) goAt(u, fitTo(goer(b, u), [...to], u.pos));else if (u.order.type === 'move') halt(u);
 }
 // One vehicle of a platoon made whole: its guns, legs and drive. One that stood where it broke down can move again.
 function mendOne(b, u) {
@@ -38057,15 +38286,17 @@ function garrisonLeft(b, side) {
 // cfg: {seed, planet:{kind, name}, timeLimit?, sides:[{faction, name?, ai, role:'attack'|'defend', forces:[spec], air:{sorties}, lift:{troops, size, boxes?}}]}
 // The attacker lands from its lift in sorties of RULES.sortie seconds; a lift of null means already landed (a drill).
 // 2026-12-26 land: {at, cover?} — the battle is on the real land (LAND above); lift.craft: the landing craft fly themselves (FLIGHT below); sides[i].assist: the AI leads the units the player has not ordered (command).
+// ★ s that a battle on a field without an edge may last: hours, as it would.
+const FAR_HOURS = 6 * 3600;
 function createBattle(cfg) {
- const M0 = Object.hasOwn(MISSIONS, cfg.mission) ? MISSIONS[cfg.mission] : null;inField(groundSizeOf(cfg.field || M0?.field));
- const seed = (cfg.seed >>> 0) || 1, biome = Object.hasOwn(World.BIOMES, cfg.planet?.biome || '') ? cfg.planet.biome : null, lie = biome && ['flat', 'hills', 'high'].includes(cfg.planet.lie) ? cfg.planet.lie : null, map = cfg.land ? landMap(seed, cfg.planet?.kind ?? 2, cfg.land, biome, lie, cfg.sides?.some(q => q.post)) : makeMap(seed, cfg.planet?.kind ?? 2, biome, lie), rand = R.rng(seed * 7919 + 13);
+ const M0 = Object.hasOwn(MISSIONS, cfg.mission) ? MISSIONS[cfg.mission] : null;const free = !!cfg.land?.free;if (!free) inField(groundSizeOf(cfg.field || M0?.field));
+ const seed = (cfg.seed >>> 0) || 1, biome = Object.hasOwn(World.BIOMES, cfg.planet?.biome || '') ? cfg.planet.biome : null, lie = biome && ['flat', 'hills', 'high'].includes(cfg.planet.lie) ? cfg.planet.lie : null, map = free ? freeMap(seed, cfg.planet?.kind ?? 2, cfg.land, biome, lie, cfg.lay || farPlan(cfg), !!cfg.sides?.some(q => q.post)) : cfg.land ? landMap(seed, cfg.planet?.kind ?? 2, cfg.land, biome, lie, cfg.sides?.some(q => q.post)) : makeMap(seed, cfg.planet?.kind ?? 2, biome, lie), rand = R.rng(seed * 7919 + 13);
  const b = {version: 1, seed, rand, time: 0, acc: 0, map, planet: {kind: map.kind, name: str(cfg.planet?.name, 40, ''), ...(biome ? {biome, lie, place: str(cfg.planet.place, 40, World.BIOMES[biome].name), ...(cfg.planet.at ? {at: cfg.planet.at} : {})} : {})}, los: new Map(), units: [], nextId: 1, sides: [], airs: [], fx: [], log: [], result: null,
-  mission: Object.hasOwn(MISSIONS, cfg.mission) ? cfg.mission : null, paths: new Map(), phase: 'deploy', timeLimit: num(cfg.timeLimit, 300, 86400, RULES.timeLimit), timers: {vis: 0, ai: 0}, orders: {}, holdT: 0, landers: [], nextLander: 1, falls: []};
+  mission: Object.hasOwn(MISSIONS, cfg.mission) ? cfg.mission : null, paths: new Map(), phase: 'deploy', timeLimit: Math.max(num(cfg.timeLimit, 300, 86400, RULES.timeLimit), free ? FAR_HOURS : 0), timers: {vis: 0, ai: 0}, orders: {}, holdT: 0, landers: [], nextLander: 1, falls: []};
  if (!map.land) Object.assign(map, {land: false, height: () => 0, water: () => null});else b.built = new Map(BODIES);
  (cfg.sides || []).slice(0, 2).forEach((s, i) => {
   const role = s.role === 'defend' ? 'defend' : 'attack', lift = s.lift == null || role === 'defend' ? null : {troops: Math.max(0, +s.lift?.troops || 0), size: Math.max(0, +s.lift?.size || 0), boxes: Array.isArray(s.lift?.boxes) ? s.lift.boxes : null, ...(+s.lift?.seatSize > 0 && +s.lift?.sharedTroops > 0 && Number.isFinite(+s.lift.seatSize) && Number.isFinite(+s.lift.sharedTroops) && Number.isFinite(+s.lift.sharedSize || 0) ? {sharedTroops: Math.min(+s.lift.sharedTroops, Math.max(0, +s.lift?.troops || 0)), sharedSize: Math.max(0, +s.lift.sharedSize || 0), seatSize: +s.lift.seatSize} : {})};
-  b.sides.push({id: i, faction: s.faction || 'neutral', name: str(s.name, 40, R.FACTIONS[s.faction]?.name || '惑星防衛軍'), ai: !!s.ai, role, lift, lz: MAP.W / 2, nextSortie: 0, sorties: 0,
+  b.sides.push({id: i, faction: s.faction || 'neutral', name: str(s.name, 40, R.FACTIONS[s.faction]?.name || '惑星防衛軍'), ai: !!s.ai, role, lift, lz: map.free ? map.lz[0] : MAP.W / 2, nextSortie: 0, sorties: 0,
    air: {sorties: Math.max(0, Math.floor(+s.air?.sorties || 0)), used: 0, lost: 0, ready: 0}, vis: new Set(), seen: new Map(), spot: new Map(), initial: 0, lost: {troops: 0, vehicles: {}}, stranded: []});
   const sd = b.sides[i];sd.assist = !sd.ai && !!s.assist;sd.way = map.land ? wayOfWar(s) : null;if (map.lz) sd.lz = map.lz[0];
   if (map.land && Array.isArray(s.fires)) setFires(b, sd, s.fires, !!s.onCall);
@@ -38098,8 +38329,8 @@ function createBattle(cfg) {
  // Defenders stand round the objectives (strongpoints on them); a side without lift starts in its landing zone.
  for (const sd of b.sides) {
   const own = b.units.filter(u => u.side === sd.id), D = map.land && (sd.role === 'defend' || !sd.lift && b.open) ? drawUp(b, sd, own) : null;
-  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = u.obj == null && !(b.goal?.kind === 'behead' && u.hq) && D?.home(u) || map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? k % 3], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, artillery(u) ? [clamp(o.pos[0] + Math.cos(a) * 2 * r, 60, MAP.W - 60), LOB.back]/* 2026-12-27 behind the others */ : b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand, D) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = b.cond?.alert === 'ready' ? 1 : u.kind === 'inf' ? .6 : .3; });
-  else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { const q = D?.at.get(u), p = lzPoint(b, sd, k);if (q) place(b, u, [q.x, q.y]);else place(b, u, u.apc && b.open ? [p[0], Math.min(MAP.H - 30, p[1] + DRILL.tanks)]/* 2026-12-28 behind the tanks */ : p); u.landed = true; } });
+  if (sd.role === 'defend') own.forEach((u, k) => { if (!(u.n > 0) && u.pending > 0 && sd.column) return;const o = u.obj == null && !(MAP.free && b.open) && !(b.goal?.kind === 'behead' && u.hq) && D?.home(u) || map.objectives[b.goal?.kind === 'behead' && u.hq ? b.goal.obj : u.obj ?? (MAP.free && b.open ? MAP.plan.goal ?? 2/* all of them before the place that is fought for */ : k % 3)], a = rand() * Math.PI * 2, r = u.kind === 'fort' ? u.ring || 0 : 90 + rand() * 160; if (u.at) { u.pos = u.at;delete u.at; }else place(b, u, artillery(u) && MAP.free ? behindOf(sd, o.pos, ...(u.behind = [gunsBack(u), Math.cos(a) * 4 * r])) : artillery(u) ? [clamp(o.pos[0] + Math.cos(a) * 2 * r, 60, MAP.W - 60), LOB.back]/* 2026-12-27 behind the others */ : b.open && u.kind !== 'fort' ? frontPlace(map, k, own.length, u, rand, D, map.free && sd.way === 'line' ? heldBy(map, u.src?.ri) : null) : [o.pos[0] + Math.cos(a) * r, o.pos[1] + Math.sin(a) * r]); u.home = o.id; u.landed = true; u.order = {type: 'capture', obj: o.id}; u.dig = b.cond?.alert === 'ready' ? 1 : u.kind === 'inf' ? .6 : .3; });
+  else if (!sd.lift) own.forEach((u, k) => { if (u.n > 0) { const q = D?.at.get(u), p = lzPoint(b, sd, k);if (q) place(b, u, [q.x, q.y]);else place(b, u, u.apc && b.open ? (MAP.free ? behindOf(sd, p, DRILL.tanks) : [p[0], Math.min(MAP.H - 30, p[1] + DRILL.tanks)])/* 2026-12-28 behind the tanks */ : p); u.landed = true; } });
   byCars(b, own);
   sd.initial = own.reduce((s, u) => s + unitValue(u, u.n0 - (u.off = u.back || 0)), 0);/* u.off: those without a seat count once they come */
  }
@@ -38110,22 +38341,40 @@ function createBattle(cfg) {
 }
 // A gun of the corps, far behind its side's edge of the field (CORPS): in b.rear, not among those on it.
 function rearUnit(b, sd, spec) {
- const u = makeUnit(b, sd, spec);if (!u) return null;b.units.pop();const K = CORPS, up = sd.role === 'defend' ? -1 : 1, d = Math.min(K.behind, Math.max(0, ...u.prof.weapons.map(w => Math.min(w.range, skyRow(w)?.fade || Infinity))) - MAP.H / 2), best = K.sites.flatMap(x => K.back.map(q => [MAP.W / 2 + x, up < 0 ? q - d : MAP.H + d - q])).reduce((p, q) => groundAt(b, ...q) > groundAt(b, ...p) ? q : p);
+ const u = makeUnit(b, sd, spec);if (!u) return null;b.units.pop();if (MAP.free) return rearFar(b, sd, u);const K = CORPS, up = sd.role === 'defend' ? -1 : 1, d = Math.min(K.behind, Math.max(0, ...u.prof.weapons.map(w => Math.min(w.range, skyRow(w)?.fade || Infinity))) - MAP.H / 2), best = K.sites.flatMap(x => K.back.map(q => [MAP.W / 2 + x, up < 0 ? q - d : MAP.H + d - q])).reduce((p, q) => groundAt(b, ...q) > groundAt(b, ...p) ? q : p);
  u.pos = best;u.rear = d;u.landed = true;u.sky = true;(u.line || []).forEach((c, k) => { c.x = best[0] + (k - (u.n - 1) / 2) * 80;c.y = best[1];c.h = u.heading; });(b.rear ||= []).push(u);return u;
 }
+// The same on a field without an edge: on the land as it is there, the highest of some places so far behind.
+function rearFar(b, sd, u) { u.landed = true;u.sky = true;rearStand(b, sd, u);(b.rear ||= []).push(u);return u; }
+// Those of whoever defends so near that they reach the place where the others come down, and never nearer than the reach of the line's own guns.
+function rearStand(b, sd, u) {
+ const K = CORPS, mid = middleOf(b.map.objectives).pos, reach = Math.min(K.behind, Math.max(0, ...u.prof.weapons.map(w => Math.min(w.range, skyRow(w)?.fade || Infinity)))) || MAP.plan.R, d = sd.role === 'attack' ? reach : Math.max(Math.min(reach, MAP.plan.R), reach - hyp(b.map.lz[0] - mid[0], b.map.lz[1] - mid[1])), l = K.sites.flatMap(x => K.back.map(q => behindOf(sd, mid, d - q, x))), high = p => b.map.far(p[0], p[1]);
+ const best = l.reduce((p, q) => high(q) > high(p) ? q : p);u.pos = [...best];u.rear = reach;u.skyline = null;(u.line || []).forEach((c, k) => { const q = behindOf(sd, best, 0, (k - (u.n - 1) / 2) * 80);c.x = q[0];c.y = q[1];c.h = u.heading; });
+}
 // The height of the ground, also behind the edge of the field (mirrored there, CORPS).
-const mirrored = (v, H) => { const q = ((v % (2 * H)) + 2 * H) % (2 * H);return q > H ? 2 * H - q : q; }, groundAt = (b, x, y) => !b.map.land ? 0 : y >= 0 && y <= MAP.H ? b.map.height(x, y) : b.map.height(mirrored(x, MAP.W), mirrored(y, MAP.H));
+const mirrored = (v, H) => { const q = ((v % (2 * H)) + 2 * H) % (2 * H);return q > H ? 2 * H - q : q; }, groundAt = (b, x, y) => !b.map.land ? 0 : b.map.free ? b.map.height(x, y) : y >= 0 && y <= MAP.H ? b.map.height(x, y) : b.map.height(mirrored(x, MAP.W), mirrored(y, MAP.H));
 // How high the land behind the field stands before a gun there, for each direction (CORPS.bins all round): the steepest slope from its muzzle to it, the planet's curve taken off. Worked out once.
 function rearSkyline(b, u, z) {
- const l = u.skyline ||= [], K = CORPS;return k => l[k] ??= (() => { const a = (k + .5) / K.bins * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);let most = -1;for (let d = K.step; d < 60000; d += K.step) { const x = u.pos[0] + c * d, y = u.pos[1] + s * d;if (y >= 0 && y <= MAP.H || (y > MAP.H) !== (u.pos[1] > MAP.H)) break;most = Math.max(most, (groundAt(b, x, y) - d * d / (2 * K.radius) - z) / d); }return most; })();
+ const l = u.skyline ||= [], K = CORPS;return k => l[k] ??= (() => { const a = (k + .5) / K.bins * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);let most = -1;if (MAP.free) { for (let d = 200; d < 24000; d += 200) most = Math.max(most, (b.map.far(u.pos[0] + c * d, u.pos[1] + s * d) - d * d / (2 * K.radius) - z) / d);return most; }for (let d = K.step; d < 60000; d += K.step) { const x = u.pos[0] + c * d, y = u.pos[1] + s * d;if (y >= 0 && y <= MAP.H || (y > MAP.H) !== (u.pos[1] > MAP.H)) break;most = Math.max(most, (groundAt(b, x, y) - d * d / (2 * K.radius) - z) / d); }return most; })();
 }
 function rearFree(b, u, M, P, l) {
- if (!b.map.land) return true;const K = CORPS, fall = d => d * d / (2 * K.radius), dx = P[0] - M[0], dy = P[1] - M[1], d = hyp(dx, dy), up = (P[2] - fall(d) - M[2]) / d;if (up <= rearSkyline(b, u, M[2])(Math.floor(((Math.atan2(dy, dx) / (Math.PI * 2)) % 1 + 1) % 1 * K.bins) % K.bins)) return false;
+ if (!b.map.land) return true;const K = CORPS, fall = d => d * d / (2 * K.radius), dx = P[0] - M[0], dy = P[1] - M[1], d = hyp(dx, dy), up = (P[2] - fall(d) - M[2]) / d;if (MAP.free) { if (up > rearSkyline(b, u, M[2])(Math.floor(((Math.atan2(dy, dx) / (Math.PI * 2)) % 1 + 1) % 1 * K.bins) % K.bins)) return true;/* over all there is */for (let e = 200; e < d; e += 200) if (M[2] + up * e < b.map.far(M[0] + dx * e / d, M[1] + dy * e / d) - fall(e)) return false;return true; }if (up <= rearSkyline(b, u, M[2])(Math.floor(((Math.atan2(dy, dx) / (Math.PI * 2)) % 1 + 1) % 1 * K.bins) % K.bins)) return false;
  for (let k = 1, n = Math.ceil(l / 60); k < n; k++) { const f = k / n, x = M[0] + dx * f, y = M[1] + dy * f;if (y < 0 || y > MAP.H || x < 0 || x > MAP.W) continue;if (M[2] + up * d * f < b.map.height(x, y) - fall(d * f)) return false; }return true;
 }
 // Where an installation stands: beside the fortress that guards it, rather behind it than before it, on the most level ground there is, and nobody goes through it; if it would close the way to an objective, it can be walked over.
+function siteFar(b, o, S) {
+ const m = b.map, back = Math.atan2(-m.axis[1], -m.axis[0]), all = [];
+ for (let i = 0; i < 24; i++) { const a = back + i * Math.PI / 12, p = [o.pos[0] + Math.cos(a) * S.ring, o.pos[1] + Math.sin(a) * S.ring];if (m.objectives.some(q => hyp(q.pos[0] - p[0], q.pos[1] - p[1]) < S.r + 60) || b.units.some(u => u.key === 'site' && u.at && SITES[u.site].r && hyp(u.at[0] - p[0], u.at[1] - p[1]) < S.r + SITES[u.site].r + 10)) continue;
+  let n = 0, s = 0;for (let x = -S.r; x <= S.r; x += LAND.step) for (let y = -S.r; y <= S.r; y += LAND.step) if (hyp(x, y) < S.r) { const c = navOf(p[0] + x, p[1] + y);n++;s += slopeAt(m, c) + (deepAt(m, c) > 0 ? 40 : 0); }all.push({p, cost: s / Math.max(1, n) + (1 - Math.cos(a - back)) * 5}); }
+ all.sort((p, q) => p.cost - q.cost);if (!all.length) return [...o.pos];
+ const anew = q => { anewAt(m, [q.p], S.r + LAND.step);for (const u of b.units) u.go = null; };
+ for (const q of all.slice(0, 6)) { m.blocks.push([q.p[0], q.p[1], S.r]);anew(q);
+  // Whoever goes round it still gets everywhere: the places about it are one country.
+  const K = freeTable(m, LAND.climb, LAND.manWade, .8, .5), l = Array.from({length: 8}, (_, i) => navOf(q.p[0] + Math.cos(i * Math.PI / 4) * (S.r + 120), q.p[1] + Math.sin(i * Math.PI / 4) * (S.r + 120))).filter(c => vAt(K, c) > 0), z = navOf(...o.pos);if (l.length > 3 && l.filter(c => linked(K, z, c, true)).length >= l.length * .6) return q.p;m.blocks.pop();anew(q); }
+ return all[0].p;
+}
 function sitePlace(b, o, S) {
- const m = b.map, anew = () => { m.goers = new Map();for (const u of b.units) u.go = null; }, lz = m.lz || [MAP.W / 2, MAP.H - 200], back = Math.atan2(o.pos[1] - lz[1], o.pos[0] - lz[0]), all = [];
+ if (MAP.free) return siteFar(b, o, S);const m = b.map, anew = () => { m.goers = new Map();for (const u of b.units) u.go = null; }, lz = m.lz || [MAP.W / 2, MAP.H - 200], back = Math.atan2(o.pos[1] - lz[1], o.pos[0] - lz[0]), all = [];
  for (let i = 0; i < 24; i++) { const a = back + i * Math.PI / 12, p = [o.pos[0] + Math.cos(a) * S.ring, o.pos[1] + Math.sin(a) * S.ring], cells = [];if (p[0] < S.r || p[1] < S.r || p[0] > MAP.W - S.r || p[1] > MAP.H - S.r || m.objectives.some(q => hyp(q.pos[0] - p[0], q.pos[1] - p[1]) < S.r + 60) || b.units.some(u => u.key === 'site' && u.at && SITES[u.site].r && hyp(u.at[0] - p[0], u.at[1] - p[1]) < S.r + SITES[u.site].r + 10)) continue;
   if (m.land) for (let c = 0; c < NN; c++) { const q = navMid(c);if (hyp(q[0] - p[0], q[1] - p[1]) < S.r) cells.push(c); }
   all.push({p, cells, cost: cells.reduce((n, c) => n + m.slope[c] + (m.deep[c] > 0 ? 40 : 0), 0) / Math.max(1, cells.length) + (1 - Math.cos(a - back)) * 5}); }
@@ -38135,9 +38384,10 @@ function sitePlace(b, o, S) {
  return all[0].p;
 }
 // In an open battle the defender stands drawn up before the objective that lies between the others: a front of 900 m, vehicles ahead, men behind.
-function frontPlace(map, k, n, u, rand, D = null) {
+function frontPlace(map, k, n, u, rand, D = null, at = null/* the place it holds (heldBy) */) {
+ if (MAP.free) { const P = map.plan, i = D?.at.get(u)?.i ?? -1, e = i >= 0 && D.back.has(i) ? P.R : 0, x = i < 0 ? ((k * .618034) % 1 - .5) * 3 * P.wide : ((i + (k * .618034) % 1) / D.n - .5) * D.n * P.wide, d = (u.apc ? 140 - DRILL.tanks : u.kind === 'veh' && !u.hq ? 140 : u.hq ? -P.R : 0) - e + (rand() - .5) * 2 * P.gap;return behindOf({role: 'defend'}, (at || middleOf(map.objectives)).pos, -d, x); }
  const O = map.objectives, m = O.reduce((p, o) => { const s = O.reduce((q, z) => q + hyp(z.pos[0] - o.pos[0], z.pos[1] - o.pos[1]), 0);return !p || s < p.s ? {o, s} : p; }, null).o.pos, lz = map.lz || [MAP.W / 2, MAP.H - 200], h = Math.atan2(lz[1] - m[1], lz[0] - m[0]), i = D?.at.get(u)?.i ?? -1, x = i < 0 ? ((k * .618034) % 1 - .5) * 900 : ((i + (k * .618034) % 1) / D.n - .5) * 900/* 2026-12-28 each company beside the next */, d = (u.apc ? 140 - DRILL.tanks/* 2026-12-28 carriers behind the tanks */ : u.kind === 'veh' && !u.hq ? 140 : u.hq ? -160 : 40) + (rand() - .5) * 60;
- return [clamp(m[0] + Math.cos(h) * d - Math.sin(h) * x, 30, MAP.W - 30), clamp(m[1] + Math.sin(h) * d + Math.cos(h) * x, 30, MAP.H - 30)];
+ return [kept(m[0] + Math.cos(h) * d - Math.sin(h) * x, 30, MAP.W - 30), kept(m[1] + Math.sin(h) * d + Math.cos(h) * x, 30, MAP.H - 30)];
 }
 function makeUnit(b, sd, spec) {
  if (!spec || typeof spec !== 'object') return null;let u;
@@ -38153,8 +38403,8 @@ function makeUnit(b, sd, spec) {
  if (sd.role === 'defend' || !sd.lift) { u.n = u.n0; u.pending = 0; if (u.line) u.line.push(...u.wait.splice(0)); }
  if (spec.hq) u.hq = true;if (spec.second) u.second = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (spec.part > 0 && u.kind === 'inf') u.part = Math.min(1, spec.part);if (b.map.land && spec.apc && u.line) u.apc = true;b.units.push(u);return u;
 }
-function place(b, u, p) { if (b.map.land) { u.pos = fitTo(goer(b, u), p, b.map.objectives[u.home ?? 0].pos); return; } u.pos = [clamp(p[0], 10, MAP.W - 10), clamp(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (q[0] > 0 && q[0] < MAP.W && q[1] > 0 && q[1] < MAP.H && passable(b, u, q)) { u.pos = q; break; } } } }
-function lzPoint(b, sd, k) { const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [clamp(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
+function place(b, u, p) { if (b.map.land) { u.pos = fitTo(goer(b, u), p, b.map.objectives[u.home ?? 0].pos); return; } u.pos = [kept(p[0], 10, MAP.W - 10), kept(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (!outside(...q) && passable(b, u, q)) { u.pos = q; break; } } } }
+function lzPoint(b, sd, k, from = b.map.lz) { if (MAP.free) { const P = b.map.plan;return behindOf(sd, from, ((k * .381966 + .2) % 1) * P.R / 2, ((k * .618034) % 1 - .5) * 3 * P.wide); } const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [kept(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
 const unitValue = (u, n = u.n - unfit(u)) => u.kind === 'inf' ? n : u.kind === 'fort' ? (u.worth || 40) * n : n * clamp(u.hpEach / 8, 3, 80);
 const unitAlive = u => u.n > 0;
 const onField = u => u.landed && u.n > 0 && !u.in/* 2026-12-26 men aboard a vehicle (board) */;
@@ -38197,12 +38447,12 @@ function order(b, ids, o) { inField(b.map);
  if (o?.type === 'role') { let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id);if (!u || !(skyGun(u.prof) >= 0)) continue;if (o.role === 'sky' || o.role === 'ground') u.role = o.role;else delete u.role;k++; }return k; }
  if (o?.type === 'auto') { let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id);if (!u || u.fixed || !b.sides[u.side].assist && !b.sides[u.side].ai) continue;u.byHand = false;if (u.form?.hand) u.form.hand = false;if (u.join && !(u.aboard > 0)) u.order = {type: 'join'};else if (b.sides[u.side].role === 'defend' && u.kind !== 'fort') u.order = {type: 'capture', obj: u.home ?? u.obj ?? 0};/* 2026-12-26 a garrison's go back to their place */k++; }if (k) b.timers.ai = 0;return k; }
  if (!o || !ORDER_TYPES[o.type]) return 0;let k = 0;const L = b.map.land, all = (Array.isArray(ids) ? ids : [ids]).map(id => b.units.find(u => u.id === id)).filter(u => u && unitAlive(u) && u.kind !== 'fort' && !u.fixed && (b.sides[u.side].ai || heard(b, u, true))), late = new Set(L ? all.filter(u => u.join && all.some(p => p.id === u.join)) : []), list = all.filter(u => !late.has(u)), hand = u => { if (!b.sides[u.side].ai) u.byHand = true;if (u.rush) u.rush = false;k++; };
- const n = list.length, to = L && o.type === 'move' && Array.isArray(o.to) ? settle(b, list, (n > 1 ? arrange(b, list, o.to) : [o.to]).map(q => [clamp(q[0], 10, MAP.W - 10), clamp(q[1], 10, MAP.H - 10)])) : null, pack = L && n > 1 && (o.type === 'move' || o.type === 'capture') ? b.packs = (b.packs || 0) + 1 : 0;
+ const n = list.length, to = L && o.type === 'move' && Array.isArray(o.to) ? settle(b, list, (n > 1 ? arrange(b, list, o.to) : [o.to]).map(q => [kept(q[0], 10, MAP.W - 10), kept(q[1], 10, MAP.H - 10)])) : null, pack = L && n > 1 && (o.type === 'move' || o.type === 'capture') ? b.packs = (b.packs || 0) + 1 : 0;
  const has = u => u.order.type === 'capture' && u.order.obj === o.obj && u.order.off, there = L && o.type === 'capture' ? b.units.filter(u => u.side === list[0]?.side && onField(u) && has(u)) : [], come = list.filter(u => !there.includes(u)), post = L && o.type === 'capture' && there.length + come.length > 1 ? postsAt(there, come) : null;
  for (const u of all) { if (u.in) alight(b, u);if (u.rank) u.rank = null;if (u.shade) { u.shade = null;u.pathTo = null; } }
  list.forEach((u, i) => {
   const off = n > 1 ? (i - (n - 1) / 2) * 70 : 0;
-  if (o.type === 'move' && Array.isArray(o.to)) { u.order = {type: 'move', to: to ? to[i] : [clamp(o.to[0] + off, 10, MAP.W - 10), clamp(o.to[1], 10, MAP.H - 10)]};if (L) { const z = [clamp(o.to[0], 10, MAP.W - 10), clamp(o.to[1], 10, MAP.H - 10)], e = fitTo(goer(b, u), z, u.pos);if (hyp(z[0] - e[0], z[1] - e[1]) > 60) u.order.short = true;/* it cannot get to the place it was sent to (not: its own place beside the others): as near as it can */ } }
+  if (o.type === 'move' && Array.isArray(o.to)) { u.order = {type: 'move', to: to ? to[i] : [kept(o.to[0] + off, 10, MAP.W - 10), kept(o.to[1], 10, MAP.H - 10)]};if (L) { const z = [kept(o.to[0], 10, MAP.W - 10), kept(o.to[1], 10, MAP.H - 10)], e = fitTo(goer(b, u), z, u.pos);if (hyp(z[0] - e[0], z[1] - e[1]) > 60) u.order.short = true;/* it cannot get to the place it was sent to (not: its own place beside the others): as near as it can */ } }
   else if (o.type === 'attack') { const t = b.units.find(x => x.id === o.target); if (!t || t.side === u.side) return; u.order = {type: 'attack', target: t.id}; }
   else if (o.type === 'hold') u.order = {type: 'hold'};
   else if (o.type === 'capture') { const ob = b.map.objectives[o.obj]; if (!ob) return;u.order = {type: 'capture', obj: ob.id, off: there.includes(u) ? u.order.off : post ? post.get(u) : [off, (i % 2) * 50 - 25]}; }
@@ -38230,13 +38480,22 @@ function toldOn(b, sd) {
 // Who leads a side: 'ai' the AI alone, 'assist' the AI the units the player has not ordered (and no air strikes), 'hand' the player alone.
 function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand', 'rough'].includes(mode)) return false;sd.ai = mode === 'ai';sd.rough = mode === 'rough';if (sd.rough) sd.rough0 = true;sd.assist = mode === 'assist' || sd.rough;if (sd.ai) for (const u of b.units) if (u.side === sd.id) u.byHand = false;if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
 // The landing zone for the attacker's next sorties (x along the southern edge), and the start of the battle.
-function deploy(b, side, x) { inField(b.map); const sd = b.sides[side];if (!sd || sd.role !== 'attack') return false;sd.lz = clamp(+x || MAP.W / 2, 350, MAP.W - 350);b.orders.deploy = (b.orders.deploy || 0) + 1;return true; }
+// On a field without an edge one comes down wherever one says: at the nearest place from which there is a way to the objectives, no farther off than ringTo looks and no more than FAR_LAND m from them; else not at all. What stands behind its own side goes by that place, and does so anew.
+const FAR_LAND = 60000;/* m ★ */
+function deployFar(b, sd, x) {
+ const m = b.map, mid = middleOf(m.objectives).pos;if (!sd.lift || !Array.isArray(x) || !x.every(Number.isFinite) || hyp(x[0] - mid[0], x[1] - mid[1]) > FAR_LAND) return false;const K = goTable(m, LAND.climb, LAND.manWade, .8, .5), ok = linkedTo(K, navOf(mid[0], mid[1])), to = ok(navOf(x[0], x[1])) ? [x[0], x[1]] : ringTo(x, ok, 48);if (!to) return false;
+ const was = m.lz;m.lz = to;sd.lz = to[0];turnAxis(m);m.clear[m.clear.length - 1] = [...to, 350];anewAt(m, [was, to], 350);b.orders.deploy = (b.orders.deploy || 0) + 1;
+ for (const q of b.sides) for (const g of q.fires?.guns || []) if (g.back) g.at = behindOf(q, q.role === 'attack' ? m.lz : mid, ...g.back);
+ for (const u of b.rear || []) rearStand(b, b.sides[u.side], u);
+ const moved = b.units.filter(u => u.behind && u.n > 0);for (const u of moved) { const o = m.objectives[u.home].pos, was = u.pos;place(b, u, behindOf(b.sides[u.side], o, ...u.behind));for (const q of u.line || []) if (q.x != null) { q.x += u.pos[0] - was[0];q.y += u.pos[1] - was[1]; } }if (moved.length) lineUp(b, true);return true;
+}
+function deploy(b, side, x) { inField(b.map); const sd = b.sides[side];if (!sd || sd.role !== 'attack') return false;if (MAP.free) { return deployFar(b, sd, x); }sd.lz = kept(+x || MAP.W / 2, 350, MAP.W - 350);b.orders.deploy = (b.orders.deploy || 0) + 1;return true; }
 function start(b) { inField(b.map); if (b.phase === 'deploy') { b.phase = 'battle'; lineUp(b, true); logB(b, '戦闘開始');for (const sd of b.sides) if (sd.fires) planFires(b, sd);if (b.support) holdFor(b, b.support.side); } }
 // An air strike: the side's next sortie of bombers or gunships, over `at` after RULES.airDelay seconds.
 function airStrike(b, side, at, rear = null) {
  const sd = b.sides[side], A = sd?.air;if (!A || b.result || A.used >= A.sorties || b.time < A.ready || !Array.isArray(at) || b.support?.side === side && !(b.support.strike - (A.lost || 0) >= 1)/* 2026-12-26 none of them is back and ready, or left */) return false;const n = b.support?.side === side ? Math.min(SKYFIRE.flight, Math.floor(b.support.strike - (A.lost || 0))) : SKYFIRE.flight;
  const near = sd.way === 'raid' && b.units.some(u => u.side === side && u.P?.hide && onField(u) && hyp(u.pos[0] - at[0], u.pos[1] - at[1]) < u.sight)/* 2026-12-26 a team on the spot leads them in (RAID) */;
- A.used++;A.ready = b.time + (near ? RAID.airAgain : RULES.airCooldown);b.airs.push({side, at: rear ? [...rear.pos] : [clamp(at[0], 0, MAP.W), clamp(at[1], 0, MAP.H)], ...(rear ? {rear: rear.id} : near ? {led: true} : {}), n, t: b.time + (rear ? RULES.airDelay + rear.rear / SKYFIRE.flightV : near ? RAID.airDelay : RULES.airDelay)});
+ A.used++;A.ready = b.time + (near ? RAID.airAgain : RULES.airCooldown);b.airs.push({side, at: rear ? [...rear.pos] : [kept(at[0], 0, MAP.W), kept(at[1], 0, MAP.H)], ...(rear ? {rear: rear.id} : near ? {led: true} : {}), n, t: b.time + (rear ? RULES.airDelay + rear.rear / SKYFIRE.flightV : near ? RAID.airDelay : RULES.airDelay)});
  if (!sd.ai) b.orders.air = (b.orders.air || 0) + 1;logB(b, `${sd.name}：航空攻撃を要請`, side);return true;
 }
 function logB(b, text, side = null) { b.log.push({t: Math.round(b.time), text, side}); if (b.log.length > 200) b.log.splice(0, b.log.length - 200); }
@@ -38268,12 +38527,17 @@ function tick(b, dt) { inField(b.map);
 // 2026-12-27 (user「分離主義は戦列歩兵的に波で押し潰す」) Line armies come on regiment behind regiment. ★ every: s from one to the next at the latest, worn: at once when no more than this share of those that are in is left; most: times RULES.maxUnits a side may bring so (no more are on the field at one time).
 const WAVE = Object.freeze({every: 45, worn: .6, most: 4});
 // Behind those drawn up in the open (frontPlace), 300 m back.
-function rearPlace(b, k, n) { const p = frontPlace(b.map, k, n, {kind: 'inf'}, b.rand), lz = b.map.lz || [MAP.W / 2, MAP.H - 200], h = Math.atan2(p[1] - lz[1], p[0] - lz[0]);return [clamp(p[0] + Math.cos(h) * 300, 30, MAP.W - 30), clamp(p[1] + Math.sin(h) * 300, 30, MAP.H - 30)]; }
+function rearPlace(b, k, n) { const p = frontPlace(b.map, k, n, {kind: 'inf'}, b.rand);if (MAP.free) return behindOf({role: 'defend'}, p, b.map.plan.R);const lz = b.map.lz || [MAP.W / 2, MAP.H - 200], h = Math.atan2(p[1] - lz[1], p[0] - lz[0]);return [kept(p[0] + Math.cos(h) * 300, 30, MAP.W - 30), kept(p[1] + Math.sin(h) * 300, 30, MAP.H - 30)]; }
+// 2026-12-30 On a field without an edge the next regiment has come on behind the first all the while, out of reach of the enemy; it is only that no more than RULES.maxUnits are reckoned at a time. So it is there a reach and a half behind the lines that still go forward, not kilometres back where they all began.
+function waveFrom(b, sd) {
+ const Z = b.map.lz, R_ = MAP.plan.R, own = (sd.lines || []).map(L => L.at);if (!own.length) return Z;const at = [0, 1].map(i => own.reduce((n, p) => n + p[i], 0) / own.length), d = hyp(Z[0] - at[0], Z[1] - at[1]), foes = b.units.filter(e => e.side !== sd.id && onField(e));
+ for (let m = 1.5 * R_; m < d; m += R_ / 2) { const p = [at[0] + (Z[0] - at[0]) * m / d, at[1] + (Z[1] - at[1]) * m / d];if (!foes.some(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < 1.2 * R_)) return p; }return Z;
+}
 function waveTick(b, sd) {
  while (sd.column.length && !sd.column[0]?.length) sd.column.shift();if (!sd.column.length) return;
  const next = sd.column[0], own = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed), now = own.reduce((n, u) => n + unitValue(u), 0);sd.high = Math.max(sd.high || 0, now);
  if (own.length + next.length > RULES.maxUnits || b.time - (sd.came || 0) < WAVE.every && now > sd.high * WAVE.worn) return;
- sd.column.shift();sd.came = b.time;sd.high = 0;next.forEach((id, k) => { const u = b.units.find(x => x.id === id);if (!u) return;place(b, u, sd.role === 'defend' ? rearPlace(b, k, next.length) : lzPoint(b, sd, k));u.landed = true;u.n += u.pending;u.pending = 0;if (u.line) { u.line = u.wait.splice(0);for (const q of u.line) q.x = null; }else u.hp = u.hpEach; });lineUp(b);
+ const from = MAP.free && sd.role === 'attack' ? waveFrom(b, sd) : undefined;sd.column.shift();sd.came = b.time;sd.high = 0;next.forEach((id, k) => { const u = b.units.find(x => x.id === id);if (!u) return;place(b, u, sd.role === 'defend' ? rearPlace(b, k, next.length) : lzPoint(b, sd, k, from));u.landed = true;u.n += u.pending;u.pending = 0;if (u.line) { u.line = u.wait.splice(0);for (const q of u.line) q.x = null; }else u.hp = u.hpEach; });lineUp(b);
  sd.nth = (sd.nth || 1) + 1;logB(b, `${sd.name}：第${sd.nth}波の戦列が前進`, sd.id);
 }
 // 2026-12-27 (user「共和国グランドアーミーはウォーカーやリパルサー関係なく空中機動で強襲しまくり制圧していく」) Those who fight by raids do not march from one objective to the next: a free craft comes down by whoever has done his work, takes him up, men and vehicles, and sets him
@@ -38343,8 +38607,9 @@ function standIn(u) { const q = C.fleetUnit(u.id || 'S', u.name || '', u.p, 0), 
 // ---------- the ships over a field (2026-12-28, user「実際にそこに射撃して」; docs/orbital-bombardment-2026-12-28.md) ----------
 // A place [x, y] of a battle's field in the space of the fleet battle, and back. ★ Its middle lies straight below the middle of the plane the fleets fight on, its x along theirs, its y along their z. (This is the one place that says so.)
 // 2026-12-28 (docs/one-space-2026-12-28.md) In a landing the field lies on the planet's ball where L.place has it (Globe), under the fleets since the planet is turned so (landPlace); the plain floor below is for what has no landing of a world (an exercise).
+const midX = () => MAP.free ? FAR.o[0] : MAP.W / 2, midY = () => MAP.free ? FAR.o[1] : MAP.H / 2;/* the middle of a map */
 const skyFloor = (w, sys) => { const P = w && sys != null ? R.sysPlanet(w, sys) : null;return P ? P.center[1] + P.radius : 0; };
-const skyPlace = (w, L, at) => L?.place ? Globe.at(L.place, at[0], at[1], L.b?.map?.height ? L.b.map.height(at[0], at[1]) : 0) : [at[0] - MAP.W / 2, skyFloor(w, L?.sys), at[1] - MAP.H / 2], skyField = p => [p[0] + MAP.W / 2, p[2] + MAP.H / 2];
+const skyPlace = (w, L, at) => L?.place ? Globe.at(L.place, at[0], at[1], L.b?.map?.height ? L.b.map.height(at[0], at[1]) : 0) : [at[0] - midX(), skyFloor(w, L?.sys), at[1] - midY()], skyField = p => [p[0] + midX(), p[2] + midY()];
 // Where a ship best stands to fire at the ground at `at`: its height is the one it has, straight over it, or so much to the side (shares of its height) that its guns bear; its bow to the place or its side, whichever brings the most guns. Never within SUPPORT.clearM of an enemy ship (foes): there it would have to break off as soon as it came. → {post, yaw, guns}, null: no such place
 const SKY_SIDE = Object.freeze([0, .35, .7, 1, 1.5, 2.5]), SKY_TURNS = 12;
 // The ways a type of ship can lie to a place below it, those with the most guns first: [{k: how far to the side, in heights, t: its bow from the line to the place, guns}]. Asked once for each type (its guns as built).
@@ -38357,7 +38622,7 @@ function skyLies(u, h, tt = SUPPORT.shotTT) {
 const angleOf = a => Math.atan2(Math.sin(a), Math.cos(a));
 const skyClear = (p, foes) => !foes?.some(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1], e.pos[2] - p[2]) < SUPPORT.clearM * 1.1);
 function skyPost(u, at, from, slot, gap = SUPPORT.gapM, foes = null, here = true) {
- const h = Math.max(1, from[1] - at[1]), dx = from[0] - at[0], dz = from[2] - at[2], l = hyp(dx, dz), way = l > 1 ? [dx / l, dz / l] : [-1, 0], face = l > 2 * MAP.W ? Math.atan2(-way[1], -way[0]) : u.yaw || 0/* over it already: as it lies */, a = slot * 2.399963, r = slot ? gap * Math.sqrt(slot) : 0, off = [Math.cos(a) * r, Math.sin(a) * r];const list = skyLies(u, Math.round(h / 1000) * 1000), most = list[0]?.guns || 0;
+ const h = Math.max(1, from[1] - at[1]), dx = from[0] - at[0], dz = from[2] - at[2], l = hyp(dx, dz), way = l > 1 ? [dx / l, dz / l] : [-1, 0], face = l > (MAP.free ? 2 * FIELD.W : 2 * MAP.W) ? Math.atan2(-way[1], -way[0]) : u.yaw || 0/* over it already: as it lies */, a = slot * 2.399963, r = slot ? gap * Math.sqrt(slot) : 0, off = [Math.cos(a) * r, Math.sin(a) * r];const list = skyLies(u, Math.round(h / 1000) * 1000), most = list[0]?.guns || 0;
  // 2026-12-29 One that is as good as over it already (within .over of its height) fires from where it comes to rest, as it lies, if two thirds of the most guns bear from there: ten kilometres aside, 270 up, are two degrees, and to come about for them took a ship its first minute and a half over the place.
  if (here && u.sys != null && Array.isArray(u.velocity) && l < SUPPORT.over * h) { const v = u.velocity, n = hyp(v[0], v[2]), a = C.propulsionMotion(u).acc0, k = a > 0 ? n / (2 * a) : 0, pos = [from[0] + v[0] * k, from[1], from[2] + v[2] * k], g = C.skyShotGuns({...u, pos, mods: u.mods}, at, SUPPORT.shotTT).length;if (g * 1.5 >= most && g > 0 && skyClear(pos, foes)) return {post: pos, yaw: u.yaw || 0, guns: g}; }
  // The nearest place from which two thirds of the most guns bear: farther out is minutes more on the way.
@@ -38373,7 +38638,7 @@ function skyApart(w, L, u, post, slot, gap) {
 function skyUnder(w, sys, u) { const y = skyFloor(w, sys), h = Math.max(1, u.pos[1] - y), l = skyLies(u, Math.round(h / 1000) * 1000), q = l.filter(q => q.guns * 1.5 >= l[0].guns).sort((a, b) => a.k - b.k)[0];if (!q) return null;const a = (u.yaw || 0) - q.t;return [u.pos[0] + Math.cos(a) * h * q.k, y, u.pos[2] + Math.sin(a) * h * q.k]; }
 // The ships that are to fire for a landing go to their places and stay there; those that cannot any more (an enemy near, a jump, out of action) are let go to what they were doing. L.posts: whose place is whose. F (supportOver's) keeps those that stand ready, F.coming the others.
 function skyDuty(w, L, F, dt = 0) {
- inField(L.b.map);const side = L.side, floor = skyFloor(w, L.sys), P = L.posts ||= {}, able = new Map(F.ships.map(q => [q.id, q])), field = skyPlace(w, L, [MAP.W / 2, MAP.H / 2]), wide = Math.max(SUPPORT.gapM, ...F.ships.map(q => (q.unit.p.len || 0) * 1.5)), ready = [], coming = [], foes = R.systemUnits(w, L.sys).filter(e => e.side !== side && R.fighting(e) && !e.warp && !e.convoy);
+ inField(L.b.map);const side = L.side, floor = skyFloor(w, L.sys), P = L.posts ||= {}, able = new Map(F.ships.map(q => [q.id, q])), field = skyPlace(w, L, [midX(), midY()]), wide = Math.max(SUPPORT.gapM, ...F.ships.map(q => (q.unit.p.len || 0) * 1.5)), ready = [], coming = [], foes = R.systemUnits(w, L.sys).filter(e => e.side !== side && R.fighting(e) && !e.warp && !e.convoy);
  for (const u of w.units.values()) if (u.fireMission?.landing === L.id && !able.has(u.id) && !(F.shield && u.sys === L.sys && !u.warp && R.fighting(u) && skyMay(w, u, L))/* it waits there while the planet's shield is up */) R.missionEnd(w, u);
  for (const q of F.ships) {
   const u = q.unit;if (P[q.id] == null) { const used = new Set(Object.entries(P).filter(([id]) => { const x = w.units.get(id);return x && !x.dead && x.fireMission?.landing === L.id; }).map(([, i]) => i));let i = 0;while (used.has(i)) i++;P[q.id] = i; }
@@ -38408,7 +38673,7 @@ function askTick(b, place, stop, now = b.time, back = null) {
   if (!a.guns) { a.guns = C.skyShotGuns(u, at, a.tt).map(C.skyShotKey);a.n = a.guns.length;if (!a.n) { a.over = true;(b.sky_ ||= {})[a.ship] = {t: T, why: 'arc'};continue; } }
   const due = Math.min(a.n, Math.floor((T - a.t0) / SUPPORT.spread * a.n) + 1) - a.fired;if (!(due > 0)) continue;const why = stop?.(u, at), r = why ? {shots: [], why} : C.skyShotFire(u, at, a.tt, a.guns.slice(a.fired, a.fired + due), b.rand, a.n);a.fired += due;(b.sky_ ||= {})[a.ship] = {t: T, why: r.shots.length ? null : r.why};
   if (r.shots.length && b.world) u.groundFire = {t: now, at, shots: r.shots.map((q, i) => ({from: q.from, at: q.at, wait: i / r.shots.length * .9, s: q.s, tt: q.tt, module: q.module, id: q.id}))};/* for the picture of the ship */
-  r.shots.forEach((q, i) => { const l = hyp(q.at[0] - q.from[0], q.at[1] - q.from[1], q.at[2] - q.from[2]), way = [(q.at[0] - q.from[0]) / l, (q.at[1] - q.from[1]) / l, (q.at[2] - q.from[2]) / l], z = back?.(q.at, way), p = z ? z.at : skyField([q.at[0] - at[0] + a.at[0] - MAP.W / 2, 0, q.at[2] - at[2] + a.at[1] - MAP.H / 2]), on = z ? z.way : [way[0], way[2], way[1]], t0 = T + i / Math.max(1, r.shots.length) * .9;
+  r.shots.forEach((q, i) => { const l = hyp(q.at[0] - q.from[0], q.at[1] - q.from[1], q.at[2] - q.from[2]), way = [(q.at[0] - q.from[0]) / l, (q.at[1] - q.from[1]) / l, (q.at[2] - q.from[2]) / l], z = back?.(q.at, way), p = z ? z.at : skyField([q.at[0] - at[0] + a.at[0] - midX(), 0, q.at[2] - at[2] + a.at[1] - midY()]), on = z ? z.way : [way[0], way[2], way[1]], t0 = T + i / Math.max(1, r.shots.length) * .9;
    (b.shells ||= []).push({side: a.side, ship: a.ship, module: q.module, from: q.from, way, dir: Math.atan2(-on[1], -on[0]), at: p, t0, t: t0 + q.s, wide: a.wide, tt: q.tt}); });
  }
  b.asks = b.asks.filter(a => !a.over && (!a.guns || a.fired < a.n));
@@ -38450,7 +38715,7 @@ function setYield(b, side, i) { const F = b.support;if (b.result || !F || F.side
 // The landing craft wait longer and the guns go on (SUPPORT.holdMore s more, to holdMost in all); the battle has as much longer.
 function holdLanding(b, side) { const sd = b.sides[side], K = SUPPORT;if (b.result || !(sd?.hold > b.time + FLIGHT.view) || !skyThere(b.support)) return false;const to = Math.min(K.holdMost, sd.hold + K.holdMore, b.support.back >= 0 ? b.time + b.support.back - K.shutS : Infinity), more = to - sd.hold;if (!(more > 1)) return false;sd.hold = to;sd.late = (sd.late || 0) + more;b.timeLimit += more;logB(b, `${sd.name}：砲撃を続け、降下を遅らせる`, side);return true; }
 // A place for the guns of the ships, by hand: every salvo of the next SUPPORT.mark seconds goes there, whoever stands near it.
-function bombard(b, side, at, ship = null/* only this one */, plan = false/* by the plan, not by the player's hand */) { inField(b.map); const F = b.support;if (b.result || !F || F.side !== side || !skyThere(F) || !Array.isArray(at)) return false;const sd = b.sides[side];sd.mark = {at: [clamp(at[0], 0, MAP.W), clamp(at[1], 0, MAP.H)], until: b.time + SUPPORT.mark, wait: true/* from the first ship that can fire at it */, ...(ship != null ? {ship} : {}), ...(plan ? {plan: true} : {})};if (!sd.ai) b.orders.guns = (b.orders.guns || 0) + 1;logB(b, `${sd.name}：艦砲射撃の目標を指定`, side);return true; }
+function bombard(b, side, at, ship = null/* only this one */, plan = false/* by the plan, not by the player's hand */) { inField(b.map); const F = b.support;if (b.result || !F || F.side !== side || !skyThere(F) || !Array.isArray(at)) return false;const sd = b.sides[side];sd.mark = {at: [kept(at[0], 0, MAP.W), kept(at[1], 0, MAP.H)], until: b.time + SUPPORT.mark, wait: true/* from the first ship that can fire at it */, ...(ship != null ? {ship} : {}), ...(plan ? {plan: true} : {})};if (!sd.ai) b.orders.guns = (b.orders.guns || 0) + 1;logB(b, `${sd.name}：艦砲射撃の目標を指定`, side);return true; }
 // What the guns and aircraft go for by themselves: the enemy's fixed positions, which are seen from above, first those that reach the landing zone, then his vehicles that our men see and that stand still.
 const gunPower = u => u.prof ? armsOf(u, w => w.dmg * w.rof) : 0;
 function supportTargets(b, sd) {
@@ -38489,7 +38754,7 @@ function supportTick(b) {
  // The ships of an exercise have no fleet battle that sees to their power and their aim.
  if (F && !b.world) for (const q of F.ships) if (q.unit && T > (q.t ?? T)) { const u = q.unit, dt = T - q.t;C.fleetPowerStep(u, C.fleetSystems(u), null, 0, dt);u.aim = C.aimAfter(u.aim, u.p, dt); }
  if (F && !b.world) for (const q of F.ships) q.t = T;
- if (b.asks?.length && !b.world) askTick(b, at => [at[0] - MAP.W / 2, 0, at[1] - MAP.H / 2]);
+ if (b.asks?.length && !b.world) askTick(b, at => [at[0] - midX(), 0, at[1] - midY()]);
  if (b.shells?.length) { for (const s of b.shells) if (s.t <= T && !shotDownInFall(b, s)) burst(b, s);b.shells = b.shells.filter(s => s.t > T); }
 }
 const KEEP_DOWN = (b, at, r, most = 1) => { for (const t of b.units) if (onField(t)) { const d = hyp(t.pos[0] - at[0], t.pos[1] - at[1]);if (d < r) t.sup = Math.max(t.sup, most * (1 - d / r) * calmOf(t)); } };
@@ -38551,6 +38816,10 @@ function lobFire(b, u, w, i, guns) {
 }
 // The AI's artillery stays behind: near the edge its side came from, and fires from there.
 function leadGuns(b, sd, list) {
+ if (MAP.free) {// so far behind the middle of those in front as their own nearest throw wants it, and after them when they have gone on
+  const van = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !artillery(u) && !u.duty && !u.sky);if (!van.length) return;const r = rearWay(sd), on = u => -(u.pos[0] * r[0] + u.pos[1] * r[1]), F = van.map(on).sort((p, q) => q - p), edge = F[Math.floor(F.length * .2)], m = midOf(van);
+  list.forEach((u, k) => { u.pace = 0;const d = gunsBack(u), is = edge - on(u);if (u.order.type === 'move' && is < 2.2 * d && is > .6 * d) return;if (is < .6 * d || is > 2.2 * d) { const c = van.reduce((n, q) => n + on(q), 0) / van.length;goAt(u, fitTo(goer(b, u), behindOf(sd, m, d - (edge - c), (k - (list.length - 1) / 2) * 3 * MAP.plan.gap), u.pos)); }else halt(u); });return;
+ }
  const y = sd.role === 'attack' ? MAP.H - LOB.back : LOB.back;
  for (const u of list) { u.pace = 0;if (u.order.type === 'move' && u.fellBack) continue;if (!u.fellBack && Math.abs(u.pos[1] - y) > 150) { u.fellBack = true;u.order = {type: 'move', to: [u.pos[0], y]};continue; }u.fellBack = true;if (u.order.type !== 'hold') u.order = {type: 'hold'}; }
 }
@@ -38578,10 +38847,12 @@ const FIRES = Object.freeze({prep: 60, call: 120, know: 70, gun: 40, drop: 2, ma
  levels: Object.freeze({regiment: Object.freeze({name: '連隊砲', behind: 3000, from: 150, aim: Object.freeze({fort: 3, inf: 2, veh: 1.5, gun: 1, hq: .5})}),
   division: Object.freeze({name: '師団砲', behind: 8000, from: 450, aim: Object.freeze({gun: 5, veh: 2, fort: 1, inf: 1, hq: 1})}),
   corps: Object.freeze({name: '軍団砲', behind: 20000, from: 700, aim: Object.freeze({hq: 6, land: 5, gun: 2, veh: 1, fort: 1, inf: .5})})})});
+// How far behind its own line such guns stand on a field without an edge ★: a share of their reach, the greater part of which is to lie beyond the enemy's line; no farther than a corps' guns stood.
+const FAR_FIRES = Object.freeze({regiment: 1 / 10, division: 1 / 4, corps: 1 / 3, most: 20000});
 function setFires(b, sd, list, onCall = false) {
  const up = sd.role === 'attack' ? 1 : -1, guns = [];
  for (const q of list) { const L = Object.hasOwn(FIRES.levels, q?.level) ? FIRES.levels[q.level] : null, P = L && q.n > 0 && Object.hasOwn(R.VEHICLES, q.key) ? vehicleProfile(q.key) : null, w = P?.weapons.reduce((a, v) => v.lob && (!a || v.dmg * v.count > a.dmg * a.count) ? v : a, null);if (!w) continue;
-  guns.push({id: 'f' + sd.id + guns.length, level: q.level, key: q.key || null, name: L.name, n: Math.min(60, Math.floor(q.n)), w, at: [MAP.W / 2 + (guns.length % 3 - 1) * 400, up > 0 ? MAP.H + L.behind : -L.behind], left: Math.max(0, Math.floor(num(q.volleys, 0, 999, w.rounds ?? 20))), cd: 0, lay: null}); }
+  guns.push({id: 'f' + sd.id + guns.length, level: q.level, key: q.key || null, name: L.name, n: Math.min(60, Math.floor(q.n)), w, ...(MAP.free ? {back: [Math.min(FAR_FIRES.most, Math.max(2 * (w.lob[1] || 0), w.lob[0] * FAR_FIRES[q.level])), (guns.length % 3 - 1) * 1500]} : {}), at: MAP.free ? behindOf(sd, sd.role === 'attack' ? b.map.lz : middleOf(b.map.objectives).pos, Math.min(FAR_FIRES.most, Math.max(2 * (w.lob[1] || 0), w.lob[0] * FAR_FIRES[q.level])), (guns.length % 3 - 1) * 1500) : [MAP.W / 2 + (guns.length % 3 - 1) * 400, up > 0 ? MAP.H + L.behind : -L.behind], left: Math.max(0, Math.floor(num(q.volleys, 0, 999, w.rounds ?? 20))), cd: 0, lay: null}); }
  if (guns.length) sd.fires = {guns, plan: [], until: 0, open: false, ...(onCall ? {onCall} : {})};
 }
 const firesLeft = sd => (sd.fires?.guns || []).map(g => ({level: g.level, name: g.name, n: g.n, left: g.left}));
@@ -38595,22 +38866,22 @@ function planFires(b, sd) {
 }
 // All of it together, from now on: the player's order as well. The first of the aircraft go with it.
 function prepare(b, side) {
- inField(b.map);const sd = b.sides[side], F = sd?.fires;if (b.result || !F || F.onCall || !F.guns.some(g => g.left > 0)) return false;F.open = true;F.after = 0;const air = F.guns.map(g => lobWay(g.w, FIRES.levels[g.level].behind + MAP.H / 2)?.T || 0), top = Math.max(...air);F.until = b.time + top + FIRES.prep;F.guns.forEach((g, i) => { g.cd = Math.max(g.cd, b.time + top - air[i])/* the first shells of all come down at one time */; });
+ inField(b.map);const sd = b.sides[side], F = sd?.fires;if (b.result || !F || F.onCall || !F.guns.some(g => g.left > 0)) return false;F.open = true;F.after = 0;const air = F.guns.map(g => lobWay(g.w, MAP.free ? hyp(g.at[0] - b.map.objectives[MAP.plan.goal ?? 2].pos[0], g.at[1] - b.map.objectives[MAP.plan.goal ?? 2].pos[1]) : FIRES.levels[g.level].behind + MAP.H / 2)?.T || 0), top = Math.max(...air);F.until = b.time + top + FIRES.prep;F.guns.forEach((g, i) => { g.cd = Math.max(g.cd, b.time + top - air[i])/* the first shells of all come down at one time */; });
  const deep = F.plan.filter(q => q.kind === 'veh' || q.kind === 'gun').sort((p, q) => ahead(sd, q.at) - ahead(sd, p.at))[0];if (deep && sd.air.used < sd.air.sorties && airStrike(b, side, deep.at)) b.airs.at(-1).t = Math.max(b.airs.at(-1).t, b.time + top)/* over them as the shells come down */;
  if (!sd.ai) b.orders.fires = (b.orders.fires || 0) + 1;logB(b, `${sd.name}：全縦深への同時射撃を開始（${F.guns.filter(g => g.left > 0).map(g => g.name).join('、')}）`, side);return true;
 }
 // A place for all of them, by hand.
-function fireAt(b, side, at) { inField(b.map);const sd = b.sides[side], F = sd?.fires;if (b.result || !F || !F.guns.some(g => g.left > 0) || !Array.isArray(at)) return false;F.mark = {at: [clamp(at[0], 0, MAP.W), clamp(at[1], 0, MAP.H)], until: b.time + FIRES.mark};F.open = true;if (!sd.ai) b.orders.fires = (b.orders.fires || 0) + 1;logB(b, `${sd.name}：後方の砲の目標を指定`, side);return true; }
+function fireAt(b, side, at) { inField(b.map);const sd = b.sides[side], F = sd?.fires;if (b.result || !F || !F.guns.some(g => g.left > 0) || !Array.isArray(at)) return false;F.mark = {at: [kept(at[0], 0, MAP.W), kept(at[1], 0, MAP.H)], until: b.time + FIRES.mark};F.open = true;if (!sd.ai) b.orders.fires = (b.orders.fires || 0) + 1;logB(b, `${sd.name}：後方の砲の目標を指定`, side);return true; }
 // How far into the enemy's side of the field a place lies.
 // What the ships go for with the guns below: the headquarters where it was found (FIRES.know), for as long as the plan has it.
 const deepPlaces = sd => (sd.fires?.open && !sd.fires.onCall && sd.fires.plan || []).filter(q => q.kind === 'hq').map(q => ({pos: q.at, kind: 'place'}));
-const ahead = (sd, p) => sd.role === 'attack' ? MAP.H - p[1] : p[1];
+const ahead = (sd, p) => MAP.free ? -(p[0] * rearWay(sd)[0] + p[1] * rearWay(sd)[1]) : sd.role === 'attack' ? MAP.H - p[1] : p[1];
 // A gun that throws gives its place away to those whose guns could answer.
 function told(b, u) { const F = b.sides[1 - u.side].fires;if (!F) return;const q = F.plan.find(q => q.id === u.id), a = b.rand() * Math.PI * 2, at = [u.pos[0] + Math.cos(a) * FIRES.gun, u.pos[1] + Math.sin(a) * FIRES.gun];if (q) Object.assign(q, {at, kind: 'gun', shot: 0});else F.plan.push({id: u.id, kind: 'gun', at, shot: 0}); }
 function firesTick(b, sd) {
  const F = sd.fires, T = b.time;if (F.after > 0) { if (b.alarm != null && T > b.alarm + F.after) prepare(b, sd.id);return; }
  if (!F.open || pastHq(b, sd) < DEEP.late || !F.guns.some(g => g.left > 0 && g.cd <= T)) return;if (F.mark && T >= F.mark.until) F.mark = null;
- const own = b.units.filter(u => u.side === sd.id && onField(u)), van = own.filter(u => u.kind !== 'fort' && !artillery(u)).map(u => ahead(sd, u.pos)).sort((p, q) => q - p), edge = van.length ? van[Math.floor(van.length * .2)] : 0, lead = sd.ai || sd.assist, wide = own.map(u => sd.cos?.length > 1 ? [...u.pos, u.kind === 'fort' ? 0 : MARCH.safe[u.kind !== 'veh' ? 0 : u.apc ? 1 : 2]] : u.pos);
+ const own = b.units.filter(u => u.side === sd.id && onField(u)), van = own.filter(u => u.kind !== 'fort' && !artillery(u)).map(u => ahead(sd, u.pos)).sort((p, q) => q - p), edge = van.length ? van[Math.floor(van.length * .2)] : 0, lead = sd.ai || sd.assist, wide = own.map(u => sd.cos?.length > 1 ? [...u.pos, u.kind === 'fort' ? 0 : march().safe[u.kind !== 'veh' ? 0 : u.apc ? 1 : 2]] : u.pos);
  // What is seen now is where it is seen; the rest is where it was. Those who are known to be dead are out of it.
  const list = [];if (lead && !F.mark) {
   F.plan = F.plan.filter(q => { const e = b.units.find(u => u.id === q.id);if (!e || !(e.n + e.pending > 0) && sd.vis.has(q.id)) return false;if (onField(e) && (sd.vis.has(e.id) || e.kind === 'fort')) { q.at = [...e.pos];q.live = !e.moving;q.shot = 0; }else { q.live = false;if (q.shot >= FIRES.drop) return false; }q.kind = q.kind === 'gun' ? 'gun' : kindOf(e);return true; });
@@ -38629,7 +38900,7 @@ function firesTick(b, sd) {
 function strafe(b, sd, e, n, craft) {
  const shot = {pen: C.groundBolt(4.3e-8).pen/* a fighter's laser, 43 kt */, dmg: craft?.gun > 0 ? craft.gun : 10, ion: false};
  let hits = 0;for (let i = 0; i < n * 2; i++) if (b.rand() < .4) hits++;
- b.fx.push({t: b.time, at: [...e.pos], k: 's', side: sd.id, n});if (hits) hitVehicle(b, e, shot, [sd.lz, MAP.H, STRIKE.pass], hits, [sd.lz, MAP.H]);KEEP_DOWN(b, e.pos, SUPPORT.passM, .9);
+ b.fx.push({t: b.time, at: [...e.pos], k: 's', side: sd.id, n});if (hits) { const f = MAP.free ? flyFrom(b, sd) : [sd.lz, MAP.H];hitVehicle(b, e, shot, [f[0], f[1], STRIKE.pass], hits, f); }KEEP_DOWN(b, e.pos, SUPPORT.passM, .9);
 }
 // ---------- landings flown by the craft themselves (2026-12-26, user「軽く降下用の輸送艇を生成してみて、艦隊戦から地上戦まで繋げれるようにして」) ----------
 // cfg.sides[i].lift.craft: [{key, ref, name, n, troops, size, box, dims, descent, src}] — the landing craft one by one. A craft that is free takes what its deck holds, comes down on a level
@@ -38654,14 +38925,15 @@ function shipCraft(u, src = {unit: u.id}, ref = u.design) { const L = shipLift(u
 const ownShip = (c, u) => !c.stand || c.only ? !c.only || u.kind === 'veh' && c.only.includes(u.key)/* 2026-12-29 a ship of an exercise comes for the vehicles that nothing else brings (landingShip) */ : u.src?.tag != null && u.src.tag === (c.src?.unit ?? c.src?.ship);
 // Where it can stand: {at, heading, fit, exits: [{at, h, wide}]}, near the middle of the landing zone and toward the edge; null: nowhere.
 function shipSpot(b, sd, c, busy, field = b.units) {
- const m = b.map, K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, z = K ? K.comp[navOf(m.objectives[0].pos[0], m.objectives[0].pos[1])] : 0, half = [c.dims[0] / 2, c.dims[1] / 2], ob = m.objectives.filter(o => o.owner !== sd.id);let best = null;
- const out = (x, y) => Math.max(-x, x - MAP.W, -y, y - MAP.H), feel = (x, y) => { if (out(x, y) > SHIP_DOWN.back) return null;if (!m.land) return out(x, y) <= 0 && [1, 3].includes(terrainAt(m, x, y)) ? null : 0;if (out(x, y) > 0) { const q = m.at?.(x, y);return q ? q[1] != null ? null : q[0] : null; }return m.water(x, y) != null ? null : m.height(x, y); };
- for (let y = MAP.H + 40; y >= MAP.H - 700; y -= 60) for (let x = 200; x <= MAP.W - 200; x += 60) {
-  const s0 = Math.abs(x - sd.lz) + Math.abs(y - MAP.H + 160) * .8;if (best && s0 >= best.s) continue;if (ob.some(o => hyp(o.pos[0] - x, o.pos[1] - y) < SHIP_DOWN.keep + half[1])) continue;
+ const m = b.map, K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, ref = K ? m.free ? navOf(m.lz[0], m.lz[1]) : navOf(m.objectives[0].pos[0], m.objectives[0].pos[1]) : 0, z = K ? m.free || K.comp[ref] : 0, half = [c.dims[0] / 2, c.dims[1] / 2], ob = m.objectives.filter(o => o.owner !== sd.id);let best = null;
+ const out = (x, y) => m.free ? -1e9 : Math.max(-x, x - MAP.W, -y, y - MAP.H), feel = (x, y) => { if (out(x, y) > SHIP_DOWN.back) return null;if (!m.land) return out(x, y) <= 0 && [1, 3].includes(terrainAt(m, x, y)) ? null : 0;if (out(x, y) > 0) { const q = m.at?.(x, y);return q ? q[1] != null ? null : q[0] : null; }return m.water(x, y) != null ? null : m.height(x, y); };
+ const mid = m.free ? behindOf(sd, m.lz, 300) : null, spots = [];if (mid) for (let i = 0; i < 900; i++) { const a = i * 2.399963, r = 55 * Math.sqrt(i);spots.push([mid[0] + Math.cos(a) * r, mid[1] + Math.sin(a) * r]); }else for (let y = MAP.H + 40; y >= MAP.H - 700; y -= 60) for (let x = 200; x <= MAP.W - 200; x += 60) spots.push([x, y]);
+ for (const [x, y] of spots) {
+  const s0 = mid ? hyp(x - mid[0], y - mid[1]) : Math.abs(x - sd.lz) + Math.abs(y - MAP.H + 160) * .8;if (best && s0 >= best.s) continue;if (ob.some(o => hyp(o.pos[0] - x, o.pos[1] - y) < SHIP_DOWN.keep + half[1])) continue;
   for (const a of [0, Math.PI, -Math.PI / 2, Math.PI / 2, -Math.PI / 4, -Math.PI * 3 / 4]) {
    const cs = Math.cos(a), sn = Math.sin(a), at = (p, q) => [x + p * cs - q * sn, y + p * sn + q * cs];
    if (busy.some(q => { const d = hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin, e = [(q.at[0] - x) * cs + (q.at[1] - y) * sn, -(q.at[0] - x) * sn + (q.at[1] - y) * cs];return Math.abs(e[0]) < half[0] + d && Math.abs(e[1]) < half[1] + d; }) || field.some(u => { if (!onField(u)) return false;const e = [(u.pos[0] - x) * cs + (u.pos[1] - y) * sn, -(u.pos[0] - x) * sn + (u.pos[1] - y) * cs];return Math.abs(e[0]) < half[0] + 20 && Math.abs(e[1]) < half[1] + 20; })) continue;
-   const exits = c.stand.ramps.map((r, i) => ({r: i, at: at(r.at[0] + r.n[0] * 34, r.at[1] + r.n[1] * 34), h: Math.atan2(r.n[0] * sn + r.n[1] * cs, r.n[0] * cs - r.n[1] * sn), wide: r.wide})).filter(e => out(...e.at) <= -5 && (K ? (z ? K.comp[navOf(...e.at)] === z : K.comp[navOf(...e.at)]) : ![1, 3].includes(terrainAt(m, ...e.at))));if (!exits.length) continue;
+   const exits = c.stand.ramps.map((r, i) => ({r: i, at: at(r.at[0] + r.n[0] * 34, r.at[1] + r.n[1] * 34), h: Math.atan2(r.n[0] * sn + r.n[1] * cs, r.n[0] * cs - r.n[1] * sn), wide: r.wide})).filter(e => out(...e.at) <= -5 && (K ? (z ? linked(K, ref, navOf(...e.at)) : K.comp[navOf(...e.at)]) : ![1, 3].includes(terrainAt(m, ...e.at))));if (!exits.length) continue;
    const s = s0 + (c.stand.ramps.length - exits.length) * 250 + (a % Math.PI ? 60 : 0);if (best && s >= best.s) continue;const fit = C.landingFit(c.stand, (p, q) => feel(...at(p, q)));if (fit) best = {s, at: [x, y], heading: a, fit, exits};
   }
  }
@@ -38694,30 +38966,31 @@ const outTime = (u, m) => u.kind === 'inf' ? Math.ceil(m / 4) * 4 * FLIGHT.file 
 // A place for a craft of these dimensions: level and dry under all of it, in the country the objectives are in, clear of the other craft and of the men on the ground, near the middle of the
 // zone, and rather out of sight of the enemy's objectives (each that sees it counts as 200 m). Farther off, or on worse ground, only when there is no better.
 function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set down about this far from there: {at, lo, hi} */, memo = null) {
- const m = b.map, r = hyp(dims[0], dims[1]) / 2, ob = m.objectives.filter(o => o.owner !== sd.id), K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, z = K ? K.comp[navOf(m.objectives[0].pos[0], m.objectives[0].pos[1])] : 0, y0 = MAP.H - LZ_ROWS * MAP.cell;let best = null;
+ const m = b.map, r = hyp(dims[0], dims[1]) / 2, ob = m.objectives.filter(o => o.owner !== sd.id), K = m.land ? goTable(m, LAND.climb, LAND.manWade, .8, .5) : null, ref = K ? m.free ? navOf(...(near ? near.at : m.lz)) : navOf(m.objectives[0].pos[0], m.objectives[0].pos[1]) : 0, z = K ? m.free || K.comp[ref] : 0, joined = m.free ? linkedTo(K, ref, near ? FAR.short : 0) : null, y0 = MAP.H - LZ_ROWS * MAP.cell;let best = null;
  const face = (x, y) => { let a = -Math.PI / 2, bd = Infinity;for (const o of ob.length ? ob : m.objectives) { const d = hyp(o.pos[0] - x, o.pos[1] - y);if (d < bd) { bd = d; a = Math.atan2(o.pos[1] - y, o.pos[0] - x); } }return a; };
  // The 70 m before a ramp stay free of other craft.
- const ahead = (at, a, d, p, r) => { const s = d[0] / 2 + 35;return hyp(at[0] + Math.cos(a) * s - p[0], at[1] + Math.sin(a) * s - p[1]) < r + 35; };
+ const ahead = (at, a, d, p, r) => { const s = d[0] / 2 + 35;const x = at[0] + Math.cos(a) * s - p[0], y = at[1] + Math.sin(a) * s - p[1], q = r + 35;return x * x + y * y < q * q; };
  const ground = (x, y, a, steep) => { const nx = Math.ceil(dims[0] / 40), ny = Math.ceil(dims[1] / 40), c = Math.cos(a), s = Math.sin(a);
-  for (let i = 0; i <= nx + 1; i++) for (let j = 0; j <= ny; j++) { const p = i > nx ? dims[0] / 2 + 8 : (i / nx - .5) * dims[0], q = i > nx ? 0 : (j / ny - .5) * dims[1], X = x + p * c - q * s, Y = y + p * s + q * c;if (X < 5 || Y < 5 || X > MAP.W - 5 || Y > MAP.H - 5) return false;
-   if (K) { const n = navOf(X, Y);if (m.slope[n] > steep || m.deep[n] > 0 || (z ? K.comp[n] !== z : !K.comp[n])) return false; } else if (terrainAt(m, X, Y) === 3 || terrainAt(m, X, Y) === 1) return false; }
+  for (let i = 0; i <= nx + 1; i++) for (let j = 0; j <= ny; j++) { const p = i > nx ? dims[0] / 2 + 8 : (i / nx - .5) * dims[0], q = i > nx ? 0 : (j / ny - .5) * dims[1], X = x + p * c - q * s, Y = y + p * s + q * c;if (outside(X, Y, 5)) return false;
+   if (K) { const n = navOf(X, Y);if (slopeAt(m, n) > steep || deepAt(m, n) > 0 || (joined ? !joined(n) : !K.comp[n] || z && K.comp[n] !== z)) return false; } else if (terrainAt(m, X, Y) === 3 || terrainAt(m, X, Y) === 1) return false; }
   return true; };
  if (near) {
   // 2026-12-28 The best places first (nearest, out of the enemy's sight), so that the first one that is free ends the search. The place is the one that going through all of them row by row gave (of two as good the first in that
   // order, i); a wave of 54 craft took 1 to 3 s at one go. What a place is worth is the same for every craft of a wave (memo): only what stands on it changes.
   const key = `${near.at},${near.lo},${near.hi}`;let cells = memo?.get(key);
   if (!cells) { cells = [];const seen = [...sd.vis].map(id => b.units.find(q => q.id === id)).filter(Boolean);
-   for (let y = 40, i = 0; y <= MAP.H - 40; y += 25) for (let x = 40; x <= MAP.W - 40; x += 25, i++) { const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;for (const e of seen) if (hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400;cells.push({x, y, i, least: s, s: null}); }
+   const step = m.free ? Math.max(25, near.hi / 40) : 25, [xa, ya, xz, yz] = m.free ? [near.at[0] - near.hi, near.at[1] - near.hi, near.at[0] + near.hi, near.at[1] + near.hi] : [40, 40, MAP.W - 40, MAP.H - 40];for (let y = ya, i = 0; y <= yz; y += step) for (let x = xa; x <= xz; x += step, i++) { const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;for (const e of seen) if (hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400;cells.push({x, y, i, least: s, s: null}); }
    cells.sort((p, q) => p.least - q.least || p.i - q.i);memo?.set(key, cells); }
-  const worse = (s, i) => best && (s > best.s || s === best.s && i > best.i), taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]);
+  const worse = (s, i) => best && (s > best.s || s === best.s && i > best.i), taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]), ramps = busy.map(q => ({at: q.at, x: q.at[0] + Math.cos(q.heading) * (q.dims[0] / 2 + 35), y: q.at[1] + Math.sin(q.heading) * (q.dims[0] / 2 + 35), far: (hyp(q.dims[0], q.dims[1]) / 2 + 35) ** 2}))/* the 70 m before a ramp, as ahead has them */;
   for (const q of cells) {
-   const {x, y, i} = q;if (best && q.least > best.s) break;if (worse(q.s ?? q.least, i) || taken.some(t => hyp(t[0] - x, t[1] - y) < t[2])) continue;
+   const {x, y, i} = q;if (best && q.least > best.s) break;if (worse(q.s ?? q.least, i) || taken.some(t => (t[0] - x) * (t[0] - x) + (t[1] - y) * (t[1] - y) < t[2] * t[2])) continue;
    if (q.s == null) { q.s = q.least;for (const o of ob) if (los(b, o.pos, [x, y], 22, 9)) q.s += 400; }if (worse(q.s, i)) continue;const s = q.s;
-   const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
+   if (ramps.some(q => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) < (r + 35) * (r + 35))) continue;const a = face(x, y), fx = x + Math.cos(a) * (dims[0] / 2 + 35), fy = y + Math.sin(a) * (dims[0] / 2 + 35);if (ramps.some(q => (fx - q.at[0]) * (fx - q.at[0]) + (fy - q.at[1]) * (fy - q.at[1]) < q.far) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
   if (best) { delete best.i;return best; }
  }
- for (const [wide, high, steep] of [[350, y0 + 20, LAND.level], [900, y0 - 250, LAND.level], [3000, y0 - 250, LAND.climb], [3000, 0, LAND.climb]]) {
-  for (let y = high; y <= MAP.H - 20; y += 25) for (let x = Math.max(20, sd.lz - wide); x <= Math.min(MAP.W - 20, sd.lz + wide); x += 25) {
+ for (const [wide, high, steep] of m.free ? [[500, 0, LAND.level], [1200, 0, LAND.level], [2500, 0, LAND.climb]] : [[350, y0 + 20, LAND.level], [900, y0 - 250, LAND.level], [3000, y0 - 250, LAND.climb], [3000, 0, LAND.climb]]) {
+  const step = m.free ? wide / 20 : 25, [xa, ya, xz, yz] = m.free ? [m.lz[0] - wide, m.lz[1] - wide, m.lz[0] + wide, m.lz[1] + wide] : [Math.max(20, sd.lz - wide), high, Math.min(MAP.W - 20, sd.lz + wide), MAP.H - 20];
+  for (let y = ya; y <= yz; y += step) for (let x = xa; x <= xz; x += step) {
    let s = Math.abs(x - sd.lz) + Math.abs(y - (m.lz ? m.lz[1] : y0 + 120)) * .7;if (best && s >= best.s) continue;if (K) for (const o of ob) if (los(b, o.pos, [x, y], 6, 9)) s += 200;if (best && s >= best.s || busy.some(q => hyp(q.at[0] - x, q.at[1] - y) < r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin)) continue;
    const a = face(x, y);if (busy.some(q => ahead(q.at, q.heading, q.dims, [x, y], r) || ahead([x, y], a, dims, q.at, hyp(q.dims[0], q.dims[1]) / 2)) || !ground(x, y, a, steep) || b.units.some(u => onField(u) && (hyp(u.pos[0] - x, u.pos[1] - y) < r + 8 || u.line?.some(c => hyp(c.x - x, c.y - y) < r + 8 + bodyOf(u))))) continue;best = {s, at: [x, y], heading: a}; }
   if (best) return best;
@@ -38808,8 +39081,8 @@ function skyMarks(b, side) {
  for (const L of b.landers) { if (L.side === side || L.exits/* a ship that comes down itself (SHIP_DOWN) is not shot at from the ground */ || L.lost != null || b.time < L.t0 - K.keep.at(-1) || b.time >= L.t4) continue;const c = foe.lift?.craft?.[L.craft];if (!c) continue;
   const aboard = L.pick ? 0 : L.cargo.reduce((n, q) => { const u = b.units.find(x => x.id === q.u);return u ? n + (u.kind === 'veh' ? clamp(u.hpEach / 8, 3, 80) : 1) * (q.m - q.out) : n; }, 0);
   const f = L.field ||= (q => ({s: q.max, ...q}))(fieldOf(L.key, L.dims));out.push({L, size: L.dims, f, hits: [], pend: 0, worth: K.craftWorth[0] + K.craftWorth[1] * (c.troops || 0) + aboard, at: t => { if (t < L.t0 || t >= L.t4) return null;const p = craftWay(L, t, G);return [p.x, p.y, p.z + L.dims[2] / 2]; }}); }
- for (const a of b.airs) { const n = a.n || K.flight;if (a.side === side || (a.down || 0) >= n) continue;const low = !!a.pass || foe.way === 'raid', c = R.CRAFT[a.craft || (b.support?.side === a.side ? b.support.craft.strike : null)], dx = (foe.lz ?? MAP.W / 2) - a.at[0], dy = (foe.role === 'defend' ? 0 : MAP.H) - a.at[1], d = Math.max(1, hyp(dx, dy)), e = [dx / d, dy / d];
-  const F = c ? fieldOf(a.craft || b.support.craft.strike, c.dims) : {max: 0}, own = a.fields ||= Array.from({length: n}, () => ({s: F.max, ...F}));for (let k = a.down || 0; k < n; k++) out.push({a, size: c?.dims || K.plane, f: own[k], hits: [], pend: 0, worth: K.planeWorth, at: t => { const l = (a.t - t) * K.flightV + k * 60, o = (k % 2 ? 1 : -1) * 40, x = a.at[0] + e[0] * l - e[1] * o, y = a.at[1] + e[1] * l + e[0] * o;return t < a.t && l < CRAFT_WAY.fly + (a.rear ? hyp(0, a.at[1] < 0 ? a.at[1] : a.at[1] - MAP.H) : 0) ? [x, y, (a.rear ? groundAt(b, x, y) : G(x, y)) + (low ? l > K.flightD ? CRAFT_WAY.low : K.flightH[0] : K.flightH[1])] : null; }}); }
+ for (const a of b.airs) { const n = a.n || K.flight;if (a.side === side || (a.down || 0) >= n) continue;const low = !!a.pass || foe.way === 'raid', c = R.CRAFT[a.craft || (b.support?.side === a.side ? b.support.craft.strike : null)], from = flyFrom(b, foe), dx = from[0] - a.at[0], dy = from[1] - a.at[1], d = Math.max(1, hyp(dx, dy)), e = [dx / d, dy / d];
+  const F = c ? fieldOf(a.craft || b.support.craft.strike, c.dims) : {max: 0}, own = a.fields ||= Array.from({length: n}, () => ({s: F.max, ...F}));for (let k = a.down || 0; k < n; k++) out.push({a, size: c?.dims || K.plane, f: own[k], hits: [], pend: 0, worth: K.planeWorth, at: t => { const l = (a.t - t) * K.flightV + k * 60, o = (k % 2 ? 1 : -1) * 40, x = a.at[0] + e[0] * l - e[1] * o, y = a.at[1] + e[1] * l + e[0] * o;return t < a.t && l < CRAFT_WAY.fly + (a.rear ? MAP.free ? CORPS.behind : hyp(0, a.at[1] < 0 ? a.at[1] : a.at[1] - MAP.H) : 0) ? [x, y, (a.rear ? groundAt(b, x, y) : G(x, y)) + (low ? l > K.flightD ? CRAFT_WAY.low : K.flightH[0] : K.flightH[1])] : null; }}); }
  return out;
 }
 // A mark as a body in space, as it was a shot's flight ago and is now: whether it holds its course is what the shot depends on (Core.gunAimOffset).
@@ -38820,7 +39093,7 @@ function skyBody(m, t, ago) {
 // The chance of one shot of a weapon at a mark at time t from M, l off (Core.craftHitChance).
 const skyShot = (w, M, m, t, l) => { const q = skyRow(w), body = q && skyBody(m, t, q.range > 3000 && !q.ammo ? l / (q.range / 5) : .05);return !body ? 0 : w.row.ammo ? homingAt(l, body.p) : C.craftHitChance(q, [M[0], M[2], M[1]], body, l); };
 // Whether the land leaves the way free from M to P (both [x, y, height]).
-function skyFree(b, M, P, l, u = null) { if (u?.rear) return rearFree(b, u, M, P, l);if (!b.map.land) return true;for (let k = 1, n = Math.ceil(l / 60); k < n; k++) { const f = k / n, x = M[0] + (P[0] - M[0]) * f, y = M[1] + (P[1] - M[1]) * f;if (x < 0 || y < 0 || x > MAP.W || y > MAP.H) break;if (M[2] + (P[2] - M[2]) * f < b.map.height(x, y)) return false; }return true; }
+function skyFree(b, M, P, l, u = null) { if (u?.rear) return rearFree(b, u, M, P, l);if (!b.map.land) return true;for (let k = 1, n = Math.ceil(l / 60); k < n; k++) { const f = k / n, x = M[0] + (P[0] - M[0]) * f, y = M[1] + (P[1] - M[1]) * f;if (outside(x, y)) break;if (M[2] + (P[2] - M[2]) * f < b.map.height(x, y)) return false; }return true; }
 // Where a gun's row in the record bears (to: degrees right of the bow, up: over the level). One of a type without a design: as far to the side as its mount, up as a turret does (Core.gunPlace), or not much when it is built into the hull ★.
 const MOUNT_ROWS = {}, mountRow = w => MOUNT_ROWS[w.mount] ||= [(k => [0, 0, 0, k, k, k === 180 ? 85 : 20, 8, 0])((MOUNTS[w.mount]?.arc || 360) / 2)], bearsAt = (A, to, up) => { const s = angleOff((to + (A[7] || 0)) * RAD) / RAD, e = up - (A[8] || 0);return s <= A[4] && s >= -A[3] && e <= A[5] && e >= -A[6]; };
 // From the middle of a unit to each mark, once a second for all its weapons: {m, d, to, up, turn: degrees a second it goes round it, free}.
@@ -38840,7 +39113,7 @@ function skyBest(b, u, i, w, guns, view, acc) {
 // What a weapon destroys on the ground in a second at that target, in the same measure (as fireUnit works it out).
 function groundGain(b, u, w, t, guns, acc) {
  const d = hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]), rof = guns * w.rof;if (t.kind === 'inf') return rof * clamp(.9 * Math.exp(-d / 450), .02, .9) * acc * w.ai * .3 * (1 + w.pen / 80) * coverOf(b, t);
- const arm = t.prof.armor[faceOf(t, u.pos)] || 0, dmg = w.ion ? t.kind === 'fort' ? 0 : w.dmg * .6 : w.pen >= arm ? w.dmg : w.dmg * Math.pow(w.pen / Math.max(1, arm), 3) * .5;return rof * clamp(.55 * Math.exp(-d / 700), .03, .55) * acc * clamp(t.prof.profile, .3, 2) * coverOf(b, t) * Math.min(1, dmg / t.hpEach) * unitValue(t) / t.n;
+ const arm = t.prof.armor[faceOf(t, u.pos)] || 0, dmg = w.ion ? t.kind === 'fort' ? 0 : w.dmg * .6 : w.pen >= arm ? w.dmg : w.dmg * Math.pow(w.pen / Math.max(1, arm), 3) * .5;return rof * clamp(.55 * Math.exp(-d / fallOf(w)), .03, .55) * acc * clamp(t.prof.profile, .3, 2) * coverOf(b, t) * Math.min(1, dmg / t.hpEach) * unitValue(t) / t.n;
 }
 // Whether a weapon goes for the sky this second, and its fire if it does: what is worth more in a second, but for a target its side has set it on. A launcher keeps its rounds for the ground as long as it has anything there, as a ship's does for ships (Rts.battleTick).
 function skyFire(b, u, i, w, dt, t, acc) {
@@ -38905,13 +39178,13 @@ function skyTick(b) {
  // The corps' guns behind the field fire at nothing but the sky from here.
  for (const u of b.rear || []) {
   if (!(u.n > 0)) continue;const foe = b.sides[1 - u.side], fed = skyGun(u.prof), marks = skyMarks(b, u.side);u.cd = u.cd.map(c => c - RULES.tick);if (hushed(b, u)) continue;
-  const A = u.prof.weapons[fed]?.arc, c = marks.map(m => m.at(b.time)).filter(Boolean), at = c.length ? [0, 1].map(k => c.reduce((n, p) => n + p[k], 0) / c.length) : [foe.lz ?? MAP.W / 2, MAP.H];turnTo(u, Math.atan2(at[1] - u.pos[1], at[0] - u.pos[0]) - (A ? (A[4] - A[3]) / 2 * RAD : 0), RULES.tick);
+  const A = u.prof.weapons[fed]?.arc, c = marks.map(m => m.at(b.time)).filter(Boolean), at = c.length ? [0, 1].map(k => c.reduce((n, p) => n + p[k], 0) / c.length) : flyFrom(b, foe);turnTo(u, Math.atan2(at[1] - u.pos[1], at[0] - u.pos[0]) - (A ? (A[4] - A[3]) / 2 * RAD : 0), RULES.tick);
   u.prof.weapons.forEach((w, i) => { if (i === fed) skyBurn(b, u, i);else if (w.range >= CORPS.reach && !(u.cd[i] > 0)) skyFire(b, u, i, w, RULES.tick, null, 1); });
  }
  for (const u of b.units) {
   if (u.kind !== 'veh') continue;const i = skyGun(u.prof);if (i < 0) continue;const on = onField(u) && !u.fixed && skyRole(b, u);
   if (on !== !!u.sky) { u.sky = on;if (on) { u.order = {type: 'hold'};u.path = null;u.pathTo = null;u.moving = false; }else if (!u.byHand && b.sides[u.side].role === 'defend') u.order = {type: 'capture', obj: u.home ?? u.obj ?? 0}; }
-  if (!on || hushed(b, u)) continue;const w = u.prof.weapons[i], T = b.time, marks = skyMarks(b, u.side), foe = b.sides[1 - u.side], A = w.arc, flying = marks.map(m => m.at(T)).filter(p => p && hyp(p[0] - u.pos[0], p[1] - u.pos[1]) < w.range), c = flying.length ? [0, 1].map(k => flying.reduce((n, p) => n + p[k], 0) / flying.length) : [foe.lz ?? MAP.W / 2, foe.role === 'defend' ? 0 : MAP.H];
+  if (!on || hushed(b, u)) continue;const w = u.prof.weapons[i], T = b.time, marks = skyMarks(b, u.side), foe = b.sides[1 - u.side], A = w.arc, flying = marks.map(m => m.at(T)).filter(p => p && hyp(p[0] - u.pos[0], p[1] - u.pos[1]) < w.range), c = flying.length ? [0, 1].map(k => flying.reduce((n, p) => n + p[k], 0) / flying.length) : flyFrom(b, foe);
   if (!u.moving) turnTo(u, Math.atan2(c[1] - u.pos[1], c[0] - u.pos[0]) - (A[4] - A[3]) / 2 * RAD, RULES.tick);skyBurn(b, u, i);
  }
 }
@@ -38937,7 +39210,7 @@ function skyWay(key, km, up = false, rise = 1) {
 const wayShare = (way, t) => { const i = clamp(Math.floor(t), 0, way.length - 1);return way[i] + (way[Math.min(i + 1, way.length - 1)] - way[i]) * clamp(t - i, 0, 1); };
 // How long the craft of a landing take down and up from where their ships are now (craft rows: down, up: s, with the last FLIGHT.view, FLIGHT.away over the field; km: SkyWay's).
 function skyCourses(w, L) {
- const rows = L.b.sides[L.att].lift?.craft;if (!rows || !L.place) return;const mid = Globe.at(L.place, MAP.W / 2, MAP.H / 2, SKY_WAY.low), P = R.sysPlanet(w, L.sys), tall = p => hyp(p[0] - P.center[0], p[1] - P.center[1], p[2] - P.center[2]), far = new Map(), tilt = new Map()/* the height it goes down for each metre of its way, in twentieths */;
+ const rows = L.b.sides[L.att].lift?.craft;if (!rows || !L.place) return;const mid = Globe.at(L.place, midX(), midY(), SKY_WAY.low), P = R.sysPlanet(w, L.sys), tall = p => hyp(p[0] - P.center[0], p[1] - P.center[1], p[2] - P.center[2]), far = new Map(), tilt = new Map()/* the height it goes down for each metre of its way, in twentieths */;
  for (const c of rows) { if (c.stand || c.lost != null || !c.src?.unit) continue;let km = far.get(c.src.unit);if (km === undefined) { const u = w.units.get(c.src.unit);const m = u && u.sys === L.sys ? hyp(u.pos[0] - mid[0], u.pos[1] - mid[1], u.pos[2] - mid[2]) : 0;far.set(c.src.unit, km = m > 0 ? Math.max(1, Math.round(m / SKY_WAY.km)) : null);tilt.set(c.src.unit, m > 0 ? clamp(Math.round((tall(u.pos) - tall(mid)) / m * 20) / 20, .05, 1) : 1); }if (km == null) continue;const rise = tilt.get(c.src.unit);if (c.km === km && c.rise === rise) continue;c.km = km;c.rise = rise;c.down = skyWay(c.key, km, false, rise).length - 1 + FLIGHT.view;c.up = skyWay(c.key, km, true, rise).length - 1; }
 }
 // Where a landing craft is in the space of the fleets at t (the ground's clock), or null: aboard, on the ground, lost.
@@ -39052,7 +39325,7 @@ function moveUnit(b, u, dt) {
  while (u.path.length && hyp(u.path[0][0] - u.pos[0], u.path[0][1] - u.pos[1]) < 40) u.path.shift();
  const aim = u.path.length ? u.path[0] : to, ax = aim[0] - u.pos[0], ay = aim[1] - u.pos[1];
  const st = Math.min(u.path.length ? hyp(ax, ay) : d, sp * dt), h = Math.atan2(ay, ax);
- for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const q = [u.pos[0] + Math.cos(h + a) * st, u.pos[1] + Math.sin(h + a) * st]; if (q[0] < 0 || q[1] < 0 || q[0] > MAP.W || q[1] > MAP.H || !passable(b, u, q)) continue; u.pos = q; u.heading = h + a; u.moving = true; return; }
+ for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const q = [u.pos[0] + Math.cos(h + a) * st, u.pos[1] + Math.sin(h + a) * st]; if (outside(...q) || !passable(b, u, q)) continue; u.pos = q; u.heading = h + a; u.moving = true; return; }
  u.moving = false;
 }
 function maxRange(u, t) {
@@ -39143,7 +39416,7 @@ function fireUnit(b, u, dt) {
   if (t) aimed = true;if (fed ? !t && !u.sky && skyBurn(b, u, i, .25, true) : skyFire(b, u, i, w, dt, t, accMove * sup)) return;if (!t) return;let hits = 0;
   // Launchers (with magazines) keep their rounds for vehicles and strongpoints.
   if (w.ammo && t.kind === 'inf' && u.ammo[i] < w.ammo * w.count * u.n0 * .5) return;
-  u.cd[i] = 1 / Math.max(.05, w.rof);kicked(u, w, i);const d = hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]), acc = clamp(.55 * Math.exp(-d / 700), .03, .55) * accMove * sup;
+  u.cd[i] = 1 / Math.max(.05, w.rof);kicked(u, w, i);const d = hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]), acc = clamp(.55 * Math.exp(-d / fallOf(w)), .03, .55) * accMove * sup;
   if (w.beam && u.fed) for (let k = 0; k < guns; k++) u.fed[k] = Math.max(b.time, u.fed[k] || 0) + w.beam.chargeS / w.beam.n;/* out of the same store */
   const shots = Math.min(u.ammo[i], guns * Math.max(1, Math.round(w.rof * dt))/* a gun of more than a shot a second fires them all in its second */);u.ammo[i] -= w.ammo || w.rounds >= 0 ? shots : 0;spot(t);const past = shellsPastGuard(b, u, t, w, shots);/* 2026-12-27 shells are shot at in flight */
   if (t.kind === 'inf') { const k = killInf(b, t, sround(b, shots * past * clamp(.9 * Math.exp(-d / 450), .02, .9) * accMove * sup * w.ai * .3 * (1 + w.pen / 80) * coverOf(b, t) * (t.droid && w.ion ? 4 : 1))); u.kills += k; hits = k; fell(b, t, k, u.pos); t.sup = Math.min(1, t.sup + .03 * shots * calmOf(t)); }
@@ -39173,9 +39446,17 @@ function airTick(b) {
   b.fx.push({t: b.time, at: [...a.at], k: 'air', side: a.side});
  }
 }
+// 2026-12-30 The enemy who stands within an objective's ring, so that nobody holds it, and is nearest to p (null: none).
+function rivalAt(b, o, side, p) {
+ let e = null, bd = Infinity;if (o.by !== 'contested') return null;for (const x of b.units) { if (x.side === side || !onField(x) || hyp(x.pos[0] - o.pos[0], x.pos[1] - o.pos[1]) >= ringOf(b.map)) continue;const d = hyp(x.pos[0] - p[0], x.pos[1] - p[1]);if (d < bd) { bd = d;e = x; } }return e;
+}
+// Those who have come to a contested objective and see nobody go for the nearest of its other holders: in a ring as wide as this one two sides stood for hours without a shot.
+function clearOut(b, sd, mine) {
+ for (const u of mine) { if (u.order.type !== 'capture' || u.fixed || u.hq || u.kind === 'fort' || REAR.has(dutyOf(u)) || u.kind === 'veh' && aboardOf(b, u).length && u.apc) continue;const o = b.map.objectives[u.order.obj];if (!o || hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) > 1.3 * ringOf(b.map)) continue;const e = rivalAt(b, o, sd.id, u.pos);if (e) setOn(u, e); }
+}
 function objectivesTick(b, dt) {
  for (const o of b.map.objectives) {
-  const here = [0, 0];for (const u of b.units) if (onField(u) && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < OBJ_RADIUS) here[u.side] += unitValue(u);
+  const here = [0, 0];for (const u of b.units) if (onField(u) && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < ringOf(b.map)) here[u.side] += unitValue(u);
   const s = here[0] > 0 && !here[1] ? 0 : here[1] > 0 && !here[0] ? 1 : null;
   if (s == null || s === o.owner) { if (s === o.owner) o.prog = 0; o.by = here[0] && here[1] ? 'contested' : null; continue; }
   o.by = s;o.prog += dt / CAPTURE_S;if (o.prog >= 1) { o.owner = s; o.prog = 0; o.by = null; logB(b, `${b.sides[s].name}が${o.name}を確保`, s); }
@@ -39220,9 +39501,9 @@ function think(b, sd) {
  if (sd.rough && sd.told) toldOn(b, sd);
  let mine = b.units.filter(u => u.side === sd.id && onField(u) && u.kind !== 'fort' && !u.fixed && !u.sky && !u.lift/* on its way to a craft (pickUp) */ && (sd.ai || !u.byHand) && (!b.depth || led(b, u))/* 2026-12-28 those its command posts reach, and whose turn it is to fight */), objs = b.map.objectives, vis = b.units.filter(e => sd.vis.has(e.id) && onField(e) && !e.P?.blade/* 2026-12-27 nobody is sent after one person */);
  // 2026-12-27 Taken by surprise: those that are not at the place that is struck stay where they are for a while (they fire at what they see).
- if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > 450) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
+ if (b.surprise && sd.role === 'defend') { if (b.alarm == null && vis.length) { b.alarm = b.time;logB(b, `${sd.name}：奇襲を受けた`, sd.id); }if (b.alarm == null || b.time < b.alarm + b.surprise) { const g = goalOf(b);for (let i = mine.length - 1; i >= 0; i--) { const u = mine[i];if (hyp(u.pos[0] - g.pos[0], u.pos[1] - g.pos[1]) > Math.max(450, MAP.free ? ringOf(b.map) : 0)) { if (u.order.type !== 'hold') halt(u);mine.splice(i, 1); } } } }
  if (b.map.land) { const guns = mine.filter(artillery);if (guns.length && guns.length < mine.length) { leadGuns(b, sd, guns);for (const u of guns) mine.splice(mine.indexOf(u), 1); } }
- if (sd.tasks) mine = leadPlan(b, sd, mine, vis);/* 2026-12-28 an operation plan: each battalion for its own goal */
+ const all = mine;if (sd.tasks) mine = leadPlan(b, sd, mine, vis);/* 2026-12-28 an operation plan: each battalion for its own goal */
  if (sd.tasks && !mine.length);
  else if (b.map.land && sd.way) lead(b, sd, mine, vis);
  else if (b.map.land) thinkLand(b, sd, mine, vis);
@@ -39239,11 +39520,12 @@ function think(b, sd) {
   }
  } else {
   for (const u of mine) {
-   const home = objs[u.obj ?? 0] || objs[0], threat = vis.filter(e => hyp(e.pos[0] - home.pos[0], e.pos[1] - home.pos[1]) < 700).sort((p, q) => hyp(p.pos[0] - u.pos[0], p.pos[1] - u.pos[1]) - hyp(q.pos[0] - u.pos[0], q.pos[1] - u.pos[1]))[0];
+   const home = objs[u.obj ?? 0] || objs[0], threat = vis.filter(e => hyp(e.pos[0] - home.pos[0], e.pos[1] - home.pos[1]) < (MAP.free ? 2 * MAP.plan.R : 700)).sort((p, q) => hyp(p.pos[0] - u.pos[0], p.pos[1] - u.pos[1]) - hyp(q.pos[0] - u.pos[0], q.pos[1] - u.pos[1]))[0];
    if (threat && u.kind === 'veh') { if (u.order.type !== 'attack' || u.order.target !== threat.id) { u.order = {type: 'attack', target: threat.id}; u.dig = 0; } continue; }
    if (home.owner !== sd.id || u.order.type === 'attack' && !threat) { if (!(u.order.type === 'capture' && u.order.obj === home.id)) u.order = {type: 'capture', obj: home.id, off: [((mine.indexOf(u) % 4) - 1.5) * 60, 40]}; }
   }
  }
+ if (MAP.free) clearOut(b, sd, all);
  const A = sd.air;
  if ((sd.ai || sd.rough) && A.used < A.sorties && b.time >= A.ready && vis.length) {
   let best = null, bs = 0;for (const e of vis) { let s = 0; for (const f of vis) if (hyp(f.pos[0] - e.pos[0], f.pos[1] - e.pos[1]) < RULES.airRadius + 40) s += unitValue(f); if (b.units.some(m => m.side === sd.id && onField(m) && hyp(m.pos[0] - e.pos[0], m.pos[1] - e.pos[1]) < 200)) s *= .1; if (s > bs) { bs = s; best = e; } }
@@ -39462,11 +39744,11 @@ function orderLanding(w, groupId, opt = {}) {
  // A siege is fought on the same ground at every attempt, and there the landing craft fly on any land.
  const seed = (c.gen ? siegeSeed(w) + 7 : Z ? siegeSeed(w) : (w.seed || 1) * 131 + c.sys * 17 + Math.round(w.time)) >>> 0, ground = opt.land ? {kind: opt.kind ?? s.planet?.kind ?? 2, land: opt.land} : groundOf(w, c.sys, seed, opt.place || (c.gen ? genNear(w) : null)), craft = Z || ground.land ? landingCraft(w, c.units, won) : [];air = attackers(craft);
  const other = w.sides.find(sd => sd.id !== g.side && sd.home?.includes(c.sys)) || w.sides[s.held], att = Z ? g.side : 0, own = Z ? 0 : g.side === 0 ? 0 : other?.id === 0 ? 1 : null;/* where the landing side, and side 0 of the fleet battle, are in b.sides */
- const ranks = Z && R.factionBase(faction) === 'cis' && forces.some(q => q.kind === 'inf') ? {way: 'line'} : {}/* 2026-12-28 the droids out of the ships' vehicles draw up in lines, as the Separatists fight */;
- const b = c.gen ? genBattle(w, seed, ground, {...ranks, forces, air: {sorties: 0}, lift: craft.length ? {...c.lift, craft} : c.lift}) : Z ? createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: !!sd.ai, assist: !sd.ai, ...(sd.id === g.side ? {...ranks, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))}) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: [{faction, name: w.sides[g.side].name, ai: !opt.assist, assist: !!opt.assist, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift}, {faction: foe, name: foe === 'neutral' ? `${s.name}防衛軍` : R.FACTIONS[foe].name, ai: true, role: 'defend', forces: garrison(foe, s.pop || 1), air: {sorties: 0}}]});
+ const ranks = Z ? ranksOf(faction, forces) : {};
+ const b = c.gen ? genBattle(w, seed, ground, {...ranks, forces, air: {sorties: 0}, lift: craft.length ? {...c.lift, craft} : c.lift}) : Z ? createBattle(laid(w, 'fort', {seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: !!sd.ai, assist: !sd.ai, ...(sd.id === g.side ? {...ranks, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))})) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: [{faction, name: w.sides[g.side].name, ai: !opt.assist, assist: !!opt.assist, role: 'attack', forces, air: {sorties: Math.min(12, Math.ceil(air / 4))}, lift: craft.length ? {...c.lift, craft} : c.lift}, {faction: foe, name: foe === 'neutral' ? `${s.name}防衛軍` : R.FACTIONS[foe].name, ai: true, role: 'defend', forces: garrison(foe, s.pop || 1), air: {sorties: 0}}]});
  if (Z && !b.units.some(u => u.side === g.side)) return {ok: false, why: 'hold'};/* nobody would come down: a battle without an attacker has no end but its time */
  if (Z) b.sides[att].shipsDown = !c.contested;if (b.sides[att].lift?.craft && (Z || b.map.land)) b.support = supportOver(w, {sys: c.sys, side: g.side, att});const place = landPlace(w, c.sys, ground, !!Z);const lid = 'L' + (w.nextId++);skyCourses(w, {b, att, sys: c.sys, place});if (b.support) { b.world = true;skyDuty(w, {id: lid, sys: c.sys, side: g.side, att, b, place}, b.support); }start(b);const L = {id: lid, sys: c.sys, side: g.side, group: g.id, units: c.units.map(u => u.id), b, t0: w.time, acc: 0, done: false, live: !!opt.live, att, own, place, ...(c.gen ? {gen: true} : {})};
- (w.landings ||= []).push(L);if (Z) { Z.landing = L;Z.tries++;Z.state = 'fight'; }for (const x of craft) if (x.src.squad) w.squads.get(x.src.squad).landing = L.id;/* those craft do not fly sorties meanwhile */
+ (w.landings ||= []).push(L);if (Z) { if (b.map.free) (Z.lay ||= {})[c.gen ? 'generator' : 'fort'] ??= b.map.plan;Z.landing = L;Z.tries++;Z.state = 'fight'; }for (const x of craft) if (x.src.squad) w.squads.get(x.src.squad).landing = L.id;/* those craft do not fly sorties meanwhile */
  R.logEvent(w, `${s.name}${c.gen ? `の${SITES.shield.name}` : ''}へ揚陸作戦を開始（${g.name}、陸戦兵力 ${c.troops} 名）`, {side: g.side, sys: c.sys});
  if (w.result && !L.live) landingEnd(w, L);/* the fleet battle's clock stands still by now: there is nothing left that would fight it out */
  return {ok: true, landing: L};
@@ -39503,13 +39785,19 @@ const WAIT = Object.freeze({time: 600/* s ★ */, worn: .5/* ★ */, least: 120/
 function baseOf(b, sd) {
  if (sd.base) return sd.base;if (b.map.objectives.some(o => o.owner === sd.id)) return 'held';let on = 0, came = 0, due = false;
  for (const u of b.units) { if (u.side !== sd.id || u.second) continue;came += unitValue(u, u.n0 - u.pending);on += u.landed ? unitValue(u, u.n) : 0;due ||= u.pending > (u.back || 0) && !sd.away?.has(u.src?.tag);/* also those who are on their way */ }
- if (came > 0) return b.time - (sd.first ??= b.time) >= WAIT.time || on <= came * WAIT.worn && b.time - sd.first >= WAIT.least ? 'here' : null;return due && b.time - (sd.since ??= b.time) < 2 * WAIT.time ? null : 'alone';
+ if (came > 0) return b.time - (sd.first ??= b.time) >= WAIT.time + (MAP.free ? MAP.plan.land / MAP.plan.pace : 0)/* they have to get there */ || on <= came * WAIT.worn && b.time - sd.first >= WAIT.least ? 'here' : null;return due && b.time - (sd.since ??= b.time) < 2 * WAIT.time ? null : 'alone';
 }
 const awaits = (b, sd) => baseOf(b, sd) == null;
+// How the field without edges of a siege is laid out (farPlan): by all the men and vehicles that may come down, whichever ship is the first, so that the plan drawn before (planField) and every attempt have the same objectives. Kept with the siege from the first battle on.
+const ranksOf = (faction, forces) => R.factionBase(faction) === 'cis' && forces.some(q => q.kind === 'inf') ? {way: 'line'} : {}/* 2026-12-28 the droids out of the ships' vehicles draw up in lines, as the Separatists fight */;
+function laid(w, site, cfg) {
+ if (!cfg.land?.free) return cfg;const Z = w.siege, old = Z.lay?.[site];if (old) return {...cfg, lay: old};const ships = planUnits(w, Z.attacker).filter(u => u.ground?.length), faction = w.sides[Z.attacker].faction, all = landingForces(faction, ships, goingDown(w, ships, site === 'generator'));
+ return {...cfg, lay: farPlan({mission: cfg.mission, sides: cfg.sides.map(q => q.role === 'attack' && all.length ? {...q, ...ranksOf(faction, all), forces: all} : q)})};
+}
 // The battle for it: the stronghold and its garrison (clashConfig), and the attacker's own men, who come down outside of what covers it.
 function genBattle(w, seed, ground, attacker) {
  const Z = w.siege, s = w.sector.systems[Z.sys], cfg = clashConfig(w.sides[Z.attacker].faction, w.sides[Z.defender].faction, {mission: 'stronghold', site: 'shield', seed, kind: ground.kind, planetName: s.name, ground: ground.where, ...(ground.land ? {land: ground.land} : {}), names: [w.sides[Z.attacker].name, w.sides[Z.defender].name]}), of = [Z.attacker, Z.defender].map(i => w.sides[i]);
- cfg.sides[0] = {faction: of[0].faction, name: of[0].name, role: 'attack', ...attacker};if (Z.gen.force) cfg.sides[1].forces = Z.gen.force;cfg.sides.forEach((q, i) => { q.ai = !!of[i].ai;q.assist = !of[i].ai; });if (Z.attacker === 1) cfg.sides.reverse();const b = createBattle(cfg);b.sides.find(q => q.role === 'attack').mass = true;b.ward = SITES.shield.ward;return b;
+ cfg.sides[0] = {faction: of[0].faction, name: of[0].name, role: 'attack', ...attacker};if (Z.gen.force) cfg.sides[1].forces = Z.gen.force;cfg.sides.forEach((q, i) => { q.ai = !!of[i].ai;q.assist = !of[i].ai; });if (Z.attacker === 1) cfg.sides.reverse();const b = createBattle(laid(w, 'generator', cfg));b.sides.find(q => q.role === 'attack').mass = true;b.ward = SITES.shield.ward;return b;
 }
 // Once the shield is gone for good by other means nobody has to fight for the generator any more.
 function genTick(w) { const Z = w.siege, L = Z?.landing;if (L?.gen && !L.b.result && !genOpen(w)) finish(L.b, Z.attacker, 'opened'); }
@@ -39517,7 +39805,7 @@ function genTick(w) { const Z = w.siege, L = Z?.landing;if (L?.gen && !L.b.resul
 // fleet battle is over nobody calls this but the page that shows it.
 // Which side has a ship that fights high enough over the field to look down on it: [by the number of the side on the ground]. ★ from 20 degrees over the level up, and no further off than .far (m).
 const SKY_SIGHT = Object.freeze({up: 20 * Math.PI / 180, far: 1.2e6});
-function skySight(w, L) { if (!L.place) return null;inField(L.b.map);const out = [false, false];for (const u of R.systemUnits(w, L.sys)) { const k = u.side === L.side ? L.att : 1 - L.att;if (!out[k] && !u.warp && R.fighting(u)) { const q = Globe.look(L.place, MAP.W / 2, MAP.H / 2, 0, u.pos);if (q.up >= SKY_SIGHT.up && q.d <= SKY_SIGHT.far) out[k] = true; } }return out; }
+function skySight(w, L) { if (!L.place) return null;inField(L.b.map);const out = [false, false];for (const u of R.systemUnits(w, L.sys)) { const k = u.side === L.side ? L.att : 1 - L.att;if (!out[k] && !u.warp && R.fighting(u)) { const q = Globe.look(L.place, midX(), midY(), 0, u.pos);if (q.up >= SKY_SIGHT.up && q.d <= SKY_SIGHT.far) out[k] = true; } }return out; }
 function landingTick(w, dt) {
  genTick(w);if (w.result && dt !== Infinity) { const on = (w.landings || []).filter(L => !L.done && !L.b.result);if (on.length) R.afterStep(w, [...new Set(on.map(L => L.sys))], dt); }
  for (const L of w.landings || []) {
@@ -39581,7 +39869,7 @@ function planArmy(w, side) {
 function planField(w, site = 'fort', place = null) {
  const Z = w?.siege;if (!Z) return null;const L = Z.landing;if (L && !!L.gen === (site === 'generator')) return {map: L.b.map, goal: L.b.goal || null, lz: L.b.sides[L.att].lz, forts: L.b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
  const gen = site === 'generator';if (gen && !genOpen(w)) return null;const s = w.sector.systems[Z.sys], seed = ((w.seed || 1) * 131 + Z.sys * 17 + (gen ? 7 : 0)) >>> 0, ground = groundOf(w, Z.sys, seed, place), men = [{kind: 'inf', name: '', troops: 1}];
- const b = gen ? genBattle(w, seed, ground, {forces: men}) : createBattle({seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: true, ...(sd.id === Z.attacker ? {role: 'attack', forces: men} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))});
+ const b = gen ? genBattle(w, seed, ground, {forces: men}) : createBattle(laid(w, 'fort', {seed, planet: {kind: ground.kind, name: s.name, ...ground.where}, ...(ground.land ? {land: ground.land} : {}), sides: w.sides.map(sd => ({faction: sd.faction, name: sd.name, ai: true, ...(sd.id === Z.attacker ? {role: 'attack', forces: men} : {role: 'defend', forces: Z.force, air: {sorties: 0}})}))}));
  return {map: b.map, goal: b.goal || null, lz: b.sides[Z.attacker].lz, forts: b.units.filter(u => u.kind === 'fort' && u.n > 0).map(u => ({pos: [...u.pos], key: u.key || 'fort'}))};
 }
 // A plan to begin with, from the fleet and the troops there are: into the system, the enemy's ships, the shield, its generator, then the fortress, one objective after another, the last battalion of four or more kept back.
@@ -39638,7 +39926,7 @@ function armyOrder(w, side, order_ = {}) {
  const b = L.b, sd = b.sides[L.att], keys = new Set(bnList(o.who).map(bnKey)), own = b.units.filter(u => u.side === L.att && keys.has(unitBn(u)) && u.n + u.pending > 0);if (!own.length) return no('who');inField(b.map);
  sd.byPlan ||= {};const goes = t => !!t && (t.obj != null || !!t.at), now = k => goes(sd.byPlan[k]) ? sd.byPlan[k] : goes(sd.planned?.[k]) ? sd.planned[k] : {}, give = (k, t) => { sd.byPlan[k] = t;for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;delete u.sentTo;if (u.order.plan) u.order = {type: 'hold'}; } }, first = [...keys].map(now).find(goes) || {obj: sd.focus ?? b.goal?.obj ?? null};let done = true, close = 0;
  if (o.act === 'rush') for (const k of keys) { const t = now(k), next = t.act === 'go' ? t : P.steps.find(q => q.act === 'advance' && ['wait', 'on'].includes(q.state) && (planWho(P, q.who)?.includes(k) ?? true))?.to || {};give(k, {act: 'go', obj: next.obj ?? b.goal?.obj ?? first.obj ?? null, ...(next.at ? {at: next.at} : {}), rush: true}); }
- else if (o.act === 'goal') { const at = atOk(o.to?.at) ? [clamp(o.to.at[0], 10, MAP.W - 10), clamp(o.to.at[1], 10, MAP.H - 10)] : null;if (!at && !(objOk(o.to?.obj) && b.map.objectives[o.to.obj])) return no('goal');for (const k of keys) give(k, at ? {act: 'go', at} : {act: 'go', obj: o.to.obj}); }
+ else if (o.act === 'goal') { const at = atOk(o.to?.at) ? [kept(o.to.at[0], 10, MAP.W - 10), kept(o.to.at[1], 10, MAP.H - 10)] : null;if (!at && !(objOk(o.to?.obj) && b.map.objectives[o.to.obj])) return no('goal');for (const k of keys) give(k, at ? {act: 'go', at} : {act: 'go', obj: o.to.obj}); }
  else if (o.act === 'stop') for (const k of keys) give(k, {act: 'stop'});
  else if (o.act === 'go') for (const k of keys) { delete sd.byPlan[k];for (const u of b.units) if (u.side === L.att && unitBn(u) === k) { u.byHand = false;delete u.sentTo; } }
  else if (o.act === 'reserve') { const want = Array.isArray(o.to) ? new Set(bnList(o.to).map(bnKey)) : null, all = [...new Set(b.units.filter(u => u.side === L.att && u.n + u.pending > 0).map(unitBn))].filter(k => k && !keys.has(k) && planRole(P, k) === 'reserve' && !sd.byPlan[k] && (!want || want.has(k)));if (!all.length) return no('reserve');if (first.obj == null && !first.at) return no('goal');for (const k of want ? all : all.slice(0, 1)) give(k, {act: 'go', ...(first.at ? {at: first.at} : {obj: first.obj}), rush: true}); }
@@ -39702,7 +39990,7 @@ const PLAN_DO = {
   if (sd.hold > b.time) return;const share = landedShare(b, L.att), some = b.units.some(u => u.side === L.att && u.n > 0 && u.landed);return some && (share >= (q.v ?? (L.gen ? PLAN.gen : PLAN.land)) || b.time - (sd.hold || 0) > PLAN.most || !b.landers.some(x => x.side === L.att && x.lost == null && b.time < x.t3) && !b.units.some(u => u.side === L.att && aloft(u) > 0 && !(u.second && awaits(b, sd)) && !sd.away?.has(u.src?.tag))) || undefined; },
  advance(w, P, q) {
   const gen = q.to?.site === 'generator';if (gen ? !genOpen(w) : w.siege.state === 'taken') return true;const L = planLanding(w, P);if (!L || !!L.gen !== gen) return q.L ? false : undefined;q.L = L.id;const b = L.b, o = b.map.objectives[q.to?.obj ?? b.goal?.obj];
-  if (q.to?.at) { const us = b.units.filter(u => u.side === L.att && onField(u) && (planWho(P, q.who)?.includes(unitBn(u)) ?? true));if (us.length && us.filter(u => hyp(u.pos[0] - q.to.at[0], u.pos[1] - q.to.at[1]) < OBJ_RADIUS + 100).length >= us.length * .6) return true; }else if (!gen && o?.owner === L.att) return true;
+  if (q.to?.at) { const us = b.units.filter(u => u.side === L.att && onField(u) && (planWho(P, q.who)?.includes(unitBn(u)) ?? true));if (us.length && us.filter(u => hyp(u.pos[0] - q.to.at[0], u.pos[1] - q.to.at[1]) < ringOf(b.map) + 100).length >= us.length * .6) return true; }else if (!gen && o?.owner === L.att) return true;
   if (planLeft(b, L.att, planWho(P, q.who)) < PLAN.worn) { q.why = '部隊が壊滅';return false; } },
  hold() { return true; }
 };
@@ -39732,13 +40020,13 @@ function leadPlan(b, sd, mine, vis) {
   if (t.act !== 'go') { delete u.force;delete u.sentTo;if (u.order.type !== 'hold' && !(u.order.type === 'move' && !u.order.plan && !(t.act === 'stop'))/* clear of the ramp (flightTick) */ && !(u.join && t.act === 'stay' && u.order.type === 'join')) u.order = {type: 'hold'};continue; }
   const k = t.at ? 'p' + t.at.map(Math.round).join() : 'o' + t.obj;if (!force.has(k)) force.set(k, {t, us: []});force.get(k).us.push(u);u.force = k;
  }
- sd.forces ||= {};const main = sd.way === 'line' ? [...force].filter(([, f]) => !f.t.at).sort((p, q) => q[1].us.length - p[1].us.length)[0]?.[0] : null;delete sd.only;
+ sd.forces ||= {};if (MAP.free) sd.shades ||= new Map();/* one for all its forces */const main = sd.way === 'line' ? [...force].filter(([, f]) => !f.t.at).sort((p, q) => q[1].us.length - p[1].us.length)[0]?.[0] : null;delete sd.only;
  for (const [k, {t, us}] of force) {
-  if (t.at) { const go = us.filter(u => u.sentTo !== k && !(u.aboard > 0));if (go.length) { const to = b.map.land ? settle(b, go, go.length > 1 ? arrange(b, go, t.at) : [t.at]) : go.map((u, i) => [clamp(t.at[0] + (i - (go.length - 1) / 2) * 70, 10, MAP.W - 10), t.at[1]]);go.forEach((u, i) => { u.order = {type: 'move', to: [clamp(to[i][0], 10, MAP.W - 10), clamp(to[i][1], 10, MAP.H - 10)], plan: true};u.sentTo = k;u.dig = 0;u.pathTo = null; }); }continue; }
+  if (t.at) { const go = us.filter(u => u.sentTo !== k && !(u.aboard > 0));if (go.length) { const to = b.map.land ? settle(b, go, go.length > 1 ? arrange(b, go, t.at) : [t.at]) : go.map((u, i) => [clamp(t.at[0] + (i - (go.length - 1) / 2) * 70, 10, MAP.W - 10), t.at[1]]);go.forEach((u, i) => { u.order = {type: 'move', to: [kept(to[i][0], 10, MAP.W - 10), kept(to[i][1], 10, MAP.H - 10)], plan: true};u.sentTo = k;u.dig = 0;u.pathTo = null; }); }continue; }
   const o = b.map.objectives[t.obj];if (!o) { free.push(...us);continue; }for (const u of us) delete u.sentTo;
   if (k === main && b.map.land) { sd.focus = o.id;sd.only = sd.off = true;lead(b, sd, us, vis);sd.forces[k] = {};continue; }/* the Separatists' line: the largest of the forces draws up in it */for (const u of us) if (u.rank) { u.rank = null;u.order = {type: 'hold'}; }
   const q = Object.assign(Object.create(sd), sd.forces[k], {focus: o.id, off: true, only: true});if (b.map.land) thinkLand(b, q, us, vis);else thinkFlat(b, us, vis, o);
-  sd.forces[k] = {van: q.van ?? null, rear: q.rear ?? null};
+  sd.forces[k] = {van: q.van ?? null, rear: q.rear ?? null, ...(MAP.free ? {on: q.on, in: q.in} : {})};
  }
  for (const k of Object.keys(sd.forces)) if (!force.has(k)) delete sd.forces[k];return free;
 }
@@ -39749,7 +40037,7 @@ const landingAt = (w, sys) => (w.landings || []).filter(L => L.sys === sys).slic
 const onField_ = f => typeof f !== 'function' ? f : function (x, ...a) { const m = x?.map?.W ? x.map : x?.W && x?.t ? x : null;if (m) inField(m);return f(x, ...a); };
 const ALL = {VD_FORMAT, VD_VERSION, PLATFORMS, DRIVES, BODY_FORMS, MOUNTS, VWEAPONS, VD_LIMITS, VD_K, EXAMPLE_KEYS, normalizeVehicleDesign, groundWeapon, vehicleStats, exampleDesign, vehicleKey, registerVehicleDesign, vehicleProfile,
   tell, warded, recordsFor, FIRES, firesOf, prepare, fireAt, firesLeft, LOB, lobWay, artillery, artilleryOf, heaviest, landable, dutyOf, MAP, TERRAIN, PLANET_TERRAIN, RULES, INFANTRY, FORT, ORDER_TYPES, REASONS, OBJ_RADIUS, LZ_ROWS, makeMap, terrainAt, los, forcesFromRegiments, garrison, createBattle, order, command, deploy, start, airStrike, step, body, strengthOf, gunsOf, autoResolve, withdraw, applyLosses, summary, strength, resultText, unitValue,
- gunsStep, lobFire, DEPTH, TASKS, depthForces, depthOf, depthOrder, depthUnit, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, landingShip, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, BASE, fromBase, landingForces, SITES, WAVE, HOP, MEN_NAME, MISSIONS, MARCH, companies, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, reinforce, skyWays, skyLanders, landerAt, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, skyThere, skyPlace, skyField, skyPost, skyDuty, holdFor, landNow, setYield, holdLanding, bombard, shipGone, shipAway, PLAN, PLAN_ACTS, PLAN_WHY, PLAN_WHEN, planArmy, planField, planDraft, planSet, planOf, planEdit, planInfo, planTick, armyOrder};
+ gunsStep, lobFire, DEPTH, TASKS, depthForces, depthOf, depthOrder, depthUnit, DRILL_STEPS, drillConfig, campaignDrill, liftOf, LANDING_WHY, landingCheck, orderLanding, landingTick, landingEnd, landingAt, landingDefender, LAND, SWIFT, aside, FLIGHT, SHIP_DOWN, shipLift, shipCraft, landingShip, shipSpot, craftDescent, liftCraft, FORMS, FORM, formation, attach, lineUp, platoons, ARMIES, WAYS, wayName, armiesOf, wholeOf, BIRD, birdLoads, birdOf, birdsOf, SQUAD, DRILL, makeArmy, clashConfig, armyFor, BASE, fromBase, landingForces, SITES, WAVE, HOP, MEN_NAME, MISSIONS, MARCH, companies, DEEP, RANK, RAID, JEDI, INFANTRY, groupOf, groups, arrange, aimOf, doing, wayOn, canGo, legsOf, reinforce, skyWays, skyLanders, landerAt, AIR, FLAK, CORPS, standby, groundAt, skyFree, airOf, byAir, SKYFIRE, SKY_GUARD, CRAFT_WAY, craftWay, skyGun, skyRole, skyMarks, skyRow, skyShot, skyRate, skyHeavy, fieldOf, skyView, skySweep, skyLine, skyMuzzle, garrisonLeft, SUPPORT, supportOver, supportShip, skyThere, skyPlace, skyField, skyPost, skyDuty, holdFor, landNow, setYield, holdLanding, bombard, shipGone, shipAway, PLAN, PLAN_ACTS, PLAN_WHY, PLAN_WHEN, planArmy, planField, planDraft, planSet, planOf, planEdit, planInfo, planTick, armyOrder};
 for (const k of Object.keys(ALL)) if (k !== 'makeMap' && k !== 'createBattle') ALL[k] = onField_(ALL[k]);
 ALL.makeMap = (seed, kind, biome, lie) => { inField(null);return makeMap(seed, kind, biome, lie); };ALL.whereOf = whereOf;ALL.groundOf = groundOf;ALL.placeOf = placeOf;ALL.terrainShares = terrainShares;ALL.FIELD = FIELD;return ALL;
 })();
