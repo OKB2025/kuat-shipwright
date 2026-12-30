@@ -27,6 +27,10 @@ test('the next time it is taken from the device, by the Worker that is there, an
  const f=await q.Y.request('fleet',{design:structuredClone(d),trial:true}),one=client(device(),{pace:()=>null});await one.start();const f1=await one.Y.request('fleet',{design:structuredClone(d),trial:true});assert.deepEqual(answer(f),answer(f1));
  const ids=f.design.fits.map(q=>q.id),dirs=ids.flatMap(()=>[0,1,0]),rays=[];for(const y of [q.Y,one.Y])rays.push(await y.request('trialRays',{ids,dirs}));assert.equal(rays[0].ready,true,'the Worker that stays holds the ship that is flown');assert.deepEqual([...rays[0].clear],[...rays[1].clear]);
 });
+test('a trial that finds another ship in the Worker of the design screen: made once, by others, and taken from the device',async()=>{
+ const {d}=kept,q=client(device());await q.start();const r=await q.Y.request('fleet',{design:structuredClone(d),trial:true,lean:true,profileKnown:true,statsKnown:true});assert.equal(r.src,'disk');assert.equal(r.geoCached,true,'the model is not made a second time');
+ assert.deepEqual(q.made[0].sent.map(m=>[m.type,!!m.keptOnly,!!m.lean].join()),['fleet,true,true','fleet,false,false']);assert.ok(q.made.slice(1).every(w=>w.ended));
+});
 test('two asks for heavy designs wait for one another, and a light one does not',async()=>{
  const {d}=kept,q=client(device(),{pace:p=>p.design.name==='light'?null:{ms:1,rest:0,care:2}});await q.start();const both=await Promise.all([q.Y.request('fleet',{design:structuredClone(d),statsOnly:true}),q.Y.request('fleet',{design:{...structuredClone(d),name:'other'},statsOnly:true}),q.Y.request('fleet',{design:{...structuredClone(d),name:'light'},statsOnly:true})]);
  assert.deepEqual(both.map(r=>r.src),['made','made','built']);assert.equal(both[1].design.name,'other');assert.equal(sig(both[0].stats),sig(kept.whole.stats));const firsts=q.made.map(w=>w.sent.findIndex(m=>m.type==='make')).map((i,k)=>i>=0?k:-1).filter(k=>k>=0);assert.equal(firsts.length,2);

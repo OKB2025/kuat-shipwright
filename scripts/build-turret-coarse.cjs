@@ -106,12 +106,24 @@ function pieces(C, id, far) {
 }
 const tone = (a, code) => { const h = code ? a.palette[code - 1] : '#c8ccd0'; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); };
 
+// The triangles on either side of a plane across the axis k at v, those it goes through cut there.
+function sides(T, k, v) {
+  return [1, -1].map(sg => T.flatMap(t => { const Q = []; t.forEach((p, i) => { const q = t[(i + 1) % 3], a = (v - p[k]) * sg, b = (v - q[k]) * sg; if (a >= 0) Q.push(p); if (a * b < 0) Q.push(add(p, mul(sub(q, p), a / (a - b)))); }); return Q.slice(2).map((q, i) => [Q[0], Q[i + 1], q]); }));
+}
 // → {errorM, bodies: [{part, code, P, F}]}
-function coarse(C, id, share = SHARE) {
+const FAR = .25/* of the gun's greatest measure: one whose bodies stand farther off than this is made again with its hollow pieces in two (parted) */;
+function coarse(C, id, share = SHARE, parted = false) {
   const a = C.REFERENCE_ASSETS[id], span = Math.max(...a.size), E = span * share, full = pieces(C, id, false), near = [0, 1, 2].map(part => nearTo(full.filter(c => c.part === part).flatMap(c => c.T), Math.max(span / 24, E * .5))), G = grid(span, 60), out = [];
   const bulge = (B, part) => { if (B.bulge === undefined) { B.bulge = 0; for (const p of sprinkle(B.T, E * .6)) { B.bulge = Math.max(B.bulge, near[part](p, E * 1.02)); if (B.bulge > E) break; } } return B.bulge; };
   const apart = (p, q) => len(sub(tone(a, p), tone(a, q))) > 75, most = m => [...m].sort((p, q) => q[1] - p[1])[0][0], measure = c => { c.B = simple(c.V, c.cover, E); c.size = c.B ? c.B.T.length : 99; return c; };
-  const all = pieces(C, id, true).map((c, i) => { const P = c.T.flat(), on = G.draw(c.T), cover = G.area(on); return measure({id: String(i), part: c.part, V: corners(P), on, cover, colours: new Map([[c.code, cover]]), lo: [0, 1, 2].map(k => Math.min(...P.map(p => p[k]))), hi: [0, 1, 2].map(k => Math.max(...P.map(p => p[k])))}); });
+  const piece = (c, i) => { const P = c.T.flat(), on = G.draw(c.T), cover = G.area(on); return measure({id: String(i), part: c.part, T: c.T, V: corners(P), on, cover, colours: new Map([[c.code, cover]]), lo: [0, 1, 2].map(k => Math.min(...P.map(p => p[k]))), hi: [0, 1, 2].map(k => Math.max(...P.map(p => p[k])))}); }; let all = pieces(C, id, true).map(piece);
+  // 2026-12-30 A wide rim with a narrow well below it: one convex body round both stands far outside of the well. It is cut across where the two halves fit best, and each half once more if need be.
+  if (parted) for (let g = 0; g < 2; g++) all = all.flatMap(c => {
+    if (!c.B || bulge(c.B, c.part) <= E) return [c]; let best = null, least = Infinity;
+    for (let k = 0; k < 3; k++) for (let n = 1; n < 12; n++) { const v = c.lo[k] + (c.hi[k] - c.lo[k]) * n / 12, two = sides(c.T, k, v); if (two.some(T => T.length < 4)) continue;
+      const B = two.map(T => { const V = corners(T.flat()), F = hull(V); return F && body(V, F); }); if (B.some(b => !b)) continue; const m = Math.max(...B.map(b => { let q = 0; for (const p of sprinkle(b.T, E)) q = Math.max(q, near[c.part](p, 9 * E)); return q; })); if (m < least - 1e-6) { least = m; best = two; } }
+    return best ? best.map((T, i) => piece({part: c.part, code: [...c.colours][0][0], T}, c.id + 'ab'[i])) : [c];
+  });
   // Two become one where few faces are lost by it: they touch or nearly do, their colours are alike or one shows little beside the other, and the hull round both is hardly larger in the picture than they are.
   const join = (p, q) => {
     const m = {id: p.id + '.' + q.id, part: p.part, colours: new Map(p.colours), lo: p.lo.map((v, k) => Math.min(v, q.lo[k])), hi: p.hi.map((v, k) => Math.max(v, q.hi[k]))}; for (const [k, v] of q.colours) m.colours.set(k, (m.colours.get(k) || 0) + v);
@@ -131,7 +143,8 @@ function coarse(C, id, share = SHARE) {
   }
   // As they will be stored, so that the measure is of what is drawn.
   for (const b of out) b.P = b.P.map(p => p.map((v, k) => Math.round(v / a.size[k] * UNIT) / UNIT * a.size[k]));
-  return {errorM: Math.ceil(Math.max(E, a.lod.errorM/* never before the distant view */, stray(full, out, E * .5)) * 1e4) / 1e4, bodies: out};
+  const errorM = Math.ceil(Math.max(E, a.lod.errorM/* never before the distant view */, stray(full, out, E * .5)) * 1e4) / 1e4;if (errorM >= FAR * span && !parted) { const q = coarse(C, id, share, true); if (q.errorM < errorM) return q; }
+  return {errorM, bodies: out};
 }
 // How far the bodies and the full model stand apart: the greater of what any place on the one is from the other, each of the three parts by itself, for they turn apart (as one whole and at rest, a barrel's
 // root within the housing counted for nothing: 23 of the 82 guns stood up to 1.8 times as far off as was stated). What lies within another body of its part is not seen. full: pieces(…); a part without a body: all of it.
