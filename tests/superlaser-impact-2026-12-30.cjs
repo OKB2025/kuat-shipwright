@@ -47,3 +47,7 @@ test('a beam stays one beam between its reports, and its line reaches the planet
 test('its size goes by the cube root of the energy, and is as many metres on any world',()=>{
  const m=gfx.match(/const strikeSize = (.*?), STRIKE_LONG/);assert.ok(m);const size=vm.runInNewContext('('+m[1]+')');assert.ok(Math.abs(size(16,6.4e6)/size(2,6.4e6)-2)<1e-9);assert.ok(Math.abs(size(2,3.2e6)/size(2,6.4e6)-2)<1e-9);
 });
+test('the chosen output is for one flight, and the heat of a shot goes by what it fired',()=>{
+ assert.ok(/swSelect='all';trial\.swPower=null/.test(app)&&/swSelect:'all',swPower:null/.test(app));
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(/heatSwShot\(u,w,shotTT\)/.test(core)&&/swOverload\(u,w,keep\?x\.beamEnergyTT:0\)/.test(core));
+});

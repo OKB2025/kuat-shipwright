@@ -16760,7 +16760,7 @@ function swDecay(u,dt,ctx){
  if(u.over?.length){for(const o of u.over)o.t-=dt;u.over=u.over.filter(o=>o.t>0);}
  syncPowerLossDisabled(u,ctx);
 }
-function swOverload(u,w){const C=SW_COMBAT[w.k];u.over=u.over||[];u.over.push({r:w.r,k:(w.Pshare||0)*(1-C.over.floor),t:C.over.T,T:C.over.T});heatSwShot(u,w);}
+function swOverload(u,w,shotTT){const C=SW_COMBAT[w.k];u.over=u.over||[];u.over.push({r:w.r,k:(w.Pshare||0)*(1-C.over.floor),t:C.over.T,T:C.over.T});heatSwShot(u,w,shotTT);}
 // The pulse: stopped by shields first, then it guts the middle section.
 // The face of the target's middle section that a superweapon strikes: the one turned most toward the
 // firing ship, weighted by its area (a bow-on target's middle section has little or no fore face).
@@ -16825,7 +16825,7 @@ function ionFire(u,w,x,i,o,DMG){
 // charge to 0 for every weapon while the superlaser's store stayed, so its next shot took a full 24 hours and the
 // store grew past its capacity.)
 function swCoolDone(u,w,x){const keep=SW_COMBAT[w.k]?.shipShare>0,strict=u.p?.energyModel?.version===1;x.st='charge';x.c=keep?clamp(strict?(x.storedJ||0)/Math.max(1,swEnergyTT(w)*TT):x.c||0,0,1):0;if(x.c>=1)x.st='ready';}
-function swBeamFinish(u,w,x){const keep=SW_COMBAT[w.k].shipShare>0;/* a superlaser keeps the charge its ship shot did not use */if(!keep)superweaponDischarge(u,(u.p.sw||[]).indexOf(w),(x.storedJ||0)/TT,true);x.st='cool';x.t=SW_COMBAT[w.k].over.T;x.c=keep?clamp(u.p.energyModel?.version===1?(x.storedJ||0)/Math.max(1,swEnergyTT(w)*TT):x.cLeft||0,0,1):0;delete x.cLeft;x.fireNow=false;x.free=false;x.tgt=null;x.beamRemainingTT=0;swOverload(u,w);}
+function swBeamFinish(u,w,x){const keep=SW_COMBAT[w.k].shipShare>0;/* a superlaser keeps the charge its ship shot did not use */if(!keep)superweaponDischarge(u,(u.p.sw||[]).indexOf(w),(x.storedJ||0)/TT,true);x.st='cool';x.t=SW_COMBAT[w.k].over.T;x.c=keep?clamp(u.p.energyModel?.version===1?(x.storedJ||0)/Math.max(1,swEnergyTT(w)*TT):x.cLeft||0,0,1):0;delete x.cLeft;x.fireNow=false;x.free=false;x.tgt=null;x.beamRemainingTT=0;swOverload(u,w,keep?x.beamEnergyTT:0);}
 function swBeamStep(u,w,x,i,dt,o,started=false){const C=SW_COMBAT[w.k],slice=Math.min(Math.max(0,dt),Math.max(0,x.t)),trace=swBeamTrace(u,w,o.all||o.foes),want=slice>=x.t-1e-12?(x.beamSpendsWholeStore?swEnergyTT(w):Math.max(0,x.beamRemainingTT||0)):Math.min(Math.max(0,x.beamRemainingTT||0),Math.max(0,x.beamEnergyTT||0)*slice/C.beamT),physical=superweaponDischarge(u,i,want),amt=physical*(u.p.energyModel?.version===1?clamp(o.damage??1,0,1):Math.max(0,o.damage??1));
  // What is left of the shot is counted in the energy taken from the store (the shot's size: 2 ZT for a ship shot),
  // not in what left as the beam (98% of it): counted in the beam, the last slice took the 2% of all the others too.
@@ -25970,7 +25970,7 @@ function heatRunThrottle(u,h,H,madeJ,dt){
  h.runPrev={k,rate,x};h.runK=next;
 }
 function heatSwCharge(u,i,dE){const h=heatOf(u);if(h&&dE>0)h.esw[i]=(h.esw[i]||0)+HEAT.waste.sw*dE;}
-function heatSwShot(u,w){if(u.p.energyModel?.version===1)return;shipHeatAdd(u,HEAT.swShot*(w.k==='hion'?(w.Emax||SW_COMBAT.hion.E):swShipShotTT(w))*TT,null,'superweapon-shot');}
+function heatSwShot(u,w,shotTT){if(u.p.energyModel?.version===1)return;shipHeatAdd(u,HEAT.swShot*(w.k==='hion'?(w.Emax||SW_COMBAT.hion.E):shotTT||swShipShotTT(w))*TT,null,'superweapon-shot');}
 // The hold is the AI's own caution: a pilot, and an explicit order to fire (x.fireNow.command, the fleet's 発射
 // order), are not held (tests/superweapon-firing-heat.cjs).
 function heatSwHold(u,w,x){if(!HEAT.swInterlock||u.manual||x?.fireNow?.command)return false;const h=heatOf(u);if(!h?.online)return true;
