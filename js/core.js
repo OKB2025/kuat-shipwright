@@ -10751,8 +10751,8 @@ const VEHICLE_LOAD_CODES=Object.keys(VEHICLE_LOADS).sort((a,b)=>VEHICLE_LOADS[b]
 // The bundled design a vehicle of this name or type is, or null. The code stands in the name as a word of its own (AT-ST/A before AT-ST).
 function vehicleLoadKey(v){
  const by=Object.hasOwn(VEHICLE_LOAD_BY_TYPE,v?.type)?VEHICLE_LOAD_BY_TYPE[v.type]:null;if(by)return by;if(v?.type)return null;
- const name=typeof v?.name==='string'?v.name.toUpperCase():'',word=/[A-Z0-9]/;if(!name)return null;
- for(const k of VEHICLE_LOAD_CODES){const c=VEHICLE_LOADS[k].code.toUpperCase(),i=name.indexOf(c);if(i>=0&&!(i>0&&word.test(name[i-1]))&&!(i+c.length<name.length&&word.test(name[i+c.length])))return k;}
+ const name=typeof v?.name==='string'?v.name.toUpperCase().replace('(RAILCANNON)','(RAILGUN)')/* 2026-12-30 the two are one word: the examples' names say Railcannon, the codes and rows saved before Railgun */:'',word=/[A-Z0-9]/;if(!name)return null;
+ for(const k of VEHICLE_LOAD_CODES){const c=VEHICLE_LOADS[k].code.toUpperCase().replace('(RAILCANNON)','(RAILGUN)'),i=name.indexOf(c);if(i>=0&&!(i>0&&word.test(name[i-1]))&&!(i+c.length<name.length&&word.test(name[i+c.length])))return k;}
  const t=vehicleTypeOf(name);return Object.hasOwn(VEHICLE_LOAD_BY_TYPE,t)?VEHICLE_LOAD_BY_TYPE[t]:null;
 }
 // The vehicle type a name tells (VEHICLE_HINTS), its Latin letters a word of their own (no AAT in an LAAT), or null.
@@ -28443,7 +28443,7 @@ const exampleCraftKeys={};
 {const blueprints=typeof YardFleetData!=='undefined'&&YardFleetData?.blueprints||{};
  for(const ex of Object.keys(blueprints).sort()){const b=blueprints[ex];if(!b?.listing?.craft||!b.craft)continue;let key=null;
   try{key=registerDesignCraft(b.craft);}catch(error){console.error('Bundled craft '+ex+' cannot be registered',error);}
-  if(!key)continue;CRAFT[key].faction=b.listing.faction;CRAFT[key].example=ex;CRAFT[key].name=b.craft.name||CRAFT[key].name/* a bundled design is not marked as the player's own（設計機） */;exampleCraftKeys[ex]=key;}}
+  if(!key)continue;CRAFT[key].faction=b.listing.faction;CRAFT[key].example=ex;CRAFT[key].name=b.listing.name||b.craft.name||CRAFT[key].name;if(b.listing.short)CRAFT[key].short=b.listing.short/* 2026-12-30 the names of the screen: data/examples/names.json *//* a bundled design is not marked as the player's own（設計機） */;exampleCraftKeys[ex]=key;}}
 // 2026-12-28 The keys of the types that had no design (Core.FORMER_CRAFT_TYPES) stay as other names of their designed craft, so that a fleet, a file or a battle that has one flies it; they stand in no list (not enumerable).
 for(const [old,[ex]] of Object.entries(C.FORMER_CRAFT_TYPES)){const c=CRAFT[exampleCraftKeys[ex]];if(!c||Object.hasOwn(CRAFT,old))continue;Object.defineProperty(CRAFT,old,{value:c,writable:true,configurable:true});C.registerDesignLift(old,c.snapshot.craft.carry);}
 // A craft with strike ordnance can fly strike runs (the fleet battle's fleetAirRole draws the same line).

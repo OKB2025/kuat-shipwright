@@ -890,7 +890,7 @@ function derivedOpen() {
 async function derivedId(job, djson) {
   const model = derivedModel(); if (!model) return null;
   const wells = on => on ? '#w' + C.GRAVITY_WELL.version : '';/* 2026-12-28 a design with gravity well projectors: its figures go by their law too */
-  if (job.key) { const asset = exampleAsset(job.key); return asset ? model + 'k:' + asset.jsonSha256 + wells(!!exampleRow(job.key)?.p?.gravityWell) + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key : '')/* its figures carry its own name */ : null; }
+  if (job.key) { const asset = exampleAsset(job.key); return asset ? model + 'k:' + asset.jsonSha256 + wells(!!exampleRow(job.key)?.p?.gravityWell) + (job.paint ? '#' + job.paint : '') + (exampleVariant(job.key)?.name ? '@' + job.key + ':' + exampleVariant(job.key).name/* 2026-12-30 the name too: figures kept on the device under an earlier one are not taken */ : '')/* its figures carry its own name */ : null; }
   if (!djson || typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') return null;
   return model + 'd:' + await sha256Hex(new TextEncoder().encode(djson)) + wells(djson.includes('"gravityWell')) + (djson.includes('"moncal_pod_') ? '#p1' : '')/* 2026-12-28 a design with Mon Calamari gun pods: they count as closed bodies round a gun (Core.podWhole) */ + (/"type":"(?:laat|laatc|lambda|sentinel|barge|itt|apc)"/.test(djson) ? '#t1' : '')/* 2026-12-28 an older design that plans one of the craft or carriers that are designs now (Core.FORMER_CRAFT_TYPES) */ + (/"ref":"walker_landing_craft"/.test(djson) ? '#l1' : '')/* 2026-12-29 one that plans the Walker Landing Craft (Core.RETIRED_LANDERS) */;
 }
