@@ -15856,10 +15856,18 @@ function hitRound(m,from){
 }
 // What a living unit suffers inside, read from Core's own state after every step (dt: the step): a part destroyed, a section lost, fires. Nothing for one seen for the first time, nor for a dead one (its own scene follows).
 const woundOf=new WeakMap();
+// 2026-12-31 (docs/jump-blocked-2026-12-30.md) The calculation gives a shot's hit in the step it is fired in; the bolt drawn for it flies the way there. In a fleet battle what a ship suffers under fire is shown, and told,
+// when the first of those bolts is there: his stern broke open before a gun was seen to fire. ms on the clock on the wall; none where two hulls have just met.
+function hitLag(u){
+ const B=trial.battle,w=trial.rts?.w;if(!B?.rts||!w||!u?.pos||u.lastBump&&w.time-u.lastBump.t<R.TICK+1e-6)return 0;let s=Infinity;
+ for(const a of B.b.units)if(a.firingAt===u.id&&!a.dead&&a.pos)s=Math.min(s,Math.max(0,C.len(C.sub(a.pos,u.pos))-(a.p.len+u.p.len)/4)/(C.fleetBoltMps?.(a.p)||TRIAL_GUN.boltSpeed));
+ return Number.isFinite(s)?Math.min(3,s+.1)*1000:0;
+}
 function fxWounds(dt){
  const B=trial.battle;if(!B)return;const list=B.rts?[...voy.w.units.values()].filter(u=>u.sys===trial.rts.sys||u.manual):B.b.units,q=trial.wounds||(trial.wounds=[]);
  for(const u of list){if(u.absent||u.hidden||!u.mods)continue;const w=woundOf.get(u),seen=performance.now();if(!w||u.dead||w.mods.length!==u.mods.length||seen-w.seen>3000/* 2026-12-27 out of sight for a while: what it lost meanwhile does not blow up now */){if(!u.dead)woundOf.set(u,{seen,mods:[...u.mods],lost:u.secLost?.length||0,smoke:0,pop:rnd(.5,2)});continue;}w.seen=seen;
   const L=u.p.len,sec=u.secLost?.length||0,far=tv.len(tv.sub(spaceWorld(u),trial.P))>Math.max(HIT.near,L*40);let n=0;
+  if(B.rts&&(sec>w.lost||u.mods.some((m,i)=>w.mods[i]>0&&m<=0))){w.due??=seen+hitLag(u);if(seen<w.due)continue;}w.due=null;/* the bolts are still on their way (hitLag) */
   if(sec>w.lost)for(const si of u.secLost.slice(w.lost)){if(far){const p=woundPoint(u,si);if(p)hullBurn(u,p.pos,L*.24,1);continue;}for(let k=0;k<5;k++)q.push({t:k*.16+rnd(0,.08),u,sec:si,D:L*rnd(.07,.13)});q.push({t:.95,u,sec:si,D:L*.24,big:true});}
   for(let i=0;i<u.mods.length;i++){if(!(w.mods[i]>0&&u.mods[i]<=0)){w.mods[i]=u.mods[i];continue;}w.mods[i]=0;const m=u.p.modules[i],si=u.secOf[i];if(far||n>=4||sec>w.lost||['hull','quarters','other'].includes(m.k))continue;n++;
    const boom=['reactor','fuel','launcher','magazine'].includes(m.k)&&u.fire?.[si]>=.85;q.push({t:rnd(0,.2),u,mod:m,D:L*(boom?.2:m.k==='weapon'?.05:.04),big:boom,gun:m.k==='weapon'});}
@@ -15943,7 +15951,7 @@ function hurtStep(dt){
  for(const u of B.b.units){if(u.dead||u.absent||u.hidden||!u.sec)continue;const g=wreckGeometry(u.manual?trial.asset?.key:u.key);if(!g?.wreck?.skin||!(u.p.len>=40)||u.p.surface?.walk)continue;
   const pos=u.manual?trial.P:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(4e4,L*HURT.near))continue;let h=hurtOf.get(u);if(!h)hurtOf.set(u,h={due:-Math.random()*.1/* not all in one picture */,lost:u.secLost.length});
   h.due+=dt;if(h.due>=.1){hurtUnit(u,g,h.due);h.due=0;}const R=u.manual?trial.R:spaceRotU(B.E,u);
-  if(u.secLost.length>h.lost){for(const si of u.secLost.slice(h.lost))hurtTear({u,key:u.manual?trial.asset?.key:u.key,g,p:u.p,burns:burnsOf.get(u),pos,vel:spaceVel(u),R,L,foils:{},seed:Math.random()*1e3},si,h);h.lost=u.secLost.length;}
+  if(u.secLost.length>h.lost&&performance.now()>=(h.tear??=performance.now()+(B.rts?hitLag(u):0))){h.tear=null;for(const si of u.secLost.slice(h.lost))hurtTear({u,key:u.manual?trial.asset?.key:u.key,g,p:u.p,burns:burnsOf.get(u),pos,vel:spaceVel(u),R,L,foils:{},seed:Math.random()*1e3},si,h);h.lost=u.secLost.length;}
   hurtFlames(burnsOf.get(u),g,pos,R,spaceVel(u),L,dt);}
 }
 // Section si is gone: fragments of it fly off (Gfx.chunkSteps), one more hangs by its edge from the hole's rim. h: the unit's record (hurtOf) or the scene of its death.
@@ -16811,7 +16819,7 @@ const glowEase=new Map();
 function glowOf(id,lvl){
  const now=performance.now(),value=Number.isFinite(lvl)?C.clamp(lvl,0,1):0,g=glowEase.get(id);
  if(!g){if(glowEase.size>4000)glowEase.clear();glowEase.set(id,{v:value,t:now});return value;}
- g.v=value<=g.v?value:g.v+(value-g.v)*(1-Math.exp(-Math.max(0,now-g.t)/450));g.t=now;return g.v;
+ g.v+=(value-g.v)*(1-Math.exp(-Math.max(0,now-g.t)/(value<g.v?250:450)));g.t=now;return g.v;
 }
 // Units other than the flagship, as the renderer wants them (relative to the flagship).
 function spaceDrawUnits(){
@@ -24550,7 +24558,8 @@ function voySpectateStep(dt) {
   if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); skyShotFx(w, sys, t0); }
   spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));voyBoardFx(w, sys, dt);
   const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;
-  for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;spaceLog(line.replace(/^[^：]*：/, ''), u ? {...u, manual: false} : null); }
+  for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;const text = line.replace(/^[^：]*：/, ''), who = u ? {...u, manual: false} : null, now = performance.now(), at = Math.max(u ? now + hitLag(u) : now, B.told?.at(-1)?.at || 0);if (at > now + 1) (B.told ||= []).push({at, text, who});else spaceLog(text, who); }
+  while (B.told?.length && performance.now() >= B.told[0].at) { const q = B.told.shift();spaceLog(q.text, q.who); }/* told as it is seen to happen (hitLag) */
  }
  voyRideSound(B);
  // Ships coming out of hyperspace, timed on the screen's clock.
