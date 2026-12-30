@@ -5976,7 +5976,7 @@ function designUIPanel(){
  $$('#designMenu [data-design-space]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.designSpace===designUI.space)));
  $$('#designMenu [data-design-open]').forEach(b=>b.setAttribute('aria-pressed',String(designUI.drawer&&b.dataset.designOpen===layout)));
  const panel=$('#panel');for(const q of panel.querySelectorAll(':scope > [data-design-settings]'))q.replaceWith(...q.childNodes);
- for(const q of panel.querySelectorAll('[data-design-catalog], [data-design-placement], [data-design-edit-session], [data-design-attachment], [data-design-symmetry-controls], [data-design-continuous-option], [data-tech-gen-editor]'))q.remove();
+ for(const q of panel.querySelectorAll('[data-design-catalog], [data-design-placement], [data-design-edit-session], [data-design-attachment], [data-design-symmetry-controls], [data-design-continuous-option], [data-tech-gen-editor], [data-dset-more]'))q.remove();
  if(designUI.drawer&&['new','edit'].includes(layout)){
   if(layout==='new'){
    for(const q of panel.querySelectorAll('.palette,.pal-head,.pal-pick,.up-list'))q.remove();
@@ -6510,14 +6510,15 @@ function dsRowsHTML(q){
  const t=dshelf.tool,num=(v,label)=>`<input type="number" step="any" inputmode="decimal" data-ds-num value="${dsRound(v)}" aria-label="${esc(T(label))}">`,line=(name,range,v)=>`<div class="ds-line"><button type="button" class="ds-b" data-ds="less" aria-label="${esc(T(name+'を減らす'))}">−</button>${range}<button type="button" class="ds-b" data-ds="plus" aria-label="${esc(T(name+'を増やす'))}">＋</button>${num(v,name)}</div>`;
  const pick=(rows,on)=>`<div class="ds-seg" role="group">${rows.map(([k,n])=>`<button type="button" data-ds-axis="${k}" aria-pressed="${k===on}">${esc(T(n))}</button>`).join('')}</div>`;
  if(t==='move'){const p=dsPos(q)[dshelf.axis],[lo,hi]=dsRange(q);return pick(DS_AXES.map((n,i)=>[i,n]),dshelf.axis)+line(DS_AXES[dshelf.axis],`<input type="range" min="${lo}" max="${hi}" step="any" value="${p}" data-ds-range aria-label="${esc(T(DS_AXES[dshelf.axis]+'の位置（m）'))}">`,p);}
- if(t==='turn'){const a=+st.xf.rax;return pick(DS_TURNS,a)+line('角度','<input type="range" min="-180" max="180" step="1" value="0" data-ds-range aria-label="'+esc(T('回す角度（度）'))+'">',0);}
- const rows=dsSizes(q);if(!rows.length)return `<p class="ds-note">${esc(T('ここで大きさを変えられない部品です。ほかの設定は「編集」にあります。'))}</p>`;
- const i=Math.min(dshelf.sizeAt||0,rows.length-1),r=rows[i],max=r.max||Math.max(r.v*2,1);return (rows.length>1?pick(rows.map((x,k)=>[k,x.name]),i):'')+line(r.name,`<input type="range" min="${r.min??+Math.max(.02,r.v/4).toFixed(3)}" max="${max}" step="${r.step||'any'}" value="${r.v}" data-ds-range aria-label="${esc(T(r.name))}">`,r.v);
+ const more=typeof dsetMore==='function'&&['turn','size'].includes(t)?dsetMore(q,t):null;if(more?.on)return more.names(t==='turn'?DS_TURNS:dsSizes(q).map((x,k)=>[k,x.name]))+more.on;
+ if(t==='turn'){const a=+st.xf.rax;return (more?more.names(DS_TURNS,a):pick(DS_TURNS,a))+line('角度','<input type="range" min="-180" max="180" step="1" value="0" data-ds-range aria-label="'+esc(T('回す角度（度）'))+'">',0);}
+ const rows=dsSizes(q);if(!rows.length&&more)return more.names([])+more.first;if(!rows.length)return `<p class="ds-note">${esc(T('ここで大きさを変えられない部品です。ほかの物は「設定」にあります。'))}</p>`;
+ const i=Math.min(dshelf.sizeAt||0,rows.length-1),r=rows[i],max=r.max||Math.max(r.v*2,1);return (more?more.names(rows.map((x,k)=>[k,x.name]),i):rows.length>1?pick(rows.map((x,k)=>[k,x.name]),i):'')+line(r.name,`<input type="range" min="${r.min??+Math.max(.02,r.v/4).toFixed(3)}" max="${max}" step="${r.step||'any'}" value="${r.v}" data-ds-range aria-label="${esc(T(r.name))}">`,r.v);
 }
 function dsItemHTML(q){
- const n=selN(),name=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),pair=q.it.tw!=null?'左右で一対':'',shape=typeof shpPart==='function'&&!!shpPart(),flag=(S?.warnings||[]).filter(w=>w.lv!=='info'&&(w.targets||[]).some(t=>t.list===q.list&&t.id===q.it.id)).length;
+ const n=selN(),name=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),pair=q.it.tw!=null?'左右で一対':'',shape=selN()<=1&&!!(typeof dsetPages==='function'&&dsetPages(q).form||typeof shpPart==='function'&&shpPart()),flag=(S?.warnings||[]).filter(w=>w.lv!=='info'&&(w.targets||[]).some(t=>t.list===q.list&&t.id===q.it.id)).length;
  const b=(k,icon,label,on,cls='')=>`<button type="button" class="ds-tool${cls}" data-ds="${k}"${on==null?'':` aria-pressed="${on}"`}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`;
- return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button></div><div class="ds-tools${shape?' ds-t7':''}">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${shape?b('shape','shape','形'):''}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('edit','more','編集')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
+ return `<div class="ds-head"><button type="button" class="ds-name" data-ds="info" aria-expanded="${dshelf.pop==='info'}"><b>${esc(T(name))}</b><small>${esc([n>1?T(`${n} 個を選択`):'',T(pair),flag?T(`警告 ${flag}`):''].filter(Boolean).join(' · ')||T('押すと寸法と重さ'))}</small></button></div><div class="ds-tools${shape?' ds-t7':''}">${b('move','move','動かす',dshelf.tool==='move')}${b('turn','turn','回す',dshelf.tool==='turn')}${b('size','size','大きさ',dshelf.tool==='size')}${shape?b('shape','shape','形'):''}${b('copy','copy','複製')}${b('del','del','消す',null,' ds-danger')}${b('set','set','設定')}</div><div class="ds-rows">${dsRowsHTML(q)}</div>`;
 }
 // ---- 取消 and 決定 (2026-12-30, user「この画面でも取消(破棄)の選択肢が欲しい」; docs/edit-cancel-2026-12-30.md) ----
 // The steps of 元に戻す are what 取消 goes by, nothing is kept beside them: a mark says which of them was the first one after the part was opened (at), so the design of before stands at that place. What was put on or
@@ -6555,7 +6556,7 @@ function dsFactsHTML(){
 }
 // Buttons of the old bars, gathered under one press; each presses its original, so what it does and when it is offered stay in one place.
 const DS_POPS={cam:()=>DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),more:()=>[['#designMenu [data-design-open="decks"]','甲板'],['#designMenu [data-design-open="planned"]','想定搭載'],['#designMenu [data-design-open="gunsys"]','システム設計'],['#designMenu [data-design-open="new"]','新規配置'],['#designMenu [data-design-space="exterior"]','外装'],['#designMenu [data-design-space="interior"]','内装'],['#chipVMirror','上下対称'],['#chipCode','部品色'],['#chipWalk','歩く']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
-function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('');}
+function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('')+(dshelf.pop==='menu'&&ship?.parts.some(p=>C.isHullStructure?.(p))?`<button type="button" data-ds="ship">${esc(T('艦の設定'))}</button>`:'');}
 // 2026-12-29 (user「配置の時点から回転させられるように」) The heading of the gun or turret in the hand, set before it is put on. The preview stands where the pointer last was, or in the middle of the view.
 function dsHeadingHTML(){
  if(tool()!=='fit')return '';const k=curFit(),gun=!!C.gunCanPoint?.(k);if(!gun&&!C.fitCanRotate(k))return '';const v=Math.round((gun?st.lineYaw:st.gunYaw)||0);
@@ -6585,15 +6586,18 @@ function dsFollow(){
  const s=st.sel&&['parts','fits'].includes(st.sel.list)?st.sel:null,l=s?.list||(st.multi?.parts?.size?'parts':st.multi?.fits?.size?'fits':null),id=s?.id??(l?[...st.multi[l]][0]:null);designUI.info=l&&ship[l].some(p=>p.id===id)?{source:ship,list:l,id}:null;if(designUI.info)dshelf.came='copy';
 }
 function shelfSync(){
- const box=$('#designShelf');if(!box)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();if(typeof shpDraw==='function'){shpSettle();shpDraw();}return;}dsFollow();if(typeof shpCheck==='function'&&!shp.drag)shpCheck();
- const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;dsMarkSync(q);if(!q&&dshelf.pop==='info')dshelf.pop=null;
- B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
+ const box=$('#designShelf');if(!box||typeof dset!=='undefined'&&dset.busy)return;const on=dsOn(),B=document.body.classList;B.toggle('ds-on',on);if(!on){dshelf.pop=null;dshelf.drag=null;dsGizmo();if(typeof shpDraw==='function'){shpSettle();shpDraw();}return;}dsFollow();if(typeof shpCheck==='function'&&!shp.drag)shpCheck();
+ const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;dsMarkSync(q);if(!q&&dshelf.pop==='info')dshelf.pop=null;const set=typeof dset!=='undefined';if(set){if(!q){dsetClose();dset.of=null;dshelf.more=null;}else if(dset.page)dsetFresh();}
+ B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-set',!!q&&(set&&!!dset.page||typeof shpOn==='function'&&shpOn()));B.toggle('ds-drawer',open);B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
  if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
  const ends=$('#dsEnds');ends.hidden=!q;if(q){setHTML(ends,dsEndsHTML());dsMarkButton();}
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
  const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length,ship.id||'',ship.shipClass||'',ship.zoning||'',designUI.weaponOutput||''].join('|')+'|'+(dshelf.of===ship?dshelf.nth:(dshelf.of=ship,dshelf.nth=(dshelf.nth||0)+1));
- if(q){if(!dshelf.drag&&!(typeof shp!=='undefined'&&(shp.slide||shp.drag))&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,typeof shpOn==='function'&&shpOn()?shpHTML(q):dsItemHTML(q));dshelf.look='';}
+ if(q){if(!dshelf.drag&&!(set&&dset.slide)&&!(typeof shp!=='undefined'&&(shp.slide||shp.drag))&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number],input[type=text],input[type=color],select'))){
+   const kept=new Map([...body.querySelectorAll('[data-keep]')].map(e=>[e.dataset.keep,[e.scrollLeft,e.scrollTop]])),was=body._sourceHTML;setHTML(body,set&&dset.page?dsetHTML(q):typeof shpOn==='function'&&shpOn()?shpHTML(q):dsItemHTML(q));
+   if(body._sourceHTML!==was)for(const e of body.querySelectorAll('[data-keep]')){const at=kept.get(e.dataset.keep);if(at)[e.scrollLeft,e.scrollTop]=at;else{const on=e.querySelector('[aria-pressed=true]');if(on&&on.offsetLeft+on.offsetWidth>e.clientWidth)e.scrollLeft=on.offsetLeft-e.clientWidth/2+on.offsetWidth/2;}}}
+  dshelf.look='';if(set&&dset.page==='set')dsThumbs();}
  else if(dshelf.look!==look){dshelf.look=look;body._sourceHTML=null;body.innerHTML=dsPartsHTML();const s=body.querySelector('[data-ds-strip]');if(s&&dshelf.shown===look&&dshelf.at){s.scrollLeft=dshelf.at[0];s.scrollTop=dshelf.at[1];}else if(at&&dshelf.shown==='item'&&dshelf.at&&s){s.scrollLeft=dshelf.at[0];}const c=body.querySelector('.ds-cats');if(c&&cats!=null)c.scrollLeft=cats;dshelf.shown=look;s?.addEventListener('scroll',()=>{dshelf.at=[s.scrollLeft,s.scrollTop];dsThumbs();},{passive:true});}
  if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
  for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&designUI.layout===k));}
@@ -6630,23 +6634,23 @@ function dsThumbDraw(it){
 }
 // The next card in view that has no picture yet: noted here, drawn by the main loop (dsThumbStep), a few a second and none while a finger is on the ship.
 function dsThumbs(){
- clearTimeout(dshelf.busy);if(!dsOn()||dshelf.fold||designUI.drawer||typeof renderHealth!=='undefined'&&renderHealth.mode!=='webgl')return;
+ clearTimeout(dshelf.busy);if(!dsOn()||dshelf.fold&&!dsItem()||designUI.drawer||typeof renderHealth!=='undefined'&&renderHealth.mode!=='webgl')return;
  dshelf.busy=setTimeout(()=>{
   const strip=$('#dsBody [data-ds-strip]');if(!strip||!dsOn())return;const T0=view?.tex,early=T0?.reference&&T0.reference.a===T0.hull?.a&&(dshelf.waited=(dshelf.waited||0)+1)<30;/* the picture the measured guns are painted with is still on its way */if(live.pointerActive||dshelf.drag||renderHealth?.lost||early){dshelf.busy=setTimeout(dsThumbs,400);return;}
-  const r=strip.getBoundingClientRect(),card=[...strip.querySelectorAll('[data-ds-pick]')].find(c=>{if(dshelf.thumbs.has(c.dataset.dsPick))return false;const b=c.getBoundingClientRect();return b.right>r.left-60&&b.left<r.right+120&&b.bottom>r.top-60&&b.top<r.bottom+120;});
-  if(card){dshelf.next=card.dataset.dsPick;requestDraw();}
+  const r=strip.getBoundingClientRect(),name=c=>c.dataset.dsPick||c.dataset.dsThumb,card=[...strip.querySelectorAll('[data-ds-pick],[data-ds-thumb]')].find(c=>{if(dshelf.thumbs.has(name(c)))return false;const b=c.getBoundingClientRect();return b.right>r.left-60&&b.left<r.right+120&&b.bottom>r.top-60&&b.top<r.bottom+120;});
+  if(card){dshelf.next=name(card);requestDraw();}
  },40);
 }
 function dsThumbStep(){
  const key=dshelf.next;if(!key)return;dshelf.next=null;if(!dsOn()||live.pointerActive||dshelf.drag){dsThumbs();return;}
- const it=paletteItems().find(q=>`${q.type}:${q.key}`===key);let src='';try{if(it)src=dsThumbDraw(it);}catch(e){console.warn('shelf picture',key,e);}
+ const it=paletteItems().find(q=>`${q.type}:${q.key}`===key)||(key.startsWith('fit:')&&C.FITS[key.slice(4)]?{type:'fit',key:key.slice(4)}:null);let src='';try{if(it)src=dsThumbDraw(it);}catch(e){console.warn('shelf picture',key,e);}
  if(src===null){dshelf.busy=setTimeout(dsThumbs,1500);return;}
- dshelf.thumbs.set(key,src);if(src)for(const c of $$('#dsBody [data-ds-pick]'))if(c.dataset.dsPick===key)c.querySelector('.ds-pic').innerHTML=`<img src="${src}" alt="">`;dsThumbs();
+ dshelf.thumbs.set(key,src);if(src)for(const c of $$('#dsBody [data-ds-pick],#dsBody [data-ds-thumb]'))if((c.dataset.dsPick||c.dataset.dsThumb)===key)c.querySelector('.ds-pic').innerHTML=`<img src="${src}" alt="">`;dsThumbs();
 }
 // ---- the arrows on the part ----
 const DS_ARROWS=[[0,1,'x'],[0,-1,'x'],[1,1,'y'],[1,-1,'y'],[2,1,'z'],[2,-1,'z']];
 function dsGizmo(){
- const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'&&!(typeof shpOn==='function'&&shpOn())?dsItem():null;if(!q){g.setAttribute('hidden','');return;}
+ const g=$('#dsGizmo');if(!g)return;const q=view&&!trial.on&&dshelf.tool==='move'&&!(typeof shpOn==='function'&&shpOn())&&!(typeof dset!=='undefined'&&dset.page)?dsItem():null;if(!q){g.setAttribute('hidden','');return;}
  const vp=$('#viewport').getBoundingClientRect(),p=C.add(dsPos(q),st.xf.d),o=view.project(p);if(!o||!(o[2]<1)){g.setAttribute('hidden','');return;}
  g.removeAttribute('hidden');const R=78,k=view.cam.r*.08,x0=o[0]-vp.left,y0=o[1]-vp.top;
  for(const [i,s,c] of DS_ARROWS){const e=g.querySelector(`[data-ds-arrow="${i}:${s}"]`),v=p.slice();v[i]+=k*s;const t=view.project(v),dx=t[0]-o[0],dy=t[1]-o[1],len=Math.hypot(dx,dy),show=len>k/dsPerPx()*.22;e.style.display=show?'':'none';if(!show)continue;
@@ -6679,14 +6683,16 @@ function dsIssuePick(w){
 function dsEscape(){
  if(dshelf.pop){dshelf.pop=null;if(st.inspOpen){st.inspOpen=false;renderInspBar();}shelfSync();designUIInfoPanel();return true;}
  if(typeof shpOn==='function'&&shpOn()){if(shp.drag)shpDragEnd(true);else shpPress('out');return true;}
- if(dsItem()){dsDeselect();return true;}return false;
+ if(typeof dset!=='undefined'&&dset.page){dsetBack();return true;}if(dsItem()){dsDeselect();return true;}return false;
 }
 function dsDeselect(){designUI.info=null;selClear();xfReset();st.editTool='select';hideInspect();designUIPanel();syncHud();refreshOverlay();requestDraw();}
 function dsPress(k){
  if((k==='cancel'||k==='deselect')&&document.activeElement?.matches?.('#dsBody input'))document.activeElement.blur();/* a typed number counts, also where a tap leaves the box in focus */
  const q=dsItem();
- if(['move','turn','size'].includes(k)){dshelf.tool=k;xfReset();st.xf.ang=90;refreshOverlay();shelfSync();}
- else if(k==='shape')shpPress('open');
+ if(['move','turn','size'].includes(k)){dshelf.tool=k;dshelf.more=null;xfReset();st.xf.ang=90;refreshOverlay();shelfSync();}
+ else if(k==='shape')dsetOpen('form');
+ else if(k==='set')dsetOpen('set');
+ else if(k==='ship')dsShipOpen();
  else if(k==='copy'){const was=q?.it.id;designUIInfoDuplicate();const now=dsItem();if(now&&now.it.id!==was)dsMarkMade('copy');}
  else if(k==='del'){designUIInfoDelete();}
  else if(k==='edit'){dshelf.pop=null;designUIInfoEdit();}
@@ -6721,7 +6727,7 @@ function bindShelf(){
   if(d.dsNav){const k=d.dsNav;if(k==='more'){dsPop('more');return;}dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&designUI.layout===k)designUIClose();else designUIOpen(k);shelfSync();return;}
   if(d.dsCat){const [s,c]=d.dsCat.split(':');dsCategory(s,c);return;}
   if(d.dsPick){const i=d.dsPick.indexOf(':');if(d.dsAt){const [s,c]=d.dsAt.split(':');if(s!==designUI.space||c!==designUI.category){dsCategory(s,c);dsCurrentKey();}}dsPick(d.dsPick.slice(0,i),d.dsPick.slice(i+1));return;}
-  if(d.dsAxis!=null){if(dshelf.tool==='move')dshelf.axis=+d.dsAxis;else if(dshelf.tool==='turn')st.xf.rax=+d.dsAxis;else dshelf.sizeAt=+d.dsAxis;xfReset();refreshOverlay();shelfSync();return;}
+  if(d.dsAxis!=null){dshelf.more=null;if(dshelf.tool==='move')dshelf.axis=+d.dsAxis;else if(dshelf.tool==='turn')st.xf.rax=+d.dsAxis;else dshelf.sizeAt=+d.dsAxis;xfReset();refreshOverlay();shelfSync();return;}
   const held=document.activeElement===b;dsPress(d.ds);if(held&&!b.isConnected&&d.ds!=='find')$(`#dsBody [data-ds="${d.ds}"]`)?.focus({preventScroll:true});
  });
  const body=$('#dsBody');
@@ -6733,15 +6739,15 @@ function bindShelf(){
  $('#dsHint').addEventListener('click',e=>{if(e.target.closest('[data-ds-mount]')){e.preventDefault();e.stopPropagation();st.gunMount=!gunMountOn();updateHint();shelfSync();dsHeadingPreview();return;}
   const b=e.target.closest('[data-ds-heading-by]');if(!b)return;e.preventDefault();e.stopPropagation();dsHeading(+$('#dsHint [data-ds-heading]').value+ +b.dataset.dsHeadingBy,true);});
  const g=$('#dsGizmo');g.addEventListener('pointerdown',dsArrowDown);g.addEventListener('pointermove',dsArrowMove);g.addEventListener('pointerup',e=>dsArrowEnd(e,false));g.addEventListener('pointercancel',e=>dsArrowEnd(e,true));
- if(typeof bindShape==='function')bindShape();
+ if(typeof bindShape==='function')bindShape();if(typeof bindSettings==='function')bindSettings();
 }
 
 // ---------- shaping by hand (2026-12-28, user「3Dモデルを作るのと同じ操作感で作れるようにしたい」「1 じかにつかむ」; docs/shape-by-hand-2026-12-28.md) ----------
 // A structure whose editor the shelf shows is taken hold of where it is touched: a face, an edge or a corner. What was touched lights up and is pulled by the finger itself, by its arrow, by the slider or by a
 // number. The changes are Core's operations on closed shapes; a drag shows the shaded result as it goes and stops where the shape would break. The main hull keeps its sections: there a section is taken hold of.
 const shp={id:null,kind:null,ids:[],faces:[],tool:{face:'ext',edge:'move',vert:'move',sec:'w'},only:null,multi:false,sym:null,snap:true,axis:1,turn:2,val:{inset:0,bev:0,cut:50},drag:null,slide:false,at:0,cache:null,mouse:null};
-const SHP_ROUND={face:[['puff','push','膨らます'],['ext','inset','押し出す'],['scale','size','大きさ'],['move','move','動かす'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['sharp','bevel','角を残す'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']]},shpIsRound=p=>p?.form==='mesh'&&!!p.round,shpTools=(k=shp.kind)=>shpIsRound(shpPart())&&SHP_ROUND[k]||SHP_TOOLS[k];
-const SHP_KIND={face:'面',edge:'辺',vert:'角'},SHP_TOOLS={face:[['ext','push','押し引き'],['inset','inset','内側に枠'],['move','move','動かす'],['scale','size','大きさ'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['bev','bevel','面取り'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']],vert:[['move','move','動かす'],['del','del','消す']],sec:[['w','size','幅'],['h','push','厚さ'],['y','move','上下'],['x','cut','前後']]};
+const SHP_ROUND={face:[['puff','push','膨らます'],['ext','inset','押し出す'],['scale','size','大きさ'],['move','move','動かす'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['sharp','bevel','角を残す'],['cut','cut','切り分け'],['scale','size','大きさ'],['del','del','消す']],vert:[['move','move','動かす'],['del','del','消す']]},shpIsRound=p=>p?.form==='mesh'&&!!p.round,shpTools=(k=shp.kind)=>shpIsRound(shpPart())&&SHP_ROUND[k]||SHP_TOOLS[k];
+const SHP_KIND={face:'面',edge:'辺',vert:'角'},SHP_TOOLS={face:[['ext','push','押し引き'],['inset','inset','内側に枠'],['move','move','動かす'],['scale','size','大きさ'],['turn','turn','傾ける']],edge:[['move','move','動かす'],['bev','bevel','面取り'],['cut','cut','切り分け'],['scale','size','大きさ'],['mid','bevel','角を足す'],['del','del','消す']],vert:[['move','move','動かす'],['at','size','位置'],['join','cut','つなぐ'],['del','del','消す']],sec:[['w','size','幅'],['h','push','厚さ'],['y','move','上下'],['x','cut','前後']]};
 Object.assign(DS_ICON,{shape:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="3" r="1.6"/><circle cx="20" cy="7.5" r="1.6"/><circle cx="4" cy="7.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/>',push:'<path d="M5 20h14M5 15h14M12 15V4M8 8l4-4 4 4"/>',inset:'<path d="M3 3h18v18H3zM8 8h8v8H8z"/>',bevel:'<path d="M3 21V10l7-7h11"/><path d="M3 10L10 3"/>',cut:'<path d="M3 5h18v14H3z"/><path d="M12 2v20" stroke-dasharray="3 3"/>'});
 // How a part is shaped by hand: 'mesh', 'sec' (a hull by its sections), 'no' (a structure whose shape is made another way) or null.
 function shpWay(p){
@@ -6779,7 +6785,7 @@ function shpCheck(){
 function shpSet(kind,list=[]){// list: face numbers, pairs of corners, or corners
  shpSettle();const p=shpPart();if(!p)return;const m=shpModel(p);if(shp.id!==p.id)shp.sym=null;shp.id=p.id;shp.kind=kind;shp.faces=kind==='face'?list.slice():[];shp.edges=kind==='edge'?list.map(e=>e.slice()):[];shp.sig=shp.faces.map(i=>m.f[i].join());
  shp.ids=kind==='face'?[...new Set(list.flatMap(i=>m.f[i]))]:kind==='edge'?[...new Set(list.flat())]:kind==='vert'?list.slice():[];const t=shpTools(kind);if(t&&!t.some(x=>x[0]===shp.tool[kind]))shp.tool[kind]=t[0][0];
- if(list.length>1&&['inset','bev','cut','del'].includes(shpTool()))shp.tool[kind]='move';shp.err='';
+ if(list.length>1&&['inset','bev','cut','mid','at','del'].includes(shpTool()))shp.tool[kind]='move';shp.err='';
 }
 // ---- what lies under a finger ----
 function shpSight(){const c=$('#cv').getBoundingClientRect(),r=view.ray(c.left+c.width/2,c.top+c.height/2);return view.cam.ortho?{d:r.d}:{e:(e=>C.sub(e,view.off))(view.matrices().eye)};}
@@ -6828,6 +6834,11 @@ function shpMake(tool,v,m=shpModel(),live=false){
  const faceMoved=(ids,d)=>ids.flatMap(i=>{const P=m.f[i].map(j=>m.V[j]),a=[{P,n:m.N[i],d}];if(sym&&P.some(q=>Math.abs(q[2])>1e-6))a.push({P:shpFlip(P),n:[m.N[i][0],m.N[i][1],-m.N[i][2]],d:[d[0],d[1],-d[2]]});return a;});
  if(tool==='move'){const d=shpTurnIn(p,[0,1,2].map(k=>k===shp.axis?v:0));return v?place(q=>C.add(q,d)):{same:true};}
  if(tool==='puff'){const d=C.mul(C.norm(shp.faces.reduce((a,i)=>C.add(a,m.N[i]),[0,0,0])),v);return v?place(q=>C.add(q,d)):{same:true};}
+ if(tool==='at')return place(q=>q.map((x,k)=>k===shp.axis?v:x));/* a corner's place, typed: in the part's own frame */
+ if(tool==='join'||tool==='mid'){// two corners of a face joined by an edge; a corner put on the middle of an edge
+  const pair=(tool==='join'?shp.ids:shp.edges[0]).slice(),W=pair.map(i=>m.V[i]),go=(q,a)=>{if(tool==='mid')return {mesh:C.meshSplitEdge(q,...a)};return C.meshAddEdge(q,...a);},r=go(p.mesh,pair);if(r.error)return bad(r.error);let mesh=r.mesh;const at=mesh.v.length-1;
+  if(sym&&W.some(q=>Math.abs(q[2])>1e-6)){const n=shpRead({...p,mesh}),ids=shpSame(n,shpFlip(W)),edge=n.E.some(e=>ids.includes(e.a)&&ids.includes(e.b));if(ids.every(i=>i>=0)&&!ids.every(i=>pair.includes(i))&&(tool==='mid'?edge:!edge)){const o=go(mesh,ids);if(!o.error)mesh=o.mesh;}}
+  return out(mesh,tool==='mid'?['vert',[at]]:['edge',[pair]]);}
  const mid=shpMid(shp.ids.map(i=>m.V[i]));
  if(tool==='scale')return v>0&&v!==1?place(q=>C.add(mid,C.mul(C.sub(q,mid),v))):v===1?{same:true}:bad('大きさは0より大きくしてください');
  if(tool==='turn'){const R=xfRot(shp.turn,v),own=p;return v?place(q=>C.add(mid,shpTurnIn(own,R(shpTurnOut3(own,C.sub(q,mid)))))):{same:true};}
@@ -6890,7 +6901,7 @@ function shpRiders(p,moved){
 function shpGive(m,ids,dir,n,mid){const sc=[m.q.s[0],m.q.s[2],m.q.s[1]],c=m.q.mesh,at=new Set(ids),L=C.roundLevels(c),v=c.v.map((q,i)=>at.has(i)?C.sub(q.map((x,k)=>x*sc[k]),C.mul(dir(m.V[i]),-1)).map((x,k)=>x/sc[k]):q),r=C.meshRounded({v,f:c.f},L,c.sharp||[]);let g=0;for(const i of ids){const d=C.sub(r.v[i].map((x,k)=>x*sc[k]),m.S.V[i]);g+=C.dot(d,n||dir(m.V[i]));}return C.clamp(g/ids.length,.15,1);}
 // Sharp edges after a change: the same corners where they stand at the same place, both halves where a cut went through.
 function shpSharp(a,b){const l=a.sharp||[];if(!l.length)return [];const same=b.v.length>=a.v.length&&a.v.length&&a.f.length<=b.f.length,to=i=>same?i:b.v.findIndex(q=>q.every((x,k)=>Math.abs(x-a.v[i][k])<1e-7)),has=(x,y)=>C.meshEdgeFaces(b,x,y).every(i=>i>=0),out=[];for(const e of l){const [x,y]=e.map(to);if(x<0||y<0)continue;if(has(x,y)){out.push([x,y]);continue;}const o=b.v[x],u=C.sub(b.v[y],o),L=C.dot(u,u),on=b.v.flatMap((q,i)=>{const w=C.sub(q,o),t=C.dot(w,u)/L;return i!==x&&i!==y&&t>0&&t<1&&C.len(C.sub(w,C.mul(u,t)))<1e-7?[[t,i]]:[];}).sort((a,b)=>a[0]-b[0]).map(e=>e[1]),way=[x,...on,y];if(on.length&&way.every((i,k)=>!k||has(way[k-1],i)))for(let k=1;k<way.length;k++)out.push([way[k-1],way[k]]);}return out;}
-const SHP_LABEL={round:'丸める',sharp:'角を残す',puff:'面を膨らます',ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す'};
+const SHP_LABEL={round:'丸める',sharp:'角を残す',puff:'面を膨らます',ext:'面を押し引き',inset:'面の内側に枠',bev:'辺の面取り',cut:'切り分け',move:'形を動かす',scale:'形の大きさ',turn:'面を傾ける',del:'辺や角を消す',at:'角の位置',join:'角を辺でつなぐ',mid:'辺に角を足す'};
 function shpCommit(tool,v){
  const p=shpPart(),m=shpModel(p);if(!m)return false;const r=shpMake(tool,v,m);if(r.same)return false;if(r.error){sndUI('ui_error');toast(esc(T(r.error)));return false;}
  if(r.q.round){// a round surface may cross itself where its cage does not
@@ -6976,14 +6987,14 @@ function shpSecDrop(){const a=shpRows(),i=shp.at;if(i<=0||i>=a.length-1)return;m
 function shpHTML(q){
  const p=q.it,k=shp.kind,tool=shpTool(),n=k==='face'?shp.faces.length:k==='edge'?shp.edges.length:shp.ids.length,sec=k==='sec',hp=sec?hullEditorProfile():null,rows=sec?shpRows():null;
  const flag=(id,label,on,say)=>`<button type="button" class="ds-flag" data-shp="${id}" aria-pressed="${on}" title="${esc(T(say))}">${esc(T(label))}</button>`;
- const name=k==='all'?'形を変える':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${T(SHP_KIND[k])} × ${n}`:SHP_KIND[k],snap=flag('snap','吸い付く',shp.snap,'切りのよい値で止まる'),flags=flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')+snap,head=`<div class="ds-head"><button type="button" class="ds-back" data-shp="out" aria-label="${esc(T(k==='all'||sec&&!shp.multi?'形の編集を終える':'つかむ所を選び直す'))}">${dsIcon('back')}</button><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?snap:k==='all'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}${shpIsRound(p)&&k==='edge'&&n===1?`<button type="button" class="ds-flag" data-shp="ring" title="${esc(T('この輪を全部選ぶ'))}">${esc(T('輪ごと'))}</button>`:''}</div>`;
- if(k==='all')return head+`<div class="ds-rows"><div class="ds-mix"><button type="button" data-shp="round" aria-pressed="${shpIsRound(p)}">${esc(T('丸める'))}</button>${flags}</div><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
- const tools=`<div class="ds-tools ds-t${shpTools(k).length}">${shpTools(k).map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${id==='sharp'?shp.edges.every(e=>(p.round?.sharp||[]).some(x=>x.includes(e[0])&&x.includes(e[1]))):tool===id}"`}${n>1&&['inset','bev','cut',...(shpIsRound(p)&&k==='edge'?[]:['del'])].includes(id)||sec&&shpSecOff(id)?` disabled title="${esc(T(id==='h'?'艦首は幅と厚さが連動しています。「編集」で連動を切ると変えられます':'艦首と艦尾の断面は前後に動かせません'))}"`:''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
+ const name=k==='all'?'形を変える':sec?`断面 ${shp.at+1} / ${rows.length}`:n>1?`${T(SHP_KIND[k])} × ${n}`:SHP_KIND[k],snap=flag('snap','吸い付く',shp.snap,'切りのよい値で止まる'),flags=flag('sym','対称',shpSym(p),'この部品の左右を同じ形に保つ')+snap,head=`<div class="ds-head"><button type="button" class="ds-back" data-shp="out" aria-label="${esc(T(k==='all'||sec&&!shp.multi?'形の編集を終える':'つかむ所を選び直す'))}">${dsIcon('back')}</button><p class="ds-name"><b>${esc(T(name))}</b><small>${esc(T(C.partLabel(p)))}${p.tw!=null&&st.mirror?' · '+esc(T('左右で一対')):''}</small></p>${sec?snap:k==='all'?'':flag('multi','複数',shp.multi,'いくつも選ぶ')}${shp.multi&&!sec&&k!=='all'?`<button type="button" class="ds-flag" data-shp="whole" title="${esc(T('全部を選ぶ'))}">${esc(T('全部'))}</button>`:''}${shpIsRound(p)&&k==='edge'&&n===1&&!shp.multi?`<button type="button" class="ds-flag" data-shp="ring" title="${esc(T('この輪を全部選ぶ'))}">${esc(T('輪ごと'))}</button>`:''}</div>`;
+ const chips=(k==='all'||sec)&&typeof dsetFormChips==='function'?dsetFormChips(q):'';if(k==='all')return head+chips+`<div class="ds-rows"><div class="ds-mix"><button type="button" data-shp="round" aria-pressed="${shpIsRound(p)}">${esc(T('丸める'))}</button>${flags}</div><div class="ds-seg" role="group" aria-label="${esc(T('つかむ所'))}">${[['','どこでも'],['face','面'],['edge','辺'],['vert','角']].map(([v,t])=>`<button type="button" data-shp-only="${v}" aria-pressed="${(shp.only||'')===v}">${esc(T(t))}</button>`).join('')}</div><p class="ds-note">${esc(T('艦の上で、変えたい面、辺、角をタップしてください。光った所を引くと形が変わります。'))}</p></div>`;
+ const tools=`<div class="ds-tools ds-t${shpTools(k).length}">${shpTools(k).map(([id,icon,label])=>`<button type="button" class="ds-tool${id==='del'?' ds-danger':''}" data-shp-tool="${id}"${id==='del'?'':` aria-pressed="${id==='sharp'?shp.edges.every(e=>(p.round?.sharp||[]).some(x=>x.includes(e[0])&&x.includes(e[1]))):tool===id}"`}${id==='join'&&n!==2||n>1&&['inset','bev','cut','mid','at',...(shpIsRound(p)&&k==='edge'?[]:['del'])].includes(id)||sec&&shpSecOff(id)?` disabled title="${esc(T(id==='h'?'艦首は幅と厚さが連動しています。「断面」で連動を切ると変えられます':'艦首と艦尾の断面は前後に動かせません'))}"`:''}>${dsIcon(icon)}<span>${esc(T(label))}</span></button>`).join('')}</div>`;
  const seg=(l,on,a)=>`<div class="ds-mix" role="group">${l.map(([v,t])=>`<button type="button" data-shp-${a}="${v}" aria-pressed="${v===on}">${esc(T(t))}</button>`).join('')}${flags}</div>`,label=shpTools(k).find(t=>t[0]===tool)?.[2]||'';
  const line=(lo,hi,v,step,unit,go)=>`<div class="ds-line${go?' ds-go':''}">${go?'':`<button type="button" class="ds-b" data-shp="less" aria-label="${esc(T(label+'を減らす'))}">−</button>`}<input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-shp-range aria-label="${esc(T(label))}">${go?'':`<button type="button" class="ds-b" data-shp="plus" aria-label="${esc(T(label+'を増やす'))}">＋</button>`}<label class="ds-num"><input type="number" step="any" inputmode="decimal" data-shp-num value="${dsRound(v)}" aria-label="${esc(T(label)+' '+unit)}"><i>${unit}</i></label>${go?`<button type="button" class="ds-b ds-do" data-shp="do">${esc(T('作る'))}</button>`:''}</div>`;
- if(sec){const s=SHP_SEC[tool],v=shpSecGet(),w=s.of(hp),lo=tool==='x'?(rows[shp.at-1]?.[0]??0)*w:tool==='y'?-w/2:0,hi=tool==='x'?(rows[shp.at+1]?.[0]??1)*w:tool==='y'?w/2:Math.max(w*1.2,v*1.2);return head+tools+`<div class="ds-rows">${line(+lo.toFixed(2),+hi.toFixed(2),v,'any','m')}<div class="ds-seg"><button type="button" data-shp="prev"${shp.at?'':' disabled'}>${esc(T('艦尾側へ'))}</button><button type="button" data-shp="next"${shp.at<rows.length-1?'':' disabled'}>${esc(T('艦首側へ'))}</button><button type="button" data-shp="add"${rows.length>=32?' disabled':''}>${esc(T('断面を足す'))}</button><button type="button" data-shp="drop"${shp.at&&shp.at<rows.length-1?'':' disabled'}>${esc(T('断面を消す'))}</button></div></div>`;}
+ if(sec){const s=SHP_SEC[tool],v=shpSecGet(),w=s.of(hp),lo=tool==='x'?(rows[shp.at-1]?.[0]??0)*w:tool==='y'?-w/2:0,hi=tool==='x'?(rows[shp.at+1]?.[0]??1)*w:tool==='y'?w/2:Math.max(w*1.2,v*1.2);return head+chips+tools+`<div class="ds-rows">${line(+lo.toFixed(2),+hi.toFixed(2),v,'any','m')}<div class="ds-seg"><button type="button" data-shp="prev"${shp.at?'':' disabled'}>${esc(T('艦尾側へ'))}</button><button type="button" data-shp="next"${shp.at<rows.length-1?'':' disabled'}>${esc(T('艦首側へ'))}</button><button type="button" data-shp="add"${rows.length>=32?' disabled':''}>${esc(T('断面を足す'))}</button><button type="button" data-shp="drop"${shp.at&&shp.at<rows.length-1?'':' disabled'}>${esc(T('断面を消す'))}</button></div></div>`;}
  const big=Math.max(...p.s),r=big*.5;let body='';
- if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=seg([])+line(10,200,100,1,'%');else if(tool==='ext'||tool==='puff')body=seg([])+line(-r,r,0,'any','m');
+ if(tool==='move')body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(-r,r,0,'any','m');else if(tool==='at'){const v=shpModel(p)?.V[shp.ids[0]]?.[shp.axis]??0;body=seg(DS_AXES.map((t,i)=>[i,t]),shp.axis,'axis')+line(+(v-r).toFixed(3),+(v+r).toFixed(3),v,'any','m');}else if(tool==='turn')body=seg(DS_TURNS,shp.turn,'turn')+line(-60,60,0,1,'°');else if(tool==='scale')body=seg([])+line(10,200,100,1,'%');else if(tool==='ext'||tool==='puff')body=seg([])+line(-r,r,0,'any','m');
  else if(tool==='cut')body=seg([])+line(2,98,shp.val.cut,1,'%',1);else if(tool==='inset'||tool==='bev'){const top=shpRoom();if(!(shp.val[tool]>0&&shp.val[tool]<top))shp.val[tool]=+(top*.3).toPrecision(2);body=seg([])+line(0,+top.toFixed(3),shp.val[tool],'any','m',1);}
  return head+tools+`<div class="ds-rows">${body}</div>`;
 }
@@ -6995,9 +7006,10 @@ function shpPress(k){
  else if(k==='out'){if(['all','sec'].includes(shp.kind)&&!shp.multi)shpClear();else shpSet('all');}
  else if(k==='sym'){shp.sym=!shpSym(p);}else if(k==='snap')shp.snap=!shp.snap;else if(k==='multi')shp.multi=!shp.multi;
  else if(k==='prev')shpSecSet(shp.at-1);else if(k==='next')shpSecSet(shp.at+1);else if(k==='add')shpSecAdd();else if(k==='drop')shpSecDrop();
+ else if(k==='whole'){const m=shpModel(p);if(m)shpSet(shp.kind,shp.kind==='face'?m.f.map((_,i)=>i):shp.kind==='edge'?m.E.map(e=>[e.a,e.b]):m.V.map((_,i)=>i));}
  else if(k==='ring'){const l=shpLoop(shpModel(p),shp.edges[0]);if(l.length>1){shpSet('edge',l);shp.tool.edge='scale';}else toast('ここから続く輪がありません');}else if(k==='round'){if(shpCommit('round',1)){shp.tool.face=p.round?'puff':'ext';}}
  else if(k==='do')shpCommit(shpTool(),shp.val[shpTool()]/shpUnit());
- else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
+ else if(k==='less'||k==='plus'){const s=k==='less'?-1:1,t=shpTool();if(shp.kind==='sec'){shpSecPut(shpSecGet()+s*dsStep());renderPanel();}else shpCommit(t,t==='at'?(shpModel()?.V[shp.ids[0]]?.[shp.axis]??0)+s*dsStep():t==='scale'?s>0?1.05:1/1.05:s*(t==='turn'?5:dsStep()));}
  shelfSync();requestDraw();
 }
 // The edges that go on in one line from a chosen one, over corners where four edges meet: round a hull, the whole ring.
@@ -7006,7 +7018,7 @@ function shpLoop(m,[a,b]){
  for(const from of [b,a]){let e=out[0],i=from;for(let g=0;g<m.E.length;g++){const l=at.get(i);if(l.length!==4)break;const n=l.find(x=>x!==e&&!x.f.some(f=>e.f.includes(f)));if(!n||out.includes(n))break;out.push(n);e=n;i=n.a===i?n.b:n.a;}}
  return out.map(e=>[e.a,e.b]);
 }
-function shpUse(tool){shpSettle();if(!shpTools()?.some(t=>t[0]===tool))return;if(tool==='del'||tool==='sharp'){shpCommit(tool,0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
+function shpUse(tool){shpSettle();if(!shpTools()?.some(t=>t[0]===tool))return;if(['del','sharp','join','mid'].includes(tool)){shpCommit(tool,0);shelfSync();return;}shp.tool[shp.kind]=tool;shelfSync();requestDraw();}
 // A slider shows the shape as it goes, like a finger; a number is made at once. Frame, bevel and cut are shown as lines first and made by 「決める」.
 function shpInput(t,done){
  const v=Number(t.value),tool=shpTool();if(t.value===''||!Number.isFinite(v)||!shpOn())return;if(shp.kind==='sec'){if(done){if(dragSnap)endDrag();else shpSecPut(v);renderPanel();}else shpSecPut(v,true);}
@@ -7069,6 +7081,209 @@ function bindShape(){
  body.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-shp-range],[data-shp-num]'))return;shp.slide=false;shpInput(t,true);t.blur?.();shelfSync();});
  window.addEventListener('pointerdown',e=>{if(shp.drag?.hand&&!e.target.closest?.('#cv,#shpLay')){shpSettle();shelfSync();}},true);
  for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(shp.slide)setTimeout(()=>{if(!shp.slide)return;shp.slide=false;if(shp.drag?.range)shpDragEnd(false);else if(shp.kind==='sec'&&dragSnap){endDrag();renderPanel();}shelfSync();},60);},true);/* a slider let go without a change event */
+}
+
+// ---------- 設定 and 形 on the shelf (2026-12-30, user「形も編集はほとんど機能同じでは？」「前からある窓のUIも変えてる？」「この設定の絵で作る」; docs/part-settings-2026-12-30.md) ----------
+// The old edit window is still drawn, unseen, in #panel: every value there keeps its one rule (limits, the pair, what hangs on the part, 元に戻す). The shelf reads its controls, gives each a place (DSET_AT) and shows
+// them in its own look, one group at a time; a press here presses the control there. A control with no place of its own stands under 「そのほか」, so nothing the window has can be missing.
+const dset={page:null,at:{},field:{},face:null,row:0,help:false,slide:false,of:null,src:new Map(),busy:false};
+// page:group of a control, by its data attribute; '' = the shelf has it already (動かす, 回す, 大きさ, 複製, 消す, 対称) or it is no setting. @c, @n, @k: the group's name goes by the kind of part.
+const DSET_AT={selinfo:'',desel:'',delsel:'',duplicate:'',designSymmetry:'',designSelectionMulti:'',hullsub:'',edpick:'',edcat:'',edfold:'',edtool:'',veopen:'',ve:'',
+ ed:'set:付け方',up:'set:付け方',upname:'set:付け方',upcat:'set:付け方',groupname:'set:付け方',alignselected:'set:付け方',designMode:'set:@m',designAction:'set:@m',designContact:'set:@m',designDepth:'set:@m',designInteriorDepth:'set:@m',designHere:'set:付け方',designParent:'set:@m',
+ solidArmor:'set:働き',solidArmorDens:'set:働き',plateFace:'set:装甲',plateClear:'set:装甲',structureFaceArmor:'set:装甲',structureFaceDens:'set:装甲',structzone:'set:区画',partlabel:'set:@n',padOn:'set:働き',padSet:'set:働き',footingOn:'set:働き',footingSet:'set:働き',clampOn:'set:働き',clampSet:'set:働き',
+ partskin:'set:@c',bands:'set:@c',stripes:'set:@c',partpaint:'set:@c',partpaintclear:'set:@c',fitpaint:'set:色',fitpaintclear:'set:色',doorpaint:'set:扉と口',doorpaintclear:'set:扉と口',replacement:'set:@k',habitationMenu:'set:働き',
+ techGen:'set:種類',refweapon:'set:種類',launchersize:'set:種類',launcherround:'set:種類',fitpair:'set:取付',weaponmount:'set:取付',pedshapesel:'set:取付',gunMountPlaced:'set:取付',fitsupportlower:'set:取付',fireSet:'set:撃ち方',claser:'set:撃ち方',claserNozzle:'set:撃ち方',magazine:'set:弾',
+ aviationSurface:'set:扉と口',aviationDoor:'set:扉と口',aviationCorner:'set:扉と口',aviationLeaf:'set:扉と口',door:'set:扉と口',deckOn:'set:甲板',deckSet:'set:甲板',psize:'set:甲板',cmdrole:'set:働き',sensuse:'set:働き',sensband:'set:働き',zoneStoreKind:'set:中身',zoneStoreCompress:'set:中身',tanklog:'set:働き',
+ engineMachinery:'set:働き',engineRoute:'set:働き',goto:'set:働き',reactorWallT:'set:働き',reactorWallD:'set:働き',bayForm:'set:働き',fitroom:'set:収め方',autofit:'set:収め方',roomconvert:'size:',engineField:'size:',partaxis:'turn:',surfaceReset:'turn:',gunLineTo:'turn:',
+ editform:'form:種類',removeskin:'form:種類',wheelform:'form:種類',nozzleAppearance:'form:種類',sec:'form:種類',designCanopyForm:'form:種類',designCanopySize:'form:種類',shellflip:'form:傾きと厚み',arc:'form:傾きと厚み',chamfer:'form:輪郭',roomoutline:'form:輪郭',outline:'form:輪郭',addvertex:'form:輪郭',dropvertex:'form:輪郭',
+ loft:'form:断面',addloft:'form:断面',droploft:'form:断面',station:'form:断面',stationpick:'form:断面',insertstation:'form:断面',dropstation:'form:断面',bowlink:'form:断面',hullshapetool:'form:削る',meshconvert:'form:つかむ',aeropreset:'form:平面形',wingtipside:'form:平面形',aerobracing:'form:支柱',
+ wingkind:'set:Sフォイル',foiluse:'set:Sフォイル',foilaxis:'set:Sフォイル',foilview:'set:Sフォイル',foilpickmode:'set:回転の中心',foilpickview:'set:回転の中心',foilpivot:'set:回転の中心',foilpivotcoord:'set:回転の中心',wingthermal:'set:強さと熱',motionDo:'set:動き',motionRate:'set:動き',
+ yardfaction:'ship:陣営',facedit:'ship:陣営',yarddoc:'ship:ドクトリン',yardpaint:'ship:外板',yardlights:'ship:明かり',yardengine:'ship:明かり',yardenginecolor:'ship:明かり'};
+const DSET_SL={ex:'',ey:'',ez:'',el:'',ew:'',eh:'',ed:'',fitX:'',fitZ:'',eyaw:'',gunSize:'',surfacePitch:'turn:',surfaceRoll:'turn:',gunYaw:'turn:',gunPitch:'turn:',lineYaw:'turn:',linePitch:'turn:',launchYaw:'turn:',launchPitch:'turn:',launchRoll:'turn:',engineYaw:'turn:',enginePitch:'turn:',
+ room0:'size:',room1:'size:',room2:'size:',cylLength:'size:',brainD:'size:',engineD:'size:',engineL:'size:',ehoop:'form:種類',throatRatio:'form:種類',et:'form:傾きと厚み',eoffsetX:'form:傾きと厚み',eoffsetZ:'form:傾きと厚み',eangle0:'form:傾きと厚み',eangle1:'form:傾きと厚み',eangle2:'form:傾きと厚み',eangle3:'form:傾きと厚み',eshellCurve:'form:傾きと厚み',eshellThick:'form:傾きと厚み',wallInset:'form:傾きと厚み',ridge:'form:傾きと厚み',deckSlope:'form:傾きと厚み',
+ aftWidth:'form:輪郭',foreWidth:'form:輪郭',corner:'form:輪郭',aeroWingTip:'form:平面形',aeroPanelFold:'form:平面形',aeroPanelKnee:'form:平面形',aeroPanelFrame:'form:支柱',aeroPanelRib:'form:支柱',bowW:'form:甲板と帯',deckWidth:'form:甲板と帯',keelWidth:'form:甲板と帯',hullStart:'form:甲板と帯',chineHeight:'form:甲板と帯',belt:'form:甲板と帯',
+ pedsel:'set:取付',pedsizesel:'set:取付',gunSink:'set:取付',chargeScale:'set:充電',chargeDepth:'set:充電',chargeSalvos:'set:充電',fireHz:'set:撃ち方',launcherCols:'set:種類',launcherRows:'set:種類',launcherColSpacing:'set:種類',launcherRowSpacing:'set:種類',wingFeed:'set:強さと熱',wingReinf:'set:強さと熱',
+ foilStow:'set:Sフォイル',foilOpen:'set:Sフォイル',foilT:'set:Sフォイル',foilShift0:'set:回転の中心',foilShift1:'set:回転の中心',foilShift2:'set:回転の中心'};
+const DSET_ORDER={set:['装甲','種類','扉と口','中身','Sフォイル','回転の中心','動き','撃ち方','取付','充電','弾','区画','甲板','働き','収め方','強さと熱','外板と色','名前と色','色','付け方','そのほか'],form:['つかむ','平面形','種類','傾きと厚み','輪郭','断面','甲板と帯','支柱','削る','そのほか'],ship:['陣営','ドクトリン','外板','明かり','そのほか']};
+// Short names for the narrow rows; a control not named here keeps its own.
+const DSET_NAMES={pedsel:'台の高さ',pedsizesel:'台の幅',gunSink:'めり込み',wingFeed:'伝達',wingReinf:'補強',foilStow:'収納角',foilOpen:'展開角',foilT:'時間',foilShift0:'前後',foilShift1:'上下',foilShift2:'左右',fireHz:'速さ',aeroWingTip:'翼端',aeroPanelFold:'折れ角',aeroPanelKnee:'平らな所',aeroPanelFrame:'縁の幅',aeroPanelRib:'支柱の幅',eoffsetX:'上面 前後',eoffsetZ:'上面 左右',eangle0:'後面',eangle1:'前面',eangle2:'左壁',eangle3:'右壁',eshellCurve:'反り',eshellThick:'板厚',wallInset:'絞り',ridge:'舷側の下げ',deckSlope:'甲板の傾き',aftWidth:'艦尾側',foreWidth:'艦首側',corner:'隅',bowW:'艦首の絞り',deckWidth:'甲板の幅',keelWidth:'船底の幅',hullStart:'艦尾位置',chineHeight:'帯の位置',belt:'帯の厚さ',chargeScale:'容積',launcherCols:'列',launcherRows:'段',launcherColSpacing:'列の間隔',launcherRowSpacing:'段の間隔',cylLength:'全長',throatRatio:'奥の径',launchYaw:'左右角',launchPitch:'上下角',launchRoll:'ひねり',lineYaw:'左右角',linePitch:'上下角',gunYaw:'砲の向き',gunPitch:'仰角',engineYaw:'左右の向き',enginePitch:'上下の向き',surfacePitch:'前後',surfaceRoll:'左右',
+ solidArmor:'装甲の塊',padOn:'離着陸場',footingOn:'逆さの足場',clampOn:'吊り下げ',bands:'識別帯',stripes:'縦の帯',autofit:'自動で統合',deckOn:'甲板にそろえる',bowlink:'艦首を連動',shellflip:'左右を反転',tanklog:'圧縮率',zoneStoreCompress:'圧縮率',reactorWallT:'壁の厚さ',reactorWallD:'壁の密度',structzone:'区画',replacement:'交換',partlabel:'名前',groupname:'組の名前',partpaint:'色',fitpaint:'色',doorpaint:'扉の色',yardenginecolor:'好きな色',engineMachinery:'つなぐ機関',engineRoute:'つなぐ炉',designDepth:'取付面',designInteriorDepth:'奥へ',designMode:'方式',designContact:'接する側',motionRate:'速さ',techGen:'世代',weaponmount:'面',pedshapesel:'台の形',wingkind:'方式',foiluse:'使い方',foilaxis:'軸',foilview:'見る',foilpickmode:'選ぶ所',foilpickview:'図の向き',wingthermal:'放出面',aeropreset:'形',editform:'形',sec:'断面の型',cmdrole:'働き',sensuse:'働き',sensband:'帯域',partaxis:'筒の向き',gunLineTo:'砲の向き',yardfaction:'陣営',yardpaint:'外板',yardlights:'窓明かり',yardengine:'エンジンの光',partskin:'外板',fitpair:'対の砲',wheelform:'形',hullshapetool:'削り方',aerobracing:'支柱',nozzleAppearance:'ノズル',bayForm:'形式',claserNozzle:'ノズル',launchersize:'大きさ',launcherround:'弾'};
+Object.assign(DS_ICON,{set:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
+ padOn:'<path d="M4 17h16M7 17l2-9h6l2 9M12 3v3"/>',footingOn:'<path d="M4 6h16M8 6v7l-2 5M16 6v7l2 5"/>',clampOn:'<path d="M12 3v5M6 9h12v4M6 9v4l3 3M18 13l-3 3"/>',solidArmor:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/>',tick:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+ lr:'<path d="M12 5v14M9 12H4l2-2M4 12l2 2M15 12h5l-2-2M20 12l-2 2"/>',ud:'<path d="M5 12h14M12 9V4l-2 2M12 4l2 2M12 15v5l-2-2M12 20l2-2"/>',flap:'<path d="M5 6h14v5M5 6v12l9 2"/>',open:'<rect x="5" y="6" width="14" height="12" rx="1"/>',shut:'<path d="M4 9h16M4 15h16"/>',ray:'<path d="M6 4c3 5 3 11 0 16M12 4c3 5 3 11 0 16M18 4c3 5 3 11 0 16"/>',
+ taper:'<path d="M12 5l8 11h-5l-3-2-3 2H4z"/>',straight:'<path d="M3 9h18v6H3z"/>',swept:'<path d="M12 4l9 14h-5l-4-7-4 7H3z"/>',forward:'<path d="M12 19L3 6h5l4 6 4-6h5z"/>',delta:'<path d="M12 4l9 15H3z"/>',doubleDelta:'<path d="M12 3l3 8 6 8H3l6-8z"/>'});
+const dsetClass=it=>!it?'':C.FITS[it.k]&&ship.fits.includes(it)?'gun':C.isHullStructure?.(it)?'hull':C.isAeroPart?.(it)?'wing':['actuator','traverse','strut','wheel','thruster'].includes(it.k)?'joint':C.isShapePart(it)?'struct':'room';
+// Where a control goes: [page, group], or null.
+function dsetPlace(el,cls){
+ const d=el.dataset;let at=d.sl!=null?DSET_SL[d.sl]:undefined;if(at===undefined&&d.sl!=null&&/^mo-/.test(d.sl))at='set:動き';if(at===undefined)for(const k of Object.keys(d))if(k in DSET_AT){at=DSET_AT[k];break;}
+ if(at===undefined)at=Object.keys(d).some(k=>/^xf|^ve/.test(k))?'':cls==='hull'&&el.closest('.hull-shape-tools')?'form:削る':'set:そのほか';if(!at)return null;if(d.ed==='dup'||d.ed==='delete')return null;
+ const [p,g]=at.split(':');return [p,g==='@c'?{struct:'外板と色',hull:'外板と色',wing:'色',joint:'色'}[cls]||'名前と色':g==='@n'?{struct:'区画',hull:'外板と色',wing:'色',joint:'色',gun:'色'}[cls]||'名前と色':g==='@k'?cls==='struct'||cls==='hull'?'働き':'種類':g==='@m'?cls==='room'?'収め方':'付け方':g];
+}
+const dsetText=el=>sourceText(el).replace(/\s+/g,' ').trim();
+const dsetAttr=el=>{const d=el.dataset;return d.sl!=null?d.sl:Object.keys(d).find(k=>k in DSET_AT)||Object.keys(d)[0]||el.id;};
+function dsetSection(el){const d=el.closest('#panel details,#panel section,#panel .pgroup'),h=d?.querySelector(':scope > summary > span,:scope > summary,:scope > h4');return h?dsetText(h):'';}
+function dsetLabel(el){
+ const a=dsetAttr(el);if(a in DSET_NAMES&&el.type!=='button')return DSET_NAMES[a];const l=el.closest('label');if(l){const own=l.querySelector(':scope > .sl-l,:scope > span');if(own)return dsetText(own).replace(/（[^）]*）$/,'');const c=l.cloneNode(true);c.querySelectorAll('input,select,output,b,small,button').forEach(x=>x.remove());const t=c.textContent.replace(/\s+/g,' ').trim();if(t)return t.replace(/（[^）]*）$/,'');}
+ return a in DSET_NAMES?DSET_NAMES[a]:(el.getAttribute('aria-label')||dsetText(el)).replace(/（[^）]*）$/,'');
+}
+// What the window only adds while it is open: the generation, a craft gun's barrel, magazines, how the part is attached. Kept in one box, so that it can be drawn anew.
+function dsetExtras(q){
+ const panel=$('#panel');panel.querySelector(':scope > [data-dset-more]')?.remove();const box=document.createElement('div'),it=q.it,fit=q.list==='fits';box.dataset.dsetMore='';box.hidden=true;let h='';const add=(on,fn)=>{if(on)try{h+=fn()||'';}catch(e){console.warn('設定',e);}};
+ if(!panel.querySelector('[data-tech-gen-editor]'))add(selSingle(),()=>techGenHTML(q.list,it,false));if(fit){add(C.CRAFT_LASER_GEOMETRY?.[it.k],()=>craftLaserHTML(it));add(C.FITS[it.k]?.store?.craftTube,()=>craftMagazineHTML(it));}else{add(it.k==='bombBay',()=>bombBayFormHTML(it));add(it.k==='shellMag',()=>shellMagHTML(it));}
+ if(selSingle())add(!C.isHullStructure?.(it),designUIPlacementHTML);box.innerHTML=h;box.querySelector('#designPartPreview')?.remove();if(!fit&&C.isStructuralPart(it))box.insertAdjacentHTML('beforeend','<button type="button" data-design-here>ここに構造物を追加</button>');panel.append(box);
+}
+// The window is drawn for the part the shelf shows, and as the design is now.
+function dsetFresh(force){
+ const q=dsItem();if(!q||dset.busy)return;const of=q.list+q.it.id+'|'+selN();const more=$('#panel').querySelector(':scope > [data-dset-more]');if(!force&&dset.of===of&&more)return;dset.busy=true;try{if(force||dset.of!==of){st.tab='edit';st.editTool=st.editTool==='multi'?'multi':'select';renderPanel();}dsetExtras(q);dset.of=of;}finally{dset.busy=false;}
+}
+// All controls of the window, in its order: {el, key, page, group, kind, name}.
+function dsetScan(q){
+ const cls=dsetClass(q.it),seen=new Map(),out=[];dset.src.clear();
+ for(const el of $('#panel').querySelectorAll('button,input,select,textarea')){
+  if(el.matches('.sl-num,[type=hidden],[type=file]')||el.closest('.sel-strip,.xf-card,#pinfo,[data-design-symmetry-controls]'))continue;const at=dsetPlace(el,cls);if(!at)continue;
+  let key=[...el.attributes].filter(a=>a.name.startsWith('data-')||a.name==='id').map(a=>a.name.replace(/^data-/,'')+'='+a.value).join('&');const n=(seen.get(key)||0)+1;seen.set(key,n);if(n>1)key+='#'+n;dset.src.set(key,el);
+  const kind=el.tagName==='BUTTON'?el.hasAttribute('aria-pressed')&&!el.dataset.motionDo?'opt':'act':el.tagName==='SELECT'?'pick':el.type==='checkbox'?'check':el.type==='range'?'line':el.type==='number'?'line':el.type==='color'?'color':'text';out.push({el,key,page:at[0],group:at[1],kind,attr:dsetAttr(el)});
+ }
+ return out;
+}
+const dsetFind=key=>{let el=dset.src.get(key);if(el?.isConnected)return el;const q=dsItem();if(q)dsetScan(q);return dset.src.get(key);};
+// One row each: a choice, a slider, switches side by side, presses side by side.
+function dsetFields(list){
+ const F=[];let last=null;
+ for(const c of list){const box=c.el.parentElement,sec=dsetSection(c.el),join=last&&last.kind===c.kind&&(c.kind==='opt'?last.box===box:c.kind==='act'?last.sec===sec:c.kind==='check');if(join){last.items.push(c);continue;}
+  let name;if(c.kind==='opt'){let h=box.previousElementSibling;while(h&&!h.matches('.motion-head2,.field-label,h4,h5'))h=h.matches('p.note,.sliders')?h.previousElementSibling:null;name=c.attr in DSET_NAMES?DSET_NAMES[c.attr]:h?dsetText(h):sec;if(c.attr==='fireSet')name=h?dsetText(h):name;}else name=c.kind==='act'?'操作':c.kind==='check'?'切替':dsetLabel(c.el);
+  last={kind:c.kind,box,sec,name,items:[c],id:c.attr+'|'+name+'|'+F.filter(f=>f.name===name).length};F.push(last);}
+ return F;
+}
+const dsetNum=el=>{const v=Number(el.value);return Number.isFinite(v)?v:0;};
+// A slider's two ends, its step and its unit. A plain number box gets a slider of its own: up to twice what it says.
+function dsetSpan(el){
+ const twin=el.type==='range'?el.closest('label')?.querySelector('.sl-num'):null,v=twin?dsetNum(twin):dsetNum(el),has=x=>x!==''&&x!=null&&Number.isFinite(+x);let lo=has(el.min)?+el.min:null,hi=has(el.max)?+el.max:null;
+ if(el.type!=='range'){if(lo==null||lo<-1e4)lo=v<0?v*2:-(Math.abs(v)||1)*(el.dataset.foilpivotcoord!=null?1:0);if(hi==null||hi>Math.max(200,Math.abs(v)*4))hi=Math.max(lo+1e-3,(Math.abs(v)||(el.step>0?+el.step*50:1))*2);}
+ const out=el.closest('label')?.querySelector('output,b'),own=dsetText(el.closest('label')||el),unit=(out?/^\s*[−-]?[\d.,×⁰¹²³⁴⁵⁶⁷⁸⁹]*\s*(°|%|倍|mm|km|m³|m|秒)/.exec(dsetText(out))?.[1]:/（(m|t\/m³|°|%|°\/秒)[、）]/.exec(own)?.[1])||(el.dataset.axis!=null&&(el.dataset.loft!=null||el.dataset.outline!=null||el.dataset.station!=null)?'%':'');
+ const raw=(hi-lo)/50,p=10**Math.floor(Math.log10(raw||1)),nice=raw<=0?1:[1,2,5,10].map(k=>k*p).find(k=>k>=raw-1e-12),given=has(el.step)?+el.step:0;return {v,lo:Math.min(lo,v),hi:Math.max(hi,v),step:given>=raw/5?given:nice,unit,twin};
+}
+const dsetE=s=>esc(T(s));
+function dsetLine(c,name,bare){
+ const el=c.el,s=dsetSpan(el),off=el.disabled?' disabled':'',lab=T(name),k=esc(c.key);
+ return `<div class="ms-line${bare?' ms-bare':''}">${bare?'':`<span>${esc(lab)}</span>`}<button type="button" class="ds-b" data-set-by="-1" data-set="${k}"${off} aria-label="${esc(T(name+'を減らす'))}">−</button><input type="range" min="${s.lo}" max="${s.hi}" step="any" value="${s.v}" data-set="${k}"${off} aria-label="${esc(lab)}"><button type="button" class="ds-b" data-set-by="1" data-set="${k}"${off} aria-label="${esc(T(name+'を増やす'))}">＋</button><label class="ds-num${s.unit.length>1?' ms-long':''}"><input type="number" step="any" inputmode="decimal" value="${dsRound(s.v)}" data-set="${k}"${off} aria-label="${esc(lab+(s.unit?' '+s.unit:''))}"><i>${esc(s.unit)}</i></label></div>`;
+}
+const DSET_MORE={padOn:'padOn',footingOn:'footingOn',clampOn:'clampOn',solidArmor:'solidArmor'};
+function dsetControl(f,bare){
+ const c=f.items[0],row=(cls,html)=>bare||!f.name?`<div class="ds-seg ${cls}" role="group" aria-label="${dsetE(f.name)}">${html}</div>`:`<div class="ms-row"><span>${dsetE(f.name)}</span><div class="ds-seg ${cls}" role="group" aria-label="${dsetE(f.name)}">${html}</div></div>`;
+ if(f.kind==='line')return dsetLine(c,f.name,bare);
+ if(f.kind==='opt'||f.kind==='act'){const icon=f.items.every(x=>x.attr==='aeropreset'&&DS_ICON[x.el.dataset.aeropreset]),words=f.items.map(x=>dsetText(x.el).replace(/（[^）]*）$/,'')||x.el.getAttribute('aria-label')||''),fit=words.length<=(words.every(w=>w.length<=2)?7:words.every(w=>w.length<=5)?4:words.length*Math.max(...words.map(w=>w.length))<=18?4:0);
+  const cell=(x,i)=>{const dot=x.el.querySelector('.fire-dot,.swatch')?.style.background;return `<button type="button" data-set="${esc(x.key)}"${f.kind==='opt'?` aria-pressed="${x.el.getAttribute('aria-pressed')==='true'}"`:''}${x.el.disabled?' disabled':''}>${icon?dsIcon(x.el.dataset.aeropreset):''}${dot?`<i class="ms-dot" style="background:${esc(dot)}"></i>`:''}<span>${dsetE(words[i])}</span></button>`;};
+  return icon?`<div class="ms-tiles ms-run" data-keep="${esc(f.id)}">${f.items.map(cell).join('')}</div>`:row(fit?'':'ms-run',f.items.map(cell).join('')).replace('ms-run"',`ms-run" data-keep="${esc(f.id)}"`);}
+ if(f.kind==='check')return `<div class="ms-tiles">${f.items.map(x=>`<button type="button" data-set="${esc(x.key)}" aria-pressed="${x.el.checked}"${x.el.disabled?' disabled':''}>${dsIcon(DSET_MORE[x.attr]||'tick')}<span>${dsetE(dsetLabel(x.el))}</span></button>`).join('')}</div>`;
+ const own=c.el,wrap=h=>`<label class="ms-row"><span>${dsetE(f.name)}</span>${h}</label>`,k=esc(c.key),off=own.disabled?' disabled':'';
+ if(f.kind==='pick'){const o=[...own.options];if(o.length<=4&&o.every(x=>dsetText(x).replace(/（[^）]*）$/,'').length<=5))return row('',o.map(x=>`<button type="button" data-set="${k}" data-set-opt="${esc(x.value)}" aria-pressed="${x.selected}"${off||(x.disabled?' disabled':'')}>${dsetE(dsetText(x).replace(/（[^）]*）$/,''))}</button>`).join(''));return wrap(`<select data-set="${k}"${off}>${o.map(x=>`<option value="${esc(x.value)}"${x.selected?' selected':''}${x.disabled?' disabled':''}>${dsetE(dsetText(x))}</option>`).join('')}</select>`);}
+ if(f.kind==='color')return wrap(`<input type="color" data-set="${k}" value="${esc(own.value)}"${off}>`);
+ return wrap(`<input type="text" data-set="${k}" value="${esc(own.value)}" maxlength="${own.maxLength>0?own.maxLength:200}" placeholder="${esc(own.placeholder||'')}"${off}>`);
+}
+// The faces' plating: one face at a time, or all.
+const DSET_FACES={top:'上',bottom:'下',fore:'前',aft:'後',port:'左',stbd:'右'};
+function dsetArmor(list){
+ const faces=[...new Set(list.filter(c=>c.attr==='structureFaceArmor').map(c=>c.el.dataset.structureFaceArmor))];if(!faces.length)return null;if(dset.face!=='all'&&!faces.includes(dset.face))dset.face=faces[0];const f=dset.face,of=(a,k)=>list.find(c=>c.attr===a&&c.el.dataset[a]===k),one=f==='all'?faces[0]:f,t=of('structureFaceArmor',one),d=of('structureFaceDens',one);
+ const name=k=>DSET_FACES[k]||dsetText(of('plateFace',k)?.el.querySelector('span')||t.el)||k,say=f==='all'?'':dsetText(t.el.closest('.plate-row')?.querySelector('output')||document.createElement('i'));
+ return `<div class="ds-seg ms-faces${faces.length>6?' ms-run':''}" role="group" aria-label="${dsetE('面')}" data-keep="faces"><button type="button" data-set-face="all" aria-pressed="${f==='all'}">${dsetE('全部')}</button>${faces.map(k=>`<button type="button" data-set-face="${esc(k)}" aria-pressed="${k===f}"${t&&of('structureFaceArmor',k).el.closest('.plate-hidden')?' class="ms-dim"':''}>${dsetE(name(k))}</button>`).join('')}</div>${dsetLine(t,'厚さ')}${d?dsetLine(d,'密度'):''}${say?`<p class="ds-note">${esc(T(say))}</p>`:''}`;
+}
+// The mouths of a flight deck: one face at a time; what closes it and whether it is there at all are one choice.
+function dsetDoors(list){
+ const faces=list.filter(c=>c.attr==='aviationSurface');if(!faces.length)return null;const id=c=>c.el.dataset.aviationSurface;let f=faces.find(c=>id(c)===dset.face&&!c.el.disabled);if(!f){f=faces.find(c=>!c.el.disabled&&c.el.value!=='none')||faces.find(c=>!c.el.disabled)||faces[0];dset.face=id(f);}
+ const k=id(f),of=a=>list.find(c=>c.attr===a&&(c.el.dataset[a]===k||c.el.dataset.aviationCornerFace===k)),door=of('aviationDoor'),v=f.el.value,has=x=>[...f.el.options].some(o=>o.value===x),now=v==='open'?door&&door.el.value!=='none'?door.el.value:'open':v,cell=(x,icon,n)=>`<button type="button" data-set-door="${x}" aria-pressed="${now===x}"${f.el.disabled?' disabled':''}>${dsIcon(icon)}<span>${dsetE(n)}</span></button>`;
+ const word={top:'上面',bottom:'腹面',fore:'艦首',aft:'艦尾',port:'左舷',stbd:'右舷'}[k],mine=list.filter(c=>['door','doorpaint','doorpaintclear'].includes(c.attr)&&dsetText(c.el.closest('.bay-control')?.querySelector('b')||c.el).endsWith(word)),rest=[...mine,of('aviationCorner'),of('aviationLeaf')].filter(Boolean),names={door:'開き',doorpaint:'扉の色',doorpaintclear:'色を戻す',aviationCorner:'口の隅',aviationLeaf:'扉板'};
+ return `<div class="ds-seg" role="group" aria-label="${dsetE('面')}">${faces.map(c=>`<button type="button" data-set-face="${id(c)}" aria-pressed="${id(c)===k}"${c.el.disabled?' disabled':''}>${dsetE(DSET_FACES[id(c)]||id(c))}</button>`).join('')}</div><div class="ms-tiles ms-run" data-keep="door">${has('open')?(door||v!=='open'?cell('lr','lr','左右開き')+cell('ud','ud','上下開き')+cell('flap','flap','降下用'):'')+cell('open','open','扉なし'):''}${has('ray')?cell('ray','ray','シールド'):''}${cell('none','shut','口なし')}</div>${dsetFields(rest).map(x=>{if(x.items.length===1&&names[x.items[0].attr])x.name=names[x.items[0].attr];return dsetControl(x);}).join('')}`;
+}
+function dsetDoor(x){
+ const at=a=>[...$('#panel').querySelectorAll(`[data-aviation-${a}]`)].find(e=>e.dataset['aviation'+a[0].toUpperCase()+a.slice(1)]===dset.face),put=(e,v)=>{if(e&&e.value!==v){e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));}};
+ const s=at('surface');if(!s||s.disabled)return;if(x==='none'||x==='ray'){put(s,x);return;}put(s,'open');put(at('door'),x==='open'?'none':x);
+}
+// Which gun: the catalogue's pictures, the one it is now first.
+function dsetGuns(list){
+ const c=list.find(c=>c.attr==='refweapon');if(!c)return '';const o=[...c.el.options],on=o.findIndex(x=>x.selected);if(on>0)o.unshift(...o.splice(on,1));
+ return `<div class="ds-strip" data-ds-strip data-keep="guns">${o.map(x=>{const key='fit:'+x.value,src=dshelf.thumbs.get(key),n=dsetText(x);return `<button type="button" class="ds-card" data-ds-thumb="${esc(key)}" data-set="${esc(c.key)}" data-set-opt="${esc(x.value)}" aria-pressed="${x.selected}" title="${dsetE(n)}"${c.el.disabled||x.disabled?' disabled':''}><i class="ds-pic">${src?`<img src="${src}" alt="">`:palIcon({type:'fit',key:x.value})}</i><span>${dsetE(n)}</span></button>`;}).join('')}</div>`;
+}
+// A list of points or sections: one of them at a time, its values one at a time.
+function dsetTable(list){
+ const a=['loft','outline'].find(k=>list.some(c=>c.attr===k));if(!a)return null;const cells=list.filter(c=>c.attr===a),n=Math.max(...cells.map(c=>+c.el.dataset[a]))+1;dset.row=C.clamp(dset.row,0,n-1);const mine=cells.filter(c=>+c.el.dataset[a]===dset.row),head=c=>{const td=c.el.closest('td'),th=td?.closest('table')?.querySelector('thead')?.rows[0]?.cells[td.cellIndex];return (th?dsetText(th):'').replace(/\s*%$/,'')||c.el.getAttribute('aria-label');},at=Math.min(dset.field['t-'+a]||0,mine.length-1),cur=mine[at];
+ const add=list.find(c=>a==='loft'?c.attr==='addloft':c.attr==='addvertex'&&+c.el.dataset.addvertex===dset.row),drop=list.find(c=>{const v=c.el.dataset[a==='loft'?'droploft':'dropvertex'];return v!=null&&+v===dset.row;}),b=(c,icon,say)=>`<button type="button" class="ds-b" ${c?`data-set="${esc(c.key)}"`:'disabled'}${c?.el.disabled?' disabled':''} aria-label="${dsetE(say)}">${icon}</button>`;
+ return `<div class="ms-step"><button type="button" class="ds-b" data-set-row="-1"${dset.row?'':' disabled'} aria-label="${dsetE('前へ')}">${dsIcon('back')}</button><b>${dsetE(a==='loft'?'断面':'角')} ${dset.row+1} / ${n}</b><button type="button" class="ds-b ms-next" data-set-row="1"${dset.row<n-1?'':' disabled'} aria-label="${dsetE('次へ')}">${dsIcon('back')}</button>${b(add,'＋',a==='loft'?'断面を足す':'角を足す')}${b(drop,'×',a==='loft'?'断面を消す':'角を消す')}</div><div class="ds-seg" role="group">${mine.map((c,i)=>`<button type="button" data-set-cell="${a}:${i}" aria-pressed="${i===at}">${dsetE(head(c))}</button>`).join('')}</div>${cur?dsetLine(cur,head(cur),true):''}`;
+}
+function dsetGroupHTML(list,id){
+ let head='',used=new Set();const take=(h,...attrs)=>{if(h){head+=h;for(const c of list)if(attrs.includes(c.attr))used.add(c);}};
+ if(list.some(c=>c.attr==='structureFaceArmor'))take(dsetArmor(list),'structureFaceArmor','structureFaceDens','plateFace');if(list.some(c=>c.attr==='aviationSurface'))take(dsetDoors(list),'aviationSurface','aviationDoor','aviationCorner','aviationLeaf','door','doorpaint','doorpaintclear');take(dsetGuns(list),'refweapon');if(list.some(c=>c.attr==='loft'||c.attr==='outline'))take(dsetTable(list),'loft','addloft','droploft','outline','addvertex','dropvertex');
+ const F=dsetFields(list.filter(c=>!used.has(c))),long=F.some(f=>['line','opt','pick'].includes(f.kind)&&T(f.name).length>(I18N?.language==='en'?9:5));if(head)return head+F.map(f=>dsetControl(f)).join('');
+ if(F.length<=3&&!(F.length>1&&long))return F.map(f=>dsetControl(f,F.length===1&&f.kind!=='pick'&&f.kind!=='text'&&f.kind!=='color')).join('');
+ // more than fits: the names in a row, and the one that is meant below it
+ let at=F.findIndex(f=>f.id===dset.field[id]);if(at<0)at=0;return `<div class="ds-seg ms-run ms-names" role="group" data-keep="n-${esc(id)}">${F.map((f,i)=>`<button type="button" data-set-field="${esc(f.id)}" aria-pressed="${i===at}">${dsetE(f.name)}</button>`).join('')}</div>${dsetControl(F[at],true)}`;
+}
+// The window's explanations and figures of the group, for the 「i」 beside the names.
+function dsetNotes(list){
+ const boxes=[...new Set(list.map(c=>c.el.closest('#panel details,#panel section,#panel .pgroup')).filter(Boolean))],out=[];for(const b of boxes){for(const e of b.querySelectorAll('p.note,dl.engineering-stats > div,ul.ilist > li,.tech-gen-figs > *'))if(!e.closest('.plate-row')){const t=e.matches('dl > div')?`${dsetText(e.firstElementChild)}：${dsetText(e.lastElementChild)}`:dsetText(e);if(t&&!out.includes(t))out.push(t);}}return out;
+}
+const dsetPages=q=>q&&typeof shpWay==='function'?{form:C.isShapePart(q.it)&&q.it.k!=='thruster'&&!q.it.plate||q.it.k==='engine'||!!q.it.room}:{};
+function dsetHTML(q){
+ const page=dset.page,all=dsetScan(q).filter(c=>c.page===page),order=DSET_ORDER[page],hand=page==='form'&&!!shpPart(),names=[...new Set([...(hand?['つかむ']:[]),...all.map(c=>c.group)])].sort((a,b)=>order.indexOf(a)-order.indexOf(b)),hull=page==='set'&&dsetClass(q.it)==='hull';
+ let on=names.includes(dset.at[page])?dset.at[page]:names[0];dset.at[page]=on;if(hand&&on==='つかむ')on=names.find(n=>n!=='つかむ');const list=all.filter(c=>c.group===on),notes=dsetNotes(list),label=q.list==='fits'?C.FITS[q.it.k]?.name||q.it.k:C.partLabel(q.it),n=selN();
+ return `<div class="ds-head"><button type="button" class="ds-back" data-set-do="back" aria-label="${dsetE('戻る')}">${dsIcon('back')}</button><p class="ds-name"><b>${dsetE({set:'設定',form:'形',ship:'艦の設定'}[page])}</b><small>${esc(page==='ship'?ship.name||'':n>1?T(`${n} 個を選択`):T(label))}</small></p></div>${dsetChips(names,on,notes.length,hull)}<div class="ds-rows ms-rows" data-keep="rows">${dset.help&&notes.length?`<div class="ms-help">${notes.map(t=>`<p>${esc(T(t))}</p>`).join('')}</div>`:list.length?dsetGroupHTML(list,page+'-'+on):`<p class="ds-note">${dsetE(n>1?'選んだ部品に、まとめて変えられる設定はありません。':'この部品に、ここで変えられる物はありません。')}</p>`}</div>`;
+}
+const dsetChips=(names,on,notes,hull)=>`<div class="ms-chips" data-keep="chips" role="group">${names.map(g=>`<button type="button" data-set-group="${esc(g)}" aria-pressed="${g===on}">${dsetE(g)}</button>`).join('')}${hull?`<button type="button" data-set-do="ship">${dsetE('艦の設定')}</button>`:''}${notes?`<button type="button" class="ms-i" data-set-do="help" aria-pressed="${dset.help}" aria-label="${dsetE('説明と数値')}">${dsIcon('help')}</button>`:''}</div>`;
+// The names over 「つかむ」, the shape taken hold of on the ship itself.
+function dsetFormChips(q){dsetFresh();const names=[...new Set(['つかむ',...dsetScan(q).filter(c=>c.page==='form'&&c.attr!=='meshconvert').map(c=>c.group)])].sort((a,b)=>DSET_ORDER.form.indexOf(a)-DSET_ORDER.form.indexOf(b));return dsetChips(names,'つかむ',0,false);}
+// What else 回す and 大きさ hold for this part (a gun's heading, the way a capsule lies, a room's length): names beside the shelf's own.
+function dsetMore(q,page){
+ dsetFresh();const F=dsetFields(dsetScan(q).filter(c=>c.page===page));if(!F.length)return null;for(const f of F)if(f.kind==='act'&&f.items.length===1)f.name=dsetText(f.items[0].el);
+ const on=F.find(f=>f.id===dshelf.more)||null,names=(rows,at)=>`<div class="ds-seg ms-run" role="group" data-keep="axis-${page}">${rows.map(([k,n])=>`<button type="button" data-ds-axis="${k}" aria-pressed="${!on&&k===at}">${dsetE(n)}</button>`).join('')}${F.map((f,i)=>`<button type="button" data-set-more="${esc(f.id)}" aria-pressed="${f===on||!on&&!rows.length&&!i}">${dsetE(f.name)}</button>`).join('')}</div>`;
+ return {names,on:on&&dsetControl(on,true),first:dsetControl(F[0],true)};
+}
+function dsetOpen(page){
+ const q=dsItem();if(!q)return;dshelf.pop=null;dset.help=false;if(page==='form'&&typeof shpPart==='function'&&shpPart()&&(dset.at.form||'つかむ')==='つかむ'){dset.page=null;dset.at.form='つかむ';dsetFresh(true);shpPress('open');return;}
+ if(typeof shpClear==='function'&&shp.kind)shpClear();dset.page=page;xfReset();dsetFresh(true);shelfSync();refreshOverlay();requestDraw();
+}
+// Called from other screens: the settings of the part that is chosen.
+function dsSetOpen(){dsetOpen('set');}
+function dsShipOpen(){
+ const hull=ship?.parts.find(p=>C.isHullStructure?.(p)&&p.primaryHull)||ship?.parts.find(p=>C.isHullStructure?.(p));if(!hull){toast('この設計には船体がありません');return;}if(designUI.drawer)designUIClose();if(designUI.space!=='exterior')designUISpace('exterior');
+ if(dsItem()?.it!==hull)designUIInspectTap({part:hull});dsetOpen('ship');
+}
+function dsetClose(){if(!dset.page)return;dset.page=null;dset.help=false;}
+function dsetBack(){if(dset.help){dset.help=false;shelfSync();return;}const was=dset.page;dsetClose();if(was==='form')dset.at.form=null;shelfSync();refreshOverlay();requestDraw();}
+function dsetAfter(){dset.slide=false;dset.of=null;if(dsItem())dsetFresh(true);shelfSync();refreshOverlay();requestDraw();}
+function dsetPut(el,v,done){// a slider goes in as it moves and ends as one step
+ const s=el.type==='range'?el.closest('label')?.querySelector('.sl-num'):null,to=s||el;if(el.type==='range'&&!s&&(+v>+el.max||+v<+el.min))v=C.clamp(+v,+el.min,+el.max);to.value=String(v);to.dispatchEvent(new Event('input',{bubbles:true}));if(done)to.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function dsetClick(b){
+ const d=b.dataset;
+ if(d.setDo){if(d.setDo==='back')dsetBack();else if(d.setDo==='help'){dset.help=!dset.help;shelfSync();}else if(d.setDo==='ship')dsShipOpen();return;}
+ if(d.setGroup){dset.help=false;if(dset.page!=='form'&&shpOn()){dset.at.form=d.setGroup;if(d.setGroup!=='つかむ')dsetOpen('form');return;}if(dset.page==='form'&&d.setGroup==='つかむ'&&shpPart()){dset.at.form='つかむ';dsetOpen('form');return;}dset.at[dset.page]=d.setGroup;dset.row=0;shelfSync();return;}
+ if(d.setMore){dshelf.more=d.setMore;shelfSync();return;}
+ if(d.setField){dset.field[dset.page+'-'+dset.at[dset.page]]=d.setField;shelfSync();return;}
+ if(d.setFace){dset.face=d.setFace;const f=$('#panel').querySelector(`[data-plate-face="${CSS.escape(d.setFace)}"]`);if(f&&f.getAttribute('aria-pressed')!=='true'){f.click();dsetAfter();}else shelfSync();return;}
+ if(d.setRow){dset.row=Math.max(0,dset.row+ +d.setRow);shelfSync();return;}if(d.setCell){const [a,i]=d.setCell.split(':');dset.field['t-'+a]=+i;shelfSync();return;}
+ if(d.setDoor){dsetDoor(d.setDoor);dsetAfter();return;}
+ const el=dsetFind(d.set);if(!el||el.disabled)return;
+ if(d.setBy){const s=dsetSpan(el),v=+(Math.round((s.v+ +d.setBy*s.step)/s.step)*s.step).toPrecision(10);dsetWrite(el,C.clamp(v,el.min!==''&&el.min!=null?+el.min:-Infinity,(s.twin||el).max?+(s.twin||el).max:Infinity),true);dsetAfter();return;}
+ if(d.setOpt!=null){el.value=d.setOpt;el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();return;}
+ if(el.type==='checkbox'){el.checked=!el.checked;el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();return;}
+ el.click();dsetAfter();
+}
+// The thickness or density of all faces at once goes to each of them; one press, one step back.
+function dsetWrite(el,v,done){
+ const a=el.dataset.structureFaceArmor!=null?'structureFaceArmor':el.dataset.structureFaceDens!=null?'structureFaceDens':null;if(!a||dset.face!=='all'){if(a&&!done)return;dsetPut(el,v,done);return;}if(!done)return;
+ const n=undoStack.length,faces=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].map(e=>e.dataset[a]);for(const f of faces){const e=[...$('#panel').querySelectorAll(a==='structureFaceArmor'?'[data-structure-face-armor]':'[data-structure-face-dens]')].find(x=>x.dataset[a]===f);if(e)dsetPut(e,v,true);}if(undoStack.length>n+1){undoStack.splice(n+1);updateUndo();}
+}
+function dsetInput(t,done){
+ const el=dsetFind(t.dataset.set);if(!el)return;if(t.type==='range'||t.type==='number'){const v=Number(t.value);if(t.value===''||!Number.isFinite(v)){if(done)shelfSync();return;}const s=dsetSpan(el),to=t.type==='range'&&s.hi>s.lo?+(Math.round(v/(s.step/10||1))*(s.step/10||1)).toPrecision(10):v;
+  if(done){dsetWrite(el,to,true);dsetAfter();}else{const o=t.closest('.ms-line')?.querySelector(t.type==='range'?'input[type=number]':'input[type=range]');if(o)o.value=t.type==='range'?dsRound(to):to;if(t.type==='range'&&el.type==='range')dsetWrite(el,to,false);}return;}
+ if(!done)return;el.value=t.value;if(t.type==='color')el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));dsetAfter();
+}
+function bindSettings(){
+ const body=$('#dsBody');if(!body||body.dataset.dset)return;body.dataset.dset='1';const mine='[data-set],[data-set-do],[data-set-group],[data-set-field],[data-set-more],[data-set-face],[data-set-row],[data-set-cell],[data-set-door]';
+ body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!b.matches(mine))return;const held=document.activeElement===b,at=[...b.attributes].filter(a=>a.name.startsWith('data-set'));dsetClick(b);if(held&&!b.isConnected)[...body.querySelectorAll('button')].find(x=>at.every(a=>x.getAttribute(a.name)===a.value))?.focus({preventScroll:true});});
+ body.addEventListener('input',e=>{const t=e.target;if(t.dataset.set==null||t.matches('select,[type=text],[type=color]'))return;if(t.type==='range')dset.slide=true;dsetInput(t,false);});
+ body.addEventListener('change',e=>{const t=e.target;if(t.dataset.set==null)return;dset.slide=false;t.blur?.();dsetInput(t,true);});
+ for(const k of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(k,()=>{if(dset.slide)setTimeout(()=>{if(!dset.slide)return;dset.slide=false;if(dragSnap)endDrag();dsetAfter();},60);},true);/* a slider let go without a change event */
 }
 
 // ---------- joints, traverse mounts and triggers in the design screen ----------
