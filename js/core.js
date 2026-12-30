@@ -22519,7 +22519,7 @@ function designCarry(ship,S){
 }
 function designHold(ship,S){
  const sling=designSlings(ship);if(sling){return {troops:deckSeats(rampRooms(ship,S)),size:sling.size,box:sling.box,seatSize:TROOP_SEAT_M3/AVIATION_SIZE_VOLUME,hung:sling.hung};}
- const decks=rampDecks(ship,S),rooms=rampRooms(ship,S),V=rooms.reduce((n,p)=>n+partVolume(p),0),troops=deckSeats(rooms);if(!(troops>0))return null;if(!decks.length)return {troops,size:0,box:[.1,.1,.1,1]/* a deck shape there has to be (cleanCarry); no vehicle is that small, and the size takes none */,seatSize:TROOP_SEAT_M3/AVIATION_SIZE_VOLUME};/* ropes only: men alone */
+ const decks=rampDecks(ship,S),rooms=rampRooms(ship,S),V=rooms.reduce((n,p)=>n+partVolume(p),0),troops=deckSeats(rooms);if(!(troops>0))return null;if(!decks.length)return {troops,size:V/AVIATION_SIZE_VOLUME/* 2026-12-30 the seats' own room: the record keeps no more men than it holds (cleanCarry), with 0 it kept none */,box:[.1,.1,.1,1]/* no vehicle is that small */,seatSize:TROOP_SEAT_M3/AVIATION_SIZE_VOLUME};/* ropes or a step only: men alone */
  // (physics review 2026-12-16) the deck's shape is kept upright — [the two floor sides, smaller first, the height, 1] — as a vehicle stands in a hangar
  // (stowOrients): it does not lie on its side to pass a low deck. A deck turned off the ship's axes gives its smallest side as the height.
  // The size is not rounded (a rounded-up hold would take more than the deck holds).
