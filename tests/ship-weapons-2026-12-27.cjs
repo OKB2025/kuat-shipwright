@@ -61,7 +61,7 @@ test('each stands on a deck (the side batteries on a wall alone), is saved and r
   const l=C.deserialize(plain(C.serialize(s)));assert.equal(l.fits[0].k,k);const g=C.authoredTurretGeometry(l.fits[0]),J=asset(k).jointLimits;assert.equal(g.muzzles.length,d.barrels,k);assert.equal(!!g.housingFixed,!!d.wallOnly,k);
   near(g.limits.lo,J.lo,1e-9,k);near(g.limits.hi,J.hi,1e-9,k);if(d.wallOnly)near(g.limits.yaw,40*D,1e-9,k);
   // nothing of the elevating part goes under the deck at the lowest aim, fore, aft and abeam
-  if(!d.wallOnly){const F=G.fleetGeometry(l,{trial:true}),geo=F.meshes[F.turrets[0].mesh].geo;for(const yaw of [0,90,180]){const p=C.aimAuthoredTurret(g,yaw*D,g.limits.lo),R=p.rotation;let low=1e9;for(let i=0;i<geo.n;i++){const q=[0,1,2].map(j=>geo.pos[i*3+j]-g.elevationPivot[j]);low=Math.min(low,p.elevationPivot[1]+R[1]*q[0]+R[4]*q[1]+R[7]*q[2]);}assert.ok(low>=l.fits[0].p[1]-.02,`${k} at ${yaw}°: ${(low-l.fits[0].p[1]).toFixed(2)} m`);}}}
+  if(!d.wallOnly){const F=G.fleetGeometry(l,{trial:true}),geo=(G.standingGeo||(m=>m.geo))(F.meshes[F.turrets[0].mesh])/* 2026-12-30 the shape that its type shares, where this gun stands */;for(const yaw of [0,90,180]){const p=C.aimAuthoredTurret(g,yaw*D,g.limits.lo),R=p.rotation;let low=1e9;for(let i=0;i<geo.n;i++){const q=[0,1,2].map(j=>geo.pos[i*3+j]-g.elevationPivot[j]);low=Math.min(low,p.elevationPivot[1]+R[1]*q[0]+R[4]*q[1]+R[7]*q[2]);}assert.ok(low>=l.fits[0].p[1]-.02,`${k} at ${yaw}°: ${(low-l.fits[0].p[1]).toFixed(2)} m`);}}}
 });
 
 test('the shots leave from the mouths of the drawn barrels, wherever the gun is trained',()=>{
