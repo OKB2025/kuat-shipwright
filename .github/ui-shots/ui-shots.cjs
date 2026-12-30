@@ -35,7 +35,7 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
 
 
  // Many openings at an iPhone's size, side by side: which ship, which step, which Worker stands still. GROUP=ship|before|run
- const [ship,before]=group.split('+'),END=Date.now()+(+process.env.MIN||22)*60000,GIVE=300000;
+ const [ship,before]=group.split('+'),END=Date.now()+(+process.env.MIN||22)*60000,GIVE=1020000;
  const NAME={endurance:'Endurance',starhawk:'Starhawk',imperial2:'Imperial II',venator:'Venator'},LANESETTLE=[1500,1500,0];
  const one=async lane=>{for(let r=0;Date.now()<END;r++){let m;const tag=ship+' lane'+lane+' #'+r;try{m=await open('land');
    const go=async(k,limit)=>{const t=Date.now();await m.js(k=>{window.__wl.push([Math.round(performance.now())/1000,0,'open',k]);__yard.openExample(k);},k);await m.js(()=>__yard.title.hide());let ok=false;while(Date.now()-t<limit){ok=await m.js(n=>{const y=__yard,e=y.eng;return !!(y.ship?.name?.startsWith(n)&&y.ship?._geoProxy&&y.meshStore.bounds&&e.geoGen>=e.gen&&!e.uploading&&!e.waiting&&y.stats);},NAME[k]);if(ok)break;await m.wait(500);}return [ok,((Date.now()-t)/1000).toFixed(1)];};
