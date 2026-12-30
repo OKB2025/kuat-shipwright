@@ -7122,6 +7122,7 @@ function dsetPlace(el,cls){
  const [p,g]=at.split(':');return [p,g==='@c'?{struct:'外板と色',hull:'外板と色',wing:'色',joint:'色'}[cls]||'名前と色':g==='@n'?{struct:'区画',hull:'外板と色',wing:'色',joint:'色',gun:'色'}[cls]||'名前と色':g==='@k'?cls==='struct'||cls==='hull'?'働き':'種類':g==='@m'?cls==='room'?'収め方':'付け方':g];
 }
 const dsetText=el=>sourceText(el).replace(/\s+/g,' ').trim();
+const dsetWord=el=>{const c=el.firstElementChild;return el.children.length>1&&c&&dsetText(c)?dsetText(c):dsetText(el);};/* a button's name, without the figures that stand in it */
 const dsetAttr=el=>{const d=el.dataset;return d.sl!=null?d.sl:Object.keys(d).find(k=>k in DSET_AT)||Object.keys(d)[0]||el.id;};
 function dsetSection(el){const d=el.closest('#panel details,#panel section,#panel .pgroup'),h=d?.querySelector(':scope > summary > span,:scope > summary,:scope > h4');return h?dsetText(h):'';}
 function dsetLabel(el){
@@ -7155,7 +7156,7 @@ function dsetFields(list){
  for(const c of list){const box=c.el.parentElement,sec=dsetSection(c.el),join=last&&last.kind===c.kind&&(c.kind==='opt'?last.box===box:c.kind==='act'?last.sec===sec:c.kind==='check');if(join){last.items.push(c);continue;}
   let name;if(c.kind==='opt'){let h=box.previousElementSibling;while(h&&!h.matches('.motion-head2,.field-label,h4,h5'))h=h.matches('p.note,.sliders')?h.previousElementSibling:null;name=c.attr in DSET_NAMES?DSET_NAMES[c.attr]:h?dsetText(h):sec;if(c.attr==='fireSet')name=h?dsetText(h):name;}else name=c.kind==='act'||c.kind==='check'?'':dsetLabel(c.el);
   last={kind:c.kind,box,sec,name,items:[c],id:c.attr+'|'+name+'|'+F.length};F.push(last);}
- for(const f of F)if(!f.name){const c=f.items[0];f.name=f.items.length>1?DSET_MANY[c.attr]||(f.kind==='check'?'切替':'操作'):DSET_NAMES[c.attr]||(f.kind==='check'?dsetLabel(c.el):dsetText(c.el));}
+ for(const f of F)if(!f.name){const c=f.items[0];f.name=f.items.length>1?DSET_MANY[c.attr]||(f.kind==='check'?'切替':'操作'):DSET_NAMES[c.attr]||(f.kind==='check'?dsetLabel(c.el):dsetWord(c.el));}
  return F;
 }
 const DSET_MANY={ed:'まとめる',up:'まとめる',foilview:'見る',foilpivot:'戻す',alignselected:'そろえる'};
@@ -7176,7 +7177,7 @@ const DSET_MORE={padOn:'padOn',footingOn:'footingOn',clampOn:'clampOn',solidArmo
 function dsetControl(f,bare){
  const c=f.items[0],row=(cls,html)=>bare||!f.name||f.kind==='act'&&f.items.length===1?`<div class="ds-seg ${cls}" role="group" aria-label="${dsetE(f.name)}">${html}</div>`:`<div class="dset-row"><span>${dsetE(f.name)}</span><div class="ds-seg ${cls}" role="group" aria-label="${dsetE(f.name)}">${html}</div></div>`;
  if(f.kind==='line')return dsetLine(c,f.name,bare);
- if(f.kind==='opt'||f.kind==='act'){const icon=f.items.every(x=>x.attr==='aeropreset'&&DS_ICON[x.el.dataset.aeropreset]),full=f.items.map(x=>dsetText(x.el)||x.el.getAttribute('aria-label')||''),words=full.map(dsetBare),fit=words.length<=(words.every(w=>w.length<=2)?7:words.every(w=>w.length<=5)?4:words.length*Math.max(...words.map(w=>w.length))<=18?4:0);
+ if(f.kind==='opt'||f.kind==='act'){const icon=f.items.every(x=>x.attr==='aeropreset'&&DS_ICON[x.el.dataset.aeropreset]),full=f.items.map(x=>dsetWord(x.el)||x.el.getAttribute('aria-label')||''),words=full.map(dsetBare),fit=words.length<=(words.every(w=>w.length<=2)?7:words.every(w=>w.length<=5)?4:words.length*Math.max(...words.map(w=>w.length))<=18?4:0);
   const cell=(x,i)=>{const dot=x.el.querySelector('.fire-dot,.swatch')?.style.background;return `<button type="button" data-set="${esc(x.key)}"${f.kind==='opt'?` aria-pressed="${x.el.getAttribute('aria-pressed')==='true'}"`:''}${x.el.disabled?' disabled':''}>${icon?dsIcon(x.el.dataset.aeropreset):''}${dot?`<i class="dset-dot" style="background:${esc(dot)}"></i>`:''}<span>${dsetShort(full[i])}</span></button>`;};
   return icon?`<div class="dset-tiles dset-run" data-keep="${esc(f.id)}">${f.items.map(cell).join('')}</div>`:row(fit?'':'dset-run',f.items.map(cell).join('')).replace('dset-run"',`dset-run" data-keep="${esc(f.id)}"`);}
  if(f.kind==='check')return `<div class="dset-tiles">${f.items.map(x=>`<button type="button" data-set="${esc(x.key)}" aria-pressed="${x.el.checked}"${x.el.disabled?' disabled':''}>${dsIcon(DSET_MORE[x.attr]||'tick')}<span>${dsetE(dsetLabel(x.el))}</span></button>`).join('')}</div>`;
@@ -7231,7 +7232,7 @@ function dsetGroupHTML(list,id){
 }
 // The window's explanations and figures of the group, for the 「i」 beside the names.
 function dsetNotes(list,first){
- const boxes=[...new Set([...(first?[...$('#panel').querySelectorAll('.pgroup')].filter(b=>!b.querySelector('button,input,select,textarea')&&!b.closest('.xf-card,[data-design-info]')).map(b=>b.querySelector('*')||b):[]).map(el=>({el})),...list].map(c=>c.el.closest('#panel details,#panel section,#panel .pgroup')).filter(Boolean))],out=[];for(const b of boxes){for(const e of b.querySelectorAll('p.note,dl.engineering-stats > div,ul.ilist > li,ul.note > li,.tech-gen-figures > div'))if(!e.closest('.plate-row')){const t=e.matches('dl > div')?`${dsetText(e.firstElementChild)}：${dsetText(e.lastElementChild)}`:dsetText(e);if(t&&!out.includes(t))out.push(t);}}return out;
+ const boxes=[...new Set([...(first?[...$('#panel').querySelectorAll('.pgroup')].filter(b=>!b.querySelector('button,input,select,textarea')&&!b.closest('.xf-card,[data-design-info]')).map(b=>b.querySelector('*')||b):[]).map(el=>({el})),...list].map(c=>c.el.closest('#panel details,#panel section,#panel .pgroup')).filter(Boolean))],out=[];for(const b of boxes){for(const e of b.querySelectorAll('p.note,dl.engineering-stats > div,ul.ilist > li,ul.note > li,.motion-what .zone-pick > :not(:first-child),.tech-gen-figures > div'))if(!e.closest('.plate-row')){const t=e.matches('dl > div')?`${dsetText(e.firstElementChild)}：${dsetText(e.lastElementChild)}`:dsetText(e);if(t&&!out.includes(t))out.push(t);}}return out;
 }
 const dsetPages=q=>q&&typeof shpWay==='function'?{form:C.isShapePart(q.it)&&q.it.k!=='thruster'&&!q.it.plate||q.it.k==='engine'||!!q.it.room}:{};
 function dsetHTML(q){
