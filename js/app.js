@@ -13067,12 +13067,12 @@ function trialYardFleetEye(c){
 const trialYardR=s=>Array.isArray(s?.planet?.ring)&&s.planet.ring[0]>1&&!s.noBody?(s.planet.ring[0]+s.planet.ring[1])/2:0;
 // 2026-12-30 (user「造船のリング型ドックをそのまま複数宇宙に並べる」, docs/fondor-docks-2026-12-30.md) Or the shipyards that stand by themselves over it (Core Yards, Gfx yardDock): the name of their table, or null. Felt, struck and seen by the same functions as the ring; only the words differ.
 // Which of the places about the planet it is (Yards.site): the battle's own, or in a flight without one the place it began at; every start before the docks goes on to the next.
-const trialDockKey=s=>trial.rts?.w&&R.dockKey?.(trial.rts.w,trial.rts.sys)||s.key+'#'+(trial.dockSite||0);
+const trialDockKey=s=>trial.rts?.w?R.dockKey?.(trial.rts.w,trial.rts.sys)||null:s.key+'#'+(trial.dockSite||0);
 // 2026-12-30 (docs/yard-targets-2026-12-30.md) What a battle for these docks has done to them so far, for the picture (Rts.yardLook).
 // Marked in the view of a battle: the docks and ships on the slips that somebody goes for, that are being boarded, or that have changed hands.
 function yardMarked(u){const w=trial.rts?.w;if(!w?.siege?.yard)return false;if(u.boarding||u.yard&&u.side===w.siege.attacker||w.siege.yard.storm?.[u.id]?.on)return true;for(const g of w.groups.values())if(g.strike===u.id&&(g.side===0||g.sys===w.siege.sys&&w.sides[1]&&w.siege.defender===0))return true;return false;}
 function trialDockLook(){const q=typeof trial!=='undefined'&&trial?.rts;return q?.w?.siege?.yard&&Rts.yardLook?Rts.yardLook(q.w,q.sys):null;}
-const trialDocks=s=>typeof Yards!=='undefined'&&s&&!s.noBody&&!trialYardR(s)&&Yards.of(s.key)?trialDockKey(s):null,trialYardName=Y=>Y?.docks?'造船ドック':'造船リング';
+const trialDocks=s=>typeof Yards!=='undefined'&&s&&!s.noBody&&!trialYardR(s)&&Yards.of(s.gal||s.key)?trialDockKey(s):null,trialYardName=Y=>Y?.docks?'造船ドック':'造船リング';
 // 2026-12-28 The naval harbour and the yard in it, which are there only where the campaign has its home (Rts.ringBerth, Gfx.YARD_PORT): what Gfx.yardOf is told of them.
 function trialPort(){const w=trial.rts?.w,q=w?.sector?.systems?.[trial.rts.sys]?.berth?w.port:null;return q?{port:q.war?'war':'peace',portHeld:q.held}:null;}
 // The tiers of its tower that are no units of the battle (w.port.scene): their models, each made ready the first time the view is near.
@@ -14548,10 +14548,15 @@ function spaceBump(me){
  trial.P=tv.add(trial.P,trialApply(B.E,b.dp));trial.V=tv.add(trial.V,trialApply(B.E,b.dv));trial.vf=tv.dot(trial.V,trialCol(trial.R,0));
  if(b.vn>C.HULL_HIT.min){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+C.clamp(b.vn/60,.15,.8));if(performance.now()-(trial.bumpToast||0)>2500){trial.bumpToast=performance.now();toast(`衝突（相対速度 ${Math.round(b.vn)} m/s）`);}}
 }
+// 2026-12-30 A dock that is lost bursts in several places, and stays where it is, torn and dark (Gfx drawDocks); a ship on its slip goes up there.
+function yardBurst(u){
+ const B=trial.battle,R=spaceRotU(B.E,u),at=spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(at,trial.P))>4e5)return;const v=[0,0,0];if(!u.yard){fxGreat(at,v,L,{k:.8});return;}
+ for(let i=0;i<5;i++)fxGreat(tv.add(tv.add(at,trialCol(R,0),L*(-.4+.2*i)),trialCol(R,2),L*(Math.random()-.5)*.5),v,L*.16,{k:.9});sndAt('ship_destroyed',at,{near:Math.max(1500,L*2),far:Math.max(6e4,L*20)});
+}
 // A ship killed since the last frame (also ones scuttled from the maps) leaves its wreck.
 function spaceDeaths(){
  const B=trial.battle;if(!B)return;const seen=B.deadSeen||(B.deadSeen=new Set());const list=B.rts?[...voy.w.units.values()].filter(u=>u.sys===trial.rts.sys||u.manual):B.b.units;
- for(const u of list){if(!u.dead||seen.has(u.id))continue;seen.add(u.id);if(B.started&&!deathBegin(u))spaceWreck(u);}
+ for(const u of list){if(!u.dead||seen.has(u.id))continue;seen.add(u.id);if(u.yard||u.slip?.st==='in'){if(B.started)yardBurst(u);continue;}if(B.started&&!deathBegin(u))spaceWreck(u);}
  B.started=true;
 }
 // Fire and debris age in every mode (flight, battle or a fleet battle watched in 3D).
@@ -18686,7 +18691,7 @@ function voySiegeSky(w) { if (!w?.siege) return ''; const us = R.systemUnits(w, 
 // Why the fight for a shipyard ended, from the player's side, and what is left of the yard.
 function voyYardSaid(w, r, n, a) {
  const Y = r.yard || {}, left = Math.max(0, (Y.slips || 0) - (Y.lost || 0)), tail = Y.aim === 'berth' ? '' : `造船台は ${num(Y.slips || 0)}基のうち ${num(left)}基が残っています${Y.taken ? `（攻撃側が占領 ${num(Y.taken)}基）` : ''}。`;
- return ({razed: a ? `${n}の造船所を破壊しました。` : `${n}の造船所を壊されました。`, yard: a ? `${n}の造船所を占領しました。` : `${n}の造船所を奪われました。`, slips: a ? '建造中の艦を破壊しました。' : '建造中の艦を失いました。', berth: a ? '停泊中の艦隊に大損害を与えました。' : '停泊中の艦隊が大損害を受けました。', relief: a ? '敵の援軍が到着し、目標に届きませんでした。' : `援軍が到着し、${n}の造船所を守り切りました。`, fled: a ? '建造中の艦の多くに逃げられました。' : '建造中の艦を逃がしました。', empty: a ? '壊しすぎて、占領できる造船台が残りませんでした。' : '敵に占領できる造船台を残しませんでした。', break: a ? '攻撃側の艦隊が戦闘力を失いました。' : `敵の艦隊を退け、${n}の造船所を守り切りました。`}[r.reason] || '') + tail;
+ return ({razed: a ? `${n}の造船所を破壊しました。` : `${n}の造船所を壊されました。`, yard: a ? `${n}の造船所を占領しました。` : `${n}の造船所を奪われました。`, slips: a ? '建造中の艦を破壊しました。' : '建造中の艦を失いました。', berth: a ? '停泊中の艦隊に大損害を与えました。' : '停泊中の艦隊が大損害を受けました。', relief: a ? '敵の援軍が到着し、目標に届きませんでした。' : `援軍が到着し、${n}の造船所を守り切りました。`, fled: a ? '建造中の艦の多くに逃げられました。' : '建造中の艦を逃がしました。', away: a ? '停泊中の艦隊に逃げられました。' : '停泊中の艦隊を逃がしました。', empty: a ? '壊しすぎて、占領できる造船台が残りませんでした。' : '敵に占領できる造船台を残しませんでした。', break: a ? '攻撃側の艦隊が戦闘力を失いました。' : `敵の艦隊を退け、${n}の造船所を守り切りました。`}[r.reason] || '') + tail;
 }
 // Why a siege ended, from the player's side.
 function voySiegeSaid(w, r) {
@@ -19366,7 +19371,7 @@ async function voyStartBattle() {
  voy.w = R.scenarioWorld(sc, designs, voyShipDesign, {formations: voyFormStore(), stance: [voyObStance(voySideOb(s, 0)), null]/* 2026-12-29 the mission its groups were made for */, staff: [fleetDocOf(s.own), null]/* 2026-12-28 both sides are led by missions; the enemy by its faction's doctrine */});voy.w.onHit = voyOnHit;
  // v26 with the supply ships and escorts the sides' convoys may bring in (their models are warmed with the fleet's)
  const kit = sd => R.convoyKit(sd.faction), convoyKeys = (voy.w.sides || []).flatMap(sd => kit(sd) ? [...kit(sd).ships, ...kit(sd).escorts, kit(sd).big].filter(x => x && voy.w.designs?.has(x)) : []);
- const keys = [...new Set([...voy.w.units.values()].map(u => u.design).concat(convoyKeys))];
+ const keys = [...new Set([...voy.w.units.values()].filter(u => !u.yard/* 2026-12-30 a dock is drawn by its own hand (Gfx drawDocks) */).map(u => u.design).concat(convoyKeys))];
  voy.speed = 4;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
  // 2026-12-28 A battle begins with its plan: the fleet's mission, and in a siege of ours the ground too; the clock stands until it is settled (oprOpen). false: back to the preparations.
  if (typeof oprOpen === 'function' && (voy.w.field || voy.w.siege?.attacker === 0 || oprStaff(voy.w))) { const w = voy.w, go = await oprOpen(w);if (voy.w !== w) return;if (w.field && voy.setup === s) { s.field = R.fieldState(w);s.fieldFor = [0, 1].map(i => Object.fromEntries(voyObTgs(voySideOb(s, i)).map(t => [t.id, voyFieldKey(s, i, t)])));voyDraftSave(); }if (!go || voy.setup !== s || !voy.open) { voy.w = null;if (voy.open && voy.setup === s) voyShow('setup');return; } }
@@ -21031,7 +21036,7 @@ if (voy.camp) { campResult(); return; }/* PLAN-020 */
 const win = r.winner === 0, el = $('#voySheet');
  // Over the 3D view the result comes with the maps.
  if (voy3D() && !voy.orders) voyOrdersOpen('ops');el.hidden = false;
- const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), all = [...w.squads.values()].filter(s => s.side === i), sq = all.filter(s => !R.homeOf(w, s.home)?.base), bs = all.filter(s => R.homeOf(w, s.home)?.base)/* 2026-12-28 a base's craft are no ship's */, taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length} · 無力化 ${us.filter(u => shipNeutral(u) && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}${bs.length ? `<br><span>基地航空隊 ${Math.round(bs.reduce((n, s) => n + s.n, 0))} / ${bs.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, [], bs)}</span>` : ''}</dd>`; };
+ const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i && !u.yard && !u.slip/* 2026-12-30 docks are no ships */), all = [...w.squads.values()].filter(s => s.side === i), sq = all.filter(s => !R.homeOf(w, s.home)?.base), bs = all.filter(s => R.homeOf(w, s.home)?.base)/* 2026-12-28 a base's craft are no ship's */, taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length} · 無力化 ${us.filter(u => shipNeutral(u) && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}${bs.length ? `<br><span>基地航空隊 ${Math.round(bs.reduce((n, s) => n + s.n, 0))} / ${bs.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, [], bs)}</span>` : ''}</dd>`; };
  el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦の結果"><b class="vr-big ${win ? 'win' : 'lose'}">${r.winner < 0 ? '痛み分け' : win ? '勝利' : '敗北'}</b><p class="note">${typeof voySiegeSaid === 'function' && voySiegeSaid(w, r) || voyResultSaid(w, r)} 経過 ${voyClock(r.time)}</p><dl class="vr-dl">${side(0)}${side(1)}</dl><div class="vs-acts"><button type="button" class="btn primary" data-vresult="setup">編成画面へ</button><button type="button" class="btn" data-vresult="title">任務マップへ</button><button type="button" class="btn ghost" data-vresult="stay">${voy3D() ? '3D視点で戦場を見る' : '戦場を見る'}</button></div>${foLogHTML(w)}${typeof voyLandingAfter === 'function' ? voyLandingAfter(w) : ''}</div>`;
  if (voy.msn) msBattleSheet(el, true);
 }
@@ -22170,7 +22175,7 @@ async function voyPilot(id) {
  // The clock waits while the ship's model and guns are made ready.
  loadShow(`${u.name}の3Dモデルと砲塔を準備中…`, '操艦準備');voy.loading = true;
  try {
-  const keys = [...new Set([...R.systemUnits(w, u.sys), ...[...w.units.values()].filter(x => x.status === 'carried' && x.sys === u.sys)].map(x => x.design))];
+  const keys = [...new Set([...R.systemUnits(w, u.sys), ...[...w.units.values()].filter(x => x.status === 'carried' && x.sys === u.sys)].filter(x => !x.yard).map(x => x.design))];
   for (const k of keys) await fleetAsset(k, LITE);
   const a = await fleetAsset(u.design, LITE);if (!a?.design) throw new Error('設計を準備できません');
   voy.pilot = {uid: id, sys: u.sys};$('#voyage').hidden = true;voyToast(false);
@@ -22892,7 +22897,7 @@ async function voySpectate(sys, followId) {
  try {
   // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) The view opens at once: a ship whose model is not ready is drawn as its outer skin (voyStandIn) and its model follows from the
   // background (voyWarm), the watched ship's first. The view waited for the model of every class in the system, and then for a second model of the watched ship, for guns that nobody flies here.
-  voyStandIn(first);voy.warmFirst = [...new Set([first, ...R.systemUnits(w, sys)].map(x => x.design))];
+  voyStandIn(first);voy.warmFirst = [...new Set([first, ...R.systemUnits(w, sys).filter(x => !x.yard)].map(x => x.design))];
   voy.pilot = {uid: null, sys, spectate: true};$('#voyage').hidden = true;voyToast(false);
   await trialStart({watch: first, rts: {w, sys, uid: first.id, spectate: true}, returnTo: 'voyage'});
   voy.loading = false;
@@ -22907,7 +22912,7 @@ async function voySpectate(sys, followId) {
 // worlds take a look of their kind from their name.
 function voySysDesc(w, id) {
  const sy = w.sector.systems[id], radius = sy.planet?.radius || 6e6, gal = SYSTEMS[sy.planet?.gal], look = sy.planet?.look || voyWorldLook(sy);
- return {key: 'rts', noBody: Rts.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, belt: gal?.planet.belt || null, look: look?.look || look || null, world: sy.planet ? sy.planet.gal || sy.name : null/* 2026-12-28 its map (Core World) */, ...(w.scars?.[id]?.length ? {scars: w.scars[id], now: w.time} : {})/* where ships have burnt it */}, altitude: Rts.sysHigh(w, id), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : !gal && typeof STAR_KINDS === 'object' && STAR_KINDS[sy.star] ? {name: '', kind: sy.star, ang: STAR_KINDS[sy.star].ang, color: STAR_KINDS[sy.star].color.slice()} : null/* 2026-12-30 */, twins: gal?.twins || null, map: [0, 0]};
+ return {key: 'rts', gal: sy.berth ? null : sy.gal || null/* 2026-12-30 whose docks stand here */, noBody: Rts.sysNoBody(w, id), name: sy.name, note: sy.note || '', short: sy.name, planet: {radius, kind: look?.kind ?? sy.planet?.kind ?? 1, axis: sy.planet?.ring ? [-Math.cos(20 * Math.PI / 180), Math.sin(20 * Math.PI / 180), 0] : gal?.planet.axis || [0, 0, 1], ring: sy.planet?.ring || null, belt: gal?.planet.belt || null, look: look?.look || look || null, world: sy.planet ? sy.planet.gal || sy.name : null/* 2026-12-28 its map (Core World) */, ...(w.scars?.[id]?.length ? {scars: w.scars[id], now: w.time} : {})/* where ships have burnt it */}, altitude: Rts.sysHigh(w, id), floor: 60000, sun: gal ? gal.sun.slice() : [-0.384, 0.5, 0.776], star: gal?.star ? {...gal.star,color:gal.star.color.slice()} : !gal && typeof STAR_KINDS === 'object' && STAR_KINDS[sy.star] ? {name: '', kind: sy.star, ang: STAR_KINDS[sy.star].ang, color: STAR_KINDS[sy.star].color.slice()} : null/* 2026-12-30 */, twins: gal?.twins || null, map: [0, 0]};
 }
 function voyWorldLook(sy) { return World.lookOf(sy); /* 2026-12-28 in Core, where the ground battle needs it too */ }
 function voySpectateInit(snap = true) {

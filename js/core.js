@@ -30169,7 +30169,7 @@ function yardShare(w) {
  const Z = w.siege, Y = Z.yard, A = Z.attacker, all = Math.max(1e-9, Y.all), need = YARD.share[Y.aim];let lost = 0, taken = 0;for (const d of Y.docks) { const u = yardUnit(w, d), n = yardLeft(w, d);lost += d.w - n;if (n && u.side === A) taken += n; }
  let done = 0, left = all;if (Y.aim === 'raze') done = lost + taken;else if (Y.aim === 'take') { done = taken;left = all - lost; }
  else if (Y.aim === 'ships') { left = 0;for (const q of Y.slips) { const u = w.units.get(q.unit), h = w.units.get(q.dock), n = yardWorth(q);if (!yardStands(u) || u.slip && h && h.side === A) done += n;else if (u.status !== 'withdrawn') left += n; }left += done; }
- else { for (const q of Y.moored) { const u = w.units.get(q.unit);done += q.s - (yardStands(u) && u.side !== A ? Math.min(q.s, u.status === 'withdrawn' || !u.out ? unitStrength(u, false, true) : 0) : 0); } }
+ else { left = 0;for (const q of Y.moored) { const u = w.units.get(q.unit), s = yardStands(u) && u.side !== A ? Math.min(q.s, u.status === 'withdrawn' || !u.out ? unitStrength(u, false, true) : 0) : 0;done += q.s - s;left += u?.sys === Z.sys ? q.s : q.s - s; } }/* left: with what is still within reach */
  return {done: done / all, need, can: left / all, all: Y.all, lost, taken};
 }
 // Sends groups of the attacker that are left to themselves (the computer's, or the player's on 'auto') against the docks: g.strike, the unit each is to attack. As long as the enemy's ships are a match, all of them fight these.
@@ -30259,16 +30259,16 @@ function yardDemolish(w, u, dt) {
 }
 function orderYardDemolish(w, side, id, on = true) { const u = w.units.get(id);if (!w.siege?.yard || !u?.yard || u.dead || u.side !== side || side !== w.siege.defender) return false;if (on) { if (!u.demo) { u.demo = {t: 0};event(w, `${u.name}：爆破の準備を始めた`, {side, sys: u.sys}); } }else delete u.demo;return true; }
 // ---- how it ends ----
-const YARD_REASONS = Object.freeze({razed: '造船所を破壊', yard: '造船所を占領', slips: '建造中の艦を破壊', berth: '停泊中の艦隊に大損害', relief: '守備側の援軍が到着', fled: '建造中の艦が逃げのびた', empty: '占領できる造船台が残っていない', break: '攻撃側の艦隊が壊滅'});
+const YARD_REASONS = Object.freeze({razed: '造船所を破壊', yard: '造船所を占領', slips: '建造中の艦を破壊', berth: '停泊中の艦隊に大損害', relief: '守備側の援軍が到着', fled: '建造中の艦が逃げのびた', away: '停泊中の艦隊が逃げのびた', empty: '占領できる造船台が残っていない', break: '攻撃側の艦隊が壊滅'});
 function yardResult(w, broken) {
  const Z = w.siege, Y = Z.yard, A = w.sides[Z.attacker], D = w.sides[Z.defender], q = yardShare(w), name = w.sector.systems[Z.sys].name, foes = () => systemUnits(w, Z.sys).some(u => u.side === D.id && !u.belt && fighting(u) && !u.convoy);let reason = null;
  if (q.done >= q.need - 1e-9) { if (Y.aim !== 'take') reason = {raze: 'razed', ships: 'slips', berth: 'berth'}[Y.aim];else { Y.since ??= w.time;if (!foes() || w.time - Y.since >= YARD.hold) reason = 'yard'; } }else Y.since = null;
- if (!reason && q.can < q.need - 1e-9) reason = Y.aim === 'ships' ? 'fled' : 'empty';
+ if (!reason && q.can < q.need - 1e-9) reason = Y.aim === 'ships' ? 'fled' : Y.aim === 'berth' ? 'away' : 'empty';
  if (!reason && broken[A.id] && !(q.done >= q.need - 1e-9) && (foes() || ![...w.units.values()].some(u => u.side === A.id && !u.belt && !u.convoy && fighting(u)))/* what is left of him goes on while nobody is there to stop it */) reason = 'break';
  if (!reason && w.time >= Z.timeLimit && Y.since == null) reason = 'relief';if (!reason) return;
  const won = ['razed', 'yard', 'slips', 'berth'].includes(reason), win = won ? A : D, K = name + 'の造船所';if (reason === 'yard') w.sector.systems[Z.sys].held = A.id;Z.state = won ? 'taken' : 'held';
  w.result = {winner: win.id, time: w.time, reason, yard: yardRecord(w)};
- event(w, reason === 'razed' ? `${A.name}が${K}を破壊した` : reason === 'yard' ? `${A.name}が${K}を占領した` : reason === 'slips' ? `${A.name}が${K}で建造中の艦を破壊した` : reason === 'berth' ? `${A.name}が${K}に停泊中の艦隊に大損害を与えた` : reason === 'relief' ? `${D.name}の援軍が到着。${K}を守り抜いた` : reason === 'fled' ? `${D.name}が建造中の艦を逃がした` : reason === 'empty' ? `占領できる造船台が残っていない。${D.name}は${K}を渡さなかった` : `${A.name}の艦隊が壊滅。${D.name}が${K}を守り抜いた`, {result: true, sys: Z.sys});
+ event(w, reason === 'razed' ? `${A.name}が${K}を破壊した` : reason === 'yard' ? `${A.name}が${K}を占領した` : reason === 'slips' ? `${A.name}が${K}で建造中の艦を破壊した` : reason === 'berth' ? `${A.name}が${K}に停泊中の艦隊に大損害を与えた` : reason === 'relief' ? `${D.name}の援軍が到着。${K}を守り抜いた` : reason === 'fled' ? `${D.name}が建造中の艦を逃がした` : reason === 'away' ? `${D.name}の艦隊が${K}から逃げのびた` : reason === 'empty' ? `占領できる造船台が残っていない。${D.name}は${K}を渡さなかった` : `${A.name}の艦隊が壊滅。${D.name}が${K}を守り抜いた`, {result: true, sys: Z.sys});
 }
 // What the battle did to the yard, for what comes after it (a mission, the campaign): slipways in all, lost, and in the attacker's hands; docks by number; ships on the slips.
 function yardRecord(w) { const Z = w.siege, Y = Z.yard, q = yardShare(w), by = f => Y.docks.filter(d => f(yardUnit(w, d))).map(d => d.i);return {aim: Y.aim, key: Y.key, slips: Y.docks.reduce((n, d) => n + d.w, 0), lost: q.lost, taken: q.taken, docks: {lost: by(u => !yardStands(u)), taken: by(u => yardStands(u) && u.side === Z.attacker), hurt: by(u => yardStands(u) && unitStruct(u) < .7)}, ships: Y.aim === 'ships' ? {all: Y.slips.length, lost: Y.slips.filter(s => !yardStands(w.units.get(s.unit))).length, saved: Y.saved} : null, moored: Y.aim === 'berth' ? {all: Y.moored.length, lost: Y.moored.filter(s => !yardStands(w.units.get(s.unit))).length} : null, share: q.done}; }
