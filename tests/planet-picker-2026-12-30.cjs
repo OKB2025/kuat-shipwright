@@ -103,6 +103,15 @@ test('the pictures are there, light, and the ones the code names',()=>{
  for(const id of run('PP_TILES.map(t=>PP_TILE_PIC[t[0]]||t[0])'))assert.ok(files.includes('_'+id+'.webp'),id);
 });
 
+test('the zoom into the battle ends on the picture the card shows, and on no world where there is none',()=>{
+ const src=cut('function diveLayers(','function diveStart('),drawn=[];const Ctx=()=>new Proxy({canvas:null},{get:(t,k)=>k==='canvas'?t.canvas:k==='getTransform'?()=>({a:1}):/Gradient$/.test(k)?()=>({addColorStop(){}}):(...a)=>{drawn.push([k,...a]);},set:()=>true});
+ const canvas=()=>{const c={width:0,height:0},g=Ctx();c.getContext=()=>new Proxy({},{get:(t,k)=>k==='canvas'?c:g[k],set:()=>true});return c;},images=[];
+ const c=vm.createContext({console,window:{},document:{createElement:canvas},Image:class{set src(v){images.push(v);this.onload?.();}}});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),c,{filename:f});
+ vm.runInContext(`const R=Rts,GM_U=10,gmP=at=>[at[0]*GM_U,at[1]*GM_U],gmAreaAt=()=>({x:900,y:900,w:80,u:1}),gmSkyPaint=()=>{},gmThin=()=>1,gmLight=()=>{},gmLine2D=()=>{},gmLegLine=()=>{},gmRouteLine=()=>({pts:[]}),GM_LANE_L=0,GM_ROUTE_L=0,GM_REG_COL={},gmStarDraw=()=>{},VC={},KIND_COLOR={};`+cut('const PP_PINS=','const ppPic=')+src+';this.go=k=>{const S=Rts.makeSector(k,77);return diveLayers(S,S.systems.findIndex(x=>x.gal===k),874,402).length;};this.pins=PP_PINS.split(" ");',c);
+ for(const k of c.pins){images.length=0;assert.equal(c.go(k),5,k);assert.deepEqual(images.map(u=>u.split('?')[0]),[`data/worlds/${k}.webp`]);}
+ images.length=drawn.length=0;c.go('kaliida');assert.deepEqual(images,[]);assert.ok(!drawn.some(d=>d[0]==='clip'));
+});
+
 test('every word of the page has its English',()=>{
  const r=fresh(null,'en-US'),jp=/[\u3040-\u30ff\u3400-\u9fff]/;const words=new Set(r("[...PP_TILES.flatMap(t=>[t[1],t[2]]),...Object.values(PP_KINDS).map(k=>k[0]),...PP_MODES.map(m=>m[1])]"));
  const src=cut('const MM_KEY=','\n// ---------- space battle ----------').replace(/\/\/[^\n]*/g,'').replace(/\/\*[^]*?\*\//g,'');for(const m of src.matchAll(/>([^<>${}`']*[\u3040-\u30ff\u3400-\u9fff][^<>${}`']*)</g))words.add(m[1].trim());for(const m of src.matchAll(/(?:aria-label|placeholder)="([^"$]+)"/g))words.add(m[1]);
