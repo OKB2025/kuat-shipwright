@@ -55,6 +55,12 @@ test("the division's guns answer a landing, once they have been called", () => {
  const c = G.createBattle(cfg);G.start(c);const F = c.sides[1].fires;F.known = 0;F.after = 0;F.open = true;c.sides[0].ai = false;while (c.time < 2500 && !c.result) G.step(c, 1);if (!c.result) { assert.equal(F.guns.length, 4);for (const g of F.guns) assert.ok(c.units.some(u => u.id === g.u && u.guns_ === g.id)); }
 });
 
+test('those who fight by raids fly their special forces to a battery that has given itself away', () => {
+ const fly = (a, z) => { const b = make(a, z, 'sweep', PLAIN, 7);G.start(b);let went = null, near = Infinity;for (let i = 0; i < 3600 && !b.result; i++) { G.step(b, 1);const u = b.units.find(u => u.side === 0 && u.raid);if (!u) continue;went ??= {t: b.time, heard: b.sides[0].heard.has(u.raid), men: u.men};
+   const e = b.units.find(q => q.id === u.raid);for (const u of b.units) if (u.raid === e?.id && u.landed && u.n > 0 && !u.lift) near = Math.min(near, far(u.pos, e.pos)); }return {went, near}; };
+ const r = fly('republic', 'cis');assert.ok(r.went, 'nobody flew');assert.ok(r.went.heard && r.went.men === 'commando');assert.ok(r.near < 900, `set down ${r.near} from it`);assert.equal(fly('empire', 'cis').went, null);
+});
+
 test('told to attack or to take an objective, the guns behind fire at the place and stay where they are', () => {
  const b = make('empire', 'cis', 'maneuver', PLAIN, 7, ['empireArmy', 'cis']);b.sides[0].ai = false;G.start(b);const u = guns(b, 0)[1].u;assert.equal(G.order(b, [u.id], {type: 'capture', obj: 2}), 1);assert.notEqual(u.order.type, 'capture');
  assert.ok(b.sides[0].fires.mark && far(b.sides[0].fires.mark.at, b.map.objectives[2].pos) < 1);assert.equal(G.order(b, [u.id], {type: 'move', to: [u.pos[0] + 900, u.pos[1]]}), 1);const x = u.pos[0];for (let i = 0; i < 90; i++) G.step(b, 1);assert.ok(u.pos[0] > x + 300, 'they can be moved by hand');
