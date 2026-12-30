@@ -30,3 +30,9 @@ test('a saved fleet: the Kappas of an お任せ load become LAAT/is with as many
  const now=air('venator',[c,k('第2輸送中隊')]);assert.deepEqual(now.map(q=>q[0]),['laat_c_carrier','laat_i_gunship','laat_i_gunship']);assert.equal(now.slice(1).reduce((n,q)=>n+q[1],0),22);assert.equal(now[1][2],'第2輸送中隊');
  for(const [key,row,f] of [['venator',k('輸送中隊')],['venator',k('連絡便')],['save:1',k('第2輸送中隊')],['imperial',k('第2輸送中隊'),'empire']])assert.deepEqual(air(key,[row],f),[['kappa_shuttle',6,row.name]],key+' '+row.name);
 });
+test('a company that comes down in several gunships is one company again soon after: those of the later waves go after it',()=>{
+ const q=js(`const L=voySiegeLoad(voyDesign('imperator'),'republic'),craft=Ground.liftCraft(L.landers.map(q=>({craft:q.craft,n:q.n}))),b=Ground.createBattle({seed:5,planet:{kind:2,name:'x'},land:{free:true,at:()=>[0,null]},sides:[{faction:'republic',ai:true,role:'attack',forces:Ground.landingForces('republic',[{id:'x',ground:L.ground}]),lift:{...Ground.liftOf(L.landers.map(q=>[q.craft,q.n])),craft}},{faction:'cis',ai:true,role:'defend',forces:Ground.garrison('cis',2)}]});Ground.start(b);
+  const men=()=>b.units.filter(u=>u.side===0&&u.kind==='inf'),was=men().length,all=men().reduce((n,u)=>n+u.n0,0);let most=0;while(b.time<4500&&!b.result){Ground.step(b,1);most=Math.max(most,men().filter(u=>u.n>0).length);}
+  return {was,most,all,now:men().filter(u=>u.n>0).length,sum:men().reduce((n,u)=>n+u.n0,0)};`);
+ assert.ok(q.most>q.was,'later waves come down as parts of their own '+JSON.stringify(q));assert.ok(q.now<=q.was*1.5,JSON.stringify(q));assert.equal(q.sum,q.all,'nobody is lost or counted twice in it');
+});

@@ -38452,9 +38452,12 @@ function downCars(b, u, n, from, car = null/* this one */) {
 function joinUp(b, u) {
  const p = b.units.find(x => x.id === u.join);if (!p || !onField(p) || p.fixed || p.join === u.id) { u.join = null;if (u.order.type === 'join') u.order = {type: 'hold'};return false; }
  if (u.order.type === 'hold' && !(u.aboard > 0)) u.order = {type: 'join'};if (u.order.type !== 'join' || u.pending > 0 || hyp(p.pos[0] - u.pos[0], p.pos[1] - u.pos[1]) > FORM.join) return false;
- for (const k of ['n', 'n0', 'kills']) p[k] += u[k];p.ammo = p.ammo.map((a, i) => a + u.ammo[i]);p.worn = (p.worn || 0) + (u.worn || 0) + p.hpEach - Math.max(p.hp, u.hp);p.hp = Math.min(p.hp, u.hp);
- p.wait.push(...u.wait);p.gone.push(...u.gone);p.line.push(...u.line);refit(p);for (const L of b.landers) for (const c of L.cargo) if (c.u === u.id) c.u = p.id;
- for (const x of b.units) { if (x.order.type === 'attack' && x.order.target === u.id) x.order.target = p.id;if (x.join === u.id) x.join = p.id; }u.n = u.n0 = u.pending = 0;u.line = [];b.merged ||= {};for (const k in b.merged) if (b.merged[k] === u.id) b.merged[k] = p.id;b.merged[u.id] = p.id;b.units = b.units.filter(x => x !== u);b.bodies = null;return true;
+ for (const k of ['n', 'n0', 'kills']) p[k] += u[k];if (!p.line) { p.sup = Math.max(p.sup, u.sup);joined(b, p, u);return true; }p.ammo = p.ammo.map((a, i) => a + u.ammo[i]);p.worn = (p.worn || 0) + (u.worn || 0) + p.hpEach - Math.max(p.hp, u.hp);p.hp = Math.min(p.hp, u.hp);
+ p.wait.push(...u.wait);p.gone.push(...u.gone);p.line.push(...u.line);refit(p);joined(b, p, u);return true;
+}
+function joined(b, p, u) {
+ for (const L of b.landers) for (const c of L.cargo) if (c.u === u.id) c.u = p.id;
+ for (const x of b.units) { if (x.order.type === 'attack' && x.order.target === u.id) x.order.target = p.id;if (x.join === u.id) x.join = p.id; }u.n = u.n0 = u.pending = 0;if (u.line) u.line = [];b.merged ||= {};for (const k in b.merged) if (b.merged[k] === u.id) b.merged[k] = p.id;b.merged[u.id] = p.id;b.units = b.units.filter(x => x !== u);b.bodies = null;
 }
 // How fast the platoon goes: `pace` of what its slowest vehicle can where it is just now, less while one is behind or the formation wheels.
 function formPace(u, K, sp) {
@@ -40285,6 +40288,12 @@ function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set d
 }
 // Whether those who come second still wait for the base (awaits); that it stands is said once.
 function baseWait(b, sd) { const why = baseOf(b, sd);if (!why) return true;if (sd.base || why === sd.said) return false;sd.said = why;if (why !== 'alone') sd.base = why;const o = b.map.objectives.find(o => o.owner === sd.id);logB(b, `${sd.name}：${why === 'held' ? `${o.name}を拠点にし、陸軍の降下を始める` : why === 'here' ? '降りた場所を拠点にし、陸軍の降下を始める' : '先に降りる部隊が無く、陸軍だけで降下する'}`, sd.id);return false; }
+// 2026-12-30 (docs/republic-lands-by-laat-2026-12-30.md) A company that needs several small craft (gunships) comes down in one place: of the places found for craft of a size each takes the one nearest to where the first of its men come down. Left to chance a company of 144 was on the field in five parts, each for itself (flightTick, splitUnit).
+function besideMates(b, go, spots) {
+ const at = new Map(), of = new Map();for (const h of go) { const s = spots.get(h.c);if (!s) continue;const k = h.c.dims.join();if (!of.has(k)) of.set(k, []);of.get(k).push(h); }
+ for (const L of b.landers) if (L.lost == null && !L.pick && b.time < L.t4) for (const c of L.cargo) at.set(c.u, L.at);
+ for (const hs of of.values()) { const free = hs.map(h => spots.get(h.c));for (const h of hs) { const us = [...h.cargo.keys()].filter(u => u.kind === 'inf'), p = us.map(u => at.get(u.id)).find(Boolean);let i = 0;if (p) for (let k = 1; k < free.length; k++) if (hyp(free[k].at[0] - p[0], free[k].at[1] - p[1]) < hyp(free[i].at[0] - p[0], free[i].at[1] - p[1])) i = k;const [s] = free.splice(i, 1);spots.set(h.c, s);for (const u of us) if (!at.has(u.id)) at.set(u.id, s.at); } }
+}
 // Every second: the craft that are free are loaded and sent down, those on the ground let their men and vehicles out, and the enemy's anti-air has its chance at each.
 function flightTick(b, sd) {
  const T = b.time, mine = b.landers.filter(L => L.side === sd.id && L.lost == null), foot = (L, c) => { if (!L.exits) return [L.at[0] + Math.cos(L.heading) * (L.dims[0] / 2 + 6), L.at[1] + Math.sin(L.heading) * (L.dims[0] / 2 + 6)];const e = L.exits[c.x], w = ((L.lane * 7) % 11 / 10 - .5) * e.wide * .8;return [e.at[0] - Math.sin(e.h) * w, e.at[1] + Math.cos(e.h) * w]; }, wayOut = (L, c) => L.exits ? L.exits[c.x].h : L.heading;
@@ -40296,7 +40305,7 @@ function flightTick(b, sd) {
   if (T >= L.t2) for (const c of L.cargo) {
    if (c.out >= c.m || T < c.a) continue;let u = b.units.find(x => x.id === c.u);const n = Math.min(c.m, T >= c.e ? c.m : Math.floor((T - c.a) / (c.e - c.a) * c.m + 1e-9)) - c.out;if (!u || n <= 0) continue;
    // The part of a company that comes down long after the rest forms up by itself; it does not appear in the middle of a fight half a kilometre off.
-   const at = L.hung && u.kind === 'veh' ? L.at.slice()/* set down where it hung */ : foot(L, c), out = wayOut(L, c);if (u.landed && u.n > 0 && hyp(u.pos[0] - at[0], u.pos[1] - at[1]) > 200 && b.units.reduce((n, x) => n + (x.fixed ? 0 : 1), 0) < RULES.maxUnits * 2) { const k = c.m - c.out, of = u.id;u = splitUnit(b, u, k, c.cars);if (u.line) u.join = of;/* vehicles go after their platoon (moveLand) */if (c.out) { L.cargo.push({...c, u: u.id, m: k, out: 0, a: T}); c.m = c.out; if (c.cars) c.cars = []; continue; }c.u = u.id; }
+   const at = L.hung && u.kind === 'veh' ? L.at.slice()/* set down where it hung */ : foot(L, c), out = wayOut(L, c);if (u.landed && u.n > 0 && hyp(u.pos[0] - at[0], u.pos[1] - at[1]) > 200 && b.units.reduce((n, x) => n + (x.fixed ? 0 : 1), 0) < RULES.maxUnits * 2) { const k = c.m - c.out, of = u.id;u = splitUnit(b, u, k, c.cars);if (u.line || c.out < 1 && !u.load && !u.hq) u.join = of;/* vehicles go after their platoon, and the men of a later wave after their company (moveLand) */if (c.out) { L.cargo.push({...c, u: u.id, m: k, out: 0, a: T}); c.m = c.out; if (c.cars) c.cars = []; continue; }c.u = u.id; }
    if (!u.landed || !u.n) { u.landed = true;u.heading = out;u.path = null;if (b.map.land) u.pos = fitTo(goer(b, u), at, u.raid ? null : b.map.objectives[0].pos);else place(b, u, at);if (u.order.type !== 'hold') u.order = {type: 'hold'};
     // It makes room for those behind it: vehicles straight ahead, the companies to the two sides of the craft.
     if (b.map.land) { const s = L.exits ? [60 + (L.lane++ % 4) * 45, 0] : u.kind === 'veh' ? [45 + 1.5 * widthOf(u), (L.lane++ % 3 - 1) * 30] : [30, (L.lane++ % 2 ? 1 : -1) * (L.dims[1] / 2 + 30)], f = Math.cos(out), g = Math.sin(out);u.order = {type: 'move', to: fitTo(goer(b, u), [at[0] + s[0] * f - s[1] * g, at[1] + s[0] * g + s[1] * f], u.pos)}; } }
@@ -40333,6 +40342,7 @@ function flightTick(b, sd) {
   const B = busy.slice(), full = new Set();spots = new Map();
   for (const {c} of go) { const key = c.dims.join(), s = full.has(key) ? null : landingSpot(b, sd, c.dims, B);if (s) { spots.set(c, s);B.push({at: s.at, heading: s.heading, dims: c.dims}); }else full.add(key); }
   if (spots.size && spots.size < go.length) { for (const h of go) { for (const [u, m] of h.cargo) u.aboard -= m;if (!spots.has(h.c)) h.c.back = T + FLIGHT.view + 10; }go = load([...spots.keys()].map(hold)); }
+  besideMates(b, go, spots);
  }
  for (const h of go) {
   const c = h.c, s = spots ? spots.get(c) : c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? raidAt(b, h.cargo) || insertAt(b, sd) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + lead(c) + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
