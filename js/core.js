@@ -31124,7 +31124,7 @@ function lineMeets(u, e, r, v) { const E = turned(e, v), h = Math.hypot(v[0], v[
 // The drive lets go HYPER_SPACE.shortOf before the hull of what is in the way (the drive has carried the ship's mass until then), and what halts the ship from there is its holding force (停止力, #184: what its field
 // presses against the space with, the share of DEPLOYED_SHIELD_REF_J): the weaker that is and the further the burst had come, the longer it runs on. ★ run: the way of a ship of share 1 (a Providence) cut short at the
 // usual moment, cancelAfter into the burst; the powers are ★ too, taken so that no ship of the line comes to a hull in its way at any speed of the burst while a corvette does.
-function haltRun(u, speed) { const f = u?.p ? C.unitResistanceShare(u) : 0, q = Math.max(0, speed) / C.hyperspaceBurstSpeed(HYPER_SPACE.cancelAfter);return Math.min(3 * HYPER_SPACE.shortOf, HYPER_SPACE.run * Math.max(1e-9, f) ** -HYPER_SPACE.runForce * q ** HYPER_SPACE.runSpeed); }
+function haltRun(u, speed) { const f = u?.p ? C.unitResistanceShare(u) : 0, q = Math.max(0, speed) / C.hyperspaceBurstSpeed(HYPER_SPACE.cancelAfter);return Math.min(3 * HYPER_SPACE.shortOf, HYPER_SPACE.run * Math.pow(Math.max(1e-9, f), -HYPER_SPACE.runForce) * Math.pow(q, HYPER_SPACE.runSpeed)); }
 // Where along its way from `from` it comes to rest (at, m) with the first that bars it t m on, and whom it runs into (into), if anybody. speed: the burst's as it is cut short (never more than it has at that place);
 // none given: out of hyperspace, as one cut short at the usual moment.
 // own: those of its own that have halted before it in the same emergency; on their line it comes to rest behind them, HALT_ASTERN off.
