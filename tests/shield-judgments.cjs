@@ -11,7 +11,7 @@ function world(){const w=R.createWorld({region:'kuat',seed:5,sensors:false,desig
  return {w,u,e,home};}
 test('strategic map: a ship\'s field turns towards its commanded target at 30°/s (it had no bearing there)',()=>{
  const {w,u,e,home}=world();u.shieldFace=[-1,0,0];u.order={...u.order,type:'attack',target:e.id};
- /* 2026-12-28 (fixture changed; docs/full-power-guns-2026-12-27.md): neither has guns; with the whole plant in them one sinks the other within the two seconds */for(const x of [u,e])x.mods=x.p.modules.map((m,i)=>m.k==='weapon'?0:x.mods?.[i]??1);
+ /* 2026-12-28 (fixture changed; docs/full-power-guns-2026-12-27.md): neither has guns; with the whole plant in them one sinks the other within the two seconds */for(const x of [u,e])x.mods=x.p.modules.map((m,i)=>m.k==='weapon'?0:x.mods?.[i]??1);w.victory={breakAt:0,timeLimit:0};/* 2026-12-30 (docs/missile-strength-2026-12-30.md) strength is the fire kept up: a side without guns is beaten at once, and the battle would be over */
  for(let i=0;i<8;i++)R.tick(w,.25);assert.ok(w.battles.has(home),'a battle');
  const ang=Math.acos(Math.max(-1,Math.min(1,-u.shieldFace[0])))*180/Math.PI;assert.ok(Math.abs(ang-60)<2,'turned '+ang+'° from its start in 2 s');
  for(let i=0;i<20;i++)R.tick(w,.25);const d=C.norm(C.sub(e.pos,u.pos));assert.ok(C.dot(u.shieldFace,d)>.999,'faces its target: '+u.shieldFace+' / '+d);
