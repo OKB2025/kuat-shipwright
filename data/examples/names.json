@@ -41,6 +41,7 @@
  "chariot_lavr_apc": {"name": "Chariot LAVr (APC)", "short": "Chariot APC"},
  "chariot_lavr_turret": {"name": "Chariot LAVr (Turret)", "short": "Chariot Turret"},
  "chi_dropship": {"name": "Chi-class Heavy Dropship", "short": "Chi Dropship"},
+ "chimaera": {"name": "Imperial I-class Star Destroyer (Chimaera, Eye of Sion)", "short": "Chimaera"},
  "clone_z_95_remodel": {"name": "Clone Z-95 Headhunter", "short": "Clone Z-95"},
  "compellor": {"name": "Compellor-class Star Cruiser", "short": "Compellor"},
  "consolidator": {"name": "Consolidator-class Assault Ship", "short": "Consolidator"},

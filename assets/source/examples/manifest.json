@@ -247,6 +247,12 @@
    "source_sha256": "f40d964002248f4539a2121b3c8d542705837a73867bd7ea9fbde2a6edeca074",
    "source_bytes": 1374001
   },
+  "chimaera": {
+   "file": "assets/source/examples/chimaera.json.gz",
+   "gzip_sha256": "55299db7df70313f243c331f3acd236c3ab186604521a09a65c6eac03aede568",
+   "source_sha256": "d52f3a3baf91dc04c79e3fdbb57d77f2337ae7fcfd8ff63fb847d84709a53915",
+   "source_bytes": 1550417
+  },
   "clone_z_95_remodel": {
    "file": "assets/source/examples/clone_z_95_remodel.json.gz",
    "gzip_sha256": "0fe88f2003aff5901cc50736796d84b0d6592dd0d7cae539c989465530d04b4b",
