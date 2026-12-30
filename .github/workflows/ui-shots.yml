@@ -22,10 +22,9 @@ jobs:
           node-version: 22
       - run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
+          which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null
       - run: |
           (python3 -m http.server --directory . 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          mkdir -p /tmp/planets
-          timeout 600 node .github/ui-shots/planets.cjs http://127.0.0.1:8765/ || true
-          timeout 600 node .github/ui-shots/pick.cjs http://127.0.0.1:8765/
+          for P in ${PARTS:-side up en pc}; do echo $P; done | xargs -P 2 -I{} sh -c 'PART={} timeout 700 node .github/ui-shots/look.cjs http://127.0.0.1:8765/ > /tmp/{}.log 2>&1; cat /tmp/{}.log'
