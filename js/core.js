@@ -41386,8 +41386,8 @@ function craftWay(L, t, ground) {
  const c = Math.cos(L.heading), s = Math.sin(L.heading), at = f => [L.at[0] + back * f * c, L.at[1] + back * f * s], p = at(far), w = L.low ? clamp((kin - .1) / .15, 0, 1) : 0;let z = ground(...L.at) + h;
  if (w > 0) z = z * (1 - w) + w * (Math.max(ground(...p), ground(...at(Math.max(0, far - 150))), ground(...at(far + 150))) + K.low);return {x: p[0], y: p[1], z, h, kin, far};
 }
-// The field of a craft of a type (Core.CRAFT_FIELD): its design's, or by its mass.
-const fieldOf = (key, dims) => { const c = R.CRAFT[key], p = c && R.craftPowerOf(c), K = C.CRAFT_FIELD;if (p?.shieldBuffer > 0) return {max: p.shieldBuffer};if (c && c.role !== 'transport' && !c.shield) return {max: 0};return {max: K.perT * Math.max(c?.mass || 0, Math.min(K.heftMax, K.heft * dims[0] * dims[1] * dims[2]))}; };
+// The field of a craft of a type (Core.CRAFT_FIELD): its design's, none when the design holds no generator (2026-12-31, user 「LAATってシールドあった？」「外して測る」), or by its mass where there are only a table's figures.
+const fieldOf = (key, dims) => { const c = R.CRAFT[key], p = c && R.craftPowerOf(c), K = C.CRAFT_FIELD;if (p && !p.estimated) return {max: Math.max(0, p.shieldBuffer || 0)};if (c && c.role !== 'transport' && !c.shield) return {max: 0};return {max: K.perT * Math.max(c?.mass || 0, Math.min(K.heftMax, K.heft * dims[0] * dims[1] * dims[2]))}; };
 const heightOf = b => b.map.land ? b.map.height : () => 0;
 const SKY_GUNS_OF = new WeakMap(), skyGun = prof => { if (!prof?.weapons) return -1;let i = SKY_GUNS_OF.get(prof);if (i === undefined) SKY_GUNS_OF.set(prof, i = prof.weapons.findIndex(w => w.beam?.chargeS > 0 && w.arc && w.range >= SKYFIRE.reach));return i; };
 // As long as an enemy has anybody to bring down, or craft in the air, it is kept for the sky; unless its side has said what it is for (order).
