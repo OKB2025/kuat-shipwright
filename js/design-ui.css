@@ -890,7 +890,7 @@ html body.designer-ui.ds-on.ds-page #dock.design-open>#panel{display:block;posit
 @container ks (min-width:560px) and (orientation:landscape){
  html body.designer-ui.ds-on.design-side.ds-drawer.ds-page .main{--ds-h:0px;--ds-w:clamp(226px,26cqw,336px)}
  html body.designer-ui.ds-on.design-side.ds-page #dock.design-open{padding:0}
- .ds-page-in{padding:9px 9px calc(6px + var(--sa-bottom)*.5) max(9px,var(--sa-left))}.ds-page-in .ds-tools{gap:5px}.ds-page-in .ds-cats{flex:1 1 100%}.ds-page-in .ds-top:has(.ds-cats) .ds-b{flex:1}.ds-page-in .ds-top:has(.ds-name),.ds-page-in .ds-top:has(.ds-search){flex-wrap:nowrap}
+ .ds-page-in{padding:9px 9px calc(6px + var(--sa-bottom)*.5) max(9px,var(--sa-left))}.ds-page-in .ds-tools{gap:5px}.ds-page-in .ds-top{flex-wrap:nowrap;gap:5px}.ds-page-in .ds-cats{flex:1 1 0}.ds-page-in .ds-top .ds-b{width:38px}
  .dsp-six .hx{grid-template-columns:minmax(0,1fr)}.dsp-six .hx-svg{margin:0 auto}
 }
 @container ks (min-width:560px) and (max-width:800px) and (orientation:landscape){html body.designer-ui.ds-on.design-side.ds-drawer.ds-page .main{--ds-w:208px}}

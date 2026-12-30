@@ -6704,16 +6704,15 @@ function dsPageDraw(panel){
  if(key==='list'){panel.querySelector('[data-dsl-strip]')?.addEventListener('scroll',dsThumbs,{passive:true});dsThumbs();}
 }
 // ---- 設置一覧: what is on the ship, as pictures ----
-// One picture for each kind (and each group), with how many there are. A press selects them all on the ship and goes in, where each stands by itself.
+// One picture for each kind, with how many there are, those in a group too; the groups stand after them. A press selects them all on the ship and goes in, where each stands by itself.
 function dslSpaces(f){const was=designUI.space;try{for(const s of ['exterior','interior']){designUI.space=s;f(s);}}finally{designUI.space=was;}}
 function dslItem(l,q,s,n=1){const shape=l==='parts'&&(C.isShapePart(q)||q.room),d=l==='parts'?C.PARTS[q.k]:C.FITS[q.k];return {key:`i:${l}:${q.id}`,name:T(l==='parts'?C.partLabel(q):d?.short||d?.name||q.k),note:shape?(q.room||q.s||[]).map(v=>num(v,1)).join('×')+' m':'',n,space:s,items:[[l,q]]};}
 function dslAll(){
- const L=ship,out=[],kinds=new Map(),held=new Set(),tops=edGroups().filter(g=>!edParent('groups',g.id));for(const g of tops)for(const [l,ids] of Object.entries(edLeaves(g)))for(const id of ids)held.add(l+id);
- for(const g of tops){const e=dslGroup(g);if(e)out.push(e);}
- dslSpaces(s=>{for(const l of ['parts','fits'])for(const q of L[l]){if(held.has(l+q.id)||!designEntityEditable(l,q))continue;
+ const L=ship,out=[],kinds=new Map();for(const g of edGroups().filter(g=>!edParent('groups',g.id))){const e=dslGroup(g);if(e)out.push(e);}
+ dslSpaces(s=>{for(const l of ['parts','fits'])for(const q of L[l]){if(!designEntityEditable(l,q))continue;
   const spec=l==='parts'?C.equipmentSpec(q):null,key=`k:${s}:${l}:${q.k}:${spec?.id||q.equipmentId||''}`,[cat,catName]=edCategory(l,q);let e=kinds.get(key);if(!e)kinds.set(key,e={key,name:T(l==='parts'?spec?.name||C.PARTS[q.k]?.name||C.partLabel(q):C.FITS[q.k]?.name||q.k),note:'',n:0,space:s,cat,catName,items:[],rows:[]});
   e.n+=C.isTrenchBatteryGroup?.(q)?q.aggregateCount:1;e.items.push([l,q]);if(edRowShown(l,q))e.rows.push(dslItem(l,q,s,multiLinked(l,q).length));}});
- const order=[...Object.keys(C.GROUPS).filter(k=>k!=='weapons'),'weapons','pods'];return [...out,...[...kinds.values()].sort((a,b)=>(order.indexOf(a.cat)+1||99)-(order.indexOf(b.cat)+1||99))];
+ const order=['weapons','pods',...Object.keys(C.GROUPS).filter(k=>k!=='weapons')];return [...[...kinds.values()].sort((a,b)=>(order.indexOf(a.cat)+1||99)-(order.indexOf(b.cat)+1||99)),...out];
 }
 // A group may hold parts of both spaces: what is selected at once is what the space of its first ones lets.
 function dslGroup(g,n=0){
