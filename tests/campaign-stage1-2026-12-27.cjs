@@ -54,16 +54,16 @@ test('a battle that is no exercise is as it was: nothing of it is asked of an or
 const {x,run}=require('./helpers/trial-page.cjs')(root);
 run(`globalThis.kept={};LS.get=k=>kept[k]??null;LS.set=(k,v)=>{kept[k]=v;return true;};renderTitle=()=>{};globalThis.opened=[];campOpen=(slot,st,stage)=>opened.push([slot,st.stage,stage]);`);
 test('the pages: a campaign starts in a slot, is taken up from it, asks twice before it is written over or erased',()=>{
- assert.equal(run('campSlots().some(Boolean)'),false);run(`campTitleAct('new')`);assert.match(run('campPanelHTML()'),/data-camp="start:0"[^>]*>ここで始める/);
+ assert.equal(run('campSlots().some(Boolean)'),false);run(`campTitleAct('list')`);assert.match(run('campPanelHTML()'),/data-camp="start:0"[^>]*>初めから/)/* 2026-12-30 one page of records (docs/campaign-screens-2026-12-30.md): was 初めから and 続きから, two pages */;
  run(`campTitleAct('start:0')`);assert.deepEqual(plain(run('opened')),[[0,'assign','assign']]);assert.equal(run('campSlots()[0].stage'),'assign');assert.ok(run('kept[CAMP_KEY].length')<60000,'the craft of the fleet are not copied into the save');
  run(`{const s=campSlots()[0];camp.slot=0;camp.st=s;campDone('assign','着任');}`);assert.equal(run('campSlots()[0].stage'),'helm');
- run(`campTitleAct('continue')`);const h=run('campPanelHTML()');assert.match(h,/次は 操艦とハイパードライブ/);assert.match(h,/data-camp="play:0:assign"/);
+ run(`campTitleAct('list');campTitleAct('more:0')`);const h=run('campPanelHTML()');assert.match(h,/<b>操艦とハイパードライブ<\/b><small>2 \/ 12/);assert.match(h,/data-camp="play:0:assign"/);assert.match(h,/data-camp="load:0"/);
  run(`opened.length=0;campTitleAct('load:0');campTitleAct('play:0:assign')`);assert.deepEqual(plain(run('opened')),[[0,'helm','helm'],[0,'helm','assign']]);
  run(`{const s=campSlots()[0];camp.st=s;campDone('assign','もう一度');}`);assert.equal(run('campSlots()[0].stage'),'helm','a stage played again leaves the campaign where it stands');
  run(`opened.length=0;campTitleAct('start:0')`);assert.equal(run('opened.length'),0);run(`campTitleAct('start:0')`);assert.equal(run('opened.length'),1);
  run(`campTitleAct('del:0')`);assert.ok(run('!!campSlots()[0]'));run(`campTitleAct('del:0')`);assert.equal(run('campSlots().some(Boolean)'),false);
  run(`kept[CAMP_KEY]='{"slots":[{"format":"x"},5]}'`);assert.equal(run('campSlots().some(Boolean)'),false,'a save that cannot be read is an empty slot');
- assert.match(run(`camp.page='new';campPanelHTML()`),/読み込めない記録/);run(`opened.length=0;campTitleAct('start:0')`);assert.equal(run('opened.length'),0,'and is not written over by one press');
+ assert.match(run(`camp.page='list';campPanelHTML()`),/読み込めない記録/);run(`opened.length=0;campTitleAct('start:0')`);assert.equal(run('opened.length'),0,'and is not written over by one press');
  run(`campSave(1,R.campaignNew(2))`);assert.equal(run(`JSON.parse(kept[CAMP_KEY]).slots[0].format`),'x','nor lost when another slot is saved');run('delete kept[CAMP_KEY]');
  assert.equal(run(`campRecordText({sides:{}})`),'');
 });
