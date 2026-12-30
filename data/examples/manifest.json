@@ -987,6 +987,27 @@
     "craft": false
    }
   },
+  "defender_cruiser": {
+   "combat": {
+    "sha256": "c506ad6f305e724e02b76f4b59aecb5630ce1245859e78c3d30bc248ad11f8b1"
+   },
+   "design": {
+    "sha256": "cf92ffa7d02cfd9384d05f7f0d0c64a89c9f504e708f1d458687c19151ac7b50",
+    "jsonSha256": "16470426132efba76f9e616a8f80e2607072d0d9fe3c5e934e23942a2cf0d78a",
+    "blueprintSha256": "c445bf2a382032448627fefada9af4e8beb3946546e6a2c3023d10fcfd86812b"
+   },
+   "prepared": {
+    "sha256": "9c037428aa9fb8a9e90cfec35c2396589cc414865b181f0016a56e14cbdb17c7",
+    "jsonSha256": "983cd155407012b60d18f5867af0f7b78035a8f756cb0aa294442470ab04fe25"
+   },
+   "listing": {
+    "name": "Defender-class Cruiser",
+    "faction": "rebel",
+    "len": 995.714,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "dh_omni": {
    "combat": {
     "sha256": "784d27142d8d6cac8f8802b953aae83d87bad6feeb6cf8380c6b41be8680723f"
@@ -3745,6 +3766,7 @@
   "consular": "78cbc7ba9d271025",
   "container_transport": "fa9ed0a055fd6e47",
   "cr90": "1c8b92f836c6901a",
+  "defender_cruiser": "54297ad5fe1ab605",
   "dh_omni": "64eced37da8cfd66",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",

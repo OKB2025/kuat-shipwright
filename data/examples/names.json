@@ -48,6 +48,7 @@
  "consular": {"name": "Consular-class Cruiser", "short": "Consular"},
  "container_transport": {"name": "Container Transport", "short": "Container Transport"},
  "cr90": {"name": "CR90 Corvette", "short": "CR90"},
+ "defender_cruiser": {"name": "Defender-class Cruiser", "short": "Defender"},
  "dh_omni": {"name": "DH-Omni Support Vessel", "short": "DH-Omni"},
  "dominator": {"name": "Dominator-class Star Destroyer", "short": "Dominator"},
  "dp20": {"name": "DP20 Corellian Gunship", "short": "DP20"},
