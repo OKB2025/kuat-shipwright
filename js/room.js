@@ -88,7 +88,7 @@ function load(text, base, into = null) {
 const turn = (o, k) => { if (o && (o[k] === 0 || o[k] === 1)) o[k] = 1 - o[k]; };
 function flip(w) {
  w.sides.reverse();w.sides.forEach((sd, i) => { sd.id = i; });
- for (const u of w.units.values()) { turn(u, 'side');turn(u, 'origSide');turn(u, 'team');if (u.boarding) turn(u.boarding, 'side'); }
+ for (const u of w.units.values()) { turn(u, 'side');turn(u, 'origSide');turn(u, 'team');if (u.boarding) turn(u.boarding, 'side');if (u.lostTo) u.lostTo = u.lostTo.map(i => 1 - i); }
  for (const l of [w.groups, w.ctgs, w.wings, w.airGroups]) for (const o of l.values()) turn(o, 'side');
  for (const s of w.squads.values()) { turn(s, 'side');if (s.drive) turn(s.drive, 'team');for (const q of s.ind || []) if (q.st) turn(q.st, 'side'); }
  for (const l of [w.missiles, w.events, w.swShots || [], w.ionBolts || []]) for (const o of l) { turn(o, 'side');turn(o, 'winner'); }

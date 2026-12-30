@@ -16,7 +16,7 @@ const hold = (w, places, s) => { for (let i = 0; i < s * 4; i++) { for (const [u
 const got = (w, side, u) => { const c = w.sides[side].tc?.get(u.id);return c ? {...c.snr, st: c.st} : null; };
 
 test('a ship behind the planet is not seen, by light, heat or radar; one as far off beside it is', () => {
- const w = world([ship('imperial2', 'I')], [ship('imperial2', 'E')]), I = unit(w, 'I'), E = unit(w, 'E'), P = R.sysPlanet(w, I.sys);w.siege = null;
+ const w = world([ship('imperial2', 'I')], [ship('imperial2', 'E')]), I = unit(w, 'I'), E = unit(w, 'E'), P = R.sysPlanet(w, I.sys);w.siege = null;w.groups.get(E.group).order = {type: 'move', point: [0, 15000, 0]};/* 2026-12-30 its drive runs, as it did when every fleet was told of an enemy in the system and went to look: at 4,200 km only the heat of a drive at work is found */
  const far = at(P, 35, 2e5), back = far, d = Math.hypot(...back.map((v, i) => v - at(P, 0, 2e5)[i])), clear = [at(P, 0, 2e5)[0] + d, at(P, 0, 2e5)[1] + 1e5, 0];
  assert.equal(R.sightFree(P, at(P, 0, 2e5), at(P, 20, 2e5)), true, 'over the horizon');assert.equal(R.sightFree(P, at(P, 0, 2e5), far), false);assert.equal(R.sightFree(P, at(P, 0, 2e5), clear), true);
  hold(w, [[I, at(P, 0, 2e5)], [E, clear]], 30);const open = got(w, 0, E);assert.ok(open && open.em + open.ir + open.rad > 0, JSON.stringify(open));

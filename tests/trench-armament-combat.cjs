@@ -117,9 +117,9 @@ test('port and starboard rows use the real opening, range and bounded per-muzzle
   /* 2026-12-17 R24 turret swap (user「最低口径と最低コイル長もなくして、PDFの式のみで」, answer「R まで（推奨）」): old 4 km < holdM and 7 km < rangeM < 8 km (beyond-range probes at 8 km and 100 km), now holdM is gone (0) and rangeM is the PDF's R = 5 s × v (monCal34 1,467 km), so the beyond-range probes stand just past R and at 2 R */
   const R = C.FITS.monCal34.gunRule.rangeM;
   for (const kind of ['monCal34']) {const r = C.FITS[kind].gunRule; assert.ok(r.holdM === 0 && BOW_RANGE < r.rangeM, kind + ' reach'); near(r.rangeM, C.GUN_RULES.r24.tlHalfS * r.boltMps);}
-  assert.ok(C.fleetFire(u, port, RANGE).gun > 0); assert.ok(C.fleetFire(u, stbd, RANGE).gun > 0); assert.equal(C.fleetFire(u, target(x.profile, R * 1.01), R * 1.01).gun, 0, 'beyond the gun\'s own range nothing is fired');
+  assert.ok(C.fleetFire(u, port, RANGE).gun > 0); assert.ok(C.fleetFire(u, stbd, RANGE).gun > 0); const E = C.gunReachM(C.FITS.monCal34.gunRule);/* 2026-12-29 (expectation changed; user「ターボレーザーが実際に届いてる距離まで射程を広げて」, docs/turbolaser-reach-2026-12-29.md): nothing was fired past R; now the guns fire on out to where a tenth of a bolt is left, while it is worth it */assert.ok(E > 3 * R);assert.equal(C.fleetFire(u, target(x.profile, E * 1.01), E * 1.01).gun, 0, 'beyond the gun\'s own range nothing is fired');
   assert.equal(C.fleetFire(u, fore, BOW_RANGE).gun, 0);
-  assert.equal(C.fleetFire(u, target(x.profile, 2 * R), 2 * R).gun, 0);
+  assert.equal(C.fleetFire(u, target(x.profile, 2 * E), 2 * E).gun, 0);
   const mount = mounts.find(m => m.normal[2] > 0), probe = {...u, p: {...x.profile, surface: {...x.profile.surface, mounts: [mount]}}}, open = C.fleetFire(probe, stbd, RANGE).gun;
   assert.ok(open > 0);
   // Four sample bins are moved inside the opposite wall. Their integer
