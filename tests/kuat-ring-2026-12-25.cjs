@@ -106,5 +106,5 @@ test('no building of a town stands over a river, and a long hull feels a town th
 test('a town is drawn for an eye lower than its streets, and stays razed from afar',()=>{
  const text=fs.readFileSync(path.join(root,'js/gfx.js'),'utf8'),draw=/\n  drawTowns\(m, ground, E, h\) \{[\s\S]*?\n  \}\n/.exec(text)[0],drawn=[],me={townSets:null,inst:{},gl:{createBuffer:()=>({})},cityModels:{},townState:()=>({near:[{key:'a',level:200},{key:'b',level:10}]}),drawCity:(m,g,S)=>drawn.push(S.h),dropCitySet(){},dropCity(){}};
  new Function('LAND','cityWorld','me','return ({'+draw+'}).drawTowns.call(me,{},{kind:1,air:1,a:[1,0,0]},[0,0,0],60)')(G.LAND,()=>true,me);assert.deepEqual(drawn,[-140,50],'the one 140 m over the eye as well');assert.ok(me.city);
- const land=text.slice(text.indexOf('const FS_LAND'),text.indexOf('const VS_CARS'));assert.match(land,/uniform vec4 uBurn\[/);assert.match(land,/lampK\*=1\.0-burn\.x;/);assert.match(text,/if \(K\.towns\) \(ground\.ruins\?\.fields \|\| \[\]\)/);
+ const land=text.slice(text.indexOf('const FS_LAND'),text.indexOf('const VS_CARS'));assert.match(land,/uniform vec4 uBurn\[/);assert.match(land,/lampK\*=1\.0-burn\.x;/);assert.match(text,/if \(townsOn\(ground\.kind \|\| 0\)\) \(ground\.ruins\?\.fields \|\| \[\]\)/);
 });

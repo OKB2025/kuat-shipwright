@@ -5,7 +5,7 @@ const root = path.resolve(process.env.KS_TEST_ROOT || path.join(__dirname, '..')
 for (const f of ['data/reference.js', 'data/imperial2.js', 'data/fleet.js', 'js/core.js', 'js/lang-en.js', 'js/i18n.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context, {filename: f});
 const {C, R, D, K, T} = vm.runInContext('({C:Core,R:Rts,D:YardFleetData.designs,K:Rocks,T:KSI18n.t})', context), plain = v => JSON.parse(JSON.stringify(v)), hyp = Math.hypot;
 const made = new Map(), design = k => made.get(k) || made.set(k, {key: k, name: k, faction: D[k].faction, p: C.emptyDesignProfile(C.referenceSpeedProfile(D[k].p, k)), info: D[k].info}).get(k);
-const GAMMA = Object.keys(R.CRAFT).find(k => /^Gamma-class/.test(R.CRAFT[k].name))/* its key goes by its design */, BASE = 'golan_m3185';
+const GAMMA = Object.keys(R.CRAFT).find(k => R.CRAFT[k].name === 'Gamma-class Assault Transport')/* its key follows from its figures, and those from the version of the calculation */, BASE = 'golan_m3185';
 const ship = (key, i, o = {}) => ({design: key, name: `${key}${i}`, troops: 0, air: [], ...o}), troopShip = (i, o = {}) => ship('imperial', i, {troops: 7000, air: [{craft: GAMMA, n: 8, wingNo: 1, groupNo: 1}], ...o});
 function world(a, b, o = {}) {
  const keys = new Set([...a, ...b].map(s => s.design).concat(o.noBase ? [] : BASE));
@@ -120,7 +120,10 @@ test('what the battle says of it is translated', () => {
 
 test('the ring is drawn with rocks up to the battle\'s own, and leaves their place to them', () => {
  const gfx = fs.readFileSync(path.join(root, 'js/gfx.js'), 'utf8'), app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), fs1 = /const FS_BELT = `([\s\S]*?)`;/.exec(gfx)[1];
- // the squares are turned by true angles: a way a little too long would carry the rocks kilometres from their places so far from the planet's middle
- const ways = [...fs1.matchAll(/stones\(m,vec2\((-?[\d.]+),(-?[\d.]+)\)/g)].map(m => [+m[1], +m[2]]);assert.equal(ways.length, 3);for (const [x, y] of ways) assert.ok(Math.abs(Math.hypot(x, y) - 1) < 1e-6, `${x} ${y}`);
+ // the squares are turned by true angles, and the renderer has the same ones as the program: side by side, their sides and their ways
+ const ways = [...fs1.matchAll(/stones\(y,V,Z,uAt\[(\d)\],vec2\((-?[\d.]+),(-?[\d.]+)\),e1,e2,rd,L,([\d.]+),([\d.]+),([\d.]+)/g)].map(m => m.slice(1).map(Number)), own = vm.runInNewContext(/const BELT_SQUARES = (\[\[.*?\]\]);/.exec(gfx)[1]);assert.equal(ways.length, own.length);assert.match(fs1, new RegExp(`uniform vec4 uAt\\[${own.length}\\]`));
+ for (const [i, x, y, side, r0, r1] of ways) { assert.ok(Math.abs(Math.hypot(x, y) - 1) < 1e-6, `${x} ${y}`);assert.deepEqual([side, x, y], [...own[i]]);assert.ok(r0 < r1 && 1.17 * r1 < .46, 'a rock stands wholly over its square'); }
  assert.match(fs1, /uniform vec4 uHole/);assert.match(gfx, /gl\.uniform4f\(p\.u\.uHole/);assert.match(app, /hole:\[tv\.sub\(trial\.battle\.O,trial\.P\),Rocks\.RULES\.R\]/);assert.ok(K.RULES.R > 0);
+ // the rims are smoothed only where rocks are in the picture
+ assert.match(gfx, /gl\.uniform1f\(u\.uRim, opt\.rocks && this\.rocksDrawn \? 1 : 0\)/);
 });
