@@ -28,7 +28,7 @@ test('a ship ordered to dock goes aboard through the mouth, is resupplied there,
  assert.equal(R.orderDock(w,g.id,h.id).ok,true);assert.equal(g.order.type,'dock');assert.equal(g.order.target,h.id);
  const used0=R.stowUsed(w,h);const t=run(w,1200,()=>g.status==='carried');assert.ok(t!=null,'aboard within twenty minutes');assert.equal(g.carrier,h.id);assert.ok(t>5,'it flew there: '+t+' s');
  assert.ok(w.events.some(e=>/格納庫に入渠/.test(e.text)),'the event is logged');assert.ok(R.stowUsed(w,h)>used0,'it takes hangar room');assert.equal(h.dockLanes?.[0],undefined,'the lane is free again');
- run(w,240);assert.ok(hullOf(g)>hp0*1.5,'repaired aboard: '+hullOf(g)+' from '+hp0);assert.ok(g.crew>crew0,'crew made up');
+ run(w,240);assert.equal(hullOf(g),hp0,'its hull is not mended in the hours of a battle');/* 2026-12-30 (user「せいぜい数日で応急処置ができるくらいが関の山では？」, docs/ship-repair-2026-12-30.md): only craft are mended between sorties */assert.ok(g.crew>crew0,'crew made up');
  h.pos=[5000,0,0];R.tick(w,.25);assert.ok(Math.abs(g.pos[0]-h.pos[0])<1e-6,'it rides with its carrier');
  assert.equal(R.orderCarried(w,h.id,'launch').n,1);assert.notEqual(g.status,'carried');const local=C.dockWorldToLocal(h,g.pos);assert.ok(local[0]>MOUTH.p[0],'it leaves outside the mouth: '+local[0]);
 });
@@ -58,12 +58,12 @@ test('the carrier\'s recall sends its ships to dock instead of taking them aboar
 });
 
 // Reviews of 2026-11-18 (physics FAIL, regression UNVERIFIED on 2fdc1cd).
-test('a ship that docks during a battle stays aboard and is repaired',()=>{
- const {w,h,gs:[g],foe}=world(1,{enemy:true});g.crew=Math.round((g.p.crewMax||g.crew)*.5);for(const x of g.sec)x.s=x.max*.4;const hp0=hullOf(g);
+test('a ship that docks during a battle stays aboard and is supplied',()=>{
+ const {w,h,gs:[g],foe}=world(1,{enemy:true});g.crew=Math.round((g.p.crewMax||g.crew)*.5);for(const x of g.sec)x.s=x.max*.4;const hp0=hullOf(g),crew0=g.crew;
  for(const u of [h,g])u.order={...u.order,fire:false};run(w,5);assert.ok(w.battles.has(h.sys),'the system is in battle');R.orderDock(w,g.id,h.id);
  const t=run(w,600,()=>g.status==='carried');assert.ok(t!=null,'aboard');assert.equal(g.autoLaunch,false);assert.ok(w.battles.has(h.sys),'still in battle');
  for(let i=0;i<120;i++){R.tick(w,.25);assert.equal(g.status,'carried','still aboard at step '+i);}assert.ok(w.battles.has(h.sys));
- assert.ok(hullOf(g)>hp0*1.1,'repaired while the battle goes on: '+hullOf(g)+' from '+hp0);
+ assert.ok(g.crew>crew0,'its crew is made up while the battle goes on');assert.equal(hullOf(g),hp0);
  assert.equal(R.orderCarried(w,h.id,'launch').n,1,'it leaves on the carrier\'s order');
 });
 
