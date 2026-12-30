@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=e6644ca67d54">
+<link rel="stylesheet" href="js/design-ui.css?v=19d44b442b3d">
 
 
 
@@ -934,20 +934,37 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .gm-side .th-jumpbtn{width:100%;min-height:40px;justify-content:center;align-items:center;text-align:center;font-size:13px}
 .gm{position:relative;width:100%;height:100%;min-height:180px;border-radius:8px;overflow:hidden;border:1px solid var(--hud-line);background:#050811}
 .gm-svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.gm-svg:active{cursor:grabbing}
-.gm-bg{fill:#050811}.gm-band{stroke:rgba(200,215,240,.12);stroke-width:1;vector-effect:non-scaling-stroke}
-.gm-zone{fill:rgba(140,34,44,.45);stroke:rgba(255,120,120,.5);stroke-width:1;vector-effect:non-scaling-stroke}
+.gm-svg{position:relative}.gm-cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transform-origin:0 0}
+/* 2026-12-30 over the picture of the galaxy the regions are fine rings in their names' colours; their old fill is for a map without the picture */
+/* 2026-12-30 one map: near by, the galaxy's own lines give way (--gm-far) to the battle area's */
+.gm[data-near="mix"] .gm-static{opacity:var(--gm-far)}.gm[data-near="near"] .gm-static,.gm[data-near="near"] .gm-cfts{display:none}.gm[data-near="mix"] .gm-area{opacity:calc(1 - var(--gm-far))}
+.gm-sq{fill:none;stroke:rgba(150,205,240,.5);stroke-width:1.2;vector-effect:non-scaling-stroke}.gm-sqn text{fill:#bfe4f7;font:700 11.5px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.ga-w,.ga-l{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.ga-l{stroke:rgba(172,210,255,.6);stroke-width:1.2}.ga-w.g{stroke:rgba(82,146,255,.26);stroke-width:10}.ga-w.h{stroke:rgba(116,178,255,.5);stroke-width:4.4}.ga-w.l{stroke:rgba(240,248,255,.97);stroke-width:1.7}.ga text{fill:#93a2ae;font:500 10.5px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:2.5px;stroke-linejoin:round}.ga.in text{fill:#c9d6dc}
+.voy-sky{position:absolute;overflow:hidden;pointer-events:none}.voy-sky[hidden],.voy.over3d:not(.opswin) :is(.voy-sky,.voy-gal){display:none}.voy-gal{position:absolute;transform:translateY(-100%);min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line-2);background:rgba(10,16,21,.88);color:var(--fg);font:700 13px/1 var(--font-ui);pointer-events:auto;touch-action:manipulation;cursor:pointer;z-index:1}.voy-gal[hidden]{display:none}
+.gm-dive{position:fixed;inset:0;z-index:90;overflow:hidden;background:#05080f;touch-action:none;cursor:pointer}.gm-dive-n{position:absolute;left:0;right:0;bottom:calc(16px + var(--sa-bottom,0px));z-index:9;text-align:center;color:#ffe2b0;font:700 17px var(--font-ui);letter-spacing:.08em;text-shadow:0 0 4px #05070c,0 1px 8px #05070c;pointer-events:none}
+.gm-dive-d{position:absolute;inset:0;z-index:1;background:#05080f;opacity:0;will-change:opacity}
+.gm-dive canvas{position:absolute;inset:0;width:100%;height:100%;will-change:transform,opacity}
+.gm:not(.nopic) :is(.gm-bg,.gm-band){fill:none}.gm-band{stroke:rgba(200,215,240,.4);stroke-opacity:.5;stroke-width:1.1;stroke-dasharray:1.5 4;stroke-linecap:round;vector-effect:non-scaling-stroke}.gm-band.b0{stroke:#ffb3a6}.gm-band.b1{stroke:#ffd27a}.gm-band.b2{stroke:#d3c2ff}.gm-band.b3{stroke:#ffb47a}.gm-band.b4{stroke:#9fe2ff}.gm-band.b5{stroke:#ffabd6}.gm-band.b6{stroke:#b4c9ff}
+.gm.nopic .gm-bg{fill:#050811}.gm.nopic .gm-band{stroke:rgba(200,215,240,.12);stroke-opacity:1;stroke-width:1;stroke-dasharray:none}
+.gm-zone{fill:rgba(170,34,44,.26);stroke:rgba(255,130,130,.7);stroke-width:1;vector-effect:non-scaling-stroke}
 .gm-grid{fill:none;stroke:rgba(160,190,230,.08);stroke-width:1;vector-effect:non-scaling-stroke}
-.gm-gl text{fill:rgba(170,195,225,.4);font:600 10px var(--font-mono);text-anchor:middle}
-.gm-rl text{fill:rgba(220,228,245,.32);font:700 10px var(--font-ui);letter-spacing:.14em;text-anchor:middle}.gm-zl text{fill:rgba(255,175,175,.58)}
-.gm-links line{stroke:rgba(140,172,214,.45);stroke-width:1;vector-effect:non-scaling-stroke}
-.gm-route{fill:none;stroke:rgba(236,244,255,.88);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gm-gl text{fill:rgba(190,212,238,.62);font:600 10px var(--font-mono);text-anchor:middle}
+.gm-rl text{fill:rgba(226,234,250,.74);font:700 10px var(--font-ui);letter-spacing:.14em;text-anchor:middle;paint-order:stroke;stroke:rgba(5,8,17,.6);stroke-width:2.5px;stroke-linejoin:round}.gm-zl text{fill:rgba(255,190,190,.9)}
+/* 2026-12-30 the lanes as light: a dark edge (c), a glow (g, h), the bright thread (l) and streaks running along it (s) */
+.gm-lanes path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.gm:not(.nopic) .gm-lanes{display:none}
+.gm-lane{stroke:rgba(172,210,255,.6);stroke-width:1}.gm-route{stroke:rgba(232,243,255,.94);stroke-width:2}.gm-route.c{stroke:rgba(82,146,255,.4);stroke-width:6}
+.gm-names{pointer-events:none}.gs.off:not(.sel):not(.here){opacity:.3}
+.gm[data-far="2"] .gs:not(.t1):not(.sel):not(.here) :is(.gs-dk,.gs-dot,.gs-ring,.gs-al){transform:scale(.56)}
+.gm[data-far="2"] .gs:not(.t1):not(.sel):not(.here) .gs-ring{display:none}
+.gm[data-far="2"] .gs.t1:not(.sel):not(.here) :is(.gs-dk,.gs-dot,.gs-ring,.gs-al,.gs-ray){transform:scale(.8)}
+.gm[data-far="2"] .gs-bt{transform:translate(1px,2px) scale(.7)}
+.gm[data-far="2"] .gm-badge :is(circle,text){transform:scale(.8)}
 .gm-badge circle{fill:#0b1220;stroke:rgba(236,244,255,.92);stroke-width:1.4}.gm-badge text{fill:#eef4ff;font:700 10px var(--font-mono);text-anchor:middle}
 .gm-path{fill:none;stroke:#62d6ff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.92}
-.gs .gs-dot{stroke:#05070c;stroke-width:1.2}.gs.approx .gs-dot{stroke:#dfe6ee;stroke-dasharray:2 2}
-.gs-n{fill:#e9f0f6;font:600 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.gs.t1 .gs-n{font-weight:700}
+.gs-dk{fill:rgba(4,7,15,.52)}.gs-ray{fill:#fff;fill-opacity:.82}.gs-ring{fill:none;stroke-width:1;stroke-opacity:.72}.gs.approx .gs-ring{stroke-dasharray:2 2.4}
+.gs-n{fill:#e9f0f6;font:600 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.gn.t1 .gs-n{font-weight:700}
 .gs-sub{fill:#ffd391;font:700 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}
 .gs-sel,.gs-here{fill:none;display:none}.gs.sel .gs-sel{display:inline;stroke:#62d6ff;stroke-width:1.8;stroke-dasharray:3 2.5}.gs.here .gs-here{display:inline;stroke:#ffd391;stroke-width:1.8}
-.gs.sel .gs-n{fill:#c4f1ff;font-size:12px;font-weight:700}.gs.sel .gs-sub{fill:#8fe3ff}.gs.here .gs-n{fill:#ffe2b0;font-size:12px;font-weight:700}
+.gn.sel .gs-n{fill:#c4f1ff;font-size:12px;font-weight:700}.gn.sel .gs-sub{fill:#8fe3ff}.gn.here .gs-n{fill:#ffe2b0;font-size:12px;font-weight:700}
 .gs-bt{fill:#f0a03a;stroke:#05070c;stroke-width:1}.gm[data-gm="trial"] .gs-bt{display:none}
 .gm-era-cw,.gm-th,.gm-thl,.gs-al,.gm-era-key{display:none}.gm[data-era="cw"] .gm-era-cw,.gm[data-era="cw"] .gs-al{display:inline}.gm[data-era="cw"] .gm-era-key{display:flex}
 .gm[data-era="cw"] .gm-th.e-cw,.gm[data-era="cw"] .gm-thl.e-cw,.gm:not([data-era="cw"]) .gm-th.e-gcw,.gm:not([data-era="cw"]) .gm-thl.e-gcw{display:inline}
@@ -979,7 +996,10 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .gm-list summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-size:13px;font-weight:700}.gm-list-h{margin:8px 0 4px;font-size:12px;color:var(--hud-dim);}
 .gm-list-b{display:flex;flex-wrap:wrap;gap:6px}.gm-list-b button{min-height:44px;padding:2px 12px;border-radius:11px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:600 12.5px var(--font-ui);cursor:pointer}
 @container ks (max-width:620px){.gm-wrap{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) minmax(0,42%)}}
-@container ks (orientation:landscape) and (max-height:560px){.gm-ctl{flex-direction:row}#trialHud>.th-card.th-map{padding:6px 8px;gap:5px;height:calc(100cqh - 10px)}.gm-wrap{grid-template-columns:minmax(0,1fr) minmax(250px,40cqw)}}
+/* beside the galaxy, in a column: at the whole view no world is behind a button (gmFit) */
+@container ks (orientation:landscape) and (max-height:560px){.gm-ctl{gap:2px}.camp-map .gm-ctl{flex-direction:row}.gm-era-key{left:auto;right:6px;top:54px;flex-direction:column;align-items:flex-start;gap:2px;max-width:none}.gm-era-key b{display:none}}
+@container ks (orientation:landscape) and (max-height:385px){.gm-era-key{left:6px;right:auto;top:6px;flex-direction:row;max-width:calc(100% - 130px)}}
+@container ks (orientation:landscape) and (max-height:560px){#trialHud>.th-card.th-map{padding:6px 8px;gap:5px;height:calc(100cqh - 10px)}.gm-wrap{grid-template-columns:minmax(0,1fr) minmax(250px,40cqw)}}
 .mmap{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:max(10px,var(--sa-top,0px)) max(12px,var(--sa-right,0px)) max(10px,var(--sa-bottom,0px)) max(12px,var(--sa-left,0px));background:radial-gradient(120% 90% at 70% 20%,#0c1622,#05080c 70%);color:var(--fg)}
 .mmap[hidden]{display:none}
 .mm-head{display:flex;align-items:center;gap:8px 9px;flex-wrap:wrap}.mm-head svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mm-title{flex:1;min-width:0}.mm-title h2{margin:0;font:800 17px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mm-title .eyebrow{display:block;letter-spacing:0;font-size:12px}
@@ -1295,10 +1315,6 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 .tmenu.tsoon:disabled{opacity:.45;cursor:default}.tmenu.tsoon::after{content:none}
 .tmenu[data-msn="continue"]:not(:disabled) b{color:var(--accent)}
 .ms-head .ms-clock{display:grid;justify-items:end;line-height:1.2}.ms-clock span{font-size:12px;color:var(--muted);letter-spacing:.12em}.ms-clock b{font:600 15px var(--font-mono);color:var(--fg);white-space:nowrap}
-.ms-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:sticky;top:-10px;z-index:2;padding:2px 0 6px;background:var(--panel)}
-.ms-menu button{min-height:46px;padding:5px 6px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:700 14px/1.2 var(--font-ui);display:grid;place-items:center;gap:1px;cursor:pointer;touch-action:manipulation}
-.ms-menu button small{font:500 12px/1.2 var(--font-ui);color:var(--muted);letter-spacing:0}
-.ms-menu button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:#ffc36e}
 .ms-panel{display:grid;gap:8px;align-content:start;min-width:0}.ms-panel h3{margin:6px 0 0}.ms-panel h4{margin:4px 0 0;font-size:12.5px}
 .ms-sum p{margin:0 0 2px;font-size:12.5px;line-height:1.55}.ms-sum b{font-size:14px}
 .ms-list{display:grid;gap:6px}
@@ -1322,7 +1338,7 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 .ob-ship.ms-docked>.ob-name{opacity:.7}
 #trialHud .th-skip{position:absolute;left:50%;top:calc(50% - 60px);transform:translateX(-50%);display:grid;justify-items:center;gap:1px;min-height:42px;padding:5px 20px;border-radius:999px;font-weight:700;pointer-events:auto;color:#eaf3ff;border-color:rgba(170,205,255,.75);background:rgba(8,20,48,.86)}#trialHud .th-skip[hidden]{display:none}#trialHud .th-skip small{font-size:12px;font-weight:500;opacity:.8}
 @container ks (max-width:640px){#trialHud .th-skip{top:calc(50% + 104px)}}
-@container ks (orientation:landscape) and (max-height:560px){.ms-head .ms-clock b{font-size:13px}.ms-clock span{display:none}.ms-menu button{font-size:13px}#trialHud .th-skip{top:calc(50% + 50px);min-height:36px;padding:3px 16px}}
+@container ks (orientation:landscape) and (max-height:560px){.ms-head .ms-clock b{font-size:13px}.ms-clock span{display:none}#trialHud .th-skip{top:calc(50% + 50px);min-height:36px;padding:3px 16px}}
 /* v20 The app covers the whole screen, the safe areas too. The frame pads the root by the
    insets, which left the home indicator's strip black under the 3D view; the body now spans
    the screen and the controls keep clear of the insets themselves (--sa-*). */
@@ -1747,9 +1763,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:0;color:var(--muted)}.ks-language select{min-height:44px;font:inherit;font-weight:600;color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:0 10px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=d177f9718c";window.KS_ROOM_SRC="js/room.js?v=bba89436e5";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=8bbd8edd07";window.KS_ROOM_SRC="js/room.js?v=bba89436e5";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=ad694cd90c"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12598935,"js/core.js":7661216,"js/gfx.js":1275942,"js/engine.js":148830,"js/app.js":4010113},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"f07f20265b8f093a077bd71f520df0da6695140179839afb871e6f7969de4ed4","js/core.js":"ca91823cf61b0cc2fc4abca99236b9b3d68cf58afa6d49acab6ae91d8d373bce","js/gfx.js":"6b2772c4dd1c3267e18b64056ec93efbb8454089ae5db01ae1bcb83530692247","js/engine.js":"a4dea0b7ff2a3ffc40a6610df80b9eb6c5ce8dabb58b7e7933d72757690fe310","js/app.js":"1b30b1ec282cf2919cfaa4d7705a7cc057659949b117cdeda464132b10fcfd1b"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14828732,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12598935,"js/core.js":7661669,"js/gfx.js":1275942,"js/engine.js":148830,"js/app.js":4090822},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"502cda36d02c8c630483b9fc456eb72034b78dbba7d62cd554aa4e52907c9224","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"f07f20265b8f093a077bd71f520df0da6695140179839afb871e6f7969de4ed4","js/core.js":"d819d3cf995eb489d464227a26136e8d280ef5f0c9ec2ccc191a09aaf44512b8","js/gfx.js":"6b2772c4dd1c3267e18b64056ec93efbb8454089ae5db01ae1bcb83530692247","js/engine.js":"a4dea0b7ff2a3ffc40a6610df80b9eb6c5ce8dabb58b7e7933d72757690fe310","js/app.js":"50fcff5f86e5f4e7e2785b134fc56d24acf52d6fbddc09030c9928cf8fe86bde"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=db352d71d1d5"></script>
 <script>
 /* ============================================================

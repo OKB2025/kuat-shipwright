@@ -7428,7 +7428,7 @@ function start(hot) {
     window.claude.hot.snapshot(() => ({design: ship ? designUISavedDesign() : null, ui: {tab: st.tab, part: st.part, partTool: st.partTool, mirror: st.mirror, view: st.view, coded: st.coded, fit: st.fit, equipmentId:st.equipmentId,group:st.group,ped: st.ped,batteryCaliber:st.batteryCaliber,batteryGuns:st.batteryGuns}}));
   }
   Store.init(); designPics.load();
-  window.__yard = {pics: designPics, picture: key => designPicture(key), rooms: {room, voy, tick: s => voyTick(s)}, veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
+  window.__yard = {dive: (S, i) => diveStart(S, i), pics: designPics, picture: key => designPicture(key), rooms: {room, voy, tick: s => voyTick(s)}, veObject: () => veObject(), designUI, designUIOpen: w => designUIOpen(w), designUIArm: () => designUIArm(), designUIClose: k => designUIClose(k), tool: () => tool(), get ship() { return ship; }, editorAuthoringReady: () => !!ship && ship.parts.filter(p=>C.isHullStructure(p)).every(editorHullReady), get stats() { return S; }, get retryTimer() { return renderRetryTimer; }, kickLoop: () => requestAnimationFrame(loop), st, draw: requestDraw, renderPanel: () => renderPanel(), fleet, fleetSetMode, renderHealth, restoreRenderer, view: () => view, setShip, C, pick, onTap, touch, eng, openExample, title: titleApi, meshStore, trial, trialCommand, trialStep: dt => trialStep(dt), trialCamera: dt => trialCamera(dt), trialStart: o => trialStart(o), trialJump: k => trialJump(k), spaceBattleLaunch: () => spaceBattleLaunch(), spaceStep: dt => spaceStep(dt), fleetAsset: k => fleetAsset(k), SYSTEMS, JUMP, shape: {state: shp, model: () => shpModel(), world: shpWorld, rings: () => shpRings()}};
   const boot = window.KSBoot, draft = readDraft(hot);
   const engineStart = YardEngineClient.start(boot ? null : collectSources(), boot ? {workerReady: boot.workerReady} : {});
   // 2026-11-27 (the trial of an Imperial or Venator dropped back to the title on an iPhone): measured in the browser, the background
@@ -7664,7 +7664,7 @@ function renderTitle() {
   }
   for (const b of $$('#titleMenu .tmenu')) b.setAttribute('aria-pressed', String(b.dataset.title === titleState.panel));
   const panel = $('#titlePanel');
-  if (titleState.panel === 'patrol') { titleState.panel = 'missions'; mm.mode = 'patrol'; }
+  if (titleState.panel === 'patrol') { titleState.panel = 'missions'; mm.mode = 'patrol'; mm.view = 'map'; }
   titleGalleryRender(); panel.hidden = !titleState.panel || titleState.panel === 'examples' || titleState.panel === 'missions' || titleState.panel === 'msn'; missionMapRender(); msTitleRender(); campTitleRender();
   if (titleState.panel === 'new' || titleState.panel === 'vehicle') { titleKind(titleState.panel === 'vehicle'); panel.innerHTML = titleNewHTML(); }
   else if (titleState.panel === 'load') { panel.innerHTML = titleLoadHTML(); renderTitleSaves(); }
@@ -7928,9 +7928,9 @@ function bindTitle() {
     if ('titleAgain' in d) { titleAgain(); return; }
     if (d.camp) { campTitleAct(d.camp, b); return; }
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
-    if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { const was = savesMark(); missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null); savesRead().then(() => { if (titleState.panel === 'missions' && savesMark() !== was) missionSideRender(); }); return; }
-    if (d.mmMode) { mm.mode = d.mmMode === 'fleet' ? 'fleet' : 'patrol'; mmSave(); missionMapRender(); gmCenter('mission', mmSel()); return; }
-    if (d.mmFleet === 'go') { missionFleetGo(); return; }
+    if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { const was = savesMark(); missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null, 'voyage'); savesRead().then(() => { if (titleState.panel === 'missions' && savesMark() !== was) missionSideRender(); }); return; }
+    if (d.pp) { ppDo(d.pp); ppFocus(d.pp); return; }
+    if (d.mmPick) { mmPick(d.mmPick); ppFocus(d.mmPick); return; }
     if (d.title === 'orbat') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true);/* once the next screen can stand there: the design screen showed between them */ voyOpen('setup', d.title === 'orbat' ? 'orbat' : 'sortie'); return; }
     if (d.titlePatrol) { voyPatrol(d.titlePatrol); return; }
     if (d.patrolSys) { if (SYSTEMS[d.patrolSys]) { patrolOpt.sys = d.patrolSys; patrolSave(); renderTitle(); } return; }
@@ -7940,7 +7940,7 @@ function bindTitle() {
     if (e.target.closest('[data-patrol-more]')) { const k = e.target.closest('[data-patrol-more]').dataset.patrolMore; if (patrolOpt.escorts.length < PATROL_ESCORTS) patrolOpt.escorts.push(k); else toast(`随伴艦は ${PATROL_ESCORTS} 隻までです`); patrolSave(); renderTitle(); return; }
     if (d.patrolEsc) { const k = d.patrolEsc, i = patrolOpt.escorts.indexOf(k); if (i >= 0) patrolOpt.escorts = patrolOpt.escorts.filter(x => x !== k); else if (patrolOpt.escorts.length < PATROL_ESCORTS) patrolOpt.escorts.push(k); else toast(`随伴艦は ${PATROL_ESCORTS} 隻までです`); patrolSave(); renderTitle(); return; }
     if (d.title === 'continue') { if (ship) {prepareDeferredDraft();hideTitle();} return; }
-    if (d.title === 'sortie') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true); voyOpen('setup', 'sortie'); voy.home = true; voyRenderSetup(); return; }
+    if (d.title === 'sortie') { missionMapOpen('fleet', 'sandbox'); return; }/* 2026-12-30 the kinds of battle and the map first (docs/planet-picker-2026-12-30.md) */
     if (d.title === 'units') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true); vfm.back = null; voyUnitsOpen(); return; }
     if (d.title === 'examples') { titleState.panel = 'examples'; renderTitle(); const was = savesMark(); savesRead().then(() => { if (titleState.panel === 'examples' && savesMark() !== was) titleGalleryRender(); }); return; }
     if (d.title === 'new' || d.title === 'load' || d.title === 'vehicle') { titleState.panel = titleState.panel === d.title ? null : d.title; renderTitle(); return; }
@@ -7968,7 +7968,7 @@ function bindTitle() {
     if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; return; }
     if (['tL', 'tW', 'tH'].includes(x.dataset.sl)) renderTitle();
   });
-  t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { delConfirm = null; openTurn++; titleState.panel = null; renderTitle(); } });
+  t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { delConfirm = null; openTurn++; if (titleState.panel === 'missions') { ppBack(); ppFocus('back'); return; } titleState.panel = null; renderTitle(); } });
 }
 const deg=v=>`${Math.round(v)}°`;
 function structureControls(p,selected){
@@ -13662,11 +13662,98 @@ const GM_BAND_FILL=['#43404f','#3b3118','#2b2339','#35241a','#13303a','#2e1b2f',
 const GM_ROUTE_SIGN=['','①','②','③','④','⑤'];
 const GMAP={};
 const gmP=at=>[at[0]*GM_U,at[1]*GM_U];
+// 2026-12-30 (user「全体の銀河地図の見た目もリアルに変えて」) The sky under the map: a picture of the galaxy made from numbers (scripts/build-galaxy-map.py) and,
+// over it, stars drawn here: more and finer ones the nearer the map is brought, thick where the picture is bright and in its colours. Both are kept only while
+// a map is on screen. When the picture cannot be loaded the map stands on its old region bands.
+const GM_PIC={src:'data/galaxy-map.webp?v=0468e2f407',x:-50.5,y:-36.5,w:280,n:64,img:null,ok:false,bad:false,lum:null,cells:new Map(),sprites:null,wait:null};   // x, y, w: the square it covers (map units)
+const GM_STAR={cell:24,px:92,per:42,levels:9};   // a cell's side at the coarsest level (map units), its least size on screen, the stars tried in it
+const GM_ZMAX=230,GM_FAR=[55,150];   // the nearest view of the galaxy map (zoom); px a map unit between which the galaxy's own lines give way to the area's
+const gmFar=ppu=>{const t=Math.max(0,Math.min(1,(ppu-GM_FAR[0])/(GM_FAR[1]-GM_FAR[0])));return 1-t*t*(3-2*t);};
+const gmSkyOn=new Set();   // what is to be drawn again when the picture comes
+function gmPicLoad(){
+ if(GM_PIC.img||typeof Image==='undefined')return GM_PIC.wait;
+ const im=GM_PIC.img=new Image();im.decoding='async';im.src=GM_PIC.src;
+ return GM_PIC.wait=(im.decode?im.decode():new Promise((y,n)=>{im.onload=y;im.onerror=n;})).then(()=>{if(GM_PIC.img!==im)return;gmPicLight(im);GM_PIC.ok=true;GM_PIC.bad=false;for(const f of [...gmSkyOn])f();},()=>{if(GM_PIC.img!==im)return;GM_PIC.bad=true;for(const f of [...gmSkyOn])f();});}
+// The picture's light and colour in 64 × 64 squares: where the drawn stars stand thick, and their tint.
+function gmPicLight(im){
+ if(GM_PIC.lum)return;const n=GM_PIC.n,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return;
+ try{g.drawImage(im,0,0,n,n);const d=g.getImageData(0,0,n,n).data,o=GM_PIC.lum=new Float32Array(n*n*2);for(let i=0;i<n*n;i++){const r=d[i*4],b=d[i*4+2];o[i*2]=Math.min(1,(r+d[i*4+1]+b-34)/330);o[i*2+1]=(b-r)/Math.max(30,r+b);}GM_PIC.cells.clear();}catch(e){/* a page opened from a file may not read its pictures: the stars then stand evenly */}
+ c.width=c.height=0;}
+function gmSkyAt(x,y){const o=GM_PIC.lum,n=GM_PIC.n;if(!o)return [.3,0];const i=Math.floor((x-GM_PIC.x)/GM_PIC.w*n),j=Math.floor((y-GM_PIC.y)/GM_PIC.w*n);return i<0||j<0||i>=n||j>=n?[0,0]:[Math.max(0,o[(j*n+i)*2]),o[(j*n+i)*2+1]];}
+// The stars of one cell, the same every time: [x, y, brightness 0..1, tint 0 warm .. 3 blue].
+function gmStars(L,i,j){
+ const k=L+':'+i+':'+j;let a=GM_PIC.cells.get(k);if(a)return a;a=[];let h=(Math.imul(i+8191,73856093)^Math.imul(j+8191,19349663)^Math.imul(L+7,83492791))>>>0;
+ const rnd=()=>{h=(h+0x6D2B79F5)>>>0;let t=Math.imul(h^(h>>>15),1|h);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;},c=GM_STAR.cell/2**L;
+ for(let q=0;q<GM_STAR.per;q++){const x=(i+rnd())*c,y=(j+rnd())*c,u=rnd(),v=rnd(),w=rnd(),[l,b]=gmSkyAt(x,y);if(u<.10+.90*l)a.push(x,y,v**5,Math.max(0,Math.min(3,Math.floor(1.6+b*3.2+(w-.5)*2.6))));}
+ if(GM_PIC.cells.size>900)GM_PIC.cells.clear();GM_PIC.cells.set(k,a);return a;}
+const GM_TINT=['255,206,160','255,238,216','226,236,255','168,200,255'];
+function gmGlow(){
+ if(GM_PIC.sprites)return GM_PIC.sprites;return GM_PIC.sprites=GM_TINT.map(t=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),q=g.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.12,`rgba(${t},.9)`);q.addColorStop(.32,`rgba(${t},.22)`);q.addColorStop(1,`rgba(${t},0)`);g.fillStyle=q;g.fillRect(0,0,32,32);return c;});}
+// Draws the sky for a view: vb [x, y, w, h] in map units over a canvas of W × H css pixels.
+function gmSkyPaint(cv,vb,W,H,dense,bare){
+ const g=cv.getContext?.('2d');if(!g)return false;const d=dense||Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(W*d)),ph=Math.max(1,Math.round(H*d));if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+ const k=W/vb[2];g.setTransform(d,0,0,d,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';if(!bare){g.fillStyle='#050811';g.fillRect(0,0,W,H);}else g.clearRect(0,0,W,H);/* bare: the stars alone */
+ // Deep in, the picture is no more than a wash of colour: it sinks back, and without the picture its table of light gives the same.
+ const deep=gmFar(k*.45);g.globalAlpha=(1-.42*Math.max(0,Math.min(1,(k-5)/16)))*(.18+.82*deep);
+ if(!bare&&!GM_PIC.ok&&deep<.5&&GM_PIC.lum){const [l,b]=gmSkyAt(vb[0]+vb[2]/2,vb[1]+vb[3]/2),q=l*120;g.fillStyle=`rgb(${Math.round(q*(1-b*.7)+4)},${Math.round(q+6)},${Math.round(q*(1+b*.7)+12)})`;g.fillRect(0,0,W,H);}
+ if(!bare&&GM_PIC.ok&&GM_PIC.img){g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  // Only the part in view is handed over (whole source pixels, so that its edges do not swim while it moves).
+  const n=GM_PIC.img.naturalWidth,u=n/GM_PIC.w,x0=Math.max(0,Math.floor((vb[0]-GM_PIC.x)*u)-1),y0=Math.max(0,Math.floor((vb[1]-GM_PIC.y)*u)-1),x1=Math.min(n,Math.ceil((vb[0]+vb[2]-GM_PIC.x)*u)+1),y1=Math.min(n,Math.ceil((vb[1]+vb[3]-GM_PIC.y)*u)+1);
+  if(x1>x0&&y1>y0)g.drawImage(GM_PIC.img,x0,y0,x1-x0,y1-y0,(GM_PIC.x+x0/u-vb[0])*k,(GM_PIC.y+y0/u-vb[1])*k,(x1-x0)/u*k,(y1-y0)/u*k);}
+ // Stars: each level's cells are half the size of the last's; the finest comes in as its cells open up.
+ const at=Math.log2(GM_STAR.cell*k/GM_STAR.px),top=Math.max(0,Math.min(GM_STAR.levels,Math.ceil(at))),glow=gmGlow(),near=Math.min(1,.5+Math.max(0,at)*.22),dots=Array.from({length:32},()=>[]);g.globalAlpha=1;g.globalCompositeOperation='lighter';
+ for(let L=0;L<=top;L++){const c=GM_STAR.cell/2**L,come=L===top&&L>0?Math.max(0,Math.min(1,at-L+1)):1,lift=Math.min(1.5,.72+.2*(at-L));if(come<.03)continue;
+  for(let j=Math.floor(vb[1]/c),j1=Math.floor((vb[1]+vb[3])/c);j<=j1;j++)for(let i=Math.floor(vb[0]/c),i1=Math.floor((vb[0]+vb[2])/c);i<=i1;i++){const a=gmStars(L,i,j);
+   for(let q=0;q<a.length;q+=4){const b=a[q+2],x=(a[q]-vb[0])*k,y=(a[q+1]-vb[1])*k,z=.7+.9*b,al=Math.min(1,(.20+.8*b)*lift*near)*come;
+    if(b>.55){const e=(3+6*b)*Math.min(1.25,.7+.2*Math.max(0,at-L));g.globalAlpha=al;g.drawImage(glow[a[q+3]],x-e,y-e,e*2,e*2);}
+    else dots[a[q+3]*8+Math.min(7,Math.floor(al*8))].push(x-z/2,y-z/2,z);}}}
+ for(let i=0;i<32;i++){const o=dots[i];if(!o.length)continue;g.globalAlpha=(i%8+.6)/8;g.fillStyle=`rgb(${GM_TINT[i>>3]})`;for(let q=0;q<o.length;q+=3)g.fillRect(o[q],o[q+1],o[q+2],o[q+2]);}
+ g.globalAlpha=1;g.globalCompositeOperation='source-over';return true;}
+// The sky follows the map without being drawn for every frame: it is drawn a little wider than the screen, moved and stretched with the map, and drawn
+// again when its edge comes near, when it is stretched too far, and once the map has come to rest. o: {cv, view: what is drawn, k0: its css px a map unit}.
+const GM_SKY={rim:.15,out:.80,in:1.28,rest:150};
+function gmSkyFollow(o,vb,W,H,again){
+ const k=W/vb[2],v=o.view,q=v&&k/o.k0,ok=v&&o.at===GM_PIC.ok&&o.W===W&&o.H===H&&q>GM_SKY.out&&q<GM_SKY.in&&v[0]<=vb[0]&&v[1]<=vb[1]&&v[0]+v[2]>=vb[0]+vb[2]&&v[1]+v[3]>=vb[1]+vb[3];
+ const same=o.last&&o.last[0]===vb[0]&&o.last[1]===vb[1]&&o.last[2]===vb[2]&&ok;if(same)return true;/* a map drawn for every frame */o.last=vb.slice();clearTimeout(o.rest);let drawn=true;
+ if(!ok){const m=GM_SKY.rim,w=W*(1+2*m),h=H*(1+2*m),to=[vb[0]-vb[2]*m,vb[1]-vb[3]*m,vb[2]*(1+2*m),vb[3]*(1+2*m)];drawn=gmSkyPaint(o.cv,to,w,h);if(drawn)o.lanes?.(o.cv,to,k,w);Object.assign(o,{view:to,k0:k,at:GM_PIC.ok,W,H});o.cv.style.width=w+'px';o.cv.style.height=h+'px';}
+ else if(Math.abs(q-1)>.004)o.rest=setTimeout(()=>{o.view=null;o.last=null;again();},GM_SKY.rest);
+ o.cv.style.transform=`translate(${((o.view[0]-vb[0])*k).toFixed(2)}px,${((o.view[1]-vb[1])*k).toFixed(2)}px) scale(${(k/o.k0).toFixed(5)})`;return drawn;}
+// The sky of one map (its canvas under the SVG), and giving it back when the map is off the screen.
+function gmSky(ctx){
+ const st=GMAP[ctx],root=st?.root,cv=root?.querySelector?.('.gm-cv');if(!cv||!st.vb)return;
+ if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();if(st.sky?.cv!==cv)st.sky={cv,lanes:typeof gmLanesDraw==='function'?(c,v,k,w)=>gmLanesDraw(c,v,k,w):null};
+ root.classList.toggle('nopic',!gmSkyFollow(st.sky,st.vb,st.cw,st.ch,st.skyAgain)||GM_PIC.bad);}
+function gmSkyFree(ctx){
+ const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.sky){clearTimeout(st.sky.rest);st.sky=null;}if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);setTimeout(gmPicDrop,1500);/* the next screen's map may want it at once */}
+function gmPicDrop(){if(gmSkyOn.size)return;if(GM_PIC.img)GM_PIC.img.src='';GM_PIC.img=null;GM_PIC.wait=null;GM_PIC.ok=false;GM_PIC.cells.clear();}
 function gmCR(pts,closed){
  const n=pts.length;if(n<2)return '';const P=i=>closed?pts[((i%n)+n)%n]:pts[Math.max(0,Math.min(n-1,i))],f=v=>v.toFixed(1);
  let d=`M${f(P(0)[0])} ${f(P(0)[1])}`;
  for(let i=0;i<(closed?n:n-1);i++){const p0=P(i-1),p1=P(i),p2=P(i+1),p3=P(i+2);d+=`C${f(p1[0]+(p2[0]-p0[0])/6)} ${f(p1[1]+(p2[1]-p0[1])/6)} ${f(p2[0]-(p3[0]-p1[0])/6)} ${f(p2[1]-(p3[1]-p1[1])/6)} ${f(p2[0])} ${f(p2[1])}`;}
  return d+(closed?'Z':'');}
+// 2026-12-30 (user「星の表示とハイパースペース航路の書き方も修正」) The lanes as they are drawn: a route's bends, read off by the grid, are drawn out into one sweep that still goes through each of its worlds; a hyperlane between two
+// worlds is a slight bow. Lengths, bearings and travel times go by Galaxy's own points as before.
+const gmLaneKept=new Map();
+function gmRouteLine(r){
+ let o=gmLaneKept.get(r.key);if(o)return o;const fix=new Set([0,r.pts.length-1,...Object.values(r.idx)]),p=[],at={};
+ r.pts.forEach((q,i)=>{if(i){const a=r.pts[i-1],n=Math.max(1,Math.round(Math.hypot(q[0]-a[0],q[1]-a[1])/.16));for(let k=1;k<n;k++)p.push({x:a[0]+(q[0]-a[0])*k/n,y:a[1]+(q[1]-a[1])*k/n});}at[i]=p.length;p.push({x:q[0],y:q[1],fix:fix.has(i)});});
+ for(let t=0;t<14;t++){const w=p.map((q,i)=>q.fix?q:{...q,x:q.x*.4+(p[i-1].x+p[i+1].x)*.3,y:q.y*.4+(p[i-1].y+p[i+1].y)*.3});for(let i=0;i<p.length;i++)p[i]=w[i];}
+ o={pts:p.map(q=>[q.x,q.y]),at};gmLaneKept.set(r.key,o);return o;}
+function gmLegLine(e,from){
+ if(e.route){const r=Galaxy.ROUTE_BY[e.route],l=gmRouteLine(r),i=l.at[r.idx[e.a]],j=l.at[r.idx[e.b]],p=l.pts.slice(Math.min(i,j),Math.max(i,j)+1);return (from===e.a)===(i<j)?p:p.reverse();}
+ const a=Galaxy.BY[e.a].at,b=Galaxy.BY[e.b].at,dx=b[0]-a[0],dy=b[1]-a[1],h=(Galaxy.hash(e.a+e.b)%1000/1000-.5)*.13,o=[];for(let k=0;k<=8;k++){const t=k/8,c=4*t*(1-t)*h;o.push([a[0]+dx*t-dy*c,a[1]+dy*t+dx*c]);}return from===e.b?o.reverse():o;}
+// The way p (Galaxy.path) along the lanes as drawn.
+function gmWayPts(p){const out=[];p.legs.forEach((e,i)=>{const q=gmLegLine(e,p.path[i]);out.push(...(out.length?q.slice(1):q));});return out;}
+// The lanes as light: the hyperlanes thin and faint, the major routes a bright thread in a glow with streaks running along it, a dark edge first for the bright core. They are drawn on the sky's canvas,
+// which is moved with the map and not drawn anew for every frame (as lines of the SVG they made it half as slow again); [colour, width, dashes] in screen pixels.
+const GM_LANE_L=[['rgba(110,165,255,.22)',4],['rgba(172,210,255,.66)',1]],GM_ROUTE_L=[['rgba(4,8,20,.36)',9],['rgba(82,146,255,.24)',11],['rgba(116,178,255,.5)',4.6],['rgba(238,247,255,.96)',1.5],['rgba(255,255,255,.95)',2.7,[13,9,4,21,20,34,6,15]]];
+function gmLight(g,path,scale,style){g.lineCap=g.lineJoin='round';for(const [col,w,dash] of style){g.strokeStyle=col;g.lineWidth=w/scale;g.setLineDash((dash||[]).map(v=>v/scale));g.stroke(path);}g.setLineDash([]);}
+const gmLine2D=(pts,P)=>{const o=new Path2D();pts.forEach((p,i)=>{const q=P?P(p):p;i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]);});return o;};
+let gmLanePaths=null;
+const gmLanes2D=()=>{if(!gmLanePaths){const add=l=>{const o=new Path2D();for(const q of l)o.addPath(gmLine2D(q,gmP));return o;};gmLanePaths={r:add(Galaxy.ROUTES.map(q=>gmRouteLine(q).pts)),l:add(Galaxy.EDGES.filter(e=>!e.route).map(e=>gmLegLine(e,e.a)))};}return gmLanePaths;};
+const gmThin=ppu=>ppu<24?.64:ppu<42?.8:1;   // finer from afar
+// Deep in they give way to the area's own (gmFar); over: more to draw under them, out: a square left free of them [x,y,side].
+function gmLanesDraw(cv,vb,k,w,over,out){const al=gmFar(k);if(al<.02)return;const g=cv.getContext('2d'),d=cv.width/w*k,p=gmLanes2D(),q=k/gmThin(k*GM_U);g.save();g.setTransform(d,0,0,d,-vb[0]*d,-vb[1]*d);g.globalAlpha=al;if(out){g.beginPath();g.rect(vb[0],vb[1],vb[2],vb[3]);g.rect(out[0],out[1],out[2],out[2]);g.clip('evenodd');}over?.(g,q);gmLight(g,p.l,q,GM_LANE_L);gmLight(g,p.r,q,GM_ROUTE_L);g.restore();}
 // The layers that never change: bands, named spaces, the grid, region names, hyperlanes, routes and their badges.
 let gmStaticSVG=null;
 function gmStatic(){
@@ -13678,10 +13765,11 @@ function gmStatic(){
  let g='';for(let x=0;x<=19;x++)g+=`M${x*GM_U} 0V${21*GM_U}`;for(let y=0;y<=21;y++)g+=`M0 ${y*GM_U}H${19*GM_U}`;h+=`<path class="gm-grid" d="${g}"/>`;
  for(let i=0;i<19;i++)h+=`<g class="gm-k gm-gl" data-x="${(i+.5)*GM_U}" data-y="${.9*GM_U}"><text>${G.COLS[i]}</text></g>`;
  for(let j=0;j<21;j++)h+=`<g class="gm-k gm-gl" data-x="${.35*GM_U}" data-y="${(j+.6)*GM_U}"><text>${j+1}</text></g>`;
- for(const [k,x,y] of G.REGION_LABELS)h+=`<g class="gm-k gm-rl" data-x="${x*GM_U}" data-y="${y*GM_U}"><text>${esc(G.REGIONS[k].name)}</text></g>`;
+ for(const [k,x,y] of G.REGION_LABELS)h+=`<g class="gm-k gm-rl" data-o="${1+['core','outer','unknown','mid','inner','expansion','colonies','deep'].indexOf(k)}" data-x="${x*GM_U}" data-y="${y*GM_U}"><text>${esc(G.REGIONS[k].name)}</text></g>`;
  for(const z of G.ZONES)h+=`<g class="gm-k gm-rl gm-zl" data-x="${z.label[0]*GM_U}" data-y="${z.label[1]*GM_U}"><text>${esc(z.name)}</text></g>`;
- h+='<g class="gm-links">';for(const e of G.EDGES)if(!e.route){const a=gmP(G.BY[e.a].at),b=gmP(G.BY[e.b].at);h+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;}h+='</g>';
- for(const r of G.ROUTES)h+=`<path class="gm-route r${r.n}" d="${gmCR(r.pts.map(gmP),false)}"/>`;
+ // The lanes, for the map without its sky (see gmLanesDraw).
+ const f=v=>v.toFixed(2),lanes=G.EDGES.filter(e=>!e.route).map(e=>'M'+gmLegLine(e,e.a).map(q=>gmP(q).map(f).join(' ')).join('L')).join(''),ways=G.ROUTES.map(r=>gmCR(gmRouteLine(r).pts.filter((q,i,l)=>i%3===0||i===l.length-1||Object.values(r.idx).some(k=>gmRouteLine(r).at[k]===i)).map(gmP),false)).join('');
+ h+=`<g class="gm-lanes">${`<path class="gm-lane" d="${lanes}"/><path class="gm-route c" d="${ways}"/><path class="gm-route" d="${ways}"/>`}</g>`;
  for(const r of G.ROUTES){const m=gmP(r.mark);h+=`<g class="gm-k gm-badge" data-x="${m[0]}" data-y="${m[1]}"><title>${esc(r.name)}</title><circle r="7.5"/><text y="3.6">${r.n}</text></g>`;}
  // v23 The theatres (戦域) of the era shown: their squares, named at the top left corner.
  for(const t of G.THEATERS){const b=G.theaterBox(t),[x,y]=gmP([b.x0,b.y0]),w=b.span*GM_U;h+=`<rect class="gm-th e-${t.era}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" rx="3"/><g class="gm-k gm-thl e-${t.era}" data-th="${t.key}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><text x="4" y="-4">${esc(t.name)}</text></g>`;}
@@ -13702,79 +13790,109 @@ function gmFactionMarks(){
   marks+=`<g class="gm-k gm-cf${cls}" data-x="${x}" data-y="${y}" data-cf="${d.id}"><title>${esc(d.name)}（本拠地 ${esc(s.name)}）</title><g transform="translate(0 -17) scale(.75)" fill="${col}" stroke="${col}" stroke-width="0"><circle r="11" fill="#05080f" stroke-width="1.4"/>${E}</g><text class="gm-cf-n" y="-29" fill="${col}" translate="no">${esc(d.short)}</text></g>`;}
  return {terr,marks};}
 function gmFactionLegend(){const l=R.customFactions().filter(d=>Galaxy.BY[d.home]);return l.length?`<div class="gm-cf-key" aria-hidden="true">${l.map(d=>`<span class="${d.eras.map(e=>'e-'+e).join(' ')}"><i style="background:${esc(d.color)}"></i><b translate="no">${esc(d.short)}</b></span>`).join('')}</div>`:'';}
+// 2026-12-30 A world as a star: its light in its region's colour, a white heart and, for the best known, the four rays of a bright star in a photograph; round it a fine ring (whose colour is the
+// holder's in the Clone Wars), which tells it from the stars of the sky.
+const GM_STARS=[...new Set(Object.values(GM_REG_COL))],gmStarId=(ctx,region)=>`gml-${ctx}-${Math.max(0,GM_STARS.indexOf(GM_REG_COL[region]))}`;
+const gmStarDefs=ctx=>`<defs>${GM_STARS.map((c,i)=>`<radialGradient id="gml-${ctx}-${i}"><stop offset="0" stop-color="#fff"/><stop offset=".16" stop-color="#fff" stop-opacity=".96"/><stop offset=".3" stop-color="${c}" stop-opacity=".78"/><stop offset=".6" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}</defs>`;
+function gmStarSVG(ctx,region,t){const r=t===1?11:t===2?8.4:7,a=t===1?13:0,c=GM_REG_COL[region]||'#cfd8e0';return `<circle class="gs-dk" r="${t===1?7.4:6.2}"/>${a?`<path class="gs-ray" d="M0 ${-a}L.7 -.7L${a} 0L.7 .7L0 ${a}L-.7 .7L${-a} 0L-.7 -.7Z"/>`:''}<circle class="gs-dot" r="${r}" fill="url(#${gmStarId(ctx,region)})"/><circle class="gs-ring" r="${t===1?6.4:5.4}" stroke="${c}"/>`;}
 function galMapHTML(ctx){
  const st=GMAP[ctx]||(GMAP[ctx]={cx:90,cy:100,z:1}),bt=Galaxy.BATTLES,era=Galaxy.ERAS[st.era]?st.era:(st.era='gcw');
- const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="11"/><circle class="gs-here" r="7.5"/>${ac?`<circle class="gs-al" r="${t===1?6.6:5.8}" stroke="${ac}"/>`:''}<circle class="gs-dot" r="${t===1?4.3:3.5}" fill="${GM_REG_COL[s.region]||'#cfd8e0'}"/><text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
+ const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="12"/><circle class="gs-here" r="9.5"/>${gmStarSVG(ctx,s.region,t)}${ac?`<circle class="gs-al" r="${t===1?6.4:5.4}" stroke="${ac}"/>`:''}</g>`;}).join('');
+ // the names lie over every star, so that none is cut by a neighbour
+ const names=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at);return `<g class="gm-k gn t${s.tier||3}" data-k="${s.key}" data-x="${x}" data-y="${y}"><text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
  const cf=gmFactionMarks();
- return `<div class="gm" data-gm="${ctx}" data-era="${era}"><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択"><g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-cfs">${cf.marks}</g></svg>
+ return `<div class="gm" data-gm="${ctx}" data-era="${era}"><canvas class="gm-cv" width="1" height="1" aria-hidden="true"></canvas><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択">${gmStarDefs(ctx)}<g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-names">${names}</g><g class="gm-cfs">${cf.marks}</g></svg>
  <div class="gm-ctl"><button type="button" data-gm-zoom="in" aria-label="拡大">＋</button><button type="button" data-gm-zoom="out" aria-label="縮小">－</button><button type="button" data-gm-zoom="fit" aria-label="銀河全体">全体</button><button type="button" data-gm-zoom="sel" aria-label="選んだ星系へ">◎</button></div><button type="button" class="gm-era-btn" data-gm-era aria-label="時代：${Galaxy.ERAS[era].name}（切り替え）">${Galaxy.ERAS[era].name}</button>${GM_ERA_LEGEND()}${gmFactionLegend()}</div>`;}
 // The view: centre (map units) and zoom (1 = the whole galaxy); s map units per screen pixel.
-function gmApply(ctx){
+function gmApply(ctx,quick){
  const st=GMAP[ctx],svg=st?.root?.querySelector('.gm-svg');if(!svg)return;const r=svg.getBoundingClientRect();if(r.width<20||r.height<20)return;
- const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1];st.z=C.clamp(st.z,.9,9);const s=Math.max(bw/r.width,bh/r.height)/st.z,w=r.width*s,h=r.height*s;
- st.cx=C.clamp(st.cx,GM_BOX[0]+Math.min(w/2,bw/2)*.2,GM_BOX[2]-Math.min(w/2,bw/2)*.2);st.cy=C.clamp(st.cy,GM_BOX[1]+Math.min(h/2,bh/2)*.2,GM_BOX[3]-Math.min(h/2,bh/2)*.2);
- st.vb=[st.cx-w/2,st.cy-h/2,w,h];st.s=s;st.cw=r.width;st.ch=r.height;svg.setAttribute('viewBox',st.vb.map(v=>v.toFixed(2)).join(' '));
- if(st.ks!==s){st.ks=s;const k=s.toFixed(4);for(const g of svg.querySelectorAll('.gm-k'))g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${k})`);}
- gmLayout(ctx);}
+ const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1];st.z=C.clamp(st.z,gmZMin(st),GM_ZMAX);const s=Math.max(bw/r.width,bh/r.height)/st.z,w=r.width*s,h=r.height*s;
+ const pd=gmPad(st),ox=(pd.r-pd.l)/2*s,oy=(pd.b-pd.t)/2*s;/* the middle of what is left free stays on the galaxy */st.cx=C.clamp(st.cx-ox,GM_BOX[0]+Math.min(w/2,bw/2)*.2,GM_BOX[2]-Math.min(w/2,bw/2)*.2)+ox;st.cy=C.clamp(st.cy-oy,GM_BOX[1]+Math.min(h/2,bh/2)*.2,GM_BOX[3]-Math.min(h/2,bh/2)*.2)+oy;
+ st.vb=[st.cx-w/2,st.cy-h/2,w,h];st.s=s;st.cw=r.width;st.ch=r.height;svg.setAttribute('viewBox',st.vb.map(v=>v.toFixed(st.z>9?6:2)).join(' '));
+ if(st.ks!==s){st.ks=s;const k=s.toFixed(st.z>9?7:4);for(const g of svg.querySelectorAll('.gm-k'))g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${k})`);}
+ gmAreaDraw(ctx);gmSky(ctx);if(!quick)gmLayout(ctx);st.onView?.(st);}
 // Names where they fit, on the side the system prefers or another; the rest hidden until zoomed in.
-const GM_SIDES={r:[7,4,'start'],l:[-7,4,'end'],t:[0,-8,'middle'],b:[0,16,'middle']};
+const GM_SIDES={r:[7,4,'start'],l:[-7,4,'end'],t:[0,-8,'middle'],b:[0,16,'middle']},gmSideOff=(s,o)=>{const [x,y,a]=GM_SIDES[s];return o?[x+Math.sign(x)*o,y+(x?0:Math.sign(y)*o),a]:GM_SIDES[s];};   // o: px further out, past a world's picture
 function gmLayout(ctx){
  // How far in: the whole galaxy shows the best known names only, a region the better known, a sector all.
- const st=GMAP[ctx],svg=st.root.querySelector('.gm-svg'),[x0,y0]=st.vb,s=st.s,W=st.cw,H=st.ch,ppu=GM_U/s,maxTier=ppu<24?1:ppu<42?2:3,fs=ppu<24?10:11,boxes=[],labels=[],over=(b,list)=>list.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]),out=b=>b[0]<2||b[1]<2||b[2]>W-2||b[3]>H-2;
- window.KSI18n?.localize(svg);
- const items=[];for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k];items.push({g,s0,sx,sy});boxes.push([sx-4.5,sy-4.5,sx+4.5,sy+4.5]);}
+ const st=GMAP[ctx],svg=st.root.querySelector('.gm-svg'),[x0,y0]=st.vb,s=st.s,W=st.cw,H=st.ch,ppu=GM_U/s,maxTier=ppu<24?1:ppu<42?2:3,fs=ppu<24?10:11,boxes=[],labels=[],over=(b,list)=>list.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]),pad=gmPad(st),out=b=>b[0]<2+pad.l||b[1]<2+pad.t||b[2]>W-2-pad.r||b[3]>H-2-pad.b;
+ window.KSI18n?.localize(svg);st.onLayout?.(st);const pins=st.pins;/* worlds shown as pictures: key → radius (ppPins) */
+ // From afar the stars and the routes are drawn finer (the style sheet's data-far), the lesser worlds as mere points.
+ const far=ppu<24?'2':ppu<42?'1':'0';if(st.root.dataset.far!==far)st.root.dataset.far=far;
+ const names=new Map([...svg.querySelectorAll('.gn')].map(g=>[g.dataset.k,g])),dot=t=>far==='2'&&t!==1?2.6:4.5;
+ const items=[],faces=[];/* the pictures lie over the names */for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k],e=pins?.has(s0.key)?pins.get(s0.key)+1:dot(s0.tier||3);items.push({g:names.get(g.dataset.k),s0,sx,sy,e});boxes.push([sx-e,sy-e,sx+e,sy+e]);if(pins?.has(s0.key))faces.push([sx-e*.8,sy-e*.8,sx+e*.8,sy+e*.8,s0.key]);}
  for(const g of svg.querySelectorAll('.gm-badge')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s;boxes.push([sx-8,sy-8,sx+8,sy+8]);}
- for(const g of svg.querySelectorAll('.gm-thl.e-'+(st.era||'gcw'))){const t=Galaxy.THEATER_BY[g.dataset.th],sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s;if(t&&sx>-200&&sx<W&&sy>0&&sy<H+20)labels.push([sx+2,sy-16,sx+6+(g.querySelector('text').getComputedTextLength()||T(t.name).length*7),sy-1]);}
+ for(const e of svg.querySelectorAll('.ms-mk rect')){const h=e.closest('[data-x]'),sx=(+h.dataset.x-x0)/s+ +e.getAttribute('x'),sy=(+h.dataset.y-y0)/s;labels.push([sx-1,sy-39,sx+ +e.getAttribute('width')+1,sy-26]);}/* the missions' numbers of ships (msMarks; the style sheet lifts them 17 px) */
  // (and clear of the zoom buttons)
  const ctl=st.root.querySelector('.gm-ctl')?.getBoundingClientRect(),sr=svg.getBoundingClientRect();if(ctl&&ctl.width)labels.push([ctl.left-sr.left-4,ctl.top-sr.top-4,ctl.right-sr.left+4,ctl.bottom-sr.top+4]);for(const q of [st.era==='cw'&&st.root.querySelector('.gm-era-key'),st.root.querySelector('.gm-era-btn')]){const ek=q&&q.getBoundingClientRect();if(ek&&ek.width)labels.push([ek.left-sr.left-2,ek.top-sr.top-2,ek.right-sr.left+2,ek.bottom-sr.top+2]);}
- const pri=it=>it.s0.key===st.sel?0:it.s0.key===st.cur?1:(it.s0.tier||3)+1;items.sort((a,b)=>pri(a)-pri(b));
+ // 2026-12-30 No name lies on another: from afar the best known worlds only, nearer the theatres and more worlds; the regions' names take what room is left.
+ const width=(g,n)=>{const t=g.querySelector('text');return t.getComputedTextLength()||T(n).length*9;},fits=b=>!out(b)&&!over(b,labels)&&!over(b,boxes);
+ const pri=it=>it.s0.key===st.sel?0:it.s0.key===st.cur?1:pins?.has(it.s0.key)?1.5:(it.s0.tier||3)+1+(st.shown&&!st.shown.has(it.s0.key)?9:0);items.sort((a,b)=>pri(a)-pri(b));
  const order=['r','l','t','b'];
  for(const it of items){
-  const n=it.g.querySelector('.gs-n'),sub=it.g.querySelector('.gs-sub'),big=pri(it)<=1,on=it.sx>-40&&it.sy>-20&&it.sx<W+40&&it.sy<H+20&&(big||(it.s0.tier||3)<=maxTier),f=big?12:fs;
+  const n=it.g.querySelector('.gs-n'),sub=it.g.querySelector('.gs-sub'),big=pri(it)<=1,pin=!!pins?.has(it.s0.key),on=it.sx>-40&&it.sy>-20&&it.sx<W+40&&it.sy<H+20&&(big||pin||(st.shown?st.shown.has(it.s0.key):(it.s0.tier||3)<=maxTier)),f=big||pin?12:Math.max(fs,st.names||0),off=pin?it.e-5:0;
   const subTxt=it.s0.key===st.cur?st.curTag||'現在地':it.s0.key===st.sel?st.selTag||'':'';
   n.style.fontSize=big?'':f+'px';n.style.display='';sub.style.display='';sub.textContent=subTxt;window.KSI18n?.localize(sub);
   const labelWidth=Math.max(n.getComputedTextLength()||T(it.s0.name).length*f,subTxt?sub.getComputedTextLength():0);
   let placed=false;const sides=[it.s0.lab||'r',...order.filter(o=>o!==(it.s0.lab||'r'))];
   // A name goes clear of every dot and name (the selected and current systems' first, wherever is clearest).
-  const box=side=>{const [dx,dy,anc]=GM_SIDES[side],w=labelWidth+2,x=anc==='start'?it.sx+dx:anc==='end'?it.sx+dx-w:it.sx-w/2;return [x-3,it.sy+dy-f-1,x+w+3,it.sy+dy+3+(subTxt?11:0)];};
-  const own=[it.sx-4.5,it.sy-4.5,it.sx+4.5,it.sy+4.5],dots=b=>boxes.filter(q=>q[0]!==own[0]||q[1]!==own[1]).filter(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]).length;
+  const box=(side,o=off)=>{const [dx,dy,anc]=gmSideOff(side,o),w=labelWidth+2,x=anc==='start'?it.sx+dx:anc==='end'?it.sx+dx-w:it.sx-w/2;return [x-3,it.sy+dy-f-1,x+w+3,it.sy+dy+3+(subTxt?11:0)];};
+  const own=[it.sx-it.e,it.sy-it.e],under=b=>over(b,faces.filter(q=>q[4]!==it.s0.key)),off2=b=>b[0]<2||b[2]>W-2,dots=b=>boxes.filter(q=>q[0]!==own[0]||q[1]!==own[1]).filter(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]).length;
   let pick=null;
-  if(on&&big)pick=sides.map(sd=>({sd,b:box(sd)})).sort((p,q)=>(over(p.b,labels)-over(q.b,labels))||(dots(p.b)-dots(q.b)))[0];
-  else if(on){for(const sd of sides){const b=box(sd);if(!out(b)&&!over(b,labels)&&!dots(b)){pick={sd,b};break;}}
+  if(on&&big)pick=[off,off+14,off+30,off+46].slice(0,faces.length?4:1).flatMap(o=>sides.map(sd=>({sd,o,b:box(sd,o)}))).sort((p,q)=>(over(p.b,labels)+off2(p.b)-over(q.b,labels)-off2(q.b))||(under(p.b)-under(q.b))||(p.o-q.o)||(dots(p.b)-dots(q.b)))[0];/* close beside another's picture: further out */
+  else if(on){for(const sd of sides){const b=box(sd);if(!out(b)&&!over(b,labels)&&!dots(b)&&!under(b)){pick={sd,b};break;}}
    // The better known systems may sit over another dot (the fewest), never over a name.
-   if(!pick&&(it.s0.tier||3)<=Math.min(2,maxTier-(maxTier>1?1:0)))pick=sides.map(sd=>({sd,b:box(sd)})).filter(p=>!out(p.b)&&!over(p.b,labels)).sort((p,q)=>dots(p.b)-dots(q.b))[0]||null;}
-  if(pick){const [dx,dy,anc]=GM_SIDES[pick.sd];n.style.fontSize=big?'':f+'px';n.setAttribute('x',dx);n.setAttribute('y',dy);n.setAttribute('text-anchor',anc);sub.setAttribute('x',dx);sub.setAttribute('y',dy+11);sub.setAttribute('text-anchor',anc);labels.push(pick.b);placed=true;}
+   if(!pick&&(pin||(it.s0.tier||3)<=Math.min(2,maxTier-(maxTier>1?1:0))))pick=sides.map(sd=>({sd,b:box(sd)})).filter(p=>!out(p.b)&&!over(p.b,labels)&&!under(p.b)).sort((p,q)=>dots(p.b)-dots(q.b))[0]||null;}
+  if(pick){const [dx,dy,anc]=gmSideOff(pick.sd,pick.o??off);n.style.fontSize=big?'':f+'px';n.setAttribute('x',dx);n.setAttribute('y',dy);n.setAttribute('text-anchor',anc);sub.setAttribute('x',dx);sub.setAttribute('y',dy+11);sub.setAttribute('text-anchor',anc);labels.push(pick.b);placed=true;}
   n.style.display=placed?'':'none';sub.textContent=placed?subTxt:'';
- }}
+ }
+ for(const g of svg.querySelectorAll('.gm-thl.e-'+(st.era||'gcw'))){
+  const t=Galaxy.THEATER_BY[g.dataset.th],e=g.querySelector('text');g.style.display='';e.style.display='';if(!t){continue;}const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,side=Galaxy.theaterBox(t).span*GM_U/s,w=width(g,t.name),at=ppu<24?null:[[4,-4],[4,side+12],[side-w-4,-4],[side-w-4,side+12],[4,14]].find(([dx,dy])=>fits([sx+dx-2,sy+dy-11,sx+dx+w+2,sy+dy+3]));
+  if(at){e.setAttribute('x',at[0].toFixed(1));e.setAttribute('y',at[1].toFixed(1));labels.push([sx+at[0]-2,sy+at[1]-11,sx+at[0]+w+2,sy+at[1]+3]);}else e.style.display='none';}
+ for(const g of [...svg.querySelectorAll('.gm-rl')].sort((a,b)=>(a.dataset.o||9)-(b.dataset.o||9))){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,e=g.querySelector('text'),w=width(g,e.textContent),b=[sx-w/2-3,sy-9,sx+w/2+3,sy+4];e.style.display='';const ok=!out(b)&&!over(b,labels)&&!over(b,boxes);e.style.display=ok?'':'none';if(ok)labels.push(b);}
+ gmAreaNames(st,boxes.concat(labels));}
 function gmMark(ctx){
  const st=GMAP[ctx],svg=st?.root?.querySelector('.gm-svg');if(!svg)return;
  const p=st.cur&&st.sel&&st.cur!==st.sel?Galaxy.path(st.cur,st.sel):null,stops=new Set(C.navigationItinerary(p)?.stops.slice(0,-1)||[]);
+ for(const g of svg.querySelectorAll('.gn')){g.classList.toggle('sel',g.dataset.k===st.sel);g.classList.toggle('here',g.dataset.k===st.cur);}
  for(const g of svg.querySelectorAll('.gs')){g.classList.toggle('sel',g.dataset.k===st.sel);g.classList.toggle('here',g.dataset.k===st.cur);let marker=g.querySelector('.gs-stop');if(!marker){marker=document.createElementNS('http://www.w3.org/2000/svg','circle');marker.setAttribute('class','gs-stop');marker.setAttribute('r','9.5');marker.setAttribute('fill','none');marker.setAttribute('stroke','#ffd391');marker.setAttribute('stroke-width','2');g.insertBefore(marker,g.firstChild);}marker.style.display=stops.has(g.dataset.k)?'':'none';g.dataset.mandatoryStop=String(stops.has(g.dataset.k));}
- svg.querySelector('.gm-path').setAttribute('d',p?'M'+Galaxy.pathPts(p).map(q=>gmP(q).map(v=>v.toFixed(1)).join(' ')).join('L'):'');}
-function gmCenter(ctx,key,z){const st=GMAP[ctx],s=Galaxy.BY[key];if(!st||!s)return;[st.cx,st.cy]=gmP(s.at);if(z)st.z=Math.max(st.z,z);gmApply(ctx);}
+ svg.querySelector('.gm-path').setAttribute('d',p?'M'+gmWayPts(p).map(q=>gmP(q).map(v=>v.toFixed(2)).join(' ')).join('L'):'');}
+function gmCenter(ctx,key,z){const st=GMAP[ctx],s=Galaxy.BY[key];if(!st||!s)return;gmGlideEnd(ctx,true);if(z)st.z=Math.max(st.z,z);Object.assign(st,gmAim(st,...gmP(s.at),st.z));gmApply(ctx);}
+// What lies over the map (a panel, a search row): st.pad={l,t,r,b} in px. The map is then fitted, centred and named in what is left free. st.shown: a Set of keys, the worlds that stand out (gmFilter).
+const gmPad=st=>st.pad?{l:0,t:0,r:0,b:0,...st.pad}:{l:0,t:0,r:0,b:0},gmZMin=st=>st.pad?.45:.9;
+function gmAim(st,x,y,z){const p=gmPad(st),s=Math.max((GM_BOX[2]-GM_BOX[0])/(st.cw||1e9),(GM_BOX[3]-GM_BOX[1])/(st.ch||1e9))/z;return {cx:x+(p.r-p.l)/2*s,cy:y+(p.b-p.t)/2*s,z};}
+function gmFilter(ctx,keys){const st=GMAP[ctx];if(!st)return;st.shown=keys?new Set(keys):null;for(const g of st.root?.querySelectorAll('.gs,.gn')||[])g.classList.toggle('off',!!st.shown&&!st.shown.has(g.dataset.k));if(st.vb)gmLayout(ctx);}
+// The whole galaxy, beside the buttons where the map is wide enough for both (they stand in a column at its right).
+const GM_SIDE=106;
+function gmFit(st){const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],w=st.cw||0,h=st.ch||0,m={z:1,cx:(GM_BOX[0]+GM_BOX[2])/2,cy:(GM_BOX[1]+GM_BOX[3])/2};if(st.pad&&w&&h){const p=gmPad(st);return gmAim(st,m.cx,m.cy,Math.max(gmZMin(st),Math.max(bw/w,bh/h)/Math.max(bw/Math.max(60,w-p.l-p.r),bh/Math.max(60,h-p.t-p.b))));}if(!(w>h&&h>=236))return m;const s0=Math.max(bw/w,bh/h),s=Math.max(bw/(w-GM_SIDE),bh/h);return {z:Math.max(.9,s0/s),cx:m.cx+GM_SIDE/2*s,cy:m.cy};}
 function gmZoom(ctx,how){
- const st=GMAP[ctx];if(!st)return;
- if(how==='in')st.z*=1.6;else if(how==='out')st.z/=1.6;else if(how==='fit'){st.z=1;st.cx=(GM_BOX[0]+GM_BOX[2])/2;st.cy=(GM_BOX[1]+GM_BOX[3])/2;}else if(how==='sel'){const k=st.sel||st.cur;if(k){gmCenter(ctx,k,2.4);return;}}
+ const st=GMAP[ctx];if(!st)return;gmGlideEnd(ctx,true);
+ // Near by, one step of the button is a larger one, and 全体 goes back the way it came.
+ if(st.root?.isConnected&&(how==='fit'||how==='in'||how==='out')){const f=how==='fit'?0:st.z*(how==='in'?1:.6)>12?2.6:1.6;const p=gmPad(st);gmGlide(ctx,how==='fit'?gmFit(st):gmAim(st,st.cx-(p.r-p.l)/2*st.s,st.cy-(p.b-p.t)/2*st.s,C.clamp(how==='in'?st.z*f:st.z/f,gmZMin(st),GM_ZMAX)),how==='fit'?C.clamp(260+130*Math.log(Math.max(1,st.z)),260,900):220);return;}
+ if(how==='in')st.z*=1.6;else if(how==='out')st.z/=1.6;else if(how==='fit')Object.assign(st,gmFit(st));else if(how==='sel'){const k=st.sel||st.cur;if(k){gmCenter(ctx,k,2.4);return;}}
  gmApply(ctx);}
 // Pointer handling on the map: one finger (or the mouse) moves it, two pinch; a touch that hardly moved is a tap.
 function gmBind(ctx,root){
  const st=GMAP[ctx];st.root=root;const svg=root.querySelector('.gm-svg');if(!svg||svg._gm)return;svg._gm=true;
- const pts=new Map(),fingers={el:svg,drop:e=>up(e)};let start=null,pinch=null,moved=false,raf=0;const kick=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;gmApply(ctx);});};
+ const pts=new Map(),fingers={el:svg,drop:e=>up(e)};let start=null,pinch=null,moved=false,raf=0,skip=null;const kick=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;gmApply(ctx);});};
  const local=(x,y)=>{const r=svg.getBoundingClientRect();return [x-r.left,y-r.top];};
- svg.addEventListener('pointerdown',e=>{try{svg.setPointerCapture(e.pointerId);}catch(x){}pts.set(e.pointerId,[e.clientX,e.clientY]);fingerHold(fingers,e);
+ svg.addEventListener('pointerdown',e=>{skip=st.glide?.to||(pts.size?skip:null);gmGlideEnd(ctx);try{svg.setPointerCapture(e.pointerId);}catch(x){}pts.set(e.pointerId,[e.clientX,e.clientY]);fingerHold(fingers,e);
   if(pts.size===1){start={x:e.clientX,y:e.clientY,cx:st.cx,cy:st.cy};moved=false;}
   else if(pts.size===2){const [a,b]=[...pts.values()],m=local((a[0]+b[0])/2,(a[1]+b[1])/2);pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:st.z,mx:st.vb[0]+m[0]*st.s,my:st.vb[1]+m[1]*st.s,px:m[0],py:m[1]};moved=true;}
   e.preventDefault();});
  svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pinch&&pts.size>=2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1;st.z=C.clamp(pinch.z*d/pinch.d,.9,9);const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max(bw/st.cw,bh/st.ch)/st.z;st.cx=pinch.mx-(pinch.px-st.cw/2)*s;st.cy=pinch.my-(pinch.py-st.ch/2)*s;kick();return;}
+  if(pinch&&pts.size>=2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1;st.z=C.clamp(pinch.z*d/pinch.d,gmZMin(st),GM_ZMAX);const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max(bw/st.cw,bh/st.ch)/st.z;st.cx=pinch.mx-(pinch.px-st.cw/2)*s;st.cy=pinch.my-(pinch.py-st.ch/2)*s;kick();return;}
   if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(!moved&&Math.hypot(dx,dy)<7)return;moved=true;st.cx=start.cx-dx*st.s;st.cy=start.cy-dy*st.s;kick();});
  const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
-  if(!moved&&start&&pts.size===0&&e.type==='pointerup'){const [x,y]=local(e.clientX,e.clientY);let best=null,bd=24;for(const s of Galaxy.SYSTEMS){const q=gmP(s.at),sx=(q[0]-st.vb[0])/st.s,sy=(q[1]-st.vb[1])/st.s,d=Math.hypot(sx-x,sy-y);if(d<bd){bd=d;best=s.key;}}if(best)st.onPick?.(best);}
+  if(!moved&&start&&pts.size===0&&skip){Object.assign(st,skip);kick();}/* a tap on the way: there at once, and nothing else is chosen */
+  else if(!moved&&start&&pts.size===0&&e.type==='pointerup'){const [x,y]=local(e.clientX,e.clientY);let best=null,bd=24;st.onTap?.(st.vb[0]+x*st.s,st.vb[1]+y*st.s);for(const s of Galaxy.SYSTEMS){if(st.shown&&!st.shown.has(s.key))continue;const q=gmP(s.at),sx=(q[0]-st.vb[0])/st.s,sy=(q[1]-st.vb[1])/st.s,d=Math.hypot(sx-x,sy-y)-(st.pins?.has(s.key)?6:0)/* one with its picture before a point beside it */;if(d<bd){bd=d;best=s.key;}}if(best&&!st.onTap)st.onPick?.(best);}
   if(pts.size<2)pinch=null;if(pts.size===1){const [p]=[...pts.values()];start={x:p[0],y:p[1],cx:st.cx,cy:st.cy};}else if(!pts.size)start=null;};
  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
- svg.addEventListener('wheel',e=>{e.preventDefault();const [px,py]=local(e.clientX,e.clientY),mx=st.vb[0]+px*st.s,my=st.vb[1]+py*st.s;st.z=C.clamp(st.z*Math.exp(-e.deltaY*.0015),.9,9);const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max(bw/st.cw,bh/st.ch)/st.z;st.cx=mx-(px-st.cw/2)*s;st.cy=my-(py-st.ch/2)*s;kick();},{passive:false});
+ svg.addEventListener('wheel',e=>{e.preventDefault();const [px,py]=local(e.clientX,e.clientY),mx=st.vb[0]+px*st.s,my=st.vb[1]+py*st.s;gmGlideEnd(ctx);st.z=C.clamp(st.z*Math.exp(-e.deltaY*.0015),gmZMin(st),GM_ZMAX);const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max(bw/st.cw,bh/st.ch)/st.z;st.cx=mx-(px-st.cw/2)*s;st.cy=my-(py-st.ch/2)*s;kick();},{passive:false});
  root.addEventListener('click',e=>{const z=e.target.closest('[data-gm-zoom]');if(z){e.preventDefault();gmZoom(ctx,z.dataset.gmZoom);}const er=e.target.closest('[data-gm-era]');if(er){e.preventDefault();e.stopPropagation();gmSetEra(ctx,st.era==='cw'?'gcw':'cw');}});
  if(st.era)root.dataset.era=st.era;
+ // Off the screen (closed, hidden or taken out) the sky is given back; shown again it is drawn again.
+ if(typeof ResizeObserver!=='undefined'){const see=new ResizeObserver(()=>{if(GMAP[ctx]?.root!==root){see.disconnect();gmPicDrop();return;}const q=root.getBoundingClientRect();if(q.width<20||q.height<20)gmSkyFree(ctx);else if(root.querySelector('.gm-cv')?.width===1)kick();});see.observe(root);}
 }
 window.addEventListener('resize',()=>{for(const k of Object.keys(GMAP))if(GMAP[k].root?.isConnected)setTimeout(()=>gmApply(k),60);});
 // A system's card: its name and square, region, what it is, the routes through it or its hyperlanes.
@@ -13790,6 +13908,156 @@ function gmLegendHTML(){return `<div class="gm-legend">${Galaxy.ROUTES.map(r=>`<
 function gmListHTML(attr){
  const by={};for(const s of Galaxy.SYSTEMS)(by[s.region]||(by[s.region]=[])).push(s);
  return `<details class="gm-list"><summary>星系の一覧（地域別・${Galaxy.SYSTEMS.length}）</summary>${Object.keys(Galaxy.REGIONS).filter(k=>by[k]).map(k=>`<p class="gm-list-h">${esc(Galaxy.REGIONS[k].name)}</p><div class="gm-list-b">${by[k].map(s=>`<button type="button" ${attr}="${s.key}">${esc(s.name)}</button>`).join('')}</div>`).join('')}</details>`;}
+
+// ---------- one map, from the galaxy to a battle (2026-12-30, docs/galaxy-join-2026-12-30.md) ----------
+// (user「会戦用のさらに細かい星図ともくっつけて」) A battle area (Rts.makeSector) lies on the galaxy map at its own place and true size (its gmap: 500 light years are .08 of a grid square). So the galaxy
+// map goes on into the area round the world under it, and a battle's 作戦マップ goes out as far as the galaxy; from it a system with ships of ours leads to the view of the battle itself. Only what is
+// shown changes: places, distances and what is known of the enemy are the battle's own.
+// The square of an area in map units: [x, y] of its corner and the units a light year takes; null for one that is not on the map.
+function gmAreaAt(S){const m=S?.gmap;if(!m)return null;const u=m.span*GM_U/S.size;return {x:(m.at[0]-m.c[0]*m.span)*GM_U,y:(m.at[1]-m.c[1]*m.span)*GM_U,u,w:S.size*u};}
+// The area shown on a galaxy map: the chosen world's if the view is on it, else that of the world nearest to the middle. Its layout is that of the battle being prepared there.
+const GM_KIND_REG={capital:'core',shipyard:'outer',habitable:'expansion',industrial:'core',mining:'inner',gas:'inner',ice:'expansion',nebula:'colonies'};   // a system's kind in the lights at hand
+const gmAreas=new Map();
+function gmArea(key){const s=typeof voy!=='undefined'&&voy.setup?.region===key?voy.setup.seed:13,k=key+'|'+s;let S=gmAreas.get(k);if(!S){if(gmAreas.size>5)gmAreas.clear();gmAreas.set(k,S=Rts.makeSector(key,s));}return S;}
+function gmAreaDraw(ctx){
+ const st=GMAP[ctx],svg=st.root.querySelector('.gm-svg'),ppu=1/st.s,far=gmFar(ppu),stage=ppu<GM_FAR[0]?'far':far>0?'mix':'near';let g=svg.querySelector('.gm-area');
+ if(st.root.dataset.near!==stage)st.root.dataset.near=stage;st.root.style.setProperty('--gm-far',far.toFixed(3));
+ if(stage==='far'){if(g){g.remove();st.area=null;}return;}
+ let key=null,bd=Infinity;for(const s of Galaxy.SYSTEMS){const q=gmP(s.at),d=Math.hypot(q[0]-st.cx,q[1]-st.cy)*(s.key===st.sel?.4:1);if(d<bd){bd=d;key=s.key;}}
+ const S=gmArea(key);if(g&&st.area===S)return;g?.remove();st.area=S;const a=gmAreaAt(S);if(!a)return;
+ const p=q=>[a.x+q[0]*a.u,a.y+q[1]*a.u],f=v=>v.toFixed(5),way=l=>'M'+l.map(q=>p(q).map(f).join(' ')).join('L'),at=id=>S.systems[id].pos;
+ let h=`<rect class="gm-sq" x="${f(a.x)}" y="${f(a.y)}" width="${f(a.w)}" height="${f(a.w)}"/><g class="gm-k gm-sqn" data-x="${f(a.x)}" data-y="${f(a.y)}"><text x="6" y="-6">${esc(S.name)}</text></g>`;
+ h+=`<path class="ga-l" d="${S.edges.filter(e=>e.kind==='branch').map(e=>way([at(e.a),at(e.b)])).join('')}"/>`;
+ const trunk=S.routes.filter(r=>r.nodes.length).map(r=>way([r.pts[0],...r.nodes.map(at),r.pts[r.pts.length-1]])).join('');h+=['g','h','l'].map(k=>`<path class="ga-w ${k}" d="${trunk}"/>`).join('');
+ for(const s of S.systems){if(s.gal)continue;const [x,y]=p(s.pos);h+=`<g class="gm-k ga${s.inhabited?' in':''}" data-x="${f(x)}" data-y="${f(y)}" data-n="${esc(s.name)}">${s.inhabited?'<circle class="gs-dk" r="5"/>':''}<circle class="ga-dot" r="${s.inhabited?6.5:4.2}" fill="url(#${gmStarId(ctx,GM_KIND_REG[s.kind]||'wild')})"/>${s.inhabited?`<circle class="gs-ring" r="4.4" stroke="${KIND_COLOR[s.kind]||'#9aa8b4'}"/>`:''}<text x="7" y="4">${esc(s.name)}</text></g>`;}
+ g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','gm-area');g.innerHTML=h;svg.insertBefore(g,svg.querySelector('.gm-path'));
+ for(const e of g.querySelectorAll('.gm-k'))e.setAttribute('transform',`translate(${e.dataset.x} ${e.dataset.y}) scale(${st.s.toFixed(7)})`);window.KSI18n?.localize(g);}
+// The names of the area's systems where they fit, after the worlds' own (boxes: what is taken already).
+function gmAreaNames(st,boxes){
+ const g=st.root.querySelector('.gm-area');if(!g)return;const s=st.s,[x0,y0]=st.vb,show=1/s>230;
+ for(const e of g.querySelectorAll('.ga')){const t=e.lastElementChild;if(!show){t.style.display='none';continue;}const x=(+e.dataset.x-x0)/s,y=(+e.dataset.y-y0)/s,w=T(e.dataset.n).length*(/[\u3040-\u30ff]/.test(T(e.dataset.n))?10.5:6.2);let ok=false;
+  for(const [dx,anc] of [[7,'start'],[-7,'end']]){const b=[anc==='start'?x+dx:x+dx-w,y-8,anc==='start'?x+dx+w:x+dx,y+7];if(b[0]<2||b[2]>st.cw-2||boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;t.setAttribute('x',dx);t.setAttribute('text-anchor',anc);boxes.push(b);ok=true;break;}
+  t.style.display=ok?'':'none';}}
+
+// ---- going there ----
+// (user「戦場を選ぶとき、始まる時拡大していくアニメーションをつけて」) The view glides: the place gone to keeps to a straight line on the screen while the zoom changes evenly to the eye. A touch ends it where it is going
+// (done is told either way); with 視差効果を減らす on the device it is there at once.
+const gmStill=()=>{try{return !!matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
+const gmEase=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+function gmGlide(ctx,to,ms,done){
+ const st=GMAP[ctx];if(!st)return done?.();gmGlideEnd(ctx,true);const a={cx:st.cx,cy:st.cy,z:st.z},b={cx:to.cx??st.cx,cy:to.cy??st.cy,z:to.z??st.z},put=t=>{const z=a.z*(b.z/a.z)**t,r=b.z/a.z,f=Math.abs(r-1)<.02?1-t:(1/z-1/b.z)/(1/a.z-1/b.z);st.z=z;st.cx=b.cx+(a.cx-b.cx)*f;st.cy=b.cy+(a.cy-b.cy)*f;};
+ const end=()=>{if(st.glide!==me)return;st.glide=null;cancelAnimationFrame(me.raf);put(1);gmApply(ctx);done?.();},me=st.glide={end,to:b,raf:0,stop:()=>{st.glide=null;cancelAnimationFrame(me.raf);done?.();}};
+ if(gmStill()||!st.root?.isConnected||typeof requestAnimationFrame!=='function'){end();return;}
+ const t0=performance.now();let n=0;const go=()=>{if(st.glide!==me)return;const t=(performance.now()-t0)/ms;if(t>=1){end();return;}put(gmEase(t));gmApply(ctx,n++%6!==0);me.raf=requestAnimationFrame(go);};me.raf=requestAnimationFrame(go);}
+// there: finish it (a tap skips the way); else leave the view where it is (a finger takes the map).
+function gmGlideEnd(ctx,there){const g=GMAP[ctx]?.glide;if(g)there?g.end():g.stop();return !!g;}
+// A world is chosen: the map goes to it. It is not brought further out than the player has it.
+function gmGoTo(ctx,key){const st=GMAP[ctx],s=Galaxy.BY[key];if(!st?.root||!s)return;gmGlide(ctx,gmAim(st,...gmP(s.at),C.clamp(st.z,3.4,14)),760);}
+// Into the battle area round a world: its square fills the map.
+function gmInto(ctx,key,done){const st=GMAP[ctx],a=st?.root&&Rts.REGIONS[key]?gmAreaAt(gmArea(key)):null;if(!a||!st.vb)return done?.();st.sel=key;const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],p=gmPad(st),s=a.w*1.12/Math.max(60,Math.min(st.cw-p.l-p.r,st.ch-p.t-p.b));gmGlide(ctx,gmAim(st,a.x+a.w/2,a.y+a.w/2,C.clamp(Math.max(bw/st.cw,bh/st.ch)/s,1,GM_ZMAX)),950,done);}
+
+// ---- a battle's 作戦マップ, out to the galaxy ----
+// The sky under it (the canvas of the map is drawn over it), and the galaxy round the square of the battle.
+const opsSky={el:null,cv:null,o:null,path:null};
+function opsSkyOff(){if(!opsSky.o)return;clearTimeout(opsSky.o.rest);opsSky.o=null;opsSky.cv.width=opsSky.cv.height=1;opsSky.el.hidden=true;gmSkyOn.delete(opsSkyAgain);gmPicDrop();}
+function opsSkyAgain(){if(opsSky.o)opsSky.o.view=null;if(voy.w&&voy.screen==='ops')voyDraw();}
+function opsSkyDraw(W,H,a){
+ const c=$('#voyMap');if(!opsSky.el){const d=opsSky.el=document.createElement('div');d.className='voy-sky';d.setAttribute('aria-hidden','true');opsSky.cv=d.appendChild(document.createElement('canvas'));opsSky.cv.className='gm-cv';c.before(d);if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(!c.offsetWidth)opsSkyOff();}).observe(c);}
+ const d=opsSky.el,o=voy.ops,vb=[a.x+(o.c[0]-W/2/o.k)*a.u,a.y+(o.c[1]-H/2/o.k)*a.u,W/o.k*a.u,H/o.k*a.u];if(!opsSky.o){opsSky.o={cv:opsSky.cv,lanes:opsLanes};d.hidden=false;gmSkyOn.add(opsSkyAgain);}
+ const box=[c.offsetLeft,c.offsetTop,W,H].join();if(opsSky.o.box!==box){opsSky.o.box=box;d.style.cssText=`left:${c.offsetLeft}px;top:${c.offsetTop}px;width:${W}px;height:${H}px;border-radius:${getComputedStyle(c).borderRadius}`;}
+ // Near by, the picture is a wash of colour: its small table of light does (GM_PIC.lum), and the picture itself is not held beside a running battle.
+ if(o.k/a.u<GM_FAR[1]||!GM_PIC.lum)gmPicLoad();else if(GM_PIC.ok&&gmSkyOn.size===1){GM_PIC.img.src='';GM_PIC.img=null;GM_PIC.ok=false;GM_PIC.wait=null;opsSky.o.at=false;}
+ gmSkyFollow(opsSky.o,vb,W,H,opsSkyAgain);}
+// The galaxy's lines under the battle's map: its rings and lanes, but for the battle's own square once that is read.
+function opsLanes(cv,vb,k,w){
+ const S=voy.w?.sector,a=gmAreaAt(S),G=Galaxy;if(!a)return;const b=opsSky.path||(opsSky.path=G.BANDS.r.map(R0=>new Path2D(gmCR(R0.map((r,i)=>{const t=i*Math.PI/18;return gmP([G.BANDS.c[0]+Math.cos(t)*r,G.BANDS.c[1]+Math.sin(t)*r]);}),true))));
+ gmLanesDraw(cv,vb,k,w,(g,q)=>b.forEach((p,i)=>gmLight(g,p,q,[[GM_RING[i],1.1,[1.5,4]]])),a.w*k<OPS_READ?null:[a.x,a.y,a.w]);}
+const opsKMin=(a,W,H)=>a?Math.min(W/(GM_BOX[2]-GM_BOX[0]),H/(GM_BOX[3]-GM_BOX[1]))*a.u*.95:.25;
+// The galaxy's own lines and worlds on the battle's map; inside the battle's square only while the square is too small to be read (small).
+function opsGalaxy(ctx,W,H,a,label,small){
+ const o=voy.ops,ppu=o.k/a.u,G=Galaxy,ox=W/2-(a.x/a.u+o.c[0])*o.k,oy=H/2-(a.y/a.u+o.c[1])*o.k,P=p=>[p[0]*ppu+ox,p[1]*ppu+oy];
+ const c0=P([a.x,a.y]),side=a.w*ppu;ctx.save();
+ if(!small){ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(c0[0],c0[1],side,side);ctx.clip('evenodd');}
+ const era=voy.w.era,tier=GM_U*ppu<24?1:GM_U*ppu<42?2:3,font=getComputedStyle(document.body).fontFamily,names=[];ctx.globalAlpha=1;
+ for(const s of G.SYSTEMS){const p=gmP(s.at),[x,y]=P(p),inside=p[0]>=a.x&&p[0]<=a.x+a.w&&p[1]>=a.y&&p[1]<=a.y+a.w;if(x<-60||y<-20||x>W+60||y>H+20||inside&&!small)continue;const t=s.tier||3;const z=tier===1?(t===1?.8:.56):1;ctx.save();ctx.translate(x,y);ctx.scale(z,z);gmStarDraw(ctx,0,0,GM_REG_COL[s.region]||'#cfd8e0',t===1?2:tier===1?0:1);ctx.restore();label.block(x-5*z,y-5*z,x+5*z,y+5*z);
+  const own=era&&G.allegiance(era,s.key),col=own&&own!=='neutral'?G.POWERS[own]?.col:null;if(col){ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(x,y,(t===1?6.6:5.8)*z,0,7);ctx.stroke();}if(t<=tier)names.push([t,s,x,y]);}
+ ctx.shadowColor='#05070c';ctx.shadowBlur=3;names.sort((p,q)=>p[0]-q[0]);if(names.length)opsSky.names=()=>{ctx.save();ctx.shadowColor='#05070c';ctx.shadowBlur=3;for(const [t,s,x,y] of names)label(s.name,wd=>[[x+8,y+4],[x-8-wd,y+4],[x-wd/2,y-9],[x-wd/2,y+17]],'#e9f0f6',(t===1?'700 11px ':'600 10.5px ')+font);ctx.restore();};
+ ctx.restore();}
+// A world of the map on a canvas, as the SVG has it (big: 2 the best known, 1 the others, 0 a mere point).
+const gmStarKept=new Map();
+function gmStarDraw(g,x,y,col,big=0){
+ let c=gmStarKept.get(col);if(!c){c=document.createElement('canvas');c.width=c.height=48;const q=c.getContext('2d'),z=q.createRadialGradient(24,24,0,24,24,24);z.addColorStop(0,'#fff');z.addColorStop(.16,'rgba(255,255,255,.96)');q.fillStyle=col;q.fillRect(0,0,48,48);q.globalCompositeOperation='destination-in';const a=q.createRadialGradient(24,24,0,24,24,24);a.addColorStop(0,'rgba(0,0,0,1)');a.addColorStop(.3,'rgba(0,0,0,.78)');a.addColorStop(.6,'rgba(0,0,0,.22)');a.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=a;q.fillRect(0,0,48,48);q.globalCompositeOperation='source-over';z.addColorStop(.34,'rgba(255,255,255,0)');z.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=z;q.fillRect(0,0,48,48);gmStarKept.set(col,c);}
+ const r=big>1?11:big?8:5;g.drawImage(c,x-r,y-r,2*r,2*r);if(!big)return;g.strokeStyle=col;g.lineWidth=1;const al=g.globalAlpha;g.globalAlpha=al*.72;g.beginPath();g.arc(x,y,big>1?6.4:4.8,0,7);g.stroke();g.globalAlpha=al;}
+const GM_RING=['rgba(255,179,166,.5)','rgba(255,210,122,.5)','rgba(211,194,255,.5)','rgba(255,180,122,.5)','rgba(159,226,255,.5)','rgba(255,171,214,.5)','rgba(180,201,255,.5)'];
+// The battle's area while it is too small to be read: one mark with its name, our ships and what is known of the enemy's.
+function opsFarMark(ctx,W,H,label){
+ const w=voy.w,S=w.sector,me=w.sides[0],p=opsP([0,0],W,H),side=S.size*voy.ops.k,cx=p[0]+side/2,cy=p[1]+side/2,h=Math.max(13,side/2),font=getComputedStyle(document.body).fontFamily,pulse=3+2*Math.sin(performance.now()/420);
+ ctx.strokeStyle=VC.battle;ctx.lineWidth=2;ctx.strokeRect(cx-h,cy-h,h*2,h*2);ctx.globalAlpha=.4;ctx.lineWidth=1.2;ctx.strokeRect(cx-h-pulse,cy-h-pulse,(h+pulse)*2,(h+pulse)*2);ctx.globalAlpha=1;label.block(cx-h-5,cy-h-5,cx+h+5,cy+h+5);
+ let own=0,foe=0,sure=true;for(const g of w.groups.values())if(g.side===0&&voyLive(g))own+=g.units.filter(id=>{const u=w.units.get(id);return R.alive(u)&&!u.fixed;}).length;for(const c of me.contacts.values())if(!c.transit){foe+=c.ships;sure=sure&&!!c.exact;}
+ const at=i=>wd=>[[cx+h+8,cy-6+i*15],[cx-h-8-wd,cy-6+i*15]];ctx.save();ctx.shadowColor='#05070c';ctx.shadowBlur=4;label(S.name,at(0),'#ffe2b0','700 13px '+font,true);label(`自軍 ${own}隻`,at(1),'#bfe9ff','700 11px '+font,true);if(foe)label(`敵 ${sure?foe:'約'+foe}`,at(2),VC.foe,'700 11px '+font,true);ctx.restore();
+ voy.opsMarks=[];}
+// How large the battle's square must be on the screen to be read (px), and whether it is.
+const OPS_READ=150,opsFar=()=>{const S=voy.w?.sector,o=voy.ops;return !!S?.gmap&&S.size*o.k<OPS_READ&&!(o.auto&&!o.glide);};   // the view that is fitted to the area always shows it, however small the screen
+function opsGlide(to,ms=700){
+ const o=voy.ops,a={c:[...o.c],k:o.k},t0=performance.now(),me=o.glide={};o.auto=false;const put=t=>{const k=a.k*(to.k/a.k)**t,f=Math.abs(to.k/a.k-1)<.02?1-t:(1/k-1/to.k)/(1/a.k-1/to.k);o.k=k;o.c=[0,1].map(i=>to.c[i]+(a.c[i]-to.c[i])*f);};
+ const end=()=>{if(o.glide===me){o.glide=null;put(1);if(to.auto)o.auto=true;}};if(gmStill()){end();return;}const go=()=>{if(o.glide!==me)return;const t=(performance.now()-t0)/ms;if(t>=1){end();return;}put(gmEase(t));requestAnimationFrame(go);};requestAnimationFrame(go);}
+// The button of the map: the whole galaxy, or back to the battle's area.
+function opsGalaxyGo(out){
+ const c=$('#voyMap'),W=c.clientWidth,H=c.clientHeight,S=voy.w?.sector,a=gmAreaAt(S);if(!a||!W)return;const k0=opsKMin(a,W,H);
+ if(out){opsGlide({k:k0,c:[((GM_BOX[0]+GM_BOX[2])/2-a.x)/a.u,((GM_BOX[1]+GM_BOX[3])/2-a.y)/a.u]},1100);return;}
+ const was={c:[...voy.ops.c],k:voy.ops.k};voyOpsFit(W,H);const to={c:voy.ops.c,k:voy.ops.k,auto:true};Object.assign(voy.ops,was);opsGlide(to,1100);}
+function opsButton(W,H){
+ const c=$('#voyMap');let b=$('#voyGal');if(!voy.w?.sector?.gmap||voy.screen!=='ops'){if(b)b.hidden=true;return;}
+ if(!b){b=document.createElement('button');b.type='button';b.id='voyGal';b.className='voy-gal';c.after(b);b.addEventListener('click',e=>{e.stopPropagation();opsGalaxyGo(!opsFar());});}
+ const far=opsFar(),t=T(far?'宙域':'銀河全体');b.hidden=false;if(b.textContent!==t)b.textContent=t;const f=voyFree(W,H),pos=`left:${Math.round(c.offsetLeft+Math.max(f.x0,0)+8+(voy.over3d?0:parseFloat(getComputedStyle($('#voyHud')).paddingLeft)||0))}px;top:${Math.round(c.offsetTop+(voy.over3d?Math.min(f.y1,H)-52:f.y0+8))}px`;if(b._pos!==pos)b.style.cssText=b._pos=pos;}
+// Zooming on when the map can go no nearer: from the area into the system under the fingers, where ships of ours are; and from the 2D map of a system out to the area.
+function opsThrough(f,x,y,W,H){
+ const w=voy.w,o=voy.ops;if(f<=1){o.push=1;return;}o.push=(o.push||1)*f;if(o.push<1.4)return;o.push=1;let best=null,bd=90;
+ for(const s of w.sector.systems){const p=opsP(s.pos,W,H),d=Math.hypot(p[0]-x,p[1]-y);if(d<bd&&(R.engaged(w,0,s.id)||[...w.groups.values()].some(g=>g.side===0&&g.sys===s.id&&voyLive(g)))){bd=d;best=s;}}
+ if(!best)return;if(voy3D()){voyGo('tac:'+best.id);return;}/* the map alone never loads the 3D view */voy.tac2D=true;try{voyGo('tac:'+best.id);}finally{voy.tac2D=false;}}
+function tacThrough(f){const t=voy.tac;if(f>=1){t.push=1;return;}t.push=(t.push||1)*f;if(t.push>.7||voy.over3d)return;t.push=1;const s=voy.w.sector.systems[t.sys];voyGo('ops');if(s&&voy.screen==='ops'){const c=$('#voyMap'),W=c.clientWidth,H=c.clientHeight;voyOpsFit(W,H);const to={c:voy.ops.c,k:voy.ops.k,auto:true};voy.ops.k=12;voy.ops.c=[...s.pos];opsGlide(to,900);}}
+
+// ---- the battle begins: from the galaxy down to the battlefield ----
+// Pictures drawn once at screen size: the galaxy itself, and over it, on clear ground, the lanes and worlds of the galaxy, those round the area, the area's own, and the world. The browser's own animator then
+// only stretches and fades them: it runs on while the page is busy with the battle, so that nothing waits for it. No picture has a ground of its own but the galaxy, which sinks into the dark as a whole: the
+// stars and lanes carry the eye over. Each is given back as soon as it is gone. A tap ends it.
+const DIVE={ms:2500,el:null};
+function diveLayers(S,sysId,W,H){
+ const a=gmAreaAt(S);if(!a)return null;const d=Math.min(1.25,window.devicePixelRatio||1),sys=S.systems[sysId]||S.systems[0],at=[a.x+sys.pos[0]*a.u,a.y+sys.pos[1]*a.u],full=Math.min(W/174,H/208)*1.15,near=Math.min(W,H)*.86/a.w;
+ const make=(ppu,draw,kind='')=>{const c=document.createElement('canvas');c.width=Math.round(W*d);c.height=Math.round(H*d);const vb=[at[0]-W/2/ppu,at[1]-H/2/ppu,W/ppu,H/ppu];if(kind==='wide')c.getContext('2d').clearRect(0,0,1,1);else gmSkyPaint(c,vb,W,H,d,kind!=='sky');const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);draw?.(g,p=>[(p[0]-vb[0])*ppu,(p[1]-vb[1])*ppu],ppu);if(!kind){g.globalCompositeOperation='destination-in';for(const [x1,y1] of [[W,0],[0,H]]){const e=g.createLinearGradient(0,0,x1,y1);for(const [t,v] of [[0,0],[.06,.12],[.14,.6],[.22,1],[.78,1],[.86,.6],[.94,.12],[1,0]])e.addColorStop(t,`rgba(0,0,0,${v})`);g.fillStyle=e;g.fillRect(0,0,W,H);}g.globalCompositeOperation='source-over';}/* its edge melts into the picture round it */return {c,ppu,kind};};
+ const galaxy=()=>(g,P,ppu)=>{const Q=p=>P(gmP(p)),f=gmThin(ppu*GM_U);for(const e of Galaxy.EDGES)if(!e.route)gmLight(g,gmLine2D(gmLegLine(e,e.a),Q),1/f,GM_LANE_L);for(const r of Galaxy.ROUTES)gmLight(g,gmLine2D(gmRouteLine(r).pts,Q),1/f,GM_ROUTE_L);for(const s of Galaxy.SYSTEMS){const [x,y]=P(gmP(s.at));if(x<0||y<0||x>W||y>H)continue;{const z=f<.7?((s.tier||3)===1?.8:.6):1;g.save();g.translate(x,y);g.scale(z,z);gmStarDraw(g,0,0,GM_REG_COL[s.region]||'#cfd8e0',(s.tier||3)===1?2:f<.7?0:1);g.restore();}}
+  const [x,y]=P([a.x,a.y]),w=Math.max(16,a.w*ppu),m=(w-a.w*ppu)/2;g.strokeStyle=VC.battle;g.lineWidth=2;g.strokeRect(x-m,y-m,w,w);};
+ const area=(g,P,ppu)=>{const p=q=>[a.x+q[0]*a.u,a.y+q[1]*a.u],o=P([a.x,a.y]);g.strokeStyle='rgba(120,170,200,.3)';g.lineWidth=1;g.strokeRect(o[0],o[1],a.w*ppu,a.w*ppu);for(const e of S.edges)if(e.kind==='branch')gmLight(g,gmLine2D([S.systems[e.a],S.systems[e.b]].map(s=>p(s.pos)),P),1,GM_LANE_L);for(const r of S.routes)if(r.nodes.length)gmLight(g,gmLine2D([r.pts[0],...r.nodes.map(i=>S.systems[i].pos),r.pts[r.pts.length-1]].map(p),P),1,GM_ROUTE_L);
+  for(const s of S.systems){const [x,y]=P(p(s.pos));gmStarDraw(g,x,y,KIND_COLOR[s.kind]||'#9aa8b4',s.major?2:s.inhabited?1:0);}};
+ // The world itself: a world of the galaxy as on its card in the picker (ppPic), put in as soon as it is read; a lesser one as a disc lit from one side, the sun far off, in the colours of its kind.
+ const world=g=>{const [c1,c2]=DIVE_WORLD[sys.planet?.kind]||DIVE_WORLD[5],r=Math.min(W,H)*.40,x=W*.5,y=H*.5,sx=x-r*2.1,sy=y-r*1.1;let q=g.createRadialGradient(sx,sy,0,sx,sy,r*.9);q.addColorStop(0,'rgba(255,250,235,1)');q.addColorStop(.06,'rgba(255,240,205,.95)');q.addColorStop(.2,'rgba(255,214,150,.28)');q.addColorStop(1,'rgba(255,200,130,0)');g.fillStyle=q;g.fillRect(0,0,W,H);if(sys.gal&&R.sceneNoBody?.(sys.gal))return;/* a nebula, open space */
+  q=g.createRadialGradient(x,y,r*.96,x,y,r*1.09);q.addColorStop(0,`rgba(${c2},.5)`);q.addColorStop(1,`rgba(${c2},0)`);g.fillStyle=q;g.beginPath();g.arc(x,y,r*1.09,0,7);g.fill();
+  g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.fillStyle=`rgb(${c1})`;g.fillRect(x-r,y-r,2*r,2*r);let h=Galaxy.hash(sys.name);const rnd=()=>{h=Math.imul(h^h>>>15,2246822519)+0x9E3779B9>>>0;return h/4294967296;};for(let i=0;i<46;i++){const bx=x+(rnd()*2-1)*r,by=y+(rnd()*2-1)*r,br=r*(.06+.2*rnd());g.save();g.translate(bx,by);if(sys.planet?.kind===3)g.scale(1.9,.42);/* only a gas world has bands */const z=g.createRadialGradient(0,0,0,0,0,br);z.addColorStop(0,`rgba(${i&1?c2:'8,10,16'},.30)`);z.addColorStop(1,`rgba(${i&1?c2:'8,10,16'},0)`);g.fillStyle=z;g.fillRect(-br,-br,2*br,2*br);g.restore();}
+  q=g.createRadialGradient(x-r*.62,y-r*.42,r*.1,x-r*.3,y-r*.2,r*1.45);q.addColorStop(0,'rgba(255,248,230,.20)');q.addColorStop(.45,'rgba(0,0,0,.10)');q.addColorStop(.8,'rgba(2,4,9,.80)');q.addColorStop(1,'rgba(2,4,9,.96)');const shade=q;g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r);g.restore();
+  if(!sys.gal||!ppPinAt.has(sys.gal))return;const im=new Image();im.onload=()=>{if(!g.canvas.width)return;const h=Math.min(W,H),cut=DIVE_CITY[sys.gal];
+   if(cut){const [a,b,w,k]=cut,z=2*r/k;g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.drawImage(im,a,b,w,k,x-w*z/2,y-r,w*z,2*r);g.fillStyle=shade;g.fillRect(x-r,y-r,2*r,2*r);g.restore();return;}
+   const o=document.createElement('canvas'),k=g.getTransform().a;o.width=Math.round(h*1.5*k);o.height=Math.round(h*k);const t=o.getContext('2d');t.drawImage(im,0,0,o.width,o.height);t.globalCompositeOperation='lighter';t.fillStyle='#05080f';t.fillRect(0,0,o.width,o.height);/* its black is the dark round it */t.globalCompositeOperation='destination-in';const f=t.createRadialGradient(o.width/2,o.height/2,o.height*.44,o.width/2,o.height/2,o.height*.5);f.addColorStop(0,'#000');f.addColorStop(1,'transparent');t.fillStyle=f;t.fillRect(0,0,o.width,o.height);
+   g.clearRect(0,0,W,H);g.drawImage(o,x-h*.75,y-h/2,h*1.5,h);o.width=o.height=0;};im.src=`data/worlds/${sys.gal}.webp?v=${PP_V}`;};
+ return [make(full,null,'sky'),make(full,galaxy(),'wide'),make(Math.sqrt(full*near)*.8,galaxy()),make(near,area),make(near*14,world)];}
+const DIVE_CITY={coruscant:[0,0,200,150]};// its card looks along a ship: the city's lights beside it cover the disc [x, y, w, h of the picture]
+const DIVE_WORLD={0:['92,86,80','255,196,120'],1:['70,104,92','170,214,240'],2:['46,92,120','170,214,255'],3:['176,132,92','255,214,160'],4:['168,192,210','226,242,255'],5:['112,96,84','214,190,160'],6:['190,146,92','255,220,160'],7:['28,74,122','150,205,255'],8:['48,92,58','170,224,190'],9:['74,34,26','255,132,72']};
+// Starts it and answers {ready(fn): fn once it is over, over, end()}; null where there is nothing to show or the device asks for less motion.
+function diveStart(S,sysId){
+ diveEnd();window.KSRotate?.update?.();if(!S?.gmap||gmStill()||typeof document.body.animate!=='function'||document.hidden)return null;const el=document.createElement('div');el.className='gm-dive';el.setAttribute('aria-hidden','true');document.body.appendChild(el);const W=el.clientWidth,H=el.clientHeight,wait=[];if(W<50||H<50){el.remove();return null;}
+ const me={el,over:false,ready:f=>{me.over?f():wait.push(f);},end:()=>{if(me.over)return;me.over=true;clearTimeout(me.t);if(DIVE.now===me)DIVE.now=null;for(const f of wait.splice(0))f();const gone=()=>{for(const c of el.querySelectorAll('canvas'))c.width=c.height=0;el.remove();};const a=el.animate([{opacity:1},{opacity:0}],{duration:260,fill:'forwards'});a.onfinish=gone;setTimeout(gone,600);}};DIVE.now=me;
+ const run=()=>{if(me.over||me.ran)return;me.ran=true;clearTimeout(me.t);let L;try{L=diveLayers(S,sysId,W,H);}catch(e){console.warn('dive',e);L=null;}gmSkyOn.delete(run);gmPicDrop();if(!L){me.end();return;}
+  me.t=setTimeout(me.end,DIVE.ms+80);for(const [n,a,b] of [[S.name,.02,.70],[(S.systems[sysId]||S.systems[0]).name,.76,1.2]]){const c=document.createElement('div');c.className='gm-dive-n';c.textContent=T(n);el.appendChild(c);c.animate([[0,0],[a,0],[Math.min(1,a+.08),1],[Math.min(1,b-.08),1],[Math.min(1,b),b>1?1:0],[1,b>1?1:0]].map(([offset,opacity])=>({offset,opacity})),{duration:DIVE.ms,fill:'both'});}
+  const ms=DIVE.ms,p0=L[0].ppu,p1=L[L.length-1].ppu,span=Math.log(p1/p0),at=ppu=>Math.log(ppu/p0)/span,N=36;
+  // The eye's zoom goes evenly. Each picture comes while it is small and goes while the next opens out of it (in, out: shares of the way).
+  const ramp=(e,a,b)=>C.clamp((e-a)/Math.max(1e-3,b-a),0,1),keys=f=>Array.from({length:N+1},(_,k)=>({offset:k/N,...f(gmDiveEase(k/N))})),nears=L.map(l=>l.ppu).filter(q=>q>p0);
+  const dark=document.createElement('div');dark.className='gm-dive-d';el.appendChild(dark);dark.animate(keys(e=>({opacity:ramp(e,at(nears[0]*.35),at(nears[1]*.45)).toFixed(3)})),{duration:ms,fill:'both',easing:'linear'});
+  L.forEach((l,i)=>{const next=L.slice(i+1).find(q=>q.ppu>l.ppu),come=l.ppu>p0?[at(l.ppu*.16),at(l.ppu*.7)]:null,go=l.kind==='sky'?[at(nears[1]*.45),at(nears[1]*.5)]:next?[at(next.ppu*.35),at(next.ppu*1.15)]:null;
+   el.appendChild(l.c);l.c.style.zIndex=l.kind==='sky'?0:i+1;l.c.animate(keys(e=>({transform:`scale(${(p0*Math.exp(span*e)/l.ppu).toFixed(5)})`,opacity:((come?ramp(e,...come):1)*(go?1-ramp(e,...go):1)).toFixed(3)})),{duration:ms,fill:'both',easing:'linear'});
+   if(go&&go[1]<1){let t=0;while(t<1&&gmDiveEase(t)<go[1])t+=.01;setTimeout(()=>{l.c.width=l.c.height=0;l.c.remove();},t*ms+60);}});};
+ el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();me.end();});
+ gmSkyOn.add(run);gmPicLoad()?.then?.(()=>{},()=>{});if(GM_PIC.ok)run();else me.t=setTimeout(run,450);/* the picture is slow to come: without it */return me;}
+const gmDiveEase=t=>{const a=.2,v=1/(1-a);return t<a?v*t*t/(2*a):t<1-a?v*(t-a/2):1-v*(1-t)**2/(2*a);};   // starts and stops softly, even in between
+function diveEnd(){DIVE.now?.end();}
 
 // ---- the star map in flight ----
 // The galaxy map over the flight: tap a system to see the way there along the lanes and jump. Jumping from a
@@ -13819,37 +14087,191 @@ function trialMapShow(on){
  document.querySelector('[data-trial-cmd="map"].th-mapbtn')?.setAttribute('aria-expanded',String(on));}
 
 // ---- the 任務マップ (title) ----
-// One map for the missions: pick a system and a mission there — a patrol from that system (the flagship and its
-// escorts below the map) or a fleet battle in the 500-ly area around it (the order of battle and the sortie are set
-// on the fleet-battle screen). Battles of the films and series are marked; a fleet battle there opens with the two
-// sides that fought it.
-const MM_KEY='yard.mission1';
-const mm=(()=>{try{const o=JSON.parse(LS.get(MM_KEY)||'null');if(o&&typeof o==='object')return {mode:o.mode==='fleet'?'fleet':'patrol',fleetSys:Galaxy.BY[o.fleetSys]?o.fleetSys:'kuat'};}catch(e){}return {mode:'patrol',fleetSys:'kuat'};})();
-function mmSave(){LS.set(MM_KEY,JSON.stringify(mm));}
-function missionMapOpen(mode){if(mode==='patrol'||mode==='fleet'){mm.mode=mode;mmSave();}titleState.mode='voyage';titleState.panel='missions';renderTitle();}
-function mmSel(){return mm.mode==='fleet'?mm.fleetSys:(SYSTEMS[patrolOpt.sys]&&patrolOpt.sys!=='rts'?patrolOpt.sys:'kuat');}
-function mmPick(key){if(!Galaxy.BY[key])return;if(mm.mode==='fleet')mm.fleetSys=key;else{patrolOpt.sys=key;patrolSave();}mmSave();const st=GMAP.mission;if(st){st.sel=key;gmMark('mission');gmLayout('mission');}missionSideRender();}
+// ---- where to fight: the screen that chooses a kind of battle, a world and a side (title) ----
+// 2026-12-30 (user「任務/艦隊戦の惑星を選ぶUI自体を変えるべきでは？」, 「案1と案3の組み合わせで」, docs/planet-picker-2026-12-30.md) A fleet battle opens on the kinds of battle; a kind leads to the galaxy map with
+// only its worlds lit, as pictures of themselves, and to a card of the one chosen. 「地図から選ぶ」 and the patrol open on the map at once. What is chosen here goes into the battle's setup when 「ここで戦う」 is pressed.
+const MM_KEY='yard.mission1',PP_MODES=[['fleet','艦隊戦'],['siege','惑星攻略'],['patrol','パトロール']];
+const mm=(()=>{let o=null;try{o=JSON.parse(LS.get(MM_KEY)||'null');}catch(e){}if(!o||typeof o!=='object')o={};const s=(v,l,d)=>l.includes(v)?v:d,key=k=>Galaxy.BY[k]||Rts.REGIONS[k]?.theater?k:'kuat';
+ return {mode:s(o.mode,['fleet','siege','patrol'],'fleet'),fleetSys:key(o.fleetSys),kind:typeof o.kind==='string'?o.kind:'',tile:typeof o.tile==='string'?o.tile:'',era:s(o.era,['cw','gcw'],null),way:s(o.way,['kinds','map'],'kinds'),own:typeof o.own==='string'?o.own:'',role:s(o.role,['att','def'],''),goal:typeof o.goal==='string'?o.goal:'',rocks:!!o.rocks,face:!!o.face/* what this page put into the setup by itself: the rocks, the start face to face */,view:'kinds',from:'voyage',prep:false,leave:false,q:''};})();
+function mmSave(){const {mode,fleetSys,kind,tile,era,way,own,role,goal,rocks,face}=mm;LS.set(MM_KEY,JSON.stringify({mode,fleetSys,kind,tile,era,way,own,role,goal,rocks,face}));}
+// What the picker says of a world's ground: its kind (c city, s sea, i ice, d desert and waste, f woods) and the biomes that take up most of it (scripts/build-planet-picker.cjs works it out).
+const PP_LAND={coruscant:'c city',chandrila:'- grass forest mount',brentaal:'- grass steppe city',alderaan:'- grass mount forest',kuat:'- grass forest',corellia:'s grass forest mount',duro:'d barren rock',hosnianprime:'c city grass',abregado:'- grass steppe mount',byss:'- grass steppe mount',catoneimoidia:'- forest mount grass',quellor:'- grass forest mount',fondor:'d desert city rock',thyferra:'f jungle swamp',yagdhul:'d rock barren steppe',bilbringi:'d barren rock',jakku:'d desert rock',onderon:'f jungle mount',denon:'c city',umbara:'f gloom mount',mimban:'f swamp jungle mount',pasaana:'d desert rock',kashyyyk:'f giant forest mount',naboo:'- grass forest swamp',malastare:'- grass forest steppe',mandalore:'d desert rock',ordmantell:'- steppe rock mount',dathomir:'d rock barren forest',bothawui:'',takodana:'f forest mount',kijimi:'i mount ice',anaxes:'f forest grass mount',tatooine:'d desert rock',geonosis:'d rock barren',ryloth:'d rock desert steppe',rodia:'f jungle swamp',christophsis:'- crystal mount',kessel:'d barren forest rock',teth:'f jungle mount',nalhutta:'f swamp',toydaria:'f swamp jungle',hoth:'i ice mount',bespin:'',dagobah:'f swamp',mustafar:'- lava ash rock',utapau:'d rock desert steppe',endor:'f giant forest mount',yavin:'f jungle',lothal:'- grass mount steppe',scarif:'s jungle coast',felucia:'f fungus swamp',saleucami:'- steppe desert swamp',mygeeto:'- crystal ice mount',dantooine:'- grass steppe forest',malachor:'d barren rock',lianna:'c city grass',moncala:'s forest grass',eriadu:'- city mount jungle',sullust:'- ash lava rock',crait:'- salt rock',dqar:'f forest grass',terminus:'- grass forest mount',bonadan:'d rock desert city',ferrix:'d rock steppe desert',ajankloss:'f jungle mount',exegol:'d barren rock',csilla:'i ice mount',ilum:'i ice mount crystal',ahchto:'s grass mount',batuu:'f forest mount',bakura:'- forest grass mount',muunilinst:'- grass forest mount',serenno:'f forest grass mount',quell:'s grass forest mount',ringovinda:'d barren rock',jabiim:'f swamp steppe',florrum:'d rock desert salt',zygerria:'- steppe rock desert',raxus:'- grass mount forest',ruusan:'- grass forest mount',kaliida:'d barren rock',rishi:'d barren rock',hypori:'d rock barren',kamino:'s jungle grass coast',gwori:'- steppe rock city',yarille:'- grass steppe forest',janfathal:'- grass forest steppe',yout:'d barren rock',maridun:'- grass forest steppe',balmorra:'- grass steppe city',antar:'s grass steppe mount',lanos:'- grass forest mount',nexusortai:'- grass forest steppe',queel:'f swamp jungle',falleen:'- jungle grass mount',pastil:'d rock barren',ryndellia:'d barren rock',bestine:'s grass mount forest',vassek:'- rock mount tundra',tibrin:'s desert grass coast',agomar:'- grass forest steppe',clakdor:'f mount jungle swamp',sluisvan:'- steppe grass rock',ortoplutonia:'i ice mount'};
+// The worlds there is a picture of, in the order they stand in on the sheet of the small round ones (scripts/build-planet-pictures.py).
+const PP_PINS='abregado agomar ahchto ajankloss alderaan anaxes antar bakura balmorra batuu bespin bestine bilbringi bonadan bothawui brentaal byss catoneimoidia chandrila christophsis clakdor corellia coruscant crait csilla dagobah dantooine dathomir denon dqar duro endor eriadu exegol falleen felucia ferrix florrum fondor geonosis gwori hosnianprime hoth hypori ilum jabiim jakku janfathal kamino kashyyyk kessel kijimi kuat lanos lianna lothal malachor malastare mandalore maridun mimban moncala mustafar muunilinst mygeeto naboo nalhutta nexusortai onderon ordmantell ortoplutonia pasaana pastil queel quell quellor raxus ringovinda rishi rodia ruusan ryloth ryndellia saleucami scarif serenno sluisvan sullust takodana tatooine teth thyferra tibrin toydaria umbara utapau vassek yagdhul yarille yavin yout zygerria',PP_COLS=12,PP_V='4e85ddc9a8';
+const ppPinAt=new Map(PP_PINS.split(' ').map((k,i)=>[k,i]));
+const ppPic=k=>ppPinAt.has(k)?`background-image:url(data/worlds/${k}.webp?v=${PP_V})`:'',ppRows=Math.ceil(ppPinAt.size/PP_COLS);
+const ppPinCss=k=>{const i=ppPinAt.get(k);return i==null?'':`background-image:url(data/worlds/_pins.webp?v=${PP_V});background-size:${PP_COLS*100}% ${ppRows*100}%;background-position:${(i%PP_COLS)/(PP_COLS-1)*100}% ${Math.floor(i/PP_COLS)/Math.max(1,ppRows-1)*100}%`;};
+const ppKept=new Map();
+function ppFact(key){
+ let f=ppKept.get(key);if(f)return f;const s=Galaxy.BY[key],v=s.v,sky=Galaxy.SKIES[key]||{},g={gal:key,pop:s.pop,planet:{kind:v.k}},scene=Rts.sceneForKey(key,v.r)||{},none=!!Rts.sceneNoBody?.(key)/* a nebula, open space: nothing to stand on */,[land,...bio]=none?['']:(PP_LAND[key]||'').split(' ');
+ f={land,bio,moons:(scene.moons||[]).length+Math.min(6,(sky.more||[]).length),parent:sky.parent||'',belt:!!sky.belt,ring:v.ring?v.ringName||'軌道リング':'',yard:s.sk==='shipyard'||typeof Yards!=='undefined'&&!!Yards.of(key),rocks:Rts.rockSystems({systems:[g]}).length>0,
+  base:!!Rts.beltOnly?.(g),gas:v.k===3||/^gas/.test(sky.parent||''),none};
+ f.siege=f.base||s.pop>0&&v.k!==3&&!!land;ppKept.set(key,f);return f;}
+// The kinds a list of worlds can be narrowed to: [name, does the world belong]. rocks: where the battle itself has them.
+const PP_KINDS={yard:['造船所',k=>ppFact(k).yard],rocks:['小惑星帯',k=>ppFact(k).rocks],city:['都市惑星',k=>ppFact(k).land==='c'],gas:['ガス惑星',k=>ppFact(k).gas],battle:['名のある戦い',(k,era)=>Galaxy.BATTLES[k]?.ek===era],theater:['戦域',null],
+ sea:['海の惑星',k=>ppFact(k).land==='s'],ice:['氷の惑星',k=>ppFact(k).land==='i'],desert:['砂漠と荒野',k=>ppFact(k).land==='d'],forest:['森と密林',k=>ppFact(k).land==='f'],open:['施設のない宙域',k=>!ppFact(k).yard&&!ppFact(k).rocks]};
+// The first page: [id, name, a line, picture]. Each is one the game can fight now.
+const PP_TILES=[['yard','造船所の攻防','造船所のある星で戦う'],['rocks','小惑星帯','岩に隠れ、射線をさえぎる'],['city','都市惑星の上空','首都を守る、落とす'],['gas','ガス惑星のそば','雲の海の近くで戦う'],['siege','惑星を攻略する','艦隊戦と地上戦が同時に進む'],['battle','名のある戦い','当時の両軍で始まる'],['open','艦だけの戦い','施設も岩も無い宙域で決める'],['any','おまかせ','星も陣営も選んでもらう']];
+const PP_TILE_PIC={rocks:'belt',siege:'ground',battle:'fight'};
+function ppEra(){if(!mm.era){const s=voy.setup||voy.draft;mm.era=s&&R.FACTIONS[s.own]?Galaxy.eraOf([s.own,s.foe]):'cw';if(!Galaxy.ERAS[mm.era])mm.era='gcw';}return mm.era;}
+const ppOrder=(()=>{let l=null;return ()=>l||(l=Object.keys(Galaxy.REGIONS).flatMap(r=>Galaxy.SYSTEMS.filter(s=>s.region===r).map(s=>s.key)));})();
+// The worlds (or theatres) of the choice now: all that the mode can use, narrowed to the kind.
+function ppKeys(kind=mm.kind,mode=mm.mode,era=ppEra()){
+ if(kind==='theater')return mode!=='fleet'?[]:Galaxy.THEATERS.filter(t=>t.era===era&&R.REGIONS[t.key]).map(t=>t.key);
+ const f=PP_KINDS[kind]?.[1];return ppOrder().filter(k=>(mode!=='siege'||ppFact(k).siege)&&(!f||f(k,era)));}
+const ppTheater=key=>R.REGIONS[key]?.theater?Galaxy.THEATER_BY[key]:null,ppName=key=>ppTheater(key)?.name||Galaxy.BY[key]?.name||'';
+const ppSpot=key=>{const t=ppTheater(key);if(t){const b=Galaxy.theaterBox(t);return gmP([b.x0+b.span/2,b.y0+b.span/2]);}return gmP(Galaxy.BY[key].at);};
+// Who can fight there, and which of the two holds the place in that time: [{own, foe, role}].
+function ppSides(key){
+ const era=ppEra(),pair=Galaxy.ERAS[era].factions,other=f=>pair[0]===f?pair[1]:pair[0],t=ppTheater(key),s=voy.setup||voy.draft,al=t?null:Galaxy.allegiance(era,key),hold=pair.includes(al)?al:null,mine=mm.own||s?.own;
+ if(R.isCustomFaction(mine)&&R.FACTIONS[mine]){const h=hold||(mine===s?.own&&s.foe!==mine&&R.FACTIONS[s.foe]?s.foe:pair[0]);return [{own:mine,foe:h,role:'att'},{own:mine,foe:hold?other(hold):h,role:'def'}];}
+ if(hold)return [{own:other(hold),foe:hold,role:'att'},{own:hold,foe:other(hold),role:'def'}];
+ if(mm.mode==='siege')return [{own:pair[0],foe:pair[1],role:'att'},{own:pair[1],foe:pair[0],role:'def'}];/* held by neither: the Republic or the Empire comes for it */
+ return pair.map(own=>({own,foe:other(own),role:''}));}
+// An enemy of the player's own making (a faction, a fleet put together by hand) stays the enemy wherever the battle is.
+const ppFoe=o=>{const s=voy.msn?voy.custom:voy.setup||voy.draft;return s&&R.FACTIONS[s.foe]&&s.foe!==o.own&&(s.foeMode==='manual'||R.isCustomFaction(s.foe))?s.foe:o.foe;};
+function ppSide(key){const l=ppSides(key),mine=mm.own||(voy.setup||voy.draft)?.own,bt=Galaxy.BATTLES[key]||ppTheater(key);return l.find(o=>o.own===mine&&(!o.role||o.role===mm.role))||l.find(o=>o.own===mine)||l.find(o=>o.own===bt?.own)||l[0];}
+// (the objectives at a shipyard come from the battle's rules when they have them: Rts.YARD_GOALS. Until then the card has no row for them.)
+const ppGoals=key=>mm.mode==='fleet'&&mm.kind==='yard'&&Array.isArray(R.YARD_GOALS)&&typeof R.yardWorldOk==='function'&&Galaxy.BY[key]&&R.yardWorldOk({gal:key,pop:Galaxy.BY[key].pop,planet:{kind:Galaxy.BY[key].v.k}})?R.YARD_GOALS:[];
+// ---- opening, leaving, choosing ----
+function missionMapOpen(mode,from='voyage'){
+ mm.from=from;mm.prep=false;mm.q='';if(mode==='patrol'||mode==='siege'||mode==='fleet')mm.mode=mode;const s=voy.setup||voy.draft;if(s&&!voy.msn&&!mm.own)mm.own=s.own;
+ if(mm.kind&&!ppKeys().length)mm.kind='';mm.view=mm.mode==='patrol'||mm.way==='map'?'map':'kinds';mmSave();titleState.mode='voyage';titleState.panel='missions';renderTitle();if(mm.view==='map')ppFrame();}
+function mmSel(){return mm.mode==='patrol'?(SYSTEMS[patrolOpt.sys]&&patrolOpt.sys!=='rts'?patrolOpt.sys:'kuat'):mm.fleetSys;}
+function ppSet(key){if(mm.mode==='patrol'){if(!Galaxy.BY[key])return;patrolOpt.sys=key;patrolSave();}else mm.fleetSys=key;mmSave();}
+function mmPick(key,quiet){
+ if(!Galaxy.BY[key]&&!ppTheater(key))return;ppSet(key);mm.prep=false;const st=GMAP.mission;if(st){st.sel=key;gmMark('mission');missionSideRender();if(ppTheater(key))ppLight();if(quiet||mm.view==='list')gmLayout('mission');else ppGo(key);}else missionSideRender();if(mm.view==='list')ppListRender();}
+// The chosen world comes into the free part of the map: among all of them the map goes near, as a neighbour lies under every finger from afar; among the few of a kind it only moves when the world is off it.
+function ppGo(key){
+ const st=GMAP.mission;if(!st?.vb)return;const [x,y]=ppSpot(key),p=gmPad(st),sx=(x-st.vb[0])/st.s,sy=(y-st.vb[1])/st.s,seen=sx>p.l+30&&sx<st.cw-p.r-30&&sy>p.t+24&&sy<st.ch-p.b-24;gmLayout('mission');
+ if(ppTheater(key)){ppFrame([key]);return;}if(mm.kind){if(!seen)gmGlide('mission',gmAim(st,x,y,st.z),420);return;}gmGoTo('mission',key);}
+// What of the map the page's own things cover (px), for gmPad.
+function ppPad(ctx){
+ const st=GMAP[ctx],el=st?.root?.closest('.pp'),m=el?.querySelector('.mm-map'),box=q=>{const e=el.querySelector(q);return e?.offsetWidth?e:null;};if(!m?.offsetWidth)return;const card=box('.mm-side'),chips=box('.pp-chips'),low=box('.gm-ctl'),wide=card&&card.offsetLeft>m.offsetWidth*.35;
+ st.pad={l:wide?Math.max(0,(chips?.offsetLeft||0)-6):0,r:wide?m.offsetWidth-card.offsetLeft+6:0,t:chips?chips.offsetTop+chips.offsetHeight+4:0,b:wide?low?low.offsetHeight+4:0:card?m.offsetHeight-card.offsetTop:0};}
+// The view that shows all the worlds of the choice at once, as near as they allow.
+// The worlds that stand out: those of the kind, or of the chosen theatre.
+function ppLight(){const all=mm.view!=='kinds'&&!mm.kind&&mm.mode!=='siege';gmFilter('mission',all?null:mm.view==='kinds'?[]:mm.kind==='theater'&&mm.mode==='fleet'?ppWorlds(mmSel()):ppKeys());}
+function ppFrame(keys,ms=700){
+ const st=GMAP.mission;requestAnimationFrame(()=>{if(!st?.vb||$('#missionMap')?.hidden)return;const list=keys||(mm.kind?ppKeys():null);if(!list){if(mm.fleetSys||mm.mode==='patrol')gmGlide('mission',gmAim(st,...ppSpot(mmSel()),C.clamp(st.z,2.6,14)),ms);return;}
+  const box=[1e9,1e9,-1e9,-1e9];for(const k of list){const t=ppTheater(k),b=t&&Galaxy.theaterBox(t),l=t?[gmP([b.x0,b.y0]),gmP([b.x0+b.span,b.y0+b.span])]:[ppSpot(k)];for(const [x,y] of l){box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);}}
+  if(box[2]<box[0])return;const p=gmPad(st),w=Math.max(80,st.cw-p.l-p.r-84),h=Math.max(60,st.ch-p.t-p.b-52),bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],s=Math.max((box[2]-box[0])/w,(box[3]-box[1])/h,1e-3);gmGlide('mission',gmAim(st,(box[0]+box[2])/2,(box[1]+box[3])/2,C.clamp(Math.max(bw/st.cw,bh/st.ch)/s,gmZMin(st),6)),ms);});}
+function ppKindSet(kind,go=true){
+ mm.kind=PP_KINDS[kind]?kind:'';const l=ppKeys();if(l.length&&!l.includes(mmSel())&&(mm.kind||ppTheater(mm.fleetSys)||mm.mode==='siege'))ppSet(ppBest(l));mm.prep=false;mmSave();missionMapRender();if(go)ppFrame();}
+const ppBest=l=>l.slice().sort((a,b)=>(Galaxy.BY[a]?.tier||3)-(Galaxy.BY[b]?.tier||3))[0];
+function ppTile(id){
+ mm.way='kinds';mm.tile=id;mm.view='map';if(id==='any'){mm.mode='fleet';mm.kind='';const l=ppKeys('');mm.fleetSys=l[Math.floor(Math.random()*l.length)];const o=ppSides(mm.fleetSys),q=o[Math.floor(Math.random()*o.length)];mm.own=q.own;mm.role=q.role;mmSave();missionMapRender();ppFrame();return;}
+ mm.mode=id==='siege'?'siege':'fleet';ppKindSet(id==='siege'?'':id);}
+function ppBack(){
+ if(GMAP.mission?.glide?.into){mm.leave=true;gmGlideEnd('mission');return;}/* not into the battle after all */
+ if(mm.prep){mm.prep=false;missionSideRender();return;}if(mm.view==='list'){mm.view='map';missionMapRender();return;}if(mm.view==='map'&&mm.mode!=='patrol'){mm.view='kinds';missionMapRender();return;}
+ titleState.panel=null;titleState.mode=mm.from;renderTitle();}
+function ppDo(a){
+ const [k,v]=[a.split(':')[0],a.slice(a.indexOf(':')+1)],near=n=>{const l=ppKeys(),i=l.indexOf(mmSel());if(l.length)mmPick(l[(i+n+l.length)%l.length]);};if(GMAP.mission?.glide?.into&&k!=='go'&&k!=='back'){gmGlideEnd('mission',true);return;}
+ if(k==='back')ppBack();else if(k==='tile')ppTile(v);else if(k==='map'){mm.way='map';mm.tile='';mm.view='map';ppKindSet('');}
+ else if(k==='mode'){const was=mmSel();mm.mode=v;if(mm.view==='kinds')mm.view='map';if(v!=='patrol'&&Galaxy.BY[was]&&ppKeys('',v).includes(was))mm.fleetSys=was;ppKindSet(ppKeys(mm.kind,v).length?mm.kind:'');}
+ else if(k==='kind')ppKindSet(v);else if(k==='era'){mm.era=v;gmSetEra('mission',v);if(mm.view==='kinds'){mmSave();ppKindsRender();ppBar();}else ppKindSet(mm.kind);}
+ else if(k==='list'){mm.view=mm.view==='list'?'map':'list';missionMapRender();if(mm.view==='map')ppGo(mmSel());}else if(k==='clear'){mm.q='';ppListRender(true);}
+ else if(k==='next')near(1);else if(k==='prev')near(-1);else if(k==='side'){const o=ppSides(mm.fleetSys)[+v];if(o){mm.own=o.own;mm.role=o.role;mmSave();missionSideRender();}}
+ else if(k==='goal'){mm.goal=v;mmSave();missionSideRender();}else if(k==='prep'){mm.prep=true;missionSideRender();const s=$('#mmSide');if(s)s.scrollTop=0;}else if(k==='go')missionFleetGo();else if(k==='again')ppAgain();else if(k==='msn')showTitle('msn');}
+// From the battle's own page back to the map: the place, the time and the side it is set to.
+function ppFrom(s){
+ if(Galaxy.BY[s.region]||ppTheater(s.region))mm.fleetSys=s.region;mm.mode=s.siege&&!s.siege.yard?'siege':'fleet';mm.view='map';mm.own=s.own;mm.role=s.siege?s.siege.attacker?'def':'att':'';if(R.FACTIONS[s.own])mm.era=ppTheater(s.region)?.era||Galaxy.eraOf([s.own,s.foe]);
+ if(ppTheater(mm.fleetSys)){if(mm.mode==='siege')mm.fleetSys=ppBest(ppKeys('','siege'));else mm.kind='theater';}else if(!ppKeys().includes(mm.fleetSys))mm.kind='';if(mm.mode==='siege'&&!ppKeys().includes(mm.fleetSys)){mm.kind='';if(!ppKeys().includes(mm.fleetSys))mm.fleetSys=ppBest(ppKeys());}mmSave();}
+// The side set on the battle's page is the one the map offers next.
+function ppKeep(s){mm.own=s.own;if(R.FACTIONS[s.own])mm.era=ppTheater(s.region)?.era||Galaxy.eraOf([s.own,s.foe]);if(s.siege)mm.role=s.siege.attacker?'def':'att';mmSave();}
+// A button drawn anew keeps the keyboard's place; one that is gone hands it to the way back.
+function ppFocus(a){const el=$('#missionMap'),now=document.activeElement;if(!el||el.hidden||now&&now!==document.body&&now.isConnected)return;const seen=q=>[...el.querySelectorAll(q)].find(e=>e.getClientRects().length);(seen(`[data-pp="${CSS.escape(a)}"]`)||seen(`[data-mm-pick="${CSS.escape(a)}"]`)||seen('[data-pp="back"]'))?.focus({preventScroll:true});}
+// The last battle's page as it was left, nothing changed.
+async function ppAgain(){mm.view='kinds';const saves=await titleSaves();if(!saves)return;voy.saves=saves;hideTitle(true);voyOpen('setup','sortie');}
+// ---- the page ----
+const PP_IC={find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',l:'<path d="M14 6l-6 6 6 6"/>',r:'<path d="M10 6l6 6-6 6"/>',land:'<path d="M2 19l6-9 4 5 3-4 7 8z"/>',moon:'<path d="M19 14.5A8 8 0 119.5 5a6.5 6.5 0 009.500 9.500z"/>',yard:'<path d="M4 20V8l8-4 8 4v12M8 20v-8h8v8M4 12h4M16 12h4"/>',war:'<path d="M5 4l14 14M19 4L5 18M4 15l5 5M20 15l-5 5"/>',lane:'<path d="M4 18C9 18 8 6 13 6h7M17 3l3 3-3 3"/>',flag:'<path d="M6 21V4h12l-3 4 3 4H6"/>',rock:'<path d="M5 9l5-5 8 2 2 7-5 7-8-1-3-5zM10 10l3 1"/>',ship:'<path d="M2 15l20-3-6-5-9 1z"/>',note:'<path d="M5 5h14M5 10h14M5 15h9"/>'};
+const ppIc=(k,s=18)=>`<svg class="pp-i" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${PP_IC[k]}</svg>`;
 function missionMapRender(){
  const t=$('#title');if(!t)return;let el=$('#missionMap');
  if(titleState.panel!=='missions'){if(el)el.hidden=true;return;}
- if(!el){el=document.createElement('div');el.id='missionMap';el.className='mmap';el.setAttribute('role','region');el.setAttribute('aria-label','任務マップ');t.appendChild(el);}
- const st=GMAP.mission||(GMAP.mission={cx:90,cy:100,z:1.7}),sel=mmSel();st.sel=sel;st.cur=null;st.selTag=mm.mode==='fleet'?'戦域':'出発地';st.onPick=mmPick;
- if(!el.dataset.ready){el.innerHTML=`<header class="mm-head"><button type="button" class="fm-b ic" data-title-back aria-label="戻る">${fmIc('back')}</button><div class="mm-title"><h2>任務マップ</h2></div><div class="seg mm-tabs" role="tablist"><button type="button" role="tab" data-mm-mode="patrol">パトロール</button><button type="button" role="tab" data-mm-mode="fleet">艦隊戦</button></div></header><div class="mm-body"><div class="mm-map">${galMapHTML('mission')}</div><aside class="mm-side" id="mmSide"></aside></div>`;el.dataset.ready='1';
-  el.addEventListener('click',e=>{const b=e.target.closest('[data-mm-pick]');if(b){e.preventDefault();e.stopPropagation();mmPick(b.dataset.mmPick);gmCenter('mission',b.dataset.mmPick,2);b.closest('details')?.removeAttribute('open');}});
-  gmBind('mission',el.querySelector('.gm'));[st.cx,st.cy]=gmP(Galaxy.BY[sel].at);}
- el.hidden=false;el.dataset.mode=mm.mode;for(const b of el.querySelectorAll('[data-mm-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mmMode===mm.mode));
- missionSideRender();gmMark('mission');requestAnimationFrame(()=>gmApply('mission'));}
+ if(mm.mode==='patrol'&&mm.view==='kinds')mm.view='map';const era=ppEra(),st=GMAP.mission||(GMAP.mission={cx:90,cy:100,z:1.7});st.era=era;
+ if(!el){el=document.createElement('div');el.id='missionMap';el.className='mmap pp';el.setAttribute('role','region');el.setAttribute('aria-label','戦場を選ぶ');t.appendChild(el);}
+ if(mm.kind&&!ppKeys().length)mm.kind='';if(mm.view!=='kinds'&&mm.mode!=='patrol'&&!ppKeys().includes(mm.fleetSys)){if(mm.kind&&ppKeys('').includes(mm.fleetSys))mm.kind='';else mm.fleetSys=ppBest(ppKeys());}/* the time or the mode was changed elsewhere */
+ const sel=mmSel();st.sel=sel;st.cur=null;st.selTag='';st.onPick=k=>mmPick(k);ppMap('mission',()=>mm.view==='kinds'?null:mm.kind==='theater'&&mm.mode==='fleet'?{keys:ppWorlds(mmSel()),few:true}:{keys:st.shown?[...st.shown]:ppOrder(),few:!!st.shown&&st.shown.size<40});
+ if(!el.dataset.ready){el.innerHTML=`<div class="mm-map">${galMapHTML('mission')}</div><header class="pp-top"></header><div class="pp-chips" role="group" aria-label="星をしぼる"></div><section class="pp-list" aria-label="星の一覧"></section><aside class="mm-side pp-card" id="mmSide" aria-label="選んだ星"></aside><section class="pp-kinds" aria-label="戦いの形"></section>`;el.dataset.ready='1';
+  el.addEventListener('input',e=>{if('ppFind' in e.target.dataset){mm.q=e.target.value;ppListRender();}});el.querySelector('.gm').insertAdjacentHTML('beforeend','<div class="gm-pins" aria-hidden="true"></div>');
+  gmBind('mission',el.querySelector('.gm'));Object.assign(st,{cx:ppSpot(sel)[0],cy:ppSpot(sel)[1]});}
+ let deep=false;if(el.hidden){gmGlideEnd('mission');deep=st.z>14;}/* it was left deep in the last battle's area */
+ el.hidden=false;el.classList.remove('go');el.dataset.mode=mm.mode;el.dataset.view=mm.view;if(st.root?.dataset.era!==era)gmSetEra('mission',era);
+ const all=!mm.kind&&mm.mode!=='siege',keys=mm.view==='kinds'?[]:ppKeys();ppLight();st.onTap=mm.kind==='theater'&&mm.mode==='fleet'?ppTapTheater:null;el.dataset.kind=mm.kind;
+ ppBar();ppChips();if(mm.view==='kinds')ppKindsRender();if(mm.view==='list')ppListRender(true);missionSideRender();gmMark('mission');requestAnimationFrame(()=>{ppPad('mission');if(deep){Object.assign(st,gmAim(st,...ppSpot(sel),3.4));if(mm.kind)ppFrame(null,1);}gmApply('mission');});}
+function ppBar(){
+ const el=$('#missionMap .pp-top');if(!el)return;const kinds=mm.view==='kinds',seg=(attr,list,on,label)=>`<div class="seg pp-seg" role="group" aria-label="${label}">${list.map(([k,n])=>`<button type="button" data-pp="${attr}:${k}" aria-pressed="${k===on}">${n}</button>`).join('')}</div>`,era=seg('era',[['cw','クローン戦争'],['gcw','銀河内戦']],ppEra(),'時代');
+ const again=typeof voy==='object'&&!voy.msn&&(voy.setup||voy.draft)?`<button type="button" class="fm-b pp-again" data-pp="again">前回の続き</button>`:'';
+ el.innerHTML=`<button type="button" class="fm-b ic" data-pp="back" aria-label="戻る">${fmIc('back')}</button>`+(kinds?`<h2>戦場を選ぶ</h2><span class="sp"></span>${era}${again}<button type="button" class="fm-b" data-pp="map">${ppIc('map')}<span>地図から選ぶ</span></button>`:`${seg('mode',PP_MODES,mm.mode,'遊び方')}${era}<span class="sp"></span>${typeof MS==='object'&&MS?.started?`<button type="button" class="fm-b" data-pp="msn">任務</button>`:''}<button type="button" class="fm-b pp-l" data-pp="list">${ppIc(mm.view==='list'?'map':'find')}<span>${mm.view==='list'?'地図':'一覧'}</span></button>`);}
+function ppChips(){
+ const el=$('#missionMap .pp-chips');if(!el)return;const at=el.scrollLeft,row=Object.entries(PP_KINDS).filter(([k])=>k===mm.kind||k!=='open'&&(k!=='theater'||mm.mode==='fleet')).map(([k,[n]])=>[k,n,ppKeys(k).length]).filter(r=>r[2]||r[0]===mm.kind);
+ el.innerHTML=[['','すべて',ppKeys('').length],...row].map(([k,n,c])=>`<button type="button" class="pp-chip" data-pp="kind:${k}" aria-pressed="${k===mm.kind}"><span>${n}</span><small>${c}</small></button>`).join('');el.scrollLeft=at;const on=el.querySelector('[aria-pressed="true"]');if(on&&(on.offsetLeft<at||on.offsetLeft+on.offsetWidth>at+el.clientWidth))el.scrollLeft=on.offsetLeft-8;}
+function ppKindsRender(){
+ const el=$('#missionMap .pp-kinds');if(!el)return;const n=id=>id==='any'?'':id==='siege'?ppKeys('','siege').length:ppKeys(id,'fleet').length;
+ el.innerHTML=PP_TILES.map(([id,name,line])=>{const c=n(id);return c===0?'':`<button type="button" class="pp-tile" data-pp="tile:${id}" aria-pressed="${mm.tile===id}" style="background-image:url(data/worlds/_${PP_TILE_PIC[id]||id}.webp?v=${PP_V})">${c?`<small class="n">${c}か所</small>`:''}<b>${name}</b><span>${line}</span></button>`;}).join('');}
+const ppFold=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+96)).replace(/[・＝=\-\s'’.]/g,'');
+// By name in either kana, by the name shown in English, by region: what begins with it first.
+function ppFind(q,keys){const w=ppFold(q);if(!w)return keys;const out=[];for(const k of keys){const s=Galaxy.BY[k],n=ppName(k),at=[n,T(n),k].map(x=>ppFold(x).indexOf(w)).filter(i=>i>=0),r=s?ppFold(Galaxy.REGIONS[s.region].name).includes(w)||ppFold(s.short).includes(w):false;if(at.length||r)out.push([at.length?Math.min(...at):99,k]);}return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
+// A theatre's worlds, and the one that stands for it: where its battle was.
+const ppWorlds=key=>{const t=ppTheater(key);return t?Galaxy.theaterBox(t).keys:[key];},ppFace=key=>{const t=ppTheater(key),l=ppWorlds(key).filter(k=>ppPinAt.has(k));return t?l.find(k=>Galaxy.BATTLES[k]?.ek===t.era)||l[0]||key:key;};
+const ppPower=(key,era=ppEra())=>{const p=ppTheater(key)?null:Galaxy.POWERS[Galaxy.allegiance(era,key)];return p||{short:'不明',col:'#8a96a8'};};
+const ppFlag=(key,era)=>{const p=ppPower(key,era);return `<span class="pp-fl" style="--c:${p.col}"><i></i>${esc(p.short)}</span>`;};
+// (several names in a row: each its own element, the dots between them the style sheet's)
+const ppJoin=l=>`<span class="pp-j">${l.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`;
+const ppBio=key=>{const f=ppFact(key),v=Galaxy.BY[key].v;return v.k===3?'地表なし':f.bio.length?ppJoin(f.bio.map(b=>World.BIOMES[b]?.name||b)):f.none?'惑星なし':'—';};
+function ppListRender(full){
+ const el=$('#missionMap .pp-list');if(!el)return;if(full||!el.firstChild)el.innerHTML=`<label class="pp-find">${ppIc('find')}<input type="search" data-pp-find enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="名前や地域で探す" aria-label="星を探す" value="${esc(mm.q)}"><button type="button" data-pp="clear" aria-label="消す">${fmIc('x',16)}</button></label><div class="pp-rows"></div>`;
+ el.querySelector('[data-pp="clear"]').hidden=!mm.q;const box=el.querySelector('.pp-rows'),keys=ppFind(mm.q,ppKeys()),sel=mmSel();let reg='';
+ box.innerHTML=keys.map(k=>{const s=Galaxy.BY[k],t=ppTheater(k),r=!mm.q&&s?Galaxy.REGIONS[s.region].name:'',h=r&&r!==reg?`<h3>${esc(reg=r)}</h3>`:'';return `${h}<button type="button" class="pp-row" data-mm-pick="${k}" aria-pressed="${k===sel}"><u style="${ppPinCss(ppFace(k))}"></u><span><b>${esc(ppName(k))}</b><small>${t?`<span>${esc(t.battle||'')}</span>`:`<span>${mm.q?esc(Galaxy.REGIONS[s.region].name):esc(s.short)}</span><span>${ppBio(k)}</span>`}</small></span>${t?'':ppFlag(k)}</button>`;}).join('')||'<p class="note">見つかりません。ひらがなでも探せます。</p>';
+ if(full){const on=box.querySelector('[aria-pressed="true"]');if(on)box.scrollTop=on.offsetTop-box.clientHeight/2+30;}}
+// ---- the worlds on the map as pictures of themselves ----
+// A galaxy map that fills the page with a card over it: its views keep to the free part, and it shows pictures (pick: which worlds, and whether they are few enough to stand close).
+function ppMap(ctx,pick){const st=GMAP[ctx];st.onView=ppPinsPlace;st.onLayout=()=>{ppPad(ctx);ppPins(st);};st.pick=pick;st.names=12;}
+// Which of them there is room for, the chosen one first; the others stay the stars they are. radius: px.
+function ppPins(st){
+ const pick=st.pick?.();st.pins=null;const out=new Map(),gap=pick?.few?37:62,placed=[],keys=pick?[...pick.keys]:[],at=k=>{const [x,y]=gmP(Galaxy.BY[k].at);return [(x-st.vb[0])/st.s,(y-st.vb[1])/st.s];};
+ keys.sort((a,b)=>(b===st.sel)-(a===st.sel)||(b===st.cur)-(a===st.cur)||(Galaxy.BY[a].tier||3)-(Galaxy.BY[b].tier||3));
+ for(const k of keys){if(!Galaxy.BY[k])continue;const [x,y]=at(k),r=k===st.sel?24:17;if(x<-r||y<-r||x>st.cw+r||y>st.ch+r)continue;if(placed.some(p=>Math.hypot(p[0]-x,p[1]-y)<(k===st.sel||p[2]>20?gap+7:gap)))continue;placed.push([x,y,r]);out.set(k,r);}
+ st.pins=out;const box=st.root?.querySelector('.gm-pins');if(!box)return;const have=new Map([...box.children].map(e=>[e.dataset.k,e]));for(const [k,e] of have)if(!out.has(k))e.remove();
+ for(const k of out.keys()){let e=have.get(k);if(!e){e=document.createElement('i');e.dataset.k=k;e.style.cssText=ppPinCss(k);box.append(e);}e.className=(k===st.sel?'on':'')+(ppPinAt.has(k)?'':' no');e.style.setProperty('--c',ppPower(k,st.era).col);}
+ for(const g of st.root.querySelectorAll('.gs'))g.classList.toggle('pin',out.has(g.dataset.k));ppPinsPlace(st);}
+function ppPinsPlace(st){const box=st.root?.querySelector('.gm-pins');if(!box||!st.vb)return;for(const e of box.children){const [x,y]=gmP(Galaxy.BY[e.dataset.k].at);e.style.transform=`translate(${((x-st.vb[0])/st.s).toFixed(1)}px,${((y-st.vb[1])/st.s).toFixed(1)}px)`;}}
+function ppTapTheater(x,y){let best=null;for(const k of ppKeys()){const b=Galaxy.theaterBox(Galaxy.THEATER_BY[k]),[x0,y0]=gmP([b.x0,b.y0]),w=b.span*GM_U,m=6*(GMAP.mission.s||1);if(x>x0-m&&y>y0-m&&x<x0+w+m&&y<y0+w+m&&(!best||w<best[1]))best=[k,w];}if(best)mmPick(best[0]);return true;}
+// ---- the card of the chosen one ----
+// Its head: the world's own picture, its name and where it is; nav: the buttons to the one before and after it.
+function ppHead(key,nav=''){const t=ppTheater(key),g=Galaxy.BY[key],pic=ppPic(ppFace(key));return `<div class="pp-im${pic?'':' no'}" style="${pic}">${nav}<div class="pp-nm"><h2>${esc(ppName(key))}</h2><p>${t?`<span>${esc(Galaxy.ERAS[t.era].name)}の戦域</span>`:`<span>${esc(Galaxy.REGIONS[g.region].name)}</span><span>${Galaxy.grid(g.at)}</span><span>${esc(g.short)}</span>`}</p></div></div>`;}
+const ppNav=(prev,next,label)=>`<button type="button" class="pp-nv" ${prev} aria-label="前の星">${ppIc('l')}</button><p>${label}</p><button type="button" class="pp-nv r" ${next} aria-label="次の星">${ppIc('r')}</button>`;
+function ppFacts(key,era){
+ const g=Galaxy.BY[key],f=ppFact(key),bt=Galaxy.BATTLES[key],row=(i,h)=>`<li>${ppIc(i,16)}<span>${h}</span></li>`,sky=`<span class="pp-j">${[f.parent?`<span>${f.gas?'ガス惑星を巡る月':'別の惑星を巡る月'}</span>`:f.moons?`<span>衛星 ${f.moons}</span>`:'<span>衛星なし</span>',f.belt?'<span>岩の環</span>':'',f.ring?`<span>${esc(f.ring)}</span>`:''].join('')}</span>`,out=[row('flag',ppFlag(key,era)),row('land',ppBio(key)),row('moon',sky)];
+ if(mm.mode==='patrol'){const r=Galaxy.REGIONS[g.region]||{},lvl=(v,a,b)=>v>=b?'高':v>=a?'中':'低';out.push(row('ship',`民間船の往来 ${lvl(r.traffic||1,.8,1.15)} · 敵の出現 ${lvl(r.threat||1,.8,1.15)}`));}
+ if(f.yard)out.push(row('yard','造船所あり'));if(f.rocks)out.push(row('rock','戦場に小惑星帯'));if(bt)out.push(row('war',`<span>${esc(bt.name)}</span>`));if(g.routes.length)out.push(row('lane',`<span>${esc(Galaxy.ROUTE_BY[g.routes[0]].name)}</span>${g.routes.length>1?'<span>ほか</span>':''}`));out.push(row('note',esc(g.note)));return out;}
 function missionSideRender(){
- const side=$('#mmSide');if(!side)return;const top=side.scrollTop,sel=mmSel(),g=Galaxy.BY[sel];
- const reg=Galaxy.REGIONS[g.region]||{},lvl=(v,a,b)=>v>=b?'高':v>=a?'中':'低';
- if(mm.mode==='fleet'){const def=Rts.REGIONS[sel]||Rts.REGIONS.kuat,bt=Galaxy.BATTLES[sel];
-  side.innerHTML=gmSysCardHTML(sel,`<p class="gm-mission"><b>艦隊戦 · ${esc(def.name)}</b>${esc(def.note)}。主要幹線：${esc(def.routes.map(r=>r.name).join('／'))}${def.routes[0]?.ends?.filter(Boolean).length?`（${esc(def.routes[0].ends.filter(Boolean).join('〜'))}）`:''}。</p>${bt?`<p class="gm-mission">${esc(bt.name)}の陣営で始まります：自軍 ${esc(Rts.FACTIONS[bt.own].name)} · 敵軍 ${esc(Rts.FACTIONS[bt.foe].name)}（出撃準備で変えられます）。</p>`:''}`)+
-  `<div class="mm-go"><button type="button" class="btn primary" data-mm-fleet="go">この宙域で出撃準備へ</button><button type="button" class="btn" data-title="orbat">艦隊編成</button></div><p class="note">編成した任務群で出撃し、この星系を中心とする一辺500光年の宙域で同規模の敵艦隊とリアルタイムで戦います。◆ は映画・シリーズの戦いがあった星系です。</p>`+gmLegendHTML()+gmListHTML('data-mm-pick');}
- else side.innerHTML=gmSysCardHTML(sel,`<p class="gm-mission"><b>パトロール · ${esc(g.name)}から出発</b>民間船の往来 ${lvl(reg.traffic||1,.8,1.15)} · 敵の出現 ${lvl(reg.threat||1,.8,1.15)}（${esc(reg.name||'')}）。星図からほかの星系へジャンプできます。</p>`)+titlePatrolBody()+gmLegendHTML()+gmListHTML('data-mm-pick');
- side.scrollTop=top;}
+ const side=$('#mmSide');if(!side||mm.view==='kinds')return;const sel=mmSel(),t=ppTheater(sel),g=Galaxy.BY[sel],l=ppKeys(),at=l.indexOf(sel),top=side.scrollTop;side.classList.toggle('prep',mm.prep&&mm.mode==='patrol');
+ if(mm.prep&&mm.mode==='patrol'){side.innerHTML=`<header class="pp-ph"><button type="button" class="fm-b ic" data-pp="back" aria-label="星の選択へ戻る">${fmIc('back')}</button><h2>${esc(g.name)}から出発</h2></header>${titlePatrolBody()}`;side.scrollTop=top;return;}
+ const fac=k=>R.FACTIONS[k]?.custom?voyFacName(k):R.FACTIONS[k]?.short||'',skip=k=>R.FACTIONS[k]?.custom?' data-l10n-skip':'',sides=mm.mode==='patrol'?[]:ppSides(sel),now=sides.length?ppSide(sel):null,goals=ppGoals(sel),word={att:'攻める',def:'守る'};
+ const nav=l.length>1?ppNav('data-pp="prev"','data-pp="next"',`<span>${mm.kind?PP_KINDS[mm.kind][0]:mm.mode==='siege'?'攻略できる星':'すべての星'}</span> ${at<0?'—':at+1} / ${l.length}`):'',in3=t?ppWorlds(sel):null;
+ side.innerHTML=`${ppHead(sel,nav)}
+ <ul class="pp-facts">${t?`<li>${ppIc('war',16)}<span>${esc(R.REGIONS[sel].battle||'')}</span></li><li>${ppIc('map',16)}${ppJoin(in3.map(k=>Galaxy.BY[k].name))}</li>`:ppFacts(sel).join('')}</ul>
+ <div class="pp-act">${goals.length?`<div class="pp-goals" role="group" aria-label="目標">${goals.map(q=>`<button type="button" class="pp-chip" data-pp="goal:${esc(q.id)}" aria-pressed="${q.id===(goals.some(x=>x.id===mm.goal)?mm.goal:goals[0].id)}"><span>${esc(q.name)}</span></button>`).join('')}</div>`:''}
+ ${now&&ppFoe(now)!==now.foe?`<p class="pp-foe"><span>敵軍</span> <b${skip(ppFoe(now))}>${esc(fac(ppFoe(now)))}</b></p>`:''}${sides.length?`<div class="pp-sd" role="group" aria-label="自軍の側">${sides.map((o,i)=>`<button type="button" data-pp="side:${i}" aria-pressed="${o===now||o.own===now.own&&o.role===now.role}" style="--c:${Galaxy.POWERS[o.own]?.col||R.FACTIONS[o.own]?.color||'#9fb6c6'}">${o.role?`<b>${word[o.role]}</b><small${skip(o.own)}>${esc(fac(o.own))}</small>`:`<b${skip(o.own)}>${esc(fac(o.own))}</b><small>側</small>`}</button>`).join('')}</div>`:''}
+ <button type="button" class="pp-go" data-pp="${mm.mode==='patrol'?'prep':'go'}">${mm.mode==='patrol'?'ここから出発':'ここで戦う'}</button></div>`;side.scrollTop=0;}
+// 「ここで戦う」: the map goes on into the place, then the page of the battle with what was chosen.
+const PP_PLACED=['yard','rocks','city','gas'];// the place itself is the point of these: the battle is fought at the world (Rts fieldSystem)
+function ppApply(s){
+ const key=mm.fleetSys,o=ppSide(key),land=mm.mode==='siege',own=!!Galaxy.BY[key];if(Rts.REGIONS[key])s.region=key;
+ if(o){if(s.own!==o.own){s.own=o.own;if(!s.ownOb)s.sel={};voyEnsureDesigns(voySideOb(s,0));}s.foe=ppFoe(o);}
+ if(land){const base=ppFact(key).base,sys=voySector(s).systems.find(x=>x.gal===key);s.siege=R.normalizeSiege({...(s.siege||{}),attacker:o.role==='def'?1:0,sys:sys?sys.id:null,fort:s.siege?.fort||2,base:base?s.siege?.base||R.BELT.design:null});}
+ else{const goals=ppGoals(key),sys=goals.length?voySector(s).systems.find(x=>x.gal===key):null,q=goals.find(x=>x.id===mm.goal)||goals[0];s.siege=q?R.normalizeSiege({attacker:o.role==='def'?1:0,sys:sys?sys.id:null,yard:q.id}):null;}
+ if(!land&&own){if(PP_PLACED.includes(mm.kind)){if(!s.field)mm.face=true;s.field=R.normalizeField({...(s.field||{}),world:true});}else if(!mm.face&&s.field)s.field=R.normalizeField({...s.field,world:true});}
+ if(!land&&mm.face&&!(own&&PP_PLACED.includes(mm.kind))){mm.face=false;s.field=null;}
+ if(mm.kind==='rocks'&&!land){if(!s.rocks){s.rocks=Rocks.option({where:'belt',density:'standard'});mm.rocks=true;}}else if(mm.rocks){if(s.rocks?.where==='belt')s.rocks=null;mm.rocks=false;}/* only what this page put there */
+ mmSave();return s;}
 async function missionFleetGo(){
- const key=mm.fleetSys,saves=await titleSaves();if(!saves)return;voy.saves=saves;hideTitle(true);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;
- if(Rts.REGIONS[key]){if(s.region!==key&&s.siege)s.siege.sys=null;/* 2026-12-30 a planet of the area before */s.region=key;}const bt=Galaxy.BATTLES[key];if(bt){if(s.own!==bt.own){s.own=bt.own;s.sel={};voyEnsureDesigns(voyOb(s.own));}s.foe=bt.foe;}voyRenderSetup();}
+ const key=mm.fleetSys;if(GMAP.mission?.glide?.into){gmGlideEnd('mission',true);return;}/* pressed again: there at once */
+ if(GMAP.mission?.root?.getClientRects?.().length){mm.leave=false;$('#missionMap')?.classList.add('go');await new Promise(y=>{gmInto('mission',key,y);const g=GMAP.mission.glide;if(g)g.into=true;});if(mm.leave){mm.leave=false;$('#missionMap')?.classList.remove('go');if(mm.kind)ppFrame();else ppGo(key);return;}}if(titleState.panel!=='missions'||mm.view==='kinds'||mm.fleetSys!==key)return;/* left on the way */
+ const saves=await titleSaves();if(!saves)return;voy.saves=saves;hideTitle(true);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;ppApply(s);voyDraftSave();voyRenderSetup();}
 
 // ---------- space battle ----------
 // The flagship is flown with the trial controls; escorts and the enemy fight on
@@ -17635,7 +18057,7 @@ const PAD_HOST = {
     if (ctx === 'voymap' && (ax.lookX || ax.lookY)) {
       const k = PAD_PAN * dt, t = voy.screen === 'tac';(t ? voy.tac : voy.ops).auto = false;
       if (t) voy.tac.c = [voy.tac.c[0] + ax.lookX * k * voy.tac.mpp, voy.tac.c[1] + ax.lookY * k * voy.tac.mpp];
-      else voy.ops.c = [voy.ops.c[0] + ax.lookX * k / voy.ops.k, voy.ops.c[1] + ax.lookY * k / voy.ops.k];
+      else voy.ops.glide = null, voy.ops.c = [voy.ops.c[0] + ax.lookX * k / voy.ops.k, voy.ops.c[1] + ax.lookY * k / voy.ops.k];
       return {look: true};
     }
     return {};
@@ -18389,6 +18811,7 @@ function voyScenarioOf(s, lean = false) {
 }
 // A loaded scenario fights as saved: its enemy fleet is kept as edited (manual), so the same seed gives the same battle.
 function voyApplyScenario(sc, s = voy.setup, keep = true) {
+ if (s === voy.setup && typeof mm === 'object') { mm.rocks = mm.face = false; mmSave(); }/* its rocks and its start are its own (ppApply) */
  voyFactionsAdopt(sc.factions, keep);   // FACTION-001 the made factions it uses join this device's
  const [a, b] = sc.sides, has = ob => ob.ctgs.some(c => c.tgs.some(t => t.ships.length));
  Object.assign(s, {name: sc.name, region: sc.region, seed: sc.seed, seedFixed: sc.seedFixed, scale: VOY_SCALES[sc.scale] ? sc.scale : 'standard', victory: {...sc.victory}, costLimit: {...sc.costLimit}, siege: sc.siege ? {...sc.siege} : null, field: sc.field || null, fieldFor: null, rocks: sc.rocks ? {...sc.rocks} : null, own: a.faction, foe: b.faction,
@@ -18491,8 +18914,8 @@ function voyRenderSetup() {
  const costs = voyCostCheck(s), ready = sortie.some(voyShipDesign) && !voy.pending.size && !voyCraftPricesBlocked(), ok = ready && t.people <= cap.people && t.supply <= cap.supply && sortie.length <= VOY_SHIP_CAP && !costs.some(c => c.over) && (voy.msn || voyFoeTgs(s).some(x => x.ships.some(voyShipDesign)));
  const tabs = `<div class="seg voy-tabs" role="tablist"><button type="button" role="tab" data-voy="tab:orbat" aria-pressed="${tab === 'orbat'}">艦隊編成</button>${voy.msn ? '' : `<button type="button" role="tab" data-voy="tab:sortie" aria-pressed="${tab === 'sortie'}">出撃準備</button><button type="button" role="tab" data-voy="tab:scenario" aria-pressed="${tab === 'scenario'}">シナリオ</button>`}<button type="button" role="tab" data-voy="tab:faction" aria-pressed="${tab === 'faction'}">陣営</button><button type="button" role="tab" data-voy="tab:doctrine" aria-pressed="${tab === 'doctrine'}">ドクトリン</button></div>`;
  // 2026-12-28 the first page of a fleet battle: what is put together, the place and the button; the other pages are under the card
- if (tab === 'sortie') $('#voySetup').innerHTML = `<header class="fm-hd vq-hd"><button type="button" class="fm-b" data-voy="back" aria-label="${voy.home ? '戻る' : '任務マップへ'}">${fmIc('back')}</button><h2>艦隊戦</h2><small>編成を組み合わせて戦う</small><span class="sp"></span><button type="button" class="fm-b pr" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button></header>${voyCraftPriceStatus() ? `<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>` : ''}<div class="voy-setup sortie">${voySortieHTML(s, voySideOb(s, 0))}</div>${tabs}`;
- else $('#voySetup').innerHTML = `<header class="voy-head">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="fm-b ic" data-voy="back" aria-label="${voy.home && !voy.msn ? '戻る' : '任務マップへ'}">${fmIc('back')}</button>`}<h2>${tab === 'orbat' ? '艦隊編成' : tab === 'faction' ? '陣営' : tab === 'doctrine' ? 'ドクトリン' : 'シナリオ'}</h2>
+ if (tab === 'sortie') $('#voySetup').innerHTML = `<header class="fm-hd vq-hd"><button type="button" class="fm-b" data-voy="back" aria-label="${voy.home ? '戻る' : '戦場を選ぶ'}">${fmIc('back')}</button><h2>艦隊戦</h2><small>編成を組み合わせて戦う</small><span class="sp"></span><button type="button" class="fm-b pr" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button></header>${voyCraftPriceStatus() ? `<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>` : ''}<div class="voy-setup sortie">${voySortieHTML(s, voySideOb(s, 0))}</div>${tabs}`;
+ else $('#voySetup').innerHTML = `<header class="voy-head">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="fm-b ic" data-voy="back" aria-label="${voy.home && !voy.msn ? '戻る' : '戦場を選ぶ'}">${fmIc('back')}</button>`}<h2>${tab === 'orbat' ? '艦隊編成' : tab === 'faction' ? '陣営' : tab === 'doctrine' ? 'ドクトリン' : 'シナリオ'}</h2>
  ${tabs}
  <div class="voy-head-go">${voy.msn && ['faction', 'doctrine'].includes(tab) ? '' : `<button type="button" class="fm-b pr" data-voy="start" ${ok ? '' : 'disabled'}>出撃</button>`}</div></header>
  ${voyCraftPriceStatus()?`<p class="note" role="status">${esc(voyCraftPriceStatus())}</p>`:''}
@@ -18692,7 +19115,7 @@ function voyRocksHTML(s) {
  const g = s.rocks, pick = (k, now) => VOY_ROCKS[k].map(([v, t]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join(''), known = g?.where === 'belt' ? R.rockSystems(voySector(s)).map(x => x.name) : null;
  return `<div class="voy-row"><label>小惑星帯<select data-voyrocks="where">${pick('where', g?.where || '')}</select></label>${g ? `<label>岩の密度<select data-voyrocks="density">${pick('density', g.density)}</select></label>` : ''}</div>${known ? `<p class="note${known.length ? '' : ' bad'}">${known.length ? `この戦域で小惑星帯のある星系：${esc(known.join('、'))}。` : 'この戦域に小惑星帯の記録がある星系はありません。'}</p>` : ''}${g ? `<p class="note">岩は射線と赤外線・レーダーを遮り、ターボレーザーが当たると消えます。艦がぶつかると損害を受け、航空機は失われます。</p>` : ''}`;
 }
-function voyRocksSet(s, k, v) { const g = s.rocks || {where: '', density: 'standard'}; g[k] = v; s.rocks = Rocks.option(g); voyDraftSave(); voyRenderSetup(); }
+function voyRocksSet(s, k, v) { const g = s.rocks || {where: '', density: 'standard'}; g[k] = v; s.rocks = Rocks.option(g); mm.rocks = false; mmSave(); voyDraftSave(); voyRenderSetup(); }
 // 2026-12-28 The laser gas of our fleet against what the planet's shield stands (R.skyGasShare).
 const voySkyShare = s => R.skyGasShare(voySortieShips(s).map(sh => voyShipDesign(sh)?.p));
 function voySiegeHTML(s) {
@@ -18790,8 +19213,17 @@ async function voyGroundWarm() {
  await gsWarm([...want], () => voy.w === w);
 }
 // 2026-12-28 The page at a glance: the two fleets as pictures, the place between them, how they compare and the button. Everything it changes is a choice of the cards below (詳しい条件).
+// 2026-12-30 The same sky as the galaxy map's, drawn once for the place and kept as long as the place and the size are the same.
+const vqSkyKept = {key: '', cv: null};
+function vqSky(key, vb) {
+ const el = document.querySelector('.vq-map');if (!el || !el.querySelector('svg')) return;const r = el.getBoundingClientRect(), W = el.clientWidth, H = el.clientHeight, id = [key, W, H].join();if (r.width < 20 || r.height < 20) return;
+ if (vqSkyKept.key === id && vqSkyKept.cv) { el.prepend(vqSkyKept.cv); return; }
+ const cv = document.createElement('canvas'), s = Math.min(vb[2] / W, vb[3] / H), w = W * s, h = H * s, paint = () => { gmSkyPaint(cv, [vb[0] + (vb[2] - w) / 2, vb[1] + (vb[3] - h) / 2, w, h], W, H);if (GM_PIC.ok || GM_PIC.bad) { gmSkyOn.delete(paint); setTimeout(gmPicDrop, 3000); } };
+ cv.className = 'gm-cv';cv.setAttribute('aria-hidden', 'true');vqSkyKept.key = id;vqSkyKept.cv = cv;el.prepend(cv);gmSkyOn.add(paint);gmPicLoad();paint();
+}
 function voyQuickMap(key) {
  const g = Galaxy.BY[R.REGIONS[key]?.gal || key] || Galaxy.BY[(Galaxy.THEATERS.find(t => t.key === key)?.systems || [])[0]]; if (!g) return ''; const [x, y] = gmP(g.at), S = 26, near = Object.values(Galaxy.BY).map(o => ({o, p: gmP(o.at)})).filter(({p}) => Math.abs(p[0] - x) < S && Math.abs(p[1] - y) < S);
+ if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => vqSky(key, [x - S * .8, y - S * .55, S * 1.6, S * 1.1]));
  return `<svg viewBox="${(x - S * .8).toFixed(1)} ${(y - S * .55).toFixed(1)} ${(S * 1.6).toFixed(1)} ${(S * 1.1).toFixed(1)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[6, 12, 18].map(q => `<circle class="vq-ring" cx="${x}" cy="${y}" r="${q}"/>`).join('')}${(Galaxy.EDGES || []).filter(e => near.some(q => q.o.key === e.a) || near.some(q => q.o.key === e.b)).map(e => { const A = gmP(Galaxy.BY[e.a].at), B = gmP(Galaxy.BY[e.b].at); return `<line class="vq-lane${e.route ? '' : ' vq-lane2'}" x1="${A[0].toFixed(2)}" y1="${A[1].toFixed(2)}" x2="${B[0].toFixed(2)}" y2="${B[1].toFixed(2)}"/>`; }).join('')}${near.map(({o, p}) => `<circle class="${o === g ? 'vq-here' : 'vq-sys'}" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${o === g ? .9 : .42}"/>`).join('')}<circle class="vq-mark" cx="${x}" cy="${y}" r="2.1"/></svg>`;
 }
 function voyQuickHTML(s, a, b, foe, word) {
@@ -18813,7 +19245,7 @@ function voySortieHTML(s, ob) {
  const cap = VOY_SCALES[s.scale], ships = voySortieShips(s), t = voyShipsTotals(ships), foe = voyFoeTgs(s).flatMap(x => x.ships), a = voyShipsStrength(ships), b = voyShipsStrength(foe), r = a > 0 ? b / a : 0, costs = voyCostCheck(s), manual = s.foeMode === 'manual';
  const word = !a ? '' : r > 1.4 ? '敵が優勢' : r > 1.15 ? '敵がやや優勢' : r < .7 ? '自軍が優勢' : r < .87 ? '自軍がやや優勢' : 'ほぼ互角', reg = R.REGIONS[s.region] || R.REGIONS.kuat;
  return voyQuickHTML(s, a, b, foe, word) + `<details class="vq-cond voy-wide" data-vq-cond${voy.cond || costs.some(c => c.over) || ships.length > VOY_SHIP_CAP || t.people > cap.people || t.supply > cap.supply ? ' open' : ''}><summary>詳しい条件</summary><div class="voy-setup sortie"><section class="voy-card"><h3>陣営と戦域</h3>
-   <div class="voy-row"><label>自軍<select data-voyset="own">${voyFactionOptions(s.own)}</select></label><label>敵軍<select data-voyset="foe">${voyFactionOptions(s.foe)}</select></label><label>戦域<select data-voyset="region">${voyRegionOptions(s.region)}</select></label><button type="button" class="btn sm ghost voy-mapbtn" data-voy="map">任務マップで選ぶ</button><label>編成枠<select data-voyset="scale">${Object.entries(VOY_SCALES).map(([k, v]) => `<option value="${k}" ${k === s.scale ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><label>敵の戦力<select data-voyset="foeMode"><option value="match" ${s.foeMode === 'match' ? 'selected' : ''}>${s.foeScale === .7 ? '自軍より弱い' : s.foeScale === 1.4 ? '自軍より強い' : '自軍と同等'}</option><option value="same" ${s.foeMode === 'same' ? 'selected' : ''}>同じ編成枠</option><option value="manual" ${manual ? 'selected' : ''}>手で編成（艦隊編成の敵軍）</option></select></label></div>
+   <div class="voy-row"><label>自軍<select data-voyset="own">${voyFactionOptions(s.own)}</select></label><label>敵軍<select data-voyset="foe">${voyFactionOptions(s.foe)}</select></label><label>戦域<select data-voyset="region">${voyRegionOptions(s.region)}</select></label><button type="button" class="btn sm ghost voy-mapbtn" data-voy="map">戦場を選ぶ</button><label>編成枠<select data-voyset="scale">${Object.entries(VOY_SCALES).map(([k, v]) => `<option value="${k}" ${k === s.scale ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><label>敵の戦力<select data-voyset="foeMode"><option value="match" ${s.foeMode === 'match' ? 'selected' : ''}>${s.foeScale === .7 ? '自軍より弱い' : s.foeScale === 1.4 ? '自軍より強い' : '自軍と同等'}</option><option value="same" ${s.foeMode === 'same' ? 'selected' : ''}>同じ編成枠</option><option value="manual" ${manual ? 'selected' : ''}>手で編成（艦隊編成の敵軍）</option></select></label></div>
    ${typeof voySiegeHTML === 'function' ? voySiegeHTML(s) : ''}
    ${typeof voyRocksHTML === 'function' ? voyRocksHTML(s) : ''}
    <p class="note">${esc(reg.note)}（${esc(reg.routes.map(x => x.name).join('／'))}）。${voyHistHTML(s.region)}航路は主要幹線と、そこから分かれる支線だけ。艦隊は航路に沿ってジャンプし、幹線は速く、支線は遅く進みます。${manual ? '敵（AI）は「艦隊編成」の敵軍で手編成した艦隊です。' : `敵（AI）は${s.foeMode === 'same' ? '同じ編成枠（乗員数・資材）で' : voyFoeAim(s)}編成されます。`}</p>${[...new Set([s.own, s.foe])].map(f => R.DOCTRINE[f] ? `<p class="note"><b>${esc(R.FACTIONS[f].name)}のドクトリン：${esc(R.DOCTRINE[f].name)}</b>。自動交戦の艦はシールドの残る敵にイオン砲を集中し、爆撃機の飛行隊はシールドが落ちた艦だけを攻撃します。</p>` : '').join('')}</section>
@@ -19184,10 +19616,10 @@ function voyBindSetup() {
  });
  root.addEventListener('click', async e => {
   const b = e.target.closest('button');if (!b || b.disabled) return;const s = voy.setup, d = b.dataset;if (!s) return;
-  if (d.voy === 'back') { const home = voy.home && !voy.msn; voyClose(); if (home) showTitle('sandbox'); else showTitle('missions'); return; }
-  if (d.voy?.startsWith('begin:')) { s.field = d.voy === 'begin:face' ? s.field || R.normalizeField({}) : null; voyDraftSave(); voyRenderSetup(); return; }/* 2026-12-29 */
+  if (d.voy === 'back') { const home = voy.home && !voy.msn; if (!voy.msn) ppKeep(s); voyClose(); if (home) showTitle('sandbox'); else showTitle('missions'); return; }
+  if (d.voy?.startsWith('begin:')) { s.field = d.voy === 'begin:face' ? s.field || R.normalizeField({world: true}) : null; mm.face = false; mmSave(); voyDraftSave(); voyRenderSetup(); return; }/* 2026-12-29 */
   if (d.voy?.startsWith('foescale:')) { s.foeScale = +d.voy.slice(9); s.foeMode = 'match'; voyDraftSave(); voyRenderSetup(); return; }
-  if (d.voy === 'map') { if (Galaxy.BY[s.region]) { mm.fleetSys = s.region; } mm.mode = 'fleet'; mmSave(); voyClose(); showTitle('missions'); return; }
+  if (d.voy === 'map') { ppFrom(s); voyClose(); showTitle('missions'); ppGo(mmSel()); return; }
   if (d.voy?.startsWith('tab:')) { s.tab = d.voy.slice(4); if (s.tab === 'faction' && !voyFac().draft && R.FACTIONS[voyEdFac(s)]?.custom) voyFactionPick(voyEdFac(s)); voyDraftSave(); voyRenderSetup(); return; }
   if (d.voy?.startsWith('facedit:')) { const f = d.voy.slice(8); voyFac().from = null; if (R.isCustomFaction(f)) voyFactionPick(f); s.tab = 'faction'; voyRenderSetup(); return; }
   if (d.fxb) { voyFactionClick(b); return; }
@@ -19457,7 +19889,11 @@ async function voyStartBattle() {
  if (!s.seedFixed) s.seed = (Math.random() * 1e6) | 0;voyDraftSave();
  // The battle opens in 3D on our lead task group; the maps are under 「命令」.
  const ground = () => typeof voyGroundWarm === 'function' && voyGroundWarm(), warm = () => { const p = voyWarm(keys); if (!voy.w?.siege) p?.then(ground); }; if (voy.w?.siege) ground();
- if (voyCan3D()) voyEnter3D().then(ok => { if (ok) toast('番号札か艦をタップして選びます'); warm(); });else warm();
+ // 2026-12-30 The way there runs over the preparation (diveStart); where the battle is ready first, it is seen as soon as the way ends.
+ const dive = typeof diveStart === 'function' ? diveStart(voy.w.sector, voyLeadShip()?.sys ?? voy.w.field?.sys ?? 0) : null;if (dive) await new Promise(y => requestAnimationFrame(() => requestAnimationFrame(y)));
+ // Where the battle is not ready when the way ends, the loading screen takes over until it is.
+ let waits = false;const w = voy.w;if (dive && typeof load !== 'undefined' && load.on) $('#lsText').textContent = '艦隊戦の準備中…';/* still up under the way from the ships' figures */if (dive) dive.ready(() => { if (voy.loading && voy.w === w && typeof loadShow === 'function') { waits = true;loadShow('艦隊戦の準備中…', '艦隊戦', 'battle'); } });
+ if (voyCan3D()) voyEnter3D().then(ok => { if (waits) loadHideSoon();const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (dive) dive.ready(say);else say(); warm(); });else warm();
 }
 // v13 LOAD The battle's units carry the examples' precomputed profiles: only their 3D models are prepared here.
 const LITE = {lite: true};
@@ -19747,7 +20183,7 @@ function voyLoop(now) {
 // One step of the world on the shared clock, from the maps or from the 3D
 // view. 2026-12-01 (user「プレイヤーが倍率を選ぶ」): the clock is the player's; a battle of ours no longer holds it at 16×.
 function voyTick(real) {
- const w = voy.w;if (!w) return;
+ const w = voy.w;if (!w || typeof DIVE !== 'undefined' && DIVE.now) return;/* the clock stands until the way there is over */
  voySim(w, real, voy.speed);
  voyEvents();
  if (w.result && !voy.result) voyShowResult();
@@ -19782,7 +20218,8 @@ function voyDraw() {
  const ctx = localCanvas(c.getContext('2d')), d = c._d || 1, W = c.width / d, H = c.height / d;ctx.setTransform(d, 0, 0, d, 0, 0);
  // Map lettering shrinks on short screens (phones held sideways).
  voy.fz = C.clamp(Math.min(H / 640, W / 900), .7, 1);
- if (voy.screen === 'tac') voyDrawTac(ctx, W, H); else voyDrawOps(ctx, W, H);
+ if (voy.screen === 'tac') { opsSkyOff();voyDrawTac(ctx, W, H); } else voyDrawOps(ctx, W, H);
+ opsButton(W, H);
 }
 const VC = {own: '#7fd3ff', ownDim: '#4d8fae', foe: '#ff8a70', foeDim: '#a85a4a', sys: '#9aa8b4', major: '#e9eef2', grid: 'rgba(120,170,200,.10)', grid2: 'rgba(120,170,200,.22)', bg: '#05080c', battle: '#ffb85a', ink: '#dbe5e8', dim: '#7d8b95'};
 const KIND_COLOR = {capital: '#ffe3a8', shipyard: '#bfe3ff', habitable: '#a6e3b0', industrial: '#d9c79b', outpost: '#c3c9cf', mining: '#c9b8a3', barren: '#6f7a83', gas: '#d8a978', ice: '#a9d3e8', nebula: '#b69bd6'};
@@ -19823,7 +20260,10 @@ const voyPoly = (ctx, P, pts) => { ctx.beginPath(); pts.forEach((p, i) => { cons
 function voyDrawOps(ctx, W, H) {
  const w = voy.w, S = w.sector, me = w.sides[0];if (!voy.ops.fitted || voyFitStale(voy.ops, W, H)) voyOpsFit(W, H);
  const P = p => opsP(p, W, H), k = voy.ops.k, now = performance.now() / 1000, font = getComputedStyle(document.body).fontFamily, label = voyLabeler(ctx, W), names = [], fz = voy.fz, fr = voyFree(W, H);
- ctx.fillStyle = VC.bg;ctx.fillRect(0, 0, W, H);
+ // 2026-12-30 On the galaxy's own sky, with the galaxy round the battle's square (gmAreaAt); an area that is not on the map stands on black as before.
+ const area = gmAreaAt(S), small = !!area && opsFar();opsSky.names = null;
+ if (area) { ctx.clearRect(0, 0, W, H);opsSkyDraw(W, H, area);opsGalaxy(ctx, W, H, area, label, small);if (small) { opsFarMark(ctx, W, H, label);opsSky.names?.();return; } }
+ else { ctx.fillStyle = VC.bg;ctx.fillRect(0, 0, W, H); }
  // Grid: the square of the galaxy map (500 light years a side) with 50-ly lines.
  const a = P([0, 0]), b = P([S.size, S.size]);ctx.lineWidth = 1;
  for (let i = 0; i <= 10; i++) { const x = a[0] + (b[0] - a[0]) * i / 10, y = a[1] + (b[1] - a[1]) * i / 10; ctx.strokeStyle = i % 10 ? VC.grid : VC.grid2; ctx.beginPath(); ctx.moveTo(x, a[1]); ctx.lineTo(x, b[1]); ctx.moveTo(a[0], y); ctx.lineTo(b[0], y); ctx.stroke(); }
@@ -19832,13 +20272,11 @@ function voyDrawOps(ctx, W, H) {
  ctx.fillStyle = 'rgba(160,200,220,.22)';if (!S.theater) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const col = R.GRID_COLS[S.col + dx], row = S.row + dy; if (!col || row < 1) continue; const q = P([S.size * (.5 + dx * .62), S.size * (.5 + dy * .62)]); ctx.fillText(`${col}-${row}`, C.clamp(q[0] - 14, 4, W - 40), C.clamp(q[1], 14, H - 4)); }
  // Lanes: the branch lines, then the main trunk (the white line of the galaxy map), which runs
  // on past the square toward the regions it leads to.
- ctx.lineCap = 'round';ctx.lineJoin = 'round';ctx.strokeStyle = 'rgba(140,175,195,.34)';ctx.lineWidth = 1.2;ctx.beginPath();
- for (const e of S.edges) if (e.kind === 'branch') { const p = P(S.systems[e.a].pos), q = P(S.systems[e.b].pos); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
- ctx.stroke();
+ ctx.lineCap = 'round';ctx.lineJoin = 'round';{ const o = new Path2D();for (const e of S.edges) if (e.kind === 'branch') { const p = P(S.systems[e.a].pos), q = P(S.systems[e.b].pos); o.moveTo(p[0], p[1]); o.lineTo(q[0], q[1]); }gmLight(ctx, o, 1, GM_LANE_L); }
  const exits = [];
  for (const r of S.routes) {
   const pts = r.nodes.map(id => S.systems[id].pos);if (!pts.length) continue;
-  ctx.strokeStyle = 'rgba(236,244,248,.8)';ctx.lineWidth = 2.6;voyPoly(ctx, P, pts);
+  gmLight(ctx, gmLine2D(pts, P), 1, GM_ROUTE_L);
   ctx.setLineDash([5, 6]);ctx.lineWidth = 2;ctx.strokeStyle = 'rgba(236,244,248,.42)';
   for (const [o, n, name] of [[r.pts[0], pts[0], r.ends[0]], [r.pts[r.pts.length - 1], pts[pts.length - 1], r.ends[1]]]) { if (Math.hypot(o[0] - n[0], o[1] - n[1]) < 1) continue; voyPoly(ctx, P, [n, o]); if (name) exits.push({name, at: P(voyEdgeHit(S, n, o))}); }
   ctx.setLineDash([]);
@@ -19878,8 +20316,7 @@ function voyDrawOps(ctx, W, H) {
  // Systems.
  for (const s of S.systems) {
   const [x, y] = P(s.pos), r = s.major ? 6 : s.inhabited ? 4.2 : 2.6, seen = me.seen.has(s.id);
-  ctx.globalAlpha = seen || s.inhabited ? 1 : .7;ctx.fillStyle = KIND_COLOR[s.kind] || VC.sys;ctx.beginPath();ctx.arc(x, y, r, 0, Math.PI * 2);ctx.fill();
-  if (s.major) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.globalAlpha = seen || s.inhabited ? 1 : .7;gmStarDraw(ctx, x, y, KIND_COLOR[s.kind] || VC.sys, s.major ? 2 : s.inhabited ? 1 : 0);
   if (voy.sel.sys === s.id || voy.sel.dest === s.id) { ctx.strokeStyle = VC.own; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
   if (s.major || s.inhabited || k > .9 || R.engaged(w, 0, s.id) || [...w.groups.values()].some(h => h.side === 0 && h.sys === s.id)) names.push({s, x, y, r});
   { const rr = voy.sel.sys === s.id || voy.sel.dest === s.id ? r + 9 : s.major ? r + 4 : r + 1; label.block(x - rr, y - rr, x + rr, y + rr); }
@@ -20894,7 +21331,7 @@ function voyConfirmQuit() {
  if (voy.camp) { campMenu(); return; }
  const inRoom = typeof roomOn === 'function' && roomOn(voy.w);
  const el = $('#voySheet');el.hidden = false;
- el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>${inRoom ? '戦場から離れますか？' : '艦隊戦を終えますか？'}</h3><p class="note">${inRoom ? '戦いは対戦部屋に残ります。シナリオの画面の「入っている部屋」から、また続けられます。' : '戦況は保存されません。'}</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">任務マップへ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
+ el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦を終える"><h3>${inRoom ? '戦場から離れますか？' : '艦隊戦を終えますか？'}</h3><p class="note">${inRoom ? '戦いは対戦部屋に残ります。シナリオの画面の「入っている部屋」から、また続けられます。' : '戦況は保存されません。'}</p><div class="vs-acts"><button type="button" class="btn" data-vq="setup">編成画面へ</button><button type="button" class="btn" data-vq="title">戦場を選ぶ</button><button type="button" class="btn ghost" data-vq="no">続ける</button></div></div>`;
  if (voy.msn) msBattleSheet(el, false);
 }
 // Orders to whatever is selected on the tactical map: ships, a task group or a combined task group.
@@ -20946,9 +21383,9 @@ function voySidebarClick(e) {
  const b = e.target.closest('button,input[type=checkbox]');if (!b) return;const d = b.dataset, w = voy.w;if (!w) return;
  if (d.vspeed != null) { voy.speed = +d.vspeed; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); return; }
  if (d.vgo) { voyGo(d.vgo); return; }
- if (d.vq) { $('#voySheet').hidden = true;if (d.vq === 'bdz') { const c = R.orderBdz(voy.w, 0); toast(T(c.ok ? 'ベース・デルタ・ゼロを開始しました' : c.text)); voy.sgK = null; voyRenderHud(); return; } if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { voyClose(); showTitle('missions'); } return; }
+ if (d.vq) { $('#voySheet').hidden = true;if (d.vq === 'bdz') { const c = R.orderBdz(voy.w, 0); toast(T(c.ok ? 'ベース・デルタ・ゼロを開始しました' : c.text)); voy.sgK = null; voyRenderHud(); return; } if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { if (!voy.msn && voy.setup) ppKeep(voy.setup); voyClose(); showTitle('missions'); } return; }
  if (d.vresult?.startsWith('land')) { const [a, id] = d.vresult.split(':');if (a === 'land') voyLandingAct('land', w.groups.get(id));else { const L = w.landings.find(L => L.id === id); if (L) voyLandingShow(L); } return; }
- if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
+ if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { if (!voy.msn && voy.setup) ppKeep(voy.setup); voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
  if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);
@@ -21032,7 +21469,7 @@ function voySidebarClick(e) {
  if (d.vraidback) { R.orderWing(w, d.vraidback, {type: 'standby'}); voyRenderSide(); return; }
  if (d.vappr) { const wing = w.wings.get(voy.sel.wing); if (wing?.order.type === 'strike') R.orderWing(w, wing.id, {...wing.order, approach: d.vappr}); voyRenderSide(); return; }
 }
-function voyCenterOps(p) { voy.ops.c = [p[0], p[1]]; voy.ops.auto = false; }
+function voyCenterOps(p) { voy.ops.glide = null; voy.ops.c = [p[0], p[1]]; voy.ops.auto = false; }
 function voyCenterTac(p, force) { const c = $('#voyMap'), r = c.getBoundingClientRect(), q = tacP(p, r.width, r.height); if (force || q[0] < 40 || q[1] < 40 || q[0] > r.width - 40 || q[1] > r.height - 40) { voy.tac.c = [p[0], p[2]]; voy.tac.auto = false; } }
 // A tap on a ship of the tactical map: the target of a pending order, or a selection —
 // the first tap on one of ours picks its task group, the next that ship.
@@ -21059,6 +21496,7 @@ function voyTapUnit(u) {
 function voyMapTap(x, y) {
  const w = voy.w, c = $('#voyMap'), r = c.getBoundingClientRect(), W = r.width, H = r.height;
  if (voy.screen === 'ops') {
+  if (opsFar()) { const m = opsP([w.sector.size / 2, w.sector.size / 2], W, H);if (Math.hypot(m[0] - x, m[1] - y) < 60) opsGalaxyGo(false);return; }/* the battle's square on the galaxy: into it */
   const S = w.sector;let best = null, bd = 16;
   if (voy.cmd?.type !== 'jump') for (const m of voy.opsMarks || []) { const dd = Math.hypot(m.x - x, m.y - y); if (dd < bd) { bd = dd; best = m.g; } }
   let sb = null, sd = 18;for (const s of S.systems) { const p = opsP(s.pos, W, H), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < sd) { sd = dd; sb = s; } }
@@ -21088,8 +21526,8 @@ function voyMapTap(x, y) {
 }
 function voyBindMap() {
  const c = $('#voyMap');if (!c) return;const ptrs = new Map(), fingers = {el: c, drop: e => lost(e)};let start = null, moved = false, pinch = null;
- const pan = (dx, dy) => { (voy.screen === 'tac' ? voy.tac : voy.ops).auto = false; if (voy.screen === 'tac') { voy.tac.c = [voy.tac.c[0] - dx * voy.tac.mpp, voy.tac.c[1] - dy * voy.tac.mpp]; } else { voy.ops.c = [voy.ops.c[0] - dx / voy.ops.k, voy.ops.c[1] - dy / voy.ops.k]; } };
- const zoom = (f, x, y) => { const r = c.getBoundingClientRect(), W = r.width, H = r.height; (voy.screen === 'tac' ? voy.tac : voy.ops).auto = false; if (voy.screen === 'tac') { const t = voy.tac, wx = t.c[0] + (x - W / 2) * t.mpp, wz = t.c[1] + (y - H / 2) * t.mpp; t.mpp = C.clamp(t.mpp / f, 15, 150000/* 2026-12-01 out to the whole space: 100,000 km across in about 700 px (was 3,000 m/px) */); t.c = [wx - (x - W / 2) * t.mpp, wz - (y - H / 2) * t.mpp]; } else { const o = voy.ops, wx = o.c[0] + (x - W / 2) / o.k, wy = o.c[1] + (y - H / 2) / o.k; o.k = C.clamp(o.k * f, .25, 12); o.c = [wx - (x - W / 2) / o.k, wy - (y - H / 2) / o.k]; } };
+ const pan = (dx, dy) => { (voy.screen === 'tac' ? voy.tac : voy.ops).auto = false; if (voy.screen === 'tac') { voy.tac.c = [voy.tac.c[0] - dx * voy.tac.mpp, voy.tac.c[1] - dy * voy.tac.mpp]; } else { voy.ops.glide = null; voy.ops.c = [voy.ops.c[0] - dx / voy.ops.k, voy.ops.c[1] - dy / voy.ops.k]; } };
+ const zoom = (f, x, y) => { const r = c.getBoundingClientRect(), W = r.width, H = r.height; (voy.screen === 'tac' ? voy.tac : voy.ops).auto = false; if (voy.screen === 'tac') { tacThrough(voy.tac.mpp >= 150000 ? f : 1);if (voy.screen !== 'tac') return;const t = voy.tac, wx = t.c[0] + (x - W / 2) * t.mpp, wz = t.c[1] + (y - H / 2) * t.mpp; t.mpp = C.clamp(t.mpp / f, 15, 150000/* 2026-12-01 out to the whole space: 100,000 km across in about 700 px (was 3,000 m/px) */); t.c = [wx - (x - W / 2) * t.mpp, wz - (y - H / 2) * t.mpp]; } else { const o = voy.ops, wx = o.c[0] + (x - W / 2) / o.k, wy = o.c[1] + (y - H / 2) / o.k; o.glide = null; opsThrough(o.k >= 12 ? f : 1, x, y, W, H); o.k = C.clamp(o.k * f, opsKMin(gmAreaAt(voy.w?.sector), W, H), 12); o.c = [wx - (x - W / 2) / o.k, wy - (y - H / 2) / o.k]; } };
  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); fingerHold(fingers, e); if (ptrs.size === 1) { start = {x: e.clientX, y: e.clientY, t: performance.now()}; moved = false; } else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y)}; moved = true; } });
  c.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = c.getBoundingClientRect(); zoom(d / Math.max(1, pinch.d), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch.d = d; return; } if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true; if (moved) pan(dx, dy); });
  const end = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size && !moved && start && performance.now() - start.t < 700) { const r = c.getBoundingClientRect(); voyMapTap(e.clientX - r.left, e.clientY - r.top); } };
@@ -21120,7 +21558,7 @@ const win = r.winner === 0, el = $('#voySheet');
  // Over the 3D view the result comes with the maps.
  if (voy3D() && !voy.orders) voyOrdersOpen('ops');el.hidden = false;
  const side = i => { const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), all = [...w.squads.values()].filter(s => s.side === i), sq = all.filter(s => !R.homeOf(w, s.home)?.base), bs = all.filter(s => R.homeOf(w, s.home)?.base)/* 2026-12-28 a base's craft are no ship's */, taken = us.filter(u => u.captured).length; return `<dt>${esc(w.sides[i].name)}</dt><dd>${us.length} 隻中 撃沈 ${us.filter(u => u.dead).length} · 戦闘不能 ${us.filter(u => !u.dead && u.out && !u.captured).length} · 無力化 ${us.filter(u => shipNeutral(u) && !u.captured).length}${taken ? ` · 拿捕された ${taken}` : ''}${w.sides[i].captured ? ` · 敵艦を拿捕 ${w.sides[i].captured}` : ''} · 艦載機 ${Math.round(sq.reduce((n, s) => n + s.n, 0))} / ${sq.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, us, sq)}${bs.length ? `<br><span>基地航空隊 ${Math.round(bs.reduce((n, s) => n + s.n, 0))} / ${bs.reduce((n, s) => n + s.n0, 0)} 機${voyCraftTally(w, i, [], bs)}</span>` : ''}</dd>`; };
- el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦の結果"><b class="vr-big ${win ? 'win' : 'lose'}">${r.winner < 0 ? '痛み分け' : win ? '勝利' : '敗北'}</b><p class="note">${typeof voySiegeSaid === 'function' && voySiegeSaid(w, r) || voyResultSaid(w, r)} 経過 ${voyClock(r.time)}</p><dl class="vr-dl">${side(0)}${side(1)}</dl><div class="vs-acts"><button type="button" class="btn primary" data-vresult="setup">編成画面へ</button><button type="button" class="btn" data-vresult="title">任務マップへ</button><button type="button" class="btn ghost" data-vresult="stay">${voy3D() ? '3D視点で戦場を見る' : '戦場を見る'}</button></div>${foLogHTML(w)}${typeof voyLandingAfter === 'function' ? voyLandingAfter(w) : ''}</div>`;
+ el.innerHTML = `<div class="voy-sheet-card small" role="dialog" aria-label="艦隊戦の結果"><b class="vr-big ${win ? 'win' : 'lose'}">${r.winner < 0 ? '痛み分け' : win ? '勝利' : '敗北'}</b><p class="note">${typeof voySiegeSaid === 'function' && voySiegeSaid(w, r) || voyResultSaid(w, r)} 経過 ${voyClock(r.time)}</p><dl class="vr-dl">${side(0)}${side(1)}</dl><div class="vs-acts"><button type="button" class="btn primary" data-vresult="setup">編成画面へ</button><button type="button" class="btn" data-vresult="title">戦場を選ぶ</button><button type="button" class="btn ghost" data-vresult="stay">${voy3D() ? '3D視点で戦場を見る' : '戦場を見る'}</button></div>${foLogHTML(w)}${typeof voyLandingAfter === 'function' ? voyLandingAfter(w) : ''}</div>`;
  if (voy.msn) msBattleSheet(el, true);
 }
 
@@ -25557,18 +25995,19 @@ function msScreenRender() {
  msEnsureDesigns();
  const gs = GMAP.msn || (GMAP.msn = {cx: 90, cy: 100, z: 1.5});gs.era = st.era;
  if (!el) {
-  el = document.createElement('div');el.id = 'msnMap';el.className = 'mmap msn';el.setAttribute('role', 'region');el.setAttribute('aria-label', '任務・銀河図');t.appendChild(el);
-  el.innerHTML = `<header class="mm-head ms-head"><button type="button" class="fm-b ic" data-msn="title" aria-label="タイトルへ" title="任務は自動で保存されています">${fmIc('back')}</button><div class="mm-title"><span class="eyebrow" data-ms="eyebrow"></span><h2>銀河図</h2></div><div class="ms-clock"><span>任務の経過</span><b data-ms="clock"></b></div></header><div class="mm-body"><div class="mm-map">${galMapHTML('msn')}</div><aside class="mm-side ms-side" id="msSide" aria-label="任務のメニュー"></aside></div>`;
+  // 2026-12-30 the same page as the one that chooses a battle: the map all over, a card of what is chosen, its button always in sight (docs/planet-picker-2026-12-30.md)
+  el = document.createElement('div');el.id = 'msnMap';el.className = 'mmap msn pp';el.dataset.view = 'map';el.setAttribute('role', 'region');el.setAttribute('aria-label', '任務・銀河図');t.appendChild(el);
+  el.innerHTML = `<div class="mm-map">${galMapHTML('msn')}</div><header class="pp-top ms-head"><button type="button" class="fm-b ic" data-msn="title" aria-label="タイトルへ" title="任務は自動で保存されています">${fmIc('back')}</button><div class="ms-name"><h2>任務</h2><span data-ms="eyebrow"></span></div><span class="sp"></span><div class="ms-clock"><span>任務の経過</span><b data-ms="clock"></b></div></header><div class="pp-chips" data-ms="chips" role="group" aria-label="任務"></div><aside class="mm-side pp-card ms-side" id="msSide" aria-label="任務のメニュー"></aside>`;el.querySelector('.gm').insertAdjacentHTML('beforeend', '<div class="gm-pins" aria-hidden="true"></div>');
   el.querySelector('.gm-svg')?.insertAdjacentHTML('beforeend', '<g class="ms-marks"></g>');
   gmBind('msn', el.querySelector('.gm'));[gs.cx, gs.cy] = gmP(Galaxy.BY[st.home]?.at || [9, 9]);gs.msnEra = null;
  }
- gs.onPick = msPick;el.hidden = false;
- el.querySelector('[data-ms="eyebrow"]').innerHTML = msSeg(esc(`任務 · ${R.FACTIONS[st.faction].name}艦隊 · ${msEraName(st.era)}`));el.querySelector('[data-ms="clock"]').textContent = msClock(st.t);
+ gs.onPick = msPick;el.hidden = false;ppMap('msn', () => ({keys: msPlaces(MS), few: true}));
+ el.querySelector('[data-ms="eyebrow"]').innerHTML = msSeg(esc(`${R.FACTIONS[st.faction].name}艦隊 · ${msEraName(st.era)}`));el.querySelector('[data-ms="clock"]').textContent = msClock(st.t);
  // (the era is the mission's: its map shows that era's territories, and the era switch is hidden)
  if (gs.msnEra !== st.era) { gs.msnEra = st.era; if (typeof gmSetEra === 'function') gmSetEra('msn', st.era); }
  gs.onEra = e => { if (MS && e !== MS.era && typeof gmSetEra === 'function') gmSetEra('msn', MS.era); };
  msSideRender();msMarks(st, el);
- requestAnimationFrame(() => { gmApply('msn'); msMarks(st, el); });
+ requestAnimationFrame(() => { ppPad('msn'); gmApply('msn'); msMarks(st, el); });
 }
 // Our task groups (blue, with their ships ready to sail) and the enemy fleets (red, with their ships) by each system.
 function msMarks(st, el) {
@@ -25578,6 +26017,8 @@ function msMarks(st, el) {
  const pill = (cls, x, n, label) => { const txt = String(n), w = 8 + txt.length * 5.6; return `<g class="ms-mk ${cls}"><title>${esc(label)}</title><rect x="${cls === 'own' ? -w - 6 : 6}" y="-21" width="${w}" height="11" rx="3"/><text x="${cls === 'own' ? -w / 2 - 6 : 6 + w / 2}" y="-12.6">${txt}</text></g>`; };
  g.innerHTML = Object.entries(by).filter(([k]) => Galaxy.BY[k]).map(([k, v]) => { const [px, py] = gmP(Galaxy.BY[k].at); return `<g class="gm-k" data-x="${px}" data-y="${py}" transform="translate(${px} ${py}) scale(${s.toFixed(4)})">${v.tg ? pill('own', 0, v.own, `自軍の任務群 ${v.tg} · 出撃可 ${v.own} 隻`) : ''}${v.foe ? pill('foe', 0, v.foe, `敵艦隊 約 ${v.foe} 隻`) : ''}</g>`; }).join('');
 }
+// Where anything of the mission is: our groups, the enemy's fleets, what was tapped.
+function msPlaces(st) { return st ? [...new Set([...st.foes.map(f => f.sys), ...voyObTgs(st.ob).filter(t => t.ships.length).map(t => msAt(st, t.id)), GMAP.msn?.sel, GMAP.msn?.cur])].filter(k => Galaxy.BY[k]) : []; }
 function msPick(key) {
  const st = MS;if (!st || !Galaxy.BY[key]) return;const f = st.foes.find(x => x.sys === key), t = voyObTgs(st.ob).find(x => msAt(st, x.id) === key && msReadyShips(x).length);
  if (f) { msUI.tab = 'battle'; msUI.foe = f.id; }
@@ -25588,9 +26029,10 @@ function msPick(key) {
 function msSideRender() {
  const side = $('#msSide'), st = MS;if (!side || !st) return;const top = side.scrollTop, gs = GMAP.msn || {};
  const nFoe = st.foes.length, tab = msUI.tab;
- const menu = `<nav class="ms-menu" aria-label="任務"><button type="button" data-msn="tab:patrol" aria-pressed="${tab === 'patrol'}">パトロール<small>任務群で巡回</small></button><button type="button" data-msn="tab:battle" aria-pressed="${tab === 'battle'}">艦隊戦<small>敵艦隊 ${nFoe}</small></button><button type="button" data-msn="orbat">艦隊編成<small>${voyObShips(st.ob).length} 隻</small></button></nav>`;
- const body = tab === 'patrol' ? msPatrolPanel(st) : tab === 'battle' ? msBattlePanel(st) : msFleetPanel(st);
- side.innerHTML = menu + (msUI.report ? msReportHTML(msUI.report) : '') + `<div class="ms-panel">${body}</div>`;side.scrollTop = msUI.report?.fresh ? 0 : top;if (msUI.report) msUI.report.fresh = false;
+ const chip = (k, name, n, on) => `<button type="button" class="pp-chip" data-msn="${k}"${on == null ? '' : ` aria-pressed="${on}"`}><span>${name}</span>${n == null ? '' : `<small>${n}</small>`}</button>`, chips = $('#msnMap [data-ms="chips"]');
+ if (chips) chips.innerHTML = chip('tab:battle', '敵艦隊', nFoe, tab === 'battle') + chip('tab:patrol', 'パトロール', null, tab === 'patrol') + chip('tab:fleet', '艦隊と時間', null, tab !== 'battle' && tab !== 'patrol') + chip('orbat', '艦隊編成', voyObShips(st.ob).length);
+ const body = tab === 'patrol' ? msPatrolPanel(st) : tab === 'battle' ? msBattlePanel(st) : msFleetPanel(st), foes = st.foes.slice().sort((a, b) => a.t0 - b.t0), i = foes.findIndex(x => x.id === msUI.foe), at = tab === 'battle' ? foes[i]?.sys : tab === 'patrol' ? msUI.tg && msAt(st, msUI.tg) : msUI.sel, step = n => `data-msn="foe:${foes[(i + n + foes.length) % foes.length]?.id}"`;
+ side.innerHTML = (Galaxy.BY[at] ? ppHead(at, tab === 'battle' && foes.length > 1 ? ppNav(step(-1), step(1), `<span>敵艦隊</span> ${i + 1} / ${foes.length}`) : '') : '') + (msUI.report ? msReportHTML(msUI.report) : '') + `<div class="ms-panel">${body}</div>`;side.scrollTop = msUI.report?.fresh ? 0 : top;if (msUI.report) msUI.report.fresh = false;
  // The map follows: where the selected group starts from, and the enemy fleet chosen.
  gs.cur = null;gs.sel = null;gs.curTag = '';gs.selTag = '';
  if (tab === 'patrol') { const t = voyObTgs(st.ob).find(x => x.id === msUI.tg); if (t) { gs.cur = msAt(st, t.id); gs.curTag = '出発地'; } }
@@ -25603,7 +26045,7 @@ function msTgLine(st, t) { const r = msReadyShips(t).length, d = t.ships.filter(
 function msFleetPanel(st) {
  const ships = voyObShips(st.ob), dock = ships.filter(sh => sh.dock), next = dock.length ? Math.min(...dock.map(sh => sh.dock.until)) - st.t : 0, tgs = voyObTgs(st.ob).filter(t => t.ships.length);
  const sel = msUI.sel && Galaxy.BY[msUI.sel] ? msUI.sel : null;
- let h = sel ? gmSysCardHTML(sel, `${msHereHTML(st, sel)}<button type="button" class="btn sm ghost" data-msn="unsel">閉じる</button>`) : '';
+ let h = sel ? `<ul class="pp-facts">${ppFacts(sel, st.era).join('')}</ul>${msHereHTML(st, sel)}<button type="button" class="btn sm ghost" data-msn="unsel">閉じる</button>` : '';
  h += `<div class="ms-sum"><p><b>${esc(R.FACTIONS[st.faction].name)}艦隊</b> · ${msSeg(`${msEraName(st.era)} · 母港 ${esc(msSysName(st.home))}`)}</p><p>${msSeg(`${ships.length} 隻 · 出撃可 ${ships.length - dock.length} 隻${dock.length ? ` · ドック・回航 ${dock.length} 隻（次の復帰まで ${msDur(next)}）` : ''}`)}</p><p class="note">${msSeg(`戦果：交戦 ${st.stats.battles} 回（勝利 ${st.stats.won}・敗北 ${st.stats.lost}） · 敵艦撃沈 ${st.stats.sunk} · 拿捕 ${st.stats.captured} · 失った艦 ${st.stats.shipsLost} · パトロール ${st.stats.patrols} 回`)}</p></div>`;
  h += `<h3>任務群</h3><div class="ms-list">${tgs.map(t => `<button type="button" class="ms-row" data-msn="tgp:${t.id}"><b>${esc(t.name)}</b><span>${msTgLine(st, t)}</span></button>`).join('') || '<p class="muted">艦がありません。「艦隊編成」で艦を加えてください。</p>'}</div>`;
  h += msHurtHTML(st);
@@ -25636,16 +26078,16 @@ function msSortiePlan(st,t,sys){const from=msAt(st,t.id);if(from===sys)return {n
 function msSortieEta(st, tgs, sys) { return tgs.reduce((m, t) => {const p=msSortiePlan(st,t,sys);return Math.max(m,p?msJumpSeconds(msHyper(msReadyShips(t)),msAt(st,t.id),p.next):Infinity);}, 0); }
 function msBattlePanel(st) {
  const foes = st.foes.slice().sort((a, b) => a.t0 - b.t0);let f = foes.find(x => x.id === msUI.foe) || foes[0] || null;msUI.foe = f?.id || null;
- let h = '<h3>艦隊戦</h3><p class="note">敵艦隊を選んで任務群を送り、その星系の宙域で戦います。</p>';
- h += `<div class="ms-list">${foes.map(x => { const i = msFoeInfo(x); return `<button type="button" class="ms-pick foe" data-msn="foe:${x.id}" aria-pressed="${x === f}"><b>${esc(msFoeName(x))}</b><span>${msSeg(`${esc(msSysName(x.sys))} · 約 ${i.n} 隻${i.caps ? `（主力艦 ${i.caps}）` : ''} · 撤収まで ${msDur(x.until - st.t)}`)}</span></button>`; }).join('') || '<p class="muted">確認されている敵艦隊はありません。時間を進めると現れます。</p>'}</div>`;
+ const others = `<div class="ms-list">${foes.map(x => { const i = msFoeInfo(x); return `<button type="button" class="ms-pick foe" data-msn="foe:${x.id}" aria-pressed="${x === f}"><b>${esc(msFoeName(x))}</b><span>${msSeg(`${esc(msSysName(x.sys))} · 約 ${i.n} 隻${i.caps ? `（主力艦 ${i.caps}）` : ''} · 撤収まで ${msDur(x.until - st.t)}`)}</span></button>`; }).join('') || '<p class="muted">確認されている敵艦隊はありません。時間を進めると現れます。</p>'}</div>`;
+ let h = f ? '' : `<h3>艦隊戦</h3><p class="note">敵艦隊を選んで任務群を送り、その星系の宙域で戦います。</p>${others}`;
  if (!f) return h;
  const all = voyObTgs(st.ob).filter(t => msReadyShips(t).length), tgs = msSortieTgs(st), ships = tgs.flatMap(msReadyShips), eta = msSortieEta(st, tgs, f.sys), info = msFoeInfo(f), a = voyShipsStrength(ships), r = a > 0 ? info.str / a : 0,intermediate=tgs.some(t=>{const p=msSortiePlan(st,t,f.sys);return p&&p.next!==f.sys;}),firstPlan=tgs[0]&&msSortiePlan(st,tgs[0],f.sys);
  const word = !a ? '' : r > 1.4 ? '敵が優勢' : r > 1.15 ? '敵がやや優勢' : r < .7 ? '自軍が優勢' : r < .87 ? '自軍がやや優勢' : 'ほぼ互角';
- h += `<div class="ms-detail">${gmSysCardHTML(f.sys, msHereHTML(st, f.sys))}<h4>出撃させる任務群</h4><div class="ms-list">${all.map(t => { const r1 = msReadyShips(t), plan=msSortiePlan(st,t,f.sys), et=plan?msJumpSeconds(msHyper(r1),msAt(st,t.id),plan.next):Infinity; return `<label class="ms-tgpick"><input type="checkbox" data-msnpick="${t.id}" ${msUI.pick[t.id] !== false ? 'checked' : ''}><span><b>${esc(t.name)}</b><small>${msSeg(`${esc(msSysName(msAt(st, t.id)))} · 出撃可 ${r1.length} 隻 · ${!Number.isFinite(et)?'航路がありません':et ? `今回の停止 ${msSysName(plan?.next)}まで ${msDur(et)}` : 'この星系にいます'}`)}</small></span></label>`; }).join('') || '<p class="muted">出撃できる艦がいません。</p>'}</div>
+ h += `<div class="ms-detail"><p class="ms-foe"><b>${esc(msFoeName(f))}</b><span>${msSeg(`約 ${info.n} 隻${info.caps ? `（主力艦 ${info.caps}）` : ''} · 撤収まで ${msDur(f.until - st.t)}`)}</span></p><ul class="pp-facts">${ppFacts(f.sys, st.era).slice(0, 3).join('')}</ul>${msHereHTML(st, f.sys)}<h4>出撃させる任務群</h4><div class="ms-list">${all.map(t => { const r1 = msReadyShips(t), plan=msSortiePlan(st,t,f.sys), et=plan?msJumpSeconds(msHyper(r1),msAt(st,t.id),plan.next):Infinity; return `<label class="ms-tgpick"><input type="checkbox" data-msnpick="${t.id}" ${msUI.pick[t.id] !== false ? 'checked' : ''}><span><b>${esc(t.name)}</b><small>${msSeg(`${esc(msSysName(msAt(st, t.id)))} · 出撃可 ${r1.length} 隻 · ${!Number.isFinite(et)?'航路がありません':et ? `今回の停止 ${msSysName(plan?.next)}まで ${msDur(et)}` : 'この星系にいます'}`)}</small></span></label>`; }).join('') || '<p class="muted">出撃できる艦がいません。</p>'}</div>
   <div class="vbal"><span>推定戦力比</span><b>自軍 1 : 敵 ${a ? r.toFixed(2) : '—'}</b><small>${esc(word)}（自軍 ${ships.length} 隻・敵 約 ${info.n} 隻）</small></div>
   ${ships.length > VOY_SHIP_CAP ? `<p class="note bad">一度に出せるのは ${VOY_SHIP_CAP} 隻までです。任務群を減らしてください。</p>` : ''}
-  ${navigationPlanHTML(firstPlan,msSysName)}<div class="ms-go"><button type="button" class="btn primary" data-msn="go" ${ships.length && ships.length <= VOY_SHIP_CAP && Number.isFinite(eta) ? '' : 'disabled'}>${intermediate?'次の必須停止まで進む':esc(msSysName(f.sys))+'へ出撃'}${Number.isFinite(eta)&&eta ? `（今回の移動 ${msDur(eta)}）` : ''}</button></div>
-  <p class="note">敵艦隊は銀河のあちこちの星系に現れ（強さはさまざま）、2〜3日で撤収します。戦場はその星系を中心とする一辺500光年の宙域で、敵は自分の勢力圏の側から、自軍は来た方角から入ります。戦闘のあと、損傷した艦は数日の応急処置を受け、傷んだまま出撃できるようになります。元どおりに直すには、造船台で数週間から数か月の本修理が要ります。撃沈・拿捕された艦は編成から消え、敵のいる星系に残された航行不能艦は放棄されます。拿捕した敵艦は造船台での修理と改装のあと艦隊に加わります。</p></div>`;
+  ${navigationPlanHTML(firstPlan,msSysName)}<div class="ms-go"><button type="button" class="btn primary" data-msn="go" ${ships.length && ships.length <= VOY_SHIP_CAP && Number.isFinite(eta) ? '' : 'disabled'}><span>${intermediate?'次の必須停止まで進む':esc(msSysName(f.sys))+'へ出撃'}</span>${Number.isFinite(eta)&&eta ? `<span class="t">${msDur(eta)}</span>` : ''}</button></div>
+  <p class="note">敵艦隊は銀河のあちこちの星系に現れ（強さはさまざま）、2〜3日で撤収します。戦場はその星系を中心とする一辺500光年の宙域で、敵は自分の勢力圏の側から、自軍は来た方角から入ります。戦闘のあと、損傷した艦は数日の応急処置を受け、傷んだまま出撃できるようになります。元どおりに直すには、造船台で数週間から数か月の本修理が要ります。撃沈・拿捕された艦は編成から消え、敵のいる星系に残された航行不能艦は放棄されます。拿捕した敵艦は造船台での修理と改装のあと艦隊に加わります。</p>${foes.length > 1 ? `<h4>ほかの敵艦隊</h4>${others}` : ''}</div>`;
  return h;
 }
 function msWait(kind) {
@@ -25869,7 +26311,7 @@ document.addEventListener('click', e => {
  if (a === 'bdone' || a === 'bquit') { msBattleExit(a === 'bdone' ? 'done' : 'withdraw'); return; }
  if (!MS) return;
  if (a === 'title') { titleState.panel = null; renderTitle(); return; }
- if (a.startsWith('tab:')) { const k = a.slice(4); msUI.tab = msUI.tab === k ? 'fleet' : k; msUI.sel = null; msSideRender(); const gs = GMAP.msn, at = msUI.tab === 'battle' ? gs?.sel : gs?.cur; if (at) gmCenter('msn', at); return; }
+ if (a.startsWith('tab:')) { const k = a.slice(4); msUI.tab = k; msUI.sel = null; msSideRender(); const gs = GMAP.msn, at = msUI.tab === 'battle' ? gs?.sel : gs?.cur; if (at) gmCenter('msn', at); return; }
  if (a === 'orbat') { msOpenEditor(); return; }
  if (a.startsWith('slip:')) { const id = a.slice(5);if (msToSlip(MS, id === 'all' ? msHurtShips(MS).sort((p, q) => q.hurt.d - p.hurt.d).map(sh => sh.id) : [id])) { msSave(); msSideRender(); } return; }
  if (a === 'report-close') { msUI.report = null; msSideRender(); return; }

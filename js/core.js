@@ -29697,7 +29697,7 @@ function createWorld(opts) {
  const r0 = sector.routes[0], ends = [r0.nodes[r0.nodes.length - 1], r0.nodes[0]], starts = opts.keepEnds ? w.sides.map((sd, i) => ends[i % 2]) : sideStarts(w, sector, w.sides.map((sd, i) => ends[i % 2]));
  w.sides.forEach((sd, i) => { const st = sector.systems[sd.want] ? sd.want : starts[i]; sd.start = st; sd.home = sector.systems.map(x => x.id).sort((a, b) => routeCost(sector, st, a) - routeCost(sector, st, b)).slice(0, 4); });
  for (const x of sector.systems) if (x.belt) delete x.belt;/* (of an earlier battle on the same map) */if (opts.siege) siegeWorld(w, opts.siege);/* 2026-12-26 */
- if (field) w.field = {...field, sys: fieldSystem(sector)};/* 2026-12-29 */
+ if (field) w.field = {...field, sys: fieldSystem(sector, field.world)};/* 2026-12-29 */
  for (const [i, raw] of (opts.fleets || []).entries()) {
   const sd = w.sides[i];if (!sd) continue;const ob = gateGroups(normalizeOrbat(raw), w.designs);
   ob.ctgs.forEach((c, ci) => {
@@ -30505,12 +30505,12 @@ const FIELD = Object.freeze({dist: 200000, min: 60000, max: 400000, deep: 80000,
 const FIELD_FORMS = Object.freeze({staff: 'お任せ', abreast: '横陣', crane: '鶴翼陣', wedge: '楔形陣', oblique: '斜行陣', column: '縦陣', ring: '輪形陣'});
 function normalizeField(f) {
  if (!f || typeof f !== 'object') return null;const d = +f.dist, at = o => { const out = {};for (const [k, p] of Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 80)) if (/^[\w-]{1,24}$/.test(k) && Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) out[k] = fieldClamp(p);return out; };
- return {dist: Number.isFinite(d) && d > 0 ? clamp(Math.round(d), FIELD.min, FIELD.max) : FIELD.dist, sides: [0, 1].map(i => ({form: Object.hasOwn(FIELD_FORMS, f.sides?.[i]?.form) ? f.sides[i].form : 'staff', at: at(f.sides?.[i]?.at), kinds: Object.fromEntries(Object.entries(f.sides?.[i]?.kinds || {}).slice(0, 80).filter(([k, v]) => /^[\w-]{1,24}$/.test(k) && typeof v === 'string' && (FORMATIONS[v] || /^tpl:[\w-]{1,40}$/.test(v))))}))};
+ return {dist: Number.isFinite(d) && d > 0 ? clamp(Math.round(d), FIELD.min, FIELD.max) : FIELD.dist, ...(f.world === true ? {world: true} : {})/* 2026-12-30 at the area's own world (fieldSystem) */, sides: [0, 1].map(i => ({form: Object.hasOwn(FIELD_FORMS, f.sides?.[i]?.form) ? f.sides[i].form : 'staff', at: at(f.sides?.[i]?.at), kinds: Object.fromEntries(Object.entries(f.sides?.[i]?.kinds || {}).slice(0, 80).filter(([k, v]) => /^[\w-]{1,24}$/.test(k) && typeof v === 'string' && (FORMATIONS[v] || /^tpl:[\w-]{1,40}$/.test(v))))}))};
 }
 const fieldOf = (o, g) => { const k = g.tag ?? g.id;return Object.hasOwn(o, k) ? o[k] : null; };
 const fieldClamp = p => [clamp(Math.round(p[0]), -FIELD.deep, 0), clamp(Math.round(p[1]), -FIELD.half, FIELD.half)];
-// The system they meet in: the middle of the main route.
-function fieldSystem(S) { const l = S.routes[0].nodes;return l[l.length >> 1]; }
+// The system they meet in: the middle of the main route; with world, the one the area is named after (2026-12-30, docs/planet-picker-2026-12-30.md: a player who chose a shipyard or a ring of rocks is to fight there). An area of several worlds has no such one.
+function fieldSystem(S, world = false) { const l = S.routes[0].nodes, own = world && S.gal ? S.systems.find(s => s.gal === S.gal) : null;return own ? own.id : l[l.length >> 1]; }
 // Along the line toward side 0's own space, side 0 on that end of it.
 function fieldAxis(w) { const b = sideBearing(w, 0, w.sector.systems[w.field.sys].pos) || (e => e && [-e[0], -e[1]])(sideBearing(w, 1, w.sector.systems[w.field.sys].pos));return b ? norm([-b[0], 0, -b[1]]) : [1, 0, 0]; }
 const fieldFrame = (w, side) => { const a = fieldAxis(w), fw = side ? scale(a, -1) : a;return {fw, right: [-fw[2], 0, fw[0]], o: scale(fw, -w.field.dist / 2)}; };
@@ -30622,7 +30622,7 @@ function fieldLines(w, sys, us, groups, dt, joint) {
  }
  return out;
 }
-const fieldState = w => w.field ? JSON.parse(JSON.stringify({dist: w.field.dist, sides: w.field.sides})) : null;
+const fieldState = w => w.field ? JSON.parse(JSON.stringify({dist: w.field.dist, ...(w.field.world ? {world: true} : {}), sides: w.field.sides})) : null;
 // Before the first step: a side's form, its distance, one group's place. {ok, why}
 function setField(w, side, o) {
  const f = w.field, S = f?.sides[side];if (!f) return {ok: false, why: '陣形を決められるのは、「向かい合って始める」を選んだ時だけです'};if (w.time > 0) return {ok: false, why: '戦いはもう始まっています'};
