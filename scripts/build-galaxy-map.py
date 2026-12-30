@@ -205,7 +205,7 @@ def build(n):
 if __name__ == '__main__':
     name = sys.argv[1]
     size = int(sys.argv[2]) if len(sys.argv) > 2 else 1280
-    quality = int(sys.argv[3]) if len(sys.argv) > 3 else 82
+    quality = int(sys.argv[3]) if len(sys.argv) > 3 else 92
     im = build(size)
     if name.endswith('.webp'):
         im.save(name, quality=quality, method=6)

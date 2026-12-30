@@ -13485,7 +13485,7 @@ const gmP=at=>[at[0]*GM_U,at[1]*GM_U];
 // 2026-12-30 (user「全体の銀河地図の見た目もリアルに変えて」) The sky under the map: a picture of the galaxy made from numbers (scripts/build-galaxy-map.py) and,
 // over it, stars drawn here: more and finer ones the nearer the map is brought, thick where the picture is bright and in its colours. Both are kept only while
 // a map is on screen. When the picture cannot be loaded the map stands on its old region bands.
-const GM_PIC={src:'data/galaxy-map.webp?v=a2a9c02b3b',x:-50.5,y:-36.5,w:280,n:64,img:null,ok:false,bad:false,lum:null,cells:new Map(),sprites:null,wait:null};   // x, y, w: the square it covers (map units)
+const GM_PIC={src:'data/galaxy-map.webp?v=0468e2f407',x:-50.5,y:-36.5,w:280,n:64,img:null,ok:false,bad:false,lum:null,cells:new Map(),sprites:null,wait:null};   // x, y, w: the square it covers (map units)
 const GM_STAR={cell:24,px:92,per:42,levels:9};   // a cell's side at the coarsest level (map units), its least size on screen, the stars tried in it
 const gmSkyOn=new Set();   // what is to be drawn again when the picture comes
 function gmPicLoad(){
@@ -13516,20 +13516,30 @@ function gmSkyPaint(cv,vb,W,H){
   const n=GM_PIC.img.naturalWidth,u=n/GM_PIC.w,x0=Math.max(0,Math.floor((vb[0]-GM_PIC.x)*u)-1),y0=Math.max(0,Math.floor((vb[1]-GM_PIC.y)*u)-1),x1=Math.min(n,Math.ceil((vb[0]+vb[2]-GM_PIC.x)*u)+1),y1=Math.min(n,Math.ceil((vb[1]+vb[3]-GM_PIC.y)*u)+1);
   if(x1>x0&&y1>y0)g.drawImage(GM_PIC.img,x0,y0,x1-x0,y1-y0,(GM_PIC.x+x0/u-vb[0])*k,(GM_PIC.y+y0/u-vb[1])*k,(x1-x0)/u*k,(y1-y0)/u*k);}
  // Stars: each level's cells are half the size of the last's; the finest comes in as its cells open up.
- const at=Math.log2(GM_STAR.cell*k/GM_STAR.px),top=Math.max(0,Math.min(GM_STAR.levels,Math.ceil(at))),glow=gmGlow(),near=Math.min(1,.5+Math.max(0,at)*.22);g.globalCompositeOperation='lighter';
+ const at=Math.log2(GM_STAR.cell*k/GM_STAR.px),top=Math.max(0,Math.min(GM_STAR.levels,Math.ceil(at))),glow=gmGlow(),near=Math.min(1,.5+Math.max(0,at)*.22),dots=Array.from({length:32},()=>[]);g.globalCompositeOperation='lighter';
  for(let L=0;L<=top;L++){const c=GM_STAR.cell/2**L,come=L===top&&L>0?Math.max(0,Math.min(1,at-L+1)):1,lift=Math.min(1.5,.72+.2*(at-L));if(come<.03)continue;
   for(let j=Math.floor(vb[1]/c),j1=Math.floor((vb[1]+vb[3])/c);j<=j1;j++)for(let i=Math.floor(vb[0]/c),i1=Math.floor((vb[0]+vb[2])/c);i<=i1;i++){const a=gmStars(L,i,j);
    for(let q=0;q<a.length;q+=4){const b=a[q+2],x=(a[q]-vb[0])*k,y=(a[q+1]-vb[1])*k,z=.7+.9*b,al=Math.min(1,(.20+.8*b)*lift*near)*come;
     if(b>.55){const e=(3+6*b)*Math.min(1.25,.7+.2*Math.max(0,at-L));g.globalAlpha=al;g.drawImage(glow[a[q+3]],x-e,y-e,e*2,e*2);}
-    else{g.globalAlpha=al;g.fillStyle=`rgb(${GM_TINT[a[q+3]]})`;g.fillRect(x-z/2,y-z/2,z,z);}}}}
+    else dots[a[q+3]*8+Math.min(7,Math.floor(al*8))].push(x-z/2,y-z/2,z);}}}
+ for(let i=0;i<32;i++){const o=dots[i];if(!o.length)continue;g.globalAlpha=(i%8+.6)/8;g.fillStyle=`rgb(${GM_TINT[i>>3]})`;for(let q=0;q<o.length;q+=3)g.fillRect(o[q],o[q+1],o[q+2],o[q+2]);}
  g.globalAlpha=1;g.globalCompositeOperation='source-over';return true;}
+// The sky follows the map without being drawn for every frame: it is drawn a little wider than the screen, moved and stretched with the map, and drawn
+// again when its edge comes near, when it is stretched too far, and once the map has come to rest. o: {cv, view: what is drawn, k0: its css px a map unit}.
+const GM_SKY={rim:.15,out:.80,in:1.28,rest:150};
+function gmSkyFollow(o,vb,W,H,again){
+ const k=W/vb[2],v=o.view,q=v&&k/o.k0,ok=v&&o.at===GM_PIC.ok&&o.W===W&&o.H===H&&q>GM_SKY.out&&q<GM_SKY.in&&v[0]<=vb[0]&&v[1]<=vb[1]&&v[0]+v[2]>=vb[0]+vb[2]&&v[1]+v[3]>=vb[1]+vb[3];
+ clearTimeout(o.rest);let drawn=true;
+ if(!ok){const m=GM_SKY.rim,w=W*(1+2*m),h=H*(1+2*m),to=[vb[0]-vb[2]*m,vb[1]-vb[3]*m,vb[2]*(1+2*m),vb[3]*(1+2*m)];drawn=gmSkyPaint(o.cv,to,w,h);Object.assign(o,{view:to,k0:k,at:GM_PIC.ok,W,H});o.cv.style.width=w+'px';o.cv.style.height=h+'px';}
+ else if(Math.abs(q-1)>.004)o.rest=setTimeout(()=>{o.view=null;again();},GM_SKY.rest);
+ o.cv.style.transform=`translate(${((o.view[0]-vb[0])*k).toFixed(2)}px,${((o.view[1]-vb[1])*k).toFixed(2)}px) scale(${(k/o.k0).toFixed(5)})`;return drawn;}
 // The sky of one map (its canvas under the SVG), and giving it back when the map is off the screen.
 function gmSky(ctx){
  const st=GMAP[ctx],root=st?.root,cv=root?.querySelector?.('.gm-cv');if(!cv||!st.vb)return;
- if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();
- root.classList.toggle('nopic',!gmSkyPaint(cv,st.vb,st.cw,st.ch)||GM_PIC.bad);}
+ if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();if(st.sky?.cv!==cv)st.sky={cv};
+ root.classList.toggle('nopic',!gmSkyFollow(st.sky,st.vb,st.cw,st.ch,st.skyAgain)||GM_PIC.bad);}
 function gmSkyFree(ctx){
- const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);gmPicDrop();}
+ const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.sky){clearTimeout(st.sky.rest);st.sky=null;}if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);gmPicDrop();}
 function gmPicDrop(){if(gmSkyOn.size)return;if(GM_PIC.img)GM_PIC.img.src='';GM_PIC.img=null;GM_PIC.wait=null;GM_PIC.ok=false;GM_PIC.cells.clear();}
 function gmCR(pts,closed){
  const n=pts.length;if(n<2)return '';const P=i=>closed?pts[((i%n)+n)%n]:pts[Math.max(0,Math.min(n-1,i))],f=v=>v.toFixed(1);
