@@ -1604,9 +1604,17 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uAxis;uniform vec4 uB;uniform vec3 uCol;varying vec2 vP;
+uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uAxis;uniform vec4 uB;uniform vec3 uCol;uniform vec4 uHole;varying vec2 vP;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float v2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+// 2026-12-30 (docs/belt-base-2026-12-30.md) From near enough its larger rocks one by one, as those of a battle's field (Rocks.RULES) are drawn beyond the field, which is left to them (uHole: its middle from the planet's, m, and its radius): at most one in a square of c m, the squares turned by t,
+// r0 to r1 of the square across its middle, as a ball seen along rd. x: how much of the point it covers, yzw: its light.
+vec3 h3v(vec2 p){vec3 q=fract(p.xyx*vec3(0.1031,0.1030,0.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+vec4 stones(vec2 m,vec2 t,vec3 e1,vec3 e2,vec3 rd,float c,float r0,float r1,float d,float px){
+ if(px>1.4*c*r1)return vec4(0.0);vec2 g=vec2(t.x*m.x-t.y*m.y,t.y*m.x+t.x*m.y)/c;float row=floor(g.y),off=h2(vec2(row,c*0.01))*7.0;/* each row of squares set off by itself: they stand in no lines */g.x+=off;vec2 i=floor(g);vec3 z=h3v(i+3.7);if(z.z>d)return vec4(0.0);float a=z.x,b=z.y,k=z.z,r=mix(r0,r1,b*sqrt(b)),aa=px/(c*r);if(aa>1.4)return vec4(0.0);vec2 q=0.5+(h3v(i+171.3).xy-0.5)*(1.0-2.0*min(0.46,1.6*r+0.02));/* room about it: seen aslant it reaches over more of the plane */
+ vec2 f=(g-i-q)/r;f=vec2(t.x*f.x+t.y*f.y,t.x*f.y-t.y*f.x);vec3 v=e1*f.x+e2*f.y;v-=rd*dot(v,rd);if(dot(v,v)>1.36*(1.0+aa)*(1.0+aa)||length(m-f*c*r-uHole.xy)<uHole.w)return vec4(0.0);/* most of the ring is between the rocks */float l=length(v)*(0.86+0.42*v2(v.xy*1.7+v.z+a*61.0));if(l>1.0+aa)return vec4(0.0);
+ float up=sqrt(max(0.0,1.0-min(1.0,l*l))),near=1.0-smoothstep(0.03,0.2,aa);vec3 at=v-rd*up,n=at*(0.8+0.5*v2(v.yz*2.6+b*47.0));if(near>0.0)n+=near*0.55*(vec3(v2(at.yz*3.1+at.x*2.3+a*31.0),v2(at.zx*3.1+at.y*2.3+b*17.0),v2(at.xy*3.1+at.z*2.3+k*23.0))-0.5);n=normalize(n);vec3 col=mix(mix(vec3(0.20,0.187,0.172),vec3(0.265,0.225,0.185),a),vec3(0.165,0.17,0.18),step(0.72,a))*(0.82+0.5*fract(b*7.3));
+ return vec4((1.0-smoothstep(1.0-min(0.9,aa),1.0+aa,l))*(1.0-smoothstep(0.7,1.4,aa)),col*(uSunCol*2.6*max(0.0,dot(n,uSun))+0.10));}
 float bands(float u){float e=smoothstep(0.0,0.07,u)*(1.0-smoothstep(0.90,1.0,u));return e*(0.30+0.85*smoothstep(0.22,0.70,0.5*v2(vec2(u*9.0,3.0))+0.3*v2(vec2(u*27.0,9.0))+0.2*v2(vec2(u*80.0,5.0))))*(1.0-0.75*smoothstep(0.035,0.0,abs(u-0.61)));}
 void main(){
  vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w),o=(uEye-uPC)/uR;float B=dot(o,rd),h=B*B-dot(o,o)+1.0;bool hit=h>=0.0&&B<=0.0;float tp=hit?-B-sqrt(h):1e9;vec4 c=vec4(0.0);
@@ -1620,7 +1628,12 @@ void main(){
   float grain=1.0-uB.w,rock=clamp(1.0+grain*g*2.2,0.0,2.4);d=clamp(d*uB.z*rock,0.0,0.96)*smoothstep(0.0,0.004,tr);
   float q=dot(p,uSun);vec3 off=p-uSun*q;float dark=q<0.0?smoothstep(0.985,1.01,length(off)):1.0,side=dot(uAxis,uSun)*dot(uAxis,-rd)>0.0?1.0:0.62;/* seen from its unlit side it shines only through */
   float ph=0.55+0.45*pow(0.5+0.5*dot(rd,-uSun),1.5);vec3 lit=uCol*(0.72+0.45*v2(vec2(u*40.0,1.0)))*(0.85+0.30*g*grain)*(vec3(0.015)+uSunCol*1.25*side*ph*(0.35+0.65*sqrt(abs(dot(uAxis,uSun))))*dark);
-  float al=d+c.a*(1.0-d);c=vec4((1.0-exp(-lit*1.25))*d/max(1e-4,al),al);}}
+  float al=d+c.a*(1.0-d);c=vec4((1.0-exp(-lit*1.25))*d/max(1e-4,al),al);
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+  float by=1.0-smoothstep(0.006,0.03,tr),flat_=smoothstep(0.13,0.32,abs(dn));if(by*flat_>0.0){vec2 m=vec2(dot(p,e1),dot(p,e2))*uR;float px=tr*uPix*uR,w0=min(0.8,bands(u)*uB.z*1.05);c.a*=1.0-0.55*by*flat_*grain;
+   for(int i=0;i<3;i++){vec4 s;if(i==0)s=stones(m,vec2(0.9553365,0.2955202),e1,e2,rd,2300.0,0.10,0.22,w0,px);else if(i==1)s=stones(m,vec2(0.6216100,0.7833269),e1,e2,rd,4300.0,0.11,0.24,w0,px);else s=stones(m,vec2(-0.2659639,0.9639830),e1,e2,rd,8300.0,0.11,0.23,w0,px);s.x*=by*flat_;if(s.x>0.0){float z=s.x+c.a*(1.0-s.x);c=vec4(mix(c.rgb*c.a,1.0-exp(-s.yzw*1.25*dark),s.x)/max(1e-4,z),z);}}}
+#endif
+ }}
  gl_FragColor=uVeil>0.0?vec4(c.rgb*c.a*uVeil,1.0):c;}`;
 // 2026-12-22 #181 (user「車両の試験は地上で行って。」) The ground near the eye in a vehicle's trial, with the day's sky over it. It covers the
 // planet of FS_PLANET near the ground and gives way to it as the eye climbs (the air thins at FS_PLANET's own rate). The planet's centre is some 6,000 km away, too far for a 32-bit float to tell a metre: the height of
@@ -3785,7 +3798,10 @@ class Renderer {
   }
   drawBelt(m, q) {
     const b = q.belt; if (!b) return; const at = this.ballSquare(m, q.center, q.radius * b[1] * 1.01); if (!at) return; const p = this.skyProgram('pbelt', FS_BELT, m, q); if (!p) return; const gl = this.gl;
-    gl.uniform3fv(p.u.uAxis, q.axis || [0, 1, 0]); gl.uniform4f(p.u.uB, b[0], b[1], b[2], b[4]); gl.uniform3fv(p.u.uCol, b[3]); this.fillSquare(p, at);
+    gl.uniform3fv(p.u.uAxis, q.axis || [0, 1, 0]); gl.uniform4f(p.u.uB, b[0], b[1], b[2], b[4]); gl.uniform3fv(p.u.uCol, b[3]);
+    // where a battle's own rocks lie (hole: [its middle in the picture, its radius]), along the two ways of the ring's plane that the program measures by
+    if (p.u.uHole) { const h = q.hole, A = q.axis || [0, 1, 0], cr = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], u1 = cr(A, Math.abs(A[1]) < .9 ? [0, 1, 0] : [1, 0, 0]), l = Math.hypot(...u1) || 1, e1 = u1.map(v => v / l), e2 = cr(A, e1), d = h ? [0, 1, 2].map(i => h[0][i] - q.center[i]) : [0, 0, 0], dt = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2]; gl.uniform4f(p.u.uHole, dt(d, e1), dt(d, e2), 0, h ? h[1] : 0); }
+    this.fillSquare(p, at);
   }
   drawPlanet(m, planet, near) {
     if (planet.moon) return this.drawMoon(m, planet); const gl = this.gl, square = this.ballSquare(m, planet.center, planet.radius * Math.max(1.07, planet.ring?.[1] || 0)); if (!square) return planet.belt && this.drawBelt(m, planet);
