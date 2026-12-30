@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{n: before-room, g: room, ref: main}, {n: after-title, g: title, ref: claude/passphrase-title-2026-12-31}, {n: after-room, g: room, ref: claude/passphrase-title-2026-12-31}, {n: after-title-webkit, g: title, ref: claude/passphrase-title-2026-12-31, b: webkit}, {n: before-title, g: title, ref: main}]
+        j: [{n: t1, g: title, ref: claude/passphrase-title-2026-12-31, o: 'landApp,landSaf,l844,portApp'}, {n: room2, g: room, ref: claude/passphrase-title-2026-12-31}]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
@@ -27,4 +27,4 @@ jobs:
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" BROWSER=${{ matrix.j.b || 'chromium' }}
-          GROUP=${{ matrix.j.g }} node s/.github/ui-shots/shots.cjs http://127.0.0.1:8765/
+          ONLY=${{ matrix.j.o }} GROUP=${{ matrix.j.g }} node s/.github/ui-shots/shots.cjs http://127.0.0.1:8765/
