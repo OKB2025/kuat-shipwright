@@ -2813,7 +2813,6 @@ function snapDecksAfterEdit(before){try{if(before!==undefined&&before===deckBoxe
 // and やり直し show that at once and the Worker drops what it was at; it then brings its own copy in line behind (view.settled: no figures are worked out again). Only references are held; an answer brings new only what
 // changed (YardWire), so a step weighs what its edit changed. The oldest go once the kept ones weigh more than KEPT_BYTES together.
 const KEPT_BYTES = 96e6, KEPT_STEPS = 12, KEPT_PHONE = 24e6/* 2026-12-30 on a phone, where the page is ended for taking too much: what weighs more than this is worked out again */, keptResults = new Map();
-const heavyPage=()=>!!(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
 const privatesOf = o => { const out = {}; for (const k of Object.keys(o)) if (k[0] === '_') out[k] = o[k]; return out; };
 function resultsNow() {
   if (!ship?._client || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
@@ -2826,7 +2825,7 @@ function resultsNow() {
 function keepResults(step, kept) {
   if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
   let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
-  const phone = heavyPage(); for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= q.bytes; }
+  const phone = typeof heavyPage === 'function' && heavyPage(); for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= q.bytes; }
 }
 // The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
 function showKept(kept) {
@@ -11049,6 +11048,7 @@ function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t
 function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=C.CRAFT_COMPOSITE.fullAt?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
 // 2026-12-30 (user「MC-70も重い、公試に出そうとするとiPhone特有の再読み込みが入る」; docs/trial-memory-2026-12-30.md): a phone's browser ends a page that takes too much memory and loads it again. On a phone (a coarse primary
 // pointer) the trial of the design on the screen loads lean: the Worker makes the trial's model and nothing beside it (engine.js fleetJob), and the design screen's meshes leave the graphics memory for as long as the trial is on.
+const heavyPage=()=>!!(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
 function trialPark(){if(!view||trial.parked||!heavyPage()||!ship)return;trial.parked=true;for(const k of Object.keys(meshStore.geos||{}))view.drop?.(k);}
 function trialUnpark(){if(!trial.parked)return;trial.parked=false;uploadStored();}
 // The page that was ended while a trial was loading, or in its first moments, comes back to the title. The mark is of this tab and is taken away once the trial has run a while, ends, or the page is left in the ordinary way.
