@@ -495,7 +495,9 @@ function meshPartsRanged(s, opt) {
   return m;
 }
 // In steps (2026-12-28): between two groups of meshes an edit that waits is let in and drops the rest (handleUpdate).
+const FITS_MOST = 250;/* ★ guns beyond which a phone does not keep the shape of each (as DRAFT_GUNS, js/app.js) */
 function* geometryPass(job, flags) {
+  G.keepFits(!(job.apart && ship.fits.length > FITS_MOST));
   const transfer = [], geos = {}, out = {type: 'geometry', gen: job.gen, geos, transfer};
   const t0 = now();
   if (flags.hull) {
@@ -600,6 +602,7 @@ const abandoned = [];
 function phaseYield() { return new Promise(resolve => setTimeout(resolve, 0)); }
 // 2026-12-28 (user「前の計算を終えてから次にではなく直接今の状態を計算するようにして」): long work in steps (Core.steppedWork). Every STEP_MS the messages that wait are let in, and an edit among them drops the
 // rest: null. What was kept with the design along the way (zones, solids, sections) serves the next pass. done: the answer of work that has none.
+const SOLID_ROOM = 64e6;/* ★ bytes: beyond it the solids' library gives its memory back in the middle of the work as well (144 MB in the figures of a ship of 952 guns, docs/great-guns-2-2026-12-30.md) */
 const STEP_MS = 25, EDIT_WAITS = () => queue.some(j => j.type === 'update');
 // A placement that is being tried waits for its own check alone, not for the figures of the design before it: it works on a copy of its own (placementCandidate).
 async function placementsFirst() {
@@ -612,7 +615,7 @@ async function runJob(job, run) {
 }
 async function inSteps(steps, stop, done) {
   const work = C.steppedWork(steps); let began = now(), step;
-  while (!(step = work.next()).done) if (now() - began > STEP_MS) { await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
+  while (!(step = work.next()).done) if (now() - began > STEP_MS) { C.solidRest?.(SOLID_ROOM); await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
   return step.value ?? done;
 }
 function abandonedAt(job, phase) { abandoned.push({gen: job.gen, phase}); if (abandoned.length > 32) abandoned.shift(); }

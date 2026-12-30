@@ -6639,6 +6639,8 @@ const gunsLeft=(mm,spans)=>spans?.length?mm.guns.filter((g,i)=>!spans.some(([s,n
 const gunSpans=(mm,spans)=>{const E=mm.each;if(!E||!spans)return spans;const at=i=>E[Math.min(i,E.length-1)];return spans.map(([s,n])=>[at(s),at(s+n)-at(s)]);};
 // The name carries a print of the points, faces and colours, so that two shapes with one name are one shape, whichever build of the game made them.
 function shapeName(key,g){let a=2166136261;for(const v of [g.pos.subarray(0,g.n*3),g.nor.subarray(0,g.n*3),g.uv.subarray(0,g.n*2),g.col.subarray(0,g.n*4),g.idx.subarray(0,g.ni)])for(const b of new Uint8Array(v.buffer,v.byteOffset,v.byteLength))a=Math.imul(a^b,16777619);return key+'#'+(a>>>0).toString(16);}
+// 2026-12-30 (docs/great-guns-2-2026-12-30.md) Each gun's shape as it stands on the ship is kept for the next edit: 150 MB for the 952 guns of a Subjugator, beside the shape of all of them together. On a phone the guns of such a ship are made anew.
+let FITS_KEPT=true;const keepFits=on=>{FITS_KEPT=on;};
 const PLAIN_FIT_CACHE=new WeakMap();
 function appendPlainFit(g,f){
  const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PLAIN_FIT_CACHE.get(f);
@@ -6646,7 +6648,7 @@ function appendPlainFit(g,f){
   // These models have no fitting atlas. Keep their UVs within its metal panel,
   // so triangle interiors cannot sample the separate dark window band.
   if(!meshAsset(id).paletteCodes)plainMetalUv(mesh);
-  item={key,mesh};PLAIN_FIT_CACHE.set(f,item);}
+  item={key,mesh};if(FITS_KEPT)PLAIN_FIT_CACHE.set(f,item);}
  appendGeo(g,item.mesh);
 }
 function plainMetalUv(mesh){for(let i=0;i<mesh.n;i++){mesh.uv[i*2]=UV_WHITE[0]+C.clamp(mesh.uv[i*2],0,1)*(UV_WHITE[2]-UV_WHITE[0]);mesh.uv[i*2+1]=UV_WHITE[1]+C.clamp(mesh.uv[i*2+1],0,1)*(UV_WHITE[3]-UV_WHITE[1]);}}
@@ -6803,7 +6805,7 @@ const PROCEDURAL_TURRET_PAINT_CACHE=new WeakMap();
 function appendProceduralTurret(g,f){const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PROCEDURAL_TURRET_PAINT_CACHE.get(f);
  if(!item||item.key!==key){const body=FIT_SKIP_BODY,ped=FIT_SKIP_PED;let mesh;
   try{FIT_SKIP_BODY=null;FIT_SKIP_PED=new Set([f.id]);mesh=meshFits({fits:[f]},null,null,[f],true);}finally{FIT_SKIP_BODY=body;FIT_SKIP_PED=ped;}
-  applyTurretPaint(mesh);item={key,mesh};PROCEDURAL_TURRET_PAINT_CACHE.set(f,item);}appendGeo(g,item.mesh);
+  applyTurretPaint(mesh);item={key,mesh};if(FITS_KEPT)PROCEDURAL_TURRET_PAINT_CACHE.set(f,item);}appendGeo(g,item.mesh);
 }
 function appendFamilyReference(g,f){
  const id=f.skinAsset||C.FITS[f.k].asset,render=turretRenderAsset(id),a=render.asset,key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=FAMILY_REFERENCE_CACHE.get(f);
@@ -6823,7 +6825,7 @@ function appendFamilyReference(g,f){
     const gradient=c.map((v,k)=>(raw.pos[i*3+k]*a.size[k]+a.c[k]-v)/(part.normalRadiiM[k]**2)),tip=c.map((v,k)=>(v+gradient[k]-a.c[k])/a.size[k]),n=C.norm(C.sub(point(tip),worldCenter));
     for(let j=0;j<3;j++)mesh.nor[i*3+j]=n[j]*127;
    }}
-  mesh.drawElevationIndexStart=a.elevationIndexStart;if(Number.isInteger(a.traverseIndexStart))mesh.drawTraverseIndexStart=a.traverseIndexStart;item={key,mesh};FAMILY_REFERENCE_CACHE.set(f,item);}
+  mesh.drawElevationIndexStart=a.elevationIndexStart;if(Number.isInteger(a.traverseIndexStart))mesh.drawTraverseIndexStart=a.traverseIndexStart;item={key,mesh};if(FITS_KEPT)FAMILY_REFERENCE_CACHE.set(f,item);}
  if(g.ni===0){g.drawElevationIndexStart=item.mesh.drawElevationIndexStart;if(Number.isInteger(item.mesh.drawTraverseIndexStart))g.drawTraverseIndexStart=item.mesh.drawTraverseIndexStart;}
  appendGeo(g,item.mesh);
 }
@@ -9362,6 +9364,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {keepFits, linkSpans, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
