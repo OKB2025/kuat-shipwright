@@ -107,6 +107,7 @@
  "nebula": {"name": "Nebula-class Star Destroyer", "short": "Nebula"},
  "nebulon_b": {"name": "Nebulon-B Escort Frigate (New Republic)", "short": "Nebulon-B"},
  "nebulon_b_imperial": {"name": "Nebulon-B Escort Frigate (Empire)", "short": "Nebulon-B"},
+ "novator": {"name": "Novator-class Mobile Dockyard", "short": "Novator"},
  "nu_shuttle": {"name": "Nu-class Attack Shuttle", "short": "Nu Shuttle"},
  "og_9": {"name": "OG-9 Homing Spider Droid", "short": "OG-9"},
  "orbital_spaceport": {"name": "Orbital Spaceport", "short": "Orbital Spaceport"},

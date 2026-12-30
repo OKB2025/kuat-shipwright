@@ -16580,3 +16580,14 @@ Object.assign(root.KS_EN.messages,{
  "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <mobile-dock-2026-12-30> ships under a mobile dock's cranes
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "{0}：{1}に入った。クレーンで補給を受ける": "{0}: in {1}; its cranes hand over supplies",
+ "{0}：{1}での補給を終えた": "{0}: resupplied at {1}",
+ "{0}の補給物資が尽きた": "{0} has no supplies left",
+ "{0}：補給のため{1}へ": "{0}: making for {1} for supplies",
+ "{0}：{1}が行動不能になり、補給が止まった": "{0}: {1} is disabled; resupply has stopped",
+ "入渠：{0} / {1} 隻（{2}） · クレーン {3} 基 · 補給物資 {4} t": "In dock: {0} / {1} ({2}) · {3} cranes · Supplies {4} t",
+ "入渠：{0} / {1} 隻 · クレーン {2} 基 · 補給物資 {3} t": "In dock: {0} / {1} · {2} cranes · Supplies {3} t"
+ });
+})(typeof window!=='undefined'?window:globalThis);

@@ -20668,7 +20668,7 @@ function voyShipCard(sel) {
 function voyCarriedTacHTML(u) { return voyMooringHTML(u) + voyCarriedShipsHTML(u) + voyHatchHTML(u); }
 // 2026-12-27 The ships at a station's berths, and its stores of craft and parts.
 function voyMooringHTML(u) {
- const n = u.p.berths?.length;if (!n || u.side !== 0 || !R.alive(u)) return '';const at = R.mooringTaken(voy.w, u).filter(q => q.x.moored);
+ const n = u.p.berths?.length;if (!n || u.side !== 0 || !R.alive(u)) return '';const at = R.mooringTaken(voy.w, u).filter(q => q.x.moored);if (u.p.cranes?.length) return `<p class="vs-sub">入渠：${at.length} / ${new Set(u.p.berths.map(b => b.k === 'crane' ? b.n[0] : b.id)).size} 隻${at.length ? '（' + at.map(q => esc(q.x.name)).join('・') + '）' : ''} · クレーン ${u.p.cranes.length} 基 · 補給物資 ${num(Math.round(R.depotStart(u)))} t</p>`;/* 2026-12-30 */
  return `<p class="vs-sub">係留：${at.length} / ${n} 隻${at.length ? '（' + at.map(q => esc(q.x.name)).join('・') + '）' : ''}${u.info?.cargo > 0 ? ` · 予備の艦載機と部品 ${num(Math.round(R.depotStart(u)))} t` : ''}</p>`;
 }
 function voyCarriedShipsHTML(u) {

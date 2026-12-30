@@ -18072,11 +18072,11 @@ function dockState(host,u){
  return best;
 }
 // How much a ship has lost that a dock would restore (0 to 1): the worst of hull, crew, launcher rounds, modules and stored energy.
-function dockNeed(u){
+function dockNeed(u,supplies=false/* 2026-12-30 what a dock's cranes hand over: no repair */){
  if(!u||u.dead)return 0;const p=u.p||{},mods=p.modules||[],frac=(a,b)=>b>0?clamp(1-a/b,0,1):0;let need=0;
- const hpMax=Array.isArray(u.sec)&&u.sec.length?u.sec.reduce((n,x)=>n+Math.max(0,x.max),0):0;need=Math.max(need,frac(Array.isArray(u.sec)&&u.sec.length?u.sec.reduce((n,x)=>n+Math.max(0,x.s),0):0,hpMax));
+ const hpMax=supplies?0:Array.isArray(u.sec)&&u.sec.length?u.sec.reduce((n,x)=>n+Math.max(0,x.max),0):0;need=Math.max(need,frac(Array.isArray(u.sec)&&u.sec.length?u.sec.reduce((n,x)=>n+Math.max(0,x.s),0):0,hpMax));
  need=Math.max(need,frac(u.crew||0,p.crewMax??p.crewNeed??0));
- let st=0,have=0;for(let i=0;i<mods.length;i++)if(mods[i].k==='launcher'){st+=mods[i].stock||0;have+=u.ammo?.[i]||0;}need=Math.max(need,frac(have,st));
+ let st=0,have=0;for(let i=0;i<mods.length;i++)if(mods[i].k==='launcher'){st+=mods[i].stock||0;have+=u.ammo?.[i]||0;}need=Math.max(need,frac(have,st));if(supplies)return need;
  if(Array.isArray(u.mods)&&mods.length){const hurt=u.mods.reduce((n,v,i)=>n+(mods[i].k==='hull'?0:1-clamp(v,0,1)),0),count=mods.filter(m=>m.k!=='hull').length;need=Math.max(need,count?hurt/count:0);}
  if(u.out)need=1;return need;
 }
@@ -30595,7 +30595,7 @@ function orderJump(w, gid, dest) {
  g.sidestep = null;/* it stands: the count of side-steps is kept while it waits for its docking ships (Opus review of J12-b: reset here, the
    wait gave it its three side-steps again on every retry) and starts again only once it goes on (below) */
  // 2026-12-27 Ships at a station's berths, or on their way to one, are let go first.
- { let held = false;for (const id of g.units) { const h = w.units.get(id);if (!alive(h) || !h.order?.works) continue;for (const {x} of mooringTaken(w, h)) { if (x.moored) held = true;else { x.order = {...x.order, type: 'group'};delete x.order.target;delete x.order.berth; } }h.order = {...h.order, type: 'group'};delete h.order.works; }/* 2026-12-30 a dock lets out the ships that lie in it */
+ { let held = false;for (const id of g.units) { const h = w.units.get(id);if (!alive(h) || !h.p.cranes || !(h.p.maxSpeed > 0)) continue;for (const {x} of mooringTaken(w, h)) { if (x.moored) held = true;else { x.order = {...x.order, type: 'group'};delete x.order.target;delete x.order.berth; } }if (h.order?.works) { h.order = {...h.order, type: 'group'};delete h.order.works; } }/* 2026-12-30 a dock lets out the ships that lie in it */
   for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || !u.moored && u.order?.berth == null) continue;u.order = {...u.order, type: 'group'};delete u.order.target;if (u.moored) held = true;else delete u.order.berth; }
   for (const id of g.units) { const u = w.units.get(id);if (!alive(u) || u.moored || u.out || !ringInside(w, u)) continue;held = true;u.order = {...u.order, type: 'move', point: ringLeave(u), leave: true}; }/* 2026-12-28 out of the harbour in the ring first */
   for (const id of g.units) { const u = w.units.get(id);if (alive(u) && u.order?.leave && !ringInside(w, u)) { u.order = {...u.order, type: 'group'};delete u.order.point;delete u.order.leave; } }
@@ -33534,7 +33534,7 @@ function moveShips(w, sys, us, byId, sysOf, plan, inc, dt, peace = false) {
   { const pl = plan.get(u.id);if (pl?.part) want = add(want, pl.part); }/* 2026-12-30 making room for the bows as they come about together */
   // 2026-12-04 Q-15 cross slowly, as in the fleet battle (C.shieldCrossCap): not on a run in to ram, spooling or with a beam on another ship
   if (!charge && !u.jump && !u.tractor) want = C.shieldCrossCap(u, want, us.filter(x => x !== u && x.side !== u.side && alive(x) && !x.warp && !x.out), acc0, crossFloors, 2 * dt/* as in the fleet battle */);
-  { const by = x => x.id === ramming || dockingAt(w, u, x) || dockingAt(w, x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */, stowed = C.cruising(u) && !C.craftUnit(u) && !charge;
+  { const by = x => x.id === ramming || dockingAt(w, u, x) || dockingAt(w, x, u) || dockAbeam(u, x) || dockAbeam(x, u) || u.tractor?.mode === 'capture' && u.tractor.target === x.id || x.tractor?.mode === 'capture' && x.tractor.target === u.id/* v30 a boarding ship comes right beside its target */, stowed = C.cruising(u) && !C.craftUnit(u) && !charge;
    const pier = u.order?.type === 'dock' && u.order.berth != null && byId.get(u.order.target), home = !!w.sector?.systems?.[sys]?.berth && (ringIn(u.pos, 1500) || dest && ringIn(dest)), through = home || w.doors && doorsIn(w, sys).some(h => doorPasses(h, u)) ? us.filter(x => !(x.door && doorPasses(x, u)) && !(home && x.fixed)) : null;/* 2026-12-28 in line with a dock's gate its frame is nothing to go round, nor are the harbour's tiers for who goes about in it (ringWay takes it round them) */want = C.hullAvoid(u, through || clearOf, want, by, stowed);if (stowed) want = C.stowedKeepOff(u, through || us, want, acc0, dt, by, start);/* 2026-12-28 */ }
   if (field) want = rockGuard(field, u, want, C.stowedAccelNow(u, acc, acc0), dt);
   if (climb0 && !climbed) { const most = turnRate * dt, side = angle(u.yaw - yaw0) * Math.cos(climb0), left = Math.max(most * .3, Math.sqrt(Math.max(0, most * most - side * side)))/* what the turn round leaves of it */;u.climb = climb0 - clamp(climb0, -left, left);turnNeed = Math.max(turnNeed, Math.abs(climb0) / Math.max(1e-9, (u.p.turnRate || 0) * C.craftTurnSupport(u) * dt)); }/* 2026-12-28 with nowhere to go up or down to, it comes back to the level */if (u.climb != null && Math.abs(u.climb) < 1e-4) delete u.climb;if (climb0 || u.climb) u._rise = Math.abs((u.climb || 0) - climb0) > 1e-7;else if (u._rise != null) delete u._rise;/* its bow is coming up or down: the system does not go to rest under it */
@@ -36902,7 +36902,7 @@ function dockFreed(w, h) { if (!h.order?.works || mooringTaken(w, h).length) ret
 // The supplies its cranes put over in dt to the ship u that lies in their reach, out of the dock's stores; each crane serves the ship whose place is nearest to it.
 function craneSupply(w, h, u, seat, dt) {
  const mine = C.dockReach(h.p, seat, u.p).filter(q => dockCrane(h, q.i) && !mooringTaken(w, h, u).some(o => { if (o.x.moored?.phase !== 'held' || !craneBerth(h, o.i)) return false;const x = h.p.cranes[q.i].p[0], a = Math.abs(h.p.berths[u.moored.i].p[0] - x), b = Math.abs(h.p.berths[o.i].p[0] - x);return b < a && C.dockReach(h.p, moorSeat(h, h.p.berths[o.i], o.x.p), o.x.p).some(z => z.i === q.i); }));u.moored.cranes = mine.map(q => q.i);
- const nd = supplyNeeds(w, u, {home: true});for (const k of ['hull', 'mods', 'parts', 'plate', 'plateLost', 'thermal']) { nd.total -= nd[k] || 0;nd[k] = 0; }if (!(nd.total > .5)) return false;
+ const nd = supplyNeeds(w, u, {home: true});for (const k of ['hull', 'mods', 'parts', 'plate', 'plateLost', 'thermal']) { nd.total -= nd[k] || 0;nd[k] = 0; }if (!(nd.total > .5) || !(depotStart(h) > 0)) { if (!u.moored.done) { u.moored.done = true;event(w, nd.total > .5 ? `${h.name}の補給物資が尽きた` : `${u.name}：${h.name}での補給を終えた`, {side: u.side, sys: u.sys}); }return false; }delete u.moored.done;
  const t = Math.min(nd.total, mine.reduce((s, q) => s + h.p.cranes[q.i].rate, 0) * dt, depotStart(h));if (!(t > 0)) return false;h.depotT -= t;supplyGive(w, u, nd, t);return true;
 }
 const mooringWorks = (h, i) => { if (craneBerth(h, i)) return h.p.cranes.some((c, j) => dockCrane(h, j));const b = h.p.berths?.[i], k = (h.p.modules || []).findIndex(m => m.k === 'mooring' && m.part === b?.id);return !!b && (k < 0 || (h.mods?.[k] ?? 1) >= C.GATE.need); };
@@ -36923,7 +36923,7 @@ function mooringTaken(w, h, except = null) { const out = [];for (const x of w.un
 function mooringFor(w, h, u) {
  const l = h.p.berths || [];if (!l.length || h.p.maxSpeed > 0 && !l.some(b => b.k === 'crane')) return null;const taken = mooringTaken(w, h, u), stands = dockStands(w, h);let best = null;
  l.forEach((m, i) => { const crane = m.k === 'crane';if (h.p.maxSpeed > 0 && !(crane && stands) || crane && taken.some(q => l[q.i].k === 'crane' && l[q.i].n[0] === m.n[0])/* one at a time from each end of the dock */) return;if (!mooringWorks(h, i) || h.kept?.has(i) || taken.some(q => q.i === i)) return;const seat = moorSeat(h, m, u.p);if (!seat || h.kept && (u.p.width || 0) > RING_PORT.beside && [i - 1, i + 1].some(j => h.kept.get((j + l.length) % l.length)) || taken.some(q => { const s = moorSeat(h, l[q.i], q.x.p);return s && (!C.mooringClear(seat, u.p, s, q.x.p) || h.fixed && len(sub(seat.at, s.at)) < ((u.p.width || 0) + (q.x.p.width || 0)) / 2 + 150/* they are drawn in side by side */); })) return;
-  const d = len(sub(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), u.pos)) - (crane ? 1e6 * C.dockReach(h.p, seat, u.p).filter(q => dockCrane(h, q.i)).length : 0)/* where most of its cranes reach it */;if (!best || d < best.d) best = {i, seat, d}; });
+  const d = len(sub(C.dockLocalToWorld(h, add(seat.at, scale(m.n, seat.out))), u.pos)) - (crane ? 1e6 * C.dockReach(h.p, seat, u.p).filter(q => dockCrane(h, q.i)).length + (l.some(o => o.k === 'crane' && o.n[0] !== m.n[0] && (s => s && C.mooringClear(seat, u.p, s, u.p))(moorSeat(h, o, u.p))) ? 1e9 : 0) : 0)/* where a ship like it still finds room from the other end, and most of the dock's cranes reach it */;if (!best || d < best.d) best = {i, seat, d}; });
  return best;
 }
 // The way out of a berth climbs (or sinks) to where the ship clears the shield that its station keeps up over the planet: m at the outer end.
@@ -36940,8 +36940,8 @@ function mooringStep(w, u, dt) {
  if (q.phase === 'out') to = along + left;else if (off - fix < 1 && (aim || along > seat.out * .8)) to = Math.max(0, along - Math.min(left, (MOOR.speed * .1 + along * .15) * dt));
  const was = u.pos;u.pos = C.dockLocalToWorld(h, add(add(seat.at, rise(to)), add(s2, scale(m.n, to))));u.velocity = add(h.velocity || [0, 0, 0], scale(sub(u.pos, was), 1 / Math.max(1e-6, dt)));u.maneuver = 0;u.turnUse = 0;u.turnK = 0;
  if (q.phase === 'out') { if (to >= seat.out) { u.velocity = add(h.velocity || [0, 0, 0], scale(C.bodyToWorld(h, m.n), MOOR.speed));unmoored(u);if (h.fixed && u.order?.type === 'group' && ringIn(u.pos)) u.order = {...u.order, type: 'move', point: ringLeave(u), leave: true};/* 2026-12-28 out of the harbour, not back to its place in the group */event(w, `${u.name}：${h.name}を離れた`, {side: u.side, sys: u.sys});stir(w, u.sys); }return; }
- if (q.phase === 'in' && to < .5 && off - fix < .5 && aim) { q.phase = 'held';u.order = {...u.order, held: true};event(w, crane ? `${u.name}：${h.name}に入った。クレーンで補給を受ける` : `${u.name}：${h.name}に係留。修理と補給を受ける`, {side: u.side, sys: u.sys}); }
- if (h.out && !q.cut) { q.cut = true;event(w, `${u.name}：${h.name}が行動不能になり、修理と補給が止まった`, {side: u.side, sys: u.sys}); } else if (!h.out) delete q.cut;
+ if (q.phase === 'in' && to < .5 && off - fix < .5 && aim) { q.phase = 'held';delete q.done;u.order = {...u.order, held: true};event(w, crane ? `${u.name}：${h.name}に入った。クレーンで補給を受ける` : `${u.name}：${h.name}に係留。修理と補給を受ける`, {side: u.side, sys: u.sys}); }
+ if (h.out && !q.cut) { q.cut = true;event(w, `${u.name}：${h.name}が行動不能になり、${crane ? '' : '修理と'}補給が止まった`, {side: u.side, sys: u.sys}); } else if (!h.out) delete q.cut;
  if (q.phase === 'held' && !h.out && crane) { u.velocity = [...(h.velocity || [0, 0, 0])];craneSupply(w, h, u, seat, dt);depotCraft(w, h, u, dt); }
  if (q.phase === 'held' && !h.out && !crane) { u.velocity = [...(h.velocity || [0, 0, 0])];C.dockResupplyStep(u, dt);depotCraft(w, h, u, dt); }
 }
@@ -36963,9 +36963,9 @@ function mooringTick(w, dt) {
  if ((w.timers.moor = (w.timers.moor ?? 0) - dt) > 0) return;w.timers.moor = 5;
  for (const u of w.units.values()) {
   if (!alive(u) || u.out || u.sys == null || !w.sides[u.side].ai) continue;
-  if (u.order?.type === 'dock' && u.order.berth != null) { const h = w.units.get(u.order.target);if (C.dockNeed(u) <= C.DOCK.full || !h || h.out) { u.order = {...u.order, type: 'group'};delete u.order.target; }continue; }
+  if (u.order?.type === 'dock' && u.order.berth != null) { const h = w.units.get(u.order.target);if (h && craneBerth(h, u.order.berth) ? u.moored?.done || h.out : C.dockNeed(u) <= C.DOCK.full || !h || h.out) { u.order = {...u.order, type: 'group'};delete u.order.target; }continue; }
   const g = w.groups.get(u.group);if (u.moored || u.jump || u.warp || u.towedBy || u.tractor || u.boarding || u.order?.type !== 'group' || g?.spool || g?.waitJump/* its group is leaving */ || C.dockNeed(u) < MOOR.need) continue;
-  for (const h of hosts) { if (h.side !== u.side || h.sys !== u.sys || h === u || dockInside(w, u.id, h.id).ok/* small enough for the hangar: the berths are for the great ships */ || h.p.maxSpeed > 0 && (h.underFire || u.underFire || wellFoeClose(w, h))/* no dock stops for them in a fight */) continue;const b = mooringFor(w, h, u);if (!b) continue;u.order = {...u.order, type: 'dock', target: h.id, berth: b.i, resume: 'group', dockSince: w.time};stir(w, u.sys);event(w, `${u.name}：修理のため${h.name}へ`, {side: u.side, sys: u.sys});break; }
+  for (const h of hosts) { if (h.side !== u.side || h.sys !== u.sys || h === u || dockInside(w, u.id, h.id).ok/* small enough for the hangar: the berths are for the great ships */ || h.p.maxSpeed > 0 && (h.underFire || u.underFire || wellFoeClose(w, h))/* no dock stops for them in a fight */) continue;const b = mooringFor(w, h, u);if (!b || craneBerth(h, b.i) && C.dockNeed(u, true) < MOOR.need) continue;u.order = {...u.order, type: 'dock', target: h.id, berth: b.i, resume: 'group', dockSince: w.time};stir(w, u.sys);event(w, craneBerth(h, b.i) ? `${u.name}：補給のため${h.name}へ` : `${u.name}：修理のため${h.name}へ`, {side: u.side, sys: u.sys});break; }
  }
 }
 // Whether u can come in at hostId: into a hangar, or else to a berth ({ok, berth}).
@@ -36986,6 +36986,8 @@ function dockInside(w, id, hostId) {
  return {ok: true, need, room};
 }
 const dockingAt = (w, a, z) => a.moored?.host === z.id || a.order?.type === 'dock' && a.order.target === z.id && a.order.berth == null/* 2026-12-27 to a berth it goes round the station */;
+// 2026-12-30 A ship past the end of the dock whose cranes it comes to: it sinks or climbs to its lane there and turns, clear of the dock, and neither goes round the other.
+const dockAbeam = (a, z) => { if (a.order?.type !== 'dock' || a.order.target !== z.id || !craneBerth(z, a.order.berth)) return false;const m = z.p.berths[a.order.berth], s = moorSeat(z, m, a.p);return !!s && (C.dockWorldToLocal(z, a.pos)[0] - s.at[0]) * m.n[0] >= s.out - MOOR.clear * .5; };
 function dockRelease(w, u) { if (!u.dockLane) return; const h = w.units.get(u.dockLane.host); if (h?.dockLanes?.[u.dockLane.mouth] === u.id) delete h.dockLanes[u.dockLane.mouth]; delete u.dockLane; delete u.dockWait; }
 // The lane through a mouth: one ship at a time, not while craft are using the mouth, sliding doors open. Returns whether u holds it.
 function dockLane(w, h, u, ds) {
