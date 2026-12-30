@@ -17444,6 +17444,22 @@ Object.assign(root.KS_EN.messages,{
  "{0}：拿捕された": "{0}: captured",
  "{0}：戦闘不能": "{0}: disabled",
  "{0}：無力化": "{0}: neutralized",
- "{0}：撃破認定": "{0}: judged destroyed"
+ "{0}：撃破認定": "{0}: judged destroyed",
+ // 2026-12-31 the combined task group of 編成 (docs/formations-ctg-2026-12-31.md)
+ "{0} / {1}個任務群": "{0} / {1} Task Forces",
+ "{0}個任務群": "{0} Task Forces",
+ "1個任務群": "1 Task Force",
+ "＋ 合同任務群を追加": "+ Combined Task Force",
+ "押すと選んだ任務群に入る": "Press to add to the lit group",
+ "艦を押すと入ります": "Press a ship to add it",
+ "全体の陣形": "Formation of the whole",
+ "もう1つ": "One more",
+ "押すと任務群が入ります": "Press a Task Force to add it",
+ "新しい任務群": "New Task Force",
+ "任務群がありません。任務群を押すと入ります。": "No Task Forces yet. Press one to add it.",
+ "この合同任務群を外す": "Remove this Combined Task Force",
+ "任務群を1つ以上入れてください": "Add at least one Task Force",
+ "合同任務群は{0}個任務群までです": "A Combined Task Force holds up to {0} Task Forces",
+ "合同任務群は{0}隻までです": "A Combined Task Force holds up to {0} ships"
 });
 })(typeof window!=='undefined'?window:globalThis);
