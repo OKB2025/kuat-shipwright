@@ -12603,7 +12603,7 @@ function trialCamera(dt){
  const c=view.cam;c.frame=trial.camF;c.ortho=false;if(typeof trialViewStep==='function'&&!trial.spectate)trialViewStep(c,dt);
  // Joining a battle: the view turns once toward the nearest enemy. 2026-12-30 So it does as the ship it is on is halted by one in its way (haltLook): past the ship, a little from above and from the side, or she would stand before him.
  if(!eye)haltLook();
- if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1))-(t.past?.2:0);c.th=Math.atan2(-loc[2],-loc[0])+(t.past?.2:0);}
+ if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1))-(t.past?.2:0);c.th=Math.atan2(-loc[2],-loc[0])-(t.past?.2:0)/* he stands right of the middle: the reports and the hit card are on the left */;}
  if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
@@ -13963,7 +13963,7 @@ function trialDust(){const L=trial.p.len,H=C.clamp(L*2,1400,30000),n=280,pos=new
 // the planet and the ships there rushing in and halting. Another ship
 // dropping out is seen from outside as a long streak that snaps back to the
 // ship's true length.
-const JUMP={spool:1.8,accel:1.4,enter:C.HYPERSPACE_BURST_SECONDS,close:.45,exit:1.1,brake:1.3,arrive:.4},SUBLIGHT=C.HYPERSPACE_BURST_SPEED_MPS,LIGHT=299792458,STREAK=1.9;
+const JUMP={spool:1.8,accel:1.4,enter:C.HYPERSPACE_BURST_SECONDS,close:.45,exit:1.1,brake:1.3,arrive:.4},SUBLIGHT=C.HYPERSPACE_BURST_SPEED_MPS,LIGHT=299792458,STREAK=1.9,HALT_RUN=2.6;/* the last: how much faster the view comes out with a ship halted at her exit. She lies there after 1 s, and the fight is on; the view took 2.9 s and showed him only after the first salvoes (2026-12-30) */
 // v22 Along the lanes of the galaxy map: the quickest way's cost (a grid square on a major route counts 1, on a
 // hyperlane 2), so neighbouring systems are a few seconds apart and the far side of the galaxy under half a minute.
 const jumpSeconds=(hc,from,to)=>{const p=Galaxy.path(from,to),d=p?p.cost:3;return C.clamp((3+2.2*hc)*(.45+.2*Math.pow(d,.8)),3.5,40);};
@@ -14202,6 +14202,7 @@ function trialJumpStep(dt){
   j.dir=trialCol(trial.R,0);j.readiness=trialHyperspaceReadiness();
   if(j.readiness.reason==='hyper-unpowered')return;
  }
+ if(j.halted)dt*=HALT_RUN;/* 2026-12-30 stopped short by an enemy in her way (voyFollowStep) */
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
  if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit){unit.hyperBurst=j.burst;C.shieldStowUpdate(unit,false)/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」) */;}for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));{const eu=escortSystemsUnit(e);if(eu){C.shieldStowSet(eu,true);C.cruiseSet(eu,true);}}e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
@@ -24270,7 +24271,7 @@ function voyFollowStep(j, dt) {
  else if (j.phase === 'tunnel' && !j.arrived && f.sys != null && !R.pendingWarp(f)) {
   // Out with it come only the ships of its turn; the rest of the group stream in after, seen from outside.
   const t0 = f.warp?.t ?? 1;j.with = new Set(R.systemUnits(w, f.sys).filter(u => u === f || u.group === j.gid && u.warp && Math.abs(u.warp.t - t0) < 1e-3).map(u => u.id));
-  j.arrived = true;voySpectateRebase(f);const B = trial.battle;
+  j.arrived = true;j.halted = f.emergencyStop != null && w.time - f.emergencyStop < 8;voySpectateRebase(f);const B = trial.battle;
   j.dir = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]);j.v1 = Math.max(150, (f.p.maxSpeed || 0) * .3);j.end = Math.max(j.t, 1.2) + JUMP.close;j.mates = [];
   trial.R = trialFrame(j.dir, tv.norm(spaceWorld(f)));trial.camF = trialFrame(j.dir, tv.norm(spaceWorld(f)));
  }
