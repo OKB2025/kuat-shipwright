@@ -10464,7 +10464,7 @@ function normalizeGroundForces(rows){
   const kind=Object.hasOwn(GROUND_KINDS,r.kind)?r.kind:'troops',size=kind!=='vehicle'?1:Number.isFinite(r.size)?Math.round(clamp(r.size,GROUND_LIMITS.minSize,GROUND_LIMITS.maxSize)*100)/100:1;
   const count=Number.isFinite(r.count)?Math.floor(clamp(r.count,0,GROUND_LIMITS.maxCount)):0;
   const name=(typeof r.name==='string'?r.name:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,GROUND_LIMITS.nameLength)||({troops:'歩兵部隊 ',droids:'ドロイド部隊 ',vehicle:'車両隊 '})[kind]+(i+1);
-  if(kind!=='vehicle'){const heavy=cleanGroundHeavy(r.heavy);return heavy.length?{id,name,kind,size,count,...(kind==='droids'&&r.folded===true?{folded:true}/* 2026-12-28 (user「車両に詰め込めばいいのでは？」) they travel folded in the seats of the row's vehicles (foldedDroids) */:{}),heavy}:{id,name,kind,size,count};}
+  if(kind!=='vehicle'){const heavy=cleanGroundHeavy(r.heavy),unit=cleanPlannedUnit(r.cadre),of=unit?{cadre:unit}:{};return heavy.length?{id,name,kind,size,count,...of,...(kind==='droids'&&r.folded===true?{folded:true}/* 2026-12-28 (user「車両に詰め込めばいいのでは？」) they travel folded in the seats of the row's vehicles (foldedDroids) */:{}),heavy}:{id,name,kind,size,count,...of};}
   // v20 vehicles ride in the hangars: a type, or a box (old rows: their size in 600 m³ units).
   const type=Object.hasOwn(VEHICLE_TYPES,r.type)?r.type:(r.type===undefined&&!cleanDims(r.dims)?hintType(VEHICLE_HINTS,name):null);
   const was=Object.hasOwn(FORMER_VEHICLE_TYPES,r.type||'')?r.type:type;if(Object.hasOwn(FORMER_VEHICLE_TYPES,was||'')){const q=VEHICLE_LOADS[FORMER_VEHICLE_TYPES[was]],dims=q.dims.slice();return {id,name:q.code/* by its name it is weighed and landed as that design (vehicleLoadKey) */,kind,dims,size:vehicleStowSize(dims),count};}
@@ -10517,6 +10517,8 @@ function cleanPlannedSpec(o){if(!o||typeof o!=='object'||Array.isArray(o))return
 const PLANNED_STORE_KEYS=Object.freeze({fuelSorties:[0,1000,0],gasSorties:[0,1000,0],bombSorties:[0,1000,1],missileSorties:[0,1000,1],torpedoSorties:[0,1000,1]/* rounds: whole loads (physics review 2026-12-16); fuel and gas may be part of a tank */,groundDays:[0,3650,0],partsPct:[0,100,0],roundM3:[.001,1000,0],roundT:[0,1000,0]});
 function cleanPlannedStores(o){if(!o||typeof o!=='object'||Array.isArray(o))return null;const out={};for(const [k,[lo,hi,int]] of Object.entries(PLANNED_STORE_KEYS)){const v=o[k];if(typeof v!=='number'||!Number.isFinite(v))continue;const c=clamp(v,lo,hi);out[k]=int?Math.round(c):Math.round(c*1e6)/1e6;}return Object.keys(out).length?out:null;}
 function plannedStoresOf(ship){const o=cleanPlannedStores(ship?.plannedStores)||{},P=PLANNED_STORES;return {fuelSorties:o.fuelSorties??P.fuelSorties,gasSorties:o.gasSorties??P.gasSorties,bombSorties:o.bombSorties??P.bombSorties,missileSorties:o.missileSorties??P.missileSorties,torpedoSorties:o.torpedoSorties??P.torpedoSorties,groundDays:o.groundDays??P.groundDays,partsPct:o.partsPct??P.partsPct,roundM3:o.roundM3??SPARE_ROUND.volumeM3,roundT:o.roundT??SPARE_ROUND.massT,personT:P.personT,droidT:P.droidT,custom:Object.keys(o)};}
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」) The unit of the 編成 menu a planned row came with: its id and name there, and which of the ship's units it is.
+function cleanPlannedUnit(v){return v&&typeof v==='object'&&typeof v.id==='string'&&/^[\w:.-]{1,80}$/.test(v.id)&&Number.isInteger(v.slot)&&v.slot>0&&v.slot<100?{id:v.id,name:(typeof v.name==='string'?v.name:'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,48),slot:v.slot}:null;}
 function normalizeAirWings(rows){
  if(!Array.isArray(rows))return [];
  const ids=new Set();
@@ -10525,7 +10527,7 @@ function normalizeAirWings(rows){
   if(ids.has(id)){let suffix=1;while(ids.has('air-'+(i+1)+'-'+suffix))suffix++;id='air-'+(i+1)+'-'+suffix;}ids.add(id);
   const size=Number.isFinite(r.size)?Math.round(clamp(r.size,AIR_WING_LIMITS.minSize,AIR_WING_LIMITS.maxSize)*100)/100:1;
   const count=Number.isFinite(r.count)?Math.floor(clamp(r.count,0,AIR_WING_LIMITS.maxCount)):0;
-  const grouping={};for(const key of ['wingNo','groupNo'])if(Number.isFinite(r[key]))grouping[key]=clamp(Math.round(r[key]),1,99);
+  const grouping={};{const u=cleanPlannedUnit(r.cadre);if(u)grouping.cadre=u;}for(const key of ['wingNo','groupNo'])if(Number.isFinite(r[key]))grouping[key]=clamp(Math.round(r[key]),1,99);
   if(typeof r.pilotOfficer==='boolean')grouping.pilotOfficer=r.pilotOfficer/* 2026-12-11 #112 §3 a row's pilots officers or ratings */;
   for(const key of ['shield','hyper'])if(typeof r[key]==='boolean')grouping[key]=r[key]/* 2026-12-17 #144 a scale row's shield / hyperdrive, for its squadrons' maintenance */;
   if(!r.type&&!r.design){const l=cleanScaleLift(r.lift);if(l)grouping.lift=l;if(typeof r.role==='string'&&/^[a-z]{1,20}$/.test(r.role))grouping.role=r.role;if(typeof r.group==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(r.group))grouping.group=r.group;}/* 2026-12-17 #144 (physics review): a converted catalogue row keeps the troops and vehicles it lifts, its combat role and its squadron grouping */
