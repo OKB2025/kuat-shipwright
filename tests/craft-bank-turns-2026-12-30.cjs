@@ -32,3 +32,16 @@ test('the menu battle\'s craft that fight one by one lean the same way, and turn
    const list=craftLayout({f:i},st,{c,S,d:16,fr,ct:T,cdt:1/30,slots:[0],mk:null,models:false,eye:[0,0,300],focal:800,cand:[],out:[],team:0,glow:.5,pri:1,wingLead:true,run:null,vel:[100,0,0],near:[],home:null,rail:null,ind,world:p=>p,dir:p=>p,time:t,T:.25,k:(T-t)/.25,make:id=>({cid:id,pos:[0,0,0],k:-1,off:null})});out.push({f:[...list[0].h],up:[...list[0].up]});}return out;}`);
  const q=l[l.length-1];assert.ok(tilt(q)>65&&tilt(q)<95,String(tilt(q)));for(let i=61;i<l.length;i++)assert.ok(Math.abs(ang(l[i].f,l[i-1].f)*30-30)<8);
 });
+test('a craft whose bow lies along the up it is given still has an up of its own, and gets it back',()=>{
+ const l=run(`()=>{const a={},out=[];for(let i=0;i<90;i++){const y=i<30?0:(i-30)/30;craftFlyStep(a,{f:[-Math.cos(y),0,Math.sin(y)],w:[0,0,0],v:300,up0:[1,0,0],len:12},1/30);out.push([tv.len(a.up),tv.dot(a.up,a.f)]);}return out;}`);
+ for(const [n,d]of l)assert.ok(Math.abs(n-1)<1e-6&&Math.abs(d)<1e-6,`${n} ${d}`);
+});
+test('once the battle is decided a craft that was turning or rolling flies straight on and levels out',()=>{
+ for(const unit of [{},{pass:{phase:'dogfight',barrel:3,barrelDir:1}}]){const l=run(`unit=>{fly({w:20,s:3,unit});const B=trial.battle,u=B.b.units[0],E=B.E,out=[];B.result='win';for(let i=0;i<120;i++){u.pos=tv.add(u.pos,u.velocity,1/30);spaceAttStep(1/30);const R=spaceRotU(E,u);out.push({f:trialCol(R,0),up:trialCol(R,1)});}return out;}`,unit);
+  assert.ok(tilt(l[119])<3,`${tilt(l[119])}`);assert.ok(ang(l[119].f,l[90].f)<.5);}
+});
+test('what holds the battle above the ground works on the attitude of the battle, and the flown craft keeps no lean',()=>{
+ const [lean,level,own]=run(`()=>{fly({w:15,s:4});const B=trial.battle,u=B.b.units[0],up=R=>trialCol(R,1)[1],a=up(spaceRotU(B.E,u)),b=up(spaceRotU(B.E,u,true));u.manual=true;spaceAttStep(1/30);const s=spaceAtt.get(u);return [a,b,[s.F,s.off,s.fly]];}`);
+ assert.ok(lean<.5&&level>.98,`${lean} ${level}`);assert.deepEqual(own,[null,null,null]);
+ assert.match(page.run('String(trialGroundHoldBattle)'),/spaceRotU\(B\.E,u,true\)/);assert.match(page.run('String(trialGroundHoldEscorts)'),/e\.hold\|\|e\.R/);
+});
