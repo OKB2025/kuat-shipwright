@@ -17174,6 +17174,12 @@ Object.assign(root.KS_EN.messages,{
  "中心": "Center",
  "整列する": "Line them up",
  "板の厚さ": "Panel thickness",
- "降り方": "Way down"
+ "降り方": "Way down",
+ "出力 {0}": "Output {0}",
+ "スーパーレーザーの出力を選択": "Choose the superlaser's output",
+ "スーパーレーザーの出力：{0}": "Superlaser output: {0}",
+ "スーパーレーザーの出力：{0}（惑星を破壊）": "Superlaser output: {0} (breaks the planet)",
+ "スーパーレーザーの出力：{0}。これより上は充電が足りません": "Superlaser output: {0}. There is not enough charge for more",
+ "{0}に着弾（{1}）": "{0} hit ({1})"
 });
 })(typeof window!=='undefined'?window:globalThis);
