@@ -19282,8 +19282,8 @@ const VOY_FLEET_DOCTRINE = {
 };
 // 2026-12-30 (user「時代で分ける」, docs/rebel-eras-2026-12-30.md) The same by the era chosen (R.FACTION_ERAS). The Alliance has none of the classes of later (late); the New Republic has them all, its own first.
 const VOY_ERA_FLEET = {rebel: {
- alliance: {doc: {flag: 'mc80home', caps: ['mc80_liberty_winged', 'mc75', 'mc75d', 'mc80_liberty_wingless', 'mc75c', 'mc75b', 'mc75a'], escorts: ['nebulon_b', 'cr90', 'hammerhead', 'dp20', 'cr90', 'gr75', 'brahatok', 'mc30c']}, late: ['nebula', 'mon_mothma', 'republic_sd', 'mc90']},
- newrep: {doc: {flag: 'mc80home', caps: ['nebula', 'mc90', 'republic_sd', 'mc80_liberty_winged', 'mon_mothma', 'nebula', 'mc75', 'mc80_liberty_wingless', 'mc75d'], escorts: ['nebulon_b', 'cr90', 'dp20', 'cr90', 'gr75', 'brahatok', 'hammerhead', 'mc30c']}, late: []}
+ alliance: {doc: {flag: 'mc80home', caps: ['mc80_liberty_winged', 'mc75', 'mc75d', 'mc80_liberty_wingless', 'mc75c', 'mc75b', 'mc75a'], escorts: ['nebulon_b', 'cr90', 'hammerhead', 'dp20', 'cr90', 'gr75', 'brahatok', 'mc30c']}, late: ['nebula', 'mon_mothma', 'republic_sd', 'mc90', 'defender_cruiser'/* from about 9 ABY; it sails once it is among the examples (claude/defender-cruiser-2026-12-30) */]},
+ newrep: {doc: {flag: 'mc80home', caps: ['nebula', 'mc90', 'republic_sd', 'mc80_liberty_winged', 'mon_mothma', 'nebula', 'mc75', 'mc80_liberty_wingless', 'mc75d'], escorts: ['nebulon_b', 'defender_cruiser', 'cr90', 'dp20', 'cr90', 'gr75', 'brahatok', 'hammerhead', 'mc30c']}, late: []}
 }};
 // The era a faction is in on the fleet screens (null: it has none, or a mission is on, which goes by the galaxy's own time).
 const voyEraOf = f => voy.msn || !Object.hasOwn(R.FACTION_ERAS, f) ? null : R.factionEra(f, voy.setup?.era?.[f]);
