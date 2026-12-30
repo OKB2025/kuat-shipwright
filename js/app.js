@@ -13531,13 +13531,13 @@ const GM_SKY={rim:.15,out:.80,in:1.28,rest:150};
 function gmSkyFollow(o,vb,W,H,again){
  const k=W/vb[2],v=o.view,q=v&&k/o.k0,ok=v&&o.at===GM_PIC.ok&&o.W===W&&o.H===H&&q>GM_SKY.out&&q<GM_SKY.in&&v[0]<=vb[0]&&v[1]<=vb[1]&&v[0]+v[2]>=vb[0]+vb[2]&&v[1]+v[3]>=vb[1]+vb[3];
  clearTimeout(o.rest);let drawn=true;
- if(!ok){const m=GM_SKY.rim,w=W*(1+2*m),h=H*(1+2*m),to=[vb[0]-vb[2]*m,vb[1]-vb[3]*m,vb[2]*(1+2*m),vb[3]*(1+2*m)];drawn=gmSkyPaint(o.cv,to,w,h);Object.assign(o,{view:to,k0:k,at:GM_PIC.ok,W,H});o.cv.style.width=w+'px';o.cv.style.height=h+'px';}
+ if(!ok){const m=GM_SKY.rim,w=W*(1+2*m),h=H*(1+2*m),to=[vb[0]-vb[2]*m,vb[1]-vb[3]*m,vb[2]*(1+2*m),vb[3]*(1+2*m)];drawn=gmSkyPaint(o.cv,to,w,h);if(drawn)o.lanes?.(o.cv,to,k,w);Object.assign(o,{view:to,k0:k,at:GM_PIC.ok,W,H});o.cv.style.width=w+'px';o.cv.style.height=h+'px';}
  else if(Math.abs(q-1)>.004)o.rest=setTimeout(()=>{o.view=null;again();},GM_SKY.rest);
  o.cv.style.transform=`translate(${((o.view[0]-vb[0])*k).toFixed(2)}px,${((o.view[1]-vb[1])*k).toFixed(2)}px) scale(${(k/o.k0).toFixed(5)})`;return drawn;}
 // The sky of one map (its canvas under the SVG), and giving it back when the map is off the screen.
 function gmSky(ctx){
  const st=GMAP[ctx],root=st?.root,cv=root?.querySelector?.('.gm-cv');if(!cv||!st.vb)return;
- if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();if(st.sky?.cv!==cv)st.sky={cv};
+ if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();if(st.sky?.cv!==cv)st.sky={cv,lanes:typeof gmLanesDraw==='function'?gmLanesDraw:null};
  root.classList.toggle('nopic',!gmSkyFollow(st.sky,st.vb,st.cw,st.ch,st.skyAgain)||GM_PIC.bad);}
 function gmSkyFree(ctx){
  const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.sky){clearTimeout(st.sky.rest);st.sky=null;}if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);gmPicDrop();}
@@ -13560,6 +13560,15 @@ function gmLegLine(e,from){
  const a=Galaxy.BY[e.a].at,b=Galaxy.BY[e.b].at,dx=b[0]-a[0],dy=b[1]-a[1],h=(Galaxy.hash(e.a+e.b)%1000/1000-.5)*.13,o=[];for(let k=0;k<=8;k++){const t=k/8,c=4*t*(1-t)*h;o.push([a[0]+dx*t-dy*c,a[1]+dy*t+dx*c]);}return from===e.b?o.reverse():o;}
 // The way p (Galaxy.path) along the lanes as drawn.
 function gmWayPts(p){const out=[];p.legs.forEach((e,i)=>{const q=gmLegLine(e,p.path[i]);out.push(...(out.length?q.slice(1):q));});return out;}
+// The lanes as light: the hyperlanes thin and faint, the major routes a bright thread in a glow with streaks running along it, a dark edge first for the bright core. They are drawn on the sky's canvas,
+// which is moved with the map and not drawn anew for every frame (as lines of the SVG they made it half as slow again); [colour, width, dashes] in screen pixels.
+const GM_LANE_L=[['rgba(110,165,255,.22)',4],['rgba(172,210,255,.66)',1]],GM_ROUTE_L=[['rgba(4,8,20,.36)',9],['rgba(82,146,255,.24)',11],['rgba(116,178,255,.5)',4.6],['rgba(238,247,255,.96)',1.5],['rgba(255,255,255,.95)',2.7,[13,9,4,21,20,34,6,15]]];
+function gmLight(g,path,scale,style){g.lineCap=g.lineJoin='round';for(const [col,w,dash] of style){g.strokeStyle=col;g.lineWidth=w/scale;g.setLineDash((dash||[]).map(v=>v/scale));g.stroke(path);}g.setLineDash([]);}
+const gmLine2D=(pts,P)=>{const o=new Path2D();pts.forEach((p,i)=>{const q=P?P(p):p;i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]);});return o;};
+let gmLanePaths=null;
+const gmLanes2D=()=>{if(!gmLanePaths){const add=l=>{const o=new Path2D();for(const q of l)o.addPath(gmLine2D(q,gmP));return o;};gmLanePaths={r:add(Galaxy.ROUTES.map(q=>gmRouteLine(q).pts)),l:add(Galaxy.EDGES.filter(e=>!e.route).map(e=>gmLegLine(e,e.a)))};}return gmLanePaths;};
+const gmThin=ppu=>ppu<24?.64:ppu<42?.8:1;   // finer from afar
+function gmLanesDraw(cv,vb,k,w){const g=cv.getContext('2d'),d=cv.width/w*k,p=gmLanes2D(),q=k/gmThin(k*GM_U);g.setTransform(d,0,0,d,-vb[0]*d,-vb[1]*d);gmLight(g,p.l,q,GM_LANE_L);gmLight(g,p.r,q,GM_ROUTE_L);g.setTransform(1,0,0,1,0,0);}
 // The layers that never change: bands, named spaces, the grid, region names, hyperlanes, routes and their badges.
 let gmStaticSVG=null;
 function gmStatic(){
@@ -13573,9 +13582,9 @@ function gmStatic(){
  for(let j=0;j<21;j++)h+=`<g class="gm-k gm-gl" data-x="${.35*GM_U}" data-y="${(j+.6)*GM_U}"><text>${j+1}</text></g>`;
  for(const [k,x,y] of G.REGION_LABELS)h+=`<g class="gm-k gm-rl" data-o="${1+['core','outer','unknown','mid','inner','expansion','colonies','deep'].indexOf(k)}" data-x="${x*GM_U}" data-y="${y*GM_U}"><text>${esc(G.REGIONS[k].name)}</text></g>`;
  for(const z of G.ZONES)h+=`<g class="gm-k gm-rl gm-zl" data-x="${z.label[0]*GM_U}" data-y="${z.label[1]*GM_U}"><text>${esc(z.name)}</text></g>`;
- // The lanes as light: the hyperlanes thin and faint, the major routes a bright thread in a glow with streaks running along it. One path a layer; a dark edge first, for the bright core.
+ // The lanes, for the map without its sky (see gmLanesDraw).
  const f=v=>v.toFixed(2),lanes=G.EDGES.filter(e=>!e.route).map(e=>'M'+gmLegLine(e,e.a).map(q=>gmP(q).map(f).join(' ')).join('L')).join(''),ways=G.ROUTES.map(r=>gmCR(gmRouteLine(r).pts.filter((q,i,l)=>i%3===0||i===l.length-1||Object.values(r.idx).some(k=>gmRouteLine(r).at[k]===i)).map(gmP),false)).join('');
- h+=`<g class="gm-lanes">${['h','l'].map(k=>`<path class="gm-lane ${k}" d="${lanes}"/>`).join('')}${['c','g','h','l','s'].map(k=>`<path class="gm-route ${k}" d="${ways}"/>`).join('')}</g>`;
+ h+=`<g class="gm-lanes">${`<path class="gm-lane" d="${lanes}"/><path class="gm-route c" d="${ways}"/><path class="gm-route" d="${ways}"/>`}</g>`;
  for(const r of G.ROUTES){const m=gmP(r.mark);h+=`<g class="gm-k gm-badge" data-x="${m[0]}" data-y="${m[1]}"><title>${esc(r.name)}</title><circle r="7.5"/><text y="3.6">${r.n}</text></g>`;}
  // v23 The theatres (戦域) of the era shown: their squares, named at the top left corner.
  for(const t of G.THEATERS){const b=G.theaterBox(t),[x,y]=gmP([b.x0,b.y0]),w=b.span*GM_U;h+=`<rect class="gm-th e-${t.era}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" rx="3"/><g class="gm-k gm-thl e-${t.era}" data-th="${t.key}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><text x="4" y="-4">${esc(t.name)}</text></g>`;}
