@@ -1325,7 +1325,46 @@ void corTex(vec3 n,out vec3 day,out vec3 aux){
  float u2=fract(u+0.5)-0.5;if(fwidth(u2)<fwidth(u))u=u2;
 #endif
  day=texture2D(uCorDay,vec2(u,v)).rgb;aux=texture2D(uCorAux,vec2(u,v)).rgb;}
+// The lamps of Coruscant's night side (2026-12-30, user「この画角のコルサントのヴェネターも」, after a picture of the city seen from low orbit; docs/coruscant-night-2026-12-30.md): great rings with their ways and the roads that
+// join them, of two sizes, and grains of light as fine as the picture shows them from any height. A pattern of its own; from far out (over some 4 km a pixel) the supplied surface shows its own lamps.
+float kh(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float lit(float d,float w,float foot){float e=max(w,foot*0.8);return (1.0-smoothstep(e*0.35,e,d))*w/e+0.07*exp(-d/(w*5.0+foot));}
+vec2 netAt(vec2 k){return k+0.5+0.62*(vec2(kh(k+3.1),kh(k+7.7))-0.5);}
+float road(vec2 g,vec2 a,vec2 b,float w,float foot){vec2 q=g-a,u=b-a;return lit(length(q-u*clamp(dot(q,u)/dot(u,u),0.0,1.0)),w,foot);}
+// the roads that come through this square of the net, and the rings about the four nearest middles; x: their light, y: how far in a town
+vec2 cityNet(vec2 g,float foot,float w){
+ vec2 c=floor(g),X=vec2(1.0,0.0),Y=vec2(0.0,1.0),o0=netAt(c);float s=0.0,m=0.0;
+ if(kh(c+2.2)>0.58)s+=road(g,o0,netAt(c+X),w,foot);if(kh(c-X+2.2)>0.58)s+=road(g,netAt(c-X),o0,w,foot);
+ if(kh(c+6.6)>0.58)s+=0.8*road(g,o0,netAt(c+Y),w*0.8,foot);if(kh(c-Y+6.6)>0.58)s+=0.8*road(g,netAt(c-Y),o0,w*0.8,foot);
+ vec2 n0=floor(g-0.5);
+ for(int i=0;i<4;i++){
+  vec2 k=n0+vec2(mod(float(i),2.0),floor(float(i)*0.5));float r=kh(k+1.3);if(r>0.52)continue;
+  vec2 q=g-netAt(k);float R=0.10+0.75*r,l=length(q);if(l>R*1.45)continue;float o=l/R,N=2.0+floor(kh(k+5.9)*3.0),id=floor(o*N+0.5),d=abs(o*N-id)/N*R,h=kh(k+id*3.0),z=atan(q.y,q.x);
+  s+=(o<1.0+0.5/N&&o>0.5/N?1.0:0.0)*lit(d,w*0.9,foot)*(0.22+1.0*smoothstep(-0.5,0.8,sin(z+h*6.28)+0.6*sin(z*3.0+h*44.0)))*(0.45+1.1*kh(k+4.7));
+  float M=4.0+floor(kh(k+8.8)*5.0),t=abs(fract(z*0.1591549*M+h+0.5)-0.5)*6.2831853/M*l;
+  s+=(1.0-smoothstep(0.95,1.05,o))*smoothstep(0.10,0.2,o)*0.6*lit(t,w*0.6,foot);m+=1.0-smoothstep(0.1,1.45,o);}
+ return vec2(s,m);}
+vec2 dots(vec2 g){vec2 c=floor(g),k=mod(c,4096.0);float r=kh(k+0.7),d=length(fract(g)-0.5-0.5*(vec2(kh(k+3.3),kh(k+6.1))-0.5));return vec2((1.0-smoothstep(0.08,0.10+0.24*r,d))*(0.25+1.6*r*r*r),kh(k+8.9));}
+vec3 cityNight(vec3 n,float foot){
+ vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?step(0.0,n.x):a.y>a.z?2.0+step(0.0,n.y):4.0+step(0.0,n.z);
+ vec2 g=f*uR+face*7.3e5;vec3 q=n*uR;
+ float lo=vn(q/3600.0+4.0),mid=vn(q/900.0+1.0),wide=vn(q/70000.0),some=vn(q/26000.0+6.0);g+=vec2(lo-0.5,mid*0.3)*600.0;
+ float rim=1.0-smoothstep(0.93,0.985,max(abs(f.x),abs(f.y)));/* the faces of the cube each have a net of their own: it thins out before their edges */
+ vec2 A=cityNet(g/64000.0,foot/64000.0,0.0050)*rim,B=cityNet(g/17000.0+31.0,foot/17000.0,0.0068)*rim;
+ float den=smoothstep(0.36,0.66,0.66*wide+0.34*some),lv=log2(clamp(foot*3.2,4.0,20000.0)),e=exp2(floor(lv)),mx=fract(lv);
+ vec2 d1=dots(g/e),d2=dots(g/(e*2.0)),d3=dots(g/(e*4.0));float fine=mix(d1.x,d2.x,mx),big=mix(d2.x,d3.x,mx),hue=mix(d1.y,d2.y,step(0.5,mx));
+ float spots=smoothstep(0.30,0.80,lo)*(0.35+0.65*smoothstep(0.25,0.75,mid)),way=(A.x*(0.40+0.9*spots)+B.x*(0.15+0.85*den)*(0.20+1.0*spots))*(0.10+0.55*mid+1.7*fine+0.5*big),town=clamp(A.y*0.8+B.y*0.55*den,0.0,1.6);
+ float st=lines(q,n,2300.0,45.0,foot)*smoothstep(0.55,0.80,lo);
+ vec3 c=vec3(1.0,0.35,0.09)*(way*2.3+st*(0.04+0.45*den+0.35*town)*(0.2+fine))+vec3(1.0,0.74,0.40)*max(0.0,way-0.45)*1.5;
+ float pop=(0.03+1.15*town+0.35*den)*spots;
+ c+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.66,0.32),hue)*(fine*1.3+big*0.7)*pop+vec3(1.0,0.36,0.11)*(0.10*town*town*(0.3+mid)+0.09*pop*mid);
+ c+=vec3(0.70,0.80,1.0)*big*step(0.80,hue)*(0.10+0.7*den)*1.3*smoothstep(0.35,0.7,lo);
+ float mist=smoothstep(0.35,0.85,(1.0-some)*0.6+wide*0.4);
+ return c*(1.0-0.45*mist)+vec3(0.016,0.022,0.080)+vec3(0.026,0.010,0.040)*den+vec3(0.040,0.026,0.062)*mist;}
 vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
+ float far=1.0-smoothstep(500.0,6500.0,foot);far*=far;vec3 lamps=vec3(0.0);if(night*far>0.0)lamps=cityNight(n,foot)*night*far;
+ vec3 td=vec3(0.0),ta=vec3(0.0);if(uCorOn>0.5)corTex(n,td,ta);float own=1.0-smoothstep(0.90,0.98,far);/* the supplied lamps and the old grid are gone where the short way begins */
+ if(day<=0.0&&far>0.98){if(uCorOn<0.5)return lamps*1.1;return mix(lamps*(0.85+0.9*ta.r),vec3(0.86,0.85,0.83)*0.006,ta.g*0.85);}
  vec3 q=n*uR;
  mat3 R1=mat3(0.819,0.0,0.574,0.0,1.0,0.0,-0.574,0.0,0.819),R2=mat3(0.966,0.0,-0.259,0.0,1.0,0.0,0.259,0.0,0.966);
  vec3 q1=R1*q,n1=R1*n,q2=R2*q,n2=R2*n;
@@ -1334,19 +1373,18 @@ vec3 coruscant(vec3 n,float view,float foot,float sun,float day,float night){
  float density=(0.30+0.95*smoothstep(0.28,0.72,dens))*(0.55+0.7*region)*(0.3+1.4*smoothstep(0.25,0.8,cluster));
  float b1=blocks(q1,n1,2600.0,foot),b2=blocks(q1+vec3(311.0),n1,640.0,foot),b3=blocks(q2+vec3(57.0),n2,170.0,foot);
  float arter=lines(q2,n2,7000.0,140.0,foot)*mix(0.35,1.0,step(0.4,h3(floor(q2/7000.0)+vec3(5.0)))),street=lines(q1,n1,1300.0,26.0,foot);
- float lit=density*(0.55*b1+0.4*b2+0.3*b3)+arter*1.5+street*0.45*density;
  vec3 warm=mix(vec3(1.0,0.56,0.20),vec3(1.0,0.84,0.58),h3(floor(q1/2600.0)+vec3(7.0)));
- vec3 lightc=warm*lit;
+ vec3 lightc=warm*density*(0.55*b1+0.4*b2+0.3*b3)*mix(1.0,0.12,far);
  vec3 dayc=mix(vec3(0.30,0.31,0.33),vec3(0.56,0.54,0.50),0.35*b1+0.35*b2+0.3*b3)*(0.8+0.3*region);
  dayc*=1.0-0.45*arter-0.25*street;
- if(uCorOn>0.5){vec3 td,ta;corTex(n,td,ta);
+ if(uCorOn>0.5){
   // From orbit the supplied surface shows; close in, the city grid keeps its own detail, tinted by it.
   float near=1.0-smoothstep(1500.0,9000.0,foot);vec3 tl=vec3(1.0,0.66,0.32)*ta.r*1.7;
-  vec3 texc=td*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+tl*night+tl*0.05*day;
-  vec3 proc=dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day*(0.5+1.4*dot(td,vec3(0.333)))+lightc*night*0.95*(0.25+2.5*ta.r);
-  vec3 col=mix(texc,proc,near*0.7);
+  vec3 texc=td*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+tl*night*(1.0-0.75*far)*own+tl*0.05*day;
+  vec3 proc=dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day*(0.5+1.4*dot(td,vec3(0.333)))+lightc*night*0.95*own*(0.25+2.5*ta.r);
+  vec3 col=mix(texc,proc,near*0.7)+lamps*(0.85+0.9*ta.r);
   vec3 cc=vec3(0.86,0.85,0.83)*(vec3(0.04)+uSunCol*max(0.0,sun))*(0.15+0.85*day);return mix(col,cc,ta.g*0.85);}
- return dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+lightc*night*0.95+lightc*0.08*day;}
+ return dayc*(vec3(0.05)+uSunCol*(1.05*max(0.0,sun)))*day+lightc*night*0.95*own+lightc*0.08*day+lamps*1.1;}
 // Kuat: oceans, green and ochre continents, ice caps and cloud bands; the
 // shipyard cities light the coasts at night.
 vec3 kuat(vec3 n,float view,float foot,float sun,float day,float night,vec3 rd,vec3 sd,float wet,float cityK){
@@ -1361,7 +1399,6 @@ vec3 kuat(vec3 n,float view,float foot,float sun,float day,float night,vec3 rd,v
  float city=(land+coast*1.5)*(1.0-ice)*smoothstep(0.55,0.9,vn(n*140.0))*mix(0.35,1.0,smoothstep(0.6,0.9,vn(n*420.0)))*(1.0-cl*0.7);
  return dayc*day+vec3(1.0,0.72,0.42)*city*night*0.9*cityK;}
 // The lamps of Kuat's night side (2026-12-25, user「クアットの造船リングや都市地形も」, after a picture): grains of gold in clusters, and here and there a town whose rings and ways are seen, round or six-cornered. A pattern: the towns one comes down to (TOWN) are not the same ones.
-float kh(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float kuatLamps(vec3 n,float foot,float land){
  vec3 a=abs(n);vec2 f=a.x>a.y&&a.x>a.z?n.yz/n.x:a.y>a.z?n.zx/n.y:n.xy/n.z;float face=a.x>a.y&&a.x>a.z?1.0+step(0.0,n.x):a.y>a.z?3.0+step(0.0,n.y):5.0+step(0.0,n.z);vec2 g=f*7.0,c=floor(g);float s=0.0;
  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 k=c+vec2(float(i),float(j)),w=k+face*17.0;float r1=kh(w);if(r1>0.22)continue;vec2 q=g-k-0.5-0.35*vec2(kh(w+3.1)-0.5,kh(w+7.7)-0.5);float R=0.20+0.26*kh(w+1.3),l=length(q),o=l,t=kh(w+5.9)*1.05,cs=cos(t),sn=sin(t);if(l>R*1.5)continue;vec2 p=vec2(cs*q.x+sn*q.y,cs*q.y-sn*q.x),b=abs(p);if(kh(w+9.3)<0.5)o=max(b.x,b.x*0.5+b.y*0.866);o/=R;
