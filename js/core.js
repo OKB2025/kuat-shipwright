@@ -28932,9 +28932,9 @@ function navyLanders(rows,faction,ground,info){
 // 2026-12-30 (Core.TROOP_CRAFT) The Kappas that an お任せ load of a bundled ship of the Republic brought its ground force down with, saved before: LAAT/is with as many seats, as far as the hangar goes. Such a squadron is known by the name that only an お任せ load gives (第n輸送中隊);
 // one that the player added, or named, and those that a design of the player's own is planned for stay.
 const autoKappa=q=>!!q&&typeof q==='object'&&/^第\d+輸送中隊$/.test(q.name||'')&&CRAFT[craftKeyNow(q.craft,q.craftRef)]?.example==='kappa_shuttle'&&(!q.design||q.design.ref==='kappa_shuttle');
-function gunshipLanders(rows,ground,info){
+function gunshipLanders(rows,ground,info,room=true/* false: ships are carried in the hangar too, so no more than the Kappas had */){
  const own=troopCraft('republic'),old=rows.filter(autoKappa);if(!own||!old.length||!ground.some(r=>regimentTotals(r).troops>0))return rows;
- const rest=rows.filter(q=>!autoKappa(q)),n=old.reduce((n,q)=>n+Math.max(0,Math.floor(+q.n||0)),0),wasKey=craftKeyNow(old[0].craft,old[0].craftRef),was=CRAFT[wasKey],free=info?.stow?shipStow(info,rest,[],ground).free:n*was.size;
+ const rest=rows.filter(q=>!autoKappa(q)),n=old.reduce((n,q)=>n+Math.max(0,Math.floor(+q.n||0)),0),wasKey=craftKeyNow(old[0].craft,old[0].craftRef),was=CRAFT[wasKey],free=room&&info?.stow?shipStow(info,rest,[],ground).free:n*was.size;
  let left=Math.min(120,Math.ceil(n*C.craftLift(wasKey).troops/C.craftLift(own).troops),Math.max(1,Math.floor(Math.max(free,n*was.size)/CRAFT[own].size+1e-9)));const made=[];
  for(let i=0;left>0;i++,left-=12){const {design,craftRef,designRef,...o}=old[Math.min(i,old.length-1)];made.push({...o,craft:own,n:Math.min(12,left),name:i<old.length?o.name:`第${rows.length+1+i-old.length}${ROLE_NAME.transport}中隊`,design:CRAFT[own].snapshot});}
  const at=rows.indexOf(old[0]);return [...rest.slice(0,at),...made,...rest.slice(at)];
@@ -28948,9 +28948,9 @@ function landersNow(data,faction=null){
   try{v.air=navyLanders(v.air,navy,ground,d?.info);}catch(e){/* a ground force that cannot be read */v.air=navyLanders(v.air,navy,[],null);}for(const L of kept)L.sig=cadreSig('air',cadreRows(v,L));};
  const walk=(v,f)=>{
   if(!v||typeof v!=='object')return;if(Array.isArray(v)){for(const x of v)walk(x,f);return;}f=known(v.faction)||known(v.own)||f;
-  const tg=v.cadre?.sig&&Array.isArray(v.ships)&&v.ships.some(sh=>has(sh?.air))&&cadreSig('tg',v)===v.cadre.sig;
+  const tg=v.cadre?.sig&&Array.isArray(v.ships)&&v.ships.some(sh=>has(sh?.air)||Array.isArray(sh?.air)&&sh.air.some(autoKappa))&&cadreSig('tg',v)===v.cadre.sig;
   if(has(v.air))convert(v,f);
-  if(Array.isArray(v.air)&&Array.isArray(v.ground)&&v.air.some(autoKappa)){const d=shipOf(v),kept=links(v);if(d&&factionBase(f||known(v.ground[0]?.faction)||known(d.faction)||'')==='republic'){try{v.air=gunshipLanders(v.air,v.ground,d.info);}catch(e){/* a ground force that cannot be read: as it was */}for(const L of kept)L.sig=cadreSig('air',cadreRows(v,L));}}
+  if(Array.isArray(v.air)&&Array.isArray(v.ground)&&v.air.some(autoKappa)){const d=shipOf(v),kept=links(v);if(d&&factionBase(f||known(v.ground[0]?.faction)||known(d.faction)||'')==='republic'){try{v.air=gunshipLanders(v.air,v.ground,d.info,!v.carried?.length);}catch(e){/* a ground force that cannot be read: as it was */}for(const L of kept)L.sig=cadreSig('air',cadreRows(v,L));}}
   if(v.kind==='air'&&has(v.body))v.body=navyLanders(v.body,f||'empire',[],null);
   for(const k of Object.keys(v))if(k!=='design'&&k!=='air'&&k!=='designs'&&k!=='storedDesigns'&&k!=='embarkedDesigns')if(k==='factions'&&v[k]&&typeof v[k]==='object'&&!Array.isArray(v[k]))for(const [g,ob] of Object.entries(v[k]))walk(ob,known(g)||f);else walk(v[k],f);
   if(tg)v.cadre.sig=cadreSig('tg',v);
@@ -38450,7 +38450,7 @@ function downCars(b, u, n, from, car = null/* this one */) {
 }
 // Vehicles that came down far from their platoon are a unit of their own (flightTick) and go after it until they are with it: {type: 'join'}. True: they are part of it now.
 function joinUp(b, u) {
- const p = b.units.find(x => x.id === u.join);if (!p || !onField(p) || p.fixed || p.join === u.id) { u.join = null;if (u.order.type === 'join') u.order = {type: 'hold'};return false; }
+ const p = b.units.find(x => x.id === u.join);if (!p || !onField(p) || p.fixed || p.join === u.id || p.post != null || u.post != null/* a command post is nobody's company (siegePost) */) { u.join = null;if (u.order.type === 'join') u.order = {type: 'hold'};return false; }
  if (u.order.type === 'hold' && !(u.aboard > 0)) u.order = {type: 'join'};if (u.order.type !== 'join' || u.pending > 0 || hyp(p.pos[0] - u.pos[0], p.pos[1] - u.pos[1]) > FORM.join) return false;
  for (const k of ['n', 'n0', 'kills']) p[k] += u[k];if (!p.line) { p.sup = Math.max(p.sup, u.sup);joined(b, p, u);return true; }p.ammo = p.ammo.map((a, i) => a + u.ammo[i]);p.worn = (p.worn || 0) + (u.worn || 0) + p.hpEach - Math.max(p.hp, u.hp);p.hp = Math.min(p.hp, u.hp);
  p.wait.push(...u.wait);p.gone.push(...u.gone);p.line.push(...u.line);refit(p);joined(b, p, u);return true;
@@ -39323,7 +39323,7 @@ function siegeJoin(b, sd) {
 }
 // The post: a whole company of foot that is down, of the battalion that is kept back, or once LIFT_TRAIN.first s have gone by of the last one there is.
 function siegePost(b, sd) {
- const D = sd.depth;for (const [i, c] of Object.entries(D.posts)) { if (c.unit || c.lost != null) continue;const foot = b.units.filter(u => u.side === sd.id && u.grp === +i && u.kind === 'inf' && !u.sq && u.team && u.n > 0);if (b.units.filter(u => u.side === sd.id && u.grp === +i && u.kind === 'inf' && u.n + u.pending > 0).length < LIFT_TRAIN.least) continue;const at = u => (D.teams.get(u.team).task ? 1e4 : 0) + (u.bn ?? u.src.bi) * 100 + u.src.ci, q = foot.filter(u => u.landed && !u.pending && !u.in && !u.byHand && (D.teams.get(u.team).task || b.time - (D.first ?? b.time) >= LIFT_TRAIN.first)).sort((x, y) => at(y) - at(x))[0];if (!q) continue;c.unit = q.id;q.post = +i;q.team = null;q.duty = true;q.name = `${groupName(D, +i)}指揮所`; }
+ const D = sd.depth;for (const [i, c] of Object.entries(D.posts)) { if (c.unit || c.lost != null) continue;const foot = b.units.filter(u => u.side === sd.id && u.grp === +i && u.kind === 'inf' && !u.sq && u.team && u.n > 0);if (b.units.filter(u => u.side === sd.id && u.grp === +i && u.kind === 'inf' && u.n + u.pending > 0).length < LIFT_TRAIN.least) continue;const at = u => (D.teams.get(u.team).task ? 1e4 : 0) + (u.bn ?? u.src.bi) * 100 + u.src.ci, q = foot.filter(u => u.landed && !u.pending && !u.join && !u.in && !u.byHand && (D.teams.get(u.team).task || b.time - (D.first ?? b.time) >= LIFT_TRAIN.first)).sort((x, y) => at(y) - at(x))[0];if (!q) continue;c.unit = q.id;q.post = +i;q.team = null;q.duty = true;q.name = `${groupName(D, +i)}指揮所`; }
 }
 // Who fights, who waits, who guards, by the plan (P: plan.roles); without one the last battalion of PLAN.reserve and more is kept back. A role that has changed is taken up at once.
 function siegeRoles(b, sd, P) {
@@ -39666,7 +39666,7 @@ function order(b, ids, o) { inField(b.map);
   else if (o.type === 'hold') u.order = {type: 'hold'};
   else if (o.type === 'capture') { const ob = b.map.objectives[o.obj]; if (!ob) return;u.order = {type: 'capture', obj: ob.id, off: there.includes(u) ? u.order.off : post ? post.get(u) : [off, (i % 2) * 50 - 25]}; }
   else return;
-  if (pack) u.order.pack = pack;if (o.rough) u.order.rough = true;if (o.type !== 'hold') u.dig = 0;if (L) { u.noway = false;u.pathTo = null; }hand(u);
+  if (u.join && !u.line) u.join = null;/* men sent somewhere by themselves are a unit of their own from then on */if (pack) u.order.pack = pack;if (o.rough) u.order.rough = true;if (o.type !== 'hold') u.dig = 0;if (L) { u.noway = false;u.pathTo = null; }hand(u);
  });
  for (const u of late) { if (!(u.aboard > 0)) { if (u.order.type !== 'join') { u.order = {type: 'join'};u.pathTo = null; } }else if (u.order.type !== 'move'/* clear of the ramp (flightTick) */) u.order = {type: 'hold'};if (o.rough) u.order.rough = true;hand(u); }
  if (k) b.orders[o.type] = (b.orders[o.type] || 0) + 1;

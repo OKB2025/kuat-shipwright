@@ -36,3 +36,12 @@ test('a company that comes down in several gunships is one company again soon af
   return {was,most,all,now:men().filter(u=>u.n>0).length,sum:men().reduce((n,u)=>n+u.n0,0)};`);
  assert.ok(q.most>q.was,'later waves come down as parts of their own '+JSON.stringify(q));assert.ok(q.now<=q.was*1.5,JSON.stringify(q));assert.equal(q.sum,q.all,'nobody is lost or counted twice in it');
 });
+test('a task group that follows a unit of the 編成 still follows it after its Kappas have become LAAT/is',()=>{
+ const q=js(`const K=R.exampleCraftKeys.kappa_shuttle,g=[{name:'a',faction:'republic',battalions:[{name:'b',companies:[{name:'c',type:'infantry',troops:144,vehicles:{}}]}]}],u=R.normalizeCadre({id:'u1',name:'x',kind:'tg',faction:'republic',body:{formation:'abreast',ships:[{src:'venator',key:'venator',air:[{craft:K,n:6,name:'第1輸送中隊',groupNo:1,wingNo:1,design:R.CRAFT[K].snapshot}],ground:g,carried:[]}]}}),s=R.cadreSig('tg',u.body),t={...JSON.parse(JSON.stringify(u.body)),id:'t',name:'x',cadre:{id:'u1',name:'x',from:s,sig:s}},ob={ctgs:[{tgs:[t]}]},lib={units:[u]};R.storedDesignsIn(lib);R.storedDesignsIn({factions:{republic:ob}});let i=0;const n=R.syncCadres(ob,()=>lib.units[0],{uid:()=>'i'+i++,name:()=>'n'});return {freed:n.freed,link:!!t.cadre,refs:refsOf(t.ships[0].air)};`);
+ assert.deepEqual(q,{freed:0,link:true,refs:['laat_i_gunship']});
+});
+test('men of a later wave whom the player orders by themselves do as they are told, and do not run after their company',()=>{
+ const q=js(`const L=voySiegeLoad(voyDesign('imperator'),'republic'),craft=Ground.liftCraft(L.landers.map(q=>({craft:q.craft,n:q.n}))),b=Ground.createBattle({seed:5,planet:{kind:2,name:'x'},land:{free:true,at:()=>[0,null]},sides:[{faction:'republic',ai:true,role:'attack',forces:Ground.landingForces('republic',[{id:'x',ground:L.ground}]),lift:{...Ground.liftOf(L.landers.map(q=>[q.craft,q.n])),craft}},{faction:'cis',ai:true,role:'defend',forces:Ground.garrison('cis',2)}]});Ground.start(b);
+  let u=null;while(b.time<2500&&!u){Ground.step(b,1);u=b.units.find(u=>u.side===0&&u.kind==='inf'&&u.join&&!(u.pending>0)&&!(u.aboard>0));}Ground.command(b,0,'hand');Ground.order(b,[u.id],{type:'hold'});const p=[...u.pos],n=u.n;for(let i=0;i<60;i++)Ground.step(b,1);return {there:b.units.includes(u),far:Math.hypot(u.pos[0]-p[0],u.pos[1]-p[1]),order:u.order.type};`);
+ assert.ok(q.there);assert.ok(q.far<1,JSON.stringify(q));assert.equal(q.order,'hold');
+});
