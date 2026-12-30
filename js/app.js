@@ -3943,6 +3943,25 @@ function specCarryHTML(){
 let plannedSaves=null;
 const plannedDesignOptions=()=>designOptions(designItems(plannedSaves||[]));
 function plannedSavesRefresh(){savesRead().then(()=>{plannedSaves=listedSaves;if(designUI.drawer&&designUI.layout==='planned')renderPanel();}).catch(()=>{plannedSaves=[];});}
+function plannedStoresHTML(PS=C.plannedStoresOf(ship)){
+ const storeFields=[['fuelSorties','艦載機と車両の燃料','回分（満タン）'],['gasSorties','レーザーガス','回分（満タン）'],['missileSorties','ミサイル','回分'],['bombSorties','爆弾','回分'],['torpedoSorties','魚雷','回分'],['groundDays','地上部隊の物資と予備部品','日分'],['partsPct','車両とドロイドの予備部品（1 日、質量の）','%'],['roundM3','予備弾 1 発の容積','m³'],['roundT','予備弾 1 発の質量','t']],std={...C.PLANNED_STORES,roundM3:C.SPARE_ROUND?.volumeM3??3,roundT:C.SPARE_ROUND?.massT??1.5},own=ship.plannedStores||{};
+ return `<details class="planned-stores"${PS.custom.length?' open':''}><summary>補給の量${PS.custom.length?'（変更あり）':''}</summary>${storeFields.map(([k,label,unit])=>`<label>${label} <input type="number" min="0" step="${k==='partsPct'?.01:/^round/.test(k)?.1:1}" value="${own[k]??''}" placeholder="${num(std[k],k==='partsPct'?2:/^round/.test(k)?1:0)}" data-planned-store="${k}" aria-label="${label}"> ${unit}</label>`).join(' ')}<p class="note">出撃の回数は満タン何回分かです（機体や車両が積んでいる 1 回分とは別に艦に積みます）。予備弾 1 発の容積と質量は艦載機の弾のもので、車両の弾はその弾の質量で数えます。空欄は標準の値です。</p></details>`;
+}
+function plannedFiguresHTML(L=S?.planned,W=S?.plannedAirWing,H=S?.plannedHousing,PS=C.plannedStoresOf(ship)){
+ let h='';
+ // 2026-12-27 (user「各艦の地上車両の重量やその補給物資も想定搭載で出させて」) the vehicles' weight and where it comes from, and what is stowed for them
+ if(L?.vehicleRows&&(L.vehicleRows.length||L.droids>0)){const src=r=>({design:'読み込んだ設計',given:'入力した値',same:`作例「${r.refName}」`,near:`推定（大きさの近い作例「${r.refName}」の密度）`,unknown:'不明'})[r.source],N=L.vehicleNeed;
+  h+=`<h4>地上車両の重さと補給物資</h4><table class="crew-roles planned-vehicles"><thead><tr><th>車両</th><th>数</th><th>1 両の質量</th><th>合計</th><th>質量のもと</th></tr></thead><tbody>${L.vehicleRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${num(r.count)} 両</td><td>${fMass(r.massT)}</td><td>${fMass(r.totalT)}</td><td>${esc(src(r))}</td></tr>`).join('')}${L.droids>0?`<tr><td>ドロイド</td><td>${num(L.droids)} 体</td><td>${num(PS.droidT*1000)} kg</td><td>${fMass(L.droidT)}</td><td>推定</td></tr>`:''}</tbody><tfoot><tr><td>合計</td><td></td><td></td><td>${fMass(L.vehicleT+L.droidT)}</td><td></td></tr></tfoot></table>`;
+  h+=`<table class="crew-roles planned-vehicle-stores"><thead><tr><th>車両の補給物資</th><th>量</th><th>質量</th><th>容積</th></tr></thead><tbody>${[['弾薬',`${num(N.rounds.count)} 発`,N.rounds],['レーザーガス',`満タン ${num(PS.gasSorties)} 回`,N.gas],['燃料',`満タン ${num(PS.fuelSorties)} 回`,N.fuel],['予備部品',`${num(L.need.parts.days)} 日分`,L.need.parts],['兵員の食料と水と酸素',`${num(L.need.supply.days)} 日分`,L.need.supply]].map(([a,b,c])=>`<tr><td>${a}</td><td>${b}</td><td>${fMass(c.t)}</td><td>${num(Math.ceil(c.m3))} m³</td></tr>`).join('')}</tbody></table><p class="note">質量を入れていない車両は、同じ車両の作例があればその質量と搭載量を使い、なければ大きさの近い作例から推定します（推定の車両は弾と燃料を数えません）。質量の欄に入れた値はそちらを使います。車両の乗員は部隊の兵員に含まれるものとします。</p>`;}
+ if(W&&W.types?.length){h+=`<h4>搭載航空隊（搭乗員・整備要員）</h4><table class="crew-roles"><thead><tr><th>機種</th><th>機数</th><th>飛行隊数</th><th>搭乗員</th><th>整備要員</th></tr></thead><tbody>${W.types.map(t=>`<tr><td>${esc(t.name)}</td><td>${num(t.n)}</td><td>${num(t.squadrons)}（1 隊 ${num(t.perSquadron)} 名）</td><td>${num(t.aircrew)}</td><td>${num(t.maintenance)}</td></tr>`).join('')}</tbody><tfoot><tr><td>合計</td><td></td><td>${num(W.squadrons)}</td><td>${num(W.aircrew)}</td><td>${num(W.maintenance)}</td></tr></tfoot></table>`;
+  h+=`<p class="note">搭乗員は座席の数（操縦士は士官）、整備要員は規模の行ごと（同じ機種から変換した行はまとめて）に ${num(C.AIR_MAINT.squadron)} 機で 1 飛行隊（端数は切り上げ）、1 飛行隊 ${num(C.AIR_MAINT.perSquadron)} 名、シールドのある機体は +${num(C.AIR_MAINT.shield)} 名、ハイパードライブのある機体は +${num(C.AIR_MAINT.hyper)} 名です（うち 5% が士官）。艦の乗員とは別に数え、自動化はかかりません。</p>`;}
+ if(W)h+=`<p><b>航空隊と地上部隊の生活支援 ${num(Math.round(W.support))} 名</b>${H?` · <span>居住区画に住む人数（艦の乗員を含む） ${num(Math.round(H.people))} 名</span>${H.short>0?` · <span class="neg">${num(Math.ceil(H.short))} 名が住めません</span>`:''}`:''}</p>`;
+ if(L){const n=L.need,row=(k,label,detail)=>`<tr><td>${label}</td><td>${detail}</td><td>${num(Math.ceil(n[k].m3))} m³</td><td>${num(Math.floor(L.have[k]))} m³</td><td>${L.short[k]?`<span class="neg">${num(Math.ceil(L.short[k]))} m³ 不足</span>`:'足りる'}</td></tr>`;
+  h+=`<h4>貯蔵区画（想定搭載の分）</h4><table class="crew-roles"><thead><tr><th>品目</th><th>量</th><th>必要な容積</th><th>区画の容積</th><th></th></tr></thead><tbody>${row('rounds','予備弾',`魚雷 ${num(n.rounds.byKind.torpedo)}（${num(PS.torpedoSorties)} 回）・ミサイル ${num(n.rounds.byKind.missile)}（${num(PS.missileSorties)} 回）・爆弾 ${num(n.rounds.byKind.bomb)}（${num(PS.bombSorties)} 回）発`)}${row('gas','レーザーガス',`満タン ${num(PS.gasSorties)} 回 · ${fMass(n.gas.t)}`)}${row('fuel','艦載機と車両の燃料',`満タン ${num(PS.fuelSorties)} 回 · ${fMass(n.fuel.t)}（空き容積に積む）`)}${row('supply','地上部隊の物資',`${num(n.supply.days)} 日 · ${num(n.supply.personDays)} 人日`)}${n.parts?.t>0?row('parts','車両とドロイドの予備部品',`${num(n.parts.days)} 日 · ${fMass(n.parts.t)}（空き容積に積む）`):''}</tbody></table>`;
+  const G0=9.80665,rg=m=>Number.isFinite(m)?ja(m/1000)+' km':'—';
+  h+=`<table class="crew-roles"><thead><tr><th></th><th>空虚</th><th>想定満載</th></tr></thead><tbody><tr><td>質量</td><td>${fMass(L.empty.massT)}</td><td>${fMass(L.full.massT)}</td></tr><tr><td>加速</td><td>${num(L.empty.accelMps2/G0,1)} G</td><td>${num(L.full.accelMps2/G0,1)} G</td></tr><tr><td>航続（巡航）</td><td>${rg(L.empty.rangeM)}</td><td>${rg(L.full.rangeM)}</td></tr></tbody></table><p class="note">想定満載には機体・地上車両・ドロイド・人（兵員・航空隊・支援要員、1 名 ${num(C.PLANNED_STORES.personT*1000)} kg）・艦載機と車両の燃料・予備部品を足します。予備弾・ガス・物資は設計の質量にすでに入っています。質量の分からない航空機の規模は数えていません。</p>`;}
+ return h;
+}
 function plannedLoadHTML(){
  const air=C.normalizeAirWings(ship.plannedAir),ground=C.normalizeGroundForces(ship.plannedGround),L=S?.planned,W=S?.plannedAirWing,H=S?.plannedHousing,SQ=C.AIR_MAINT.squadron;
  const saveOpts='<option value="">設計を読み込む…</option>'/* the designs are put in when it is used (foldFill) */;
@@ -3955,8 +3974,7 @@ function plannedLoadHTML(){
  const airRows=air.map(r=>{const b=specBase(r),sq=Math.ceil(r.count/SQ),dims=r.dims||C.airWingDims?.(r);return `<li class="planned-row"><p><input type="text" value="${esc(globalThis.KSI18n?.field(r.name)??r.name)}" data-planned-name="air:${r.id}" aria-label="名前" maxlength="60">${r.design?` <small>設計「${esc(r.design.name||'')}」</small>${r.kind==='ship'/* a carried ship is its design (physics review 2026-12-17) */?'':` <button type="button" class="btn sm ghost" data-planned-unload="air:${r.id}">設計を外す</button>`}`:''} <button type="button" class="btn sm ghost" data-planned-del="air:${r.id}" aria-label="削除">×</button></p>
   <p>${r.kind==='ship'?`<span>${dims?dims.map(v=>num(v,1)).join(' × ')+' m':''}</span>`:dimsHTML('air:'+r.id,dims,!!r.design)} ${r.kind==='ship'/* physics review 2026-12-17: a carried ship of an old save has no squadrons and its figures are its design's */?` · <small>${num(r.count)} 隻</small>`:` · <label>質量 <input type="number" min="0" step="0.1" value="${r.spec?.massT??''}" placeholder="${b.massT==null?'不明':num(b.massT,2)}" data-planned-spec="${r.id}:massT" aria-label="質量"> t</label> · <label>中隊 <input type="number" min="0" step="1" value="${sq}" data-planned-squad="${r.id}" aria-label="中隊数"> 個</label> <small>（1 中隊 ${num(SQ)} 機 · ${num(r.count)} 機）</small>`}</p>
   <p>${foldPick(`<select data-planned-load="air:${r.id}" aria-label="設計を読み込む" data-fold-fill>${saveOpts}</select>`)}</p>${specHTML(r)}</li>`;}).join('');
- const PS=C.plannedStoresOf(ship),storeFields=[['fuelSorties','艦載機と車両の燃料','回分（満タン）'],['gasSorties','レーザーガス','回分（満タン）'],['missileSorties','ミサイル','回分'],['bombSorties','爆弾','回分'],['torpedoSorties','魚雷','回分'],['groundDays','地上部隊の物資と予備部品','日分'],['partsPct','車両とドロイドの予備部品（1 日、質量の）','%'],['roundM3','予備弾 1 発の容積','m³'],['roundT','予備弾 1 発の質量','t']],std={...C.PLANNED_STORES,roundM3:C.SPARE_ROUND?.volumeM3??3,roundT:C.SPARE_ROUND?.massT??1.5},own=ship.plannedStores||{};
- const storesHTML=`<details class="planned-stores"${PS.custom.length?' open':''}><summary>補給の量${PS.custom.length?'（変更あり）':''}</summary>${storeFields.map(([k,label,unit])=>`<label>${label} <input type="number" min="0" step="${k==='partsPct'?.01:/^round/.test(k)?.1:1}" value="${own[k]??''}" placeholder="${num(std[k],k==='partsPct'?2:/^round/.test(k)?1:0)}" data-planned-store="${k}" aria-label="${label}"> ${unit}</label>`).join(' ')}<p class="note">出撃の回数は満タン何回分かです（機体や車両が積んでいる 1 回分とは別に艦に積みます）。予備弾 1 発の容積と質量は艦載機の弾のもので、車両の弾はその弾の質量で数えます。空欄は標準の値です。</p></details>`;
+ const PS=C.plannedStoresOf(ship),storesHTML=plannedStoresHTML(PS);
  const heavyRows=r=>(r.heavy||[]).map((h,k)=>`<li><input type="text" value="${esc(globalThis.KSI18n?.field(h.name)??h.name)}" data-planned-heavy-name="${r.id}:${k}" aria-label="車両の名前" maxlength="60">${h.design?` <small>設計「${esc(h.design.name||'')}」</small> <button type="button" class="btn sm ghost" data-planned-unload="heavy:${r.id}:${k}">設計を外す</button>`:''}<br>${dimsHTML('heavy:'+r.id+':'+k,h.dims,!!h.design)} · <label>質量 <input type="number" min="0" step="0.1" value="${h.massT??''}" placeholder="${num(C.vehicleLoad(h).massT,1)}" data-planned-heavy-mass="${r.id}:${k}" aria-label="車両の質量"${h.design?' disabled':''}> t</label> · <label><input type="number" min="0" step="1" value="${h.count}" data-planned-heavy-count="${r.id}:${k}" aria-label="台数"> 両</label> ${foldPick(`<select data-planned-load="heavy:${r.id}:${k}" aria-label="設計を読み込む" data-fold-fill>${saveOpts}</select>`)} <button type="button" class="btn sm ghost" data-planned-heavy-del="${r.id}:${k}" aria-label="削除">×</button></li>`).join('');
  const groundRows=ground.map(r=>`<li class="planned-row"><p><input type="text" value="${esc(globalThis.KSI18n?.field(r.name)??r.name)}" data-planned-name="ground:${r.id}" aria-label="部隊の名前" maxlength="60"> <select data-planned-ground-kind="${r.id}">${['troops','droids'].map(k=>`<option value="${k}"${k===r.kind?' selected':''}>${esc(C.GROUND_KINDS[k].name)}</option>`).join('')}</select> <input type="number" min="0" step="1" value="${r.count}" data-planned-ground-count="${r.id}" aria-label="数"> ${esc(C.GROUND_KINDS[r.kind].unit)}${r.kind==='droids'&&r.heavy?.some(h=>h.troops>0)?` <label><input type="checkbox" data-planned-ground-folded="${r.id}"${r.folded?' checked':''}> 車両の席に畳んで積む</label>`:''} <button type="button" class="btn sm ghost" data-planned-del="ground:${r.id}" aria-label="削除">×</button></p>
   <p><b>重装備</b></p><ul class="ilist planned-heavy">${heavyRows(r)||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-heavy-add="${r.id}">重装備を追加</button></p></li>`).join('');
@@ -3965,18 +3983,7 @@ function plannedLoadHTML(){
  h+=`<p><b>航空機</b></p><ul class="ilist">${airRows||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-add="air">規模を追加</button></p>`;
  h+=storesHTML;
  h+=`<p><b>地上部隊</b></p><ul class="ilist">${groundRows||'<li class="note">なし</li>'}</ul><p><button type="button" class="btn sm" data-planned-add="ground">部隊を追加</button></p>`;
- // 2026-12-27 (user「各艦の地上車両の重量やその補給物資も想定搭載で出させて」) the vehicles' weight and where it comes from, and what is stowed for them
- if(L?.vehicleRows&&(L.vehicleRows.length||L.droids>0)){const src=r=>({design:'読み込んだ設計',given:'入力した値',same:`作例「${r.refName}」`,near:`推定（大きさの近い作例「${r.refName}」の密度）`,unknown:'不明'})[r.source],N=L.vehicleNeed;
-  h+=`<h4>地上車両の重さと補給物資</h4><table class="crew-roles planned-vehicles"><thead><tr><th>車両</th><th>数</th><th>1 両の質量</th><th>合計</th><th>質量のもと</th></tr></thead><tbody>${L.vehicleRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${num(r.count)} 両</td><td>${fMass(r.massT)}</td><td>${fMass(r.totalT)}</td><td>${esc(src(r))}</td></tr>`).join('')}${L.droids>0?`<tr><td>ドロイド</td><td>${num(L.droids)} 体</td><td>${num(PS.droidT*1000)} kg</td><td>${fMass(L.droidT)}</td><td>推定</td></tr>`:''}</tbody><tfoot><tr><td>合計</td><td></td><td></td><td>${fMass(L.vehicleT+L.droidT)}</td><td></td></tr></tfoot></table>`;
-  h+=`<table class="crew-roles planned-vehicle-stores"><thead><tr><th>車両の補給物資</th><th>量</th><th>質量</th><th>容積</th></tr></thead><tbody>${[['弾薬',`${num(N.rounds.count)} 発`,N.rounds],['レーザーガス',`満タン ${num(PS.gasSorties)} 回`,N.gas],['燃料',`満タン ${num(PS.fuelSorties)} 回`,N.fuel],['予備部品',`${num(L.need.parts.days)} 日分`,L.need.parts],['兵員の食料と水と酸素',`${num(L.need.supply.days)} 日分`,L.need.supply]].map(([a,b,c])=>`<tr><td>${a}</td><td>${b}</td><td>${fMass(c.t)}</td><td>${num(Math.ceil(c.m3))} m³</td></tr>`).join('')}</tbody></table><p class="note">質量を入れていない車両は、同じ車両の作例があればその質量と搭載量を使い、なければ大きさの近い作例から推定します（推定の車両は弾と燃料を数えません）。質量の欄に入れた値はそちらを使います。車両の乗員は部隊の兵員に含まれるものとします。</p>`;}
- if(W&&W.types?.length){h+=`<h4>搭載航空隊（搭乗員・整備要員）</h4><table class="crew-roles"><thead><tr><th>機種</th><th>機数</th><th>飛行隊数</th><th>搭乗員</th><th>整備要員</th></tr></thead><tbody>${W.types.map(t=>`<tr><td>${esc(t.name)}</td><td>${num(t.n)}</td><td>${num(t.squadrons)}（1 隊 ${num(t.perSquadron)} 名）</td><td>${num(t.aircrew)}</td><td>${num(t.maintenance)}</td></tr>`).join('')}</tbody><tfoot><tr><td>合計</td><td></td><td>${num(W.squadrons)}</td><td>${num(W.aircrew)}</td><td>${num(W.maintenance)}</td></tr></tfoot></table>`;
-  h+=`<p class="note">搭乗員は座席の数（操縦士は士官）、整備要員は規模の行ごと（同じ機種から変換した行はまとめて）に ${num(C.AIR_MAINT.squadron)} 機で 1 飛行隊（端数は切り上げ）、1 飛行隊 ${num(C.AIR_MAINT.perSquadron)} 名、シールドのある機体は +${num(C.AIR_MAINT.shield)} 名、ハイパードライブのある機体は +${num(C.AIR_MAINT.hyper)} 名です（うち 5% が士官）。艦の乗員とは別に数え、自動化はかかりません。</p>`;}
- if(W)h+=`<p><b>航空隊と地上部隊の生活支援 ${num(Math.round(W.support))} 名</b>${H?` · <span>居住区画に住む人数（艦の乗員を含む） ${num(Math.round(H.people))} 名</span>${H.short>0?` · <span class="neg">${num(Math.ceil(H.short))} 名が住めません</span>`:''}`:''}</p>`;
- if(L){const n=L.need,row=(k,label,detail)=>`<tr><td>${label}</td><td>${detail}</td><td>${num(Math.ceil(n[k].m3))} m³</td><td>${num(Math.floor(L.have[k]))} m³</td><td>${L.short[k]?`<span class="neg">${num(Math.ceil(L.short[k]))} m³ 不足</span>`:'足りる'}</td></tr>`;
-  h+=`<h4>貯蔵区画（想定搭載の分）</h4><table class="crew-roles"><thead><tr><th>品目</th><th>量</th><th>必要な容積</th><th>区画の容積</th><th></th></tr></thead><tbody>${row('rounds','予備弾',`魚雷 ${num(n.rounds.byKind.torpedo)}（${num(PS.torpedoSorties)} 回）・ミサイル ${num(n.rounds.byKind.missile)}（${num(PS.missileSorties)} 回）・爆弾 ${num(n.rounds.byKind.bomb)}（${num(PS.bombSorties)} 回）発`)}${row('gas','レーザーガス',`満タン ${num(PS.gasSorties)} 回 · ${fMass(n.gas.t)}`)}${row('fuel','艦載機と車両の燃料',`満タン ${num(PS.fuelSorties)} 回 · ${fMass(n.fuel.t)}（空き容積に積む）`)}${row('supply','地上部隊の物資',`${num(n.supply.days)} 日 · ${num(n.supply.personDays)} 人日`)}${n.parts?.t>0?row('parts','車両とドロイドの予備部品',`${num(n.parts.days)} 日 · ${fMass(n.parts.t)}（空き容積に積む）`):''}</tbody></table>`;
-  const G0=9.80665,rg=m=>Number.isFinite(m)?ja(m/1000)+' km':'—';
-  h+=`<table class="crew-roles"><thead><tr><th></th><th>空虚</th><th>想定満載</th></tr></thead><tbody><tr><td>質量</td><td>${fMass(L.empty.massT)}</td><td>${fMass(L.full.massT)}</td></tr><tr><td>加速</td><td>${num(L.empty.accelMps2/G0,1)} G</td><td>${num(L.full.accelMps2/G0,1)} G</td></tr><tr><td>航続（巡航）</td><td>${rg(L.empty.rangeM)}</td><td>${rg(L.full.rangeM)}</td></tr></tbody></table><p class="note">想定満載には機体・地上車両・ドロイド・人（兵員・航空隊・支援要員、1 名 ${num(C.PLANNED_STORES.personT*1000)} kg）・艦載機と車両の燃料・予備部品を足します。予備弾・ガス・物資は設計の質量にすでに入っています。質量の分からない航空機の規模は数えていません。</p>`;}
- return h+'</div>';
+ return h+plannedFiguresHTML(L,W,H,PS)+'</div>';
 }
 function plannedEdit(label,fn){mutate(label,()=>{fn();ship.plannedAir=C.normalizeAirWings(ship.plannedAir);ship.plannedGround=C.normalizeGroundForces(ship.plannedGround);if(!ship.plannedAir.length)delete ship.plannedAir;if(!ship.plannedGround.length)delete ship.plannedGround;});renderPanel();renderSpecTargets();}
 function plannedHandle(e){
@@ -6513,7 +6520,7 @@ function dsFactsHTML(){
  return `<button type="button" data-ds="facts" aria-expanded="${dshelf.pop==='facts'}"${wait?' data-wait':''}><span>${esc(T('加速'))} <b>${M?fG(M.accelG):'—'}</b></span><span>${esc(T('質量'))} <b>${S?fMass(S.mass):'—'}</b></span></button>${issue?`<button type="button" class="ds-issue${n.bad?' bad':''}" data-ds="issue">${dsIcon('warn')}${esc(issue)}</button>`:''}`;
 }
 // Buttons of the old bars, gathered under one press; each presses its original, so what it does and when it is offered stay in one place.
-const DS_POPS={cam:()=>DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),more:()=>[['#designMenu [data-design-open="planned"]','想定搭載'],['#designMenu [data-design-open="new"]','新規配置'],['#designMenu [data-design-space="exterior"]','外装'],['#designMenu [data-design-space="interior"]','内装'],['#chipVMirror','上下対称'],['#chipCode','部品色'],['#chipWalk','歩く']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
+const DS_POPS={cam:()=>[...DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),['#chipCode','部品色'],['#chipWalk','歩く']],mirror:()=>[['#chipMirror','左右対称'],['#chipVMirror','上下対称']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
 function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('');}
 // 2026-12-29 (user「配置の時点から回転させられるように」) The heading of the gun or turret in the hand, set before it is put on. The preview stands where the pointer last was, or in the middle of the view.
 function dsHeadingHTML(){
@@ -6549,15 +6556,15 @@ function shelfSync(){
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-page',open&&typeof dsPaged==='function'&&dsPaged());if(!open&&!q)dshelf.back=null;B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
  if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
- if(typeof dszDeckView==='function'){dszDeckView();if(!open||!DS_ZONED.includes(designUI.layout))dsPages.zones.mark=null;}
+ if(typeof dszDeckView==='function'){dszDeckView();if(!open||!DS_ZONED.includes(designUI.layout))dsPages.zones.mark=null;if(!open||designUI.layout!=='planned')Object.assign(dsPages.load,{mark:null,view:'main',sel:null});}
  if(dshelf.peek&&!q&&!designUI.armed&&(!open||!['list','edit'].includes(designUI.layout))){dshelf.peek=false;if(designUI.space==='interior'){designUISpace('exterior');return;}}/* 2026-12-30 the list looked into the ship for one of its inside */
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
  const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length,ship.id||'',ship.shipClass||'',ship.zoning||'',designUI.weaponOutput||''].join('|')+'|'+(dshelf.of===ship?dshelf.nth:(dshelf.of=ship,dshelf.nth=(dshelf.nth||0)+1));
  if(q){if(!dshelf.drag&&!(typeof shp!=='undefined'&&(shp.slide||shp.drag))&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,typeof shpOn==='function'&&shpOn()?shpHTML(q):dsItemHTML(q));dshelf.look='';}
  else if(dshelf.look!==look){dshelf.look=look;body._sourceHTML=null;body.innerHTML=dsPartsHTML();const s=body.querySelector('[data-ds-strip]');if(s&&dshelf.shown===look&&dshelf.at){s.scrollLeft=dshelf.at[0];s.scrollTop=dshelf.at[1];}else if(at&&dshelf.shown==='item'&&dshelf.at&&s){s.scrollLeft=dshelf.at[0];}const c=body.querySelector('.ds-cats');if(c&&cats!=null)c.scrollLeft=cats;dshelf.shown=look;s?.addEventListener('scroll',()=>{dshelf.at=[s.scrollLeft,s.scrollTop];dsThumbs();},{passive:true});}
  if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
- for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&(designUI.layout===k||k==='zones'&&['decks','gunsys'].includes(designUI.layout))));}
- $('#dsXray').setAttribute('aria-pressed',String(st.view==='xray'));$('#dsMirror').setAttribute('aria-pressed',String(!!st.mirror));
+ for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:open&&(designUI.layout===k||k==='zones'&&['decks','gunsys'].includes(designUI.layout))));}
+ $('#dsXray').setAttribute('aria-pressed',String(st.view==='xray'));$('#dsMirror').setAttribute('aria-pressed',String(!!(st.mirror||st.vmirror)));
  setHTML($('#dsFacts'),dsFactsHTML());const hint=$('#dsHint'),h=dsHintHTML();hint.hidden=!h;if(!h||!dshelf.sliding)setHTML(hint,h);/* its slider stays the same one while a finger holds it */if(!h&&dshelf.sliding)dsHeadingEnd();
  const pop=$('#dsPop'),html=dsPopHTML();pop.hidden=!html;pop.dataset.pop=dshelf.pop||'';setHTML(pop,html);for(const b of $$('[data-ds-popper]'))b.setAttribute('aria-expanded',String(dshelf.pop===b.dataset.dsPopper));
  dsGizmo();
@@ -6651,10 +6658,9 @@ function dsPress(k){
  else if(k==='del'){designUIInfoDelete();}
  else if(k==='edit'){dshelf.pop=null;designUIInfoEdit();}
  else if(k==='deselect'){const back=dshelf.back;dsDeselect();if(back)designUIOpen(back);}
- else if(k==='info'||k==='facts'||k==='cam'||k==='more'||k==='menu')dsPop(k);
+ else if(k==='info'||k==='facts'||k==='cam'||k==='mirror'||k==='menu')dsPop(k);
  else if(k==='issue')dsIssue();
  else if(k==='xray'){$(`#viewSeg [data-view="${st.view==='xray'?'normal':'xray'}"]`)?.click();shelfSync();}
- else if(k==='mirror'){$('#chipMirror')?.click();shelfSync();}
  else if(k==='find'){dshelf.find=!dshelf.find;if(!dshelf.find)st.palQuery='';shelfSync();if(dshelf.find)$('[data-ds-find]')?.focus();}
  else if(k==='fix')dsFix();
  else if(k==='adjust'){designUICancel();designUI.layout='new';designUI.drawer=true;renderPanel();}
@@ -6670,14 +6676,14 @@ function dsValue(t,done){
 }
 function bindShelf(){
  const main=document.querySelector('.main'),vp=$('#viewport'),bar=document.querySelector('.topbar');if(!main||!vp||!bar||$('#designShelf'))return;
- const nav=[['parts','parts','部品'],['list','list','設置一覧'],['zones','zones','区画'],['performance','perf','性能'],['more','more','その他']];
+ const nav=[['parts','parts','部品'],['list','list','設置一覧'],['zones','zones','区画'],['planned','load','搭載'],['performance','perf','性能']];
  bar.insertAdjacentHTML('afterbegin',`<button type="button" class="ds-menu" id="dsMenu" data-ds="menu" data-ds-popper="menu" aria-label="${esc(T('メニュー'))}">${dsIcon('menu')}</button>`);
- vp.insertAdjacentHTML('beforeend',`<div class="ds-facts" id="dsFacts" role="group" aria-label="${esc(T('艦艇の主要諸元'))}"></div><div class="ds-rail" role="toolbar" aria-label="${esc(T('視点と表示'))}"><button type="button" data-ds="cam" data-ds-popper="cam">${dsIcon('cam')}<span>${esc(T('視点'))}</span></button><button type="button" id="dsXray" data-ds="xray">${dsIcon('xray')}<span>${esc(T('透視'))}</span></button><button type="button" id="dsMirror" data-ds="mirror" aria-label="${esc(T('左右対称'))}">${dsIcon('mirror')}<span>${esc(T('対称'))}</span></button></div><div class="ds-hint" id="dsHint" hidden></div><svg class="ds-gizmo" id="dsGizmo" hidden aria-hidden="true">${DS_ARROWS.map(([i,s,c])=>`<g data-ds-arrow="${i}:${s}" class="ds-a-${c}"><path d="M20 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg>`);
- main.insertAdjacentHTML('beforeend',`<section class="ds-shelf" id="designShelf" aria-label="${esc(T('部品の棚'))}"><div class="ds-body" id="dsBody"></div></section><nav class="ds-nav" id="dsNav" aria-label="${esc(T('艦艇設計'))}">${nav.map(([k,i,n])=>`<button type="button" data-ds-nav="${k}"${k==='more'?' data-ds-popper="more"':''}>${dsIcon(i)}<span>${esc(T(n))}</span></button>`).join('')}</nav><div class="ds-pop" id="dsPop" hidden></div>`);
+ vp.insertAdjacentHTML('beforeend',`<div class="ds-facts" id="dsFacts" role="group" aria-label="${esc(T('艦艇の主要諸元'))}"></div><div class="ds-rail" role="toolbar" aria-label="${esc(T('視点と表示'))}"><button type="button" data-ds="cam" data-ds-popper="cam">${dsIcon('cam')}<span>${esc(T('視点'))}</span></button><button type="button" id="dsXray" data-ds="xray">${dsIcon('xray')}<span>${esc(T('透視'))}</span></button><button type="button" id="dsMirror" data-ds="mirror" data-ds-popper="mirror">${dsIcon('mirror')}<span>${esc(T('対称'))}</span></button></div><div class="ds-hint" id="dsHint" hidden></div><svg class="ds-gizmo" id="dsGizmo" hidden aria-hidden="true">${DS_ARROWS.map(([i,s,c])=>`<g data-ds-arrow="${i}:${s}" class="ds-a-${c}"><path d="M20 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg>`);
+ main.insertAdjacentHTML('beforeend',`<section class="ds-shelf" id="designShelf" aria-label="${esc(T('部品の棚'))}"><div class="ds-body" id="dsBody"></div></section><nav class="ds-nav" id="dsNav" aria-label="${esc(T('艦艇設計'))}">${nav.map(([k,i,n])=>`<button type="button" data-ds-nav="${k}">${dsIcon(i)}<span>${esc(T(n))}</span></button>`).join('')}</nav><div class="ds-pop" id="dsPop" hidden></div>`);
  document.addEventListener('click',e=>{
-  const b=e.target.closest?.('[data-ds],[data-ds-nav],[data-ds-cat],[data-ds-pick],[data-ds-press],[data-ds-axis]');if(!b){if(['cam','more','menu'].includes(dshelf.pop)&&!e.target.closest?.('#dsPop')){dshelf.pop=null;shelfSync();}return;}
-  const d=b.dataset;if(d.dsPress){const o=$(d.dsPress);dshelf.pop=null;o?.click();shelfSync();return;}if(['cam','more','menu'].includes(dshelf.pop)&&!d.dsPopper)dshelf.pop=null;
-  if(d.dsNav){const k=d.dsNav;if(k==='more'){dsPop('more');return;}dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&(designUI.layout===k||k==='zones'&&DS_ZONED.includes(designUI.layout)))designUIClose();else designUIOpen(k);shelfSync();return;}
+  const b=e.target.closest?.('[data-ds],[data-ds-nav],[data-ds-cat],[data-ds-pick],[data-ds-press],[data-ds-axis]');if(!b){if(['cam','mirror','menu'].includes(dshelf.pop)&&!e.target.closest?.('#dsPop')){dshelf.pop=null;shelfSync();}return;}
+  const d=b.dataset;if(d.dsPress){const o=$(d.dsPress);dshelf.pop=null;o?.click();shelfSync();return;}if(['cam','mirror','menu'].includes(dshelf.pop)&&!d.dsPopper)dshelf.pop=null;
+  if(d.dsNav){const k=d.dsNav;dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&(designUI.layout===k||k==='zones'&&DS_ZONED.includes(designUI.layout)))designUIClose();else designUIOpen(k);shelfSync();return;}
   if(d.dsCat){const [s,c]=d.dsCat.split(':');dsCategory(s,c);return;}
   if(d.dsPick){const i=d.dsPick.indexOf(':');if(d.dsAt){const [s,c]=d.dsAt.split(':');if(s!==designUI.space||c!==designUI.category){dsCategory(s,c);dsCurrentKey();}}dsPick(d.dsPick.slice(0,i),d.dsPick.slice(i+1));return;}
   if(d.dsAxis!=null){if(dshelf.tool==='move')dshelf.axis=+d.dsAxis;else if(dshelf.tool==='turn')st.xf.rax=+d.dsAxis;else dshelf.sizeAt=+d.dsAxis;xfReset();refreshOverlay();shelfSync();return;}
@@ -6698,10 +6704,10 @@ function bindShelf(){
 // ---------- the shelf's pages (2026-12-30, user「他の残ってるものも同様に」「全体はこれでいい」; docs/shelf-pages-2026-12-30.md) ----------
 // What was a window beside the ship is a page of the shelf, in the shelf's own place and size, one group of things at a time. The windows' frame (designUI.drawer, #panel) carries them, so what opens and
 // closes them, the undo steps and the calculation are the ones of before.
-const DS_ZONED=['zones','decks','gunsys'],DS_PAGES=['list','performance',...DS_ZONED],dsPages={list:{cat:'all',path:[],find:false,q:''},perf:{tab:'six',at:null},zones:{cut:false,mark:null}};
+const DS_ZONED=['zones','decks','gunsys'],DS_PAGES=['list','performance','planned',...DS_ZONED],dsPages={list:{cat:'all',path:[],find:false,q:''},perf:{tab:'six',at:null},zones:{cut:false,mark:null},load:{tab:'units',view:'main',kind:'air',fac:null,sel:null,mark:null}};
 const dsPaged=()=>dsOn()&&designUI.drawer&&DS_PAGES.includes(designUI.layout);
 function dsPageDraw(panel){
- const key=designUI.layout,html=`<div class="ds-page-in" data-ds-page="${key}">${key==='list'?dslHTML():key==='performance'?dspHTML():dszHTML(key)}</div>`,old=panel.firstElementChild;
+ const key=designUI.layout,html=`<div class="ds-page-in" data-ds-page="${key}">${key==='list'?dslHTML():key==='performance'?dspHTML():key==='planned'?dsmHTML():dszHTML(key)}</div>`,old=panel.firstElementChild;
  if(old?.dataset?.dsPage===key&&panel._pageHTML===html){if(key==='list')dsThumbs();return;}
  const at=old?.dataset?.dsPage===key?[...panel.querySelectorAll('[data-ds-keep]')].map(n=>[n.dataset.dsKeep,n.scrollTop,n.scrollLeft]):[];panel._pageHTML=html;panel.innerHTML=html;if(key==='performance')dspFold(panel);
  for(const [k,t,l] of at){const n=[...panel.querySelectorAll('[data-ds-keep]')].find(n=>n.dataset.dsKeep===k);if(n){n.scrollTop=t;n.scrollLeft=l;}}
@@ -6791,11 +6797,12 @@ function dspFold(panel){
 }
 // ---- 区画: the ship's inside, one compartment, one partition, one deck at a time ----
 // The buttons and sliders carry the names the zone windows' own handlers know (bindZones): what they do, and the undo steps, are theirs.
-function dszMark(){// what 取消 goes back to: the design as it was when the page was opened, or at the last 決定
- const P=dsPages.zones;if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,at=m.top===undefined?(undoStack.length>=m.n?m.n:0):undoStack.lastIndexOf(m.top)+1;
+function dszMark(P=dsPages.zones){// what 取消 goes back to: the design as it was when the page was opened, or at the last 決定
+ if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,at=m.top===undefined?(undoStack.length>=m.n?m.n:0):undoStack.lastIndexOf(m.top)+1;
  return {at,dirty:undoStack.length>at};
 }
-function dszEnd(keep){const {at,dirty}=dszMark();dsPages.zones.mark=null;if(!keep&&dirty){if(dragSnap)endDrag();undoStack.length=at+1;undo();}renderPanel();refreshZoneOverlay(true);}
+function dszEnd(keep,P=dsPages.zones){const {at,dirty}=dszMark(P);P.mark=null;if(!keep&&dirty){if(dragSnap)endDrag();undoStack.length=at+1;undo();}renderPanel();refreshZoneOverlay(true);}
+const dszEnds=dirty=>dirty?`<div class="dsz-ends" role="group"><button type="button" data-dsz-end="cancel" title="${esc(T('開いてからの変更を捨てて、元に戻す'))}">${esc(T('取消'))}</button><button type="button" class="ds-ok" data-dsz-end="keep" title="${esc(T('変更を残す'))}">${esc(T('決定'))}</button></div>`:'';
 const dszCss=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`;
 const dszStep=(name,note,prev,next,attr)=>`<div class="ds-head dsz-step"><button type="button" class="ds-b" ${attr}="${prev??''}"${prev==null?' disabled':''} aria-label="${esc(T('前へ'))}">${dsIcon('back')}</button><p class="ds-name"><b>${esc(name)}</b><small>${note}</small></p><button type="button" class="ds-b" ${attr}="${next??''}"${next==null?' disabled':''} aria-label="${esc(T('次へ'))}">${dsIcon('go')}</button></div>`;
 function dszBar(R){const L=Object.entries(C.ZONE_KINDS).filter(([k])=>R.total[k]>0),sum=L.reduce((n,[k])=>n+R.total[k],0);return sum>0?`<div class="dsz-bar" aria-hidden="true">${L.map(([k])=>`<i style="flex:${(R.total[k]/sum).toFixed(4)};background:${dszCss(k)}"></i>`).join('')}</div><p class="dsz-key">${L.map(([k,v])=>`<span><i style="background:${dszCss(k)}"></i>${esc(T(v.name))} ${Math.round(R.total[k]/sum*100)}%</span>`).join('')}</p>`:'';}
@@ -6822,7 +6829,7 @@ function dszDeckHTML(){
  const R=deckReportNow();if(!R?.n)return `<p class="ds-note">${esc(T(eng.error?'計算できませんでした。':S&&eng.statsGen>=eng.gen&&!eng.interior?.early?'船体の中に甲板を置ける高さがありません。':'計算を待っています。'))}</p>`;
  if(st.deck.sel==null||!R.decks.some(d=>d.index===st.deck.sel))st.deck.sel=R.decks.reduce((a,d)=>d.areaM2>a.areaM2?d:a,R.decks[0]).index;
  const L=[...R.decks].sort((a,b)=>a.number-b.number),at=L.findIndex(d=>d.index===st.deck.sel),d=L[at],row=(n,v,u)=>v>0?`<div class="hx-row one"><small>${esc(T(n))}</small><b>${ja(v)} ${u}</b></div>`:'',crew=S?.deckCrew||{};requestAnimationFrame(drawDeckCanvases);
- return dszStep(deckRowName(d),esc(T('{0}層のうち上から{1}番目').replace('{0}',num(R.n)).replace('{1}',num(d.number))),L[at-1]?.index,L[at+1]?.index,'data-deck-pick')
+ return dszStep(deckRowName(d),esc(T('上から{1} / {0}層').replace('{0}',num(R.n)).replace('{1}',num(d.number))),L[at-1]?.index,L[at+1]?.index,'data-deck-pick')
   +(R.heatShortM3>.5?`<p class="neg" data-deck-warning>${esc(T(`熱変換が ${ja(R.heatShortM3)} m³ 足りません（甲板の空きが足りません）。`))}</p>`:'')+(crew.shortM3>.5?`<p class="neg" data-deck-warning>${esc(T(`居住区画が ${ja(crew.shortM3)} m³ 足りません（甲板の空きが足りません）。`))}</p>`:'')
   +`<div class="hx-detail">${row('床',d.areaM2,'m²')}${row('空き',d.freeAreaM2,'m²')}${row('熱変換',d.heatM3,'m³')}${row('士官の居住',d.officersM3,'m³')}${row('下士官兵の居住',d.ratingsM3,'m³')}${row('兵員の居住',d.troopsM3,'m³')}${row('残り',d.spareM3,'m³')}</div>`;
 }
@@ -6836,26 +6843,93 @@ function dszDeckView(){
 }
 function dszHTML(key){
  const P=dsPages.zones,cut=key==='zones'&&P.cut,{dirty}=dszMark(),tabs=[['zones','区画',key==='zones'&&!cut],['cut','仕切り',cut],['decks','甲板',key==='decks'],['gunsys','動力',key==='gunsys']];
- const ends=dirty?`<div class="dsz-ends" role="group"><button type="button" data-dsz-end="cancel" title="${esc(T('開いてからの変更を捨てて、元に戻す'))}">${esc(T('取消'))}</button><button type="button" class="ds-ok" data-dsz-end="keep" title="${esc(T('変更を残す'))}">${esc(T('決定'))}</button></div>`:'';
- return `<div class="ds-top"><div class="ds-cats" data-ds-keep="ztabs" role="group" aria-label="${esc(T('船の中'))}">${tabs.map(([k,t,on])=>`<button type="button" data-dsz-tab="${k}" aria-pressed="${on}">${esc(T(t))}</button>`).join('')}</div>${ends}</div><div class="dsp-body dsz-body" data-ds-keep="zones:${key}:${cut}">${key==='zones'?cut?dszCutHTML():dszZoneHTML():key==='decks'?dszDeckHTML():gunSystemHTML(true)}</div>`;
+ return `<div class="ds-top"><div class="ds-cats" data-ds-keep="ztabs" role="group" aria-label="${esc(T('船の中'))}">${tabs.map(([k,t,on])=>`<button type="button" data-dsz-tab="${k}" aria-pressed="${on}">${esc(T(t))}</button>`).join('')}</div>${dszEnds(dirty)}</div><div class="dsp-body dsz-body" data-ds-keep="zones:${key}:${cut}:${cut?st.zone.cut:key==='zones'?st.zone.leaf:''}">${key==='zones'?cut?dszCutHTML():dszZoneHTML():key==='decks'?dszDeckHTML():gunSystemHTML(true)}</div>`;
 }
 function dszPress(d){
  const P=dsPages.zones;
  if(d.dszTab){const k=d.dszTab;P.cut=k==='cut';if(P.cut)st.zone.leaf=null;else st.zone.cut=null;designUIOpen(P.cut?'zones':k);}
- else if(d.dszEnd)dszEnd(d.dszEnd==='keep');
+ else if(d.dszEnd){const load=designUI.layout==='planned';if(load&&d.dszEnd!=='keep')Object.assign(dsPages.load,{view:'main',sel:null});dszEnd(d.dszEnd==='keep',load?dsPages.load:P);}
  else if('dszZone'in d&&d.dszZone!==''){st.zone.leaf=+d.dszZone;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);}
  else if('dszCut'in d&&d.dszCut!==''){st.zone.cut=+d.dszCut;st.zone.leaf=null;renderPanel();refreshZoneOverlay(true);}
  else if(d.dszKind){const id=st.zone.leaf,kind=d.dszKind;mutate('区画の種類を変える',()=>{const r=C.zoneSetKind(ship,id,kind);if(!r.ok)return r.error;},'none');renderPanel();refreshZoneOverlay(true);}
  else if(d.dszStruct){const part=ship.parts.find(p=>p.id===+d.dszStruct);if(!part)return;if(!designEntityEditable('parts',part))designUISpace(designUI.space==='exterior'?'interior':'exterior');designUIInspectTap({part});dshelf.back='zones';}
 }
-Object.assign(DS_ICON,{back:'<path d="M15 5l-7 7 7 7"/>',go:'<path d="M9 5l7 7-7 7"/>',multi:'<path d="M4 4h11v11H4zM9 20h11V9"/>',set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5"/>'});
+// ---- 搭載: the units aboard ----
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」「編成メニューで作った、元々あるものを入れる形に」) What the ship is planned to carry is chosen among the units of the 編成 menu, the
+// standard ones and the player's own; what is in a unit is changed there and nowhere else. A unit becomes planned rows (plannedAir, plannedGround) that remember it (row.cadre), so every check and figure stays as it was.
+const dsmCraftName=r=>{const ref=r.design?.ref||'';return Object.hasOwn(SHORT_NAMES,ref)?SHORT_NAMES[ref]:r.name;};
+const dsmVehRef=h=>h.design?.ref||C.vehicleLoadKey(h)||'';
+const dsmVehName=h=>{const ref=dsmVehRef(h);return Object.hasOwn(SHORT_NAMES,ref)?SHORT_NAMES[ref]:C.VEHICLE_LOADS[ref]?.code||h.name;};
+function dsmAirRows(u,slot){
+ const by=new Map();for(const q of u.body){const c=R.CRAFT[q.craft],design=q.design||c?.snapshot;if(!c&&!design)continue;const k=q.craft;if(!by.has(k))by.set(k,{q,c,design,n:0});by.get(k).n+=q.n;}
+ return [...by.values()].map(({q,c,design,n},i)=>({id:`u${slot}-${i+1}`,name:design?.name||c.name,count:n,groupNo:slot,cadre:{id:u.id,name:u.name,slot},...(design?{design,dims:design.dims.slice()}:Object.hasOwn(C.CRAFT_TYPES||{},q.craft)?{type:q.craft}:{dims:c.dims.slice()})}));
+}
+function dsmGroundRows(u,slot){
+ const t=u.body.map(R.regimentTotals),men=t.reduce((n,x)=>n+x.troops,0),veh={};for(const x of t)for(const [k,n] of Object.entries(x.vehicles))veh[k]=(veh[k]||0)+n;
+ const heavy=Object.entries(veh).map(([k,count])=>{const v=R.VEHICLES[k],q=C.VEHICLE_LOADS[cadreVehRef(k)];return {name:q?.code||v.name,dims:(q?.dims||v.dims).slice(),count,...(!q&&Number.isFinite(v.mass)?{massT:v.mass}:{}),...(v.seats>0?{troops:v.seats}:{})};}),kind=R.factionBase(u.faction)==='cis'?'droids':'troops',rows=[];
+ for(let i=0;i===0||i<heavy.length;i+=C.GROUND_HEAVY_LIMIT)rows.push({id:`u${slot}-${rows.length+1}`,name:u.name,kind,count:i?0:men,heavy:heavy.slice(i,i+C.GROUND_HEAVY_LIMIT),...(kind==='droids'?{folded:true}:{}),cadre:{id:u.id,name:u.name,slot}});
+ return rows;
+}
+const dsmRowsOf=(u,slot)=>u.kind==='air'?C.normalizeAirWings(dsmAirRows(u,slot)):C.normalizeGroundForces(dsmGroundRows(u,slot));
+// The units aboard, in the order they came; a row the design had before them (or typed in by its numbers) stands as one of its own.
+function dsmUnits(){
+ const out=[],by=new Map();for(const kind of ['air','ground'])for(const r of (kind==='air'?C.normalizeAirWings(ship?.plannedAir):C.normalizeGroundForces(ship?.plannedGround))){const u=r.cadre,key=u?`${kind}:u${u.slot}`:`${kind}:${r.id}`;let e=by.get(key);if(!e){e={key,kind,unit:u||null,name:u?u.name:kind==='air'?dsmCraftName(r):r.name,rows:[]};by.set(key,e);out.push(e);}e.rows.push(r);}
+ return out;
+}
+const dsmSig=(kind,rows)=>JSON.stringify(rows.map(r=>[r.count,r.kind||0,r.folded?1:0,kind==='air'?r.design?.ref||r.type||r.name:(r.heavy||[]).map(h=>[h.name,h.count])]));
+const dsmChanged=e=>{if(!e.unit)return null;const u=voyCadreGet(e.unit.id);return u&&dsmSig(e.kind,dsmRowsOf(u,e.unit.slot))!==dsmSig(e.kind,e.rows)?u:null;};
+const dsmParts=e=>e.kind==='air'?e.rows.map(r=>({ref:r.design?.ref||'',name:dsmCraftName(r),n:r.count,unit:'機'})):[...e.rows.filter(r=>r.count>0).map(r=>({ref:'',name:T(r.kind==='droids'?'ドロイド':'兵員'),n:r.count,unit:r.kind==='droids'?'体':'名'})),...e.rows.flatMap(r=>(r.heavy||[]).map(h=>({ref:dsmVehRef(h),name:dsmVehName(h),n:h.count,unit:'両'})))];
+// What of a unit finds no place aboard: {craft, vehicles, men}.
+function dsmOut(rows){const ids=new Set(rows.map(r=>r.id)),A=S?.plannedAviation,o={craft:0,veh:0,men:0};for(const w of A?.wings||[])if(ids.has(w.id))o.craft+=w.unembarked||0;for(const g of S?.ground?.rows||[]){if(g.kind==='vehicle'){if(ids.has(g.unit))o.veh+=g.unembarked||0;}else if(ids.has(g.id))o.men+=g.unembarked||0;}return o;}
+const dsmOutSaid=o=>[o.craft?`${num(o.craft)}機`:'',o.veh?`${num(o.veh)}両`:'',o.men?`${num(o.men)}名`:''].filter(Boolean).join('・');
+const dsmCount=e=>{const by={};for(const q of dsmParts(e))by[q.unit]=(by[q.unit]||0)+q.n;return Object.entries(by).map(([u,n])=>num(n)+u).join(' · ');};
+const dsmPic=(p,kind)=>`<i class="dsm-pic">${p.map(cadrePic).filter(Boolean).slice(0,1).join('')||fmIc(kind,24)}</i>`;
+function dsmBar(){
+ const A=S?.plannedAviation;if(!A)return '';const cap=A.capacity,used=A.usedSize+A.vehicleSize,L=S.planned,out=dsmOutSaid(dsmOut([...(ship.plannedAir||[]),...(ship.plannedGround||[])])),g=L?.full?.accelMps2/9.80665,W=[[A.usedSize,'charge','航空機'],[A.vehicleSize,'storage','車両']],pct=v=>cap>0?Math.round(v/cap*100):0;
+ return `<div class="ds-head dsm-head"><p class="ds-name"><b>${esc(cap>0?T('格納庫 {0}%').replace('{0}',num(pct(used))):T('格納庫なし'))}</b><small${out?' class="neg"':''}>${esc(out?T('{0}が入らない').replace('{0}',out):L?T('全部入る')+(Number.isFinite(g)&&g>0?T('・満載で加速 {0} G').replace('{0}',num(g)):''):T('まだ何も載せていない'))}</small></p><button type="button" class="ds-b" data-dsm="pick" aria-label="${esc(T('部隊を載せる'))}">${fmIc('plus',20)}</button></div>${cap>0?`<div class="dsz-bar" aria-hidden="true">${W.map(([v,k])=>`<i style="flex:${(v/Math.max(cap,used)).toFixed(4)};background:${dszCss(k)}"></i>`).join('')}<i style="flex:${Math.max(0,1-used/cap).toFixed(4)}"></i></div>`:''}`;
+}
+const dsmCard=(act,on,pic,name,sub,bad='')=>`<button type="button" class="dsm-card" data-dsm="${esc(act)}" aria-pressed="${!!on}">${pic}<span><b>${name}</b><small>${esc(sub)}</small>${bad?`<small class="neg">${esc(bad)}</small>`:''}</span></button>`;
+function dsmHTML(){
+ const P=dsPages.load,{dirty}=dszMark(P),top=t=>`<div class="ds-top"><div class="ds-cats" data-ds-keep="mtabs" role="group" aria-label="${esc(T('搭載'))}">${t}</div>${dszEnds(dirty)}</div>`,chip=(act,on,t)=>`<button type="button" data-dsm="${esc(act)}" aria-pressed="${!!on}">${t}</button>`;
+ if(P.tab==='units'&&P.view==='pick'){
+  if(!R.FACTIONS[P.fac])P.fac=R.FACTIONS[ship?.faction]?ship.faction:'empire';const cap=S?.plannedAviation?.capacity||0,list=voyCadresOf(P.fac,P.kind);
+  return top(`<button type="button" data-dsm="back" aria-label="${esc(T('戻る'))}">${dsIcon('back')}</button>${chip('kind:air',P.kind==='air',esc(T('航空隊')))}${chip('kind:ground',P.kind==='ground',esc(T('地上部隊')))}`)+`<div class="dsp-body dsz-body" data-ds-keep="load:pick:${P.kind}:${P.fac}"><div class="ds-seg dsm-facs" role="group" aria-label="${esc(T('陣営'))}">${Object.entries(R.FACTIONS).map(([k,f])=>`<button type="button" data-dsm="fac:${esc(k)}" aria-pressed="${k===P.fac}">${f.custom?cadreOwnName(voyFacName(k)):esc(T(f.short||f.name))}</button>`).join('')}</div><div class="dsm-grid">${list.map(u=>{const rows=dsmRowsOf(u,99),e={kind:u.kind,rows},size=(u.kind==='air'?rows:C.expandGroundForces(rows).filter(r=>r.kind==='vehicle')).reduce((n,r)=>n+r.size*r.count,0);return dsmCard('put:'+u.id,false,dsmPic(dsmParts(e).map(q=>q.ref),u.kind),(u.std?esc(T(u.name)):cadreOwnName(u.name)),dsmCount(e)+(cap>0&&size>0?' · '+T('格納庫の{0}%').replace('{0}',num(Math.max(1,Math.round(size/cap*100)))):''));}).join('')||`<p class="ds-note">${esc(T('この陣営の編成はまだありません。'))}</p>`}</div><button type="button" class="ds-flag" data-dsm="menu">${esc(T('編成を開いて、部隊を作る・直す'))}</button></div>`;
+ }
+ const tabs=top([['units','部隊'],['stores','補給'],['figures','重さと人']].map(([k,t])=>chip('tab:'+k,P.tab===k,esc(T(t)))).join(''));
+ if(P.tab!=='units')return tabs+`<div class="dsp-body dsz-body" data-ds-keep="load:${P.tab}">${P.tab==='stores'?dsmStoresHTML():S?.planned?`<div class="dsm-figs">${plannedFiguresHTML()}</div>`:`<p class="ds-note">${esc(T('まだ何も載せていない'))}</p>`}</div>`;
+ const L=dsmUnits(),e=P.view==='unit'&&L.find(x=>x.key===P.sel);
+ if(e){const at=L.indexOf(e),out=dsmOutSaid(dsmOut(e.rows)),now=dsmChanged(e);
+  return tabs+`<div class="dsp-body dsz-body" data-ds-keep="load:unit:${esc(e.key)}">${dszStep(T(e.name),esc(dsmCount(e)),L[at-1]&&'at:'+L[at-1].key,L[at+1]&&'at:'+L[at+1].key,'data-dsm')}${out?`<p class="neg">${esc(T('{0}が入らない').replace('{0}',out))}</p>`:''}<div class="ds-seg dsm-acts" role="group" aria-label="${esc(T(e.name))}"><button type="button" data-dsm="back">${esc(T('一覧へ'))}</button><button type="button" data-dsm="swap">${esc(T('入れ替える'))}</button><button type="button" data-dsm="off">${esc(T('降ろす'))}</button></div>${now?`<button type="button" class="ds-flag" data-dsm="renew">${esc(T('編成で中身が変わりました。今の中身にする'))}</button>`:''}<div class="dsm-list">${dsmParts(e).map(q=>`<div>${dsmPic([q.ref],q.unit==='機'?'air':'ground')}<span>${esc(q.name)}</span><b>${num(q.n)}<small>${esc(T(q.unit))}</small></b></div>`).join('')}</div></div>`;}
+ return tabs+`<div class="dsp-body dsz-body" data-ds-keep="load:main">${dsmBar()}<div class="dsm-grid">${L.map(e=>dsmCard('at:'+e.key,false,dsmPic(dsmParts(e).map(q=>q.ref),e.kind),esc(T(e.name)),dsmCount(e),(o=>o?T('{0}が入らない').replace('{0}',o):'')(dsmOutSaid(dsmOut(e.rows))))).join('')||`<button type="button" class="dsm-card add" data-dsm="pick">${fmIc('plus',20)}<span><b>${esc(T('部隊を載せる'))}</b><small>${esc(T('編成メニューの航空隊と地上部隊から選ぶ'))}</small></span></button>`}</div></div>`;
+}
+// What the ship holds for the units, against what they ask; how many sorties and days that is stands under it.
+function dsmStoresHTML(){
+ const L=S?.planned,rows=L?[['rounds','予備弾'],['gas','レーザーガス'],['fuel','艦載機と車両の燃料'],['supply','地上部隊の物資'],['parts','予備部品']].filter(([k])=>L.need[k].m3>0):[];
+ return (rows.length?`<div class="dsm-stores">${rows.map(([k,t])=>{const a=L.need[k].m3,b=L.have[k],short=L.short[k];return `<div><span>${esc(T(t))}</span><b${short?' class="neg"':''}>${esc(short?T('{0} m³ 不足').replace('{0}',num(Math.ceil(short))):T('足りる'))}</b><i><u style="width:${b>0?Math.min(100,a/b*100).toFixed(1):100}%"${short?' class="neg"':''}></u></i></div>`;}).join('')}</div>`:`<p class="ds-note">${esc(T('まだ何も載せていない'))}</p>`)+`<div class="planned-load">${plannedStoresHTML()}</div>`;
+}
+function dsmPut(u,from=null){
+ const list=dsmUnits(),slot=from?.unit?.slot||(n=>{const has=new Set(list.map(e=>e.unit?.slot));while(has.has(n))n++;return n;})(1);if(slot>99)return;const rows=dsmRowsOf(u,slot),drop=new Set((from?.rows||[]).map(r=>r.id));
+ plannedEdit(from?'搭載：部隊を入れ替える':'搭載：部隊を載せる',()=>{ship.plannedAir=(ship.plannedAir||[]).filter(r=>!(from?.kind==='air'&&drop.has(r.id)));ship.plannedGround=(ship.plannedGround||[]).filter(r=>!(from?.kind==='ground'&&drop.has(r.id)));(u.kind==='air'?ship.plannedAir:ship.plannedGround).push(...rows);});
+}
+function dsmPress(k){
+ const P=dsPages.load,i=k.indexOf(':'),a=i<0?k:k.slice(0,i),v=i<0?'':k.slice(i+1),e=dsmUnits().find(x=>x.key===P.sel);
+ if(a==='tab'){P.tab=v;P.view='main';}else if(a==='pick'||a==='swap'){P.view='pick';P.swap=a==='swap'?P.sel:null;if(a==='swap'&&e)P.kind=e.kind;if(!(CADRE_KEY in voy.store))voyStorePrime().then(()=>{if(dsPaged()&&designUI.layout==='planned')renderPanel();});}
+ else if(a==='kind')P.kind=v;else if(a==='fac')P.fac=v;else if(a==='at'&&v){P.view='unit';P.sel=v;}
+ else if(a==='back'){P.view=P.view==='pick'&&P.swap?'unit':'main';P.swap=null;}
+ else if(a==='put'){const u=voyCadreGet(v),from=P.swap?dsmUnits().find(x=>x.key===P.swap):null;if(!u)return;P.view='main';P.sel=P.swap=null;dsmPut(u,from);return;}
+ else if(a==='renew'&&e){const u=dsmChanged(e);if(u)dsmPut(u,e);return;}
+ else if(a==='off'&&e){const drop=new Set(e.rows.map(r=>r.id)),key=e.kind==='air'?'plannedAir':'plannedGround';P.view='main';P.sel=null;plannedEdit('搭載：部隊を降ろす',()=>{ship[key]=(ship[key]||[]).filter(r=>!drop.has(r.id));});return;}
+ else if(a==='menu'){vfm.fac=P.fac;vfm.edit=null;vfm.back='design';voyUnitsOpen(P.kind);return;}
+ renderPanel();
+}
+Object.assign(DS_ICON,{load:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',back:'<path d="M15 5l-7 7 7 7"/>',go:'<path d="M9 5l7 7-7 7"/>',multi:'<path d="M4 4h11v11H4zM9 20h11V9"/>',set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5"/>'});
 function bindPages(){
  const panel=$('#panel');if(!panel)return;
  panel.addEventListener('click',e=>{const p=e.target.closest?.('[data-design-list-pick^="plate:"]'),s=p?.closest('[data-dsl-space]')?.dataset.dslSpace;if(s&&s!==designUI.space)designUISpace(s);},true);/* a plate of the other space: that space first */
  panel.addEventListener('click',e=>{
-  const b=e.target.closest?.('[data-dsl],[data-dsl-do],[data-dsl-cat],[data-dsp-tab],[data-dsp-at],[data-dsz-tab],[data-dsz-end],[data-dsz-zone],[data-dsz-cut],[data-dsz-kind],[data-dsz-struct]');if(!b||!dsPaged())return;const d=b.dataset,L=dsPages.list,P=dsPages.perf;
+  const b=e.target.closest?.('[data-dsl],[data-dsl-do],[data-dsl-cat],[data-dsp-tab],[data-dsp-at],[data-dsz-tab],[data-dsz-end],[data-dsz-zone],[data-dsz-cut],[data-dsz-kind],[data-dsz-struct],[data-dsm]');if(!b||!dsPaged())return;const d=b.dataset,L=dsPages.list,P=dsPages.perf;
   if(d.dsl)dslPress(d.dsl);else if(d.dslDo)dslDo(d.dslDo);else if(d.dslCat){L.cat=d.dslCat;L.path=[];selClear();dslShow();}
-  else if(d.dspTab){P.tab=d.dspTab;P.at=null;renderPanel();}else if('dspAt'in d){P.at=d.dspAt||null;renderPanel();}else dszPress(d);
+  else if(d.dspTab){P.tab=d.dspTab;P.at=null;renderPanel();}else if('dspAt'in d){P.at=d.dspAt||null;renderPanel();}else if(d.dsm)dsmPress(d.dsm);else dszPress(d);
  });
  panel.addEventListener('input',e=>{if(!('dslFind'in e.target.dataset))return;dsPages.list.q=e.target.value;const at=e.target.selectionStart;renderPanel();const n=$('[data-dsl-find]');n?.focus();n?.setSelectionRange?.(at,at);});
 }
@@ -18175,10 +18249,17 @@ function voyAutoGround(d, faction) { return R.canonGround(d.loadPreset?.ground, 
 function voyAutoLoad(d, faction) { const ground = voyAutoGround(d, faction);return {air: R.defaultAir(d.info, faction, d.loadPreset?.air, ground)/* 2026-12-26 with what lands that ground force */, carried: voyDefaultCarried(d), ground}; }
 // 2026-12-11 #112 §4 (user「既定値は設計の想定搭載」): a ship added to the ORBAT starts with its design's planned load (its craft in squadrons,
 // the ships it carries, its troops and vehicles); a design with none starts empty. The rows may then be changed freely.
+// 2026-12-30 A design whose ground forces are units of the 編成 menu starts with those units themselves, company by company, not with regiments made up again from their numbers
+// (which leaves out the vehicles another navy made). null: numbers, a unit that is gone or was changed since, or more men than the ship has room for.
+function voyPlannedUnits(rows, room) {
+ const by = new Map();for (const r of rows || []) { const slot = r.kind === 'vehicle' ? [...by.keys()].find(k => by.get(k).ids.has(r.unit)) : r.cadre?.slot;if (slot == null) return null;if (!by.has(slot)) by.set(slot, {id: r.cadre.id, slot, ids: new Set(), rows: []});const q = by.get(slot);q.ids.add(r.id);q.rows.push([r.name, r.count]); }
+ const out = [];for (const q of by.values()) { const u = voyCadreGet(q.id);if (u?.kind !== 'ground' || JSON.stringify(C.expandGroundForces(dsmRowsOf(u, q.slot)).map(r => [r.name, r.count])) !== JSON.stringify(q.rows)) return null;out.push(...R.cadreCopy(u.body)); }
+ const t = out.map(R.regimentTotals);return out.length && t.reduce((n, x) => n + x.troops, 0) <= Math.floor(room) + t.reduce((n, x) => n + Object.entries(x.vehicles).reduce((a, [k, c]) => a + c * (R.VEHICLES[k]?.seats || 0), 0), 0) ? out : null;
+}
 function voyPlannedLoad(d, faction) {
  const P = d?.planned;if (!P) return {air: [], carried: [], ground: []};
  const typed = (P.air || []).some(r => r.kind !== 'ship' && (R.CRAFT[r.type] || r.design?.craft));
- return {air: typed ? R.defaultAir(d.info, faction, P.air) : [], carried: voyDefaultCarried({...d, loadPreset: {air: P.air}}), ground: P.ground?.length ? R.canonGround(P.ground, faction, R.troopRoom(d.info, faction)) : []};
+ return {air: typed ? R.defaultAir(d.info, faction, P.air) : [], carried: voyDefaultCarried({...d, loadPreset: {air: P.air}}), ground: P.ground?.length ? voyPlannedUnits(P.ground, R.troopRoom(d.info, faction)) || R.canonGround(P.ground, faction, R.troopRoom(d.info, faction)) : []};
 }
 function voyDefaultCarried(d) { const out = []; for (const r of d.loadPreset?.air || []) { if (r.kind !== 'ship') continue; const d2 = voyDesign(r.ref); if (!d2 || !voyCarryFit(d, d2).ok) continue; for (let i = 0; i < Math.min(12, r.count || 0); i++) out.push({src: d2.key, key: d2.key, name: `${voyShort(d2.name)} ${out.length + 1}`}); } return out; }
 async function voyEnsureDesigns(ob) {
@@ -24391,7 +24472,7 @@ function fmTgHTML(e) {
 function fmSaved(e) { const r = voyCadreSave(e.u); if (!r) return null; vfm.fac = e.u.faction; vfm.kind = e.u.kind; vfm.sel[e.u.kind] = r.unit.id; toast(`「${esc(r.unit.name)}」を保存しました${r.n ? `。使っている艦隊戦にも反映しました` : ''}`); return r.unit; }
 function voyUnitsBack() {
  const e = vfm.edit; if (e) { if (!e.sure && fmText(e.u) !== e.first) { e.sure = true; voyUnitsRender(); return; } vfm.edit = e.up || null; voyUnitsRender(); return; }
- const back = vfm.back; vfm.back = null; if (back === 'battle') { voyOpen('setup', 'sortie'); voy.home = true; voyRenderSetup(); return; } voyClose(); showTitle('sandbox');
+ const back = vfm.back; vfm.back = null; if (back === 'battle') { voyOpen('setup', 'sortie'); voy.home = true; voyRenderSetup(); return; } voyClose(); if (back === 'design') { renderPanel(); return; }/* 2026-12-30 from the design screen's 搭載 */ showTitle('sandbox');
 }
 async function voyUnitsPress(k) {
  const i = k.indexOf(':'), a = i < 0 ? k : k.slice(0, i), v = i < 0 ? '' : k.slice(i + 1), e = vfm.edit; if (a !== 'back' && e) e.sure = false; if (a !== 'del') vfm.sure = null;
