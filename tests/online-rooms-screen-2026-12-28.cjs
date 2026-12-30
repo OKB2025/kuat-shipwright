@@ -35,7 +35,7 @@ test('a turn: orders in, both carried out once, the next one opens; a turn opene
  const s2=server();s2.orders=['["a"]','["b"]'];const q=await begun(s2);assert.deepEqual([q.d.st().mode,q.d.st().speed],['run',1],'it does not open standing still');
 });
 test('the line drops as the turn is handed in: handed in again, and never carried out twice',async()=>{
- const {s,d}=await begun();s.orders=['["a"]','["b"]'];d.x.v_=s.view(0);d.run('roomTake(v_)');await rest(10);s.down=(how,q)=>how==='PUT'&&q==='state';await d.tick();let e=d.st();assert.equal(e.n,1);assert.equal(e.t,0);assert.match(e.err,/つながりません/);
+ const {s,d}=await begun();s.orders=['["a"]','["b"]'];d.x.v_=s.view(0);d.run('roomTake(v_)');await rest(10);s.down=(how,q)=>how==='PUT'&&q==='state';await d.tick();let e=d.st();assert.equal(e.n,1);assert.equal(e.t,0);assert.match(e.err,/接続できません/);
  d.x.v_={...s.view(0)};d.run('roomTake(v_)');await rest(10);assert.equal(d.st().ran,1);s.down=null;await d.run(`roomPress('retry')`);await rest(20);e=d.st();assert.deepEqual([e.n,e.t,e.mode,e.ran,e.err],[1,1,'plan',1,'']);assert.equal(s.states[1],'"S|a/b"');
 });
 test('the friend gives up while the turn runs: it ends once, and stays ended',async()=>{

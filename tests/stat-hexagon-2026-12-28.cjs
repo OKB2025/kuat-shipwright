@@ -46,7 +46,7 @@ test('a class with fewer than three examples is measured with the nearest that h
 });
 test('a ship is laid over the other, on the scale of the one that is open',async()=>{
  run("HEX.cmp='venator'");const m=await model('imperial');run("HEX.cmp=''");assert.equal(m.cmp.key,'venator');assert.ok(m.cmp.r.launch>m.mine.launch);const V=await model('venator');for(let i=0;i<6;i++)assert.ok(Math.abs(m.cmp.v[i]-V.v[i])<1e-9);
- const html=run('hexHTML()');assert.match(html,/作例\d+隻の中で\d+番目|どれよりも下/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+ const html=run('hexHTML()');assert.match(html,/作例\d+隻中\d+位|どれよりも下/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
 });
 test('counts lost with a Worker that was started again are asked for anew',async()=>{
  const good=await model('recusant');run("HEX.launch.clear();HEX.asked.clear();HEX.rec.p=null;var ask0=YardEngineClient.request;YardEngineClient.request=()=>Promise.reject(new Error('engine restarted'))");open('recusant');run('hexModel()');await new Promise(r=>setTimeout(r,20));run('YardEngineClient.request=ask0');

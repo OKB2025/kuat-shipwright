@@ -311,9 +311,9 @@ function v3MeshHull(ship) {
 }
 
 // ---------- solid parts ----------
-function quad(g, p, n, uv, col, a) {   // p: 4 corners CCW from outside
-  g.room(4); const b = g.n;
-  for (let k = 0; k < 4; k++) g.v(p[k][0], p[k][1], p[k][2], n[0], n[1], n[2], uv[k][0], uv[k][1], col, a);
+function quad(g, p, n, uv, col, a) {   // p: 4 corners CCW from outside; uv: a pair for each corner, or a rectangle of the picture as box takes it (2026-12-30: its numbers were read as pairs, and what is no number went to the graphics chip)
+  g.room(4); const b = g.n, at = uv[0].length ? uv : [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]];
+  for (let k = 0; k < 4; k++) g.v(p[k][0], p[k][1], p[k][2], n[0], n[1], n[2], at[k][0], at[k][1], col, a);
   g.tri(b, b + 1, b + 2); g.tri(b, b + 2, b + 3);
 }
 // Reuse radial samples across repeated equipment. These are draw meshes only;
@@ -534,7 +534,7 @@ function cyl(g, M, o, cx, cy, cz, r0, r1, len, axis, col, seg) {
 function ionBarrel(g,M,o,root,tip,y,z,nominal,col,seg=12){
  const length=tip-root,base=nominal*2.2,r=nominal*1.25,recess=Math.min(length*.24,Math.max(r*1.5,length*.035)),collar=tip-Math.min(length*.08,Math.max(r*.8,length*.06)),profile=[[root,0],[root,base],[root+length*.18,base],[collar,r],[collar,r*1.1],[tip,r*1.1],[tip,r*.66],[tip-recess,r*.66],[tip-recess,0]],rings=profile.map(([x,r])=>r?Array.from({length:seg},(_,i)=>mx(M,o,[x,y+r*Math.cos(i/seg*Math.PI*2),z+r*Math.sin(i/seg*Math.PI*2)])):[mx(M,o,[x,y,z])]);
  for(let k=1;k<rings.length;k++){const a=rings[k-1],b=rings[k];for(let i=0;i<seg;i++){const j=(i+1)%seg,ps=a.length===1?[a[0],b[j],b[i]]:b.length===1?[a[i],a[j],b[0]]:[a[i],a[j],b[j],b[i]],n=C.norm(C.cross(C.sub(ps[1],ps[0]),C.sub(ps[2],ps[0])));
-  if(ps.length===4)quad(g,ps,n,[[UV_WHITE[0],UV_WHITE[1]],[UV_WHITE[2],UV_WHITE[1]],[UV_WHITE[2],UV_WHITE[3]],[UV_WHITE[0],UV_WHITE[3]]],col,240);else{g.room(3,3);const start=g.n;for(const p of ps)g.v(...p,...n,UV_WHITE[0],UV_WHITE[1],col,240);g.tri(start,start+1,start+2);}
+  if(ps.length===4)quad(g,ps,n,UV_WHITE,col,240);else{g.room(3,3);const start=g.n;for(const p of ps)g.v(...p,...n,UV_WHITE[0],UV_WHITE[1],col,240);g.tri(start,start+1,start+2);}
  }}
 }
 // Dome in the fitting frame: a half-ellipsoid (radius r, height ry) on its base
@@ -982,15 +982,27 @@ function rayFit(o,d,f,maxT){
 
 // ---------- WebGL ----------
 const VS_MESH = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aUv;attribute vec4 aCol;
-uniform mat4 uVP;uniform vec3 uOff;uniform vec3 uCenter;uniform mat3 uRot;uniform vec3 uScl;uniform vec4 uStation;varying vec3 vN;varying vec2 vUv;varying vec4 vCol;varying vec3 vW;varying vec3 vS;varying vec3 vNS;varying vec3 vSD;
+uniform mat4 uVP;uniform vec3 uOff;uniform vec3 uCenter;uniform mat3 uRot;uniform vec3 uScl;uniform vec4 uStation;uniform mat3 uStandM;uniform vec3 uStandT;uniform mat3 uStandN;varying vec3 vN;varying vec2 vUv;varying vec4 vCol;varying vec3 vW;varying vec3 vS;varying vec3 vNS;varying vec3 vSD;
 #ifdef WRECK
 uniform vec4 uCellO;varying vec3 vQ;
 #endif
-void main(){
-#ifdef WRECK
-vQ=(aPos-uCellO.xyz)*uCellO.w;
+#ifdef GUNS
+attribute vec4 aI0;attribute vec4 aI1;attribute vec4 aI2;attribute vec4 aI3;attribute vec4 aI4;attribute vec4 aI5;
 #endif
-vec3 a=aPos*uScl-uCenter;vec3 p=uRot*a+uOff;vW=p;vS=aPos;vN=uRot*aNor;vNS=aNor;vSD=uRot*(aPos-uStation.xyz);vUv=aUv;vCol=aCol;gl_Position=uVP*vec4(p,1.0);}`;
+void main(){
+#ifdef GUNS
+// 2026-12-30 Many guns of one shape in one call (GunBatch). Each brings the three rows of its place in the ship as built (aI0 to aI2) and of the one it has turned to, from the ship's centre (aI3 to aI5). Its normals turn
+// with the place's directions, less their lengths, and the other way round where it is mirrored (standTurn).
+vec4 q=vec4(aPos,1.0);vec3 P=vec3(dot(aI0,q),dot(aI1,q),dot(aI2,q)),a=vec3(dot(aI3,q),dot(aI4,q),dot(aI5,q)),x=vec3(aI0.x,aI1.x,aI2.x),y=vec3(aI0.y,aI1.y,aI2.y),z=vec3(aI0.z,aI1.z,aI2.z);
+vec3 n=aNor*(dot(cross(x,y),z)<0.0?-1.0:1.0)/vec3(length(x),length(y),length(z)),N=vec3(dot(aI0.xyz,n),dot(aI1.xyz,n),dot(aI2.xyz,n)),A=vec3(dot(aI3.xyz,n),dot(aI4.xyz,n),dot(aI5.xyz,n));
+#else
+vec3 P=uStandM*aPos+uStandT,N=uStandN*aNor;// 2026-12-30 where this one of the guns that share a shape stands (gunShape); any other mesh is in the model's frame already
+vec3 a=P*uScl-uCenter,A=N;
+#endif
+#ifdef WRECK
+vQ=(P-uCellO.xyz)*uCellO.w;
+#endif
+vec3 p=uRot*a+uOff;vW=p;vS=P;vN=uRot*A;vNS=N;vSD=uRot*(P-uStation.xyz);vUv=aUv;vCol=aCol;gl_Position=uVP*vec4(p,1.0);}`;
 const FS_MESH = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -1085,14 +1097,21 @@ vec2 shipLights(vec3 ns){
  float r=max(1.0,mpp*1.15);float dd=length(vec2(u,v)-ctr);float far=pb*(1.0-smoothstep(r*0.45,r,dd))*smoothstep(0.5,1.6,mpp)*(1.0-smoothstep(7.0,12.0,mpp))*wall;
  return vec2(on*box*2.4+far*2.0,box*(1.0-on));
 }
+#if defined(WRECK)||defined(GUNS)
+vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
+// the soot of a wreck lies in patches; q: the place in shares of the ship's half length about its middle
+float sootPatch(vec3 q){return smoothstep(-0.10,0.20,wn(q*3.1+7.0).x+0.55*wn(q*11.0+3.0).y);}
+#endif
+#ifdef GUNS
+uniform vec4 uSoot;// 2026-12-30 guns that stand still on a hull which the program of wrecks draws have its soot: that hull's uCellO; w 0: none
+#endif
 #ifdef WRECK
 // 2026-12-25 A piece of a broken ship. The ship is parted into cells: a point belongs to the seed nearest to it once the place itself has been pushed about by noise, so that the two sides of a tear are the same line seen
 // from either piece. All in shares of the ship's half length about its middle (uCellO). uCell: 1 where the tear runs through what is drawn (0: wholly inside), how far it wanders, how far its glow reaches, the time.
 // uSeed0: this piece's own seed, w: how hot its edges are; uSeeds: first, where it has several, all of its own (w -1; 2026-12-28 a face of heavy armour is one piece whatever its shape), then the others, w: 1/(2 × the distance to ours); 0: no more. uEyeQ: the eye in the same measure, w: metres to one of it.
 uniform float uGone;/* 2026-12-28 how much of it the fire has eaten, 0…1 */uniform vec4 uKeep;/* a fragment: only what lies about this place, w: 1/how far; 0: the whole piece */uniform vec4 uCell;uniform vec4 uSeed0;uniform vec4 uSeeds[16];uniform vec4 uEyeQ;uniform vec4 uHot;/* a hull that comes down through the air: the way it goes, w: how it glows */uniform vec3 uBurnD[8];/* the way out of the hull at each mark */varying vec3 vQ;
-vec3 h33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
-vec3 wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
- return mix(mix(mix(h33(i),h33(i+vec3(1,0,0)),f.x),mix(h33(i+vec3(0,1,0)),h33(i+vec3(1,1,0)),f.x),f.y),mix(mix(h33(i+vec3(0,0,1)),h33(i+vec3(1,0,1)),f.x),mix(h33(i+vec3(0,1,1)),h33(i+vec3(1,1,1)),f.x),f.y),f.z)-0.5;}
 // the long wander of the tear, its teeth, and the plates and frames it runs along; no longer than uCell.y in all
 vec3 torn(vec3 q){return q+uCell.y*(1.05*wn(q*6.0+31.0)+0.42*wn(q*23.0+57.0)+0.40*(h33(floor(q*vec3(38.0,60.0,38.0))+91.0)-0.5));}
 // how far inside this piece's cell a place is (the distance to the nearest plane midway to another seed)
@@ -1194,12 +1213,15 @@ if(uSeam.w>0.0){float sd=min(abs(vS.x-uSeam.x),abs(vS.x-uSeam.y)),g=uSeam.w*(1.0
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(!gl_FrontFacing&&uBack<0.5){vec4 cut=cutaway(vQ,uPix.y>0.0?uPix.y:length(uEye-vW)*uPix.x);c=mix(c*0.35,cut.rgb,cut.a);}
 #endif
-if(uChar>0.0){float so=smoothstep(-0.10,0.20,wn(vQ*3.1+7.0).x+0.55*wn(vQ*11.0+3.0).y);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
+if(uChar>0.0){float so=sootPatch(vQ);c*=1.0-uChar*(0.10+0.72*max(so,0.9*(1.0-smoothstep(0.0,0.13,cellE))));}/* soot in patches, and along the tears */
 if(cellE<9.0){float w=uCell.z,k=wn(vQ*47.0).x+0.5,e=cellE/w-0.5*k;c*=0.12+0.88*smoothstep(0.2,3.2,e+1.2*k);float g=uSeed0.w*(1.0-smoothstep(0.0,1.0,e));c+=glowing(g*(0.75+0.5*k))*g*1.5;}
 if(rim<0.45){float k=wn(vQ*47.0).x+0.5,e=rim/0.45,q=e+0.35*k-0.12;c*=0.06+0.94*smoothstep(0.15,1.1,q);c+=glowing(rimHot*(1.0-smoothstep(0.0,0.42,q))*(0.7+0.5*k))*rimHot*1.3;}/* burnt and hot along the edge */
 if(wall.a>0.5){c=wall.rgb;soot=vec2(0.0);}
 if(uHot.w>0.0){float f=0.5+0.5*dot(n,uHot.xyz),k=wn(vQ*17.0).x+0.5;c+=glowing(uHot.w*(0.15+0.95*pow(max(f,0.0),2.5))*(0.75+0.5*k))*uHot.w*0.8;}
 if(eaten<0.12){float e=eaten/0.12,g=uSeed0.w*(1.0-e);c*=0.10+0.90*e;c+=glowing(g)*g*1.6;}
+#endif
+#ifdef GUNS
+if(uSoot.w>0.0&&uChar>0.0)c*=1.0-uChar*(0.10+0.72*sootPatch((vS-uSoot.xyz)*uSoot.w));
 #endif
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 if(uBlast.w>0.0){vec3 bl=uBlast.xyz-vW;float b2=dot(bl,bl);c+=base*uBlastC*(0.18+0.82*max(dot(n,bl)/sqrt(b2+1.0),0.0))*uBlast.w/(b2+0.06*uBlast.w);}/* 2026-12-25 the light of a blast: as strong as the sun at the distance √w */
@@ -1214,7 +1236,15 @@ if(uMove.w>0.5)alpha=streak();
 #endif
 gl_FragColor=vec4(sqrt(max(c,vec3(0.0))),alpha);}`;
 // v20.2 The shadow pass: depth seen from the key light, packed into RGBA (WebGL 1 everywhere).
-const VS_SHADOW = `attribute vec3 aPos;uniform mat4 uSM;varying float vZ;void main(){vec4 p=uSM*vec4(aPos,1.0);vZ=clamp(p.z*0.5+0.5,0.0,0.99999);gl_Position=p;}`;
+const VS_SHADOW = `attribute vec3 aPos;uniform mat4 uSM;varying float vZ;
+#ifdef GUNS
+attribute vec4 aI0;attribute vec4 aI1;attribute vec4 aI2;
+#endif
+void main(){vec4 q=vec4(aPos,1.0);
+#ifdef GUNS
+q=vec4(dot(aI0,q),dot(aI1,q),dot(aI2,q),1.0);
+#endif
+vec4 p=uSM*q;vZ=clamp(p.z*0.5+0.5,0.0,0.99999);gl_Position=p;}`;
 const FS_SHADOW = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -1265,7 +1295,8 @@ void main(){float d=length(vQ),o=g(d),c=g(d/0.42);gl_FragColor=vec4((vC.rgb*o+mi
 // Column-major rotation about +Y matching the old yaw-only transform.
 function yawMatrix(t){const c=Math.cos(t),s=Math.sin(t);return [c,0,s,0,1,0,-s,0,c];}
 function mat3Mul(A,B){const o=new Array(9);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*3+r]=A[r]*B[c*3]+A[3+r]*B[c*3+1]+A[6+r]*B[c*3+2];return o;}
-const MAT3_I=[1,0,0,0,1,0,0,0,1];
+const MAT3_I=[1,0,0,0,1,0,0,0,1],NO_SHIFT=[0,0,0];
+const SHORT_INDEX=65535;/* a mesh of fewer points than this has its faces in 16 bits; the number 65535 itself stays free, for some devices end a strip at it */
 // Reject only a complete uploaded mesh outside one camera clip plane. These
 // are rendering bounds, not replacement geometry for selection or physics.
 // Use the vertex shader's exact scale/centre/rotation/translation order so
@@ -1644,6 +1675,7 @@ precision mediump float;
 uniform float uVeil;uniform mat4 uInv;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform float uPix;uniform vec3 uAxis;uniform vec4 uB;uniform vec3 uCol;varying vec2 vP;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float v2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+// 2026-12-30 (user「近づいてからその場所を生成していけばいいのでは？」, docs/ring-near-2026-12-30.md) Its rocks are solids, made where the eye comes near (beltTiles). Here is the dust between and beyond them.
 float bands(float u){float e=smoothstep(0.0,0.07,u)*(1.0-smoothstep(0.90,1.0,u));return e*(0.30+0.85*smoothstep(0.22,0.70,0.5*v2(vec2(u*9.0,3.0))+0.3*v2(vec2(u*27.0,9.0))+0.2*v2(vec2(u*80.0,5.0))))*(1.0-0.75*smoothstep(0.035,0.0,abs(u-0.61)));}
 void main(){
  vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w),o=(uEye-uPC)/uR;float B=dot(o,rd),h=B*B-dot(o,o)+1.0;bool hit=h>=0.0&&B<=0.0;float tp=hit?-B-sqrt(h):1e9;vec4 c=vec4(0.0);
@@ -1652,12 +1684,16 @@ void main(){
  float dn=dot(rd,uAxis),tr=abs(dn)>1e-7?-dot(o,uAxis)/dn:-1.0;
  if(tr>0.0&&tr<tp){vec3 p=o+rd*tr;float r=length(p),u=(r-uB.x)/(uB.y-uB.x);if(u>0.0&&u<1.0){
   vec3 e1=normalize(abs(uAxis.y)<0.9?cross(uAxis,vec3(0.0,1.0,0.0)):cross(uAxis,vec3(1.0,0.0,0.0))),e2=cross(uAxis,e1);vec2 w=vec2(dot(p,e1),dot(p,e2));
-  float foot=tr*uPix/max(0.03,abs(dn)),d=bands(u),g=0.0,f=34.0,am=0.45;
-  for(int i=0;i<10;i++){float k=1.0-smoothstep(0.18,0.62,foot*f);if(k<=0.0)break;g+=(v2(w*f+float(i)*17.3)-0.5)*k*am;am=min(1.0,am*1.25);f*=2.1;w=vec2(0.8*w.x-0.6*w.y,0.6*w.x+0.8*w.y);}
-  float grain=1.0-uB.w,rock=clamp(1.0+grain*g*2.2,0.0,2.4);d=clamp(d*uB.z*rock,0.0,0.96)*smoothstep(0.0,0.004,tr);
+  float foot=tr*uPix/max(0.03,abs(dn)),calm=1.0-smoothstep(0.004,0.06,abs(dot(o,uAxis)))/* seen from low over its plane the broad bands and clouds would lie as streaks across the picture: there it is an even dust */,u0=bands(u),d=mix(u0,0.62*smoothstep(0.0,0.07,u)*(1.0-smoothstep(0.90,1.0,u)),0.8*calm),g=0.0,f=34.0,am=0.45;
+  for(int i=0;i<10;i++){float k=1.0-smoothstep(0.18,0.62,foot*f);if(k<=0.0||calm>=1.0)break;g+=(v2(w*f+float(i)*17.3)-0.5)*k*am;am=min(1.0,am*1.25);f*=2.1;w=vec2(0.8*w.x-0.6*w.y,0.6*w.x+0.8*w.y);}
+  g*=1.0-calm;float grain=1.0-uB.w,rock=clamp(1.0+grain*g*2.2,0.0,2.4);d=clamp(d*uB.z*rock,0.0,0.96)*smoothstep(0.0,0.004,tr);
   float q=dot(p,uSun);vec3 off=p-uSun*q;float dark=q<0.0?smoothstep(0.985,1.01,length(off)):1.0,side=dot(uAxis,uSun)*dot(uAxis,-rd)>0.0?1.0:0.62;/* seen from its unlit side it shines only through */
   float ph=0.55+0.45*pow(0.5+0.5*dot(rd,-uSun),1.5);vec3 lit=uCol*(0.72+0.45*v2(vec2(u*40.0,1.0)))*(0.85+0.30*g*grain)*(vec3(0.015)+uSunCol*1.25*side*ph*(0.35+0.65*sqrt(abs(dot(uAxis,uSun))))*dark);
-  float al=d+c.a*(1.0-d);c=vec4((1.0-exp(-lit*1.25))*d/max(1e-4,al),al);}}
+  float al=d+c.a*(1.0-d);c=vec4((1.0-exp(-lit*1.25))*d/max(1e-4,al),al);
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+  float by=(1.0-smoothstep(0.006,0.03,tr))*smoothstep(0.02,0.25,abs(dn))*grain;c.a*=1.0-0.55*by;/* between the rocks one sees through */
+#endif
+ }}
  gl_FragColor=uVeil>0.0?vec4(c.rgb*c.a*uVeil,1.0):c;}`;
 // 2026-12-22 #181 (user「車両の試験は地上で行って。」) The ground near the eye in a vehicle's trial, with the day's sky over it. It covers the
 // planet of FS_PLANET near the ground and gives way to it as the eye climbs (the air thins at FS_PLANET's own rate). The planet's centre is some 6,000 km away, too far for a 32-bit float to tell a metre: the height of
@@ -2756,20 +2792,26 @@ function harborOf(seed = 0, core = true) {
 // Its shaft goes up from the ring to `top` m (a low orbit: the planets of the game stand still, so a station there stands over one place, as those with a gate do, C.GATE.altM). ★ three rails about a core, tied by a collar every so often, a foot that spreads into the ring; cars on each rail, going up on one and down on the next.
 const LIFT = Object.freeze({r: 46/* m, from its middle to a rail */, core: 21, rail: 9, tie: 2500, foot: 2600/* m: up to here its struts reach */, cars: 4/* on each rail */, speed: 620/* m/s at most */, acc: 9, stop: 90/* s at each end */, car: Object.freeze([15, 34, 13])});
 const liftKept = new Map();
-function liftOf(top, foot = 0) {
-  const key = top + '|' + foot, was = liftKept.get(key); if (was) return was; const M = HARBOR_M, l = [], put = (s, x, y, z, hx, hy, hz, m, o = {}) => l.push({s: harborForm(s), p: [x, y, z], h: [hx, hy, hz], yaw: 0, m, seed: cityRand(l.length, 3, 901), reach: 0, ...o}), n = Math.ceil((top - foot) / LIFT.tie), S = (top - foot) / n;
-  for (let i = 0; i < n; i++) { const y = foot + (i + .5) * S; put('round', 0, y, 0, LIFT.core, S / 2, LIFT.core, M.lift); for (let k = 0; k < 3; k++) { const a = k * 2 * Math.PI / 3; put('box', Math.cos(a) * LIFT.r, y, Math.sin(a) * LIFT.r, LIFT.rail, S / 2, LIFT.rail * .7, M.lift, {yaw: -a, tone: 1}); } put('round', 0, y + S / 2 - 14, 0, LIFT.r + 20, 14, LIFT.r + 20, M.lift, {tone: 2}); put('ring', 0, y + S / 2 - 30, 0, LIFT.r + 24, 3, LIFT.r + 24, M.line); for (let e = 1; e < 6; e++) put('ring', 0, foot + (i + e / 6) * S, 0, LIFT.r + 13, 5, LIFT.r + 13, M.lift, {reach: 1.6e4, tone: 2}); }
+// hurt: what of it was shot away: {cuts: [[its height over the water (m), the way it was struck from (rad)]], ends: ['foot', 'head'], dark: nothing runs on it any more, its lamps are out}.
+function liftOf(top, foot = 0, hurt = null) {
+  const key = top + '|' + foot + (hurt ? '|' + JSON.stringify(hurt) : ''), was = liftKept.get(key); if (was) return was; const M = HARBOR_M, l = [], put = (s, x, y, z, hx, hy, hz, m, o = {}) => l.push({s: harborForm(s), p: [x, y, z], h: [hx, hy, hz], yaw: 0, m, seed: cityRand(l.length, 3, 901), reach: 0, ...o}), n = Math.ceil((top - foot) / LIFT.tie), S = (top - foot) / n;
+  for (let i = 0; i < n; i++) { const y = foot + (i + .5) * S, cuts = (hurt?.cuts || []).filter(c => c[0] > y - S / 2 && c[0] < y + S / 2).sort((p, q) => p[0] - q[0]); { let y0 = y - S / 2; const tube = (p, q) => { if (q - p > 1) put('round', 0, (p + q) / 2, 0, LIFT.core, (q - p) / 2, LIFT.core, M.lift); }; for (const [h] of cuts) { tube(y0, h - 36); y0 = h + 40; } tube(y0, y + S / 2); }/* where it was cut its tube is gone */ for (let k = 0; k < 3; k++) { const a = k * 2 * Math.PI / 3; let y0 = foot + i * S; const y1 = y0 + S, bar = (p, q) => { if (q - p > 1) put('box', Math.cos(a) * LIFT.r, (p + q) / 2, Math.sin(a) * LIFT.r, LIFT.rail, (q - p) / 2, LIFT.rail * .7, M.lift, {yaw: -a, tone: 1}); }; for (const [h, w] of cuts) { const g = 34 + 46 * Math.max(0, Math.cos(a - w)); bar(y0, h - g * (.8 + .4 * cityRand(i, k, 903))); y0 = h + g * (.8 + .4 * cityRand(i, k, 904)); }/* its rails are gone where it was struck, most on the side the shot came from */ bar(y0, y1); } put('round', 0, y + S / 2 - 14, 0, LIFT.r + 20, 14, LIFT.r + 20, M.lift, {tone: 2}); put('ring', 0, y + S / 2 - 30, 0, LIFT.r + 24, 3, LIFT.r + 24, M.line); for (let e = 1; e < 6; e++) put('ring', 0, foot + (i + e / 6) * S, 0, LIFT.r + 13, 5, LIFT.r + 13, M.lift, {reach: 1.6e4, tone: 2}); }
   // the foot: buttresses in steps out to the court of the ring
   for (const [h, w, k] of [[900, 150, 6], [320, 300, 6], [110, 420, 12]]) { put('stack', 0, foot + h / 2, 0, w * .52, h / 2, w * .52, M.lift, {tone: 1}); for (let i = 0; i < k; i++) { const a = (i + .5) * 2 * Math.PI / k; put('lean', Math.cos(a) * w * .72, foot + h * .5, Math.sin(a) * w * .72, w * .07 + 8, h * .5, w * .5, M.stone, {yaw: Math.PI / 2 - a}); } } put('ring', 0, foot + 6, 0, 470, 5, 470, M.line);
   // where it meets the port: a head that widens under it
   put('stack', 0, top - 420, 0, 130, 420, 130, M.lift, {tone: 1}); put('round', 0, top - 60, 0, 260, 50, 260, M.lift, {tone: 2}); put('ring', 0, top - 112, 0, 268, 4, 268, M.line);
+  if (hurt) {
+    for (const [h, w] of hurt.cuts || []) { const c = Math.cos(w), s = Math.sin(w); for (const e of [-1, 1]) { const y = h + 2 + e * 38; put('round', 0, y + e * 26, 0, LIFT.core + 1.2, 26, LIFT.core + 1.2, M.lift, {tone: 3}); put('round', 0, y - e * 1, 0, LIFT.core - 4, 1, LIFT.core - 4, M.fire); for (let i = 0; i < 11; i++) { const a = i * 2 * Math.PI / 11 + cityRand(i, 3, 905), n = 3 + 13 * cityRand(i, e + 4, 905); put('box', Math.cos(a) * (LIFT.core - 1), y - e * n * .8, Math.sin(a) * (LIFT.core - 1), 1.2, n, 3.5, M.lift, {yaw: -a, tone: 3}); } }/* charred to both sides, its edges torn and still hot */ for (let i = 0; i < 4; i++) { const a = w + 2.2 + i * .62; put('box', Math.cos(a) * 15, h, Math.sin(a) * 15, 1.4, 40, 1.4, M.lift, {yaw: -a, tone: 3}); }/* a few strands hold on the far side */ for (let i = 0; i < 9; i++) { const q = w + (cityRand(i, 5, 905) - .5) * 5, r = LIFT.core + 6 + 30 * cityRand(i, 6, 905), y = h + (cityRand(i, 7, 905) - .5) * 130; put('box', Math.cos(q) * r, y, Math.sin(q) * r, 3 + 9 * cityRand(i, 8, 905), 2 + 7 * cityRand(i, 9, 905), 2 + 4 * cityRand(i, 10, 905), M.lift, {yaw: q, tone: 3}); } if (h < 14000) for (let i = 0; i < 9; i++) put('puff', c * 26, h, s * 26, 34, 0, 0, M.smoke, {seed: (i + .4) / 9}); }
+    for (const e of hurt.ends || []) { const y = e === 'foot' ? foot + 330 : top - 420, r = e === 'foot' ? 104 : 132; for (let i = 0; i < 8; i++) { const a = i * 2.4; put('ball', Math.cos(a) * r, y + (i % 4 - 1.5) * 85, Math.sin(a) * r, 9, 7, 9, M.fire); put('box', Math.cos(a) * (r + 1), y + (i % 4 - 1.5) * 85, Math.sin(a) * (r + 1), 3, 26, 22, M.lift, {yaw: -a, tone: 3}); } if (e === 'foot') for (let i = 0; i < 14; i++) put('puff', Math.cos(i) * 60, y + 120, Math.sin(i) * 60, 70, 0, 0, M.smoke, {seed: (i + .4) / 14}); }
+    if (hurt.dark) for (let i = l.length - 1; i >= 0; i--) if (l[i].m === M.line) l.splice(i, 1);
+  }
   const out = {key, list: l, top, foot}; if (liftKept.size > 8) liftKept.clear(); liftKept.set(key, out); return out;
 }
-// Where the cars are at a time t (s): [{y: over the water, a: which rail, up: 1 or −1, v: m/s}]. They set out one after the other, gain speed, run and brake; at both ends they stand and are loaded.
+// Where the cars are at a time t (s): [{y: over the water, a: which rail, id: which car (a + 3 × its place on the rail), up: 1 or −1, v: m/s}]. t: one time, or one for each rail (a rail that was stopped keeps its own). They set out one after the other, gain speed, run and brake; at both ends they stand and are loaded.
 function liftCars(L, t) {
   const s = L.top - 260 - (L.foot + 60), T = LIFT, ramp = T.speed / T.acc, way = T.speed * ramp, run = s > way ? s / T.speed + ramp : 2 * Math.sqrt(s / T.acc), turn = 2 * (run + T.stop), out = [];
   const pos = q => { if (s <= way) { const h = run / 2; return q < h ? [T.acc * q * q / 2, T.acc * q] : [s - T.acc * (run - q) ** 2 / 2, T.acc * (run - q)]; } return q < ramp ? [T.acc * q * q / 2, T.acc * q] : q > run - ramp ? [s - T.acc * (run - q) ** 2 / 2, T.acc * (run - q)] : [way / 2 + T.speed * (q - ramp), T.speed]; };
-  for (let a = 0; a < 3; a++) for (let k = 0; k < T.cars; k++) { const q = ((t + (k + a / 3) * turn / T.cars) % turn + turn) % turn, up = q < run + T.stop, z = up ? Math.min(run, q) : Math.max(0, turn - T.stop - q), [y, v] = pos(Math.max(0, z)); out.push({y: L.foot + 60 + y, a, up: up ? 1 : -1, v: up && q > run || !up && turn - T.stop - q < 0 ? 0 : v}); }
+  for (let a = 0; a < 3; a++) for (let k = 0; k < T.cars; k++) { const q = (((Array.isArray(t) ? t[a] : t) + (k + a / 3) * turn / T.cars) % turn + turn) % turn, up = q < run + T.stop, z = up ? Math.min(run, q) : Math.max(0, turn - T.stop - q), [y, v] = pos(Math.max(0, z)); out.push({y: L.foot + 60 + y, a, id: a + 3 * k, up: up ? 1 : -1, v: up && q > run || !up && turn - T.stop - q < 0 ? 0 : v}); }
   return out;
 }
 // ---------- What of the harbour is solid ----------
@@ -2803,7 +2845,7 @@ function harborSolidOf(H) {
     else if (f === 'ring') { const k = 24, w = hx * Math.tan(Math.PI / k); for (let i = 0; i < k; i++) { const a = i * 2 * Math.PI / k; add({x: x + Math.cos(a) * hx * .92, y, z: z + Math.sin(a) * hx * .92, hx: hx * .08, hy, hz: w, c: Math.cos(-a), s: Math.sin(-a)}); } }
     else if (HARBOR_PIECES[f]) HARBOR_PIECES[f].forEach(box);
   }
-  const L = H.lift; if (L) for (const [y0, y1, r] of [[L.foot, L.foot + 110, 300], [L.foot + 110, L.foot + 320, 200], [L.foot + 320, L.foot + 900, 105], [L.foot + 900, L.top, LIFT.r + LIFT.rail]]) add({x: L.x, y: (y0 + y1) / 2, z: L.z, r, hy: (y1 - y0) / 2, lift: true});
+  const L = H.lift; if (L) for (const [y0, y1, r] of [[L.foot, L.foot + 110, 300], [L.foot + 110, L.foot + 320, 200], [L.foot + 320, L.foot + 900, 105], [L.foot + 900, L.top - 840, LIFT.r + LIFT.rail], [L.top - 840, L.top - 110, 130], [L.top - 110, L.top, 260]]) add({x: L.x, y: (y0 + y1) / 2, z: L.z, r, hy: (y1 - y0) / 2, lift: true});
   const out = {of, top, n, span}; if (harborSolids.size > 3) harborSolids.clear(); harborSolids.set(H.key, out); return out;
 }
 // A place of the harbour's frame with its height over the water in place of that over the plane.
@@ -2868,7 +2910,7 @@ void main(){
  if(m<0.5||(m>8.5&&m<9.5)){
   col=mix(vec3(0.44,0.435,0.41),vec3(0.36,0.355,0.35),clamp(t,0.0,1.0));if(m>8.5)col=mix(vec3(0.52,0.53,0.54),vec3(0.38,0.36,0.35),step(0.5,t)*step(t,1.5));
   col*=(0.70+0.34*stain+0.26*big)*(1.0-0.30*net(g,vec2(46.0,22.0),1.6,foot))*(1.0-0.22*net(g+7.0,vec2(210.0,88.0),4.0,foot));if(!top)col*=mix(vec3(0.62,0.60,0.52),vec3(1.0),smoothstep(3.0,17.0,y+5.0*stain));/* weed and wet up to the tide's line */
-  float b=0.55*smoothstep(0.45,0.8,big);lit=lamps(g+s7,vec2(26.0,17.0),foot,0.045+0.07*b,step(0.8,fract(g.x/26.0))*step(0.8,fract(g.y/17.0)))*1.5;if(m>8.5)lit=lamps(g,vec2(9.0,24.0),foot,0.16,0.7)*1.1;
+  float b=0.55*smoothstep(0.45,0.8,big);lit=lamps(g+s7,vec2(26.0,17.0),foot,0.045+0.07*b,step(0.8,fract(g.x/26.0))*step(0.8,fract(g.y/17.0)))*1.5;if(m>8.5)lit=t>2.5?0.0:lamps(g,vec2(9.0,24.0),foot,0.16,0.7)*1.1;if(m>8.5&&t>2.5)col=vec3(0.085,0.078,0.072)*(0.7+0.9*big);
  }else if(m<1.5||m<2.5||(m>10.5&&m<11.5)){
   float w=step(1.5,m);col=mix(mix(vec3(0.45,0.44,0.41),vec3(0.36,0.37,0.38),fract(sd*7.7)),mix(vec3(0.25,0.24,0.23),vec3(0.33,0.27,0.23),fract(sd*5.1)),w*step(m,2.5));if(m>10.5){vec2 q=floor(g/vec2(24.0,top?9.0:8.0));float c=mix(h2(q+s7),0.5,smoothstep(3.0,10.0,foot));col=mix(mix(vec3(0.16,0.24,0.34),vec3(0.38,0.20,0.14),step(0.42,c)),vec3(0.38,0.34,0.24),step(0.74,c));}
   col*=(0.66+0.30*stain+0.40*fract(sd*13.7));
@@ -3532,7 +3574,7 @@ const MESH_TEX = {decals: 'decals', hull: 'hull', struct: 'struct', plate: 'hull
 const MESH_SOURCE = {};
 Object.assign(MESH_TEX,{surfaceArmor:'hull',surfaceDevices:'surface',surfaceDetail:'surface'});
 for(const k of ['refHull','refStruct','refEngine','refPlant','refFits','refHatches','previewRef','previewRefFits'])MESH_TEX[k]='reference';
-MESH_TEX.preview='struct';MESH_TEX.previewFits='fits';
+MESH_TEX.preview='struct';MESH_TEX.previewFits='fits';MESH_TEX.fitGuns=MESH_SOURCE.fitGuns='fits';/* 2026-12-30 the guns of the design (fitMeshes) */
 const BACK_OWN = new Set(['gen', 'shield', 'hyper', 'engine', 'nozzle', 'hangar', 'fits', 'preview', 'previewFits']);
 const REFERENCE_SHADED = new Set(['refHull','refStruct','refPlant','refFits','refHatches','previewRef','previewRefFits']);
 // Meshes that carry lit ports, and the port colours a design can choose.
@@ -3542,7 +3584,7 @@ const MESH_EMI = {hull: 0.9, struct: 1, gen: 1.1, shield: 0.8, hyper: 0.8, inter
 Object.assign(MESH_EMI,{surfaceArmor:0,surfaceDevices:0,surfaceDetail:0});
 
 for(const k of ['refHull','refStruct','refEngine','refPlant','refFits','refHatches','previewRef','previewRefFits'])MESH_EMI[k]=0;
-MESH_EMI.preview=.6;MESH_EMI.previewFits=.6;
+MESH_EMI.preview=.6;MESH_EMI.previewFits=MESH_EMI.fitGuns=.6;
 MESH_EMI.refEngine=.8;
 // Export resolution follows the viewport and device density, independently of adaptive rendering.
 // The cap preserves aspect ratio and bounds both GPU attachments and software depth buffers.
@@ -3695,12 +3737,12 @@ class Renderer {
   dispose() {
     this.disposed=true;const gl=this.gl;if(!gl||gl.isContextLost())return;
     for(const B of [...(this.breaks?.keys()||[])])this.dropBreak(B);const sets=[this.meshes,this.lines,this.points,this.bars,this.puffs,this.shocks,...Array.from(this.fleetCache?.values()||[],a=>a.meshes)];
-    for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);
-    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pharbor,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt])if(p?.p)gl.deleteProgram(p.p);
+    for(const set of sets)for(const item of Object.values(set||{}))for(const k of ['pos','nor','uv','col','idx','size'])if(item[k])gl.deleteBuffer(item[k]);this.gunShapes?.clear();if(this.guns)gl.deleteBuffer(this.guns.buf);
+    for(const p of [this.pm,this.pl,this.pp,this.pb,this.pray,...Object.values(this.pplanets||{}),this.phyper,this.psky,this.pskyt,this.pstar,this.pground,this.pcity,this.pharbor,this.pland,...Object.values(this.pglobes||{}),this.pcanopy,this.ptree,this.pgrove,this.pyard,this.prock,this.pcars,this.pbar,this.ppuff,this.pshock,this.pwreck,this.pguns,this.pscrap,this.pskyshield,this.pdoor,this.pmoon,this.pbelt])if(p?.p)gl.deleteProgram(p.p);
     for(const t of this.ownedTextures||[])gl.deleteTexture(t);if(this.bgBuf)gl.deleteBuffer(this.bgBuf);if(this.squareBuf)gl.deleteBuffer(this.squareBuf);for(const b of this.scrapBufs?.values()||[])gl.deleteBuffer(b);
     if(this.sky)for(const k of ['dir','cor','col','idx'])gl.deleteBuffer(this.sky[k]);
     this.holoDrop();for(const p of this.pholo||[])gl.deleteProgram(p.p);this.postDrop();for(const p of Object.values(this.psun||{}))if(p?.p)gl.deleteProgram(p.p);if(this.sunBuf)gl.deleteBuffer(this.sunBuf);for(const p of Object.values(this.ppost||{}))if(p?.p)gl.deleteProgram(p.p);this.dropWorld();for(const p of [this.pfig,this.pfigShade])if(p?.p)gl.deleteProgram(p.p);for(const p of [this.pman,this.pmanShade])if(p?.p)gl.deleteProgram(p.p);
-    if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);if(this.sh.prog?.p)gl.deleteProgram(this.sh.prog.p);}
+    if(this.sh){gl.deleteFramebuffer(this.sh.fb);gl.deleteRenderbuffer(this.sh.rb);for(const p of [this.sh.prog,this.sh.guns])if(p?.p)gl.deleteProgram(p.p);}
     // 2026-11-24 The context itself is let go at once instead of when the canvas is collected: browsers keep only a few
     // (16 on desktop Chrome, fewer on phones) and lose the oldest, the 3D view's, past that.
     try{gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){}
@@ -3726,10 +3768,16 @@ class Renderer {
       img.src=src;});
     return out;
   }
+  // The guns of the design (fitMeshes): kept type by type (drawGuns), or put where they stand as one mesh if the device cannot draw them so. units: how many there are; what is hidden or carried by a joint counts them.
+  uploadGuns(name, geo) {
+    const g = this.gunBatch() ? geo : gunsStanding(geo), guns = []; this.upload(name, {...g, sets: null}); const m = this.meshes[name], {pos, nor, uv, col, idx, type, flat} = m;
+    m.each = g.each || null; if (!g.each && m.pos) for (const s of geo.sets) for (let i = 0; i < s.at.length; i += 12) guns.push({pos, nor, uv, col, idx, type, flat, from: s.from, count: s.count, stand: {m: s.at.subarray(i, i + 9), t: s.at.subarray(i + 9, i + 12)}});
+    m.guns = g.each ? null : guns; m.units = g.each ? g.each.length - 1 : guns.length; if (m.guns) m.count = m.units;
+  }
   upload(name, geo) {
-    const gl = this.gl;
-    let m = this.meshes[name];
-    if (!m) m = this.meshes[name] = {pos: gl.createBuffer(), nor: gl.createBuffer(), uv: gl.createBuffer(), col: gl.createBuffer(), idx: gl.createBuffer(), count: 0};
+    if (geo.sets) { this.uploadGuns(name, geo); return; } const gl = this.gl;
+    let m = this.meshes[name]; if (!geo.ni && !geo.previewToken && !m?.pos) { this.meshes[name] = {count: 0, bb: null, ver: (m?.ver || 0) + 1}; return; }/* 2026-12-30 nothing to draw: no buffers */
+    if (!m?.pos) m = this.meshes[name] = {ver: m?.ver, pos: gl.createBuffer(), nor: gl.createBuffer(), uv: gl.createBuffer(), col: gl.createBuffer(), idx: gl.createBuffer(), count: 0};
     if(geo.previewToken&&(this.u32||geo.n<65536)){uploadPreviewGeo(this,m,geo);return;}
     delete m.previewToken;delete m.previewRevision;
     // v20.2 A version and a box per mesh: the shadow map is redrawn only when a caster changes.
@@ -3754,8 +3802,9 @@ class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, m.col); gl.bufferData(gl.ARRAY_BUFFER, geo.col.subarray(0, geo.n * 4), gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idx);
     if (this.u32 || geo.n < 65536) {
-      m.type = this.u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.u32 ? geo.idx.subarray(0, geo.ni) : Uint16Array.from(geo.idx.subarray(0, geo.ni)), gl.STATIC_DRAW);
+      // 2026-12-30 the faces take 16 bits a corner wherever that is enough (half the memory), also where the device has 32
+      const short = !this.u32 || geo.n < 65535/* SHORT_INDEX */, idx = geo.idx.subarray(0, geo.ni); m.type = short ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, short && idx.BYTES_PER_ELEMENT !== 2 ? new Uint16Array(idx) : idx, gl.STATIC_DRAW);
       m.count = geo.ni;
     } else m.count = 0;
   }
@@ -3836,6 +3885,12 @@ class Renderer {
   wreckProgram() {
     if (this.pwreck === undefined) { const gl = this.gl, head = '#define WRECK\n'; try { this.pwreck = compile(gl, head + VS_MESH, this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define ARMOR_DERIVATIVES\n' + head + FS_MESH : head + FS_MESH); } catch (e) { console.error(e); this.pwreck = null; } }
     return this.pwreck;
+  }
+  // 2026-12-30 What draws many guns of one shape at once (GunBatch), made with the first model that has such guns; null where the device cannot: they are then drawn one by one.
+  gunBatch() {
+    if (this.guns !== undefined) return this.guns; this.guns = null; const gl = this.gl; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; if (!this.inst || !(gl.getParameter(gl.MAX_VERTEX_ATTRIBS) >= 10)) return null;
+    const head = '#define GUNS\n'; try { this.pguns = compile(gl, head + VS_MESH, this.armorDerivatives ? '#extension GL_OES_standard_derivatives : enable\n#define ARMOR_DERIVATIVES\n' + head + FS_MESH : head + FS_MESH); this.guns = new GunBatch(this); } catch (e) { console.error(e); this.pguns = null; }
+    return this.guns;
   }
   // A ship broken into pieces: for each mesh one index list more, sorted by piece, over the same vertices. B: breakUp's plan; kept until dropBreak.
   breakOf(B, asset) {
@@ -4045,7 +4100,7 @@ class Renderer {
       this.drawMesh('zoneArmor', m, XRAY_ARMOR_ALPHA, 0.25);
       for (const n of solids) this.drawMesh(n, m, XRAY_PART_ALPHA);
       this.drawMesh('plant',m,XRAY_PART_ALPHA);this.drawMesh('refPlant',m,XRAY_PART_ALPHA);this.drawMesh('interior',m,XRAY_PART_ALPHA);this.drawMesh('preview',m,XRAY_PART_ALPHA);this.drawMesh('previewRef',m,XRAY_PART_ALPHA,0);
-      gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, XRAY_PART_ALPHA);this.drawMesh('refFits', m, XRAY_PART_ALPHA);this.drawMesh('previewFits',m,XRAY_PART_ALPHA);this.drawMesh('previewRefFits',m,XRAY_PART_ALPHA,0);
+      gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, XRAY_PART_ALPHA);this.drawMesh('fitGuns', m, XRAY_PART_ALPHA);this.drawMesh('refFits', m, XRAY_PART_ALPHA);this.drawMesh('previewFits',m,XRAY_PART_ALPHA);this.drawMesh('previewRefFits',m,XRAY_PART_ALPHA,0);
       gl.enable(gl.CULL_FACE);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
       this.drawMesh('hatchOpen', m, 0.45);
@@ -4065,7 +4120,7 @@ class Renderer {
       this.drawMesh('hatchOpen', m, 1);
       if(this.tex.decals){gl.polygonOffset(-2,-4);this.drawMesh('decals',m,1);}
       gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, 1);this.drawMesh('refFits', m, 1);this.drawMesh('previewFits',m,1);this.drawMesh('previewRefFits',m,1,0);
+      gl.disable(gl.CULL_FACE); this.drawMesh('fits', m, 1);this.drawMesh('fitGuns', m, 1);this.drawMesh('refFits', m, 1);this.drawMesh('previewFits',m,1);this.drawMesh('previewRefFits',m,1,0);
       this.drawGlow(m);
       this.drawRays(m, ['hatchRay'], 1);
     }
@@ -4105,6 +4160,8 @@ class Renderer {
     for (const n of names) this.drawRay(n, m, alpha);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND);
   }
+  // Where a mesh stands in its model: a gun that shares its shape, by its own place; anything else is there already.
+  standUniforms(p, mm) { const gl = this.gl, S = mm.stand; gl.uniformMatrix3fv(p.u.uStandM, false, S ? S.m : MAT3_I); gl.uniform3fv(p.u.uStandT, S ? S.t : NO_SHIFT); gl.uniformMatrix3fv(p.u.uStandN, false, S ? S.n : MAT3_I); }
   drawRay(name, m, alpha) {
     const mm = this.meshes[name]; if (!mm || !mm.count) return;
     if(meshOutsideView(this,mm,m,this.meshScale?.[name]))return;
@@ -4113,7 +4170,7 @@ class Renderer {
     const p = this.pray; if (!p) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); this.drawMesh(name, m, 0.6 * alpha); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); return; }
     gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uOff, this.off);
-    gl.uniform3fv(p.u.uCenter, this.modelCenter || [0, 0, 0]); gl.uniformMatrix3fv(p.u.uRot, false, this.modelRot || yawMatrix(this.modelYaw || 0)); gl.uniform3fv(p.u.uScl, this.meshScale?.[name] || [1, 1, 1]);
+    gl.uniform3fv(p.u.uCenter, this.modelCenter || [0, 0, 0]); gl.uniformMatrix3fv(p.u.uRot, false, this.modelRot || yawMatrix(this.modelYaw || 0)); gl.uniform3fv(p.u.uScl, this.meshScale?.[name] || [1, 1, 1]); this.standUniforms(p, mm);
     gl.uniform3fv(p.u.uEye, m.eye); gl.uniform1f(p.u.uTime, this.rayTime || 0); gl.uniform1f(p.u.uAlpha, alpha);
     gl.uniform3fv(p.u.uClip, this.clip || [1e9, 1e9, 1e9]); gl.uniform1f(p.u.uClipOn, this.clip ? 1 : 0);
     const used = [], at = (k, buf, n, type, normd) => { const loc = p.a[k]; if (loc == null || loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, normd, 0, 0); used.push(loc); };
@@ -4138,16 +4195,16 @@ class Renderer {
     Object.assign(this, keep);
   }
   drawSpans(name, m, alpha, emi) {
-    const mm = this.meshes[name]; if (!mm || !mm.count) return;
-    const W = this.piece, wl = W && W.B.lists[name], own = wl && wl.runs[W.i]; if (W && !(own && own[1] + own[3])) return;
-    if(meshOutsideView(this,W?{bb:W.B.pieces[W.i].box}:mm,m,this.unitScl||this.meshScale?.[name]))return;
+    const many = this.many/* GunBatch: this mesh at each of these places */, mm = many ? many.mm : this.meshes[name]; if (!mm || !mm.count) return;
+    const W = this.piece, wl = W && W.B.lists[name], whole = W && !wl && W.B.guns?.[name] === W.i/* a gun on this piece that no tear touches */, own = whole ? [0, mm.count, 0, 0] : wl && wl.runs[W.i]; if (W && !(own && own[1] + own[3])) return;
+    if(!many&&meshOutsideView(this,W?{bb:W.B.pieces[W.i].box}:mm,m,this.unitScl||this.meshScale?.[name]))return;if(!many&&mm.guns){this.drawGuns(name,mm,m,alpha,emi);return;}
     const gl = this.gl, hurt = !W && this.hurt/* a hull with holes in it, drawFleet */, pw = W || hurt ? this.wreckProgram() : null; if (W && !pw && W.gone > .5) return;/* it cannot be eaten away here: it goes at once */
-    const p = pw || this.pm, source=MESH_SOURCE[name]||(name.startsWith('district:')?'struct':name), tx = this.tex[MESH_TEX[name] || 'hull'];
+    const p = many ? this.pguns : pw || this.pm, source=MESH_SOURCE[name]||(name.startsWith('district:')?'struct':name), tx = this.tex[MESH_TEX[name] || 'hull'];
     gl.useProgram(p.p);
     const lit=this.lightK>0&&LIGHT_MESHES.has(source)&&(alpha==null||alpha>.9),ports=this.lightK>0&&source==='surfaceDevices'&&(alpha==null||alpha>.9);gl.uniform1f(p.u.uLightK,lit?this.lightK:0);gl.uniform1f(p.u.uPortK,ports?this.lightK:0);
     {const H=Math.max(1,this.canvas.height),t=2*Math.tan((this.cam.fov||.72)/2);gl.uniform2f(p.u.uPix,t/H,this.cam.ortho?t*this.cam.r/H:0);}if(lit||ports)gl.uniform3fv(p.u.uLightCol,this.lightCol);
     gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uOff, this.off);
-    gl.uniform3fv(p.u.uCenter,this.modelCenter||[0,0,0]);gl.uniformMatrix3fv(p.u.uRot,false,this.modelRot||yawMatrix(this.modelYaw||0));gl.uniform3fv(p.u.uScl,this.unitScl||this.meshScale?.[name]||[1,1,1]);gl.uniform1f(p.u.uFlash,this.unitFlash||0);
+    gl.uniform3fv(p.u.uCenter,this.modelCenter||[0,0,0]);gl.uniformMatrix3fv(p.u.uRot,false,this.modelRot||yawMatrix(this.modelYaw||0));gl.uniform3fv(p.u.uScl,this.unitScl||this.meshScale?.[name]||[1,1,1]);if(!many/* each brings its own place */)this.standUniforms(p,mm);gl.uniform1f(p.u.uFlash,this.unitFlash||0);
     const lk = this.look || LOOKS.flat; gl.uniform3fv(p.u.uL1, lk.L1); gl.uniform3fv(p.u.uL2, lk.L2);
     const dusk = this.groveNow ? this.groveShade() : 0/* a vehicle under the roof of a wood */; gl.uniform3fv(p.u.uC1, dusk ? lk.C1.map(x => x * (1 - .62 * dusk)) : lk.C1); gl.uniform3fv(p.u.uC2, lk.C2); gl.uniform3fv(p.u.uSky, lk.sky); gl.uniform3fv(p.u.uGnd, lk.gnd); gl.uniform2f(p.u.uLook, lk.tone, lk.exp);
     const sht = this.shTile, SH = this.sh; if (sht && SH && sht.M && !this.unitScl) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH.t); gl.uniform1i(p.u.uShadow, 2); gl.uniformMatrix4fv(p.u.uShM, false, sht.M); gl.uniform4fv(p.u.uShTile, sht.uv); gl.uniform4f(p.u.uShK, 1, 1 / SH.size, sht.bias, sht.noff); } else gl.uniform4f(p.u.uShK, 0, 0, 0, 0);
@@ -4160,8 +4217,8 @@ class Renderer {
     // v18 Drive nozzles burn in the design's engine colour, brighter with thrust.
     const drive=source==='nozzle'||source==='refEngine',tint=drive?this.engineTint:null;gl.uniform4fv(p.u.uEmiTint,tint?[tint[0]/255,tint[1]/255,tint[2]/255,1]:[1,1,1,0]);
     gl.uniform1f(p.u.uEmi, (emi == null ? 1 : emi) * (MESH_EMI[name] == null ? 1 : MESH_EMI[name]) * (drive ? (this.engineK ?? 1) : 1));
-    gl.uniform3fv(p.u.uClip, this.clip || [1e9, 1e9, 1e9]); gl.uniform3fv(p.u.uClipLo, this.clipLo || [-1e9, -1e9, -1e9]); gl.uniform1f(p.u.uClipOn, this.clip || this.clipLo ? 1 : 0); gl.uniform1f(p.u.uBack, BACK_OWN.has(source)||/^tur(Far)?(Base|Body)?_/.test(source)/* 2026-12-17 every turret group (fixed base, housing, elevating group) and their distant-view meshes light their back faces as the editor's fittings mesh does (regression review: turBase_/turBody_ were drawn with the dark back colour) */ ? 1 : 0);
-    gl.uniform4fv(p.u.uSeam, this.seam || [0, 0, 1, 0]); gl.uniform1f(p.u.uChar, this.char || 0); { const b = this.blast; gl.uniform4fv(p.u.uBlast, b ? [...b.p, b.r * b.r] : [0, 0, 0, 0]); if (b) gl.uniform3fv(p.u.uBlastC, b.col); }
+    gl.uniform3fv(p.u.uClip, this.clip || [1e9, 1e9, 1e9]); gl.uniform3fv(p.u.uClipLo, this.clipLo || [-1e9, -1e9, -1e9]); gl.uniform1f(p.u.uClipOn, this.clip || this.clipLo ? 1 : 0); gl.uniform1f(p.u.uBack, BACK_OWN.has(source)||/^(tur|gun)(Far|Min)?(Base|Body)?_/.test(source)/* 2026-12-17 every turret group (fixed base, housing, elevating group) and their distant-view meshes light their back faces as the editor's fittings mesh does (regression review: turBase_/turBody_ were drawn with the dark back colour) */ ? 1 : 0);
+    gl.uniform4fv(p.u.uSeam, this.seam || [0, 0, 1, 0]); gl.uniform1f(p.u.uChar, this.char || 0); if (p.u.uSoot) gl.uniform4fv(p.u.uSoot, this.soot || NO_SOOT); { const b = this.blast; gl.uniform4fv(p.u.uBlast, b ? [...b.p, b.r * b.r] : [0, 0, 0, 0]); if (b) gl.uniform3fv(p.u.uBlastC, b.col); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx.a); gl.uniform1i(p.u.uTex, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx.e); gl.uniform1i(p.u.uEmiTex, 1);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.tex.armor?.a||tx.a); gl.uniform1i(p.u.uArmorTex, 3);
@@ -4170,17 +4227,22 @@ class Renderer {
     at(p.a.aUv, mm.uv, 2, gl.FLOAT, false); at(p.a.aCol, mm.col, 4, gl.UNSIGNED_BYTE, true);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
     // Hidden index ranges belong to parts the editor is previewing elsewhere.
-    const span = (start, count) => { if (count <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, start, count); else gl.drawElements(gl.TRIANGLES, count, mm.type, start * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
-    const hid = this.hidden && this.hidden[name], eyeIn = O => { const R = this.modelRot || MAT3_I, c = this.modelCenter, d = [0, 1, 2].map(i => m.eye[i] - this.off[i]), q = [0, 1, 2].map(i => (R[3 * i] * d[0] + R[3 * i + 1] * d[1] + R[3 * i + 2] * d[2] + c[i] - O[i]) * O[3]); gl.uniform4fv(p.u.uCellO, O); gl.uniform4f(p.u.uEyeQ, q[0], q[1], q[2], 1 / O[3]); };/* the eye in the ship's own frame */
+    const span = many ? () => this.guns.call(mm, many.n) : (start, count) => { if (count <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, start, count); else gl.drawElements(gl.TRIANGLES, count, mm.type, start * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
+    const hid = many ? null : gunSpans(mm, this.hidden?.[name]), eyeIn = O => { const R = this.modelRot || MAT3_I, c = this.modelCenter, d = [0, 1, 2].map(i => m.eye[i] - this.off[i]), q = [0, 1, 2].map(i => (R[3 * i] * d[0] + R[3 * i + 1] * d[1] + R[3 * i + 2] * d[2] + c[i] - O[i]) * O[3]); gl.uniform4fv(p.u.uCellO, O); gl.uniform4f(p.u.uEyeQ, q[0], q[1], q[2], 1 / O[3]); };/* the eye in the ship's own frame */
     if (pw) { const h = this.hot; gl.uniform4f(p.u.uHot, h ? h.d[0] : 0, h ? h.d[1] : 0, h ? h.d[2] : 0, h ? h.k : 0); }
     if (hurt && pw) { eyeIn(hurt); gl.uniform1f(p.u.uGone, 0); gl.uniform4f(p.u.uKeep, 0, 0, 0, 0); gl.uniform4f(p.u.uSeed0, 0, 0, 0, 0); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], NO_SEEDS); gl.uniform4f(p.u.uCell, 0, 0, 0, this.rayTime || 0); }
     if (W) {
       const B = W.B, O = B.O, buf = this.breakOf(B, W.asset).idx[name], [s0, n0, s1, n1] = own, cell = on => { if (pw) gl.uniform4f(p.u.uCell, on, B.amp, B.glow, this.rayTime || 0); };
       if (pw) { eyeIn(O); const S = B.seedsOf[W.i]; gl.uniform1f(p.u.uGone, W.gone || 0); gl.uniform4fv(p.u.uKeep, B.keep?.[W.i] || [0, 0, 0, 0]); gl.uniform4f(p.u.uSeed0, S.own[0], S.own[1], S.own[2], W.heat); gl.uniform4fv(p.u.uSeeds || p.u['uSeeds[0]'], S.others); }
-      if (buf) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); if (n0) { cell(0); span(s0, n0); } if (n1) { cell(1); span(s1, n1); } } else { cell(1); span(0, mm.count); }/* no index lists on this device: the whole mesh, cut by the shader */
+      if (buf) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); if (n0) { cell(0); span(s0, n0); } if (n1) { cell(1); span(s1, n1); } } else { cell(whole ? 0 : 1); span(0, mm.count); }/* no index lists on this device: the whole mesh, cut by the shader */
     } else if (hid && hid.length) { let cur = 0; for (const [st0, n] of hid) { span(cur, st0 - cur); cur = Math.max(cur, st0 + n); } span(cur, mm.count - cur); }
     else span(0, mm.count);
     for (const k of ['aPos', 'aNor', 'aUv', 'aCol']) gl.disableVertexAttribArray(p.a[k]);
+  }
+  // The guns of the design on the edit screen (mesh fitGuns, fitMeshes): those of one type in one call.
+  drawGuns(name, mm, m, alpha, emi) {
+    const many = this.gunBatch(), rest = this.modelCenter || NO_SHIFT; for (const g of gunsLeft(mm, this.hidden?.[name])) many.put(g, name, this.shTile, MAT3_I, rest, NO_SHIFT);
+    if (many.sets.length) { this.gl.useProgram(this.pguns.p); many.run(this.pguns, s => { this.many = s; try { this.drawSpans(name, m, alpha, emi); } finally { this.many = null; } }); }
   }
   drawLines(name, m, a) {
     const l = this.lines[name]; if (!l || !l.count) return;
@@ -4234,7 +4296,8 @@ class Renderer {
   }
   drawBelt(m, q) {
     const b = q.belt; if (!b) return; const at = this.ballSquare(m, q.center, q.radius * b[1] * 1.01); if (!at) return; const p = this.skyProgram('pbelt', FS_BELT, m, q); if (!p) return; const gl = this.gl;
-    gl.uniform3fv(p.u.uAxis, q.axis || [0, 1, 0]); gl.uniform4f(p.u.uB, b[0], b[1], b[2], b[4]); gl.uniform3fv(p.u.uCol, b[3]); this.fillSquare(p, at);
+    gl.uniform3fv(p.u.uAxis, q.axis || [0, 1, 0]); gl.uniform4f(p.u.uB, b[0], b[1], b[2], b[4]); gl.uniform3fv(p.u.uCol, b[3]);
+    this.fillSquare(p, at);
   }
   drawPlanet(m, planet, near) {
     if (planet.moon) return this.drawMoon(m, planet); const gl = this.gl, square = this.ballSquare(m, planet.center, planet.radius * Math.max(1.07, planet.ring?.[1] || 0)); if (!square) return planet.belt && this.drawBelt(m, planet);
@@ -4651,9 +4714,11 @@ const LOOKS = {
  tunnel: {C1: [1.0, 1.15, 1.5], C2: [0.12, 0.17, 0.28], sky: [0.12, 0.17, 0.26], gnd: [0.06, 0.09, 0.15], tone: 1, exp: 1, shadow: true},
 };
 // Meshes that cast the key light's shadow (on the design screen; fleet assets take all their static meshes).
-const SHADOW_CASTERS = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'gen', 'shield', 'hyper', 'engine', 'refEngine', 'nozzle', 'hangar', 'fits', 'refFits'];
+const SHADOW_CASTERS = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'gen', 'shield', 'hyper', 'engine', 'refEngine', 'nozzle', 'hangar', 'fits', 'fitGuns', 'refFits'];
 SHADOW_CASTERS.push('surfaceArmor','surfaceDevices','surfaceDetail');
-const SHADOW_SKIP = /^(hatchOpen|hatchRay|trialTarget|slideRay_|slideDoor_|refSlideDoor_|preview)/;
+const GUN_LEVEL = /^(tur|gun)(Far|Min)/;// a gun's coarser meshes (gunLevels)
+const GUN_NEW = /^(turMin|gunFar|gunMin)/;// those of them that came on 2026-12-30: what is measured on a model (its box, what it stands on, how it falls) goes without them, and so stays the number it was
+const SHADOW_SKIP = /^(hatchOpen|hatchRay|trialTarget|slideRay_|slideDoor_|refSlideDoor_|preview|(tur|gun)(Far|Min))/;
 // Star metadata describes the illuminant, independent of painted materials and
 // locally emitted port lights, nozzles and shields. Missing metadata remains white.
 // 2026-12-30 Under a sky the eye gets used to a coloured sun, and the sky's own light is mixed in: half as deep a colour (its root). The ground, its sky and what stands there take the same.
@@ -4792,11 +4857,17 @@ vec3 lit(vec2 o){vec4 s=texture2D(uT,vP+o*uPx);vec3 c=s.rgb*s.rgb;float m=max(c.
 void main(){gl_FragColor=vec4(sqrt(0.25*(lit(vec2(-1.0,-1.0))+lit(vec2(1.0,-1.0))+lit(vec2(-1.0,1.0))+lit(vec2(1.0,1.0)))),1.0);}`;
 const FS_SPREAD = POST_HEAD + `vec3 q(vec2 o){vec3 c=texture2D(uT,vP+o).rgb;return c*c;}
 void main(){vec2 a=uPx*1.3846154,b=uPx*3.2307692;gl_FragColor=vec4(sqrt(0.2270270*q(vec2(0.0))+0.3162162*(q(a)+q(-a))+0.0702703*(q(b)+q(-b))),1.0);}`;
+// uRim: rocks are in the picture. The canvas smooths no edges, and theirs, broken and dark against dark, showed as stairs: where neither a hull nor a light laid over one is (mark 0), a step between bright and dark is drawn out along its own way (the way of FXAA, T. Lottes 2009).
 // uBack: a place far behind now → where it stood; uView: half the picture over the longest streak; uMost: that streak as a share of the picture.
-const FS_POST = POST_HEAD + `uniform sampler2D uA;uniform sampler2D uB;uniform vec3 uK;uniform mat4 uBack;uniform vec2 uView;uniform vec2 uMost;
+const FS_POST = POST_HEAD + `uniform sampler2D uA;uniform sampler2D uB;uniform vec3 uK;uniform mat4 uBack;uniform vec2 uView;uniform vec2 uMost;uniform float uRim;
+vec3 at(vec2 o){return texture2D(uT,vP+o*uPx).rgb;}
+float lum(vec3 c){return dot(c,vec3(0.30,0.59,0.11));}
+vec3 rim(vec3 c){float a=lum(at(vec2(-1.0,-1.0))),b=lum(at(vec2(1.0,-1.0))),d=lum(at(vec2(-1.0,1.0))),e=lum(at(vec2(1.0,1.0))),m=lum(c),lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));if(hi-lo<max(0.025,0.12*hi))return c;
+ float p=lum(at(vec2(0.0,-1.0))),q=lum(at(vec2(0.0,1.0))),g=lum(at(vec2(-1.0,0.0))),h=lum(at(vec2(1.0,0.0)));if(max(max(p,q),max(g,h))-min(min(p,q),min(g,h))<0.7*(hi-lo)||lum(at(3.0*normalize(vec2(b+e-a-d,d+e-a-b)+1e-5)))<mix(lo,hi,0.4))return c;/* a star or a small stone, not the side of something: it stays as it is */
+ vec2 w=vec2(d+e-a-b,a+d-b-e);w=clamp(w/(min(abs(w.x),abs(w.y))+max(0.03*(a+b+d+e),0.008)),-6.0,6.0);vec3 n=0.5*(at(w*-0.16667)+at(w*0.16667)),f=0.5*n+0.25*(at(w*-0.5)+at(w*0.5));float l=lum(f);return l<lo||l>hi?n:f;}
 float code(vec2 o){return floor(texture2D(uT,vP+o*uPx).a*255.0+0.5);}
 float n1(vec2 p){return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715))));}
-void main(){vec4 s=texture2D(uT,vP);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.xy);
+void main(){vec4 s=texture2D(uT,vP);if(uRim>0.5&&s.a<0.002)s.rgb=rim(s.rgb);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.xy);
  if(uK.z>0.5){float k=floor(s.a*255.0+0.5);vec2 v=vec2(0.0);
   if(k<0.5){float g=code(vec2(2.0,1.0)),h=code(vec2(-2.0,-1.0));if(g<1.5||h<1.5){g=code(vec2(-1.0,2.0));h=code(vec2(1.0,-2.0));}if(g>1.5&&h>1.5)k=g;}/* the sky through a crack of a hull that streams goes with it */
   if(k<0.5){vec2 p=vP*2.0-1.0;vec4 q=uBack*vec4(p,1.0,1.0);if(q.w>0.0){v=(p-q.xy/q.w)*uView;float l=length(v);v*=min(1.0,1.0/max(l,1e-5));}}
@@ -4807,10 +4878,12 @@ void main(){vec4 s=texture2D(uT,vP);vec3 c=s.rgb*s.rgb;float r=n1(gl_FragCoord.x
 // Rotation as a 4×4 matrix (column-major 3×3 in).
 const mat4Of = R => [R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1];
 // The marks of a unit ({p, r, k, heat} on the model as built) as the shader takes them.
-const NO_SEEDS = new Float32Array(64);
+const NO_SEEDS = new Float32Array(64), NO_SOOT = [0, 0, 0, 0];
 const BURN_AT = new Float32Array(32), BURN_K = new Float32Array(32), BURN_D = new Float32Array(24), BURNS = {at: BURN_AT, k: BURN_K, d: BURN_D, open: false};
 function burnUniforms(list) { if (!list?.length) return null; BURN_AT.fill(0); BURN_K.fill(0); BURN_D.fill(0); BURNS.open = false; for (let i = 0; i < Math.min(8, list.length); i++) { const b = list[i], o = b.open > .02 ? b.open : 0; BURN_AT.set(b.p, i * 4); BURN_AT[i * 4 + 3] = b.r; BURN_K.set([b.k, b.heat || 0, o, b.fire || 0], i * 4); if (o) { BURN_D.set(b.n || [0, 1, 0], i * 3); BURNS.open = true; } } return BURNS; }
 // Whether a gun stood where there is a hole now.
+// Whether a hole comes so near to a box (of a mesh, in the ship's frame) that the program of wrecks cuts or blackens something in it: that looks as far as twice the hole's measure.
+const holeAt = (list, b) => !!b && !!list?.some(q => q.open > .02 && Math.hypot(...[0, 1, 2].map(i => Math.max(b[i] - q.p[i], 0, q.p[i] - b[i + 3]))) < q.r * q.open * 2);
 const holed = (list, p) => !!list?.some(b => b.open > .02 && Math.hypot(p[0] - b.p[0], p[1] - b.p[1], p[2] - b.p[2]) < b.r * b.open * .95);
 // How far a unit goes against the followed one while the shutter is open, or null when that is under half a pixel (or not known: u.vel).
 function unitStreak(X, u, L, dist, focal) {
@@ -4858,16 +4931,24 @@ Renderer.prototype.postEnd = function (m, opt) {
     const o = S.f / 4;/* four samples of 2×2 pixels fill the 4×4 under a small one */ pass('bright', a, u => { tex(0, S); gl.uniform2f(u.uPx, o / S.w, o / S.h); gl.uniform1f(u.uLow, .22 + .63 * air); });
     const spread = (from, to, x, y) => pass('spread', to, u => { tex(0, from); gl.uniform2f(u.uPx, x / from.w, y / from.h); }); spread(a, b, 1, 0); spread(b, a, 0, 1); spread(a, d, 2, 0); spread(d, c, 0, 1); spread(c, d, 1, 0); spread(d, c, 0, 1);
   }
-  pass('last', null, u => { tex(1, a); tex(2, c); tex(0, S); gl.uniform1i(u.uA, 1); gl.uniform2f(u.uPx, 1 / S.w, 1 / S.h); gl.uniform1i(u.uB, 2); gl.uniform3f(u.uK, glow ? POST.near * day : 0, glow ? POST.wide * day : 0, X ? 1 : 0); if (X) { gl.uniformMatrix4fv(u.uBack, false, X.back); gl.uniform2fv(u.uView, X.view); gl.uniform2fv(u.uMost, X.most); } });
+  pass('last', null, u => { tex(1, a); tex(2, c); tex(0, S); gl.uniform1i(u.uA, 1); gl.uniform2f(u.uPx, 1 / S.w, 1 / S.h); gl.uniform1i(u.uB, 2); gl.uniform1f(u.uRim, this.rocksDrawn ? 1 : 0); gl.uniform3f(u.uK, glow ? POST.near * day : 0, glow ? POST.wide * day : 0, X ? 1 : 0); if (X) { gl.uniformMatrix4fv(u.uBack, false, X.back); gl.uniform2fv(u.uView, X.view); gl.uniform2fv(u.uMost, X.most); } });
   this.drawGlare(m, S); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
 };
 // ---------- the ship as a hologram (2026-12-28) ----------
 // The user: 「母港で、表示される艦は縁取りでスターウォーズのホログラムで下から映し出される風にできない？」. How it is made: docs/title-harbour-2026-12-28.md. The ship is drawn once, with no light, no shadow
 // and no picture on it, into a sheet beside the canvas that keeps which way each point faces and how far off it is. One pass over the canvas then finds the outline and the ridges in that sheet and lights them,
 // fills the faces thinly, and draws the projector under the ship and its light. So a ship of many parts costs one plain drawing of its hull, less than the same ship lit. opt.holo = {t: s, still: true where the device asks for less motion}.
-const HOLO_MESHES = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'surfaceArmor', 'surfaceDevices', 'engine', 'refEngine', 'nozzle', 'fits', 'refFits'], HOLO_PIXELS = 5e6;
+const HOLO_MESHES = ['hull', 'struct', 'plate', 'refHull', 'refStruct', 'refHatches', 'surfaceArmor', 'surfaceDevices', 'engine', 'refEngine', 'nozzle', 'fits', 'fitGuns', 'refFits'], HOLO_PIXELS = 5e6;
 const VS_HOLO = `attribute vec3 aPos;attribute vec3 aNor;uniform mat4 uVP;uniform mat4 uV;uniform vec3 uOff;uniform vec3 uCenter;uniform mat3 uRot;varying vec3 vN;varying float vZ;
-void main(){vec3 p=uRot*(aPos-uCenter)+uOff;vN=(uV*vec4(uRot*aNor,0.0)).xyz;vZ=-(uV*vec4(p,1.0)).z;gl_Position=uVP*vec4(p,1.0);}`;
+#ifdef GUNS
+attribute vec4 aI0;attribute vec4 aI1;attribute vec4 aI2;
+#endif
+void main(){vec3 P=aPos,N=aNor;
+#ifdef GUNS
+vec4 q=vec4(aPos,1.0);vec3 x=vec3(aI0.x,aI1.x,aI2.x),y=vec3(aI0.y,aI1.y,aI2.y),z=vec3(aI0.z,aI1.z,aI2.z),n=aNor*(dot(cross(x,y),z)<0.0?-1.0:1.0)/vec3(length(x),length(y),length(z));
+P=vec3(dot(aI0,q),dot(aI1,q),dot(aI2,q));N=vec3(dot(aI0.xyz,n),dot(aI1.xyz,n),dot(aI2.xyz,n));// as in VS_MESH
+#endif
+vec3 p=uRot*(P-uCenter)+uOff;vN=(uV*vec4(uRot*N,0.0)).xyz;vZ=-(uV*vec4(p,1.0)).z;gl_Position=uVP*vec4(p,1.0);}`;
 const FS_HOLO = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -4920,15 +5001,16 @@ Renderer.prototype.holoBox = function () {
 };
 // Whether the ship stands on the canvas as a hologram; false: this device has no room or no program for it, and the ship is drawn as always.
 Renderer.prototype.drawHolo = function (m, opt) {
-  const gl = this.gl; if (this.pholo === undefined) { try { this.pholo = [compile(gl, VS_HOLO, FS_HOLO), compile(gl, VS_POST, FS_HOLOGRAM)]; } catch (e) { console.warn('hologram off', e); this.pholo = null; } }
-  const X = this.holoBox(), S = this.pholo && X && !this.cam.ortho ? this.holoTargets() : null; if (!S) return false; const [p, q] = this.pholo, b = X.b, V = m.V, e = m.eye;
+  const gl = this.gl; if (this.pholo === undefined) { try { this.pholo = [compile(gl, VS_HOLO, FS_HOLO), compile(gl, VS_POST, FS_HOLOGRAM), ...(this.gunBatch() ? [compile(gl, '#define GUNS\n' + VS_HOLO, FS_HOLO)] : [])/* where guns are drawn many at a time */]; } catch (e) { console.warn('hologram off', e); this.pholo = null; } }
+  const X = this.holoBox(), S = this.pholo && X && !this.cam.ortho ? this.holoTargets() : null; if (!S) return false; const [p, q, pg] = this.pholo, b = X.b, V = m.V, e = m.eye;
   let lo = Infinity, hi = -Infinity; for (let k = 0; k < 8; k++) { const z = -(V[2] * b[k & 1 ? 3 : 0] + V[6] * b[k & 2 ? 4 : 1] + V[10] * b[k & 4 ? 5 : 2] + V[14]); lo = Math.min(lo, z); hi = Math.max(hi, z); } const pad = (hi - lo) * .02 + 1; hi += pad; lo = Math.max(hi * .002, lo - pad); if (!(hi > lo)) return false;
   const P = Float32Array.from(m.P); P[10] = (hi + lo) / (lo - hi); P[14] = 2 * hi * lo / (lo - hi); const VP = M4.mul(P, V);
   gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.w, S.h); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(1, 1, 1, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-  gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniformMatrix4fv(p.u.uV, false, V); gl.uniform3fv(p.u.uOff, this.off); gl.uniform3fv(p.u.uCenter, this.modelCenter || [0, 0, 0]); gl.uniformMatrix3fv(p.u.uRot, false, this.modelRot || yawMatrix(this.modelYaw || 0)); gl.uniform2f(p.u.uD, lo, hi - lo);
-  gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aNor);
-  for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (!mm?.count) continue; gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, mm.nor); gl.vertexAttribPointer(p.a.aNor, 3, gl.BYTE, true, 0, 0); if (mm.flat) gl.drawArrays(gl.TRIANGLES, 0, mm.count); else { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx); gl.drawElements(gl.TRIANGLES, mm.count, mm.type, 0); } }
-  gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aNor); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(.02, .03, .045, 1);
+  const begin = p => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniformMatrix4fv(p.u.uV, false, V); gl.uniform3fv(p.u.uOff, this.off); gl.uniform3fv(p.u.uCenter, this.modelCenter || [0, 0, 0]); gl.uniformMatrix3fv(p.u.uRot, false, this.modelRot || yawMatrix(this.modelYaw || 0)); gl.uniform2f(p.u.uD, lo, hi - lo); gl.enableVertexAttribArray(p.a.aPos); gl.enableVertexAttribArray(p.a.aNor); };
+  const points = (p, mm) => { gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, mm.nor); gl.vertexAttribPointer(p.a.aNor, 3, gl.BYTE, true, 0, 0); if (!mm.flat) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx); }, end = p => { gl.disableVertexAttribArray(p.a.aPos); gl.disableVertexAttribArray(p.a.aNor); };
+  begin(p); for (const n of HOLO_MESHES) { const mm = this.meshes[n]; if (!mm?.count || mm.guns) continue; points(p, mm); if (mm.flat) gl.drawArrays(gl.TRIANGLES, 0, mm.count); else gl.drawElements(gl.TRIANGLES, mm.count, mm.type, 0); } end(p);
+  const G = this.meshes.fitGuns, guns = G?.count ? G.guns : null; if (guns?.length && pg) { const many = this.gunBatch(); for (const g of guns) many.put(g, 'fitGuns', null, MAT3_I, NO_SHIFT, NO_SHIFT); begin(pg); many.run(pg, s => { points(pg, s.mm); many.call(s.mm, s.n); }); end(pg); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(.02, .03, .045, 1);
   const t = opt.holo.still ? 0 : (opt.holo.t || 0) % 600, tan = Math.tan(this.cam.fov / 2), asp = this.canvas.width / this.canvas.height, ax = (i, k) => [V[i] * k, V[i + 4] * k, V[i + 8] * k], mid = (lo + hi) / 2, line = Math.max(1, this.canvas.height / Math.max(1, this.canvas.clientHeight || this.canvas.height)) * .75;
   const k = opt.holo.still ? 1 : 1 - .025 * (1 + Math.sin(t * 11.3) * Math.sin(t * 7.1)) - (Math.sin(t * .83) * Math.sin(t * 1.37) > .93 ? .10 * Math.abs(Math.sin(t * 47)) : 0);
   gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(q.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.uniform1i(q.u.uT, 0); gl.uniform2f(q.u.uPx, line / this.canvas.width, line / this.canvas.height);
@@ -4964,7 +5046,8 @@ Renderer.prototype.shadowLayout = function (kind) {
 // Draws one tile: the casters' depth from the light L (in the ship's frame, toward the light), fitted
 // to the box b. The map's long side follows the ship's length (x) where the light allows.
 // links (linkSet): what a joint moves is cast where it stands; tile.linkM keeps the matrices of this moment, so a map one frame old lays no stripes on the limb itself. foils (foilShade): the same for wings on their hinges, and tile.foilM.
-Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, links, foils) {
+// guns: the model whose guns are among the names (its near meshes): each casts the coarsest of its levels that is right to half a texel of the map, those of one shape in one call.
+Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, links, foils, guns) {
  const gl = this.gl, S = this.sh, p = S.prog, w = C.norm(L), X = Math.abs(w[0]) < .97 ? [1, 0, 0] : [0, 0, 1], u = C.norm(C.sub(X, C.mul(w, C.dot(X, w)))), v = C.cross(w, u);
  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
  for (let k = 0; k < 8; k++) { const q = [k & 1 ? b[3] : b[0], k & 2 ? b[4] : b[1], k & 4 ? b[5] : b[2]], r = [C.dot(q, u), C.dot(q, v), C.dot(q, w)]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], r[i]); hi[i] = Math.max(hi[i], r[i]); } }
@@ -4977,15 +5060,18 @@ Renderer.prototype.shadowRender = function (tile, meshes, names, L, b, hidden, l
  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(tile.x, tile.y, tile.s, tile.s); gl.enable(gl.SCISSOR_TEST); gl.scissor(tile.x, tile.y, tile.s, tile.s);
  gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(1, 1, 1, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
  gl.viewport(tile.x + g, tile.y + g, vs, vs); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
- gl.useProgram(p.p); const loc = p.a.aPos; gl.enableVertexAttribArray(loc); tile.linkM = links ? [] : null; tile.foilM = foils ? {} : null;
- for (const l of [null, ...(links?.list || []), ...(foils?.list || [])]) { const skip = l ? l.rest : links?.moving, LM = l ? M4.mul(M, l.model) : M; if (l) { if (l.own) tile.foilM[l.id] = LM; else tile.linkM[l.i] = LM; } gl.uniformMatrix4fv(p.u.uSM, false, LM);
- for (const n of names) { const mm = meshes[n]; if (!mm || !mm.count || (l ? !(l.own ? l.own.has(n) : l.rest[n]) : foils?.own.has(n))) continue;
-  gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
+ gl.useProgram(p.p); const loc = p.a.aPos, tw = Math.max(hu, hv) * 2 / vs, many = guns?.shared || names.some(n => meshes[n]?.guns) ? this.gunBatch() : null; gl.enableVertexAttribArray(loc); tile.linkM = links ? [] : null; tile.foilM = foils ? {} : null;
+ if (many && S.guns === undefined) { try { S.guns = compile(gl, '#define GUNS\n' + VS_SHADOW, FS_SHADOW); } catch (e) { console.error(e); S.guns = null; } gl.useProgram(p.p); }
+ for (const l of [null, ...(links?.list || []), ...(foils?.list || [])]) { const skip = l ? l.rest : links?.moving, LM = l ? M4.mul(M, l.model) : M; if (l) { if (l.own) tile.foilM[l.id] = LM; else tile.linkM[l.i] = LM; }
+ for (const near of names) { const n = guns ? gunLevel(guns, near, .5 * tw) : near, whole = meshes[n]; if (!whole || !whole.count || (l ? !(l.own ? l.own.has(n) : l.rest[n]) : foils?.own.has(n))) continue; const gone = spanJoin(hidden?.[n], skip?.[n]), hid = whole.guns ? null : gunSpans(whole, gone);
+  if (many && S.guns && (whole.shape && !hid?.length || whole.guns)) { for (const g of whole.guns ? gunsLeft(whole, gone) : [whole]) many.put(g, n, null, MAT3_I, NO_SHIFT, NO_SHIFT); continue; }
+  for (const mm of whole.guns ? gunsLeft(whole, gone) : [whole]) { const from = mm.from || 0; gl.uniformMatrix4fv(p.u.uSM, false, mm.stand ? M4.mul(LM, standMatrix(mm.stand)) : LM); gl.bindBuffer(gl.ARRAY_BUFFER, mm.pos); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mm.idx);
   const span = (st0, c) => { if (c <= 0) return; if (mm.flat) gl.drawArrays(gl.TRIANGLES, st0, c); else gl.drawElements(gl.TRIANGLES, c, mm.type, st0 * (mm.type === gl.UNSIGNED_INT ? 4 : 2)); };
-  const hid = spanJoin(hidden?.[n], skip?.[n]); if (hid && hid.length) { let cur = 0; for (const [s0, k] of hid) { span(cur, s0 - cur); cur = Math.max(cur, s0 + k); } span(cur, mm.count - cur); } else span(0, mm.count); } }
+  if (hid && hid.length) { let cur = 0; for (const [s0, k] of hid) { span(cur, s0 - cur); cur = Math.max(cur, s0 + k); } span(cur, mm.count - cur); } else span(from, mm.count); } }
+ if (many?.sets.length) { const g = S.guns; gl.useProgram(g.p); gl.uniformMatrix4fv(g.u.uSM, false, LM); gl.enableVertexAttribArray(g.a.aPos); many.run(g, s => { gl.bindBuffer(gl.ARRAY_BUFFER, s.mm.pos); gl.vertexAttribPointer(g.a.aPos, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.mm.idx); many.call(s.mm, s.n); }); if (g.a.aPos !== loc) gl.disableVertexAttribArray(g.a.aPos); gl.enableVertexAttribArray(loc); gl.useProgram(p.p); } }
  gl.disableVertexAttribArray(loc); gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this._post?.fb || null);
  gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0.02, 0.03, 0.045, 1); gl.depthFunc(gl.LEQUAL);
- const tw = Math.max(hu, hv) * 2 / vs; tile.M = M; tile.uv = [(tile.x + g) / S.size, (tile.y + g) / S.size, vs / S.size, vs / S.size]; tile.bias = .75 * tw / zr; tile.noff = 1.25 * tw; tile.L = w;
+ tile.M = M; tile.uv = [(tile.x + g) / S.size, (tile.y + g) / S.size, vs / S.size, vs / S.size]; tile.bias = .75 * tw / zr; tile.noff = 1.25 * tw; tile.L = w;
 };
 // The design screen: the whole map for the ship on the stocks, redrawn only when a caster, the parts
 // hidden for an edit or the light changes (a live resize keeps the last map until it is let go).
@@ -5006,7 +5092,7 @@ Renderer.prototype.shadowDesign = function (opt) {
 // A unit with joints or mounts turned (c.K) has a map of its own, redrawn when its placements are another object: while it stands it passes the same one.
 Renderer.prototype.shadowFleet = function (list) {
  const S = this.shadowInit(); if (!S) return null; this.shadowLayout('fleet'); S.frame++; const out = new Map(), W = this.look.L1, late = []; let budget = 2;
- const cast = (t, c, L, pose) => { const a = c.a; if (!a._casters) a._casters = Object.keys(a.meshes).filter(n => !SHADOW_SKIP.test(n)); this.shadowRender(t, a.meshes, a._casters, L, c.K ? linkBounds(a, c.K) : c.F ? c.F.box : a.bounds, null, c.K, c.F); t.pose = pose; t.drawn = S.frame; };
+ const cast = (t, c, L, pose) => { const a = c.a; if (!a._casters) a._casters = Object.keys(a.meshes).filter(n => !SHADOW_SKIP.test(n)); this.shadowRender(t, a.meshes, a._casters, L, c.K ? linkBounds(a, c.K) : c.F ? c.F.box : a.bounds, null, c.K, c.F, a); t.pose = pose; t.drawn = S.frame; };
  // A battle already drawn at the lowest resolution keeps a map for the largest ship only.
  // Ships of one design on one heading share a map, so the list is not cut short: a ship goes without only when no tile is left.
  // The count no longer drops with the drawing resolution: maps are redrawn two a frame at most whatever their number, and a
@@ -6211,13 +6297,13 @@ const doorCol=h=>typeof h.paint==='string'&&/^#[0-9a-f]{6}$/i.test(h.paint)?[1,3
 const doorScale=b=>{const s=[0,1,2].map(i=>b[i+3]-b[i]).sort((a,c)=>a-c)[1];return C.clamp(s/24,.05,1);};
 // 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」) The leaf of a man's door (Core HAND_DOOR_M2) without a colour of its own is what the design has there, in the colours of its parts and as thick as it is: a ship's leaf would stand .2 m out of so small a vehicle.
 function meshHandDoor(ship,h,panel,open){
- const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);if(!panel.flap)q[panel.axis]+=panel.side*panel.travel*C.clamp(open||0,0,1);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
+ const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);if(panel.slat){const d=C.slatOffset(panel.slat,open);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];}if(!panel.flap)q[panel.axis]+=panel.side*panel.travel*C.clamp(open||0,0,1);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
  for(const [id,n] of panel.by){const p=ship.parts.find(q=>q.id===id),col=doorCol({paint:p?.paint})||[174,180,184],end=at+n*9;for(;at<end;at+=9){triangleMesh(g,[0,3,6].flatMap(j=>turn(at+j,0)),col,42);triangleMesh(g,[0,6,3].flatMap(j=>turn(at+j,-.004)),col,42);}}return g;
 }
 function meshSlidingHatchPanel(ship,h,panel,open=0){
  if(panel.by&&(h.leaf==='parts'||panel.flap&&C.drawnLeaf(h)))return meshHandDoor(ship,h,panel,open);
   const own=doorCol(h),ob=own&&C.openingBounds(ship,h),sc=ob?doorScale(ob):1,shade=k=>own.map(v=>Math.round(v*k));
-  const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
+  const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(panel.slat)C.slatOffset(panel.slat,open).forEach((v,k)=>{offset[k]=v;});else if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
   const flap=panel.flap/* #87 a flap leaf turns about its hinge instead of sliding */,point=(i,lift)=>{const q=[T[i],T[i+1],T[i+2]].map((v,k)=>v+offset[k]+h.n[k]*lift);return flap?C.flapPoint(q,flap,open):q;},thick=flap&&T.length?C.sub(C.flapPoint(C.add([T[0],T[1],T[2]],h.n),flap,open),C.flapPoint([T[0],T[1],T[2]],flap,open)):h.n,key=p=>p.map(v=>Math.round(v*1000)).join(',');
   for(let i=0;i<T.length;i+=9){const q=[0,3,6].map(j=>point(i+j,.18*sc)),back=[0,6,3].map(j=>point(i+j,-.8*sc));triangleMesh(g,q.flat(),face,42);triangleMesh(g,back.flat(),own?shade(.6):[93,105,113],42);
     for(let j=0;j<3;j++){const a=q[j],b=q[(j+1)%3],ak=key(a),bk=key(b),edge=ak<bk?ak+'|'+bk:bk+'|'+ak,old=edges.get(edge);if(old)old.count++;else edges.set(edge,{a,b,count:1});}
@@ -6415,27 +6501,104 @@ function sharedProceduralTurret(f){return ['pd','ionL','cturret'].includes(f.k)&
 // those vectors and trigonometric terms for every decoded vertex.
 function fitReferenceTransform(f){
  const origin=C.referenceFitPoint(f,[0,0,0]),x=C.sub(C.referenceFitPoint(f,[1,0,0]),origin),y=C.sub(C.referenceFitPoint(f,[0,1,0]),origin),z=C.sub(C.referenceFitPoint(f,[0,0,1]),origin);
- return v=>[origin[0]+v[0]*x[0]+v[1]*y[0]+v[2]*z[0],origin[1]+v[0]*x[1]+v[1]*y[1]+v[2]*z[1],origin[2]+v[0]*x[2]+v[1]*y[2]+v[2]*z[2]];
+ const S={m:[...x,...y,...z],t:origin};return Object.assign(v=>standPoint(S,v[0],v[1],v[2]),S);
 }
+// ---------- guns of one type share one shape ----------
+// 2026-12-30 (user「同型砲座の形状データを共通化」, docs/memory-2026-12-30.md) A model used to hold every gun's points in the model's own frame: 40 point-defence mounts were 40 copies, and on a large
+// ship the guns were most of its points. Now a type's points, normals, colours and faces are there once, in the frame of the gun's own model, and each mount keeps only where it stands.
+// A mesh with a place of its own is {geo, stand}: stand.m (3 × 3, column by column) and stand.t put a point of geo into the model's frame, stand.n turns its normals, stand.box is its box
+// there. geo.shape names the shape: meshes with the same name hold the same points, on every ship. What works on points in the model's frame asks standingGeo for them.
+function standPoint(S,x,y,z){const m=S.m,t=S.t;return [t[0]+x*m[0]+y*m[3]+z*m[6],t[1]+x*m[1]+y*m[4]+z*m[7],t[2]+x*m[2]+y*m[5]+z*m[8]];}
+function standMatrix(S){const m=S.m,t=S.t;return [m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,t[0],t[1],t[2],1];}
+// How the normals turn: the places' three directions without their lengths, and the other way round for a mirrored one, whose faces are wound the other way. null: a place that bends angles; it can share nothing.
+function standTurn(m){
+ const a=[0,3,6].map(i=>m.slice(i,i+3)),l=a.map(v=>C.len(v));if(!l.every(v=>v>1e-9))return null;const u=a.map((v,i)=>C.mul(v,1/l[i]));if(Math.max(Math.abs(C.dot(u[0],u[1])),Math.abs(C.dot(u[1],u[2])),Math.abs(C.dot(u[2],u[0])))>1e-6)return null;
+ const s=C.dot(C.cross(u[0],u[1]),u[2])<0?-1:1;return u.flat().map(v=>v*s);
+}
+function standBox(g,S){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],P=g.pos,m=S.m;for(let k=0;k<3;k++){const a=m[k],c=m[k+3],e=m[k+6],t=S.t[k];let lo=Infinity,hi=-Infinity;for(let i=0;i<g.n*3;i+=3){const v=t+P[i]*a+P[i+1]*c+P[i+2]*e;if(v<lo)lo=v;if(v>hi)hi=v;}b[k]=Math.fround(lo);b[k+3]=Math.fround(hi);}return g.n?b:null;}
+// A mesh's geometry in the model's frame: its own, or for one that shares its shape a copy put where it stands (made anew at every call; normals: with the normals turned as well).
+function standingGeo(mesh,normals=false){
+ const g=mesh?.geo,S=mesh?.stand;if(!S||!g?.pos)return g;const pos=new Float32Array(g.n*3);for(let i=0;i<pos.length;i+=3)pos.set(standPoint(S,g.pos[i],g.pos[i+1],g.pos[i+2]),i);
+ const {shape,...rest}=g,o={...rest,n:g.n,ni:g.ni,uv:g.uv,col:g.col,idx:g.idx,nor:g.nor,pos,bounds:S.box,boundsVertexCount:g.n};
+ if(normals){const N=S.n;o.nor=new Int8Array(g.n*3);for(let i=0;i<o.nor.length;i+=3){const [x,y,z]=g.nor.subarray(i,i+3);for(let k=0;k<3;k++)o.nor[i+k]=Math.round(C.clamp(N[k]*x+N[k+3]*y+N[k+6]*z,-127,127));}}
+ return o;
+}
+// The three parts of a gun that turn apart from one another, from its faces in their order: the fixed base, the housing, the barrels.
+function gunParts(geo,split,base){return {base:base?geoIndices(geo,geo.idx.subarray(0,base)):null,body:split>base?geoIndices(geo,geo.idx.subarray(base,split)):null,gun:geoIndices(geo,geo.idx.subarray(split,geo.ni))};}
+// The parts of a gun's own model, and where they stand for this fitting. level: 0 the model itself, 1 its distant view (asset.lod), 2 the coarse one (Core.referenceCoarse); shapes: those made for this ship so far. null: it
+// cannot share (see standTurn), or has no such level.
+function gunShape(shapes,f,level,split,base){
+ const id=f.skinAsset||C.FITS[f.k].asset,a=meshAsset(id),l=gunModel(id,level),d=level===2?l?.mesh:level?C.decodeReferenceLod(id):C.decodeReference(id),{m,t}=fitReferenceTransform(f),n=standTurn(m);if(!d||!n)return null;
+ const paint=/^#[0-9a-f]{6}$/i.test(f.paint||'')?f.paint.toLowerCase():'',key=[id,['near','far','min'][level],paint,split,base].join('|');let parts=shapes.get(key);
+ if(!parts){
+  // Its normals come from its true proportions, its points stay the numbers the model was packed with: a mount's place puts them exactly where its own copy had them.
+  const geo=new Geo(d.pos.length/3),s=a.size;appendReference(geo,id,v=>[v[0]*s[0],v[1]*s[1],v[2]*s[2]],null,a.paletteCodes?STRUCT_PAINT:FC.body,[],[],null,null,l?{asset:{...a,n:l.n,faces:l.faces},mesh:d}:null);if(!a.paletteCodes&&!l)plainMetalUv(geo);
+  geo.pos.set(d.pos);tintFitRange(geo,0,{paint});parts=gunParts(geo,split,base);for(const k in parts)if(parts[k])parts[k].shape=shapeName(key+'|'+k,parts[k]);shapes.set(key,parts);
+ }
+ const o={};for(const k in parts)if(parts[k])o[k]={geo:parts[k],stand:{m,t,n,box:standBox(parts[k],{m,t})}};return o;
+}
+const gunModel=(id,level)=>level===2?C.referenceCoarse(id):level?meshAsset(id).lod:null;
+// 2026-12-30 (user「武装モデルの遠距離表示を簡略化」, docs/memory-2026-12-30.md) The coarser levels of a gun whose near mesh shares its shape: its meshes are put under the names turFar…, turMin… (a gun that never turns: gunFar, gunMin).
+// → the record's lod: {mesh, bodyMesh, baseMesh, errorM, min: {the same}, size}: how far each level stands from the model and the whole gun's greatest measure, in metres as placed (gunLevels).
+// hang(parts, tag): puts the parts and gives their names; cut: the faces at which the parts of a level begin, null where they are other ones than the near mesh has.
+function gunLods(shapes,f,asset,hang,cut,tag){
+ const id=f.skinAsset||C.FITS[f.k].asset,k=(f.scale||1)*C.weaponModelScale(f),level=i=>{const l=gunModel(id,i),at=l&&cut(l),q=at&&gunShape(shapes,f,i,...at),o=q&&hang(q,tag+['','Far','Min'][i]);return o?{mesh:o.gun,errorM:l.errorM*k,...(o.base?{baseMesh:o.base}:{}),...(o.body?{bodyMesh:o.body}:{})}:null;},far=level(1),min=far&&level(2);
+ return {...far,...(min?{min}:{}),size:Math.max(...asset.size)*k};
+}
+// Whether a gun's body is its type's model and nothing else (what meshFits draws by appendPlainFit): it can share it.
+const sharesShape=f=>!f.float&&!!C.FITS[f.k].asset&&!noModelFit(f)&&!embeddedSurfaceFit(f)&&f.k!=='broadsideBattery'&&!sharedProceduralTurret(f)&&plainFitAsset(f)&&!familyReferenceAsset(f);
+// The guns of a design that has no mounts the battle turns (no armour faces, model.surfaces), each a mesh of its own that shares its type's shape; the rest of a gun (its support) stays in the fittings' mesh.
+// moved(id): whether a wing or a joint carries it: it stays in that mesh too. → [{id, mesh, pivot, lod}]
+function stillGuns(model,put,moved){
+ const out=[],shapes=new Map();
+ for(const f of surfaceRenderFits(model)){
+  if(!sharesShape(f)||moved(f.id))continue;
+  const parts=gunShape(shapes,f,0,0,0);if(!parts)continue;const hang=(q,tag)=>{const name=tag+'_'+f.id;put(name,q.gun.geo,'fits',.6,q.gun.stand);return {gun:name};};
+  out.push({id:f.id,mesh:hang(parts,'gun').gun,pivot:C.fitOrigin(f),lod:gunLods(shapes,f,meshAsset(f.skinAsset||C.FITS[f.k].asset),hang,()=>[0,0],'gun')});
+ }
+ return out;
+}
+// The fittings as the edit screen holds them → {fits, guns}. guns (its mesh fitGuns): the points of each type once, type after type, and for each type (sets) a table of where its guns stand, twelve numbers a gun (stand.m,
+// stand.t); fits: all the rest, the guns' supports among it. As one mesh the guns of a ship of 356 were 41 MB, made and sent anew at every change of one and kept for every step of 元に戻す. ranges: as meshFits gives them, but
+// those of the guns count guns, not faces: ['fitGuns', its place in the tables, 1]. share false: all in fits, as meshFits has them.
+const FIT_SHAPES=new Map();
+function fitMeshes(ship,ranges,share=true){
+ const sets=new Map(),own=new Set(),box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];let n=0,ni=0;if(FIT_SHAPES.size>40)FIT_SHAPES.clear();
+ if(share)for(const f of surfaceRenderFits(ship)){
+  const q=sharesShape(f)?gunShape(FIT_SHAPES,f,0,0,0)?.gun:null;if(!q)continue;own.add(f.id);let s=sets.get(q.geo);if(!s){sets.set(q.geo,s={ids:[],at:[]});n+=q.geo.n;ni+=q.geo.ni;}
+  s.ids.push(f.id);s.at.push(...q.stand.m,...q.stand.t);for(let k=0;k<3;k++){box[k]=Math.min(box[k],q.stand.box[k]);box[k+3]=Math.max(box[k+3],q.stand.box[k+3]);}
+ }
+ let fits;const keep=FIT_SKIP_BODY;FIT_SKIP_BODY=own.size?own:keep;try{fits=meshFits(ship,null,ranges);}finally{FIT_SKIP_BODY=keep;}
+ const guns={n,ni,pos:new Float32Array(n*3),nor:new Int8Array(n*3),uv:new Float32Array(n*2),col:new Uint8Array(n*4),idx:new (n<SHORT_INDEX?Uint16Array:Uint32Array)(ni),bounds:n?box:null,boundsVertexCount:n,sets:[]};let first=0,from=0,no=0;
+ for(const [g,s]of sets){
+  for(const [k,w]of [['pos',3],['nor',3],['uv',2],['col',4]])guns[k].set(g[k].subarray(0,g.n*w),first*w);for(let i=0;i<g.ni;i++)guns.idx[from+i]=g.idx[i]+first;
+  guns.sets.push({first,points:g.n,from,count:g.ni,at:Float64Array.from(s.at)});if(ranges)for(const id of s.ids)(ranges[id]||(ranges[id]=[])).push(['fitGuns',no++,1]);first+=g.n;from+=g.ni;
+ }
+ return {fits,guns};
+}
+// The same guns as one mesh in the ship's frame, for what draws no two of them in one call; each: where the faces of every gun begin, and where the last one's end.
+function gunsStanding(g){
+ const o=new Geo(64),each=[0];
+ for(const s of g.sets){const at=(k,w)=>g[k].subarray(s.first*w,(s.first+s.points)*w),q={n:s.points,ni:s.count,pos:at('pos',3),nor:at('nor',3),uv:at('uv',2),col:at('col',4),idx:g.idx.subarray(s.from,s.from+s.count).map(v=>v-s.first)};
+  for(let i=0;i<s.at.length;i+=12){const m=Array.from(s.at.subarray(i,i+9));appendGeo(o,standingGeo({geo:q,stand:{m,t:s.at.subarray(i+9,i+12),n:standTurn(m)}},true));each.push(o.ni);}}
+ return {n:o.n,ni:o.ni,pos:o.pos,nor:o.nor,uv:o.uv,col:o.col,idx:o.idx,bounds:g.bounds,boundsVertexCount:o.n,each};
+}
+// Spans that count guns: the guns outside them, and the faces they stand for in the one mesh.
+const gunsLeft=(mm,spans)=>spans?.length?mm.guns.filter((g,i)=>!spans.some(([s,n])=>i>=s&&i<s+n)):mm.guns;
+const gunSpans=(mm,spans)=>{const E=mm.each;if(!E||!spans)return spans;const at=i=>E[Math.min(i,E.length-1)];return spans.map(([s,n])=>[at(s),at(s+n)-at(s)]);};
+// The name carries a print of the points, faces and colours, so that two shapes with one name are one shape, whichever build of the game made them.
+function shapeName(key,g){let a=2166136261;for(const v of [g.pos.subarray(0,g.n*3),g.nor.subarray(0,g.n*3),g.uv.subarray(0,g.n*2),g.col.subarray(0,g.n*4),g.idx.subarray(0,g.ni)])for(const b of new Uint8Array(v.buffer,v.byteOffset,v.byteLength))a=Math.imul(a^b,16777619);return key+'#'+(a>>>0).toString(16);}
 const PLAIN_FIT_CACHE=new WeakMap();
-// 2026-12-17 the distant-view mesh of an R24 model (asset.lod), split at its own level indices.
-const PLAIN_FIT_FAR_CACHE=new WeakMap();
-function appendPlainFitFar(g,f){
- const id=f.skinAsset||C.FITS[f.k].asset,a=meshAsset(id),l=a?.lod,d=l&&C.decodeReferenceLod?.(id);if(!d)return false;
- const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PLAIN_FIT_FAR_CACHE.get(f);
- if(!item||item.key!==key){const mesh=new Geo(l.n);appendReference(mesh,id,fitReferenceTransform(f),null,a.paletteCodes?STRUCT_PAINT:FC.body,[],[],null,null,{asset:{...a,n:l.n,faces:l.faces},mesh:d});
-  mesh.drawElevationIndexStart=l.elevationIndexStart;mesh.drawTraverseIndexStart=l.traverseIndexStart;item={key,mesh};PLAIN_FIT_FAR_CACHE.set(f,item);}
- appendGeo(g,item.mesh);if(g.ni===item.mesh.ni){g.drawElevationIndexStart=item.mesh.drawElevationIndexStart;g.drawTraverseIndexStart=item.mesh.drawTraverseIndexStart;}return true;
-}
 function appendPlainFit(g,f){
  const key=JSON.stringify([f,C.fitSpec(f)],(k,v)=>k.startsWith('_')?undefined:v);let item=PLAIN_FIT_CACHE.get(f);
  if(!item||item.key!==key){const id=f.skinAsset||C.FITS[f.k].asset,mesh=new Geo(meshAsset(id).n);appendReference(mesh,id,fitReferenceTransform(f),null,meshAsset(id).paletteCodes?STRUCT_PAINT:FC.body);
   // These models have no fitting atlas. Keep their UVs within its metal panel,
   // so triangle interiors cannot sample the separate dark window band.
-  if(!meshAsset(id).paletteCodes)for(let i=0;i<mesh.n;i++){mesh.uv[i*2]=UV_WHITE[0]+C.clamp(mesh.uv[i*2],0,1)*(UV_WHITE[2]-UV_WHITE[0]);mesh.uv[i*2+1]=UV_WHITE[1]+C.clamp(mesh.uv[i*2+1],0,1)*(UV_WHITE[3]-UV_WHITE[1]);}
+  if(!meshAsset(id).paletteCodes)plainMetalUv(mesh);
   item={key,mesh};PLAIN_FIT_CACHE.set(f,item);}
  appendGeo(g,item.mesh);
 }
+function plainMetalUv(mesh){for(let i=0;i<mesh.n;i++){mesh.uv[i*2]=UV_WHITE[0]+C.clamp(mesh.uv[i*2],0,1)*(UV_WHITE[2]-UV_WHITE[0]);mesh.uv[i*2+1]=UV_WHITE[1]+C.clamp(mesh.uv[i*2+1],0,1)*(UV_WHITE[3]-UV_WHITE[1]);}}
 // Every gun uses the existing ISD octuple's paint. Keep the original octuple
 // untouched; recolor only cached draw copies, never decoded or archived assets.
 const FAMILY_REFERENCE_CACHE=new WeakMap();
@@ -6903,13 +7066,22 @@ function meshFoilFitPreview(ship, groups, fraction) {
 // 2026-12-17 (user「距離で切り替え」「砲のサイズにより距離を変えないと不自然なことになる」): a turret part's distant-view mesh
 // once that mesh's own departure from the full model (lod.errorM, in metres; larger for a larger gun) is under half a pixel at
 // this distance, so every gun switches where the change cannot be seen, whatever its size.
+// 2026-12-30 The same rule for the coarse mesh (lod.min) and, where the whole gun is smaller than half a pixel (lod.size), for nothing at all (null).
 const LOD_SWITCH_PX=.5;
-function turretFarMesh(asset,name,dist,focal){
- if(!asset._farMap){const map={};for(const t of asset.turrets||[])if(t.lod){map[t.mesh]=[t.lod.mesh,t.lod.errorM];if(t.bodyMesh&&t.lod.bodyMesh)map[t.bodyMesh]=[t.lod.bodyMesh,t.lod.errorM];if(t.baseMesh&&t.lod.baseMesh)map[t.baseMesh]=[t.lod.baseMesh,t.lod.errorM];}asset._farMap=map;}
- const f=asset._farMap[name];return f&&asset.meshes?.[f[0]]&&f[1]*focal/Math.max(1,dist)<LOD_SWITCH_PX?f[0]:name;
+function turretFarMesh(asset,name,dist,focal){return gunLevel(asset,name,LOD_SWITCH_PX*Math.max(1,dist)/focal);}
+// The distance that says how large a thing at a place is drawn: without perspective (seen from right above) all things are as large as what lies where the camera looks, however far off they are.
+function sightDist(r,at,eye){return r.cam.ortho?r.cam.r:Math.hypot(at[0]-eye[0],at[1]-eye[1],at[2]-eye[2]);}
+// The last level of a gun's part (by the name of its near mesh) that stands less than `within` metres from the model.
+function gunLevel(asset,name,within){let out=name;for(const [mesh,errorM]of gunLevels(asset).get(name)||[])if(errorM<within)out=mesh;return out;}
+function gunLevels(asset){
+ if(asset._gunLevels)return asset._gunLevels;const map=new Map();
+ for(const t of [...(asset.turrets||[]),...(asset.guns||[])]){const l=t.lod;if(l)for(const k of ['mesh','bodyMesh','baseMesh'])if(t[k])map.set(t[k],[...[l,l.min].filter(q=>q?.[k]&&asset.meshes?.[q[k]]).map(q=>[q[k],q.errorM]),...(l.size?[[null,l.size]]:[])]);}
+ return asset._gunLevels=map;
 }
+// The guns that never turn (stillGuns), as a unit's list of turrets has them.
+function stillTurrets(model){return model?._still||(model?model._still=(model.guns||[]).map(t=>({mesh:t.mesh,pivot:t.pivot,restPivot:t.pivot,rot:MAT3_I,still:true})):[]);}
 function fleetTurretList(asset,unit){
- if(unit.turrets)return unit.turrets;if(!asset.surfaceTurrets)return [];
+ const still=unit.only&&!unit.only.includes(-1)?[]:stillTurrets(asset);if(unit.turrets)return !still.length?unit.turrets:unit.turrets.length?[...unit.turrets,...still]:still;/* the list a unit brings is of those that turn: a ship that dies brings an empty one */if(!asset.surfaceTurrets)return still;
  return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,unit.foils?.[foil.id]):t.link!=null&&unit.links?linkTransform(unit.links[t.link]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return [...(t.baseMesh?[part(t.baseMesh,t.basePivot)]:[]),...(t.bodyMesh?[part(t.bodyMesh,t.bodyPivot)]:[]),part(t.mesh,t.pivot)];});
 }
 // ---------- links: what joints and traverse mounts move (Core.Motion) ----------
@@ -6929,7 +7101,7 @@ function linkTransform(T){const R=T?.R||MAT3_I,t=T?.t||[0,0,0],direction=v=>mat3
 // What a posed unit needs for one frame: the spans that move, and every link's place in the world (place: the unit's own turn, position and centre).
 // only: the links that are drawn (-1: the body they hang on), for a piece of a wreck; without it, all of them.
 function linkSet(asset,at,place,only=null){
- if(!at||!asset.links?.length)return null;const S=asset._linkSpans||(asset._linkSpans=(()=>{const moving={},rest=asset.links.map(l=>{const o={};for(const n in l.spans){const count=asset.meshes[n]?.count??asset.meshes[n]?.geo?.ni;if(!count)continue;o[n]=spanRest(l.spans[n],count);(moving[n]||(moving[n]=[])).push(...l.spans[n]);}return o;});for(const n in moving)moving[n].sort((a,b)=>a[0]-b[0]);return {moving,rest};})());
+ if(!at||!asset.links?.length)return null;const S=asset._linkSpans||(asset._linkSpans=(()=>{const moving={},rest=asset.links.map(l=>{const o={};for(const n in l.spans){const count=asset.meshes[n]?.units??asset.meshes[n]?.count??asset.meshes[n]?.geo?.ni;if(!count)continue;o[n]=spanRest(l.spans[n],count);(moving[n]||(moving[n]=[])).push(...l.spans[n]);}return o;});for(const n in moving)moving[n].sort((a,b)=>a[0]-b[0]);return {moving,rest};})());
  const list=asset.links.map((l,i)=>{const R=at[i]?.R||MAT3_I,t=at[i]?.t||[0,0,0];return {i,rest:S.rest[i],box:l.box,R,t,center:[0,0,0],rot:mat3Mul(place.rot,R),off:C.add(place.off,mat3Point(place.rot,C.sub(t,place.center))),model:[R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,t[0],t[1],t[2],1]};});
  return {moving:S.moving,list,at,...(only?{only}:{})};
 }
@@ -6959,14 +7131,14 @@ function fleetFoilMoving(asset,unit){return (asset.foils||[]).some(f=>Math.abs((
 // The box of what no link moves, as built (the body a walker's legs carry): null when every part of the model moves.
 function bodyBox(geometry){
  if(geometry._bodyBox!==undefined)return geometry._bodyBox;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
- for(const [name,m]of Object.entries(geometry.meshes||{})){const g=m?.geo;if(!g?.ni||!g.pos||name==='trialTarget')continue;const taken=(geometry.links||[]).flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]);
+ for(const [name,m]of Object.entries(geometry.meshes||{})){if(name==='trialTarget'||GUN_NEW.test(name)||!m?.geo?.ni)continue;const g=standingGeo(m);if(!g.pos)continue;const taken=(geometry.links||[]).flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]);
   for(const [s,n]of spanRest(taken,g.ni))for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<b[a])b[a]=x;if(x>b[a+3])b[a+3]=x;}}
  return geometry._bodyBox=b[0]<=b[3]?b:null;
 }
 // What falls when a walker is shot down: the underside of that body (the lowest point on either side in each of six lengths of it, and the four corners of its top) and the area of the skin of every link, the body's own last.
 function bodyKeel(geometry,most=6){
  if(geometry._bodyKeel!==undefined)return geometry._bodyKeel;const b=bodyBox(geometry);if(!b)return geometry._bodyKeel=null;const n=Math.max(1,most),low=new Array(n*2).fill(null),mid=(b[2]+b[5])/2,links=geometry.links||[],areas=new Array(links.length+1).fill(0);
- for(const [name,m]of Object.entries(geometry.meshes||{})){const g=m?.geo;if(!g?.ni||!g.pos||name==='trialTarget')continue;const P=g.pos,I=g.idx,skin=(spans,k)=>{for(const [s,c]of spans)for(let i=s;i+2<s+c;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];areas[k]+=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;}};
+ for(const [name,m]of Object.entries(geometry.meshes||{})){if(name==='trialTarget'||GUN_NEW.test(name)||!m?.geo?.ni)continue;const g=standingGeo(m);if(!g.pos)continue;const P=g.pos,I=g.idx,skin=(spans,k)=>{for(const [s,c]of spans)for(let i=s;i+2<s+c;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];areas[k]+=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;}};
   const rest=spanRest(links.flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),g.ni);links.forEach((l,k)=>skin(l.spans[name]||[],k));skin(rest,links.length);
   for(const [s,c]of rest)for(let i=s;i<s+c;i++){const v=I[i]*3,x=P[v],y=P[v+1],z=P[v+2],k=Math.min(n-1,Math.floor((x-b[0])/Math.max(1e-9,b[3]-b[0])*n))*2+(z>mid?1:0);if(!low[k]||y<low[k][1])low[k]=[x,y,z];}}
  return geometry._bodyKeel={points:[...low.filter(Boolean),...[0,3].flatMap(i=>[2,5].map(j=>[b[i],b[4],b[j]]))],areas};
@@ -6974,10 +7146,20 @@ function bodyKeel(geometry,most=6){
 // 2026-12-27 The underside of a hull that is to stand on the ground: [x, lowest y, z] for each cell of a grid over its plan (n of them along its longer side), in the model's own frame; what moves on its own (legs, mounts, turrets) is left out.
 function bodyUnder(geometry,n=28){
  if(geometry._bodyUnder)return geometry._bodyUnder;const b=bodyBox(geometry);if(!b)return [];const s=Math.max(.5,Math.max(b[3]-b[0],b[5]-b[2])/n),nx=Math.max(1,Math.ceil((b[3]-b[0])/s)),nz=Math.max(1,Math.ceil((b[5]-b[2])/s)),low=new Float64Array(nx*nz).fill(Infinity),put=(x,y,z)=>{const k=Math.min(nz-1,Math.max(0,Math.floor((z-b[2])/s)))*nx+Math.min(nx-1,Math.max(0,Math.floor((x-b[0])/s)));if(y<low[k])low[k]=y;};
- for(const [name,m]of Object.entries(geometry.meshes||{})){const g=m?.geo;if(!g?.ni||!g.pos||/^(trialTarget|hatchRay|tur)/.test(name))continue;const taken=(geometry.links||[]).flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),P=g.pos,I=g.idx;
+ for(const [name,m]of Object.entries(geometry.meshes||{})){if(!m?.geo?.ni||/^(trialTarget|hatchRay|tur)/.test(name)||GUN_NEW.test(name))continue;const g=standingGeo(m);if(!g.pos)continue;const taken=(geometry.links||[]).flatMap(l=>l.spans[name]||[]).sort((p,q)=>p[0]-q[0]),P=g.pos,I=g.idx;
   for(const [a,c]of spanRest(taken,g.ni))for(let i=a;i+2<a+c;i+=3){const A=I[i]*3,B=I[i+1]*3,C=I[i+2]*3,k=Math.min(60,Math.ceil(Math.max(Math.abs(P[B]-P[A]),Math.abs(P[C]-P[A]),Math.abs(P[C]-P[B]),Math.abs(P[B+2]-P[A+2]),Math.abs(P[C+2]-P[A+2]),Math.abs(P[C+2]-P[B+2]))/s*1.5)||1);
    for(let u=0;u<=k;u++)for(let v=0;v<=k-u;v++){const p=u/k,q=v/k,r=1-p-q;put(P[A]*r+P[B]*p+P[C]*q,P[A+1]*r+P[B+1]*p+P[C+1]*q,P[A+2]*r+P[B+2]*p+P[C+2]*q);}}}
  const out=[];for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(low[j*nx+i]<Infinity)out.push([b[0]+(i+.5)*s,low[j*nx+i],b[2]+(j+.5)*s]);return geometry._bodyUnder=out;
+}
+// How far its lowest point comes to lie under the hull as built once the wings are folded that it folds for a landing: below 0 where legs or claws come out under it as they do (where it does not rise by it: landRise).
+function foldLow(geometry){
+ if(geometry._foldLow!==undefined)return geometry._foldLow;let low=0;
+ for(const f of geometry.foils||[])if(f.land){const T=foilTransform(f,0);for(const n of f.meshes){const g=geometry.meshes?.[n]?.geo;if(g?.pos)for(let i=0;i<g.n*3;i+=3)low=Math.min(low,T.point([g.pos[i],g.pos[i+1],g.pos[i+2]])[1]-geometry.bounds[1]);}}
+ return geometry._foldLow=low;
+}
+// 2026-12-30 What a battle measures on a model's points (how a walker falls, how a ship stands on its legs or on its folded wings), worked out while it has them all (leanModel) and kept with it: {name: figure}.
+function measured(geometry){
+ bodyBox(geometry);if(geometry.links?.length)bodyKeel(geometry);if(geometry.rig?.gear?.legs?.length)bodyUnder(geometry);if(geometry.landRise&&!(geometry.landRise.y[8]>0))foldLow(geometry);const out={};for(const k of ['_bodyBox','_bodyKeel','_bodyUnder','_foldLow'])if(geometry[k]!==undefined)out[k]=geometry[k];return out;
 }
 // Points spread over a model's skin, as built, each with the link it moves with (-1: none): where flames stand and blasts break out.
 function skinPoints(geometry,most=360){
@@ -6989,17 +7171,18 @@ function skinPoints(geometry,most=360){
 }
 // 2026-12-25 A ship parted into pieces, by what wreckParts found: seeds, the middles of the cells its great structures are torn into (up to 8, model frame); whole [{to, spans}], what goes whole with a piece (piece numbers from
 // seeds.length up are pieces of their own, without a cell); out: what is left out, the links that go by themselves. The rest is parted by the cells. amp, glow: how far a tear wanders and how far it glows, as shares of the half length.
-const BREAK_SKIP=/^(tur|refTur|trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
+const BREAK_SKIP=/^(tur|refTur|gunFar|gunMin|trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
 function breakUp(...a){const it=breakSteps(...a);let r;do r=it.next();while(!r.done);return r.value;}
 // The same in steps of 4,096 triangles: the page takes them a few at a time while the ship still burns.
+// 2026-12-30 A gun that stands still is a part of the hull here, as it was while it lay in the other fittings' mesh: guns {its mesh: the piece it goes with, whole}; one that a tear runs through, or beside, has a list like any other mesh.
 function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,glow=.007}={}){
- const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],Q=seeds.length/* the torn pieces */,to=[...seeds.keys(),...more.map(q=>q.to)]/* the piece each seed is of */,S=[...seeds,...more.map(q=>q.p)].map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),K=S.length,N=Math.max(Q,count),lists={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
+ const b=geometry.bounds,h=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2,O=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,1/h],Q=seeds.length/* the torn pieces */,to=[...seeds.keys(),...more.map(q=>q.to)]/* the piece each seed is of */,S=[...seeds,...more.map(q=>q.p)].map(s=>[0,1,2].map(i=>(s[i]-O[i])*O[3])),K=S.length,N=Math.max(Q,count),lists={},guns={},reach=amp*1.87*.866/* the longest push of torn(): (1.05+.42+.40) × half a cube's diagonal */,near=reach+glow*3.2;
  const W=new Float64Array(K*K);for(let i=0;i<K;i++)for(let j=0;j<K;j++)if(i!==j)W[i*K+j]=1/(2*Math.max(1e-6,Math.hypot(S[i][0]-S[j][0],S[i][1]-S[j][1],S[i][2]-S[j][2])));/* (|x-sj|² - |x-si|²)·W: how far x lies on i's side of the plane midway */
  const SX=Float64Array.from(S,q=>q[0]),SY=Float64Array.from(S,q=>q[1]),SZ=Float64Array.from(S,q=>q[2]),k0=O[3],o0=O[0],o1=O[1],o2=O[2],box=new Float64Array(N*6),area=new Float64Array(N),mid=new Float64Array(N*3),pts=Array.from({length:N},()=>[]),told=new Uint32Array(N);for(let p=0;p<N;p++)for(let i=0;i<3;i++){box[p*6+i]=1e9;box[p*6+3+i]=-1e9;}
  const nearest=(x,y,z)=>{let best=0,bd=1e9;for(let i=0;i<K;i++){const dx=x-SX[i],dy=y-SY[i],dz=z-SZ[i],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=i;}}return best;};
  const grow=(p,x,y,z,w)=>{const q=p*6;if(x<box[q])box[q]=x;if(y<box[q+1])box[q+1]=y;if(z<box[q+2])box[q+2]=z;if(x>box[q+3])box[q+3]=x;if(y>box[q+4])box[q+4]=y;if(z>box[q+5])box[q+5]=z;if(told[p]++%97===0){const l=pts[p];if(l.length<24)l.push([x,y,z]);else l[(told[p]*7919>>>5)%24]=[x,y,z];}area[p]+=w;mid[p*3]+=x*w;mid[p*3+1]+=y*w;mid[p*3+2]+=z*w;};
  const DA=new Float64Array(K),DB=new Float64Array(K),DC=new Float64Array(K);
- for(const [name,mesh] of Object.entries(geometry.meshes)){const g=mesh?.geo;if(!g?.ni||BREAK_SKIP.test(name))continue;const T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint16Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
+ for(const [name,mesh] of Object.entries(geometry.meshes)){if(!mesh?.geo?.ni||BREAK_SKIP.test(name))continue;const g=standingGeo(mesh),T=g.ni/3,I=g.idx,V=g.pos,own=new Int16Array(T).fill(-1),code=new Uint16Array(T),count=new Uint32Array(N*2);// count: for each piece the triangles wholly inside, and the torn ones
   for(const q of whole)for(const [s,n]of q.spans[name]||[])own.fill(q.to,s/3,(s+n)/3);
   for(const i of out)for(const [s,n]of geometry.links[i].spans[name]||[])own.fill(-3,s/3,(s+n)/3);/* the links go as parts of their own (unit.only) */
   for(let t=0;t<T;t++){if((t&4095)===4095)yield;if(own[t]===-3)continue;const a=I[t*3]*3,e=I[t*3+1]*3,c=I[t*3+2]*3,ax=V[a],ay=V[a+1],az=V[a+2],bx=V[e],by=V[e+1],bz=V[e+2],cx=V[c],cy=V[c+1],cz=V[c+2],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,w=Math.sqrt(nx*nx+ny*ny+nz*nz)/2;let at=own[t],inside=true;
@@ -7011,12 +7194,13 @@ function* breakSteps(geometry,{seeds,more=[],whole=[],out=[],count=0},{amp=.034,
    code[t]=mask;const long=Math.sqrt(Math.max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz)),n=Math.max(1,Math.min(24,Math.ceil(long*k0/.08)));/* where the parts of a great triangle lie */
    for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=(i+1/3)/n,q=(j+1/3)/n,x=ax+ux*p+vx*q,y=ay+uy*p+vy*q,z=az+uz*p+vz*q;grow(to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)],x,y,z,w*2/(n*(n+1)));}}
   let total=0;const runs=[],cur=new Uint32Array(N*2);for(let p=0;p<N;p++){const r=[total,count[p*2]*3];cur[p*2]=total;total+=r[1];r.push(total,count[p*2+1]*3);cur[p*2+1]=total;total+=r[3];runs.push(r);}
+  if(mesh.stand){const p=runs.findIndex(r=>r[1]===g.ni);if(p>=0){guns[name]=p;yield;continue;}}
   const idx=new Uint32Array(total);for(let t=0;t<T;t++){const a=I[t*3],e=I[t*3+1],c=I[t*3+2];if(own[t]>=0){const k=own[t]*2,o=cur[k];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[k]=o+3;}else if(own[t]===-1)for(let i=0,mask=code[t];mask;i++,mask>>=1)if(mask&1){const o=cur[i*2+1];idx[o]=a;idx[o+1]=e;idx[o+2]=c;cur[i*2+1]=o+3;}}
   lists[name]={idx,runs};yield;}
  // For each piece: its first seed; where it has more, all of its own (the fourth number -1); then those of the others, with 1/(2 × the distance to its nearest). No 0 before the end: there the picture stops looking.
  const seedsOf=Array.from({length:N},(_,i)=>{const others=new Float32Array(64);if(i<Q){const own=to.flatMap((p,j)=>p===i?[j]:[]);let k=0;if(own.length>1)for(const j of own)others.set([...S[j],-1],4*k++);for(let j=0;j<K&&k<16;j++)if(to[j]!==i)others.set([...S[j],Math.max(...own.map(o=>W[o*K+j]))],4*k++);}return {own:i<Q?S[i]:[0,0,0],others};});
  const pieces=Array.from({length:N},(_,i)=>{if(!(area[i]>0))return null;const q=Array.from(box.subarray(i*6,i*6+6));return {box:q,mid:[0,1,2].map(a=>mid[i*3+a]/area[i]),area:area[i],pts:pts[i],len:Math.max(q[3]-q[0],q[4]-q[1],q[5]-q[2])};});
- return {O,amp,glow,lists,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=Q||to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)]===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(to[j]!==to[i])e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i:to[i],torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
+ return {O,amp,glow,lists,guns,seedsOf,pieces,seeds:S,has:(i,x,y,z)=>i>=Q||to[nearest((x-o0)*k0,(y-o1)*k0,(z-o2)*k0)]===i,cellOf:p=>{const q=[0,1,2].map(i=>(p[i]-O[i])*O[3]),i=nearest(...q);const D=S.map(s=>(q[0]-s[0])**2+(q[1]-s[1])**2+(q[2]-s[2])**2);let e=9;for(let j=0;j<K;j++)if(to[j]!==to[i])e=Math.min(e,(D[j]-D[i])*W[i*K+j]);return {i:to[i],torn:e<reach*.6};}};/* cellOf: where a turret stands, and whether the tear runs under it */
 }
 // 2026-12-28 (user「その後火球に巻かれて複数の破片のみ残り蒸発」) The fragments that a design's fireball leaves: ragged chunks of its pieces (B: breakSteps's plan), each only what lies about one place of a piece, with index lists of its own, so that a
 // fragment costs what is seen of it and not the hull it came from. The heavily plated pieces give the most and the greatest. The same for a design every time. → a plan as breakSteps's, with keep: [x, y, z, 1/r] for each.
@@ -7025,7 +7209,7 @@ function* chunkSteps(geometry,B,{most=(geometry.length||0)<60?16:48/* 2026-12-28
  const own=B.pieces.map(q=>q?.pts?[...q.pts]:[]);for(const p of geometry.wreck?.skin||[]){const i=B.cellOf(p.slice(0,3)).i;if(B.pieces[i])own[i].push(p.slice(0,3));}/* a great slab has too few points of its own */
  for(let k=0;k<most*12&&at.length<most;k++){let x=R()*sum,i=0;while(i<w.length-1&&(x-=w[i])>0)i++;const q=B.pieces[i];if(!own[i].length)continue;const c=own[i][Math.floor(R()*own[i].length)],r=Math.min(L*(most>16?.017+.056*Math.pow(R(),1.2)*(.6+.8*(hold?.[i]??.5)):.028+.05*R()*(.6+.8*(hold?.[i]??.5))),q.len*.6);if(at.some(p=>Math.hypot(...[0,1,2].map(a=>p.c[a]-c[a]))<(p.r+r)*.75))continue;at.push({i,c,r});}
  at.sort((a,b)=>b.r-a.r);const n=at.length,lists={},box=at.map(()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]),area=at.map(()=>0),pts=at.map(()=>[]);if(!n)return null;const of=new Map();at.forEach((q,k)=>of.has(q.i)?of.get(q.i).push(k):of.set(q.i,[k]));
- for(const name in B.lists){const g=geometry.meshes[name].geo,P=g.pos,l=B.lists[name],runs=[],out=[];let total=0;
+ for(const name of [...Object.keys(B.lists),...Object.keys(B.guns||{})]){const g=standingGeo(geometry.meshes[name]),P=g.pos,l=B.lists[name]||{idx:g.idx,runs:B.pieces.map((_,i)=>i===B.guns[name]?[0,g.ni,0,0]:[0,0,0,0])},runs=[],out=[];let total=0;
   // Each piece's triangles are gone through once, against all the fragments that come from it.
   const mine=at.map(()=>[[],[]]);for(const [i,ks]of of)for(const h of [0,1]){const from=l.runs[i][h*2],to=from+l.runs[i][h*2+1];for(let t=from;t<to;t+=3){if(((t-from)&8191)<3)yield;const I0=l.idx[t],I1=l.idx[t+1],I2=l.idx[t+2],a=I0*3,b=I1*3,d=I2*3,x0=Math.min(P[a],P[b],P[d]),x1=Math.max(P[a],P[b],P[d]),y0=Math.min(P[a+1],P[b+1],P[d+1]),y1=Math.max(P[a+1],P[b+1],P[d+1]),z0=Math.min(P[a+2],P[b+2],P[d+2]),z1=Math.max(P[a+2],P[b+2],P[d+2]);
     for(const k of ks){const {c,r}=at[k],far=r*1.55;if(x0>c[0]+far||x1<c[0]-far||y0>c[1]+far||y1<c[1]-far||z0>c[2]+far||z1<c[2]-far)continue;mine[k][h].push(I0,I1,I2);
@@ -7041,13 +7225,13 @@ function* chunkSteps(geometry,B,{most=(geometry.length||0)<60?16:48/* 2026-12-28
 // than share of the cells is no single part: its cells are shared out among the seeds (k-means). What of it lies nine tenths in one cell goes there whole; the rest is torn.
 // → {seeds, whole:[{to,spans}], out:[links], roots:[links that go by themselves], count, tur:{turret id: piece, -1 by the cell it stands in}, up, joint:[{p,r}]}: what each part piece hangs on, and where.
 function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=.012,shell=.6,big=.5,share=.2,chunk=geometry.length<60?.15:.085/* a small one in fewer, larger parts */}={}){
- const M={},B=geometry.bounds,links=geometry.links||[],N1=2048,N2=N1*N1,NEAR=[0,1,-1,N1,-N1,N2,-N2];for(const n in geometry.meshes){const g=geometry.meshes[n]?.geo;if(g?.ni)M[n]=g;}
+ const M={},B=geometry.bounds,links=geometry.links||[],N1=2048,N2=N1*N1,NEAR=[0,1,-1,N1,-N1,N2,-N2];for(const n in geometry.meshes)if(geometry.meshes[n]?.geo?.ni&&!GUN_NEW.test(n))M[n]=standingGeo(geometry.meshes[n]);
  const rig=geometry.rig?.links||[],rootOf=i=>{while(rig[i].parent>=0)i=rig[i].parent;return i;},out=rig.map((_,i)=>i).filter(i=>rig[rootOf(i)].kind!=='gun'),roots=out.filter(i=>rig[i].parent<0),skip=/^(trialTarget|slide|refSlide|hatchRay|hatchOpen)/;
  // The items: each part (its id), by the foil it stands on, less what the links carry off; what has no part of its own by its mesh.
  const list=[],used={},foilOf=new Map(),add=(id,g,spans)=>list.push({id,g,spans});(geometry.foils||[]).forEach((f,i)=>{for(const id of [...(f.partIds||[]),...(f.fitIds||[])])foilOf.set(id,String(i));});
  for(const i of out)for(const n in links[i].spans)(used[n]||(used[n]=[])).push(...links[i].spans[n]);
  const taken=(n,s)=>out.some(i=>(links[i].spans[n]||[]).some(([a,c])=>s>=a&&s<a+c)),gone=new Set((geometry.turrets||[]).filter(t=>t.link!=null&&out.includes(t.link)).map(t=>t.id)),ids={};
- for(const q of geometry.parts||[])ids[q.id]={...q.spans};for(const t of geometry.turrets||[]){const q=ids[t.id]||(ids[t.id]={});for(const n of [t.mesh,t.bodyMesh,t.baseMesh])if(M[n])q[n]=[[0,M[n].ni]];}
+ for(const q of geometry.parts||[])ids[q.id]={...q.spans};for(const t of [...(geometry.turrets||[]),...(geometry.guns||[])]){const q=ids[t.id]||(ids[t.id]={});for(const n of [t.mesh,t.bodyMesh,t.baseMesh])if(M[n])q[n]=[[0,M[n].ni]];}
  for(const id in ids){const by={};for(const n in ids[id])if(M[n]&&!skip.test(n))for(const q of ids[id][n]){if(taken(n,q[0]))continue;const tur=/^(tur|refTur)/.test(n);if(tur&&gone.has(+id))continue;(used[n]||(used[n]=[])).push(q);const g=/^foil_(-?\d+)_/.exec(n)?.[1]??(tur?foilOf.get(+id):null)??'',e=by[g]||(by[g]={});(e[n]||(e[n]=[])).push(q);}for(const g in by)add(+id,g,by[g]);}
  for(const n in M){if(skip.test(n)||/^(tur|refTur)/.test(n))continue;const rest=[];let c=0;for(const [s,k]of (used[n]||[]).slice().sort((a,b)=>a[0]-b[0])){if(s>c)rest.push([c,s-c]);c=Math.max(c,s+k);}if(c<M[n].ni)rest.push([c,M[n].ni-c]);if(rest.length)add(null,/^foil_(-?\d+)_/.exec(n)?.[1]??'',{[n]:rest});}
  const n=list.length;if(!n)return {seeds:[],whole:[],out,roots,count:0,tur:{},up:[],joint:[]};
@@ -7093,7 +7277,7 @@ function wreckParts(geometry,{cells=96,most=geometry.length<60?7:11,moved=2,min=
  // 2026-12-28 (user「真ん中や細い支持部が破壊される時はそこから真っ二つになって漂う」) Where it is slender: how hard its skin is strained at each of 48 slices along it when the hull is bent there. The moment of the lighter
 // side (its share of the skin × how far off it lies) over what resists it (the slice's skin × how far that lies from the slice's middle), all in shares of the whole: 1.5 for a wedge, 5 for a slim hull, 80 for a hull on a thin boom.
  const bend=(()=>{const n=48,A=Array.from({length:n},()=>[0,0,0,0,0]),L=Math.max(1e-6,B[3]-B[0]);let T=0;
-  for(const name in M){if(/^(trialTarget|hatch|slide|refSlide|interior|decals|surfaceD|fits|refFits|gen|shield|hyper|hangar)/.test(name))continue;const {pos:P,idx:I,ni}=M[name];for(let t=0;t<ni;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=P[a],ay=P[a+1],az=P[a+2],ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az,vx=P[c]-ax,vy=P[c+1]-ay,vz=P[c+2]-az,ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;if(!(ar>0))continue;T+=ar;
+  for(const name in M){if(/^(trialTarget|hatch|slide|refSlide|interior|decals|surfaceD|fits|refFits|gun|gen|shield|hyper|hangar)/.test(name))continue;const {pos:P,idx:I,ni}=M[name];for(let t=0;t<ni;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=P[a],ay=P[a+1],az=P[a+2],ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az,vx=P[c]-ax,vy=P[c+1]-ay,vz=P[c+2]-az,ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;if(!(ar>0))continue;T+=ar;
    const k=Math.max(1,Math.min(90,Math.ceil(1.6*(Math.max(0,ux,vx)-Math.min(0,ux,vx))*n/L),Math.ceil(1.6*Math.max(Math.abs(ux),Math.abs(vx))*n/L+Math.sqrt(ar)*n/L)))/* so close that no slice is passed over */,w=ar*2/(k*(k+1));for(let i=0;i<k;i++)for(let j=0;j<k-i;j++){const p=(i+1/3)/k,q=(j+1/3)/k,y=ay+uy*p+vy*q,z=az+uz*p+vz*q,s=A[Math.max(0,Math.min(n-1,Math.floor((ax+ux*p+vx*q-B[0])/L*n)))];s[0]+=w;s[1]+=y*w;s[2]+=z*w;s[3]+=y*y*w;s[4]+=z*z*w;}}}
   return A.map((q,i)=>{let f=0,a=0,F=0,H=0;for(let j=0;j<n;j++){const d=(j-i)/n*A[j][0];if(j>i){f+=A[j][0];F+=d;}else if(j<i){a+=A[j][0];H-=d;}}if(Math.min(f,a)<.12*T)return 0;/* an end that is no half */if(!(q[0]>0))return 99;const v=k=>Math.sqrt(Math.max(1e-9*L*L,q[k+2]/q[0]-(q[k]/q[0])**2))/L;return Math.min(99,Math.round((f<a?F:H)/(q[0]*n*Math.min(v(1),v(2)))*100)/100);});})();
  // What each part piece hangs on, from the greatest outwards by the widest joint still open: a tree.
@@ -7160,8 +7344,8 @@ function geoIndices(source,indices){
 function foilLandRise(meshes,foils,b){
  const moving=foils.filter(f=>f.land),own=new Set(moving.flatMap(f=>f.meshes)),mid=(b[2]+b[5])/2;
  const box=(g,X)=>{let y=Infinity,z=0;for(let i=0;i<g.ni;i++){const v=g.idx[i]*3,p=[g.pos[v],g.pos[v+1],g.pos[v+2]],q=X?X.point(p):p;y=Math.min(y,q[1]);z=Math.max(z,Math.abs(q[2]-mid));}return [y,z];};
- const still=Object.entries(meshes).filter(([n,m])=>!own.has(n)&&n!=='trialTarget'&&m?.geo?.ni&&m.geo.pos).map(([,m])=>box(m.geo)),out={y:[],z:[]};
- for(let i=0;i<=8;i++){const l=still.concat(moving.flatMap(f=>{const X=foilTransform(f,1-i/8);return f.meshes.filter(n=>meshes[n]?.geo?.ni).map(n=>box(meshes[n].geo,X));}));out.y.push(Math.max(0,Math.min(...l.map(q=>q[0]))-b[1]));out.z.push(Math.max(...l.map(q=>q[1])));}
+ const still=Object.entries(meshes).filter(([n,m])=>!own.has(n)&&n!=='trialTarget'&&!GUN_NEW.test(n)&&m?.geo?.ni&&m.geo.pos).map(([,m])=>box(standingGeo(m))),out={y:[],z:[]};
+ for(let i=0;i<=8;i++){const l=still.concat(moving.flatMap(f=>{const X=foilTransform(f,1-i/8);return f.meshes.filter(n=>meshes[n]?.geo?.ni).map(n=>box(standingGeo(meshes[n]),X));}));out.y.push(Math.max(0,Math.min(...l.map(q=>q[0]))-b[1]));out.z.push(Math.max(...l.map(q=>q[1])));}
  return out;
 }
 function splitFoilGeometry(meshes,ranges,foils,owners,links){
@@ -7192,7 +7376,7 @@ function fleetGeometry(ship,opts){
   const local=h.hullOwner&&model.parts.find(p=>p.id===h.hullOwner)?.hullData?.hatches?.find(q=>q.id===h.hullHatch);if(local){local.open=1;local._doorDetached=true;}
  }
  if(sliding&&model.hull.assembly)C.hullGeo(model)/* 2026-12-30 a design made of parts alone has no hull mesh (meshHull) that would open its parts at the hatches: the door stood there still, behind its open leaf */;
- const meshes={},b=shipBounds(ship),center=Array.isArray(opts?.center)&&opts.center.length===3&&opts.center.every(Number.isFinite)?opts.center.slice():[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],doors=[],rays=[],put=(name,geo,tex,emi)=>{meshes[name]={geo,tex,emi};};
+ const meshes={},b=shipBounds(ship),center=Array.isArray(opts?.center)&&opts.center.length===3&&opts.center.every(Number.isFinite)?opts.center.slice():[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],doors=[],rays=[],put=(name,geo,tex,emi,stand)=>{meshes[name]={geo,tex,emi,...(stand?{stand}:{})};};
  const owners=new Map(),foils=model.parts.filter(C.isFoil).map((wing,i)=>{const members=C.wingMembers(model,wing),frame=C.foilFrame(model,wing),partIds=[],fitIds=[];for(const p of [wing,...members.structs,...members.parts])if(!owners.has(p.id)){owners.set(p.id,i);partIds.push(p.id);}for(const f of members.fits)if(!owners.has(f.id)){owners.set(f.id,i);fitIds.push(f.id);}return {id:wing.id,pivot:frame.pv,axis:frame.ax,sg:frame.sg,open:wing.wing.open,stow:wing.wing.stow,T:wing.wing.T,...(wing.wing.land?{land:true}:{}),partIds,fitIds,meshes:[],kinds:{},glow:[]};});
  if(model.surfaces?.patches?.length&&typeof C.surfacePatches==='function'){const patches=new Map(C.surfacePatches(model).map(p=>[p.id,p]));for(const [kind,list]of [['part',model.parts],['fit',surfaceRenderFits(model)]])for(const q of list){const host=patches.get(q.surfacePatch)?.host,owner=/^p\d+$/.test(host||'')?owners.get(+host.slice(1)):null;if(owner==null||owners.has(q.id))continue;owners.set(q.id,owner);foils[owner][kind==='part'?'partIds':'fitIds'].push(q.id);}}
  for(const row of surfaceVisualPlan(model)){const owner=/^p\d+$/.test(row.host)?owners.get(+row.host.slice(1)):null;if(owner==null)continue;for(const item of row.devices){if(owners.has(item.id))continue;owners.set(item.id,owner);foils[owner].partIds.push(item.id);}}
@@ -7201,27 +7385,105 @@ function fleetGeometry(ship,opts){
  if(links){rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])if(!owners.has(id)||l.kind==='gun'&&l.parent<0)carried.set(id,i);});for(const row of surfaceVisualPlan(model)){const l=/^p\d+$/.test(row.host)?carried.get(+row.host.slice(1)):null;if(l!=null)for(const item of row.devices)if(!owners.has(item.id)&&!carried.has(item.id))carried.set(item.id,l);}}
  put('hull',meshHull(model));const parts=meshParts(model,{coded:false});for(const name of ['struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refStruct','gen','shield','hyper','engine','refEngine','nozzle','hangar'])if(parts.g[name]&&(!name.startsWith('surface')||parts.g[name].ni))put(name,parts.g[name]);
  if(model.decals?.length||model.livery)put('decals',meshDecals(model,null,decalRanges),'decals');const h=meshHatches(model);put('hatchOpen',h.open);put('hatchRay',h.ray);put('refHatches',meshReferenceHatches(model));put('refHull',meshReferenceHull(model));
- const surfaceTurrets=!!model.surfaces,ranges=parts.ranges,both=!!opts?.variants&&surfaceTurrets,trial=!!opts?.trial||both,turrets=trial||surfaceTurrets?trialTurrets(model,put,ranges,opts):null,launchers=trial?[...surfaceRenderFits(model).filter(f=>C.FITS[f.k].msl&&!C.isConcussionLauncher(f)&&!f.float).map(f=>{const d=C.fitSpec(f),up=C.fitUp(f),port=C.surfaceBatteryGeometry?.(f);return {id:f.id,origin:port?port.mouth:C.add(C.fitOrigin(f),C.mul(up,d.hm)),axis:port?port.normal:up,salvo:8,cycle:20,tt:(d.msl||80)/8,ion:!!C.FITS[f.k].ionMsl};}),...craftLaunchers(model)]:null,targetRadius=C.clamp((b[3]-b[0])*.05,40,500);if(!turrets){put('fits',meshFits(model,null,ranges));put('refFits',meshReferenceFits(model,ranges));}else{put('trialTarget',trialTargetMesh(targetRadius),'fits',.6);for(const t of turrets){const owner=owners.get(t.id);if(owner!=null)t.foilId=foils[owner].id;else if(carried.has(t.id))t.link=carried.get(t.id);}}
+ const surfaceTurrets=!!model.surfaces,ranges=parts.ranges,both=!!opts?.variants&&surfaceTurrets,trial=!!opts?.trial||both,turrets=trial||surfaceTurrets?trialTurrets(model,put,ranges,opts):null,launchers=trial?[...surfaceRenderFits(model).filter(f=>C.FITS[f.k].msl&&!C.isConcussionLauncher(f)&&!f.float).map(f=>{const d=C.fitSpec(f),up=C.fitUp(f),port=C.surfaceBatteryGeometry?.(f);return {id:f.id,origin:port?port.mouth:C.add(C.fitOrigin(f),C.mul(up,d.hm)),axis:port?port.normal:up,salvo:8,cycle:20,tt:(d.msl||80)/8,ion:!!C.FITS[f.k].ionMsl};}),...craftLaunchers(model)]:null,targetRadius=C.clamp((b[3]-b[0])*.05,40,500),guns=turrets?null:stillGuns(model,put,id=>owners.has(id)||carried.has(id));if(!turrets){FIT_SKIP_BODY=new Set(guns.map(t=>t.id));try{put('fits',meshFits(model,null,ranges));}finally{FIT_SKIP_BODY=null;}put('refFits',meshReferenceFits(model,ranges));}else{put('trialTarget',trialTargetMesh(targetRadius),'fits',.6);for(const t of turrets){const owner=owners.get(t.id);if(owner!=null)t.foilId=foils[owner].id;else if(carried.has(t.id))t.link=carried.get(t.id);}}
  for(const hatch of model.hatches){const spec=C.slidingHatchSpec(model,hatch);if(!spec)continue;
   if(hatch.k==='ray'){const name='slideRay_'+hatch.id;put(name,meshHatches({...model,hatches:[{...hatch,_rayOnly:true,_rayInset:5}]}).ray,'ray',1);rays.push({name,hatchId:hatch.id});}
   if(hatch.skinAsset){for(const side of [-1,1]){const name='refSlideDoor_'+hatch.id+'_'+(side<0?'l':'r'),rest={open:0,_doorDetached:false,_slideSide:side},owner=hatch.hullOwner&&model.parts.find(p=>p.id===hatch.hullOwner),local=owner?.hullData?.hatches?.find(h=>h.id===hatch.hullHatch),source={...model,_referenceDoorOnly:true,hatches:[{...hatch,...rest}],...(local?{parts:[{...owner,hullData:{...owner.hullData,hatches:[{...local,...rest}]}}]}:{})};
    put(name,meshReferenceHatches(source),'reference',0);doors.push({name,hatchId:hatch.id,axis:spec.slideAxis,side,travel:spec.travel});}}
-  else for(const panel of C.slidingHatchPanels(model,hatch)){if(panel.flap){/* #87 the flap turns: one leaf, shut as it is built, which the fleet view turns about its hinge (flapPose; until 2026-12-26 one of four at set angles) */const name='slideDoor_'+hatch.id+'_f';put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,flap:{...panel.flap}});continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
+  else for(const [k,panel] of C.slidingHatchPanels(model,hatch).entries()){if(panel.slat){const name='slideDoor_'+hatch.id+'_s'+k;put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,slat:{...panel.slat}});continue;}if(panel.flap){/* #87 the flap turns: one leaf, shut as it is built, which the fleet view turns about its hinge (flapPose; until 2026-12-26 one of four at set angles) */const name='slideDoor_'+hatch.id+'_f';put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:0,side:0,travel:0,flap:{...panel.flap}});continue;}const name='slideDoor_'+hatch.id+'_'+(panel.side<0?'l':'r');put(name,meshSlidingHatchPanel(model,hatch,panel),null,0);doors.push({name,hatchId:hatch.id,axis:panel.axis,side:panel.side,travel:panel.travel});}
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
  const eyes=trial?trialEyes(ship,b,meshes,carried):null,plated=partPlating(ship);const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);const q=plated.get(+id);if(q)l.plate=q;return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
- if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const n of [t.mesh,t.bodyMesh,t.baseMesh,t.lod?.mesh,t.lod?.bodyMesh,t.lod?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
- for(const l of links||[])for(const name in l.spans){const g=meshes[name]?.geo;if(!g?.ni){delete l.spans[name];continue;}const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
+ if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const l of [t,t.lod,t.lod?.min])for(const n of [l?.mesh,l?.bodyMesh,l?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
+ for(const l of links||[])for(const name in l.spans){const g=standingGeo(meshes[name]);if(!g?.ni){delete l.spans[name];continue;}if(GUN_NEW.test(name))continue;const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
  const glow=[];for(let i=0;i<parts.glow.length;i+=4)(glowOwners[i]>0?foils[glowOwners[i]-1].glow:glowOwners[i]<0?links[-1-glowOwners[i]].glow:glow).push(...parts.glow.slice(i,i+4));
  const districts=districtsOf(ship);
  const landRise=foils.some(f=>f.land)?foilLandRise(meshes,foils,b):null;
- const out={parts:parts_,meshes,doors,rays,foils,...(landRise?{landRise}:{}),...(links?{links,rig}:{}),...(districts?{districts}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,...(ship.livery?{bands:true}:{}),reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,launchers,targetRadius,eyes};
+ const out={parts:parts_,meshes,doors,rays,foils,...(landRise?{landRise}:{}),...(links?{links,rig}:{}),...(districts?{districts}:{}),center,glow,bounds:b,paint:ship.paint,...(ship.decals?.length&&ship.decalImages?{decalImages:ship.decalImages}:{}),lights:C.hullLights(ship),engine:ship.engineGlow||null,...(ship.livery?{bands:true}:{}),reference:ship.reference,length:b[3]-b[0],turrets,surfaceTurrets,...(guns?.length?{guns}:{}),launchers,targetRadius,eyes};
  // opts.variants: the plain model and the trial model of a surface design differ only in the launchers and the
  // eye points (both carry the turret meshes), so one build serves both; they share the same mesh objects.
  if(opts?.variants)return both?{model:{...out,launchers:null,eyes:null},trial:out}:{model:out,trial:null};
  return out;
+}
+// ---------- a finished model without the points and cuts that nothing needs ----------
+// 2026-12-30 (user「不要な頂点と面分割を削減」, docs/memory-2026-12-30.md) A flat wall comes out of the solid library, the window grid and the trench cuts in far more triangles than it needs, every one with
+// three corners of its own. leanModel takes a finished model (fleetGeometry's) and gives each mesh the same surface with fewer: corners that are alike in everything become one, triangles of no width and
+// doubled ones go, and a point goes where all that meets at it is flat (or lies along one straight edge) and has one colour, one normal and one unbroken picture. The surface, its edges and the order of the
+// triangles stay, so the spans of parts and links still hold (they are rewritten for the triangles that are gone). A point that another mesh has too stays, or a gap could open between the two.
+const LEAN={tol:1e-3/* m, the most a surface may move: a face's points lie within half of it of one plane, those of an edge within half of it of one line */,rel:1e-5/* the same in lengths of the model, for small craft */,uv:2e-4,thin:1e-5/* m: a triangle less wide than this covers nothing */,slim:1e-3/* the slimmest new triangle: its height against its longest side */};
+// asDrawn: the spans of the parts that keep every triangle they have (engine.js builtModels).
+function leanModel(geometry,asDrawn=[]){
+ measured(geometry);const b=geometry.bounds,tol=C.clamp(b?Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2])*LEAN.rel:LEAN.tol,5e-5,LEAN.tol),lists=[...new Set([...[...(geometry.parts||[]),...(geometry.links||[]),...(geometry.wreck?.whole||[])].map(l=>l.spans),...asDrawn])],own=Object.entries(geometry.meshes).filter(([n,m])=>m?.geo?.pos&&!m.stand&&n!=='trialTarget');
+ const total=own.reduce((n,[,m])=>n+(m.geo.ni?m.geo.n:0),0),shared=pointTable(total),mesh=new Int32Array(shared.max).fill(-1);
+ for(const [k,g] of [...new Set(own.map(([,m])=>m.geo))].entries()){if(!g.ni)continue;const F=bitsOf(g.pos,g.n*3);for(let i=0;i<g.n;i++){const e=shared.of(F[i*3],F[i*3+1],F[i*3+2]);mesh[e]=mesh[e]<0||mesh[e]===k?k:0x7fffffff;}}
+ const of=new Map();for(const [n,m]of own)if(of.has(m.geo))of.get(m.geo).push(n);else of.set(m.geo,[n]);/* (a mesh may go under two names) */
+ for(const [g,names] of of){const spans=lists.flatMap(s=>names.filter(n=>s[n]?.length).map(n=>[s,n])),F=g.ni?bitsOf(g.pos,g.n*3):null;let label=null;
+  if(spans.length){const ids=new Map();label=new Int32Array(g.ni/3);spans.forEach(([s,name],j)=>{for(const [from,n]of s[name])for(let t=Math.floor(from/3);t<Math.min(label.length,(from+n)/3);t++){const k=label[t]*65536+j+1;let id=ids.get(k);if(id==null)ids.set(k,id=ids.size+1);label[t]=id;}});if(spans.some(([s,name])=>s[name].some(([a,n])=>a%3||n%3)))continue;}
+  let fixed=null;for(const [s,name]of spans)if(asDrawn.includes(s)){fixed||(fixed=new Uint8Array(g.ni/3));for(const [a,n]of s[name])fixed.fill(1,a/3,(a+n)/3);}
+  const r=leanGeo(g,{label,tol,fixed,held:i=>mesh[shared.of(F[i*3],F[i*3+1],F[i*3+2])]===0x7fffffff});for(const n of names)geometry.meshes[n].geo=r.geo;
+  for(const [s,name] of spans){s[name]=s[name].map(([a,n])=>[r.before[a/3]*3,(r.before[(a+n)/3]-r.before[a/3])*3]).filter(q=>q[1]>0);if(!s[name].length)delete s[name];}}
+ return geometry;
+}
+// The numbers of a Float32Array as their bits, a minus nought as nought.
+function bitsOf(a,n){const o=new Int32Array(a.buffer.slice(a.byteOffset,a.byteOffset+n*4));for(let i=0;i<n;i++)if(o[i]===-2147483648)o[i]=0;return o;}
+// Numbers 0, 1, 2, … for the different triples it is asked for.
+function pointTable(max){
+ let bits=4;while(1<<bits<max*1.6)bits++;const mask=(1<<bits)-1,slot=new Int32Array(mask+1).fill(-1),K=new Int32Array(Math.max(1,max)*3);let n=0;
+ return {max:Math.max(1,max),get n(){return n;},of(x,y,z){let h=Math.imul(Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791),0x9e3779b1);h=(h^h>>>15)&mask;for(;;){const e=slot[h];if(e<0){slot[h]=n;K[n*3]=x;K[n*3+1]=y;K[n*3+2]=z;return n++;}if(K[e*3]===x&&K[e*3+1]===y&&K[e*3+2]===z)return e;h=h+1&mask;}}};
+}
+// One mesh: {geo, before: how many of its triangles are left before each of the old ones}. label: a number for each triangle; those of two numbers are not joined. held(vertex): its point stays unless it lies inside a flat face.
+// fixed: 1 for each triangle that stays as it is.
+function leanGeo(g,{label=null,tol=LEAN.tol,fixed=null,held=()=>false}={}){
+ const T=g.ni/3,V=g.n,P=g.pos,before=new Int32Array(T+1);if(!T)return {geo:cornersOf(g,new Uint32Array(0)),before};
+ // The different points, and the different corners: a point with its normal, colour and place in the picture.
+ const F=bitsOf(P,V*3),U=bitsOf(g.uv,V*2),points=pointTable(V),corners=pointTable(V),marks=pointTable(V),at=new Int32Array(V),same=new Int32Array(V).fill(-1),X=g.nor,Q=g.col,I=new Int32Array(T*3);
+ const skin=i=>X[i*3]&255|(X[i*3+1]&255)<<8|(X[i*3+2]&255)<<16,tint=i=>Q[i*4]|Q[i*4+1]<<8|Q[i*4+2]<<16|Q[i*4+3]<<24;
+ for(let i=0;i<V;i++)at[i]=points.of(F[i*3],F[i*3+1],F[i*3+2]);for(let i=0;i<T*3;i++){const v=g.idx[i],c=corners.of(at[v],marks.of(U[v*2],U[v*2+1],skin(v)),tint(v));I[i]=same[c]<0?same[c]=v:same[c];}
+ const N=points.n,dead=new Uint8Array(T),n=new Float64Array(T*3),area=new Float64Array(T),twins=pointTable(T),one=new Int32Array(T)/* the first of those that are alike */;
+ for(let t=0;t<T;t++){const a=I[t*3],b=I[t*3+1],c=I[t*3+2],ax=P[a*3],ay=P[a*3+1],az=P[a*3+2],ux=P[b*3]-ax,uy=P[b*3+1]-ay,uz=P[b*3+2]-az,vx=P[c*3]-ax,vy=P[c*3+1]-ay,vz=P[c*3+2]-az,x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,l=Math.sqrt(x*x+y*y+z*z),s=Math.sqrt(Math.max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz,(ux-vx)**2+(uy-vy)**2+(uz-vz)**2));
+  if(fixed?.[t])continue;if(!(l>LEAN.thin*s)){dead[t]=1;continue;}n[t*3]=x/l;n[t*3+1]=y/l;n[t*3+2]=z/l;area[t]=l;const o=a<b&&a<c?0:b<c?1:2,m=twins.n,e=twins.of(I[t*3+o],I[t*3+(o+1)%3],I[t*3+(o+2)%3]);if(e===m)one[e]=t;else if(!label||label[t]===label[one[e]])dead[t]=1;/* the same triangle once more; not that of another part, which may be all that is left when the first has gone */}
+ // The triangle over each side, where just one is there and it runs the other way.
+ const mate=new Int32Array(T*3).fill(-1);{const sides=pointTable(T*3),first=new Int32Array(T*3),many=new Uint8Array(T*3);for(let t=0;t<T;t++)if(!dead[t])for(let k=0;k<3;k++){const a=at[I[t*3+k]],b=at[I[t*3+(k+1)%3]],e=sides.of(a<b?a:b,a<b?b:a,0),h=t*3+k;if(!many[e]){many[e]=1;first[e]=h;}else if(many[e]===1&&at[I[first[e]]]===b){many[e]=2;mate[h]=first[e];mate[first[e]]=h;}else{if(many[e]===2){const f=first[e],m=mate[f];mate[f]=-1;if(m>=0)mate[m]=-1;}many[e]=3;}}}
+ // Flat faces: from the largest triangle outward, all that lies in its plane with its colour, its normal and its picture carried on.
+ const face=new Int32Array(T).fill(-1),order=[];const plain=t=>{const a=I[t*3],b=I[t*3+1],c=I[t*3+2];return !fixed?.[t]&&tint(a)===tint(b)&&tint(a)===tint(c)&&skin(a)===skin(b)&&skin(a)===skin(c);};for(let t=0;t<T;t++)if(!dead[t]&&plain(t))order.push(t);order.sort((p,q)=>area[q]-area[p]);
+ const near=(a,b)=>Math.abs(X[a*3]-X[b*3])<2&&Math.abs(X[a*3+1]-X[b*3+1])<2&&Math.abs(X[a*3+2]-X[b*3+2])<2;let faces=0;
+ for(const s of order){if(face[s]>=0)continue;const id=faces++,a=I[s*3],b=I[s*3+1],c=I[s*3+2],nx=n[s*3],ny=n[s*3+1],nz=n[s*3+2],ox=P[a*3],oy=P[a*3+1],oz=P[a*3+2],e1=[P[b*3]-ox,P[b*3+1]-oy,P[b*3+2]-oz],e2=[P[c*3]-ox,P[c*3+1]-oy,P[c*3+2]-oz],w=[nx,ny,nz],k=1/area[s],g1=C.mul(C.cross(e2,w),k),g2=C.mul(C.cross(w,e1),k)/* how far along the two sides a point lies */,uv=[0,1].map(i=>{const o=g.uv[a*2+i],p=g.uv[b*2+i]-o,q=g.uv[c*2+i]-o;return [o,g1[0]*p+g2[0]*q,g1[1]*p+g2[1]*q,g1[2]*p+g2[2]*q];}),[U0,V0]=uv,blind=g.uv[a*2]!==g.uv[a*2];
+  const fits=t=>{if(!near(a,I[t*3])||tint(I[t*3])!==tint(a)||n[t*3]*nx+n[t*3+1]*ny+n[t*3+2]*nz<.9)return false;for(let j=0;j<3;j++){const v=I[t*3+j],x=P[v*3]-ox,y=P[v*3+1]-oy,z=P[v*3+2]-oz;if(Math.abs(x*nx+y*ny+z*nz)>tol/2)return false;if(!blind&&!(Math.abs(U0[0]+U0[1]*x+U0[2]*y+U0[3]*z-g.uv[v*2])<LEAN.uv&&Math.abs(V0[0]+V0[1]*x+V0[2]*y+V0[3]*z-g.uv[v*2+1])<LEAN.uv))return false;}return true;};
+  face[s]=id;const todo=[s];while(todo.length){const t=todo.pop();for(let j=0;j<3;j++){const m=mate[t*3+j];if(m<0)continue;const q=(m/3)|0;if(face[q]>=0||dead[q]||!plain(q)||label&&label[q]!==label[s]||!fits(q))continue;face[q]=id;todo.push(q);}}}
+ // Take the points out one by one: v is drawn onto a neighbour w, and the triangles that had both are gone.
+ const about=Array.from({length:N},()=>[]),stay=new Uint8Array(N),gone=new Map();for(let t=0;t<T;t++)if(!dead[t])for(let k=0;k<3;k++)about[at[I[t*3+k]]].push(t);for(let i=0;i<V;i++)if(!stay[at[i]]&&held(i))stay[at[i]]=1;
+ const where=new Int32Array(N);for(let i=0;i<V;i++)where[at[i]]=i;const pt=p=>{const i=where[p]*3;return [P[i],P[i+1],P[i+2]];},line=(a,b)=>a<b?a*N+b:b*N+a;
+ const off=(p,a,d,l)=>{const q=C.sub(p,a),s=C.dot(q,d)/l;return s<0||s>l?Infinity:Math.sqrt(Math.max(0,C.dot(q,q)-s*s));};
+ const shape=(w,b,c,m)=>{const u=C.sub(b,w),v=C.sub(c,w),x=C.cross(u,v),l=Math.max(C.dot(u,u),C.dot(v,v),(u[0]-v[0])**2+(u[1]-v[1])**2+(u[2]-v[2])**2);return (x[0]*n[m]+x[1]*n[m+1]+x[2]*n[m+2])/l;};/* the triangle's height against its longest side; below 0 it is turned over */
+ const take=v=>{
+  const L=about[v];if(L.length<2)return false;for(const t of L){const f=face[t];if(f<0)return false;let c=0;for(const q of L)if(face[q]===f&&++c>1)break;if(c<2)return false;}/* a corner of some face */
+  const ring=new Map()/* neighbour: [the triangle that leaves v for it, the one that comes from it, how many] */;
+  for(const t of L){const k=at[I[t*3]]===v?0:at[I[t*3+1]]===v?1:2,b=at[I[t*3+(k+1)%3]],c=at[I[t*3+(k+2)%3]];for(const [w,j] of [[b,0],[c,1]]){let r=ring.get(w);if(!r)ring.set(w,r=[-1,-1,0]);r[j]=t;r[2]++;}}
+  const edge=[];for(const [w,r] of ring)if(r[2]!==2||r[0]<0||r[1]<0||face[r[0]]!==face[r[1]])edge.push(w);let to,past=null,here=pt(v);
+  if(!edge.length){for(const t of L)if(face[t]!==face[L[0]])return false;/* one closed round? */let c=0,t=L[0],k;do{k=at[I[t*3]]===v?0:at[I[t*3+1]]===v?1:2;t=ring.get(at[I[t*3+(k+2)%3]])[0];c++;}while(t!==L[0]&&c<=L.length);if(c!==L.length)return false;to=[...ring.keys()];}
+  else{if(edge.length!==2||stay[v])return false;const [a,b]=edge,A=pt(a),d=C.sub(pt(b),A),l=C.len(d);if(!(l>0))return false;past=[...(gone.get(line(a,v))||[]),v,...(gone.get(line(v,b))||[])];for(const q of past)if(off(pt(q),A,d,l)>tol/2)return false;
+   // Every fan of one face about v runs from one of the two to the other.
+   for(const w of edge){const r=ring.get(w);if(r[2]<1)return false;}const seen=new Set();for(const s of L){if(seen.has(s))continue;let t=s,k,turns=0;const step=(t,j)=>{k=at[I[t*3]]===v?0:at[I[t*3+1]]===v?1:2;return at[I[t*3+(k+j)%3]];};let w=step(t,1);while(!edge.includes(w)){t=ring.get(w)[1];w=step(t,1);if(++turns>L.length)return false;}const from=w;for(;;){seen.add(t);w=step(t,2);if(edge.includes(w))break;t=ring.get(w)[0];if(++turns>2*L.length)return false;}if(w===from)return false;}
+   if(seen.size!==L.length||(edge.map(w=>ring.get(w)[2]).some(c=>c!==ring.get(a)[2])))return false;to=edge;}
+  let old=1;for(const t of L){const k=at[I[t*3]]===v?0:at[I[t*3+1]]===v?1:2;old=Math.min(old,shape(here,pt(at[I[t*3+(k+1)%3]]),pt(at[I[t*3+(k+2)%3]]),t*3));}
+  let best=-1,most=Math.max(0,Math.min(LEAN.slim,old));for(const w of to){const W=pt(w);let q=1;for(const t of L){const k=at[I[t*3]]===v?0:at[I[t*3+1]]===v?1:2,b=at[I[t*3+(k+1)%3]],c=at[I[t*3+(k+2)%3]];if(b===w||c===w)continue;q=Math.min(q,shape(W,pt(b),pt(c),t*3));if(!(q>most))break;}if(q>most){most=q;best=w;}}
+  if(best<0)return false;
+  // The corner of w that belongs to each face: from its triangle that has them both.
+  const corner=new Map();for(const t of L)for(let k=0;k<3;k++)if(at[I[t*3+k]]===best)corner.set(face[t],I[t*3+k]);for(const t of L)if(!corner.has(face[t]))return false;
+  for(const t of L){let k=-1,has=false;for(let j=0;j<3;j++){const p=at[I[t*3+j]];if(p===v)k=j;else if(p===best)has=true;}if(has){dead[t]=1;for(let j=0;j<3;j++){const p=at[I[t*3+j]];if(p!==v){const A=about[p];A.splice(A.indexOf(t),1);}}}else{I[t*3+k]=corner.get(face[t]);about[best].push(t);}}
+  about[v]=[];if(past){const [a,b]=edge;gone.delete(line(a,v));gone.delete(line(v,b));gone.set(line(a,b),past);}
+  return [...ring.keys()];
+ };
+ let todo=Array.from({length:N},(_,i)=>i);const queued=new Uint8Array(N).fill(1);while(todo.length){const next=[];for(const v of todo){queued[v]=0;const r=take(v);if(r)for(const w of r)if(!queued[w]){queued[w]=1;next.push(w);}}todo=next;}
+ const idx=new Uint32Array(T*3);let o=0;for(let t=0;t<T;t++){before[t]=o/3;if(!dead[t]){idx[o++]=I[t*3];idx[o++]=I[t*3+1];idx[o++]=I[t*3+2];}}before[T]=o/3;
+ return {geo:cornersOf(g,idx.subarray(0,o)),before};
+}
+// The mesh of these corners of g, in arrays of just their length; the list of faces in 16 bits where that is enough.
+function cornersOf(g,idx){
+ const to=new Int32Array(g.n).fill(-1);let n=0;for(let i=0;i<idx.length;i++)if(to[idx[i]]<0)to[idx[i]]=n++;const o={...g,n,ni:idx.length,cap:n,icap:idx.length,pos:new Float32Array(n*3),nor:new Int8Array(n*3),uv:new Float32Array(n*2),col:new Uint8Array(n*4),idx:new (n<SHORT_INDEX?Uint16Array:Uint32Array)(idx.length)};
+ for(let i=0;i<g.n;i++){const k=to[i];if(k<0)continue;for(let a=0;a<3;a++){o.pos[k*3+a]=g.pos[i*3+a];o.nor[k*3+a]=g.nor[i*3+a];}o.uv[k*2]=g.uv[i*2];o.uv[k*2+1]=g.uv[i*2+1];for(let a=0;a<4;a++)o.col[k*4+a]=g.col[i*4+a];}for(let i=0;i<idx.length;i++)o.idx[i]=to[idx[i]];return o;
 }
 // ---------- trial turrets ----------
 // Every gun turret becomes its own mesh with a pivot, a traverse axis and the
@@ -7282,7 +7544,7 @@ function turretPose(f){
 const TRIAL_BARRELS={pd:2,ltl:4,mtl:3,htl:2,stl:2,utl:2,ion:2,ionL:2};
 function trialTurrets(model,put,ranges,opts=null){
  C.syncBeamFeed?.(model,opts?.beamFeed?{beamFeed:opts.beamFeed}:null);/* 2026-12-27 what its reactors and cells give a fed beam: the statistics' figures (without the parts out of use), or from the parts as they stand */
- const list=surfaceRenderFits(model).filter(trialTurretFit),turning=new Set(list.filter(f=>!noModelFit(f)&&!embeddedSurfaceFit(f)&&!C.FITS[f.k].casemate&&!C.FITS[f.k].fixed).map(f=>f.id)),out=[];
+ const list=surfaceRenderFits(model).filter(trialTurretFit),turning=new Set(list.filter(f=>!noModelFit(f)&&!embeddedSurfaceFit(f)&&!C.FITS[f.k].casemate&&!C.FITS[f.k].fixed).map(f=>f.id)),out=[],shapes=new Map();
  FIT_SKIP_BODY=turning;try{put('fits',meshFits(model,null,ranges));}finally{FIT_SKIP_BODY=null;}
  put('refFits',meshReferenceFits(model,ranges,surfaceRenderFits(model).filter(f=>!turning.has(f.id))));
  const all=new Set(surfaceRenderFits(model).map(f=>f.id)),poses=new Map(),bulk=new Map(list.some(noModelFit)?(C.bulkTrenchGroups?.(model)||[]).map(row=>[row.id,row]):[]);
@@ -7303,15 +7565,18 @@ function trialTurrets(model,put,ranges,opts=null){
    out.push({id:f.id,k:f.k,name:spec.short||spec.name,trenchAggregate:true,noModel:true,aggregateCount:row.count??f.aggregateCount,aggregateBarrels:d.barrels||1,volleyTT,mesh:null,broadsideBattery:true,muzzles,rowSpan:row.rowSpan,pivot:muzzles[0].slice(),axis:across,fw:wall,origin:muzzles[0].slice(),mount:fr.up,r:d.r,hm:0,embedded:true,fixed:true,casemate:true,barrels:muzzles.length,cycle:d.cycle||2.5,tt:volleyTT,yieldTT:((d.tt||0)+(d.ion||0))/Math.max(1,d.barrels||1),ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,...(d.genPowerK?{genPowerK:d.genPowerK}:{})/* 2026-12-27 */,cap:C.needsCapacitor(f),...(free?{axis:free,fw:ahead,mount:free,trenchOpen:true}:{})});continue;
   }
   const d=C.fitSpec(f),spec=C.FITS[f.k],pose=poses.get(f.id),axis=C.norm(pose.axis),fw=C.norm(C.sub(pose.fw,C.mul(axis,C.dot(pose.fw,axis)))),rot=turning.has(f.id);
-  let mesh=null,bodyMesh=null,baseMesh=null,authored=null,farMeshes=null;const g=C.authoredTurretGeometry?.(f);if(rot){if(sharedProceduralTurret(f)||spec.asset&&(!plainFitAsset(f)||g)){const plain=plainFitAsset(f)&&!familyReferenceAsset(f),geo=plain?new Geo(16):meshReferenceFits(model,null,[f]),tex=plain?'fits':'reference',emi=plain?.6:null;if(plain){appendPlainFit(geo,f);tintFitRange(geo,0,f);}mesh=(plain?'tur_':'refTur_')+f.id;const split=Number.isInteger(geo.drawElevationIndexStart)?geo.drawElevationIndexStart:g?.indexStart;
+  let mesh=null,bodyMesh=null,baseMesh=null,authored=null,farMeshes=null;const g=C.authoredTurretGeometry?.(f);if(rot){if(sharedProceduralTurret(f)||spec.asset&&(!plainFitAsset(f)||g)){const plain=plainFitAsset(f)&&!familyReferenceAsset(f),asset=plain?meshAsset(f.skinAsset||spec.asset):null,tag=plain?'tur':'refTur',tex=plain?'fits':'reference',emi=plain?.6:null;
    // 2026-12-17 R24 turrets: a fixed base (before traverseIndexStart) is a third mesh that never turns; a turret with no turning housing (a ball on its base) has no body mesh.
-   const baseSplit=Number.isInteger(geo.drawTraverseIndexStart)?geo.drawTraverseIndexStart:g?.baseIndexStart,b0=Number.isInteger(split)&&Number.isInteger(baseSplit)&&baseSplit>0&&baseSplit<=split&&baseSplit%3===0?baseSplit:0;
-   if(Number.isInteger(split)&&split>=0&&split<geo.ni&&split%3===0){authored=g;if(b0){baseMesh=(plain?'turBase_':'refTurBase_')+f.id;put(baseMesh,geoIndices(geo,geo.idx.subarray(0,b0)),tex,emi);}if(split>b0){bodyMesh=(plain?'turBody_':'refTurBody_')+f.id;put(bodyMesh,geoIndices(geo,geo.idx.subarray(b0,split)),tex,emi);}put(mesh,geoIndices(geo,geo.idx.subarray(split,geo.ni)),tex,emi);}else put(mesh,geo,tex,emi);
+   // [the face index at which the barrels begin, the one at which the housing does], or null where the faces are not cut in that order.
+   const cut=(ni,split,base)=>Number.isInteger(split)&&split>=0&&split<ni&&split%3===0?[split,Number.isInteger(base)&&base>0&&base<=split&&base%3===0?base:0]:null;
+   const hang=(parts,tag)=>{const o={};for(const k in parts)if(parts[k]){o[k]=tag+{base:'Base_',body:'Body_',gun:'_'}[k]+f.id;put(o[k],parts[k].geo||parts[k],tex,emi,parts[k].stand);}return o;};
+   let at=plain&&g?cut(asset.faces*3,g.indexStart,g.baseIndexStart):null,parts=at&&gunShape(shapes,f,0,...at);const shared=!!parts;
+   if(!shared){const geo=plain?new Geo(16):meshReferenceFits(model,null,[f]);if(plain){appendPlainFit(geo,f);tintFitRange(geo,0,f);}at=cut(geo.ni,Number.isInteger(geo.drawElevationIndexStart)?geo.drawElevationIndexStart:g?.indexStart,Number.isInteger(geo.drawTraverseIndexStart)?geo.drawTraverseIndexStart:g?.baseIndexStart);if(at)parts=gunParts(geo,...at);else put(mesh=tag+'_'+f.id,geo,tex,emi);}
+   if(parts){authored=g;const o=hang(parts,tag);mesh=o.gun;bodyMesh=o.body||null;baseMesh=o.base||null;}
    // 2026-12-17 (user「距離で切り替え」「砲のサイズにより距離を変えないと不自然なことになる」): the same three parts from the model's
    // distant-view mesh; the fleet view draws them once the mesh's own departure (lod.errorM) is under half a pixel on screen.
-   if(plain&&authored){const fg=new Geo(16);if(appendPlainFitFar(fg,f)){tintFitRange(fg,0,f);const fs=fg.drawElevationIndexStart,ft=fg.drawTraverseIndexStart,fb=Number.isInteger(ft)&&ft>0&&ft<=fs&&ft%3===0?ft:0;
-    if(Number.isInteger(fs)&&fs>=0&&fs<fg.ni&&fs%3===0&&(!!b0)===(!!fb)&&(split>b0)===(fs>fb)){const fm={mesh:'turFar_'+f.id,errorM:meshAsset(f.skinAsset||spec.asset).lod.errorM};
-     if(fb){fm.baseMesh='turFarBase_'+f.id;put(fm.baseMesh,geoIndices(fg,fg.idx.subarray(0,fb)),tex,emi);}if(fs>fb){fm.bodyMesh='turFarBody_'+f.id;put(fm.bodyMesh,geoIndices(fg,fg.idx.subarray(fb,fs)),tex,emi);}put(fm.mesh,geoIndices(fg,fg.idx.subarray(fs,fg.ni)),tex,emi);farMeshes=fm;}}}
+   // 2026-12-30 And from the coarse one (gunLods).
+   if(shared&&authored&&asset.lod)farMeshes=gunLods(shapes,f,asset,hang,l=>{const q=cut(l.faces*3,l.elevationIndexStart,l.traverseIndexStart);return q&&!!at[1]===!!q[1]&&at[0]>at[1]===q[0]>q[1]?q:null;},'tur');
   }else{mesh='tur_'+f.id;FIT_SKIP_PED=all;try{put(mesh,meshFits(model,x=>x===f),'fits',.6);}finally{FIT_SKIP_PED=null;}}}
   const embedded=C.surfaceBatteryGeometry?.(f),bay=C.broadsideBatteryGeometry?.(f);out.push({id:f.id,k:f.k,name:spec.short||spec.name,mesh,...(authored?{authored,bodyMesh,bodyPivot:authored.yawPivot,...(baseMesh?{baseMesh,basePivot:authored.yawPivot}:{}),...(farMeshes?{lod:farMeshes}/* not 'far': app.js keeps its own t.far (out of reach) on the trial's turret copies */:{})}:{}),...(bay?{broadsideBattery:true,muzzles:bay.muzzles.map(p=>p.slice())}:{}),pivot:authored?.elevationPivot||pose.pivot,axis:authored?.axis||axis,fw:authored?.fw||fw,origin:authored?.elevationPivot||C.turretOrigin(f),mount:C.fitUp(f),r:d.r,hm:embedded?embedded.height:d.hm,embedded:!!embedded,fixed:!!spec.fixed,portWidth:bay?.width??embedded?.width,portHeight:bay?.height??embedded?.height,port:bay?{width:bay.width,height:bay.height,depth:bay.depth}:embedded?{width:embedded.width,height:embedded.height,depth:embedded.depth}:undefined,casemate:bay?true:embedded?false:!!(spec.casemate||spec.fixed),barrels:d.barrels||(spec.fixed?1:TRIAL_BARRELS[f.k]||2),cycle:d.cycle||2.5,tt:d.tt||0,yieldTT:((d.tt||0)+(d.ion||0))/Math.max(1,d.barrels||1)/* 2026-12-25 one bolt */,ion:!!d.ion&&!d.tt,rate:C.turretRate(f),power:d.power||0,...(d.genPowerK?{genPowerK:d.genPowerK}:{})/* 2026-12-27 */,cap:C.needsCapacitor(f),rule:d.gunRule||null/* 2026-11-24 the placed gun's own rule (a craft laser's bore, barrel and rate) */,...(d.gunRule?.beam?C.beamDish(model,f.id):{})/* 2026-12-27 the plate round its mouth, for the look of its beam */,...(f.fire?{fire:{...f.fire}}:{})/* 2026-12-24 which trigger fires it, in turn or together, and its bolts' color */});
  }
@@ -7324,7 +7589,7 @@ function trialTurrets(model,put,ranges,opts=null){
 // The highest point of the named meshes straight above or below each (xs[k], z), in one pass.
 function meshTopsAt(meshes,names,xs,z){
  const top=xs.map(()=>-Infinity);
- for(const n of names){const g=meshes[n]?.geo;if(!g?.ni)continue;const P=g.pos,I=g.idx;
+ for(const n of names){const g=standingGeo(meshes[n]);if(!g?.ni)continue;const P=g.pos,I=g.idx;
   for(let i=0;i+2<g.ni;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ax=P[a],az=P[a+2],bx=P[b],bz=P[b+2],cx=P[c],cz=P[c+2];
    if(z<az&&z<bz&&z<cz||z>az&&z>bz&&z>cz)continue;const x0=Math.min(ax,bx,cx),x1=Math.max(ax,bx,cx);
    const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-12)continue;
@@ -7368,10 +7633,17 @@ function trialTargetMesh(R){
 Renderer.prototype.loadFleet=function(key,data){
  this.fleetCache=this.fleetCache||new Map();if(this.fleetCache.has(key))return this.fleetCache.get(key);
  const old=this.meshes,meshes={};this.meshes=meshes;
- try{for(const [name,m] of Object.entries(data.meshes)){if(m.tex)MESH_TEX[name]=m.tex;if(m.emi!=null)MESH_EMI[name]=m.emi;if(m.source)MESH_SOURCE[name]=m.source;if(m.geo)this.upload(name,m.geo);}
-  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,bands:!!data.bands,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length,...(data.districts?{districts:data.districts}:{})};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);this.fleetCache.set(key,asset);dropStand(this,key);return asset;}
- catch(e){for(const m of Object.values(meshes))for(const k of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[k]);throw e;}finally{this.meshes=old;}
+ try{for(const [name,m] of Object.entries(data.meshes)){if(m.tex)MESH_TEX[name]=m.tex;if(m.emi!=null)MESH_EMI[name]=m.emi;if(m.source)MESH_SOURCE[name]=m.source;if(m.geo)if(m.stand)meshes[name]=this.standMesh(m);else this.upload(name,m.geo);}
+  const asset={meshes,doors:data.doors,rays:data.rays,foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],guns:data.guns||[],shared:Object.values(meshes).some(m=>m.shape),surfaceTurrets:!!data.surfaceTurrets,center:data.center,glow:data.glow||[],bounds:data.bounds,paint:data.paint,bands:!!data.bands,lights:data.lights,engine:data.engine||null,reference:data.reference,length:data.length,...(data.districts?{districts:data.districts}:{})};if(meshes.decals)asset.decalTex=this.makeDecalTexture(data.decalImages);if(asset.shared)this.gunBatch?.();/* its program is made here, not in the middle of a battle */this.fleetCache.set(key,asset);dropStand(this,key);return asset;}
+ catch(e){for(const m of Object.values(meshes))this.freeMesh(m);throw e;}finally{this.meshes=old;}
 };
+// A mesh that shares its shape (gunShape): the shape's own buffers with the place it stands in. The points on the page are kept once as well: a model that brings a copy of a shape that is here takes the one that is.
+Renderer.prototype.standMesh=function(m){
+ const all=this.gunShapes||(this.gunShapes=new Map()),name=m.geo.shape;let e=all.get(name);
+ if(!e){const own=this.meshes,hold=this.meshes={};try{this.upload('shape',m.geo);}finally{this.meshes=own;}all.set(name,e={mesh:hold.shape,geo:m.geo,users:0});}else m.geo=e.geo;
+ e.users++;return {...e.mesh,shape:name,stand:m.stand,bb:m.stand.box};
+};
+Renderer.prototype.freeMesh=function(m){const e=m.shape&&this.gunShapes?.get(m.shape);if(e){if(--e.users>0)return;this.gunShapes.delete(m.shape);}for(const k of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[k]);};
 // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) A ship whose model is still being made in the background is drawn as the outer skin that its own figures hold: the
 // armour's faces and the bodies without a skin, as the shots meet them (Core.surfaceShell, surface.bare), or, where they hold no skin, its height field. The model takes the place the moment it comes.
 const STAND='stand:';
@@ -7395,7 +7667,7 @@ function standGeometry(p){
 Renderer.prototype.standFleet=function(key,p){if(!key||this.fleetCache?.has(key)||this.fleetCache?.has(STAND+key))return false;const g=standGeometry(p);if(!g)return false;this.loadFleet(STAND+key,g);return true;};
 const fleetModel=(cache,key)=>cache?.get(key)||cache?.get(STAND+key);
 function dropStand(r,key){if(r.fleetCache.has(STAND+key)){const keep=new Set(r.fleetCache.keys());keep.delete(STAND+key);r.pruneFleet(keep);}}
-Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(const [k,a] of this.fleetCache)if(!keys.has(k)){for(const m of Object.values(a.meshes))for(const n of ['pos','nor','uv','col','idx'])this.gl.deleteBuffer(m[n]);if(a.decalTex){this.gl.deleteTexture(a.decalTex.a);this.ownedTextures.delete(a.decalTex.a);}this.fleetCache.delete(k);}};
+Renderer.prototype.pruneFleet=function(keys){if(!this.fleetCache)return;for(const [k,a] of this.fleetCache)if(!keys.has(k)){for(const m of Object.values(a.meshes))this.freeMesh(m);if(a.decalTex){this.gl.deleteTexture(a.decalTex.a);this.ownedTextures.delete(a.decalTex.a);}this.fleetCache.delete(k);}};
 // Runtime drive effects represent delivered propulsion output, never an idle
 // brightness or an assumed command when the caller has no live result.
 function fleetEngineOutput(u){return !u.wreck&&Number.isFinite(u.glow)?C.clamp(u.glow,0,1):0;}
@@ -7419,9 +7691,19 @@ function fleetFarPlane(r,fleet){
 // Where the rocks are is Core's (Rocks); here is how they look. Four shapes, each at five finenesses, drawn as many copies in one go; a rock gets the fineness its size on screen asks for.
 // px: a rock at least so many pixels across is drawn with so many cuts of the twenty-sided ball (20 · 4^cuts triangles).
 const ROCK_LOOK = Object.freeze({shapes: 4, px: Object.freeze([[340, 4], [120, 3], [34, 2], [9, 1], [0, 0]]), least: .7/* px: smaller ones are not drawn */, out: 1.35/* the most a shape stands out beyond its radius */});
-const VS_ROCK = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attribute vec4 aJ;attribute vec3 aK;uniform mat4 uVP;uniform vec3 uEye;varying vec3 vP;varying vec3 vN;varying vec3 vO;varying vec4 vJ;varying vec4 vK;
+const VS_ROCK = `attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aI;attribute vec4 aJ;attribute vec3 aK;uniform mat4 uVP;uniform vec3 uEye;
+#ifdef RING
+uniform vec3 uTile;uniform mat3 uRing;uniform vec4 uGrow;
+#endif
+varying vec3 vP;varying vec3 vN;varying vec3 vO;varying vec4 vJ;varying vec4 vK;
 vec3 spin(vec3 v,vec4 q){float c=cos(q.w),s=sin(q.w);return v*c+cross(q.xyz,v)*s+q.xyz*dot(q.xyz,v)*(1.0-c);}
-void main(){vN=aNor;vO=aPos*aI.w;vJ=aJ;vK=vec4(aK,length(aPos));vP=aI.xyz+spin(vO,aJ);gl_Position=uVP*vec4(uEye+vP,1.0);}`;
+void main(){vN=aNor;
+#ifdef RING
+ vec3 at=uTile+uRing*aI.xyz;float far=length(at),reach=uGrow.y*(0.4+0.6*fract(aK.x*5.7)),size=aI.w*uGrow.x*(1.0-smoothstep(0.75*reach,reach,far))*smoothstep(0.35,0.9,aI.w/(far*uGrow.z));/* ringGrow */vJ=vec4(uRing*aJ.xyz,aJ.w+aK.z*uGrow.w);vK=vec4(aK.xy,0.0,length(aPos));
+#else
+ vec3 at=aI.xyz;float size=aI.w;vJ=aJ;vK=vec4(aK,length(aPos));
+#endif
+ vO=aPos*size;vP=at+spin(vO,vJ);gl_Position=uVP*vec4(uEye+vP,1.0);}`;
 const FS_ROCK = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -7460,28 +7742,79 @@ function rockMesh(shape, cuts) {
  const out = {D, I: new Uint16Array(F.flat())}; rockMeshes.set(key, out); return out;
 }
 function rockPoint(B, p) { const l = Math.hypot(...p), n = p.map(v => v / l), r = B.R(n); B.V.push(n); B.at.push(n.map(v => v * r)); return B.V.length - 1; }
+// ---------- The rocks of a planet's ring, made where one comes near (2026-12-30, docs/ring-near-2026-12-30.md) ----------
+// Three sorts by size, each laid in squares of the ring's plane (side: cells of cell m, at most one rock in each); what lies in a square follows from its two numbers alone, so a place always has the same rocks. A square is made when the eye comes within the reach of its sort and let go
+// when it has left it; a rock grows from nothing at the end of the reach, so none appears at once. share: of the cells that hold a rock where the ring is thickest, as thick as a battle's own field (Core Rocks.RULES), whose place is left free (hole). near: closer than this a square's rocks are drawn one by one, each as fine as it needs.
+const BELT_ROCKS = Object.freeze({sorts: [{cell: 2000, d0: 260, d1: 700, share: .77, reach: 130000, near: 12000}, {cell: 4000, d0: 700, d1: 1700, share: .83, reach: 290000, near: 22000}, {cell: 7000, d0: 1700, d1: 4600, share: .83, reach: 720000, near: 40000}],
+  cells: 16, half: 4200/* m */, slope: 1.3, thin: .25/* how much is left of it away from a battle */, out: [55000, 210000]/* m from the battle's middle: from where to where it thins */, ms: 3/* a picture */, grow: .7/* s */});
+const ringStep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// How large a rock of r m is drawn d m off (1: whole), as VS_ROCK has it. own: its own number, by which it has its own reach, so that they thin out and end in no line.
+const ringGrow = (r, d, reach, pix, own) => (1 - ringStep(.75 * (reach *= .4 + .6 * (own * 5.7 % 1)), reach, d)) * ringStep(.35, .9, r / (d * pix));
+const ringNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), h = (p, q) => C.placeRand(i + p, j + q, 911); return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v; };
+// The rocks of one square: eleven numbers each (its place from the square's corner along the ring's two ways and its axis, r, the axis it turns about, where it stands in its turn, two of its looks, rad/s). in, out: the ring's edges (m from the planet's middle), hole: [x, z, r] or null.
+function ringRocks(k, i, j, W) {
+  const S = BELT_ROCKS.sorts[k], n = BELT_ROCKS.cells, side = S.cell * n, out = [], lo = Math.pow(S.d0, -BELT_ROCKS.slope), hi = Math.pow(S.d1, -BELT_ROCKS.slope), H = W.hole, near = H ? Math.hypot(Math.max(i * side - H[0], H[0] - (i + 1) * side, 0), Math.max(j * side - H[1], H[1] - (j + 1) * side, 0)) : Infinity, most = S.share * (1 - (1 - BELT_ROCKS.thin) * ringStep(...BELT_ROCKS.out, near));/* no more than this in any of its cells */
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+    const I = i * n + a, J = j * n + b; let c = 0; const rand = () => C.placeRand(I, J, 700 + k * 40 + c++), luck = rand(); if (luck > most) continue; const r = Math.pow(lo - rand() * (lo - hi), -1 / BELT_ROCKS.slope) / 2, room = Math.max(0, 1 - 2.7 * r / S.cell), x = (a + .5 + (rand() - .5) * room) * S.cell, z = (b + .5 + (rand() - .5) * room) * S.cell;
+    const X = i * side + x, Z = j * side + z, R = Math.hypot(X, Z), u = (R - W.in) / (W.out - W.in); if (!(u > 0 && u < 1)) continue; const d = H ? Math.hypot(X - H[0], Z - H[1]) : Infinity; if (H && d < H[2] + r) continue;
+    const thick = ringStep(0, .05, u) * (1 - ringStep(.92, 1, u)) * (1 - (1 - BELT_ROCKS.thin) * ringStep(...BELT_ROCKS.out, d)) * (d < BELT_ROCKS.out[0] ? 1 : Math.min(1, .45 + 1.1 * ringNoise(X / 70000, Z / 70000))); if (luck > S.share * thick) continue;
+    const y = rand() * 2 - 1, g = rand() * 6.2832, l = Math.sqrt(1 - y * y), phase = rand() * 6.283; out.push(x, (rand() + rand() - 1) * BELT_ROCKS.half, z, r, Math.cos(g) * l, y, Math.sin(g) * l, phase, phase * .159, rand(), (rand() * 2 - 1) * .012);
+  }
+  return new Float32Array(out);
+}
+// The squares about the eye: {tiles: [{at: its corner from the eye, near, far: how far off, S, D, n, buf, shape, grow}], ring: the ring's ways as a matrix} or null. q: the planet as the picture has it (belt, center, radius, axis, hole).
+Renderer.prototype.beltTiles = function (m, q) {
+  const b = q?.belt, gl = this.gl; let W = this.beltSet; if (!b || q.turn || q.veil) { if (W) this.dropBelt(); return null; }
+  const A = q.axis || [0, 1, 0], cr = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], dt = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2], u = cr(A, Math.abs(A[1]) < .9 ? [0, 1, 0] : [1, 0, 0]), l = Math.hypot(...u) || 1, Zw = u.map(v => v / l), Xw = cr(A, Zw), E = [0, 1, 2].map(i => m.eye[i] - q.center[i]);
+  const x = dt(E, Xw), y = dt(E, A), z = dt(E, Zw), R = Math.hypot(x, z), most = BELT_ROCKS.sorts[2].reach, h = q.hole ? [0, 1, 2].map(i => q.hole[0][i] - q.center[i]) : null, hole = h ? [dt(h, Xw), dt(h, Zw), q.hole[1]] : null;
+  if (Math.abs(y) > most || R < b[0] * q.radius - most || R > b[1] * q.radius + most) { if (W) this.dropBelt(); return null; }
+  const id = [q.radius, b[0], b[1], !!hole].join(); if (!W || W.id !== id || hole && Math.hypot(hole[0] - W.hole[0], hole[1] - W.hole[1]) > 50) { this.dropBelt(); W = this.beltSet = {id, hole, in: b[0] * q.radius, out: b[1] * q.radius, tiles: new Map()}; }
+  const now = performance.now(), list = [], want = [], O = BELT_ROCKS.half;
+  BELT_ROCKS.sorts.forEach((S, k) => { const side = S.cell * BELT_ROCKS.cells, i0 = Math.floor((x - S.reach) / side), i1 = Math.floor((x + S.reach) / side), j0 = Math.floor((z - S.reach) / side), j1 = Math.floor((z + S.reach) / side);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const dx = Math.max(i * side - x, x - (i + 1) * side, 0), dz = Math.max(j * side - z, z - (j + 1) * side, 0), near = Math.hypot(dx, Math.max(0, Math.abs(y) - O), dz); if (near > S.reach) continue; const key = k + ',' + i + ',' + j, T = W.tiles.get(key); if (T) { T.used = now; list.push(T); T.near = near; } else want.push([near / S.reach, key, k, i, j, near]); } });
+  if (want.length) { want.sort((a, c) => a[0] - c[0]); for (const [, key, k, i, j, near] of want) { const D = ringRocks(k, i, j, W), T = {k, i, j, D, n: D.length / 11, buf: null, shape: Math.floor(C.placeRand(i, j, 650 + k) * ROCK_LOOK.shapes), born: now, used: now, near}; if (T.n) { T.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, T.buf); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW); } W.tiles.set(key, T); list.push(T); if (performance.now() - now > BELT_ROCKS.ms) break; } }
+  for (const [key, T] of W.tiles) if (now - T.used > 4000) { if (T.buf) gl.deleteBuffer(T.buf); W.tiles.delete(key); }
+  let busy = false; const tiles = []; for (const T of list) { if (!T.n) continue; const S = BELT_ROCKS.sorts[T.k], side = S.cell * BELT_ROCKS.cells, X = T.i * side - x, Z = T.j * side - z, grow = ringStep(0, BELT_ROCKS.grow * 1000, now - T.born), mid = [X + side / 2, -y, Z + side / 2]; if (grow < 1) busy = true;
+    tiles.push({T, S, grow, near: T.near, far: Math.hypot(...mid) + side * .71 + O, ball: side * .71 + O + S.d1, at: [0, 1, 2].map(c => Xw[c] * X - A[c] * y + Zw[c] * Z), mid: [0, 1, 2].map(c => Xw[c] * mid[0] + A[c] * mid[1] + Zw[c] * mid[2])}); }
+  if (busy || want.length) this.onDecalsReady?.();/* another picture is wanted, though nothing else moves */
+  return {tiles, ring: [...Xw, ...A, ...Zw]};
+};
+Renderer.prototype.dropBelt = function () { const W = this.beltSet; if (!W) return; for (const T of W.tiles.values()) if (T.buf) this.gl.deleteBuffer(T.buf); this.beltSet = null; };
 // R: {list: [{pos, r, shape, axis, spin, phase, tone, heat?}] in the battle's frame, O, E: where that frame lies about the picture's middle, t: its clock}. Those beyond the picture's far plane go first, with a depth
 // of their own, as the great ring of the yards does.
-Renderer.prototype.drawRocks = function (m, R) {
- this.rocksDrawn = null; const gl = this.gl; if (!R?.list?.length) return; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X) return; if (this.prock === undefined) { try { this.prock = compile(gl, VS_ROCK, FS_ROCK); } catch (e) { console.error(e); this.prock = null; } } const p = this.prock; if (!p) return;
- const Q = this.rockSet || (this.rockSet = {mesh: new Map(), buf: gl.createBuffer(), F: new Float32Array(0)}), eye = m.eye, O = R.O, E = R.E, V = m.VP, focal = this.canvas.height / (2 * Math.tan(this.cam.fov / 2)), far = Math.max(this.cam.far || this.cam.r * 8 + 6000, this._fleetFar || 0) * .92;
+// ring: the squares of a planet's ring (beltTiles) or null: those near by rock by rock among the battle's own, the others a square at a time from what lies ready on the card.
+Renderer.prototype.drawRocks = function (m, R, ring) {
+ this.rocksDrawn = null; const gl = this.gl; if (!R?.list?.length && !ring?.tiles.length) return; if (this.inst === undefined) this.inst = gl.getExtension?.('ANGLE_instanced_arrays') || null; const X = this.inst; if (!X) return;
+ const make = (k, head) => { if (this[k] === undefined) { try { this[k] = compile(gl, head + VS_ROCK, FS_ROCK); } catch (e) { console.error(e); this[k] = null; } } return this[k]; }, p = make('prock', ''); if (!p) return;
+ const Q = this.rockSet || (this.rockSet = {mesh: new Map(), buf: gl.createBuffer(), F: new Float32Array(0)}), eye = m.eye, V = m.VP, focal = this.canvas.height / (2 * Math.tan(this.cam.fov / 2)), far = Math.max(this.cam.far || this.cam.r * 8 + 6000, this._fleetFar || 0) * .92, clock = R?.t || 0;
  const planes = [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, k]) => { const q = [0, 1, 2, 3].map(c => V[3 + 4 * c] + s * V[k + 4 * c]), l = Math.hypot(q[0], q[1], q[2]) || 1; return q.map(x => x / l); }), sets = new Map(), T = this.cam.target, tx = T[0] - eye[0], ty = T[1] - eye[1], tz = T[2] - eye[2], TL = tx * tx + ty * ty + tz * tz; let n = 0, near = Infinity, most = 0, built = false;
- for (const k of R.list) { const a = k.pos, x = O[0] + E[0] * a[0] + E[3] * a[1] + E[6] * a[2] - eye[0], y = O[1] + E[1] * a[0] + E[4] * a[1] + E[7] * a[2] - eye[1], z = O[2] + E[2] * a[0] + E[5] * a[1] + E[8] * a[2] - eye[2], d = Math.hypot(x, y, z), r = k.r * ROCK_LOOK.out, px = 2 * k.r / Math.max(k.r * .3, d - k.r) * focal; if (px < ROCK_LOOK.least || d < k.r * 1.3/* the eye is in it */) continue;
-  if (d * d < TL) { const u = (x * tx + y * ty + z * tz) / TL; if (u > 0 && u < 1 && d * d - u * u * TL < k.r * k.r) continue; }/* between the eye and what it looks at: left out, so that a ship followed is never lost behind a rock */
-  const wx = x + eye[0], wy = y + eye[1], wz = z + eye[2]; if (planes.some(q => q[0] * wx + q[1] * wy + q[2] * wz + q[3] < -r)) continue; const back = d + r > far; if (back) { near = Math.min(near, d - r); most = Math.max(most, d + r); }
-  const cuts = ROCK_LOOK.px.find(q => px >= q[0])[1], key = (back ? 100 : 0) + (k.shape % ROCK_LOOK.shapes) * 10 + cuts; let l = sets.get(key); if (!l) sets.set(key, l = []); l.push(k, x, y, z); n++; }
- if (!n) return; if (Q.F.length < n * 11) Q.F = new Float32Array(Math.ceil(n * 1.4) * 11); const F = Q.F, runs = []; let at = 0, tris = 0;
- for (const [key, l] of [...sets].sort((a, b) => b[0] - a[0])) { runs.push([key, at, l.length / 4]); for (let i = 0; i < l.length; i += 4, at++) { const k = l[i], a = k.axis; F.set([l[i + 1], l[i + 2], l[i + 3], k.r, E[0] * a[0] + E[3] * a[1] + E[6] * a[2], E[1] * a[0] + E[4] * a[1] + E[7] * a[2], E[2] * a[0] + E[5] * a[1] + E[8] * a[2], (k.phase + k.spin * R.t) % 6.2831853, k.phase * .159, k.tone, k.heat || 0], at * 11); } }
- gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.bufferData(gl.ARRAY_BUFFER, F.subarray(0, n * 11), gl.DYNAMIC_DRAW);
- const L = this.look || LOOKS.space, a = p.a, all = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = [['aI', 4, 0], ['aJ', 4, 16], ['aK', 3, 32]]; gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const k of all) gl.enableVertexAttribArray(a[k]); for (const [k] of many) X.vertexAttribDivisorANGLE(a[k], 1);
- gl.uniform3fv(p.u.uEye, eye); gl.uniform3fv(p.u.uSun, L.L1); gl.uniform3fv(p.u.uC1, L.C1); gl.uniform3fv(p.u.uSky, L.sky); gl.uniform3fv(p.u.uGnd, L.gnd); gl.uniform1f(p.u.uPix, 1 / focal);
- let deep = runs.length && runs[0][0] >= 100; if (deep) gl.uniformMatrix4fv(p.u.uVP, false, M4.mul(M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(20, near * .9), most * 1.02), m.V)); else gl.uniformMatrix4fv(p.u.uVP, false, V);
- for (const [key, first, count] of runs) { if (deep && key < 100) { deep = false; gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(p.u.uVP, false, V); } let id = key % 100; if (!Q.mesh.has(id) && id % 10 > 1) { let k = id - 1; while (k % 10 && !Q.mesh.has(k)) k--; if (!Q.mesh.has(k)) id += 1 - id % 10; else if (built) id = k; }/* one new fine mesh a picture; till it is there a coarser one of the same shape stands in, the first of which is quick to make */ let M = Q.mesh.get(id); if (!M) { built = built || id % 10 > 1; const g = rockMesh(Math.floor(id / 10), id % 10); M = {v: gl.createBuffer(), i: gl.createBuffer(), n: g.I.length}; gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.bufferData(gl.ARRAY_BUFFER, g.D, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.I, gl.STATIC_DRAW); Q.mesh.set(id, M); }
-  gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); for (const [k, w, o] of many) gl.vertexAttribPointer(a[k], w, gl.FLOAT, false, 44, first * 44 + o); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); X.drawElementsInstancedANGLE(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0, count); tris += M.n / 3 * count; }
+ const unseen = (x, y, z, r) => { const wx = x + eye[0], wy = y + eye[1], wz = z + eye[2]; return planes.some(q => q[0] * wx + q[1] * wy + q[2] * wz + q[3] < -r); }, fine = px => ROCK_LOOK.px.find(q => px >= q[0])[1];
+ // one rock at (x, y, z) from the eye, its axis (a, b, c) in the picture
+ const add = (x, y, z, kr, shape, a, b, c, turn, phase, tone, heat) => { const d = Math.hypot(x, y, z), r = kr * ROCK_LOOK.out, px = 2 * kr / Math.max(kr * .3, d - kr) * focal; if (px < ROCK_LOOK.least || d < kr * 1.3/* the eye is in it */) return;
+  if (d * d < TL) { const u = (x * tx + y * ty + z * tz) / TL; if (u > 0 && u < 1 && d * d - u * u * TL < kr * kr) return; }/* between the eye and what it looks at: left out, so that a ship followed is never lost behind a rock */
+  if (unseen(x, y, z, r)) return; const back = d + r > far; if (back) { near = Math.min(near, d - r); most = Math.max(most, d + r); }
+  const key = (back ? 100 : 0) + (shape % ROCK_LOOK.shapes) * 10 + fine(px); let l = sets.get(key); if (!l) sets.set(key, l = []); l.push(x, y, z, kr, a, b, c, turn % 6.2831853, phase * .159, tone, heat); n++; };
+ if (R?.list) { const O = R.O, E = R.E; for (const k of R.list) { const a = k.pos, w = k.axis; add(O[0] + E[0] * a[0] + E[3] * a[1] + E[6] * a[2] - eye[0], O[1] + E[1] * a[0] + E[4] * a[1] + E[7] * a[2] - eye[1], O[2] + E[2] * a[0] + E[5] * a[1] + E[8] * a[2] - eye[2], k.r, k.shape, E[0] * w[0] + E[3] * w[1] + E[6] * w[2], E[1] * w[0] + E[4] * w[1] + E[7] * w[2], E[2] * w[0] + E[5] * w[1] + E[8] * w[2], k.phase + k.spin * clock, k.phase, k.tone, k.heat || 0); } }
+ const whole = [], B = ring?.ring, pr = ring?.tiles.length ? make('pring', '#define RING\n') : null;
+ if (pr) for (const t of ring.tiles) { if (unseen(...t.mid, t.ball)) continue; const D = t.T.D, S = t.S;
+  if (t.near < S.near) { for (let i = 0; i < D.length; i += 11) { const x = t.at[0] + B[0] * D[i] + B[3] * D[i + 1] + B[6] * D[i + 2], y = t.at[1] + B[1] * D[i] + B[4] * D[i + 1] + B[7] * D[i + 2], z = t.at[2] + B[2] * D[i] + B[5] * D[i + 1] + B[8] * D[i + 2], r = D[i + 3] * t.grow * ringGrow(D[i + 3], Math.hypot(x, y, z), S.reach, 1 / focal, D[i + 8]), a = D[i + 4], b = D[i + 5], c = D[i + 6]; if (r > 0) add(x, y, z, r, t.T.shape, B[0] * a + B[3] * b + B[6] * c, B[1] * a + B[4] * b + B[7] * c, B[2] * a + B[5] * b + B[8] * c, D[i + 7] + D[i + 10] * clock, D[i + 7], D[i + 9], 0); } continue; }
+  const back = t.far > far; if (back) { near = Math.min(near, Math.max(1000, t.near - S.d1)); most = Math.max(most, t.far); } whole.push([(back ? 100 : 0) + t.T.shape * 10 + fine(.4 * S.d1 / Math.max(1, (t.near * 2 + t.far) / 3) * focal), t]); }
+ if (!n && !whole.length) return; if (Q.F.length < n * 11) Q.F = new Float32Array(Math.ceil(n * 1.4) * 11); const F = Q.F, runs = []; let at = 0, tris = 0, all = n;
+ for (const [key, l] of sets) { runs.push([key, null, at, l.length / 11]); F.set(l, at * 11); at += l.length / 11; }
+ for (const [key, t] of whole) { runs.push([key, t, 0, t.T.n]); all += t.T.n; }
+ runs.sort((a, b) => (b[0] >= 100) - (a[0] >= 100) || !!a[1] - !!b[1] || b[0] - a[0]);
+ gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); if (n) gl.bufferData(gl.ARRAY_BUFFER, F.subarray(0, n * 11), gl.DYNAMIC_DRAW);
+ const L = this.look || LOOKS.space, names = ['aPos', 'aNor', 'aI', 'aJ', 'aK'], many = [['aI', 4, 0], ['aJ', 4, 16], ['aK', 3, 32]], main = V, back = runs[0][0] >= 100 ? M4.mul(M4.persp(this.cam.fov, this.canvas.width / Math.max(1, this.canvas.height), Math.max(20, near * .9), most * 1.02), m.V) : null; let P = null, deep = !!back;
+ const use = q => { if (P) { for (const [k] of many) X.vertexAttribDivisorANGLE(P.a[k], 0); for (const k of names) gl.disableVertexAttribArray(P.a[k]); } P = q; if (!q) return; gl.useProgram(q.p); for (const k of names) gl.enableVertexAttribArray(q.a[k]); for (const [k] of many) X.vertexAttribDivisorANGLE(q.a[k], 1);
+  gl.uniform3fv(q.u.uEye, eye); gl.uniform3fv(q.u.uSun, L.L1); gl.uniform3fv(q.u.uC1, L.C1); gl.uniform3fv(q.u.uSky, L.sky); gl.uniform3fv(q.u.uGnd, L.gnd); gl.uniform1f(q.u.uPix, 1 / focal); if (q === pr) gl.uniformMatrix3fv(q.u.uRing, false, B); gl.uniformMatrix4fv(q.u.uVP, false, deep ? back : main); };
+ gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+ for (const [key, t, first, count] of runs) { if (deep && key < 100) { deep = false; gl.clear(gl.DEPTH_BUFFER_BIT); if (P) gl.uniformMatrix4fv(P.u.uVP, false, main); } if (P !== (t ? pr : p)) use(t ? pr : p); const a = P.a; let id = key % 100; if (!Q.mesh.has(id) && id % 10 > 1) { let k = id - 1; while (k % 10 && !Q.mesh.has(k)) k--; if (!Q.mesh.has(k)) id += 1 - id % 10; else if (built) id = k; }/* one new fine mesh a picture; till it is there a coarser one of the same shape stands in, the first of which is quick to make */ let M = Q.mesh.get(id); if (!M) { built = built || id % 10 > 1; const g = rockMesh(Math.floor(id / 10), id % 10); M = {v: gl.createBuffer(), i: gl.createBuffer(), n: g.I.length}; gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.bufferData(gl.ARRAY_BUFFER, g.D, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.I, gl.STATIC_DRAW); Q.mesh.set(id, M); }
+  if (t) { gl.uniform3fv(P.u.uTile, t.at); gl.uniform4f(P.u.uGrow, t.grow, t.S.reach, 1 / focal, clock); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, M.v); gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a.aNor, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, t ? t.T.buf : Q.buf); for (const [k, w, o] of many) gl.vertexAttribPointer(a[k], w, gl.FLOAT, false, 44, first * 44 + o); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.i); X.drawElementsInstancedANGLE(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0, count); tris += M.n / 3 * count; }
  if (deep) gl.clear(gl.DEPTH_BUFFER_BIT);
- for (const [k] of many) X.vertexAttribDivisorANGLE(a[k], 0); for (const k of all) gl.disableVertexAttribArray(a[k]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); this.rocksDrawn = {rocks: n, tris, calls: runs.length};
+ use(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); this.rocksDrawn = {rocks: all, tris, calls: runs.length};
 };
-Renderer.prototype.dropRocks = function () { const Q = this.rockSet, gl = this.gl; if (!Q) return; for (const M of Q.mesh.values()) { gl.deleteBuffer(M.v); gl.deleteBuffer(M.i); } gl.deleteBuffer(Q.buf); this.rockSet = null; };
+Renderer.prototype.dropRocks = function () { this.dropBelt(); const Q = this.rockSet, gl = this.gl; if (!Q) return; for (const M of Q.mesh.values()) { gl.deleteBuffer(M.v); gl.deleteBuffer(M.i); } gl.deleteBuffer(Q.buf); this.rockSet = null; };
 // ---------- The districts of a great hull (Core districtMap) ----------
 // 2026-12-27 (user「要塞は惑星と同じ仕組みを使えないか …場所場所にある数をバイオームとして生成させる。細部のトレンチなども同様に」): as in the planet's city, what stands at a place follows from the place's numbers (cityRand) and is made only
 // where the eye is near. The skin is cut into ever smaller squares: over the whole hull great slabs (level 0), then, nearer and nearer, pieces of 4 × 4 cells a quarter as large each time; the coarser ones stay under the finer.
@@ -7607,13 +7940,59 @@ Renderer.prototype.districtGunModel = function (kind) {
 Renderer.prototype.dropDistrictMesh = function (meshes, name) { const M = meshes[name], gl = this.gl; if (!M) return; for (const k of ['pos', 'nor', 'uv', 'col', 'idx']) if (M[k]) gl.deleteBuffer(M[k]); delete meshes[name]; };
 Renderer.prototype.dropDistrictSet = function (H, tag) { const Q = H?.districtSets?.get(tag); if (!Q) return; for (const e of Q.made.values()) this.dropDistrictMesh(Q.meshes, e.name); H.districtSets.delete(tag); };
 Renderer.prototype.dropDistricts = function (H) { if (!H?.districtSets) return; for (const [k, Q] of [...H.districtSets]) { this.dropDistrictSet(H, k); if (Q.D) Q.D._cells = null; } H.districtSets = null; };
+// ---------- the guns of a unit ----------
+// 2026-12-30 (docs/memory-2026-12-30.md) Every gun is drawn at the level that its own distance asks for (turretFarMesh), and those that share a shape and a level in one call: a ship of 356 guns took over a thousand
+// calls, each with its own places, buffers and colours to set.
+const GUN_ROW=24,GUN_ROWS=['aI0','aI1','aI2','aI3','aI4','aI5'];// what each gun brings: the rows of its place in the ship as built and of the one it has turned to
+class GunBatch{
+ constructor(r){this.r=r;this.buf=r.gl.createBuffer();this.all=new Float32Array(0);this.sets=[];this.free=[];}
+ // One gun's mesh: turned by Q about `rest` (in the ship's frame) and set down `shift` from its centre; tile: the shadow map it reads.
+ put(mm,name,tile,Q,rest,shift){
+  let s=null;for(const x of this.sets)if(x.mm.pos===mm.pos&&x.mm.from===mm.from&&x.tile?.M===tile?.M){s=x;break;}
+  if(!s){s=this.free.pop()||{rows:new Float32Array(GUN_ROW*8)};s.n=0;s.mm=mm;s.name=name;s.tile=tile;this.sets.push(s);}
+  if((s.n+1)*GUN_ROW>s.rows.length){const a=new Float32Array(s.rows.length*2);a.set(s.rows);s.rows=a;}
+  const F=s.rows,o=s.n++*GUN_ROW,{m,t}=mm.stand,x=t[0]-rest[0],y=t[1]-rest[1],z=t[2]-rest[2];
+  for(let i=0;i<3;i++){const k=o+i*4,q=k+12,a=Q[i],b=Q[i+3],c=Q[i+6];F[k]=m[i];F[k+1]=m[i+3];F[k+2]=m[i+6];F[k+3]=t[i];F[q]=a*m[0]+b*m[1]+c*m[2];F[q+1]=a*m[3]+b*m[4]+c*m[5];F[q+2]=a*m[6]+b*m[7]+c*m[8];F[q+3]=a*x+b*y+c*z+shift[i];}
+ }
+ // All that were put since the last time: p the program in use, one(set) draws a set; its places are bound by then.
+ run(p,one){
+  const gl=this.r.gl,X=this.r.inst,at=GUN_ROWS.map(k=>p.a[k]),on=at.filter(l=>l>=0);let n=0;for(const s of this.sets){s.at=n;n+=s.n;}
+  if(this.all.length<n*GUN_ROW)this.all=new Float32Array(Math.ceil(n*1.3)*GUN_ROW);for(const s of this.sets)this.all.set(s.rows.subarray(0,s.n*GUN_ROW),s.at*GUN_ROW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);gl.bufferData(gl.ARRAY_BUFFER,this.all.subarray(0,n*GUN_ROW),gl.DYNAMIC_DRAW);for(const l of on){gl.enableVertexAttribArray(l);X.vertexAttribDivisorANGLE(l,1);}
+  for(const s of this.sets){gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);at.forEach((l,i)=>{if(l>=0)gl.vertexAttribPointer(l,4,gl.FLOAT,false,GUN_ROW*4,(s.at*GUN_ROW+i*4)*4);});one(s);}
+  for(const l of on){X.vertexAttribDivisorANGLE(l,0);gl.disableVertexAttribArray(l);}this.free.push(...this.sets);this.sets.length=0;
+ }
+ call(mm,n){const gl=this.r.gl,from=mm.from||0;if(mm.flat)this.r.inst.drawArraysInstancedANGLE(gl.TRIANGLES,from,mm.count,n);else this.r.inst.drawElementsInstancedANGLE(gl.TRIANGLES,mm.count,mm.type,from*(mm.type===gl.UNSIGNED_INT?4:2),n);}
+}
+// list: where each turning part stands ({mesh, pivot, restPivot, rot}, as fleetTurretList gives it); center: the point of the ship that u.pos is; maps: whether what a joint or a wing carries reads the shadow map by its own place.
+function drawFleetGuns(r,m,a,u,R,center,list,maps=false){
+ if(!list.length)return;const tile=r.shTile,keep={off:r.off,modelCenter:r.modelCenter,modelRot:r.modelRot},eye=r.eye(),focal=r.canvas.height/(2*Math.tan((r.cam.fov||.72)/2)),many=a.shared&&!r.unitScl?r.gunBatch?.():null,of=n=>(a.turrets||[]).find(q=>q.mesh===n||q.bodyMesh===n||q.baseMesh===n);
+ for(const t of list){
+  if(!t.still&&holed(u.burns,t.pivot))continue;const X=t.still&&r.unitScl/* a ship drawn out by its jump: these go with it */,c=X?keep.modelCenter:center,shift=[t.pivot[0]*(X?X[0]:1)-c[0],t.pivot[1]-c[1],t.pivot[2]-c[2]],q=mat3Point(R,shift),at=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]],name=turretFarMesh(a,t.mesh,sightDist(r,at,eye),X?focal*Math.max(...X):focal);if(name===null)continue;
+  if(X)Object.assign(r,keep);else{r.off=at;r.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;r.modelRot=mat3Mul(R,t.rot);}
+  if(maps&&(tile?.linkM||tile?.foilM)){const g=of(t.mesh),M=tile.linkM?tile.linkM[g?.link]:tile.foilM[g?.foilId];r.shTile=M?{...tile,M}:tile;}
+  const mm=many&&r.meshes[name];if(!mm?.shape||r.hidden?.[name]){r.drawMesh(name,m,1);continue;}if(mm.count&&!meshOutsideView(r,mm,m))many.put(mm,name,r.shTile,t.rot,r.modelCenter,shift);
+ }
+ r.off=u.pos;r.modelRot=R;if(many?.sets.length){r.gl.useProgram(r.pguns.p);many.run(r.pguns,s=>{r.many=s;r.shTile=s.tile;try{r.drawSpans(s.name,m,1);}finally{r.many=null;}});}
+ r.shTile=tile;Object.assign(r,keep);
+}
+// The guns that never turn are a part of the hull under them. Where the program of wrecks draws that hull (its pieces; one with holes in it, or heated by the air), it draws these guns too, each by itself, as far as it does more to them
+// than blacken them: those that a tear runs through or a hole reaches, and all of them where the fire eats the piece or the air heats it. The rest go with those of other places, with the same soot (uSoot). list: those of this piece or hull.
+function drawStillGuns(r,m,a,u,R,center,list,maps=false){
+ if(!list.length)return;const W=r.piece,O=W?(r.wreckProgram()?W.B.O:null):r.hurt,all=W?.gone>0||O&&(u.hot||!(a.shared&&r.gunBatch?.())),eye=r.eye(),focal=r.canvas.height/(2*Math.tan((r.cam.fov||.72)/2)),rest=[];
+ for(const t of list){
+  if(!all&&!W?.B.lists[t.mesh]&&!(O&&holeAt(u.burns,r.meshes[t.mesh]?.bb))){rest.push(t);continue;}
+  const q=mat3Point(R,t.pivot.map((v,i)=>v-center[i]));if(turretFarMesh(a,t.mesh,sightDist(r,q.map((v,i)=>u.pos[i]+v),eye),focal)!==null)r.drawMesh(t.mesh,m,1);
+ }
+ r.piece=null;r.hurt=null;r.soot=O;try{drawFleetGuns(r,m,a,u,R,center,rest,maps);}finally{r.soot=null;}
+}
 Renderer.prototype.drawFleet=function(m,opt){
  const gl=this.gl,old=this.meshes,off=this.off,shields=[],specks=[],farPlane=this._fleetFar>0?this._fleetFar:fleetFarPlane(this,opt.fleet)/* draw() has it for this frame; a direct call computes it */,speckFar=farPlane*.9;gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);this.clip=null;
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
  const eye=this.eye(),vd=(()=>{const t=this.cam.target||[0,0,0],d=[t[0]-eye[0],t[1]-eye[1],t[2]-eye[2]],l=Math.hypot(...d)||1;return [d[0]/l,d[1]/l,d[2]/l];})(),focal=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2)),SHELL=['hull','struct','plate','surfaceArmor','refHull','refStruct'],FULL=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar'],OUTER=FULL.filter(n=>!['gen','shield','hyper','hangar'].includes(n));this.lodSkipped=0;
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
  let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=fleetModel(this.fleetCache,u.key);if(!a?.bounds)continue;const turned=fleetFoilMoving(a,u);if(turned&&(!u.foilShade||u.links))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,F:turned?foilShade(a,u):null,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
- if(opt.rocks)this.drawRocks(m,opt.rocks);/* 2026-12-27, before the hulls: the far ones clear the depth */
+ {const ring=!opt.ground&&!opt.hyper&&(opt.planet?.belt||this.beltSet)?this.beltTiles(m,opt.planet):null;if(opt.rocks||ring)this.drawRocks(m,opt.rocks,ring);}/* 2026-12-27, before the hulls: the far ones clear the depth */
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */if(opt.harbor)this.drawHarbor(m,opt.harbor,opt.ground);/* 2026-12-30 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
  this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
@@ -7637,11 +8016,11 @@ Renderer.prototype.drawFleet=function(m,opt){
    if(!lod){gl.disable(gl.CULL_FACE);for(const name of foil.meshes)if(['fits','refFits'].includes(foil.kinds?.[name]||MESH_SOURCE[name]))this.drawMesh(name,m,1);gl.enable(gl.CULL_FACE);}
    this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.unitScl=scale;this.linkSet=K;this.shTile=tile;
   }
-  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);this.linkSet=null;this.piece=null;this.hurt=null;/* 2026-12-25 the turrets that stood on this piece go with it */for(const t of u.turrets||[]){if(holed(u.burns,t.pivot))continue;const q=rv([t.pivot[0]-center[0],t.pivot[1]-center[1],t.pivot[2]-center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-eye[0],this.off[1]-eye[1],this.off[2]-eye[2]),focal),m,1);}if(!u.piece&&!u.clip&&(!u.only||u.only.includes(-1)))for(const door of a.doors||[]){this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.drawMesh(door.name,m,1,0);}/* a hull that goes down whole keeps its hatches, shut */this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
-  for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
+  if(lod||u.wreck){if(u.wreck&&!lod){gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);const W=u.piece;this.linkSet=null;drawStillGuns(this,m,a,u,R,center,stillTurrets(a).filter(t=>W?W.B.lists[t.mesh]||W.B.guns?.[t.mesh]===W.i:!u.only||u.only.includes(-1)));this.piece=null;this.hurt=null;/* 2026-12-25 the turrets that stood on this piece go with it */drawFleetGuns(this,m,a,u,R,center,u.turrets||[]);if(!u.piece&&!u.clip&&(!u.only||u.only.includes(-1)))for(const door of a.doors||[]){this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;this.drawMesh(door.name,m,1,0);}/* a hull that goes down whole keeps its hatches, shut */this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}this.linkSet=null;this.piece=null;this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;gl.enable(gl.CULL_FACE);continue;}
+  for(const door of a.doors||[]){const delta=[0,0,0],opening=fleetHatchOpening(u,door,opt.mode);if(door.flap&&opening>0){const F=flapPose({rot:R,off:u.pos,center},door.flap,opening),tile=this.shTile;this.off=F.off;this.modelCenter=F.center;this.modelRot=F.rot;if(tile?.M)this.shTile={...tile,M:M4.mul(tile.M,F.T)};this.drawMesh(door.name,m,1,0);this.shTile=tile;this.modelCenter=center;this.modelRot=u.rot||null;continue;}if(door.slat)C.slatOffset(door.slat,opening).forEach((v,k)=>{delta[k]=v;});else delta[door.axis]=door.side*door.travel*opening;const q=rv(delta);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.drawMesh(door.name,m,1,0);}this.off=u.pos;
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);this.drawMesh('hatchOpen',m,1);gl.disable(gl.POLYGON_OFFSET_FILL);shields.push({u,a,names:['hatchRay',...(a.rays||[]).filter(r=>fleetHatchOpening(u,r,opt.mode)>0).map(r=>r.name)]});gl.disable(gl.CULL_FACE);this.drawMesh('fits',m,1);this.drawMesh('refFits',m,1);
   this.linkSet=null;/* a turret comes with its whole pose */
-  if(!lod&&sx<1.02){const tile=this.shTile,linkOf=n=>(a.turrets||[]).find(r=>r.mesh===n||r.bodyMesh===n||r.baseMesh===n)?.link,fe=this.eye(),ff=this.canvas.height/(2*Math.tan((this.cam.fov||.72)/2));this.hurt=null;for(const t of fleetTurretList(a,u)){if(holed(u.burns,t.pivot))continue;const q=rv([t.pivot[0]-a.center[0],t.pivot[1]-a.center[1],t.pivot[2]-a.center[2]]);this.off=[u.pos[0]+q[0],u.pos[1]+q[1],u.pos[2]+q[2]];this.modelCenter=t.restPivot||(a.turrets||[]).find(rest=>rest.mesh===t.mesh)?.pivot||t.pivot;this.modelRot=mat3Mul(R,t.rot);if(tile?.linkM){const M=tile.linkM[linkOf(t.mesh)];this.shTile=M?{...tile,M}:tile;}else if(tile?.foilM){const M=tile.foilM[(a.turrets||[]).find(r=>r.mesh===t.mesh||r.bodyMesh===t.mesh||r.baseMesh===t.mesh)?.foilId];this.shTile=M?{...tile,M}:tile;}this.drawMesh(turretFarMesh(a,t.mesh,Math.hypot(this.off[0]-fe[0],this.off[1]-fe[1],this.off[2]-fe[2]),ff),m,1);}this.shTile=tile;this.off=u.pos;this.modelCenter=center;this.modelRot=u.rot||null;}
+  if(!lod){const cut=!!this.hurt,guns=sx<1.02?fleetTurretList(a,u):stillTurrets(a);if(cut)drawStillGuns(this,m,a,u,R,a.center,guns.filter(t=>t.still),true);this.hurt=null;drawFleetGuns(this,m,a,u,R,a.center,cut?guns.filter(t=>!t.still):guns,true);}
   this.unitScl=null;this.unitFlash=0;this.clip=this.clipLo=this.seam=null;this.char=0;this.burns=null;this.hurt=null;this.unitMove=null;
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
@@ -7754,7 +8133,7 @@ class CompatRenderer {
   this.kind='compat';this.disposed=false;this.meshes={};this.lines={};this.points={};this.fleetCache=new Map();
   this.off=[0,0,0];this.cam={th:.85,ph:1.05,r:1500,target:[0,0,0],fov:.72};this.frames=0;
  }
- upload(name,g){this.meshes[name]={geo:g,count:g.previewActiveIndices===0?0:g.ni};}
+ upload(name,g){if(g.sets)g=gunsStanding(g);this.meshes[name]={geo:g,count:g.previewActiveIndices===0?0:g.ni,...(g.each?{each:g.each,units:g.each.length-1}:{})};}
  setLines(name,data){this.lines[name]=data;}
  setPoints(name,pos,col,size){this.points[name]={pos,col,size};}
  setBars(){}
@@ -7783,8 +8162,8 @@ class CompatRenderer {
  loadFleet(key,data){
   if(this.fleetCache.has(key))return this.fleetCache.get(key);
   const meshes={},extra=[];
-  for(const [name,m] of Object.entries(data.meshes)){if(!m.geo)continue;const item={geo:m.geo,count:m.geo.ni};if(name.startsWith('slideDoor')||name.startsWith('refSlideDoor'))extra.push({name,...item});else meshes[name]=item;}
-  const asset={meshes,extra,doors:data.doors||[],rays:data.rays||[],foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,bounds:data.bounds,length:data.length,glow:data.glow||[],lights:data.lights};this.fleetCache.set(key,asset);dropStand(this,key);return asset;
+  for(const [name,m] of Object.entries(data.meshes)){if(!m.geo||GUN_LEVEL.test(name)/* it draws every gun as it is */)continue;const item={geo:standingGeo(m,true),count:m.geo.ni};if(name.startsWith('slideDoor')||name.startsWith('refSlideDoor'))extra.push({name,...item});else meshes[name]=item;}
+  const asset={meshes,extra,doors:data.doors||[],rays:data.rays||[],foils:data.foils||[],links:data.links||[],rig:data.rig||null,turrets:data.turrets||[],guns:data.guns||[],surfaceTurrets:!!data.surfaceTurrets,center:data.center,bounds:data.bounds,length:data.length,glow:data.glow||[],lights:data.lights};this.fleetCache.set(key,asset);dropStand(this,key);return asset;
  }
  pruneFleet(keys){for(const key of this.fleetCache.keys())if(!keys.has(key))this.fleetCache.delete(key);}
  standFleet(key,p){return Renderer.prototype.standFleet.call(this,key,p);}
@@ -7796,7 +8175,7 @@ class CompatRenderer {
   for(let y=0;y<h;y++){const t=y/h;for(let x=0;x<w;x++){const k=(y*w+x)*4;pixels[k]=Math.round(10-4*t);pixels[k+1]=Math.round(17-5*t);pixels[k+2]=Math.round(25-7*t);pixels[k+3]=255;}}
   if(opt.ground)groundBackdrop(pixels,w,h,m,opt.ground);
   this._frame={w,h,m,pixels,depth,hidden:opt.fleet?null:opt.hidden};this.portColor=opt.lights==='off'?null:SHIP_LIGHTS[opt.lights]||SHIP_LIGHTS.white;
-  const external=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar','fits','refFits','hatchOpen','hatchRay','preview','previewRef','previewFits','previewRefFits'];
+  const external=['hull','struct','plate','surfaceArmor','surfaceDevices','surfaceDetail','refHull','refStruct','refHatches','gen','shield','hyper','engine','refEngine','nozzle','hangar','fits','fitGuns','refFits','hatchOpen','hatchRay','preview','previewRef','previewFits','previewRefFits'];
   const inside=['plant','refPlant','interior'];
   if(opt.fleet){const eye=this.eye(),focal=h/(2*Math.tan((this.cam.fov||.72)/2)),shell=new Set(['hull','struct','plate','surfaceArmor','refHull','refStruct']);this.lodSkipped=0;for(const unit of opt.fleet){
    if(unit.dead||unit.hidden)continue;const a=fleetModel(this.fleetCache,unit.key);if(!a)continue;this.portColor=a.lights==='off'?null:SHIP_LIGHTS[a.lights]||SHIP_LIGHTS.white;
@@ -7804,14 +8183,13 @@ class CompatRenderer {
    const R=unit.rot||yawMatrix(unit.yaw||0),sx=unit.stretch||1,center=sx!==1&&a.bounds?[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]]:unit.center||a.center;
    const base={off:unit.pos,center:[center[0]/sx,center[1],center[2]],rot:mat3Mul(R,[sx,0,0,0,1,0,0,0,1])};
    const K=sx===1?linkSet(a,unit.links,{rot:R,off:unit.pos,center},unit.only):null;
-   if(unit.piece){const {B,i}=unit.piece;for(const name of names){const l=B.lists[name],q=l?.runs[i],g=a.meshes[name]?.geo;if(q&&g)for(const [s,n,cell]of [[q[0],q[1],null],[q[2],q[3],{B,i}]])if(n)this.rasterMesh({...g,idx:l.idx.subarray(s,s+n),ni:n},name,1,null,{...base,both:true,cell});}continue;}/* 2026-12-25 a piece of a wreck: straight tears, no glow */
+   const guns=(list,mid)=>{for(const t of list){const v=C.sub(t.pivot,mid),rest=t.restPivot||(a.turrets||[]).find(q=>q.mesh===t.mesh)?.pivot||t.pivot;this.rasterMesh(a.meshes[t.mesh]?.geo,t.mesh.startsWith('ref')?'refFits':'fits',1,null,t.still&&sx!==1?base:{off:C.add(unit.pos,mat3Point(R,v)),center:rest,rot:mat3Mul(R,t.rot)});}};
+   if(unit.piece){const {B,i}=unit.piece;for(const name of [...names,...stillTurrets(a).map(t=>t.mesh)]){const l=B.lists[name],q=l?.runs[i],g=a.meshes[name]?.geo;if(q&&g)for(const [s,n,cell]of [[q[0],q[1],null],[q[2],q[3],{B,i}]])if(n)this.rasterMesh({...g,idx:l.idx.subarray(s,s+n),ni:n},name.startsWith('gun_')?'fits':name,1,null,{...base,both:true,cell});}guns([...(unit.turrets||[]),...stillTurrets(a).filter(t=>B.guns?.[t.mesh]===i)],center);continue;}/* 2026-12-25 a piece of a wreck: straight tears, no glow; 2026-12-30 with the guns that stand on it */
    for(const name of names)this.rasterLinks(K,a.meshes[name]?.geo,name,name==='hatchRay'?.5:1,null,base);
-   if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.flap&&opening>0){this.rasterMesh(e.geo,'hull',1,null,flapPose(base,door.flap,opening));continue;}delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
+   if(!lod)for(const e of a.extra||[]){const door=a.doors.find(d=>d.name===e.name),delta=[0,0,0];if(door){const opening=fleetHatchOpening(unit,door,opt.mode);if(door.flap&&opening>0){this.rasterMesh(e.geo,'hull',1,null,flapPose(base,door.flap,opening));continue;}if(door.slat)C.slatOffset(door.slat,opening).forEach((v,k)=>{delta[k]=v;});else delta[door.axis]=door.side*door.travel*opening;}this.rasterMesh(e.geo,e.name.startsWith('ref')?'refFits':'hull',1,null,{...base,off:C.add(unit.pos,mat3Point(R,delta))});}
    if(!lod)for(const ray of a.rays||[])if(fleetHatchOpening(unit,ray,opt.mode)>0)this.rasterMesh(a.meshes[ray.name]?.geo,'hatchRay',.5,null,base);
    for(const foil of a.foils||[]){const pose=fleetFoilPose(a,unit,foil,center);for(const name of foil.meshes){const source=foil.kinds?.[name]||name;if(names.includes(source))this.rasterLinks(K&&linkSet(a,unit.links,pose,unit.only),a.meshes[name]?.geo,source,1,null,pose,name);}}
-   if(!lod)for(const t of fleetTurretList(a,unit)){const v=C.sub(t.pivot,a.center),rest=t.restPivot||(a.turrets||[]).find(q=>q.mesh===t.mesh)?.pivot||t.pivot;
-    this.rasterMesh(a.meshes[t.mesh]?.geo,t.mesh.startsWith('ref')?'refFits':'fits',1,null,{off:C.add(unit.pos,mat3Point(R,v)),center:rest,rot:mat3Mul(R,t.rot)});
-   }
+   if(!lod)guns(fleetTurretList(a,unit),a.center);
    for(const t of unit.targets||[])this.rasterMesh(a.meshes.trialTarget?.geo,'fits',1,null,{off:t.pos,center:[0,0,0],rot:t.rot||MAT3_I});
   }}
   else {
@@ -7844,7 +8222,7 @@ class CompatRenderer {
   if(!g?.ni)return;const colScale=REFERENCE_SHADED.has(name)||name==='refEngine'?2:1;const {w,h,m,pixels,depth}=this._frame,off=transform?.off||this.off,center=transform?.center||[0,0,0],R=transform?.rot||yawMatrix(transform?.yaw||0),M=m.VP;
   const projected=new Float32Array(g.n*4);
   for(let i=0;i<g.n;i++){const ax=g.pos[i*3]-center[0],ay=g.pos[i*3+1]-center[1],az=g.pos[i*3+2]-center[2],x=R[0]*ax+R[3]*ay+R[6]*az+off[0],y=R[1]*ax+R[4]*ay+R[7]*az+off[1],z=R[2]*ax+R[5]*ay+R[8]*az+off[2];const cw=M[3]*x+M[7]*y+M[11]*z+M[15],k=i*4;projected[k]=((M[0]*x+M[4]*y+M[8]*z+M[12])/cw+1)*w*.5;projected[k+1]=(1-(M[1]*x+M[5]*y+M[9]*z+M[13])/cw)*h*.5;projected[k+2]=(M[2]*x+M[6]*y+M[10]*z+M[14])/cw;projected[k+3]=cw;}
-  const hidden = this._frame.hidden?.[name],cell=transform?.cell;
+  const hidden = gunSpans(g,this._frame.hidden?.[name]),cell=transform?.cell;
   let interval = 0;
   for(let t=0;t<g.ni;t+=3){
    if (hidden) {
@@ -7856,7 +8234,7 @@ class CompatRenderer {
    if(clip&&[0,1,2].some(ax=>g.pos[a*3+ax]>clip[ax]&&g.pos[b*3+ax]>clip[ax]&&g.pos[c*3+ax]>clip[ax]))continue;
    const ax=projected[ai],ay=projected[ai+1],bx=projected[bi],by=projected[bi+1],cx=projected[ci],cy=projected[ci+1];
    const det=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);if(!Number.isFinite(det)||Math.abs(det)<.001)continue;
-   const back=transform?.both&&det>0;if(!clip&&!back&&(alpha===1||name==='armorPlates'||name==='platePick')&&det>0&&!['fits','refFits','previewFits','previewRefFits','hatchRay'].includes(name))continue;
+   const back=transform?.both&&det>0;if(!clip&&!back&&(alpha===1||name==='armorPlates'||name==='platePick')&&det>0&&!['fits','fitGuns','refFits','previewFits','previewRefFits','hatchRay'].includes(name))continue;
    const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));if(x1<x0||y1<y0)continue;
    const nx=(g.nor[a*3]+g.nor[b*3]+g.nor[c*3])/381,ny=(g.nor[a*3+1]+g.nor[b*3+1]+g.nor[c*3+1])/381,nz=(g.nor[a*3+2]+g.nor[b*3+2]+g.nor[c*3+2])/381;
    // Normals follow the same full ship/turret rotation as the vertices.
@@ -8932,6 +9310,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {linkSpans, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
