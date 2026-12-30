@@ -12608,21 +12608,31 @@ function trialSetCam(mode){
  if(mode==='cockpit'){if(was!=='cockpit')trial.chaseR=c.r;c.th=Math.PI;c.ph=Math.PI/2;}
  else{if(was==='cockpit'&&trial.chaseR)c.r=trial.chaseR;c.th=Math.PI;c.ph=TRIAL_CAM_PH;delete c.near;}
 }
-// 2026-12-30 (docs/jump-blocked-2026-12-30.md, user「敵艦が出てくるまで遅すぎない？」) The ship the view is on has just been halted by an enemy in its way: the view turns to him, once.
+// 2026-12-30 (docs/jump-blocked-2026-12-30.md, user「敵艦が出てくるまで遅すぎない？」「不自然にカメラ移動があるのは何故？」) The ship the view is on has just been halted by an enemy in its way: the eye goes round her in one
+// sweep, drawing back a little, until he is in the picture past her. It sets out as she slows down out of hyperspace, and a hand on the view ends it.
+const HALT_TURN={s:2.4/* ★ s, on the clock on the wall */,back:1.25/* ★ how much further off it ends */};
 function haltLook(){
- const B=trial.battle,q=trial.rts;if(!B?.rts||!q?.w||trial.jump||trial.cine||trial.opening?.on)return;const u=B.spectate?q.w.units.get(B.follow):B.me;if(!u||u.emergencyStop==null||B.haltSeen===u.id+':'+u.emergencyStop||u.warp||u.sys!==q.sys)return;
+ const B=trial.battle,q=trial.rts,j=trial.jump,coming=!!(j?.follow&&j.arrived&&j.halted&&j.phase!=='tunnel');if(!B?.rts||!q?.w||j&&!coming||trial.cine||trial.opening?.on)return;const u=coming?q.w.units.get(j.uid):B.spectate?q.w.units.get(B.follow):B.me;if(!u||u.emergencyStop==null||B.haltSeen===u.id+':'+u.emergencyStop||u.warp&&!coming||u.sys!==q.sys)return;
  if(q.w.time-u.emergencyStop>8){B.haltSeen=u.id+':'+u.emergencyStop;return;}
  let near=null,nd=3e4;for(const e of R.systemUnits(q.w,q.sys)){if(e.side===u.side||C.craftUnit(e)||!R.fighting(e)||!voy3DSeen(e))continue;const d=C.len(e.pos.map((x,i)=>x-u.pos[i]));if(d<nd){nd=d;near=e;}}
- if(near){B.haltSeen=u.id+':'+u.emergencyStop;trial.lookAt={...near,pos:near.pos.slice(),past:true,own:R.systemUnits(q.w,q.sys).filter(e=>e.side===u.side&&e!==u&&!C.craftUnit(e)&&R.alive(e))};}
+ if(near){B.haltSeen=u.id+':'+u.emergencyStop;trial.haltTurn={e:near,sys:q.sys,uid:u.id,own:R.systemUnits(q.w,q.sys).filter(e=>e.side===u.side&&e!==u&&!C.craftUnit(e)&&R.alive(e)),t:0};}
 }
 // How far to the side the eye goes for that look (rad): he stands right of the middle (the reports and the hit card are on the left), unless one of the ship's own fleet, there already or about to come out, stands before
-// him: then the nearest side from which none does, or the one from which they cover him least.
-function haltSide(t,c){
- const at=x=>trialApplyT(trial.camF,tv.sub(spaceWorld(x),trial.P)),foe=at(t),L=t.p?.len||0,th=Math.atan2(-foe[2],-foe[0]),own=(t.own||[]).map(q=>({p:at(q),L:q.p?.len||0}));let best=.2,least=-Infinity;
+// him: then the nearest side from which none does, or the one from which they cover him least. t: {pos (the world's), p, own}, from: where the ship is, or is coming to a halt.
+function haltSide(t,c,from){
+ const at=x=>trialApplyT(trial.camF,tv.sub(spaceWorld(x),from)),foe=at(t),L=t.p?.len||0,th=Math.atan2(-foe[2],-foe[0]),own=(t.own||[]).map(q=>({p:at(q),L:q.p?.len||0}));let best=.2,least=-Infinity;
  for(const k of [.2,.45,.7,-.35,-.6,1,-.9,1.3]){const a=th-k,eye=[c.r*Math.sin(c.ph)*Math.cos(a),c.r*Math.cos(c.ph),c.r*Math.sin(c.ph)*Math.sin(a)],f=tv.sub(foe,eye),fd=tv.len(f);
   const free=own.reduce((m,q)=>{const v=tv.sub(q.p,eye),d=tv.len(v);if(d>fd+L)return m;/* behind him */return Math.min(m,Math.acos(C.clamp(tv.dot(v,f)/Math.max(1,d*fd),-1,1))-Math.atan2(q.L*.45,d)-Math.atan2(L*.35,fd));},Infinity);
   if(free>=0)return k;if(free>least){least=free;best=k;}}
  return best;
+}
+// One picture's part of that sweep: slow at both ends, the short way round, towards where he is now.
+function haltTurnStep(c,dt){
+ const h=trial.haltTurn;if(!h)return;const w=trial.rts?.w,u=w?.units.get(h.uid),B=trial.battle;
+ if(!u||!R.alive(u)||!h.e.pos||trial.rts.sys!==h.sys||trial.cine||B?.spectate&&(B.follow!==h.uid||B.followSq!=null||trial.specCam==='fleet')||h.last&&(c.th!==h.last[0]||c.ph!==h.last[1]||c.r!==h.last[2])){trial.haltTurn=null;return;}
+ const from=trial.jump?.to||trial.P,wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));if(!h.from)h.from=[c.th,c.ph,c.r];const far=trialCamRange(h.from[2]*HALT_TURN.back);
+ const loc=trialApplyT(trial.camF,tv.norm(tv.sub(spaceWorld(h.e),from))),ph=C.clamp(Math.acos(C.clamp(-loc[1],-1,1))-.2,.12,2.9);if(h.side==null)h.side=haltSide({...h.e,own:h.own},{r:far,ph},from);
+ h.t+=dt;const x=Math.min(1,h.t/HALT_TURN.s),k=x*x*x*(10-15*x+6*x*x);c.th=h.from[0]+wrap(Math.atan2(-loc[2],-loc[0])-h.side-h.from[0])*k;c.ph=h.from[1]+(ph-h.from[1])*k;c.r=trialCamRange(h.from[2]*Math.pow(far/h.from[2],k));h.last=[c.th,c.ph,c.r];if(x>=1)trial.haltTurn=null;
 }
 function trialCamera(dt){
  if(trial.opening?.end)Object.assign(view.cam,trial.opening.end);/* 2026-12-30 while a battle opens the usual view is worked out as ever, and the eye is then set on its way there (openingEye) */
@@ -12634,9 +12644,9 @@ function trialCamera(dt){
  // The cockpit is fixed to the airframe; the chase camera stays close behind a craft's quick turns.
  if(!trial.camF||eye)trial.camF=[...F];else if(trialFast()||trial.jump?.phase==='tunnel'||(trial.spectate&&(trial.specCam==='free'||trial.specCam==='fleet'))){}else{const k=1-Math.exp(-dt*(trial.craft&&trial.camMode==='ship'?12:4)),x=tv.add(trialCol(trial.camF,0),tv.add(trialCol(F,0),trialCol(trial.camF,0),-1),k),y=tv.add(trialCol(trial.camF,1),tv.add(trialCol(F,1),trialCol(trial.camF,1),-1),k);trial.camF=trialFrame(x,y);}
  const c=view.cam;c.frame=trial.camF;c.ortho=false;if(typeof trialViewStep==='function'&&!trial.spectate)trialViewStep(c,dt);
- // Joining a battle: the view turns once toward the nearest enemy. 2026-12-30 So it does as the ship it is on is halted by one in its way (haltLook): past the ship, a little from above and from the side, or she would stand before him.
- if(!eye)haltLook();
- if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1))-(t.past?.2:0);c.th=Math.atan2(-loc[2],-loc[0])-(t.past?haltSide(t,c):0);}
+ // Joining a battle: the view turns once toward the nearest enemy. 2026-12-30 So it does as the ship it is on is halted by one in its way, in one sweep (haltLook).
+ if(!eye){haltLook();haltTurnStep(c,dt);}else trial.haltTurn=null;
+ if(trial.lookAt){const t=trial.lookAt;trial.lookAt=null;const d=tv.norm(tv.sub(spaceWorld(t),trial.P)),loc=trialApplyT(trial.camF,d);c.ph=Math.acos(C.clamp(-loc[1],-1,1));c.th=Math.atan2(-loc[2],-loc[0]);}
  if(typeof camp!=='undefined'&&camp.fly){campCamera(c,dt);return;}/* PLAN-019 the shuttle's window */
  // From the cockpit the eye stays put and a drag turns the head: the orbit centre is put ahead of the eye.
  if(eye){c.r=TRIAL_EYE_R;c.ph=C.clamp(c.ph,.12,2.9);c.near=eye.near;c.far=Math.max(90000,trial.p.len*30);const s=Math.sin(c.ph);c.target=tv.sub(eye.pos,trialApply(trial.camF,[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)]));return;}
@@ -24338,7 +24348,7 @@ function voyFollowStep(j, dt) {
   // Out with it come only the ships of its turn; the rest of the group stream in after, seen from outside.
   const t0 = f.warp?.t ?? 1;j.with = new Set(R.systemUnits(w, f.sys).filter(u => u === f || u.group === j.gid && u.warp && Math.abs(u.warp.t - t0) < 1e-3).map(u => u.id));
   j.arrived = true;j.halted = f.emergencyStop != null && w.time - f.emergencyStop < 8 ? 2.6 : 0;/* how much faster the view comes out with a ship halted at her exit: she lies there after 1 s and the fight is on, while the view took 2.9 s and showed the enemy only after his first salvoes (2026-12-30) */voySpectateRebase(f);const B = trial.battle;
-  j.dir = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]);j.v1 = Math.max(150, (f.p.maxSpeed || 0) * .3);j.end = Math.max(j.t, 1.2) + JUMP.close;j.mates = [];
+  j.dir = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]);j.v1 = Math.max(150, (f.p.maxSpeed || 0) * .3);j.end = Math.max(j.t, 1.2) + JUMP.close;j.mates = [];for (const id of j.with) (B.came ||= new Set()).add(id);/* 2026-12-31 the ride itself shows them come out: they do not do so a second time when it is over (the ship was gone from the picture for half a second, halted in her way) */
   trial.R = trialFrame(j.dir, tv.norm(spaceWorld(f)));trial.camF = trialFrame(j.dir, tv.norm(spaceWorld(f)));
  }
  if (j.arrived) { j.to = spaceWorld(f); if (j.phase === 'arrive') { trial.P = j.to; trial.V = spaceVel(f); } else trialReversion(); }

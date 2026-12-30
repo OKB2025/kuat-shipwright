@@ -70,3 +70,24 @@ test('a ship that has not come out yet is not there to be hit',()=>{
  const late=us.find(x=>x.warp?.t<0);assert.ok(late,'one is still to come');const before=JSON.stringify([late.sec,late.zi]);const hit=()=>{for(const x of us)x.extra=Object.assign(C.combatIncoming(),{});C.combatAdd(late.extra,late,late.pos,{direct:1e9,shot:1e9});};
  hit();R.tick(w,.05);assert.ok(late.warp?.t<0);assert.equal(JSON.stringify([late.sec,late.zi]),before,'unhurt');
 });
+// user「ハイパースペース内を走ってるなら敵艦の位置を通っても無視できる。ぶつかるのは入る前の加速する時と出た時の減速が効かない時」
+test('only where it runs in real space is it told of an enemy or stopped by him: the burst (94,000 km) and the way in from the edge; in hyperspace, in the systems it passes, he is nothing to it',()=>{
+ assert.ok(Math.abs(R.BURST_WAY-9.37e7)<1e5);
+ for(const [t,bars] of [[R.BURST_WAY-1e6,true],[R.BURST_WAY+1e6,false]]){const {w,u,e,g,h,home,other,v,right}=world(1,false);put(g,u,home,at(v,-4.7e7,right,0));put(h,e,home,at(v,t-4.7e7,right,4000));assert.equal(R.jumpWarnings(w,g.id,other).some(q=>q.kind==='fleet'),bars,'at '+t);}
+ const {w,u,e,g,h}=world(1,false),n=w.sector.systems.length;let path=null;for(let a=0;a<n&&!path;a++)for(let b=0;b<n&&!path;b++){const p=a!==b&&R.routeItinerary(w.sector,a,b)?.segments;if(p?.length===1&&p[0].path.length===3)path=p[0].path;}assert.ok(path,'a jump that passes a system');
+ const [from,mid,to]=path,S=w.sector.systems,v=C.norm([S[to].pos[0]-S[mid].pos[0],0,S[to].pos[1]-S[mid].pos[1]]),fw=C.norm([S[mid].pos[0]-S[from].pos[0],0,S[mid].pos[1]-S[from].pos[1]]);
+ put(g,u,from,[0,0,0]);u.yaw=Math.atan2(fw[2],fw[0]);put(h,e,mid,at(v,0,[-v[2],0,v[0]],0));assert.equal(R.jumpWarnings(w,g.id,to).length,0);
+ start(w,g,[u],to);for(let i=0;i<200&&u.sys!=null;i++)R.tick(w,.05);assert.equal(u.sys,null);assert.equal(g.transit.path.join(),path.join());for(let i=0;i<4e5&&u.sys==null;i++){g.transit&&(w.time=Math.max(w.time,g.transit.t1-1));R.tick(w,.25);if(u.sys===mid)break;}assert.equal(u.sys,to);assert.equal(u.emergencyStop,undefined);
+});
+// user「不自然にカメラ移動があるのは何故？」: the view went to him in one picture, and the ship herself was gone from it for half a second.
+test('the eye goes round to the one in the way in one sweep, from where it was, without a jump, and has him in the picture; a hand on the view ends it',()=>{
+ const app=require('node:fs').readFileSync(path.join(root,'js/app.js'),'utf8'),vm=require('node:vm'),i=app.indexOf('const HALT_TURN='),j=app.indexOf('function trialCamera(dt){',i);assert.ok(i>0&&j>i);
+ const tv={add:(a,b,k=1)=>a.map((x,n)=>x+b[n]*k),sub:(a,b)=>a.map((x,n)=>x-b[n]),scale:(a,k)=>a.map(x=>x*k),dot:C.dot,len:C.len,norm:C.norm};
+ for(const pos of [[2000,0,-2400],[2500,300,1500],[3000,-200,0]])for(const hand of [false,true]){
+  const u={id:'a',side:0,sys:1,pos:[0,0,0],emergencyStop:10,warp:{t:.1},p:{len:1436}},e={id:'e',side:1,sys:1,pos,p:{len:1600}},m={id:'b',side:0,sys:1,pos:[-300,0,2400],p:{len:1200}},units=[u,e,m],w={time:10.1,units:new Map(units.map(x=>[x.id,x]))},trial={battle:{rts:true,spectate:true,follow:'a',followSq:null},rts:{w,sys:1},jump:{follow:true,arrived:true,halted:2.6,phase:'tunnel',uid:'a',to:[0,0,0]},P:[-9e6,0,0],camF:[1,0,0,0,1,0,0,0,1]};
+  const cx=vm.createContext({Math,Map,trial,tv,C,R:{systemUnits:()=>units,fighting:()=>true,alive:()=>true},voy3DSeen:()=>true,spaceWorld:x=>x.pos,trialApplyT:(F,x)=>x,trialCamRange:r=>r});vm.runInContext(app.slice(i,j)+';this.o={haltLook,haltTurnStep};',cx);
+  const c={th:Math.PI,ph:1.54,r:2700},was=[];cx.o.haltLook();assert.equal(trial.haltTurn,undefined,'not in the tunnel');trial.jump.phase='exit';
+  for(let k=0;k<120;k++){if(k===30){trial.jump=null;trial.P=[0,0,0];u.warp=null;}cx.o.haltLook();if(hand&&k===40)c.th+=.1;const b=[c.th,c.ph,c.r];cx.o.haltTurnStep(c,1/30);assert.ok(Math.abs(c.th-b[0])<.07&&Math.abs(c.ph-b[1])<.02&&c.r/b[2]<1.03,'no jump at '+k);was.push(c.th);if(hand&&k>=40){assert.equal(trial.haltTurn??null,null);assert.equal(c.th,b[0]);}}
+  if(hand)continue;assert.equal(trial.haltTurn,null);const s=Math.sin(c.ph),eye=[c.r*s*Math.cos(c.th),c.r*Math.cos(c.ph),c.r*s*Math.sin(c.th)],a=C.norm(C.scale?C.scale(eye,-1):eye.map(x=>-x)),b=C.norm(C.sub(pos,eye));assert.ok(Math.acos(C.dot(a,b))<.6,'he is in the picture');assert.ok(c.r>2700,'and it has drawn back');}
+ assert.ok(/for \(const id of j\.with\) \(B\.came \|\|= new Set\(\)\)\.add\(id\)/.test(app),'who came out with the ride does not come out again');
+});
