@@ -289,6 +289,18 @@
    "source_sha256": "b214820f3826177897df10c50b40850b9f262ff4fc4a4b63643aec48bc4f7610",
    "source_bytes": 291588
   },
+  "deathstar": {
+   "file": "assets/source/examples/deathstar.json.gz",
+   "gzip_sha256": "f8e1be7920b9e87eb1ea49b135ded17094fedf653d5efd053626832ac8f2f8db",
+   "source_sha256": "0e6050914e050e06d0b2d1b8f30e5b03748cf322bd21371eeb4f2fece4249395",
+   "source_bytes": 1460414
+  },
+  "deathstar_guns": {
+   "file": "assets/source/examples/deathstar_guns.json.gz",
+   "gzip_sha256": "9585173c2a483e9b41179085d29c44dc7803b22308cb3570a9b27bae9e7992e7",
+   "source_sha256": "f102510e7939a948bee5af61e2b45d87a162dd550c7937377d5de173a9b8c7f3",
+   "source_bytes": 1573220
+  },
   "defender_cruiser": {
    "file": "assets/source/examples/defender_cruiser.json.gz",
    "gzip_sha256": "998f7d1f0f72284b91a793523a904ea04fa7ffeca21e98b20403bf73f4058450",
