@@ -138,6 +138,7 @@ test('battalions from two ships: the ship stands apart from the battalion, and n
 test('a ship with several regiments: battalion, ship and regiment each stand by themselves, so that the number is not cut off',()=>{
  const s=siege({two:true,regiments:3}).open(),rows=plain(s.run('OPR.rows')),many=rows.filter(r=>r.reg);assert.ok(new Set(many.map(r=>r.reg)).size>=3);
  for(const r of many){assert.match(r.bn,/^第\d+大隊$/);assert.equal(r.name,[r.of,r.reg,r.bn].filter(Boolean).join(' '));}
+ assert.equal(KSI18n.english('第2連隊'),'Regiment 2');
  s.press('tab:supply');assert.match(s.html(),/<b>第\d+大隊<small>P<\/small><small>第1連隊<\/small><\/b>/);s.press('tab:roles');assert.match(s.html(),/<b>第\d+大隊<\/b><small><span>P<\/span><span>第1連隊<\/span>/);
 });
 test('where they land and what lies behind an objective go by the field itself, one without an edge too',()=>{
