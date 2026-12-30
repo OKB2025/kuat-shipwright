@@ -32,5 +32,5 @@ jobs:
           (python3 -m http.server --directory $D 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           mkdir -p out
-          export NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.group }} PIC_LOG=1 VER=new
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.group }} PIC_LOG=1 VER=new LANES=3 MIN=16
           case $GROUP in take*) node scripts/ship-pictures.cjs --out out --take endurance --part 0/1;; *) node .github/ui-shots/ui-shots.cjs http://127.0.0.1:8765/;; esac
