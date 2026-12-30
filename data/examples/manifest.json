@@ -16,7 +16,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "e9d02e6f74a84a48d6c1e891d613edd2d43928b8e575bdc4f0df71111ba2c6fb"
+    "sha256": "e4bc31eabb638682f93d4de9a86f3e605bf8559cf9b95be468cab7a971e52046"
    }
   },
   "a_wing_remodel": {
@@ -110,7 +110,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "cb141bf29434910b0b072bb1505a4cbe58f655ab4f361326eec03b12a4fadaac"
+    "sha256": "fdb94a10bfcffb46212fdb36bb52f7531f766641297891186ed260a5422da040"
    }
   },
   "aril_freighter": {
@@ -518,7 +518,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "84faac7f416e4448216b9dab26fcd1a8aa75ad256efc29962ede39f4cf653e51"
+    "sha256": "54ad57c85eef5b84abe2dfe0872dbe0a304d38c973787ab7cef5c920eea62be3"
    }
   },
   "brahatok": {
@@ -662,7 +662,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "62341b5a0250c3b035c3e58ee1ede9d8b205475c7bd1c4122fe850b3342a103a"
+    "sha256": "d55eab2d786c1beddc07b759e1d7284bb224d1c6f4ab1147e3e5dec7c6821590"
    }
   },
   "btl_b": {
@@ -679,7 +679,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "d0673f38b308e0afd28b2e8c57d9a3d4aa92755f9084aab006bfc0c0986b8fa1"
+    "sha256": "37f6245f9a90c81213099bb9dc32e50e76a66b7dbbee4821ae61dc90d6d1c805"
    }
   },
   "bulk_freighter": {
@@ -865,7 +865,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "fb7aabce614a2749441f21bc947fee2bdf6038651986e5e972d2de4318b1c677"
+    "sha256": "677fe4c1323a12f40142d78a727e97bfd9a1cb2f7fc58f022c32047576b8756f"
    }
   },
   "compellor": {
@@ -1060,7 +1060,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "34d7a7f79d035cba8fcfa00e8c606c583b1999d12f0e25aaaf787c632fcfeb04"
+    "sha256": "8eae7635426f89c74905565c0c02b462cb82ed7d77292743949771800a0be4cf"
    }
   },
   "droid_tri_fighter": {
@@ -1077,7 +1077,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "daf268ed0d7b1b90649a63c8bf575d2f03a9df19ee042d33b8fb35dd6a4aa247"
+    "sha256": "7a98afb57e7ec8b4148b1ad7e0ff1eef27bcbe72f6a57c39ac621b5e2d1c1f16"
    }
   },
   "dsd1": {
@@ -1436,7 +1436,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "239c159eac713d0566fd7a814553d64556347ee8b2210d3ac394f0b616c19f51"
+    "sha256": "e4c4e1900258e068ee74af5c6527bcb448e3ea010e22f54c43e85d2af96d761c"
    }
   },
   "ig_227": {
@@ -1637,7 +1637,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "3d88d042b0038201f0282a373382ba65c0770a5d7ba6d34c041508aeda5acaa0"
+    "sha256": "ee638dec33edb97284c808ac160bf056913d41de3be877471eef3f4ee895a5f7"
    }
   },
   "k7_nubian": {
@@ -1842,7 +1842,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "846d102196f2c5ceb690b4b3054505f9796f01ab1f1d0b5fc31153af511ea6da"
+    "sha256": "4c48051462edc27058e393e236da0ca66189902b950cb391693285d14dcebb13"
    }
   },
   "lm_432": {
@@ -2110,7 +2110,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "ac92329abd8992d5ebf5facd39d5bbd5e8023ff712288da7ebbf274d508f12db"
+    "sha256": "122b97e9230769538e7217472c0eba55bb5ccca86c7ceac2cba3a761557cfe87"
    }
   },
   "og_9": {
@@ -2301,7 +2301,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "35f3fa5d36011836b3d15a02756faea6b610ac27fd2fc56a912c3de31b5374dd"
+    "sha256": "58f9b1b81cc9a1ab6d35dc8f8e5b87dc050d734601e268d57309883a14b5a78c"
    }
   },
   "sabre_tank": {
@@ -2405,7 +2405,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "7cd76916c487a795550ea082bb2d90d3583370ca544e0c5beb77af70fd289560"
+    "sha256": "4213b5ed22a80a1347b87aa0d864060ca8eee1584896f7bcc2fcc9b21b733fc6"
    }
   },
   "sheathipede_shuttle": {
@@ -2422,7 +2422,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "33b1df8bad8f6062269ebc1cccb0f2464efd388841520806f7a70224a5f87297"
+    "sha256": "587b6b955d2a6503b779330fa7b7891029a7892cc5fa6d1e65cd8b67a06066fd"
    }
   },
   "skipray": {
@@ -2697,7 +2697,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "854c2c1c8828f5d3932099b577ac401d53b88361f7540f49eb43b144075ea7c6"
+    "sha256": "40a230cabaceccc175cdfe30479584cbae4258372239e7899e3df321e7bff88b"
    }
   },
   "tie_d": {
@@ -2714,7 +2714,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "c48e16a8ec5d17a4fac21b73a886ae0037fcd19508c57cbd47794993baf76c1c"
+    "sha256": "b49257d1f9921bed60bc0fce33476c57e3b822e52fd891fb3b2a3f5296a942c8"
    }
   },
   "tie_in_remodel": {
@@ -2731,7 +2731,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "aebcb0552758b41a174684529771fda39912fedd0279fb11386bdf4946c53bdf"
+    "sha256": "404a8a474f8b55ad030c2c00f83c3a056e588c0cab0fd14540bdc8e23c8d549f"
    }
   },
   "tie_ln_remodel": {
@@ -2748,7 +2748,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "4c23660fcec4e9869765c859beb245535ef03169701e434a93e1769483cd0200"
+    "sha256": "02190d512e4a33c5af291c2764c93e2f34fe17fd864c800b7d36db26325bca3d"
    }
   },
   "tie_sa": {
@@ -2765,7 +2765,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "443cf5a6256d8d8e03cb5f32477468c71053153f043b7d3fc69da974099e560c"
+    "sha256": "5713bcc1b72e12c64cba11b03d2220dabbf457fa48d3f991b73aaf30bb703709"
    }
   },
   "ton_falk": {
@@ -2839,7 +2839,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "a99bd87e906ba357f69bf88bc55d1a440a33129e958b9d1ed2b9ca46b44d4556"
+    "sha256": "471be9b8d6a808fe50ec69ad97edebd0cea018cf8eb5523e5c9125c624ff08be"
    }
   },
   "v_19_torrent_remodel": {
@@ -2856,7 +2856,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "b99df26bc4578e13f46cd2e0599dbe39ecd6954584aa46babdf9e05819d54bf0"
+    "sha256": "4df74ada7a7cb99fdeb80d5238a2e32094ccd9243b01e321699aa909555def4a"
    }
   },
   "v_wing_remodel": {
@@ -2873,7 +2873,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "21a8977f8299039333246174c260cfb10e33efa8a22e921d4251be88e27211be"
+    "sha256": "39d4dda86f0fe9392745b15537f52dc80efaeb957bc5dd0ff458d703d33712ab"
    }
   },
   "vcx100": {
@@ -2991,7 +2991,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "8d7d5de767f671c09e66b0cbe267f0f2aeaf60500aa79d8f23ba4c4ba31af579"
+    "sha256": "e590f38fb8f8e5a1bf4c292377910091f7ab442bb2debf23c2cad5abe71a6f8a"
    }
   },
   "x_wing_remodel": {
@@ -3008,7 +3008,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "a13e013b500faedb0f3a0142f0d42c672e194c13bdf242e085b165ad55d2c967"
+    "sha256": "e63e79ea5ede347ed3b556b91d2b72e3641995bff7337aa80cab9cda5c435531"
    }
   },
   "yt1300": {
