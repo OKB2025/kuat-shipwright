@@ -17463,6 +17463,8 @@ const voyModelNow=p=>({profileVersion:p.profileVersion,costVersion:C.COST_MODEL?
 // fleet.figures for the model that follows (fleetAssetLoad): the profile is tens of megabytes and is sent once.
 const voyFiguresAsked=new Map();
 function voyFiguresAsk(source){let q=voyFiguresAsked.get(source);if(!q){q=YardEngineClient.request('figures',{key:source});q.catch(()=>{});voyFiguresAsked.set(source,q);}return q;}
+// 2026-12-30 Asked for together: one after another, each waited for the screen to take in a whole ship's model that was made beside it (9 s a design on a slow device; docs/belt-base-2026-12-30.md).
+function voyFiguresAhead(keys){for(const k of new Set(keys))if(k&&fleetExampleData(k)&&!k.includes('#')&&voyProfileStale(voyDesign(k))&&!voy.pending.has(k)&&!fleet.assets.get(k)?.stats)voyFiguresAsk(k);}
 async function voyExampleFigures(previous,source){
  let f=null;try{f=await voyFiguresAsk(source);}catch(e){console.warn('example figures',source,e?.message);}finally{voyFiguresAsked.delete(source);}
  if(!f?.profile)return null;const p=C.emptyDesignProfile(f.profile),d={...previous,key:source,name:p.name||previous.name,cls:f.cls??previous.cls,p,info:f.info?R.withDoctrine(f.info,voyDoctrineOf(previous.base||source)):previous.info,doctrineSet:!!previous.doctrineSet,anyFaction:false,model:voyModelNow(p),planned:f.planned||null,src:'example'};
@@ -19255,7 +19257,7 @@ function voyPrewarmSetup() {
  const s = voy.setup;if (!s || voy.w) return;const keys = [];
  for (const t of voySortieTgs(s)) for (const sh of t.ships) for (const x of [sh, ...(sh.carried || [])]) { const d = voyShipDesign(x);if (d && !keys.includes(d.key)) keys.push(d.key); }
  // 2026-12-28 The figures of both sides' ships are read first, beside the models: the battle waits for them alone (voyRequireProfiles).
- const both = new Set([...keys, ...voyFoeTgs(s).flatMap(t => t.ships).map(sh => voyShipDesign(sh)?.key)]);for (const k of [...both].slice(0, 24)) if (k && fleetExampleData(k) && !k.includes('#') && voyProfileStale(voyDesign(k)) && !voy.pending.has(k)) voyFiguresAsk(k);
+ voyFiguresAhead([...[...new Set([...keys, ...voyFoeTgs(s).flatMap(t => t.ships).map(sh => voyShipDesign(sh)?.key)])].slice(0, 24), ...voyConvoyProfileKeys([{faction: s.own}, {faction: s.foe}]), s.siege?.base]);
  voyPrewarm('setup', keys.slice(0, 16).map(k => ({k})));
 }
 // The 3D models of every design in the battle are built in the background, so
