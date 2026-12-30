@@ -1030,6 +1030,7 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 #fleetHud .chip.primary,.fleet-map-commands .chip.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}#fleetHud .chip.primary:disabled,.fleet-map-commands .chip.primary:disabled{opacity:.45}
 .th-cine{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}#trialHud.cine .th-cine{opacity:1}.th-cine .bar{position:absolute;left:0;right:0;height:9cqh;background:#000}.th-cine .bar.top{top:0}.th-cine .bar.bot{bottom:0}.th-cine b{position:absolute;left:16px;right:16px;bottom:calc(4.5cqh - .6em);text-align:center;font:600 13px/1.2 var(--font-display);letter-spacing:.3em;color:#dfe9f0}
 #trialHud.cine>:not(.th-cine):not(.th-flash):not(.th-hit){opacity:0;transition:opacity .3s}
+#trialHud.opening>*{opacity:0!important}#trialHud.opened>*{transition:opacity .7s ease-out}#openingSkip{position:absolute;inset:0;z-index:7;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
 /* ---------- 航行: fleet setup, operational and tactical maps ---------- */
 .tmenu-group{display:grid}.tmenu-group[hidden]{display:none}
 .tmenu.tbig b{font-size:24px;letter-spacing:.14em}.tmenu.tbig{padding-top:20px;padding-bottom:20px}

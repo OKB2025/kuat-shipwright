@@ -16840,6 +16840,7 @@ Object.assign(root.KS_EN.messages,{
  "ここで戦う": "Fight Here",
  "{0}か所": "{0}",
  "{0}の戦域": "{0} theater",
- "{0}から出発": "Depart from {0}"
+ "{0}から出発": "Depart from {0}",
+ "場面を飛ばす": "Skip this scene"
 });
 })(typeof window!=='undefined'?window:globalThis);
