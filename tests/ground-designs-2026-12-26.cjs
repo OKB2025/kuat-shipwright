@@ -34,7 +34,7 @@ test('a design stands for the type of its side, legs and height, and only for th
   assert.equal(p.weapons.length,g.guns.length);const own=G.vehicleProfile('dv_'+ref);assert.deepEqual([own.ref,own.hp,own.drive],[ref,g.hp,p.drive]);
   // What the type takes in a hold stays; the design is chosen by its type.
   assert.deepEqual(plain(R.VEHICLES[type].dims),plain(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES[type].size,C.vehicleStowSize(C.VEHICLE_TYPES[type].dims));assert.equal(R.VEHICLES['dv_'+ref].ref,ref);assert.equal(R.vehicleServes('dv_'+ref,'empire'),false);assert.equal(R.vehicleServes(type,'empire'),true);}
- for(const k of ['itt','apc'])assert.equal(G.vehicleProfile(k).ref,'chariot_lavr_apc','2026-12-28 the old name reads as the design');for(const k of ['t47','t2b','droideka','at_xx']/* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): was with itt *//* 2026-12-27 tx130 and aat go by designs of their own now (docs/ground-every-vehicle-2026-12-27.md) */.filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
+ for(const k of ['itt','apc'])assert.equal(G.vehicleProfile(k).ref,'chariot_lavr_apc','2026-12-28 the old name reads as the design');for(const k of ['t47','droideka','at_xx']/* 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md): the T2-B goes by its own design (was: with them) *//* 2026-12-28 expectation changed (user「砲塔無しのシャリオットのAPCタイプを作って」, docs/table-craft-to-designs-2026-12-28.md): was with itt *//* 2026-12-27 tx130 and aat go by designs of their own now (docs/ground-every-vehicle-2026-12-27.md) */.filter(k=>R.VEHICLES[k]))assert.equal(G.vehicleProfile(k).ref,null,k);
  // Without records every type is the generic body it was; a design registered later is taken up at once.
  const bare=runtime(false),B=bare.G.vehicleProfile('atat');assert.deepEqual([B.ref,B.hp,B.legs,plain(B.armor)],[null,874,4,{front:40,side:25,rear:15}]);
  const g=plain(bundled('at_at')),put=(ref,o,faction='empire')=>bare.R.registerDesignVehicle({ref,name:ref,faction,ground:{...g,...o}});
@@ -45,7 +45,7 @@ test('a design stands for the type of its side, legs and height, and only for th
 test('guns and plates are on one scale, and the vehicles\' guns differ as their energies do',()=>{
  for(const kt of [36,118.28,522,1000])near(C.groundBolt(kt/1e9).pen,100*C.armorNeed(kt/1e9)/C.ARMOR_DENSITY.max,.5,kt+' kt');
  const cannon=G.groundWeapon('claser');assert.deepEqual([cannon.pen,cannon.dmg,cannon.range,cannon.mw],[98,14,860,1]);
- const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,142,90/* 152 before 2026-12-27, when it got the guns of its design; the AAT's 200 */,135/* the Fractalsponge AT-AT's; 161 the one before it */,107]);
+ const main=k=>G.vehicleProfile(k).weapons.reduce((a,w)=>w.ammo||a&&a.dmg>=w.dmg?a:w,null),pens=['atst','t2b','tx130','atat','aat'].map(k=>main(k).pen);assert.deepEqual(pens,[88,92/* 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md) the guns of the user's T2-B, 98 kt; 142 before */,90/* 152 before 2026-12-27, when it got the guns of its design; the AAT's 200 */,135/* the Fractalsponge AT-AT's; 161 the one before it */,107]);
  for(const k of G.EXAMPLE_KEYS)for(const w of G.vehicleProfile(k).weapons)assert.ok(w.pen>=30&&w.range>=600&&w.dmg>=8,`${k} ${w.name} ${w.pen} ${w.range}`);
  // A gun of twice the size bores deeper and reaches farther.
  const small=G.groundWeapon('claserH',.5),big=G.groundWeapon('claserH',2);assert.ok(big.pen>small.pen&&big.dmg>small.dmg&&big.range>small.range&&big.mw>small.mw);
@@ -54,7 +54,7 @@ test('the AT-AT is heavily armoured, but heavy guns bring it down',()=>{/* user 
  const at=G.vehicleProfile('atat'),st=G.vehicleProfile('atst'),heavy=at.weapons[0],t2b=G.vehicleProfile('t2b').weapons[0],speeder=G.vehicleProfile('t47').weapons[0],fort=G.groundWeapon('ltl',.3),rocket=G.INFANTRY?.trooper.at||{pen:30,dmg:28};
  // 2026-12-27: the Fractalsponge AT-AT's plates are 9 to 31 % thicker and its own guns lighter, so its own guns need 42 to 118 hits on it (24 to 33 before) and a T2-B's 40 to 96.
  const table=Object.fromEntries(Object.entries({heavy,t2b,speeder,fort,rocket}).map(([k,w])=>[k,['front','side','rear'].map(f=>[hits(w,at,f),hits(w,st,f)])]));
- assert.ok(table.heavy.every(([a,s])=>a>20&&a<130&&s<=6),JSON.stringify(table));assert.ok(table.t2b.every(([a,s])=>a>30&&a<110&&s<=6));assert.ok(table.fort.every(([a])=>a<30));
+ assert.ok(table.heavy.every(([a,s])=>a>20&&a<130&&s<=6),JSON.stringify(table));assert.ok(table.t2b.every(([a,s])=>a>300&&a<600&&s<=8),JSON.stringify(table.t2b))/* 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md) the T2-B has the guns of its design, 98 kt, which do not go through an AT-AT's plates: 357 to 545 hits, 7 on an AT-ST; as figures alone it needed 40 to 96 */;assert.ok(table.fort.every(([a])=>a<30));
  assert.ok(table.speeder[0][0]>200&&table.speeder[1][0]>100&&table.speeder[2][0]>200,'a snowspeeder\'s guns do next to nothing');assert.ok(table.rocket.every(([a])=>a>1000),'nor does a rocket');assert.ok(table.rocket.every(([,s])=>s<=4),'which is made for a scout walker');
 });
 test('the seats of the vehicles are room for men, and only as far as men were to come',()=>{

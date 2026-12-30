@@ -5403,7 +5403,13 @@ function routeBuriedApparatus(ship,result){
 // 2026-12-27 A door with a colour of its own (h.paint): its leaves take it, its frame a darker shade, and leaves and frame are as thick and as wide as the opening is large, not the two metres of a ship's gate (a shuttle's door is no larger than that).
 const doorCol=h=>typeof h.paint==='string'&&/^#[0-9a-f]{6}$/i.test(h.paint)?[1,3,5].map(i=>parseInt(h.paint.slice(i,i+2),16)):null;
 const doorScale=b=>{const s=[0,1,2].map(i=>b[i+3]-b[i]).sort((a,c)=>a-c)[1];return C.clamp(s/24,.05,1);};
+// 2026-12-30 (user「フラップドアで降りれるように修正すればいいのでは？」) The leaf of a man's door (Core HAND_DOOR_M2) without a colour of its own is what the design has there, in the colours of its parts and as thick as it is: a ship's leaf would stand .2 m out of so small a vehicle.
+function meshHandDoor(ship,h,panel,open){
+ const T=panel.tris,g=new Geo(T.length/3*2+16),turn=(i,off)=>{const q=[0,1,2].map(k=>T[i+k]+h.n[k]*off);return panel.flap&&open?C.flapPoint(q,panel.flap,open):q;};let at=0;
+ for(const [id,n] of panel.by){const p=ship.parts.find(q=>q.id===id),col=doorCol({paint:p?.paint})||[174,180,184],end=at+n*9;for(;at<end;at+=9){triangleMesh(g,[0,3,6].flatMap(j=>turn(at+j,0)),col,42);triangleMesh(g,[0,6,3].flatMap(j=>turn(at+j,-.004)),col,42);}}return g;
+}
 function meshSlidingHatchPanel(ship,h,panel,open=0){
+ if(panel.by&&!h.paint&&C.hatchLeafM2(h)<=C.HAND_DOOR_M2)return meshHandDoor(ship,h,panel,open);
   const own=doorCol(h),ob=own&&C.openingBounds(ship,h),sc=ob?doorScale(ob):1,shade=k=>own.map(v=>Math.round(v*k));
   const g=new Geo(panel.tris.length/3+100),T=panel.tris,offset=[0,0,0],edges=new Map(),face=own?own:ship.paint==='republic'&&h.face==='top'?[132,48,56]:ship.paint==='dark'?[103,116,129]:ship.paint==='cis'?PANEL_CIS:[174,180,184];if(!panel.flap)offset[panel.axis]=panel.side*panel.travel*C.clamp(open,0,1);
   const flap=panel.flap/* #87 a flap leaf turns about its hinge instead of sliding */,point=(i,lift)=>{const q=[T[i],T[i+1],T[i+2]].map((v,k)=>v+offset[k]+h.n[k]*lift);return flap?C.flapPoint(q,flap,open):q;},thick=flap&&T.length?C.sub(C.flapPoint(C.add([T[0],T[1],T[2]],h.n),flap,open),C.flapPoint([T[0],T[1],T[2]],flap,open)):h.n,key=p=>p.map(v=>Math.round(v*1000)).join(',');
@@ -6379,6 +6385,7 @@ function fleetGeometry(ship,opts){
   // Their render-only local counterparts must also omit the moving door skin.
   const local=h.hullOwner&&model.parts.find(p=>p.id===h.hullOwner)?.hullData?.hatches?.find(q=>q.id===h.hullHatch);if(local){local.open=1;local._doorDetached=true;}
  }
+ if(sliding&&model.hull.assembly)C.hullGeo(model)/* 2026-12-30 a design made of parts alone has no hull mesh (meshHull) that would open its parts at the hatches: the door stood there still, behind its open leaf */;
  const meshes={},b=shipBounds(ship),center=Array.isArray(opts?.center)&&opts.center.length===3&&opts.center.every(Number.isFinite)?opts.center.slice():[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],doors=[],rays=[],put=(name,geo,tex,emi)=>{meshes[name]={geo,tex,emi};};
  const owners=new Map(),foils=model.parts.filter(C.isFoil).map((wing,i)=>{const members=C.wingMembers(model,wing),frame=C.foilFrame(model,wing),partIds=[],fitIds=[];for(const p of [wing,...members.structs,...members.parts])if(!owners.has(p.id)){owners.set(p.id,i);partIds.push(p.id);}for(const f of members.fits)if(!owners.has(f.id)){owners.set(f.id,i);fitIds.push(f.id);}return {id:wing.id,pivot:frame.pv,axis:frame.ax,sg:frame.sg,open:wing.wing.open,stow:wing.wing.stow,T:wing.wing.T,...(wing.wing.land?{land:true}:{}),partIds,fitIds,meshes:[],kinds:{},glow:[]};});
  if(model.surfaces?.patches?.length&&typeof C.surfacePatches==='function'){const patches=new Map(C.surfacePatches(model).map(p=>[p.id,p]));for(const [kind,list]of [['part',model.parts],['fit',surfaceRenderFits(model)]])for(const q of list){const host=patches.get(q.surfacePatch)?.host,owner=/^p\d+$/.test(host||'')?owners.get(+host.slice(1)):null;if(owner==null||owners.has(q.id))continue;owners.set(q.id,owner);foils[owner][kind==='part'?'partIds':'fitIds'].push(q.id);}}
