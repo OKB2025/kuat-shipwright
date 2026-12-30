@@ -617,9 +617,12 @@ async function runJob(job, run) {
     post({type: 'error', job: job.type, id: job.id, gen: job.gen, message: String(e && e.message || e), stack: String(e && e.stack || ''), ...(e?.code ? {code: e.code} : {})});
   }
 }
+// 2026-12-31 (user「ベラトールは開けたが計算が終わらない」, docs/calculation-stops-2026-12-31.md) A long piece of work tells the page that it still goes on, so that the page can say when it does not (engineStatus). Only a Worker whose page asks for answers in pieces, as the game does.
+const SIGN_MS = 2000; let signAt = 0;
+function sign() { if (!view?.wire || inlineHost || now() - signAt < SIGN_MS) return; signAt = now(); post({type: 'beat', gen: stateGen}); }
 async function inSteps(steps, stop, done) {
   const work = C.steppedWork(steps); let began = now(), step;
-  while (!(step = work.next()).done) if (now() - began > STEP_MS) { C.solidRest?.(SOLID_ROOM); await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
+  while (!(step = work.next()).done) if (now() - began > STEP_MS) { sign(); C.solidRest?.(SOLID_ROOM); await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
   return step.value ?? done;
 }
 function abandonedAt(job, phase) { abandoned.push({gen: job.gen, phase}); if (abandoned.length > 32) abandoned.shift(); }
@@ -698,10 +701,31 @@ function openedFigures(job) {
   const o = openedExample; openedExample = null;
   return o && job.reset && job.stats !== false && job.state === o.state ? o.figures : null;
 }
+// 2026-12-31 (docs/calculation-stops-2026-12-31.md) The figures of a design that took long are kept on the device, with all that goes with them, by what the design is: opened again as it was, it has them with its shape and nothing is worked out again, until it is edited.
+// Kept under what was sent and under what the design is once its figures are settled, which is what is saved. Only for this version of the game (DISK), and among its records: the oldest go first.
+const OWN_MS = 3000;/* ★ of work, from which on they are worth keeping */
+function ownPrint(s) {
+  const sorted = v => { if (Array.isArray(v)) return v.map(sorted); if (!v || typeof v !== 'object') return v; const o = {}; for (const k of Object.keys(v).sort()) o[k] = sorted(v[k]); return o; };
+  const {nextId, saveId, ...design} = JSON.parse(JSON.stringify(C.serialize(JSON.parse(C.publicJSON(s)))))/* as a file holds it: which body a part stands on is found anew at each opening (forgetPlacementBody) */; for (const f of design.fits || []) if (f.float === false) delete f.float;
+  const t = JSON.stringify(sorted(design)); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  return 'f:' + (a >>> 0).toString(36) + (b >>> 0).toString(36) + ':' + t.length;
+}
+async function ownFigures(job) {
+  if (!job.reset || job.stats === false || inlineHost || C.solidFault() || DISK.off) return null; const id = job.own = ownPrint(ship), rec = await diskGet(id); return rec?.figures ? {...rec.figures, own: true} : null;
+}
+function ownKeep(job, msg) {
+  if (DISK.off || inlineHost || msg.provisional || !(msg.statsMs > OWN_MS) || C.solidFault()) return; const {stats, armoredRecord, profile, placementDraftStatus, statsMs, deckHeatM3, interior} = msg, id = ownPrint(C.deserialize(JSON.parse(JSON.stringify(C.serialize(JSON.parse(C.publicJSON(ship)))))))/* as it is when it has been saved and is opened again: what is found anew at each opening (where a gun stands on its body and the like) is not in it */;
+  diskPutMany([{id, figures: {displayStats: stats, armoredRecord, profile, placementDraftStatus, statsMs, deckHeatM3, interior, info: lastInfo}}, ...(job.own && job.own !== id ? [{id: job.own, alias: id}] : [])]).catch(() => {});
+}
+function ownPost(job, f) {
+  if (f.deckHeatM3 > 0) ship.deckHeatM3 = f.deckHeatM3; else delete ship.deckHeatM3;
+  lastStats = {S: null, displayStats: f.displayStats, profile: f.profile, gen: shipGen, own: job.gen};
+  postEdit({type: 'stats', gen: job.gen, stats: f.displayStats, armoredRecord: f.armoredRecord, profile: f.profile, provisional: false, placementDraftStatus: f.placementDraftStatus, statsMs: f.statsMs, kept: true, deckHeatM3: f.deckHeatM3, interior: f.interior});
+}
 
 async function handleUpdate(job) {
   const t0 = now(), shipped = openedFigures(job); if (passOwed?.next === 'skin' || passOwed?.next === 'shapes') job.what = [...new Set(['all', ...(job.what || [])])];/* the shapes of the design that was opened were not sent yet */ figuresOwed = passOwed = null; apartFrom = 0;
-  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
+  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId; const own = await ownFigures(job); if (own && supersede(job)) return;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
   if (typeof C.refreshPlacementGeometry === 'function') placementResolution(job, C.refreshPlacementGeometry(ship));
@@ -726,7 +750,7 @@ async function handleUpdate(job) {
   }
   const d = await deriveState(job);
   if (!d) return;
-  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: shipped});
+  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: own || shipped});
 }
 // 2026-12-30 (docs/open-memory-2026-12-30.md) job.apart (a phone opens a design): to settle a great ship's rooms and mounts, its shapes, the survey of its skin and its figures are four long pieces of work, and what each lets go of stays with the
 // Worker (passShipOn). Between two of them the page is told, has another Worker take the ship over where it can, and says when to go on (goOn).
@@ -762,7 +786,7 @@ async function latePasses(job, from, t0, more) {
  if (from === 'skin') { if (!await skinPass(job, t0, more)) return; from = 'shapes'; }
  const deferSurfaces = job.view?.deferSurfaces === true;
  if (from === 'shapes') {
-  const {d, f: shipped} = more, any = Object.values(d.flags).some(Boolean);
+  const {d, f} = more, shipped = f && await f, any = Object.values(d.flags).some(Boolean); if (shipped?.own) lastInfo = shipped.info;/* which parts overlap, for their color */
   if (any || d.touched || job.reset) {
     const keys = [hullKey, lastOverlap], out = await inSteps(geometryPass(job, d.flags), EDIT_WAITS);
     if (out) await phaseYield();
@@ -772,7 +796,7 @@ async function latePasses(job, from, t0, more) {
     const transfer = out.transfer; delete out.transfer;
     postEdit(out, transfer);
     lastStructureHullKey = structureHullKey(ship);
-    if (shipped) { const f = await shipped; if (queue.some(j => j.type === 'update')) return; if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
+    if (shipped) { const f = shipped; if (queue.some(j => j.type === 'update')) return; if (f.own) ownPost(job, f); else if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
   } else {
     post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
@@ -787,10 +811,10 @@ async function latePasses(job, from, t0, more) {
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     postEdit(out);
-    if (job.stats !== false && await passApart(job, 'figures', t0)) return;
+    if (job.stats !== false && lastStats?.own !== job.gen && await passApart(job, 'figures', t0)) return;
   }
   if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
-  if (job.stats === false) return;
+  if (job.stats === false || lastStats?.own === job.gen && lastStats.gen === shipGen) return;
   // Stats wait for a short quiet period so continuous edits keep the
   // geometry responsive. A newer edit cancels this run.
   const delay = job.statsDelay == null ? 220 : job.statsDelay;
@@ -829,7 +853,7 @@ async function figuresPass(job) {
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
     msg.glow = m.glow; msg.ranges = m.ranges || null; lastOverlap = overlapSig(lastInfo);
   }
-  postEdit(msg, transfer);
+  const keep = msg.statsMs > OWN_MS && !DISK.off; postEdit(msg, keep ? [] : transfer);/* what is kept is not given away */ if (keep) try { ownKeep(job, msg); } catch (e) { console.warn('the figures were not kept:', e?.message); }
 }
 
 // 2026-12-30 (docs/fleet-own-design-2026-12-30.md) A great design of the player's own is made for a battle (YardEngineClient.request, 'fleet') as one is opened: its rooms, what of its skin is open and its figures by one Worker after another, each putting its
@@ -1252,7 +1276,7 @@ async function handleBuild(job) {
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
   ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
-  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */
+  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */ ship.family = C.exampleFamily(job.key);/* 2026-12-31 and so does its family, which the page put on it afterwards: the shipped figures no longer came, and its rooms were settled twice */
   const state = settledState = C.publicJSON(ship);
   openedExample = {key: job.key, state, figures: C.solidFault() ? null : exampleFigures(job.key, !!exampleRow(job.key)?.model?.surface)};
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
@@ -1713,8 +1737,9 @@ let placementWorker = null, placementBoot = null, placementUnavailable = false;
 const placementWaiting = new Set(), placementGenerations = new Map();
 const placementCancellations = new Map();
 const ready = new Promise(r => { readyResolve = r; });
+let heard = Date.now();// when the Worker last sent anything
 function dispatch(msg) {
-  if (!msg || !msg.type) return;
+  heard = Date.now(); if (!msg || !msg.type) return;
   if (msg.$wire) try { wire.decode(msg); } catch (e) { console.error(e); send?.({type: 'wireReset'}); handlers.restart?.(); return; }/* 2026-12-28 every answer, a late one too: its pieces are what the next ones leave out */
   if (msg.id != null && waiting.has(msg.id)) {
     const w = waiting.get(msg.id); waiting.delete(msg.id); placementWaiting.delete(msg.id);
@@ -1759,18 +1784,22 @@ async function start(src, opts = {}) {
 // a crashed worker is replaced by a fresh worker, not by the inline engine. The inline engine runs on the page itself, so the same
 // heavy job asked again would build the same peak beside the page's own memory. Messages sent while the new worker starts wait
 // for it. Only when restarting fails (or after ENGINE_RESTARTS restarts) does the inline engine take over, as before.
+// 2026-12-31: where the page says that it would not live through that (handlers.lost: a phone with a great design on the stocks), the inline engine does not take over: the page is told that the work has stopped, and a Worker is there for whatever is asked next.
 const ENGINE_RESTARTS = 2;
 let restarts = 0;
 let restarting = false;
-function fail() {
+function fail(asked = false/* the player asked for a new start: again() */) {
   if (restarting) return;
+  heard = Date.now();
   try { worker?.terminate(); } catch (e) {}
   placementFail(new Error('engine restarted'));
   for (const [id, w] of waiting) w.reject(new Error('engine restarted'));
   waiting.clear();
   const factory = globalThis.KSBoot?.createBackgroundWorker;
-  if (restarts < ENGINE_RESTARTS && (factory || sources)) {
-    restarts++; restarting = true; worker = null; const queue = []; send = (m, tr) => queue.push([m, tr]);
+  const lost = !asked && restarts >= ENGINE_RESTARTS && !!(factory || sources) && !!handlers.lost?.();
+  if (asked || lost) restarts = 0; else restarts++;
+  if (restarts <= ENGINE_RESTARTS && (factory || sources)) {
+    restarting = true; worker = null; const queue = []; send = (m, tr) => queue.push([m, tr]);
     Promise.resolve().then(() => factory ? factory.call(globalThis.KSBoot) : bootWorker(sources)).then(w => {
       w.onmessage = (e) => dispatch(e.data);
       w.onerror = (e) => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
@@ -1778,10 +1807,13 @@ function fail() {
       for (const [m, tr] of queue) w.postMessage(m, tr || []);
     }).catch(e => { restarting = false; console.warn('engine worker restart failed, running inline:', e?.message); inline(); for (const [m, tr] of queue) send(m, tr); });
   } else inline();
-  const h = handlers.restart; if (h) h();
+  const h = handlers.restart; if (h && !lost) h(asked ? 'asked' : 'ended');
 }
+// The Worker that no longer answers is ended and the design is worked out anew by another one.
+function again() { if (mode !== 'worker' || renewing) return false; renewLost = false; fail(true); return true; }
 // 2026-12-30 One Worker for another, with the ship on the stocks taken over (passShipOn, takeShipOver above): true when the new one stands where the old one stood. What is posted meanwhile waits and is then done by whichever is there.
 // Not while an answer is owed, nor where there is no store on the device: then nothing has changed. A new Worker that finds no record is sent the whole design, as after a restart.
+const HAND_WAIT = 180000;/* ★ ms: 340 MB of a Bellator go through the device's store (2 to 14 s on a computer); given up too early, the whole design is worked out again, and by one Worker alone */
 let renewing = false, renewLost = false/* a new Worker once found no record: no more of it on this page */;
 async function renew(gen) {
   const factory = globalThis.KSBoot?.createBackgroundWorker;
@@ -1789,7 +1821,7 @@ async function renew(gen) {
   renewing = true; const old = worker, sendOld = send, held = [], hold = (m, tr) => { held.push([m, tr]); }, key = Math.random().toString(36).slice(2) + Date.now().toString(36); send = hold;
   const ask = (w, m, ms) => new Promise(resolve => { const id = nextId++, t = setTimeout(() => { waiting.delete(id); resolve(null); }, ms), end = r => { clearTimeout(t); resolve(r); }; waiting.set(id, {resolve: end, reject: () => end(null)}); w.postMessage({...m, id, key, gen}); });
   const flush = () => { renewing = false; for (const [m, tr] of held.splice(0)) send(m, tr); };
-  const said = await ask(old, {type: 'handOver'}, 60000);
+  const said = await ask(old, {type: 'handOver'}, HAND_WAIT);
   if (worker !== old || send !== hold) { flush(); return false; }
   if (!said?.ok) { send = sendOld; flush(); return false; }
   restarting = true; worker = null; try { old.terminate(); } catch (e) {}
@@ -1798,7 +1830,7 @@ async function renew(gen) {
   try {
     w = await (factory ? factory.call(globalThis.KSBoot) : bootWorker(sources));
     w.onmessage = e => dispatch(e.data); w.onerror = e => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
-    worker = w; took = await ask(w, {type: 'takeOver'}, 60000);
+    worker = w; took = await ask(w, {type: 'takeOver'}, HAND_WAIT);
   } catch (e) { console.warn('engine worker could not be renewed:', e?.message); }
   restarting = false;
   if (!w || worker !== w) { renewing = false; held.length = 0; fail(); return false; }
@@ -1887,5 +1919,5 @@ function request(type, payload = {}, transfer) {
     });
   });
 }
-return {start, renew, post, request, heavy(f) { heavy = f; }, preparePlacement, ready, on(type, fn) { handlers[type] = fn; }, get mode() { return mode; }};
+return {start, renew, again, post, request, heavy(f) { heavy = f; }, preparePlacement, ready, on(type, fn) { handlers[type] = fn; }, get mode() { return mode; }, get heard() { return heard; }, get busy() { return renewing || restarting; }};
 })();
