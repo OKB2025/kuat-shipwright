@@ -291,9 +291,9 @@
   },
   "dh_omni": {
    "file": "assets/source/examples/dh_omni.json.gz",
-   "gzip_sha256": "023f52a0570814958608ae20ab57b27bfd7a7532046fe155f95df0b3fc2297fa",
-   "source_sha256": "334864178f51052e25c457c5934c385ddc62fae35b6bd9b4d1e80c93fe890b36",
-   "source_bytes": 1508187
+   "gzip_sha256": "eb7d398dc340f2c921c6e0ef9971a68f1669dd80ccb08d75b8947b68d9acf02c",
+   "source_sha256": "5445a26827a11b298906b3b3b783aca689ce84f294cd420e682d3900cfd3d570",
+   "source_bytes": 1506703
   },
   "dominator": {
    "file": "assets/source/examples/dominator.json.gz",
