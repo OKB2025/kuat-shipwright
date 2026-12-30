@@ -2904,6 +2904,27 @@
     "sha256": "026ec622a86ba048dd2b4111e521a8447c010e3fd6521d134f6f2ea05d5aa443"
    }
   },
+  "starhawk": {
+   "combat": {
+    "sha256": "e5faf5d5ade0ae87d388055b68265e51b387b094afea9f6d997b90d2eaf8b3f0"
+   },
+   "design": {
+    "sha256": "221fd58c705cf54cb4670cef9533f0e221d1a590acff56d482e83f9fccbf18bd",
+    "jsonSha256": "6469011470f26ca9567209a206ae3af89cdbf7aba67d771441f0b358dc5ed876",
+    "blueprintSha256": "251c0424c9e093f19b4f0c70e8cc5d15ceb5d04e2d7c1f7f4d50557ebe8b34ad"
+   },
+   "prepared": {
+    "sha256": "08ee72a25b6da2cfbcf4c364694fde76e5f175695fbba1bd8084cd3a89ba1ab2",
+    "jsonSha256": "308d5bce2b867bfc4a6d9fe555728154f2d6277ca151b668f9589786dc560f49"
+   },
+   "listing": {
+    "name": "Starhawk-class Battleship Mark I",
+    "faction": "rebel",
+    "len": 2407.018,
+    "cls": "バトルクルーザー",
+    "craft": false
+   }
+  },
   "starspeeder_1000": {
    "design": {
     "sha256": "db9b61f151db0424ecc9243ffd1a8d57234826f3d6ace2cc69c44df49d564731",
@@ -3871,6 +3892,7 @@
   "sea_shipyard": "1d52cfeb4a3e134c",
   "secutor": "41e3e7d14d29d1ac",
   "secutor_republic": "04e0745ba4d9521c",
+  "starhawk": "6893311c1a5c599d",
   "tector": "65f1e70e24a51f0a",
   "tector_republic": "094e5673e22883fd",
   "ton_falk": "78ed2a646081e8e3",

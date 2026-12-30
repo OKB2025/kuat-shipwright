@@ -149,6 +149,7 @@
  "spha_rail": {"name": "SPHA Self-Propelled Heavy Artillery (Railcannon)", "short": "SPHA Rail"},
  "spha_t": {"name": "SPHA-T Self-Propelled Heavy Artillery Turbolaser", "short": "SPHA-T"},
  "st70": {"name": "ST-70 Assault Ship", "short": "ST-70"},
+ "starhawk": {"name": "Starhawk-class Battleship Mark I", "short": "Starhawk"},
  "starspeeder_1000": {"name": "StarSpeeder 1000", "short": "StarSpeeder 1000"},
  "starspeeder_3000": {"name": "StarSpeeder 3000", "short": "StarSpeeder 3000"},
  "t2_apc": {"name": "T2 Armored Personnel Carrier", "short": "T2 APC"},
