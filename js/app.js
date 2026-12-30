@@ -6734,7 +6734,7 @@ const SHP_KIND={face:'面',edge:'辺',vert:'角'},SHP_TOOLS={face:[['ext','push'
 Object.assign(DS_ICON,{shape:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="3" r="1.6"/><circle cx="20" cy="7.5" r="1.6"/><circle cx="4" cy="7.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/>',push:'<path d="M5 20h14M5 15h14M12 15V4M8 8l4-4 4 4"/>',inset:'<path d="M3 3h18v18H3zM8 8h8v8H8z"/>',bevel:'<path d="M3 21V10l7-7h11"/><path d="M3 10L10 3"/>',cut:'<path d="M3 5h18v14H3z"/><path d="M12 2v20" stroke-dasharray="3 3"/>'});
 // How a part is shaped by hand: 'mesh', 'sec' (a hull by its sections), 'no' (a structure whose shape is made another way) or null.
 function shpWay(p){
- if(!p||!C.isShapePart(p)||p.k==='thruster'||C.isRoundPart?.(p)||p.plate)return null;if(C.isHullStructure?.(p))return 'sec';if(p.form==='mesh')return p.mesh?'mesh':null;
+ if(!p||!C.isShapePart(p)||p.k==='thruster'||C.isRoundPart?.(p)||p.plate)return null;if(C.isTruss?.(p))return 'no';/* 2026-12-30 */if(C.isHullStructure?.(p))return 'sec';if(p.form==='mesh')return p.mesh?'mesh':null;
  return C.isAeroPart?.(p)||p.skinAsset||p.form==='reference'||p.form==='shell'?'no':'mesh';
 }
 function shpPart(){const q=dsItem();return q&&q.list==='parts'&&(selN()<=1||selSingle())&&['mesh','sec'].includes(shpWay(q.it))?q.it:null;}

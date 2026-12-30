@@ -3568,7 +3568,7 @@ const TRUSS=Object.freeze({pitch:Object.freeze([.5,2000]),bar:Object.freeze([.02
 function normalizeTruss(q){if(!q||typeof q!=='object')return null;const pitch=clamp(Number.isFinite(q.pitch)?q.pitch:TRUSS.def.pitch,...TRUSS.pitch);return {pitch,bar:clamp(Number.isFinite(q.bar)?q.bar:pitch*.13,pitch*TRUSS.bar[0],pitch*TRUSS.bar[1])};}
 function isTruss(p){return p?.k==='struct'&&p.form==='box'&&!!p.truss;}
 // How the bars lie: rows and columns of the net, the step along it and up it, half the bars' width and depth (m).
-function trussNet(p){const [L,D,H]=p.s,t=normalizeTruss(p.truss),k=Math.sqrt(3)/2,pitch=Math.max(t.pitch,Math.sqrt(L*H/k/TRUSS.most)),rows=Math.max(1,Math.round(H/(pitch*k))),cols=Math.max(1,Math.round(L/pitch)),w=Math.min(t.bar,L/cols*.45,H/rows*.45);return {rows,cols,dx:(L-w)/cols,dy:(H-w)/rows,w,d:D,L:L-w,H:H-w};}
+function trussNet(p){const [L,D,H]=p.s,t=normalizeTruss(p.truss),k=Math.sqrt(3)/2,pitch=Math.max(t.pitch,Math.sqrt(L*H/k/TRUSS.most),L/TRUSS.most,H/k/TRUSS.most),rows=Math.max(1,Math.round(H/(pitch*k))),cols=Math.max(1,Math.round(L/pitch)),w=Math.min(t.bar,L/cols*.45,H/rows*.45);return {rows,cols,dx:(L-w)/cols,dy:(H-w)/rows,w,d:D,L:L-w,H:H-w};}
 const trussNodes=q=>{const out=[];for(let j=0;j<=q.rows;j++)for(let i=0;i<(j%2?q.cols:q.cols+1);i++)out.push([(i+(j%2?.5:0))*q.dx-q.L/2,j*q.dy-q.H/2,i,j]);return out;};
 // The bars from end to end: [x0, y0, x1, y1].
 function trussBars(q){
@@ -3605,9 +3605,10 @@ function inTruss(p,at){
 const TRUSS_SHARES=new Map();
 function trussSolidShare(p){
  const key=JSON.stringify([p.s,p.truss]),old=TRUSS_SHARES.get(key);if(old!=null)return old;const q=trussNet(p),bars=trussQuads(q,p.s),hubs=trussNodes(q).filter(([,,i,j])=>trussHubAt(q,i,j)).map(([x,y])=>trussHub(q,x,y)),area=P=>{let a=0;for(let i=0;i<P.length;i++){const u=P[i],v=P[(i+1)%P.length];a+=u[0]*v[1]-v[0]*u[1];}return Math.abs(a)/2;};
- const lines=q.rows*TRUSS.lines,H=p.s[2],step=H/lines,rows=Array.from({length:lines},()=>[[],[]]);
- for(const [k,list] of [[0,bars],[1,hubs]])for(const P of list){const lo=Math.min(...P.map(v=>v[1])),hi=Math.max(...P.map(v=>v[1]));for(let i=Math.max(0,Math.ceil((lo+H/2)/step-.5));i<lines&&(i+.5)*step-H/2<=hi;i++){const y=(i+.5)*step-H/2;let a=Infinity,b=-Infinity;for(let e=0;e<P.length;e++){const u=P[e],v=P[(e+1)%P.length];if((u[1]<=y)===(v[1]<=y))continue;const x=u[0]+(v[0]-u[0])*(y-u[1])/(v[1]-u[1]);a=Math.min(a,x);b=Math.max(b,x);}if(b>a)rows[i][k].push([a,b]);}}
- const cover=l=>{l.sort((a,b)=>a[0]-b[0]);let n=0,at=-Infinity;for(const [a,b] of l){n+=Math.max(0,b-Math.max(a,at));at=Math.max(at,b);}return n;};let both=0;for(const [a,b] of rows)both+=cover(a.concat(b))*step;
+ const at=[...new Set([...bars,...hubs].flatMap(P=>P.map(v=>Math.round(v[1]*1e6)/1e6)))].sort((a,b)=>a-b),fine=q.dy/TRUSS.lines,rows=[];/* a line's height, what of the net it stands for */
+ for(let i=1;i<at.length;i++){const m=Math.max(1,Math.ceil((at[i]-at[i-1])/fine)),h=(at[i]-at[i-1])/m;for(let j=0;j<m;j++)rows.push({y:at[i-1]+(j+.5)*h,h,l:[]});}const from=y=>{let a=0,b=rows.length;while(a<b){const m=a+b>>1;if(rows[m].y<y)a=m+1;else b=m;}return a;};
+ for(const P of [...bars,...hubs]){const hi=Math.max(...P.map(v=>v[1]));for(let i=from(Math.min(...P.map(v=>v[1])));i<rows.length&&rows[i].y<=hi;i++){const y=rows[i].y;let a=Infinity,b=-Infinity;for(let e=0;e<P.length;e++){const u=P[e],v=P[(e+1)%P.length];if((u[1]<=y)===(v[1]<=y))continue;const x=u[0]+(v[0]-u[0])*(y-u[1])/(v[1]-u[1]);a=Math.min(a,x);b=Math.max(b,x);}if(b>a)rows[i].l.push([a,b]);}}
+ const cover=l=>{l.sort((a,b)=>a[0]-b[0]);let n=0,at=-Infinity;for(const [a,b] of l){n+=Math.max(0,b-Math.max(a,at));at=Math.max(at,b);}return n;};let both=0;for(const w of rows)both+=cover(w.l)*w.h;
  const k=TRUSS.bars,hub=hubs.length?area(hubs[0])*hubs.length:0,tip=.95+.05/3,own=both*k+hub*(tip-k),raw=bars.reduce((n,P)=>n+area(P),0)*k+hub*tip,share=raw>0?clamp(own/raw,.05,1):1;
  if(TRUSS_SHARES.size>400)TRUSS_SHARES.clear();TRUSS_SHARES.set(key,share);return share;
 }
@@ -3632,6 +3633,9 @@ function craneForm(arm){
  const lo=[0,1,2].map(i=>Math.min(...v.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...v.map(p=>p[i]))),size=sub(hi,lo),mid=mul(add(lo,hi),.5),out=Object.freeze({arm:a,joints:J,size,mid,mesh:{v:v.map(p=>p.map((x,i)=>(x-mid[i])/size[i])),f}});
  if(CRANE_FORMS.size>400)CRANE_FORMS.clear();CRANE_FORMS.set(key,out);return out;
 }
+// The mesh of an arm of one size: what is worked out of a mesh is kept with it for the size asked last, so that arms of two sizes take a mesh each.
+const CRANE_MESHES=new Map();
+function craneMesh(p){const m=craneForm(p.arm).mesh,key=JSON.stringify([normalizeArm(p.arm),p.s]);let q=CRANE_MESHES.get(key);if(q?.v!==m.v){if(CRANE_MESHES.size>200)CRANE_MESHES.clear();CRANE_MESHES.set(key,q={v:m.v,f:m.f});}return q;}
 // The length of an arm, from the foot to the hand along its pieces, by the part's size; and the size of one of a length.
 function craneLength(p){const q=craneForm(p.arm).size,s=[p.s[0],p.s[2],p.s[1]],i=q.indexOf(Math.max(...q));return s[i]/q[i];}
 function craneSize(arm,length){const q=craneForm(arm).size;return [q[0]*length,q[2]*length,q[1]*length];}
@@ -5341,12 +5345,12 @@ function liveUnpiercedStructTriangles(p){
 }
 function unpiercedInStruct(p,q){
   if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);
-  if(p._placementGeometry)return placementGeometryContains(p,q);
+  if(isTruss(p))return inTruss(p,q);/* 2026-12-30 */if(p._placementGeometry)return placementGeometryContains(p,q);
   if(isHullStructure(p)){const local=hullStructureShip(p._solidCutShip,p),v=hullLocalPoint(p,q);return !solidCutsContain(local,v)&&v3InHull(local,v);}
   if(p.k==='wing'&&['airfoil','outline','box','trap','chamfer'].includes(p.form))return inMeshStruct(aeroMeshPart(p,aeroWingMesh(p)),q);
   if(p.k==='solarPanel'&&p.form!=='mesh'&&p.form!=='reference')return inMeshStruct(aeroMeshPart(p,aeroPanelMesh(p)),q);
   if(isHoopWheel(p))return inHoop(p,q);
-  if(p.k==='crane'){const m=aeroMeshPart(p,craneForm(p.arm).mesh);m.bodies=true;return inMeshStruct(m,q);}if(isTruss(p))return inTruss(p,q);/* 2026-12-30 */
+  if(p.k==='crane'){const m=aeroMeshPart(p,craneMesh(p));m.bodies=true;return inMeshStruct(m,q);}/* 2026-12-30 */
   if(p.form==='arc')return inArc(p,q);if(p.form==='dish')return inDish(p,q);
   if(p.form==='outline')return inOutline(p,q);
   if(p.form==='reference')return inReferenceStructure(p,q);
@@ -7677,7 +7681,7 @@ function uncutSolidStructTriangles(p){
   const material=cutHatchMouths(base,met.map(m=>m.b),b=>['arc','dish','roundloft','outline','loft','shell','mesh'].includes(p.form)||p.bakedMesh||isHoopWheel(p)||p.k==='crane'||isTruss(p)?solidCutCaps(p,b):convexCutCaps(base,b))/* where the structure has no solid */;
   const T=new Float32Array(material.length+doors.reduce((n,a)=>n+a.length,0));T.set(material);let off=material.length;for(const door of doors){T.set(door,off);off+=door.length;}p._pierced={base,key,t:T,material};return T;
 }
-function inStruct(p,q){if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);if(p._placementGeometry)return !solidPartCutContains(p,q)&&placementGeometryContains(p,q)&&!(p.bakedMesh&&p._solidCutShip&&bakedHullMouthOpen(p._solidCutShip,p,q))/* a baked hull's hatch mouths are open, as they were in its shape */;if(isHullStructure(p))return !solidPartCutContains(p,q)&&inHull(hullStructureShip(p._solidCutShip,p),hullLocalPoint(p,q));return !solidPartCutContains(p,q)&&unpiercedInStruct(p,q)&&!(p._apertures||[]).some(m=>inBox(q,m.b));}
+function inStruct(p,q){if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);if(p._placementGeometry&&!isTruss(p)/* 2026-12-30 its bars run into one another: unpiercedInStruct */)return !solidPartCutContains(p,q)&&placementGeometryContains(p,q)&&!(p.bakedMesh&&p._solidCutShip&&bakedHullMouthOpen(p._solidCutShip,p,q))/* a baked hull's hatch mouths are open, as they were in its shape */;if(isHullStructure(p))return !solidPartCutContains(p,q)&&inHull(hullStructureShip(p._solidCutShip,p),hullLocalPoint(p,q));return !solidPartCutContains(p,q)&&unpiercedInStruct(p,q)&&!(p._apertures||[]).some(m=>inBox(q,m.b));}
 // 2026-11-21: a rule that counted a space closed in by plates as inside the ship (a grid over the exterior, filled from outside)
 // was added and taken out again the same day. An opening narrower than about two grid cells read as closed: on the rebuilt
 // Mandator II the inside of four nozzle bells counted as inside the ship and those nozzles were reported blocked. The user's
@@ -19798,7 +19802,7 @@ function placementApplyEquipmentPose(parent,part,metadata,anchor){
 function placementEquipmentSurface(ship,parent,metadata,anchor,normal,reproject=false){
  const surfaceId=metadata.hostSurfaceId,patch=surfaceId?placementSurfacePatch(ship,parent.id,surfaceId):null;
  // A lost or ambiguous face id falls back to the whole parent (hint only).
- const T=patch?.triangles||placementTriangles(parent),epsilon=placementEpsilon(T)*4,n=norm(normal),reach=reproject?Math.max(1,len(sub(solidMeshBounds(T).slice(3),solidMeshBounds(T).slice(0,3)))*2):epsilon*8;
+ const T=patch?.triangles||placementTriangles(parent),epsilon=placementEpsilon(T)*4,n=norm(normal),reach=reproject&&isTruss(parent)?trussNet(parent).w/2/* 2026-12-30 the bar it stands on, not the first one on the way there */:reproject?Math.max(1,len(sub(solidMeshBounds(T).slice(3),solidMeshBounds(T).slice(0,3)))*2):epsilon*8;
  const hits=[1,-1].map(sign=>rayTris(T,add(anchor,mul(n,reach*sign)),mul(n,-sign))).filter(Boolean).sort((a,b)=>len(sub(a.p,anchor))-len(sub(b.p,anchor))),hit=hits[0];
  if(!hit||!reproject&&len(sub(hit.p,anchor))>epsilon*8||Math.abs(dot(hit.n,n))<.5)return placementFailure('surface-missing','指定した取付先の実形状に取付点がありません。面を選び直してください');
  return {ok:true,p:hit.p,n:dot(hit.n,n)<0?mul(hit.n,-1):hit.n};
