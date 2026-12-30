@@ -39142,7 +39142,7 @@ function joinUp(b, u) {
 }
 function joined(b, p, u) {
  for (const L of b.landers) for (const c of L.cargo) if (c.u === u.id) c.u = p.id;for (const c of b.sides[p.side].lift?.craft || []) for (const q of c.has || []) if (q.u === u.id) q.u = p.id;
- for (const x of b.units) { if (x.order.type === 'attack' && x.order.target === u.id) x.order.target = p.id;if (x.join === u.id) x.join = p.id; }u.n = u.n0 = u.pending = 0;if (u.line) u.line = [];b.merged ||= {};for (const k in b.merged) if (b.merged[k] === u.id) b.merged[k] = p.id;b.merged[u.id] = p.id;b.units = b.units.filter(x => x !== u);b.bodies = null;
+ for (const x of b.units) { if (x.order.type === 'attack' && x.order.target === u.id) x.order.target = p.id;if (x.join === u.id) x.join = p.id;if (x.in === u.id) x.in = p.id;/* 2026-12-31 whoever rides in its vehicles stays in them */ }u.n = u.n0 = u.pending = 0;if (u.line) u.line = [];b.merged ||= {};for (const k in b.merged) if (b.merged[k] === u.id) b.merged[k] = p.id;b.merged[u.id] = p.id;b.units = b.units.filter(x => x !== u);b.bodies = null;
 }
 // How fast the platoon goes: `pace` of what its slowest vehicle can where it is just now, less while one is behind or the formation wheels.
 function formPace(u, K, sp) {
