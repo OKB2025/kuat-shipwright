@@ -61,3 +61,7 @@ test('known in the way: the warning tells of a fleet and of a well, on the way o
  for(const on of [false,true]){const {w,u,e,g,h,home,other,v,right}=world(1,false);put(g,u,other,[0,0,0]);put(h,e,home,at(v,4e5,right,0));const x=R.jumpWarnings(w,g.id,home).find(q=>q.at==='arrive');assert.deepEqual([x.kind,x.id,x.sys],['fleet',e.id,home]);
   if(on)assert.equal(R.setArrival(w,g.id,{through:true,dest:home}),true);g.sys=null;g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);assert.equal(u.emergencyStop!=null,on,'emergency stop '+on);if(on)halted(w,u);else assert.ok(C.dot(u.pos,v)>4e5,'short of it');}
 });
+test('ships that come out one behind the other on one line do not halt in the same place: each behind the one before it',()=>{
+ const {w,us,e,g,h,home,other,v,right}=world(3,false);for(const u of us)put(g,u,other,[0,0,0]);g.formation='column';put(h,e,home,at(v,4e5,right,0));R.setArrival(w,g.id,{through:true,dest:home});g.sys=null;g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
+ assert.ok(us.every(u=>u.emergencyStop!=null),'all are stopped');for(let i=0;i<3;i++)for(let k=0;k<i;k++){const d=C.sub(us[i].pos,us[k].pos),p=us[0].p;assert.ok(Math.abs(C.dot(d,v))>=p.len||Math.abs(C.dot(d,right))>=p.width||Math.abs(d[1])>=p.height,`${i} ${k}: ${d.map(Math.round)}`);}
+});

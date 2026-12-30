@@ -164,7 +164,7 @@ test('a new order to a ship being called back forgets the order it would have re
 // (TypeError) before it closed the destination choice; the withdraw button said 「準備 0 秒」. Run here on the page's own handlers.
 test('the jump and withdraw buttons say what a waiting order waits for, and close the destination choice',()=>{
  const vm=require('node:vm'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
- const code=cut('function voyJumpWaitText(','\nfunction voyWithdraw(')+cut('\nfunction voyWithdraw(','\nfunction voySidebarClick(')+cut('\nfunction voySidebarClick(','\nfunction voyCenterOps(');
+ const code=cut('function voyJumpWaitText(','\nfunction voyWithdraw(')+cut('\nfunction voyWithdraw(','\nfunction voySidebarClick(')+cut('\nfunction voyThrough(','\nfunction voyCtgOpsCard(')/* 2026-12-31 「それでも跳ぶ」 (docs/jump-blocked-2026-12-30.md) */+cut('\nfunction voySidebarClick(','\nfunction voyCenterOps(');
  for(const how of ['jump','withdraw']){
   const {w,x,g,dest}=world(),toasts=[],button={dataset:how==='jump'?{vact:'jump'}:{}};let rendered=0;
   const X=vm.createContext({R,C,toasts,voy:{w,sel:{group:g.id,dest},cmd:{type:'jump'},screen:'tac',tac:{sys:g.sys}},toast:t=>toasts.push(String(t)),esc:s=>String(s),voyClock:s=>Math.round(s)+' s',trialDurText:s=>Math.round(s)+' s',
