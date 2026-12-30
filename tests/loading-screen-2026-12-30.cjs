@@ -54,3 +54,4 @@ test('the English screen has every word of it',()=>{
  const cx=vm.createContext({console,localStorage:{getItem:()=>'en',setItem(){}},navigator:{language:'en'}});cx.window=cx;cx.globalThis=cx;vm.runInContext(read('js/lang-en.js'),cx);const M=cx.KS_EN,{cx:p}=page();
  for(const s of [...p.LOAD_PICS.map(q=>q[4]),...p.LOAD_TIP_GROUPS.map(g=>g[0]),'読み込みの進み具合',...p.LOAD_TIPS]){const e=M.messages[s]||M.terms[s];assert.ok(e&&!/[\u3040-\u30ff\u3400-\u9fff]/.test(e),s);}
 });
+test('nothing is left that names the captures taken out',()=>assert.doesNotMatch(app,/\bshot(?:Soon|Tick|Capture|Caption)\b|\bhide: loadHide, shots\b|LS_SHOTS/));
