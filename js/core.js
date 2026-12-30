@@ -26635,6 +26635,7 @@ const SENS={
  // a firing solution need an image: the active sensor or IR close in
  trackBand:3,idRad:20,idIr:40,fcRad:12,fcIr:80,
  fire:[0,0,0,.35,.6,.75,1],  // accuracy against a target at each stage (no fire below 概略位置)
+ sprungM:3e4,sprungS:1, // 2026-12-30 (user「敵艦が出てくるまで遅すぎない？」, docs/jump-blocked-2026-12-30.md) a ship halted by a fleet in its way and the enemies within sprungM of it (★) have each other's whole image at once: a contact is not led up through the stages by SENS.dwell, which took 10 s; what the instruments make out of him at that distance is the bound, as ever. sprungS: for so long from when it is there
  dt:1,far:8e4,farDt:4,ttl:20,cell:4e4,maxObs:12,drop:.7,
  errK:.25                   // passive bearing error (radians) at SNR 1, falling as 1/√SNR
 };
@@ -31110,7 +31111,7 @@ function departureWellWarning(w, gid, dest, foes = false/* only the wells of oth
 // The shield comes back from nothing as after any deploying (shieldStowUpdate: an enemy is there), by the power the ship has to spare.
 function hyperHalt(w, u, v) {
  const h = C.heatOf(u);if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency');
- u.velocity = scale(v, HYPER_SPACE.residual);u.hyperE = 0;u.emergencyStop = w.time;delete u.arriveFast;C.shieldStowSet(u, false);C.shieldStowSet(u, true);
+ u.velocity = scale(v, HYPER_SPACE.residual);u.hyperE = 0;u.emergencyStop = w.time;u.sprung = true;/* those who bar it, and it to them, are seen at once (sensorTick) */delete u.arriveFast;C.shieldStowSet(u, false);C.shieldStowSet(u, true);
 }
 // How far along its way (m) it stops, with the one that bars it t m on: short of him by both half lengths and HYPER_SPACE.shortOf, never behind where it was; at him where its own line runs through his hull (hyperImpact).
 const haltAt = (u, e, t, through) => through ? t : Math.max(0, t - ((u.p.len || 0) + (e?.p?.len || 0)) / 2 - HYPER_SPACE.shortOf);
@@ -31604,6 +31605,8 @@ function sensorTick(w, sys, us) {
  if (!sensorsOn(w)) return;
  const present = us.filter(u => alive(u)&&u.sys===sys&&!u.warp), bySide = new Map(), ball = sightBall(w, sys), eye = skyEye(w, sys);
  for (const u of present) { let a = bySide.get(u.side); if (!a) bySide.set(u.side, a = []); a.push(u); }
+ const sprung = present.filter(u => u.sprung && (u.sprung === true ? (u.sprung = w.time + SN.sprungS) : u.sprung) >= w.time);for (const u of present) if (u.sprung && u.sprung !== true && u.sprung < w.time) delete u.sprung;
+ const atOnce = (t, side) => sprung.some(q => (q === t || q.side === side && q.side !== t.side) && (q !== t ? len(sub(q.pos, t.pos)) <= SN.sprungM : present.some(o => o.side === side && len(sub(o.pos, t.pos)) <= SN.sprungM)));
  for (const sd of w.sides) {
   const tc = sd.tc || (sd.tc = new Map()), own = bySide.get(sd.id) || [], obs = eye?.side === sd.id ? [...own, eye] : own;
   // contacts on ships no longer here
@@ -31614,9 +31617,9 @@ function sensorTick(w, sys, us) {
   const scene = systemScene(w, sys), sensOf = new Map(obs.map(o => { const A = unitSens(o); return [o.id, {...A, gw: A.gw / C.gwClutter(scene.bodyRadius, len(sub(o.pos, scene.center)))}]; })), gwOf = o => sensOf.get(o.id).gw * (o.out ? .3 : 1);
   for (const o of obs) { const A = sensOf.get(o.id), k = Math.floor(o.pos[0] / SN.cell) + ',' + Math.floor(o.pos[2] / SN.cell); let c = cells.get(k); if (!c) cells.set(k, c = {x: (Math.floor(o.pos[0] / SN.cell) + .5) * SN.cell, z: (Math.floor(o.pos[2] / SN.cell) + .5) * SN.cell, list: []}); c.list.push(o); const dis = o.out ? .3 : 1; for (const b in Amax) Amax[b] = Math.max(Amax[b], (A[b] || 0) * dis); Pmax = Math.max(Pmax, radarPower(o)); }
   for (const t of present) {
-   if (t.side === sd.id) continue;let c = tc.get(t.id);
+   if (t.side === sd.id) continue;let c = tc.get(t.id);const now = sprung.length > 0 && atOnce(t, sd.id);
    if(c?.observed===false&&Number.isFinite(c.seen)&&w.time-c.seen>=SN.ttl){tc.delete(t.id);c=null;}
-   if (c && c.sys === sys && w.time < c.next) continue;
+   if (c && c.sys === sys && w.time < c.next && !now) continue;
    if (!c || c.sys !== sys) { c = {id: t.id, sys, st: 0, since: w.time, next: 0, snr: {nu: 0, ir: 0, em: 0, rad: 0, gw: 0}, est: null, err: Infinity, low: 0, at: w.time}; tc.set(t.id, c); }
    const sig = unitSig(t), sigma = unitSigma(t);
    // reach: the distance beyond which even the best aperture here gets SNR .05 (passive and active)
@@ -31631,7 +31634,7 @@ function sensorTick(w, sys, us) {
    // 2026-12-27 A ship not heard itself may still be heard by its trail: a faint contact where it was, no more (微弱反応).
    const body = s.nu + s.ir + s.em + s.rad + s.gw, trail = body < SN.snr[1] && !lockMarked(w, c) ? wakeHeard(w, t, sd.id, obs, gwOf) : null;if (trail) c.trail = true;else delete c.trail;
    const cap = Math.max(C.sensStageCap(s), trail ? 1 : 0), keep = Math.max(C.sensStageCap({nu: s.nu / SN.drop, ir: s.ir / SN.drop, em: s.em / SN.drop, rad: s.rad / SN.drop, gw: s.gw / SN.drop}), trail ? 1 : 0);c.cap=cap;
-   if (cap > c.st) { c.low = 0; if (w.time - c.since >= SN.dwell[c.st]) { c.st++; c.since = w.time; if (c.st === 2 && !sd.tcLog?.has(sys)) { (sd.tcLog || (sd.tcLog = new Set())).add(sys); if (!sd.ai) blog(w, sys, '敵艦の放射源を探知', {side: sd.id}); } } }
+   if (cap > c.st) { c.low = 0; if (now || w.time - c.since >= SN.dwell[c.st]) { c.st = now ? cap : c.st + 1; c.since = w.time; if (c.st >= 2 && !sd.tcLog?.has(sys)) { (sd.tcLog || (sd.tcLog = new Set())).add(sys); if (!sd.ai) blog(w, sys, '敵艦の放射源を探知', {side: sd.id}); } } }
    else if (keep < c.st) { if (++c.low >= 2) { c.st--; c.since = w.time; c.low = 0; } } else c.low = 0;
    // Only a current signal may update the estimated position. A fading track
    // retains its last known fix instead of following the hidden true ship.
