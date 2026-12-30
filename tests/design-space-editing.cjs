@@ -228,3 +228,13 @@ test('clipboard validation gates selected roots while keeping dependent children
   r(`clipboard.parts[1].placement.hostId=999`);
   assert.equal(r('designClipboardEditable(clipboard)'),false,'an omitted external parent makes that interior item an independent root');
 });
+
+test('a group\'s row in 設置一覧 selects the whole group, and opens the space its parts stand in', () => {
+  const {run:r}=setup(['designUISpace','designUIInspectGroup']);const picked=()=>plain(r('snapshot().multi'));
+  r(`ship.parts.push({id:9,k:'struct',form:'box',c:[0,0,0],s:[20,20,20]},{id:10,k:'struct',form:'box',c:[0,0,0],s:[20,20,20]},{id:11,k:'cargo',c:[0,0,0],d:2});ship.groups=[{id:20,parts:[1],fits:[6],groups:[21]},{id:21,parts:[9,10],fits:[],groups:[]},{id:22,parts:[2,11],fits:[],groups:[]}];designUI.drawer=true;designUI.layout='list';`);
+  r('designUIInspectGroup(edGroup(20))');assert.deepEqual(picked(),{parts:[1,9,10],fits:[6]});assert.equal(r('designUI.drawer'),false);assert.deepEqual(plain(r('[designUI.info.list,designUI.info.id]')),['parts',1]);
+  r('designUIInspectGroup(edGroup(20))');assert.deepEqual(picked(),{parts:[1,9,10],fits:[6]},'pressed again: still the whole group');
+  r('designUIInspectGroup(edGroup(21))');assert.deepEqual(picked(),{parts:[9,10],fits:[]},'a group inside another one');
+  r('designUIInspectGroup(edGroup(22))');assert.equal(r('designUI.space'),'interior');assert.deepEqual(picked(),{parts:[2,11],fits:[]});
+  r(`designUISpace('exterior');designUIInspectGroup(edGroup(21));st.editTool='multi';ship.groups.push({id:23,parts:[3],fits:[7],groups:[]});designUIInspectGroup(edGroup(23))`);assert.deepEqual(picked(),{parts:[9,10,3],fits:[7]},'「複数」 adds it');
+});
