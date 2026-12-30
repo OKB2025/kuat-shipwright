@@ -18813,9 +18813,7 @@ const FLEETDOC_KEY = 'yard.fleetdoctrine.v1';
 const voyFleetDoctrines = () => fleetDocStore().list;// the player's own, for the plan before a battle
 function fleetDocStore() { if (voy.fdocs) return voy.fdocs;let o = {};try { o = JSON.parse(LS.get(FLEETDOC_KEY) || '{}') || {}; } catch (e) { /* unreadable: as if none was made */ }return voy.fdocs = {list: (Array.isArray(o.list) ? o.list : []).slice(0, 24).filter(d => d && typeof d.id === 'string').map(d => R.cleanFleetDoctrine(d)), use: o.use && typeof o.use === 'object' ? {...o.use} : {}}; }
 function fleetDocSave() { if (!LS.set(FLEETDOC_KEY, JSON.stringify(fleetDocStore()))) toast('このブラウザでは保存できません。閉じるまでは選んだ通りに戦います'); }
-const fleetDocPresets = () => ['empire', 'republic', 'cis', 'rebel', 'rebel@newrep'].map(k => ({...R.cleanFleetDoctrine(null, k), id: 'std:' + k, faction: k.split('@')[0], ...(R.FACTION_ERAS[k.split('@')[0]] ? {of: fleetDocEra(k)} : {})}));
-// 2026-12-30 whose a doctrine of an era is
-const fleetDocEra = k => { const [f, e] = k.split('@'), E = R.FACTION_ERAS[f] || {};return (E[e] || Object.values(E).find(x => x.doctrine === k))?.name || ''; };
+const fleetDocPresets = () => ['empire', 'republic', 'cis', 'rebel', 'rebel@newrep'].map(k => ({...R.cleanFleetDoctrine(null, k), id: 'std:' + k, faction: k.split('@')[0], ...(R.FACTION_ERAS[k.split('@')[0]] ? {of: R.doctrineEra(k)} : {})}));
 const fleetDocFind = id => fleetDocStore().list.find(d => d.id === id) || fleetDocPresets().find(d => d.id === id) || null;
 // The doctrine a faction's fleet of the player fights by: the one he chose for it, else the faction's own.
 const fleetDocOf = f => fleetDocFind(fleetDocStore().use[f]) || {...R.cleanFleetDoctrine(null, R.doctrineKey(f, voyEraOf(f))), ...(voyEraOf(f) ? {id: 'std:' + R.doctrineKey(f, voyEraOf(f))} : {})};
@@ -23313,7 +23311,7 @@ function oprFleetTell(F, was) {
 function oprFleetSet(F) { const was = OPR.F, why = oprFleetTell(F, was);if (why) { oprFleetTell(was, F);toast(T(why));return false; }oprKeep();OPR.F = F;return true; }
 const oprAims3 = k => { const l = (R.stances(OPR.w, 0).find(e => e.kind === k)?.to || []).map(t => k === 'control' && !t.to && OPR.w.siege ? {...t, name: '惑星の上空'} : t), F = OPR.F;/* a place chosen on the battlefield */if (F?.kind === k && F.to && !l.some(t => oprSame(t.to, F.to))) l.unshift({to: F.to, name: oprStaff(OPR.w)?.toName || '指定の場所'});return l; };
 // The doctrines there are: the player's own (the doctrine page), then the navies' as they are given.
-const oprDocs = () => [...(typeof fleetDocStore === 'function' ? fleetDocStore().list : []).map(d => ({k: 'my/' + d.id, d, my: true, name: d.name})), ...Object.entries(R.FLEET_DOCTRINES).filter(([k]) => k !== 'any').map(([k, d]) => ({k, d: R.cleanFleetDoctrine(d, k), name: d.name, of: fleetDocEra(k) || R.FACTIONS[k]?.short || ''}))];
+const oprDocs = () => [...(typeof fleetDocStore === 'function' ? fleetDocStore().list : []).map(d => ({k: 'my/' + d.id, d, my: true, name: d.name})), ...Object.entries(R.FLEET_DOCTRINES).filter(([k]) => k !== 'any').map(([k, d]) => ({k, d: R.cleanFleetDoctrine(d, k), name: d.name, of: R.doctrineEra(k) || R.FACTIONS[k]?.short || ''}))];
 const oprDocIs = (a, b) => Object.keys(R.DOCTRINE_PICKS).every(k => a[k] === b[k]) && a.name === b.name && oprSame(a.flow, b.flow), oprDocSay = d => { const P = R.DOCTRINE_PICKS;return [P.reach[d.reach], `主役 ${P.lead[d.lead]}`, `損害 ${P.loss[d.loss]}`, `予備 ${P.reserve[d.reserve]}`]; };
 const oprFar = m => m == null ? '副官に任せる' : `${Math.round(m / 1000)} km`;
 function oprFleetPress(k, v) {
