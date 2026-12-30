@@ -3776,7 +3776,8 @@ function hexOwn(){
  HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
 }
 // 2026-12-30 (user「外す」) Examples the others are not measured by: the Consolidator, the Army's carrier, is nearly all hold (21 times a Venator's room) and alone set the rim of 航空. It can still be opened and compared with.
-const HEX_APART=new Set(['consolidator']);
+// 2026-12-30 and the DH-Omni, a support vessel that is nearly all hold too (it launches 4,300 craft in a minute, a Venator 730).
+const HEX_APART=new Set(['consolidator','dh_omni']);
 // The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
 function hexGroup(own){
  const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin&&!HEX_APART.has(e.key)),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
