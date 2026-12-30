@@ -19588,7 +19588,9 @@ async function voyStartBattle() {
  const ground = () => typeof voyGroundWarm === 'function' && voyGroundWarm(), warm = () => { const p = voyWarm(keys); if (!voy.w?.siege) p?.then(ground); }; if (voy.w?.siege) ground();
  // 2026-12-30 The way there runs over the preparation (diveStart); where the battle is ready first, it is seen as soon as the way ends.
  const dive = typeof diveStart === 'function' ? diveStart(voy.w.sector, voyLeadShip()?.sys ?? voy.w.field?.sys ?? 0) : null;if (dive) await new Promise(y => requestAnimationFrame(() => requestAnimationFrame(y)));
- if (voyCan3D()) voyEnter3D().then(ok => { const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (dive) dive.ready(say);else say(); warm(); });else warm();
+ // Where the battle is not ready when the way ends, the loading screen takes over until it is.
+ let waits = false;const w = voy.w;if (dive) dive.ready(() => { if (voy.loading && voy.w === w && typeof loadShow === 'function') { waits = true;loadShow('艦隊戦の準備中…', '艦隊戦', 'battle'); } });
+ if (voyCan3D()) voyEnter3D().then(ok => { if (waits) loadHideSoon();const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (dive) dive.ready(say);else say(); warm(); });else warm();
 }
 // v13 LOAD The battle's units carry the examples' precomputed profiles: only their 3D models are prepared here.
 const LITE = {lite: true};

@@ -7426,6 +7426,7 @@ root.KS_EN={
   "ピッチ／ロール": "Pitch / Roll",
   "砲塔旋回": "Turret Traverse",
   "加速度が 0 G のため公試を行えません": "Cannot start trials with 0 G acceleration.",
+  "艦隊戦の準備中…": "Preparing fleet battle…",
   "艦隊戦の準備中…（旗艦の砲塔と射界を計算）": "Preparing fleet battle… (calculating flagship turrets and firing arcs)",
   "パトロールの準備中…（砲塔の旋回軸と射界を計算）": "Preparing patrol… (calculating turret axes and firing arcs)",
   "公試の準備中…（砲塔の旋回軸と射界を計算）": "Preparing trials… (calculating turret axes and firing arcs)",
