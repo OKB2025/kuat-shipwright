@@ -14011,7 +14011,7 @@ function missionSideRender(){
 async function missionFleetGo(){
  const key=mm.fleetSys;if(GMAP.mission?.glide?.into){gmGlideEnd('mission',true);return;}/* pressed again: there at once */
  if(GMAP.mission?.root?.getClientRects?.().length)await new Promise(y=>{gmInto('mission',key,y);const g=GMAP.mission.glide;if(g)g.into=true;});if(titleState.panel!=='missions'||mm.mode!=='fleet'||mm.fleetSys!==key)return;/* left on the way */hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;
- if(Rts.REGIONS[key]){if(s.region!==key&&s.siege)s.siege.sys=null;/* 2026-12-30 a planet of the area before */s.region=key;}const bt=Galaxy.BATTLES[key];if(bt){if(s.own!==bt.own){s.own=bt.own;s.sel={};voyEnsureDesigns(voyOb(s.own));}s.foe=bt.foe;}voyRenderSetup();}
+ if(Rts.REGIONS[key]){if(s.region!==key&&s.siege)s.siege.sys=null;/* 2026-12-30 a planet of the area before */s.region=key;}const bt=Galaxy.BATTLES[key];if(bt){if(s.own!==bt.own){s.own=bt.own;s.sel={};voyEnsureDesigns(voyOb(s.own));}s.foe=bt.foe;}s.field=R.normalizeField({...(s.field||{}),world:true});voyRenderSetup();}
 
 // ---------- space battle ----------
 // The flagship is flown with the trial controls; escorts and the enemy fight on
