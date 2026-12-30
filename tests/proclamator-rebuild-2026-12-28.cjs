@@ -33,7 +33,7 @@ test('nothing is for this ship only: guns of the weapon list, no model of anothe
  assert.match(read('index.html'),/data-credit="ships-fractalsponge"[^\n]*プロクラメイター級/);
 });
 test('56 craft go out of the four hangars and come home, none lost, with the ship under way in a turn; each mouth alone does it too',()=>{
- const key=re=>Object.keys(R.CRAFT).find(k=>re.test(R.CRAFT[k].name)),V=key(/V-wing/),T=key(/^LAAT\/i 低空/);assert.ok(V&&T);
+ const key=re=>Object.keys(R.CRAFT).find(k=>re.test(R.CRAFT[k].name)),V=key(/V-wing/),T=key(/^LAAT\/i Low/)/* 2026-12-30 (user「英語で揃えて」) was /^LAAT\/i 低空/ */;assert.ok(V&&T);
  const fly=(air,mouths)=>{const a=J(row),b=J(data.designs.imperial);a.key='A';b.key='B';
   const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[a,b],sides:[{faction:'republic',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'A',air:air.map(([craft,n],i)=>({craft,n,wingNo:1+i}))}],[{design:'B',air:[]}]]});
   const U=[...w.units.values()],u=U.find(x=>x.side===0),t=U.find(x=>x.side===1),S=[...w.squads.values()].filter(s=>s.home===u.id),flown=()=>S.reduce((n,s)=>n+s.n,0),until=(f,most)=>{const t0=w.time;while(!f()&&w.time-t0<most)R.tick(w,.25);return f();},all=air.reduce((n,q)=>n+q[1],0);

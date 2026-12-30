@@ -31,6 +31,10 @@
 //
 // manifest.json also holds `variants` (2026-12-27): examples in another navy's colours, made of a listed example's own files (see assembled()).
 //
+//   data/examples/names.json            2026-12-30 (user「艦名の言語が統一されてないのと開発時の名称がそのまま入ってる(R○○など)」「英語で揃えて」): the name each example has on
+//                                       the screen, by key: {name, short}, in English in both languages of the game. The design files keep the names they were handed over
+//                                       with; assembled() puts these in the list, the catalogue rows and what is laid over an opened design (docs/example-names-2026-12-30.md)
+//
 //   node scripts/example-files.cjs --assemble   rebuild data/fleet.js from data/examples
 //   node scripts/example-files.cjs --check      verify data/fleet.js and the files agree
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),vm=require('node:vm');
@@ -106,15 +110,27 @@ function assembled(root){
   blueprints[key]={url:b.url,sha256:b.sha256,jsonSha256:b.jsonSha256,blueprintSha256:b.blueprintSha256,listing:{...b.listing,name:v.name,faction:v.faction},variant:{of,...v}};
   if(designs[from])designs[key]={key,variantOf:from,name:v.name,side:SIDES[v.faction],faction:v.faction,...(v.paint?{paint:v.paint}:{}),...(ground?{ground}:{})};
  }
+ nameExamples(root,manifest,designs,blueprints);
  // 2026-12-28 the prints of the ships' models (scripts/example-shapes.cjs): a device keeps a model while its print stands (js/engine.js, docs/kept-models-2026-12-28.md).
  return {version:2,designs,blueprints,built:manifest.built,shapes:manifest.shapes||{}};
+}
+const namesPath=root=>path.join(root,DIRECTORY,'names.json');
+function readNames(root){const f=namesPath(root);return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{};}
+// 2026-12-30 The names of the screen (data/examples/names.json) over those of the design files. A row of a ship's own load that names another example takes that
+// example's name too. The record of a craft (blueprints[key].craft) keeps the name of its file: the key of the craft in saved fleets is worked out from it.
+function nameExamples(root,manifest,designs,blueprints){
+ const names=readNames(root),was=new Map();
+ for(const key of Object.keys(blueprints)){const n=names[key]?.name,l=blueprints[key].listing;if(l&&n)was.set(manifest.ships[key]?.listing?.name||l.name,n);}
+ for(const key of Object.keys(blueprints)){const n=names[key],b=blueprints[key];if(!n||!b.listing)continue;b.listing={...b.listing,name:n.name,short:n.short};b.variant={...b.variant,name:n.name};}
+ for(const [key,d] of Object.entries(designs)){const n=names[key]?.name;if(n){d.name=n;if(d.p&&!d.variantOf)d.p={...d.p,name:n};}
+  for(const k of ['air','ground'])if(Array.isArray(d[k])&&d[k].some(r=>was.has(r?.name)))d[k]=d[k].map(r=>was.has(r?.name)?{...r,name:was.get(r.name)}:r);}
 }
 const SIDES={empire:'銀河帝国',republic:'銀河共和国',cis:'独立星系連合',rebel:'反乱同盟'};
 function expandVariants(data){for(const [k,v] of Object.entries(data.designs))if(v.variantOf){const b=JSON.parse(JSON.stringify(data.designs[v.variantOf]));if(v.faction!==b.faction)delete b.air;data.designs[k]={...b,...v,p:{...b.p,name:v.name}};}}
 function fleetSource(data){return '// Fleet profiles and saved designs of the examples, assembled by scripts/example-files.cjs from data/examples.\nconst YardFleetData='+JSON.stringify(data)+';\n('+expandVariants+')(YardFleetData);\n';}
 function assemble(root){const data=assembled(root),bytes=fleetSource(data);return writeIfChanged(path.join(root,FLEET),bytes);}
 function check(root){const data=assembled(root),current=fs.readFileSync(path.join(root,FLEET),'utf8');return current===fleetSource(data);}
-module.exports={DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,battlePath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
+module.exports={readNames,DIRECTORY,MANIFEST,FLEET,sha,stable,designPath,combatPath,preparedPath,craftPath,groundPath,battlePath,combatRow,readManifest,writeManifest,storeShip,assembled,assemble,check,loadFleet};
 if(require.main===module){
  const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),arg=process.argv[2];
  try{
