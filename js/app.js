@@ -2812,7 +2812,7 @@ function snapDecksAfterEdit(before){try{if(before!==undefined&&before===deckBoxe
 // 2026-12-28 (user「一つ動かして戻るを押したら計算がキャンセルされて元に戻るようにして」): what had been worked out for a design is kept beside the undo step that brings it back: its meshes, the caches of its parts, its figures. 元に戻す
 // and やり直し show that at once and the Worker drops what it was at; it then brings its own copy in line behind (view.settled: no figures are worked out again). Only references are held; an answer brings new only what
 // changed (YardWire), so a step weighs what its edit changed. The oldest go once the kept ones weigh more than KEPT_BYTES together.
-const KEPT_BYTES = 96e6, KEPT_STEPS = 12, keptResults = new Map();
+const KEPT_BYTES = 96e6, KEPT_STEPS = 12, KEPT_PHONE = 24e6/* 2026-12-30 on a phone, where the page is ended for taking too much: what weighs more than this is worked out again */, keptResults = new Map();
 const privatesOf = o => { const out = {}; for (const k of Object.keys(o)) if (k[0] === '_') out[k] = o[k]; return out; };
 function resultsNow() {
   if (!ship?._client || !ship._geoProxy?.surfaces || eng.error || eng.uploading || !eng.gen || eng.adoptedGen !== eng.gen || eng.geoGen !== eng.gen || meshStore.pendingGeometry || live.active || C.placementDraftStatus?.(ship)?.pending?.length) return null;
@@ -2825,7 +2825,7 @@ function resultsNow() {
 function keepResults(step, kept) {
   if (!kept) return; keptResults.delete(step); keptResults.set(step, kept);
   let sum = 0; for (const q of keptResults.values()) sum += q.bytes;
-  for (const [k, q] of keptResults) { if (keptResults.size <= 1 || keptResults.size <= KEPT_STEPS && sum <= KEPT_BYTES) break; keptResults.delete(k); sum -= q.bytes; }
+  const phone = heavyPage(); for (const [k, q] of keptResults) { if (keptResults.size <= (phone ? 0 : 1) || keptResults.size <= KEPT_STEPS && sum <= (phone ? KEPT_PHONE : KEPT_BYTES)) break; keptResults.delete(k); sum -= q.bytes; }
 }
 // The design has been put back to a step (restore, after touch): its kept results are shown as the answers of this generation. False: there are none, the Worker works it out.
 function showKept(kept) {
@@ -7416,6 +7416,7 @@ function start(hot) {
   // player has not selected. Continue starts its preparation when requested.
   if (draft) { boot?.step('draft', 'skip'); setShip(draft, {keepHistory: true,deferPreparation:!!(boot||hot?.title)}); }
   else boot?.step('draft', 'skip');
+  if (trialMarkRead()) { toast('前回、公試の準備中にページが閉じました。設計は残っています。次の公試は軽い表示で始めます。'); clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').hidden = true; }, 9000); }/* 2026-12-30 */
   if (boot || hot?.title) showTitle(); else if (!draft) openBlankDesign()/* 2026-12-05 (user「作例は再生成しない。全て空にする。こっちからJSONで渡す」): a blank hull (it opened the Venator example) */;
 }
 
@@ -11083,13 +11084,25 @@ const trialCompositeOn=()=>(trial.turrets||[]).find(t=>t.composite&&!t.dead&&(t.
 function trialCompositeReady(t,me){return trialCompositePart(t)||C.compositeReady(me)&&!trial.turrets.some(q=>q!==t&&q.pilot&&q.fire?.merge&&q.dead&&trial.turrets.filter(x=>x.pilot&&x.fire?.merge&&!x.dead).length<C.CRAFT_COMPOSITE.minGuns);}
 function trialCompositeSpend(t,me){const c=t.composite;if(!me)return;me.hyperE=t.rechargeT>0?0/* the last of it */:Math.max(0,(me.hyperE||0)-C.hyperUnitNeedJ(me)/c.packets);if(t.rechargeT>0){me.compShots=(me.compShots||0)+1;trial.compSaid=true;toast('合成レーザーがハイパードライブの電力を使い切りました。充電し直すまで、ジャンプと次の照射はできません。');}}
 function trialCompositeNote(t){const me=trialSystemsUnit(),k=C.hyperCharged(me);return trialCompositePart(t)?'照射中':t.warm>0?'溜めています':k>=C.CRAFT_COMPOSITE.fullAt?`射撃可 · ${gunYieldText(t.composite.burnTT*C.KT_PER_TT)} · 1 回分`:`ハイパードライブの電力がありません（充電 ${num(k*100,0)}%）`;}
+// 2026-12-30 (user「MC-70も重い、公試に出そうとするとiPhone特有の再読み込みが入る」; docs/trial-memory-2026-12-30.md): a phone's browser ends a page that takes too much memory and loads it again. On a phone (a coarse primary
+// pointer) the trial of the design on the screen loads lean: the Worker makes the trial's model and nothing beside it (engine.js fleetJob), and the design screen's meshes leave the graphics memory for as long as the trial is on.
+const heavyPage=()=>!!(typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches);
+function trialPark(){if(!view||trial.parked||!heavyPage()||!ship)return;trial.parked=true;for(const k of Object.keys(meshStore.geos||{}))view.drop?.(k);}
+function trialUnpark(){if(!trial.parked)return;trial.parked=false;uploadStored();}
+// The page that was ended while a trial was loading, or in its first moments, comes back to the title. The mark is of this tab and is taken away once the trial has run a while, ends, or the page is left in the ordinary way.
+const TRIAL_MARK='yard.trialLoading',TRIAL_LIGHT='yard.trialLight';let trialMarkT=0;
+const trialTab=()=>{try{return window.sessionStorage;}catch(e){return null;}};
+function trialMark(on){clearTimeout(trialMarkT);try{if(on)trialTab()?.setItem(TRIAL_MARK,'1');else trialTab()?.removeItem(TRIAL_MARK);}catch(e){}}
+// Read once, when the page starts: the trials of this tab are then flown light (trialLight): the picture at half the scale, a quarter of its buffers.
+function trialMarkRead(){let was=false;try{was=!!trialTab()?.getItem(TRIAL_MARK);if(was)trialTab().setItem(TRIAL_LIGHT,'1');}catch(e){}trialMark(false);addEventListener('pagehide',()=>trialMark(false));return was;}
+const trialLight=()=>{try{return trialTab()?.getItem(TRIAL_LIGHT)==='1';}catch(e){return false;}};
 async function trialStart(opts={}){
  if(typeof shpSettle==='function')shpSettle();
  if(trial.on||trial.busy||!view||fleet.mode!=='design')return;if(!opts.design&&!ship&&!opts.watch)return;
  const ground=!opts.design&&!opts.battle&&!opts.rts&&!opts.patrol&&trialVehicle(),watch=opts.watch||null;/* #181 */
  if(ground){if(!trialReactorOn()){toast('電源がないため公試を行えません。充電区画を作るか、反応炉と燃料の供給を確認してください。');return;}}
  else if(!opts.design&&!watch){const f=trialFigures(trialProfile());if(!f.ok&&!(typeof trialStands==='function'&&trialStands(S?{skyGate:S.skyGate,cls:S.cls}:null))){toast(S?.runningGear&&S.engN===0?S.runningGear.actuator?'ノズルがないため公試を行えません。脚で歩く公試は、「車両」として作った設計で行えます。':'ノズルがないため公試を行えません。車輪で走る公試は、「車両」として作った設計で行えます。'/* 2026-12-24 */:'加速度が 0 G のため公試を行えません');return;}}
- trial.busy=true;if(!watch)loadShow(opts.battle||opts.rts?'艦隊戦の準備中…（旗艦の砲塔と射界を計算）':opts.patrol?'パトロールの準備中…（砲塔の旋回軸と射界を計算）':'公試の準備中…（砲塔の旋回軸と射界を計算）',opts.rts?'操艦準備':opts.battle?'艦隊戦':opts.patrol?'パトロール':'公試');
+ trial.busy=true;trialMark(true);if(!watch)loadShow(opts.battle||opts.rts?'艦隊戦の準備中…（旗艦の砲塔と射界を計算）':opts.patrol?'パトロールの準備中…（砲塔の旋回軸と射界を計算）':'公試の準備中…（砲塔の旋回軸と射界を計算）',opts.rts?'操艦準備':opts.battle?'艦隊戦':opts.patrol?'パトロール':'公試');
  // v13 LOAD A ship of a fleet battle that is an example flies with the battle's precomputed profile; its figures
  // (seconds for a large ship) follow in the background (turret charge, hyperdrive class, craft systems).
  const exKey=opts.rts&&opts.design?opts.rts.w?.units?.get(opts.rts.uid)?.design:null,ex=exKey?fleetExampleData(exKey):null;
@@ -11101,14 +11114,15 @@ async function trialStart(opts={}){
  // C.fleetProfile and statsOut as the fleet job), so they are not sent back either.
  const known=opts.design?(fleet.assets?[...fleet.assets.values()].find(x=>x.design===opts.design&&x.p&&!x.p.catalogOnly)||null:null):!ground&&C.worksInAir(ship)?null/* #201 the editor holds a vehicle's figures in the air */:trialEditorKnown();
  // (a ship that is only watched, in a fleet battle: its unit has the figures, the view draws the battle's own models, and nobody lays its guns)
- let a=null;try{if(watch)a={key:'watch-'+watch.key,design:{name:watch.name},stats:null,p:watch.p,geometry:{meshes:{},doors:[],rays:[],turrets:[],center:[0,0,0],bounds:null,length:watch.p.len}};else{const data=opts.design||C.serialize(ship),key='trial-'+fleetHash(JSON.stringify(data)),r=await (trial.modelSeq=(trial.modelSeq||0)+1/* counted as trialModelAsk counts */,YardEngineClient.request('fleet',{design:data,trial:true,...(ground?{ground:true}/* #201 the figures of the atmosphere */:{}),lite:!!ex&&!ex.p?.catalogOnly,...(known?{profileKnown:true,statsKnown:!!known.stats}:{})})),profile=r.profile||(known?{...known.p}:null)||(ex?.p?.catalogOnly?null:ex?.p);if(!profile||profile.catalogOnly)throw new Error('catalogue-only fleet profile');a={key,design:r.design,stats:r.stats||known?.stats||null,p:profile,geometry:r.geometry};C.setHullRadial?.(key,r.radial||null);if(view)view.loadFleet(key,r.geometry);
+ let a=null;try{if(watch)a={key:'watch-'+watch.key,design:{name:watch.name},stats:null,p:watch.p,geometry:{meshes:{},doors:[],rays:[],turrets:[],center:[0,0,0],bounds:null,length:watch.p.len}};else{const data=opts.design||C.serialize(ship),key='trial-'+fleetHash(JSON.stringify(data)),r=await (trial.modelSeq=(trial.modelSeq||0)+1/* counted as trialModelAsk counts */,YardEngineClient.request('fleet',{design:data,trial:true,...(!opts.design&&heavyPage()?{lean:true}:{}),...(ground?{ground:true}/* #201 the figures of the atmosphere */:{}),lite:!!ex&&!ex.p?.catalogOnly,...(known?{profileKnown:true,statsKnown:!!known.stats}:{})})),profile=r.profile||(known?{...known.p}:null)||(ex?.p?.catalogOnly?null:ex?.p);if(!profile||profile.catalogOnly)throw new Error('catalogue-only fleet profile');a={key,design:r.design,stats:r.stats||known?.stats||null,p:profile,geometry:r.geometry};C.setHullRadial?.(key,r.radial||null);if(view)view.loadFleet(key,r.geometry);
   if(!a.stats)YardEngineClient.request('fleet',{design:data,statsOnly:true,...(ground?{ground:true}:{}),...(known?{profileKnown:true}:{})}).then(r=>{a.stats=r.stats;if(trial.asset!==a)return;for(const t of trial.turrets)if(t.cap)t.charge=Math.max(t.charge||0,C.clamp(r.stats?.chargeInfo?.[t.id]?.ratio??0,0,1));}).catch(e=>console.warn('trial figures',e));
   if(opts.escorts?.length){$('#lsText').textContent='随伴艦の3Dモデルを準備中…';for(const k of opts.escorts)await fleetAsset(k,{lite:true});}
   if(opts.patrol&&typeof patrolPortKey==='function'){const k=patrolPortKey(opts.system);if(k){$('#lsText').textContent='宇宙港の3Dモデルを準備中…';try{await patrolLoad(k);}catch(e){console.warn('patrol: no port',e);}}}}}
  catch(e){console.error(e);toast('公試を開始できません：'+esc(e.message||e));}finally{trial.busy=false;hideBusyOverlay();}
- if(!a||trial.on||fleet.mode!=='design'){loadHide();return;}
- if(!ground&&!(a.p.accel>0&&a.p.maxSpeed>0)&&!(typeof trialStands==='function'&&trialStands(a.p))){loadHide();toast('加速度が 0 G のため公試を行えません');return;}
- trial.paused=false;trial.rts=opts.rts||null;trial.spectate=!!opts.rts?.spectate;trial.specCam='chase';trial.frameMs=0;trial.scaleAt=0;if(view)view.renderScale=1;trial.mode=opts.battle||opts.rts?'battle':'trial';trial.battlePlan=opts.battle||null;trial.returnTo=opts.returnTo||null;trial.escortKeys=!opts.battle&&!opts.rts?(opts.escorts||[]).filter(k=>fleet.assets.has(k)):[];if(opts.system&&SYSTEMS[opts.system])trial.sysKey=opts.system;trial.sysKey=trial.sysKey||'coruscant';
+ const off=()=>{loadHide();trialMark(false);if(!trial.on)try{YardEngineClient.post({type:'trialEnd'});/* what the Worker put off for it goes on */}catch(e){}};
+ if(!a||trial.on||fleet.mode!=='design'){off();return;}
+ if(!ground&&!(a.p.accel>0&&a.p.maxSpeed>0)&&!(typeof trialStands==='function'&&trialStands(a.p))){off();toast('加速度が 0 G のため公試を行えません');return;}
+ trial.paused=false;trial.rts=opts.rts||null;trial.spectate=!!opts.rts?.spectate;trial.specCam='chase';trial.frameMs=0;trial.scaleAt=0;if(view)view.renderScale=trialLight()?.5:1;trial.mode=opts.battle||opts.rts?'battle':'trial';trial.battlePlan=opts.battle||null;trial.returnTo=opts.returnTo||null;trial.escortKeys=!opts.battle&&!opts.rts?(opts.escorts||[]).filter(k=>fleet.assets.has(k)):[];if(opts.system&&SYSTEMS[opts.system])trial.sysKey=opts.system;trial.sysKey=trial.sysKey||'coruscant';
  trial.ground=ground;trial.still=ground&&!trialDriven(a.p)&&!C.Motion.walker(a.geometry.rig)/* 2026-12-24 legs walk */;trial.grounded=ground;trial.beforeGround=ground?{sysKey:trial.sysKey,camMode:trial.camMode}:null;if(ground){trial.sysKey=TRIAL_GROUND_SYS;trial.camMode='horizon';}
  if(typeof trialPlaceSet==='function')trialPlaceSet();
 
@@ -11116,14 +11130,14 @@ async function trialStart(opts={}){
  trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
  view.off=[0,0,0];view.cam={...view.cam,target:[0,0,0],ortho:false};trialReset();
- trial.on=true;trial.startedAt=performance.now();trial.shotAt=0;document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
+ trial.on=true;trialPark();trialMarkT=setTimeout(()=>trialMark(false),20000);trial.startedAt=performance.now();trial.shotAt=0;document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
  if(!trial.on)return;if(trial.battle?.me)delete trial.battle.me.trackId;/* regression review 2026-12-04 */if(trial.jump&&!trial.jump.follow)trialCancelJump(true);const msp=msPatrolCollect();if(shot.on)shotSet(false);trial.foilUnit=null;trial.systemsRuntime=null;trial.paused=false;trial.on=false;trial.door=trial.doorSide=trial.doorWas=null;trial.sky=null;trial.skyNow=undefined;trial.hitcam=null;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;if(typeof trialWeaponSwitchBack==='function')trialWeaponSwitchBack();trial.rig=trial.walk=trial.weapon=trial.weaponSets=trial.weaponSwitch=null;trial.keys.clear();trial.stick={x:0,y:0};trial.keyStick={x:0,y:0};trial.feet=null;trial.keyFeet=trial.padFeet=0;trial.helm=trial.course=trial.watch=trial.freeLook=trial.targetSeen=null;trial.zoom=false;trial.zoomK=0;if(document.pointerLockElement)document.exitPointerLock?.();
  document.body.classList.remove('trial-on');const hud=$('#trialHud');hud.hidden=true;hud.innerHTML='';hud.classList.remove('spectate');if(view)view.renderScale=1;
  if(view){if(trial.designCamera){view.cam=trial.designCamera.cam;view.off=trial.designCamera.off;}delete view.cam.frame;delete view.cam.far;delete view.cam.near;}
- trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
+ trialMark(false);trialUnpark();trial.modelSeq=(trial.modelSeq||0)+1;try{YardEngineClient.post({type:'trialEnd'});}catch(e){}
  if(view)view.setLines('trialBeams',{pos:new Float32Array(0),col:new Uint8Array(0)});
  Object.assign(trial,{air0:0,low:false,land:null,landFold:null,yardWas:null,landUV:null,chart:null,ruins:null,cityThru:null,field:null});if(view)view.dropWorld?.();/* 2026-12-25 the ground, its city and their buffers go with the flight */
  if(view)view.setPuffs?.('trialPuffs',[]);
@@ -11906,7 +11920,7 @@ function trialLoop(now){
 // resolution comes back once the frame rate recovers.
 function trialAdaptScale(real){
  if(!view||!(real>0))return;trial.frameMs=trial.frameMs?trial.frameMs*.92+real*1000*.08:real*1000;const now=performance.now();if(now-(trial.scaleAt||0)<1200)return;
- const rs=view.renderScale||1;if(trial.frameMs>40&&rs>.5){view.renderScale=Math.max(.5,rs-.15);trial.scaleAt=now;}else if(trial.frameMs<22&&rs<1){view.renderScale=Math.min(1,rs+.1);trial.scaleAt=now+1800;}
+ const rs=view.renderScale||1;if(trial.frameMs>40&&rs>.5){view.renderScale=Math.max(.5,rs-.15);trial.scaleAt=now;}else if(trial.frameMs<22&&rs<(trialLight()?.6:1)){view.renderScale=Math.min(trialLight()?.6:1,rs+.1);trial.scaleAt=now+1800;}
 }
 // Brackets over the target buoys and, in a battle, over every other ship (with
 // its shield bar: damage is by module, so no hull bar), as in a naval HUD; off-screen ones are hidden.
