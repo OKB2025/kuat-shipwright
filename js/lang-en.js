@@ -16154,3 +16154,16 @@ Object.assign(root.KS_EN.terms,{
  "砲の揺架": "Gun Cradle"
  });
 })(typeof window!=='undefined'?window:globalThis);
+// <trial-targets-switch-2026-12-30> The switch of the trial's targets (docs/trial-targets-switch-2026-12-30.md).
+(function(root){
+ Object.assign(root.KS_EN.messages,{
+ "標的あり": "Targets on",
+ "標的なし": "Targets off",
+ "公試の標的": "Trial targets",
+ "公試の標的を出す・消す（I）": "Put out or take away the trial's targets (I)",
+ "標的の出し入れ": "Targets on or off",
+ "標的を消しました。砲は手動で撃てます": "Targets taken away. The guns still fire by hand",
+ "標的を前方に出しました": "Targets put out ahead",
+ "標的を消しています。右上の「標的なし」を押すと出ます": "The targets are off. Press “Targets off” at the top right to put them out"
+ });
+})(typeof window!=='undefined'?window:globalThis);
