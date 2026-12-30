@@ -25,4 +25,11 @@ test('a map shows its sky, moves it without drawing it anew, and gives everythin
  X.gmSkyFree('t');assert.deepEqual([cv.width,cv.height,X.GM_PIC.img,X.GM_PIC.cells.size,X.gmSkyOn.size],[1,1,null,0,0]);
 });
 test('without the picture the map stands on its region bands',async()=>{X.GM_PIC.src='missing';X.gmSky('t');await X.GM_PIC.wait;assert.equal(cls.nopic,true);X.gmSkyFree('t');});
-test('the bright core never hides the routes: each has its dark edge, drawn before every line',()=>{const s=cut('function gmStatic(){','return gmStaticSVG=h;}');assert.ok(s.includes("for(const cls of ['gm-route-c','gm-route'])for(const r of G.ROUTES)"));assert.match(read('index.html'),/\.gm-route-c\{fill:none;stroke:rgba\(4,8,18/);});
+test('the lanes as drawn go through every world, and the way shown is the way drawn',()=>{
+ const s=cut('function gmStatic(){','return gmStaticSVG=h;}');assert.ok(s.includes("['c','g','h','l','s']"),'a dark edge under the light of the routes');
+ const c=vm.createContext({console});for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(read(f),c);vm.runInContext(cut('const gmLaneKept=','// The layers that never change')+';this.L={gmRouteLine,gmLegLine,gmWayPts,G:Galaxy};',c);const {gmRouteLine,gmLegLine,gmWayPts,G}=c.L,near=(a,b,m)=>assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-9,m);
+ for(const e of G.EDGES)for(const from of [e.a,e.b]){const p=gmLegLine(e,from),to=from===e.a?e.b:e.a;near(p[0],G.BY[from].at,e.a+e.b);near(p[p.length-1],G.BY[to].at,e.a+e.b);}
+ // Smoothing keeps a route where it was: nowhere more than a third of a square from the points it was read off at.
+ for(const r of G.ROUTES)for(const q of gmRouteLine(r).pts){let d=9;for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*x+(q[1]-a[1])*y)/(x*x+y*y)));d=Math.min(d,Math.hypot(q[0]-a[0]-x*t,q[1]-a[1]-y*t));}assert.ok(d<.34,r.key+' '+d);}
+ const p=G.path('coruscant','tatooine'),w=gmWayPts(p);near(w[0],G.BY.coruscant.at);near(w[w.length-1],G.BY.tatooine.at);
+});

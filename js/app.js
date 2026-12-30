@@ -13547,6 +13547,19 @@ function gmCR(pts,closed){
  let d=`M${f(P(0)[0])} ${f(P(0)[1])}`;
  for(let i=0;i<(closed?n:n-1);i++){const p0=P(i-1),p1=P(i),p2=P(i+1),p3=P(i+2);d+=`C${f(p1[0]+(p2[0]-p0[0])/6)} ${f(p1[1]+(p2[1]-p0[1])/6)} ${f(p2[0]-(p3[0]-p1[0])/6)} ${f(p2[1]-(p3[1]-p1[1])/6)} ${f(p2[0])} ${f(p2[1])}`;}
  return d+(closed?'Z':'');}
+// 2026-12-30 (user「星の表示とハイパースペース航路の書き方も修正」) The lanes as they are drawn: a route's bends, read off by the grid, are drawn out into one sweep that still goes through each of its worlds; a hyperlane between two
+// worlds is a slight bow. Lengths, bearings and travel times go by Galaxy's own points as before.
+const gmLaneKept=new Map();
+function gmRouteLine(r){
+ let o=gmLaneKept.get(r.key);if(o)return o;const fix=new Set([0,r.pts.length-1,...Object.values(r.idx)]),p=[],at={};
+ r.pts.forEach((q,i)=>{if(i){const a=r.pts[i-1],n=Math.max(1,Math.round(Math.hypot(q[0]-a[0],q[1]-a[1])/.16));for(let k=1;k<n;k++)p.push({x:a[0]+(q[0]-a[0])*k/n,y:a[1]+(q[1]-a[1])*k/n});}at[i]=p.length;p.push({x:q[0],y:q[1],fix:fix.has(i)});});
+ for(let t=0;t<14;t++){const w=p.map((q,i)=>q.fix?q:{...q,x:q.x*.4+(p[i-1].x+p[i+1].x)*.3,y:q.y*.4+(p[i-1].y+p[i+1].y)*.3});for(let i=0;i<p.length;i++)p[i]=w[i];}
+ o={pts:p.map(q=>[q.x,q.y]),at};gmLaneKept.set(r.key,o);return o;}
+function gmLegLine(e,from){
+ if(e.route){const r=Galaxy.ROUTE_BY[e.route],l=gmRouteLine(r),i=l.at[r.idx[e.a]],j=l.at[r.idx[e.b]],p=l.pts.slice(Math.min(i,j),Math.max(i,j)+1);return (from===e.a)===(i<j)?p:p.reverse();}
+ const a=Galaxy.BY[e.a].at,b=Galaxy.BY[e.b].at,dx=b[0]-a[0],dy=b[1]-a[1],h=(Galaxy.hash(e.a+e.b)%1000/1000-.5)*.13,o=[];for(let k=0;k<=8;k++){const t=k/8,c=4*t*(1-t)*h;o.push([a[0]+dx*t-dy*c,a[1]+dy*t+dx*c]);}return from===e.b?o.reverse():o;}
+// The way p (Galaxy.path) along the lanes as drawn.
+function gmWayPts(p){const out=[];p.legs.forEach((e,i)=>{const q=gmLegLine(e,p.path[i]);out.push(...(out.length?q.slice(1):q));});return out;}
 // The layers that never change: bands, named spaces, the grid, region names, hyperlanes, routes and their badges.
 let gmStaticSVG=null;
 function gmStatic(){
@@ -13558,10 +13571,11 @@ function gmStatic(){
  let g='';for(let x=0;x<=19;x++)g+=`M${x*GM_U} 0V${21*GM_U}`;for(let y=0;y<=21;y++)g+=`M0 ${y*GM_U}H${19*GM_U}`;h+=`<path class="gm-grid" d="${g}"/>`;
  for(let i=0;i<19;i++)h+=`<g class="gm-k gm-gl" data-x="${(i+.5)*GM_U}" data-y="${.9*GM_U}"><text>${G.COLS[i]}</text></g>`;
  for(let j=0;j<21;j++)h+=`<g class="gm-k gm-gl" data-x="${.35*GM_U}" data-y="${(j+.6)*GM_U}"><text>${j+1}</text></g>`;
- for(const [k,x,y] of G.REGION_LABELS)h+=`<g class="gm-k gm-rl" data-x="${x*GM_U}" data-y="${y*GM_U}"><text>${esc(G.REGIONS[k].name)}</text></g>`;
+ for(const [k,x,y] of G.REGION_LABELS)h+=`<g class="gm-k gm-rl" data-o="${1+['core','outer','unknown','mid','inner','expansion','colonies','deep'].indexOf(k)}" data-x="${x*GM_U}" data-y="${y*GM_U}"><text>${esc(G.REGIONS[k].name)}</text></g>`;
  for(const z of G.ZONES)h+=`<g class="gm-k gm-rl gm-zl" data-x="${z.label[0]*GM_U}" data-y="${z.label[1]*GM_U}"><text>${esc(z.name)}</text></g>`;
- h+='<g class="gm-links">';for(const e of G.EDGES)if(!e.route){const a=gmP(G.BY[e.a].at),b=gmP(G.BY[e.b].at);h+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;}h+='</g>';
- for(const cls of ['gm-route-c','gm-route'])for(const r of G.ROUTES)h+=`<path class="${cls} r${r.n}" d="${gmCR(r.pts.map(gmP),false)}"/>`;   // a dark edge first: the lines cross the bright core
+ // The lanes as light: the hyperlanes thin and faint, the major routes a bright thread in a glow with streaks running along it. One path a layer; a dark edge first, for the bright core.
+ const f=v=>v.toFixed(2),lanes=G.EDGES.filter(e=>!e.route).map(e=>'M'+gmLegLine(e,e.a).map(q=>gmP(q).map(f).join(' ')).join('L')).join(''),ways=G.ROUTES.map(r=>gmCR(gmRouteLine(r).pts.filter((q,i,l)=>i%3===0||i===l.length-1||Object.values(r.idx).some(k=>gmRouteLine(r).at[k]===i)).map(gmP),false)).join('');
+ h+=`<g class="gm-lanes">${['h','l'].map(k=>`<path class="gm-lane ${k}" d="${lanes}"/>`).join('')}${['c','g','h','l','s'].map(k=>`<path class="gm-route ${k}" d="${ways}"/>`).join('')}</g>`;
  for(const r of G.ROUTES){const m=gmP(r.mark);h+=`<g class="gm-k gm-badge" data-x="${m[0]}" data-y="${m[1]}"><title>${esc(r.name)}</title><circle r="7.5"/><text y="3.6">${r.n}</text></g>`;}
  // v23 The theatres (戦域) of the era shown: their squares, named at the top left corner.
  for(const t of G.THEATERS){const b=G.theaterBox(t),[x,y]=gmP([b.x0,b.y0]),w=b.span*GM_U;h+=`<rect class="gm-th e-${t.era}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" rx="3"/><g class="gm-k gm-thl e-${t.era}" data-th="${t.key}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><text x="4" y="-4">${esc(t.name)}</text></g>`;}
@@ -13582,11 +13596,16 @@ function gmFactionMarks(){
   marks+=`<g class="gm-k gm-cf${cls}" data-x="${x}" data-y="${y}" data-cf="${d.id}"><title>${esc(d.name)}（本拠地 ${esc(s.name)}）</title><g transform="translate(0 -17) scale(.75)" fill="${col}" stroke="${col}" stroke-width="0"><circle r="11" fill="#05080f" stroke-width="1.4"/>${E}</g><text class="gm-cf-n" y="-29" fill="${col}" translate="no">${esc(d.short)}</text></g>`;}
  return {terr,marks};}
 function gmFactionLegend(){const l=R.customFactions().filter(d=>Galaxy.BY[d.home]);return l.length?`<div class="gm-cf-key" aria-hidden="true">${l.map(d=>`<span class="${d.eras.map(e=>'e-'+e).join(' ')}"><i style="background:${esc(d.color)}"></i><b translate="no">${esc(d.short)}</b></span>`).join('')}</div>`:'';}
+// 2026-12-30 A world as a star: its light in its region's colour, a white heart and, for the best known, the four rays of a bright star in a photograph; round it a fine ring (whose colour is the
+// holder's in the Clone Wars), which tells it from the stars of the sky.
+const GM_STARS=[...new Set(Object.values(GM_REG_COL))],gmStarId=(ctx,region)=>`gml-${ctx}-${Math.max(0,GM_STARS.indexOf(GM_REG_COL[region]))}`;
+const gmStarDefs=ctx=>`<defs>${GM_STARS.map((c,i)=>`<radialGradient id="gml-${ctx}-${i}"><stop offset="0" stop-color="#fff"/><stop offset=".16" stop-color="#fff" stop-opacity=".96"/><stop offset=".3" stop-color="${c}" stop-opacity=".78"/><stop offset=".6" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}</defs>`;
+function gmStarSVG(ctx,region,t){const r=t===1?11:t===2?8.4:7,a=t===1?13:0,c=GM_REG_COL[region]||'#cfd8e0';return `<circle class="gs-dk" r="${t===1?7.4:6.2}"/>${a?`<path class="gs-ray" d="M0 ${-a}L.7 -.7L${a} 0L.7 .7L0 ${a}L-.7 .7L${-a} 0L-.7 -.7Z"/>`:''}<circle class="gs-dot" r="${r}" fill="url(#${gmStarId(ctx,region)})"/><circle class="gs-ring" r="${t===1?6.4:5.4}" stroke="${c}"/>`;}
 function galMapHTML(ctx){
  const st=GMAP[ctx]||(GMAP[ctx]={cx:90,cy:100,z:1}),bt=Galaxy.BATTLES,era=Galaxy.ERAS[st.era]?st.era:(st.era='gcw');
- const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="11"/><circle class="gs-here" r="7.5"/>${ac?`<circle class="gs-al" r="${t===1?6.6:5.8}" stroke="${ac}"/>`:''}<circle class="gs-dot" r="${t===1?4.3:3.5}" fill="${GM_REG_COL[s.region]||'#cfd8e0'}"/><text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
+ const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="12"/><circle class="gs-here" r="9.5"/>${gmStarSVG(ctx,s.region,t)}${ac?`<circle class="gs-al" r="${t===1?6.4:5.4}" stroke="${ac}"/>`:''}<text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
  const cf=gmFactionMarks();
- return `<div class="gm" data-gm="${ctx}" data-era="${era}"><canvas class="gm-cv" width="1" height="1" aria-hidden="true"></canvas><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択"><g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-cfs">${cf.marks}</g></svg>
+ return `<div class="gm" data-gm="${ctx}" data-era="${era}"><canvas class="gm-cv" width="1" height="1" aria-hidden="true"></canvas><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択">${gmStarDefs(ctx)}<g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-cfs">${cf.marks}</g></svg>
  <div class="gm-ctl"><button type="button" data-gm-zoom="in" aria-label="拡大">＋</button><button type="button" data-gm-zoom="out" aria-label="縮小">－</button><button type="button" data-gm-zoom="fit" aria-label="銀河全体">全体</button><button type="button" data-gm-zoom="sel" aria-label="選んだ星系へ">◎</button></div><button type="button" class="gm-era-btn" data-gm-era aria-label="時代：${Galaxy.ERAS[era].name}（切り替え）">${Galaxy.ERAS[era].name}</button>${GM_ERA_LEGEND()}${gmFactionLegend()}</div>`;}
 // The view: centre (map units) and zoom (1 = the whole galaxy); s map units per screen pixel.
 function gmApply(ctx){
@@ -13604,9 +13623,10 @@ function gmLayout(ctx){
  window.KSI18n?.localize(svg);
  const items=[];for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k];items.push({g,s0,sx,sy});boxes.push([sx-4.5,sy-4.5,sx+4.5,sy+4.5]);}
  for(const g of svg.querySelectorAll('.gm-badge')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s;boxes.push([sx-8,sy-8,sx+8,sy+8]);}
- for(const g of svg.querySelectorAll('.gm-thl.e-'+(st.era||'gcw'))){const t=Galaxy.THEATER_BY[g.dataset.th],sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s;if(t&&sx>-200&&sx<W&&sy>0&&sy<H+20)labels.push([sx+2,sy-16,sx+6+(g.querySelector('text').getComputedTextLength()||T(t.name).length*7),sy-1]);}
  // (and clear of the zoom buttons)
  const ctl=st.root.querySelector('.gm-ctl')?.getBoundingClientRect(),sr=svg.getBoundingClientRect();if(ctl&&ctl.width)labels.push([ctl.left-sr.left-4,ctl.top-sr.top-4,ctl.right-sr.left+4,ctl.bottom-sr.top+4]);for(const q of [st.era==='cw'&&st.root.querySelector('.gm-era-key'),st.root.querySelector('.gm-era-btn')]){const ek=q&&q.getBoundingClientRect();if(ek&&ek.width)labels.push([ek.left-sr.left-2,ek.top-sr.top-2,ek.right-sr.left+2,ek.bottom-sr.top+2]);}
+ // 2026-12-30 No name lies on another: from afar the best known worlds only, nearer the theatres and more worlds; the regions' names take what room is left.
+ const width=(g,n)=>{const t=g.querySelector('text');return t.getComputedTextLength()||T(n).length*9;},fits=b=>!out(b)&&!over(b,labels)&&!over(b,boxes);
  const pri=it=>it.s0.key===st.sel?0:it.s0.key===st.cur?1:(it.s0.tier||3)+1;items.sort((a,b)=>pri(a)-pri(b));
  const order=['r','l','t','b'];
  for(const it of items){
@@ -13625,16 +13645,24 @@ function gmLayout(ctx){
    if(!pick&&(it.s0.tier||3)<=Math.min(2,maxTier-(maxTier>1?1:0)))pick=sides.map(sd=>({sd,b:box(sd)})).filter(p=>!out(p.b)&&!over(p.b,labels)).sort((p,q)=>dots(p.b)-dots(q.b))[0]||null;}
   if(pick){const [dx,dy,anc]=GM_SIDES[pick.sd];n.style.fontSize=big?'':f+'px';n.setAttribute('x',dx);n.setAttribute('y',dy);n.setAttribute('text-anchor',anc);sub.setAttribute('x',dx);sub.setAttribute('y',dy+11);sub.setAttribute('text-anchor',anc);labels.push(pick.b);placed=true;}
   n.style.display=placed?'':'none';sub.textContent=placed?subTxt:'';
- }}
+ }
+ for(const g of svg.querySelectorAll('.gm-thl.e-'+(st.era||'gcw'))){
+  const t=Galaxy.THEATER_BY[g.dataset.th],e=g.querySelector('text');g.style.display='';e.style.display='';if(!t){continue;}const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,side=Galaxy.theaterBox(t).span*GM_U/s,w=width(g,t.name),at=ppu<24?null:[[4,-4],[4,side+12],[side-w-4,-4],[side-w-4,side+12],[4,14]].find(([dx,dy])=>fits([sx+dx-2,sy+dy-11,sx+dx+w+2,sy+dy+3]));
+  if(at){e.setAttribute('x',at[0].toFixed(1));e.setAttribute('y',at[1].toFixed(1));labels.push([sx+at[0]-2,sy+at[1]-11,sx+at[0]+w+2,sy+at[1]+3]);}else e.style.display='none';}
+ for(const g of [...svg.querySelectorAll('.gm-rl')].sort((a,b)=>(a.dataset.o||9)-(b.dataset.o||9))){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,e=g.querySelector('text'),w=width(g,e.textContent),b=[sx-w/2-3,sy-9,sx+w/2+3,sy+4];e.style.display='';if(b[2]<0||b[0]>W||b[3]<0||b[1]>H)continue;const ok=!over(b,labels)&&!over(b,boxes);e.style.display=ok?'':'none';if(ok)labels.push(b);}
+}
 function gmMark(ctx){
  const st=GMAP[ctx],svg=st?.root?.querySelector('.gm-svg');if(!svg)return;
  const p=st.cur&&st.sel&&st.cur!==st.sel?Galaxy.path(st.cur,st.sel):null,stops=new Set(C.navigationItinerary(p)?.stops.slice(0,-1)||[]);
  for(const g of svg.querySelectorAll('.gs')){g.classList.toggle('sel',g.dataset.k===st.sel);g.classList.toggle('here',g.dataset.k===st.cur);let marker=g.querySelector('.gs-stop');if(!marker){marker=document.createElementNS('http://www.w3.org/2000/svg','circle');marker.setAttribute('class','gs-stop');marker.setAttribute('r','9.5');marker.setAttribute('fill','none');marker.setAttribute('stroke','#ffd391');marker.setAttribute('stroke-width','2');g.insertBefore(marker,g.firstChild);}marker.style.display=stops.has(g.dataset.k)?'':'none';g.dataset.mandatoryStop=String(stops.has(g.dataset.k));}
- svg.querySelector('.gm-path').setAttribute('d',p?'M'+Galaxy.pathPts(p).map(q=>gmP(q).map(v=>v.toFixed(1)).join(' ')).join('L'):'');}
+ svg.querySelector('.gm-path').setAttribute('d',p?'M'+gmWayPts(p).map(q=>gmP(q).map(v=>v.toFixed(2)).join(' ')).join('L'):'');}
 function gmCenter(ctx,key,z){const st=GMAP[ctx],s=Galaxy.BY[key];if(!st||!s)return;[st.cx,st.cy]=gmP(s.at);if(z)st.z=Math.max(st.z,z);gmApply(ctx);}
+// The whole galaxy, beside the buttons where the map is wide enough for both (they stand in a column at its right).
+const GM_SIDE=106;
+function gmFit(st){const bw=GM_BOX[2]-GM_BOX[0],bh=GM_BOX[3]-GM_BOX[1],w=st.cw||0,h=st.ch||0,m={z:1,cx:(GM_BOX[0]+GM_BOX[2])/2,cy:(GM_BOX[1]+GM_BOX[3])/2};if(!(w>h&&h>=236))return m;const s0=Math.max(bw/w,bh/h),s=Math.max(bw/(w-GM_SIDE),bh/h);return {z:Math.max(.9,s0/s),cx:m.cx+GM_SIDE/2*s,cy:m.cy};}
 function gmZoom(ctx,how){
  const st=GMAP[ctx];if(!st)return;
- if(how==='in')st.z*=1.6;else if(how==='out')st.z/=1.6;else if(how==='fit'){st.z=1;st.cx=(GM_BOX[0]+GM_BOX[2])/2;st.cy=(GM_BOX[1]+GM_BOX[3])/2;}else if(how==='sel'){const k=st.sel||st.cur;if(k){gmCenter(ctx,k,2.4);return;}}
+ if(how==='in')st.z*=1.6;else if(how==='out')st.z/=1.6;else if(how==='fit')Object.assign(st,gmFit(st));else if(how==='sel'){const k=st.sel||st.cur;if(k){gmCenter(ctx,k,2.4);return;}}
  gmApply(ctx);}
 // Pointer handling on the map: one finger (or the mouse) moves it, two pinch; a touch that hardly moved is a tap.
 function gmBind(ctx,root){
