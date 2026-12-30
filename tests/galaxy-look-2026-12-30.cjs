@@ -22,7 +22,7 @@ test('a map shows its sky, moves it without drawing it anew, and gives everythin
  const n=rects+drawn;assert.ok(n>200&&n<9000,'stars '+n);st.vb=[30,10,174,208];X.gmSky('t');assert.equal(rects+drawn,n,'a small move');assert.match(cv.style.transform,/^translate\(-?[\d.]+px,-?[\d.]+px\) scale\(1\.0+\)$/);
  st.vb=[100,80,174/9,208/9];const a=rects+drawn;X.gmSky('t');const near=rects+drawn-a;assert.ok(near>200&&near<6000,'stars near '+near);
  const s=JSON.stringify(X.gmStars(3,30,30));X.GM_PIC.cells.clear();assert.equal(JSON.stringify(X.gmStars(3,30,30)),s,'the same stars every time');
- X.gmSkyFree('t');assert.deepEqual([cv.width,cv.height,X.GM_PIC.img,X.GM_PIC.cells.size,X.gmSkyOn.size],[1,1,null,0,0]);
+ X.gmSkyFree('t');timers.at(-1)();assert.deepEqual([cv.width,cv.height,X.GM_PIC.img,X.GM_PIC.cells.size,X.gmSkyOn.size],[1,1,null,0,0]);
 });
 test('without the picture the map stands on its region bands',async()=>{X.GM_PIC.src='missing';X.gmSky('t');await X.GM_PIC.wait;assert.equal(cls.nopic,true);X.gmSkyFree('t');});
 test('the lanes as drawn go through every world, and the way shown is the way drawn',()=>{

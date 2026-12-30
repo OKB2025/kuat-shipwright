@@ -13658,7 +13658,7 @@ function gmSky(ctx){
  if(!st.skyAgain)st.skyAgain=()=>gmSky(ctx);gmSkyOn.add(st.skyAgain);gmPicLoad();if(st.sky?.cv!==cv)st.sky={cv,lanes:typeof gmLanesDraw==='function'?(c,v,k,w)=>gmLanesDraw(c,v,k,w):null};
  root.classList.toggle('nopic',!gmSkyFollow(st.sky,st.vb,st.cw,st.ch,st.skyAgain)||GM_PIC.bad);}
 function gmSkyFree(ctx){
- const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.sky){clearTimeout(st.sky.rest);st.sky=null;}if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);gmPicDrop();}
+ const st=GMAP[ctx],cv=st?.root?.querySelector?.('.gm-cv');if(cv&&cv.width>1)cv.width=cv.height=1;if(st?.sky){clearTimeout(st.sky.rest);st.sky=null;}if(st?.skyAgain)gmSkyOn.delete(st.skyAgain);setTimeout(gmPicDrop,1500);/* the next screen's map may want it at once */}
 function gmPicDrop(){if(gmSkyOn.size)return;if(GM_PIC.img)GM_PIC.img.src='';GM_PIC.img=null;GM_PIC.wait=null;GM_PIC.ok=false;GM_PIC.cells.clear();}
 function gmCR(pts,closed){
  const n=pts.length;if(n<2)return '';const P=i=>closed?pts[((i%n)+n)%n]:pts[Math.max(0,Math.min(n-1,i))],f=v=>v.toFixed(1);
