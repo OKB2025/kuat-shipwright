@@ -13,6 +13,7 @@ const document={body:{classList:{remove:()=>{}}},querySelectorAll:s=>s==='[data-
 const window=globalThis;window.addEventListener=(type,fn)=>(windowEvents[type]||=[]).push(fn);
 const $=s=>s==='#trialHud'?hud:null,sourceText=node=>node.textContent,toast=s=>notices.push(s),autosave=()=>autosaves++,requestDraw=()=>draws++;
 const msPatrolCollect=()=>null,shotSet=on=>shot.on=on,YardEngineClient={post:()=>{}},fleetPrune=()=>{},renderPanel=()=>{},renderSpecTargets=()=>{},syncHud=()=>{},voyPilotEnd=()=>{},fleetSetMode=()=>{},showTitle=()=>{};
+const trialMark=()=>{},trialUnpark=()=>{};/* 2026-12-30 docs/trial-memory-2026-12-30.md */
 const trialKeyStick=()=>{},voySpectateKey=()=>false;
 function trialCommand(cmd){if(cmd==='foil')trialFoilCommand();else throw new Error('unexpected command '+cmd);}
 function reset(){

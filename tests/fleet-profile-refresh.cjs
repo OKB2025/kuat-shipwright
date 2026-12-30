@@ -6,7 +6,7 @@ function setup(realAsset=false){
  run(`const requests=[],replies=[],messages=[],worlds=[],titles=[];let busy=0,hidden=0,rendered=0,advanced=0;
  const C={FLEET_PROFILE_VERSION:2,emptyDesignProfile:p=>({...p}),DESIGN_FACTIONS:{empire:1},builtinComplement:key=>({air:[],ground:[]}),designPlannedLoad:()=>null/* 2026-12-11 #112 stub added: voyPrepare now reads the design's planned load (the ORBAT default, tests/planned-load-2026-12-11.cjs); these fixtures have none. No expectation changed. */};
  const R={scenarioCosts:()=>[],designInfo:(s,p)=>({len:p.len,version:p.profileVersion}),FACTIONS:{empire:{name:'Empire'}},defaultAir:()=>[],makeSector:()=>({})};
- const voy={designs:new Map(),pending:new Map(),setup:{own:'empire',foe:'empire',seedFixed:true},screen:'setup',ops:{},sel:{}},voyDesign=key=>voy.designs.get(key),voyShipDesign=sh=>voyDesign(sh.key)||voyDesign(sh.src);
+ const voy={designs:new Map(),pending:new Map(),setup:{own:'empire',foe:'empire',seedFixed:true},screen:'setup',ops:{},sel:{}},voyDesign=key=>voy.designs.get(key),voySideOb=()=>null,voyObStance=()=>null/* 2026-12-29 the mission its groups were made for */,voyShipDesign=sh=>voyDesign(sh.key)||voyDesign(sh.src);
  const fleet={assets:new Map()},view={fleetCache:new Map(),loadFleet(key,geometry){if(!this.fleetCache.has(key))this.fleetCache.set(key,geometry);return this.fleetCache.get(key);}},Rts={CRAFT:{}};
  ${realAsset?'const YardEngineClient={request:(type,payload)=>{requests.push(payload.key);return new Promise((resolve,reject)=>replies.push({key:payload.key,payload,resolve,reject}));}};':'const fleetAsset=key=>{requests.push(key);return new Promise((resolve,reject)=>replies.push({key,resolve,reject}));};'}
  const showBusyOverlay=()=>busy++,hideBusyOverlay=()=>hidden++,voyRenderSetup=()=>rendered++,toast=s=>messages.push(s),showTitle=s=>titles.push(s),hideTitle=()=>titles.push('hidden');
@@ -134,7 +134,7 @@ test('custom battle refreshes compact supply-kit profiles before future convoys 
 test('direct trial rejects compact current replies and requests physical figures for catalogue-only examples',async()=>{
  const cx=vm.createContext({console:{error(){},warn(){}}}),run=code=>vm.runInContext(code,cx);
  run(`const requests=[],messages=[];const trial={on:false,busy:false},ship=null,view={loadFleet(){throw new Error('must not upload a rejected compact response');}},fleet={mode:'design'},C={};
- const fleetExampleData=()=>({p:{profileVersion:2,catalogOnly:true}}),fleetHash=()=> 'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
+ const trialMark=()=>{},heavyPage=()=>false,fleetExampleData=()=>({p:{profileVersion:2,catalogOnly:true}}),fleetHash=()=> 'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
  const YardEngineClient={request:(type,payload)=>{requests.push(payload);return Promise.resolve({profile:{profileVersion:2,catalogOnly:true},stats:{},design:{},geometry:{}});}};`);
  run(section('async function trialStart(opts={})','function trialStop()'));await run("trialStart({design:{},rts:{uid:'u',w:{units:new Map([['u',{design:'venator'}]])}}})");
  assert.equal(run('requests[0].lite'),false);assert.equal(run('trial.on'),false);assert.equal(run('trial.busy'),false);assert.equal(run('trial.asset'),undefined);assert.equal(run('messages.length'),1);
@@ -146,7 +146,7 @@ test('design-screen trial: the editor\'s current profile and figures are not sen
   const cx=vm.createContext({console:{error(){},warn(){}}}),run=code=>vm.runInContext(code,cx);
   run(`const requests=[],messages=[];const trial={on:false,busy:false},ship={name:${c.rename?"'S2'":"'S'"},parts:[]},S={chargeInfo:{}},dragSnap=${c.drag?'{}':'null'},view={loadFleet(){}},fleet={mode:'design',assets:new Map()},C={serialize:x=>({...x}),setHullRadial(){},worksInAir:()=>false/* 2026-12-23 #201 a ship: its figures do not depend on the air */};
   const eng={gen:${c.gen},statsGen:${c.statsGen},profileGen:${c.profileGen},profile:${c.profile?"{name:'S',accel:0,maxSpeed:100,len:150}":'null'}};
-  const trialVehicle=()=>false,/* 2026-12-22 #181 a ship's trial */trialFigures=()=>({ok:true}),trialProfile=()=>null,fleetExampleData=()=>null,fleetHash=()=>'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
+  const trialMark=()=>{},heavyPage=()=>false,trialVehicle=()=>false,/* 2026-12-22 #181 a ship's trial */trialFigures=()=>({ok:true}),trialProfile=()=>null,fleetExampleData=()=>null,fleetHash=()=>'hash',loadShow=()=>{},loadHide=()=>{},hideBusyOverlay=()=>{},toast=m=>messages.push(m),esc=m=>m;
   const YardEngineClient={request:(type,payload)=>{requests.push(payload);return Promise.resolve({profile:payload.profileKnown||payload.statsOnly?null:{accel:0,maxSpeed:100,len:150},stats:payload.statsKnown?null:{chargeInfo:{}},design:{},geometry:{}});}};`);
   run(section('async function trialStart(opts={})','function trialStop()'));run(section('function trialEditorKnown(){','function trialProfile(){'));await run('trialStart({})');await run('Promise.resolve()');
   const r=JSON.parse(JSON.stringify(run('requests')));
