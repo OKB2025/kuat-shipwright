@@ -9,7 +9,7 @@
 - 縦向き用の動画は作らない。スマホを縦に持っても、最初の画面は横向きに回して表示するため、見えることがない。
 
 ## 母港（`#title`）
-- ホログラムは録画（1周36秒、毎秒20枚）。艦は決まった10隻から1隻を選び、前回と同じ艦は続けて出さない（`TITLE_HOLO`、js/app.js）。選ばれた1隻だけを読み込む。黒地で撮り、画面には明るい所だけを重ねる。
+- ホログラムは録画（1周36秒、毎秒20枚）。艦は決まった11隻（インペリアル II、ヴィクトリー、ヴェネター、リパブリック、アクラメイター、ミュニファスント、ルクレハルク、プロヴィデンス、MC80 Home One、MC70、ネビュロンB）から1隻を選び、前回と同じ艦は続けて出さない（`TITLE_HOLO`、js/app.js）。選ばれた1隻だけを読み込む。黒地で撮り、画面には明るい所だけを重ねる。
 - 小窓（設定、作例の一覧など）が開いている間は止まり、母港を出ると動画の記憶を返す。
 - 母港のために3Dの艦を組み立てたり描いたりすることは無くなった。`Renderer.drawHolo`（js/gfx.js）は録画の道具だけが使う。
 - 無くなったもの：自分の設計がホログラムに出ること。「前の続き」は今までどおり設計の名前を出す。
@@ -36,5 +36,5 @@
 `playwright` と ffmpeg（libx264、libsvtav1、libwebp）を使う。道具はリポジトリを変えずに読む。
 1. `node serve.cjs &`、`node boot.cjs &`（ブラウザを1つ開いたままにする。`KS_CHROMIUM` で実行ファイルを選べる）
 2. スタート画面：`node load.cjs imperial imperial2 …`（場面の艦）、`node film.cjs OUT 1280 720 1.5 0 dawn ring docks guns landing wings`、`./make.sh film OUT data/title`
-3. 母港：`node holo.cjs OUT 960 720 1.34 36 20 <艦> …`、`./make.sh holo OUT data/title/holo <艦> …`。艦を増やす時は、`TITLE_HOLO` にも足す。
+3. 母港：`node holo.cjs OUT 960 720 1.34 36 20 <艦> …`、`./make.sh holo OUT data/title/holo <艦> …`。艦を増やす時は、`TITLE_HOLO` にも足す。まだ作例の一覧に無い設計は `FROM=assets/source/examples/<key>.json.gz` で撮れる（MC80 Home One は、作例に入る前の設計ファイル 63fe78b9 から撮った）。
 4. どちらも途中でやめて続けられる（ある絵は飛ばす）。`TIMES=0,.5` を付けると、確かめるための数枚だけを撮る。

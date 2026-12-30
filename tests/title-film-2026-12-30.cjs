@@ -44,7 +44,7 @@ function harbour() {
 }
 
 test('the harbour shows one of the ships the user named or their like, never the same twice in a row', () => {
-  const {c, store} = harbour(), seen = new Set(); for (const k of ['imperial2', 'victory', 'venator', 'munificent', 'republic_sd', 'mc70']) assert.ok(c.list.includes(k), k);
+  const {c, store} = harbour(), seen = new Set(); for (const k of ['imperial2', 'victory', 'venator', 'munificent', 'republic_sd', 'mc80home']) assert.ok(c.list.includes(k), k);
   for (let i = 0, last = null; i < 400; i++) { const k = c.pick(); assert.notEqual(k, last); assert.equal(store['yard.holo'], k); seen.add(last = k); } assert.equal(seen.size, c.list.length);
 });
 
