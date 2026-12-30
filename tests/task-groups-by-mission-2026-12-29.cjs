@@ -11,7 +11,7 @@ const deal=(l,o)=>J(R.dealGroups(l,o)).map(g=>({...g,k:g.ids.map(id=>id.replace(
 for(const f of NAVIES)test(`${f}: an auto fleet has one class to a group, and every ship of it is in one, whatever the mission`,()=>{
  for(const scale of ['standard','large'])for(const st of ['attack','control','defend']){
   const l=GROUPS(`voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}'})`),at=`${f} ${scale} ${st}`;
-  assert.ok(l.length>1,at);for(const g of l){assert.equal(new Set(g.k).size,1,`${at}: ${g.name} ${g.k}`);assert.ok(g.k[0]==='lucrehulk'?g.k.length===1:g.k.length>1&&g.k.length<=(['line','reserve'].includes(g.role)?4:8),`${at}: ${g.role} ${g.k}`);assert.equal(g.made,st,at);assert.ok(R.TF_ROLES[g.role]);}
+  assert.ok(l.length>1,at);for(const g of l){assert.equal(new Set(g.k).size,1,`${at}: ${g.name} ${g.k}`);assert.ok(['lucrehulk','mc80home'/* 2026-12-30 the flagship, docs/auto-fleet-strength-2026-12-30.md */].includes(g.k[0])&&g.k.length===1?g.k.length===1:g.k.length>1&&g.k.length<=(['line','reserve'].includes(g.role)?4:8),`${at}: ${g.role} ${g.k}`);assert.equal(g.made,st,at);assert.ok(R.TF_ROLES[g.role]);}
   const ids=l.flatMap(g=>g.ids);assert.equal(new Set(ids).size,ids.length,at);assert.ok(l.some(g=>g.role==='line'),at);
   if(st!=='attack')assert.ok(!l.some(g=>g.role==='raid'),`${at}: nobody raids`);
  }

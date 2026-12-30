@@ -71,7 +71,7 @@ test('combat strength counts only currently assigned friendly squadrons rather t
  // +0.0024 in strength). The craft term is still checked exactly against assigned squadrons, and the empty world against
  // its own base.
  const hull=R.unitStrength(C.fleetUnit('hull','venator',plain(u.p),0));
- const per=4*(C.fleetSystems(u).hangar??1);assert.ok(Math.abs(R.unitStrength(u)-hull-4*per)<1e-8);s.n=2;assert.ok(Math.abs(R.unitStrength(u)-hull-2*per)<1e-8);s.side=1;assert.ok(Math.abs(R.unitStrength(u)-hull)<1e-8,'captured ships must not count the old side aircraft');s.side=0;s.state='lost';assert.ok(Math.abs(R.unitStrength(u)-hull)<1e-8);assert.equal(R.unitStrength(emptyUnit),base,'separate worlds must not share the unit-to-world association');
+ const per=R.CRAFT_WORTH/* 2026-12-30 what a craft counts for: 1.5, was 4 (docs/auto-fleet-strength-2026-12-30.md) */*(C.fleetSystems(u).hangar??1);assert.ok(Math.abs(R.unitStrength(u)-hull-4*per)<1e-8);s.n=2;assert.ok(Math.abs(R.unitStrength(u)-hull-2*per)<1e-8);s.side=1;assert.ok(Math.abs(R.unitStrength(u)-hull)<1e-8,'captured ships must not count the old side aircraft');s.side=0;s.state='lost';assert.ok(Math.abs(R.unitStrength(u)-hull)<1e-8);assert.equal(R.unitStrength(emptyUnit),base,'separate worlds must not share the unit-to-world association');
 });
 
 test('fleet stow calculations still accept explicit manifests without storing them in a hull',()=>{
