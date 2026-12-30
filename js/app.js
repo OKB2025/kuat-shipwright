@@ -2144,7 +2144,7 @@ function pageStageRead(){let q=null;try{q=JSON.parse(window.sessionStorage.getIt
 // of Worker and half of it without). Each change of Worker brings it to its own share at least.
 const OPEN_SHARE=.92,OPEN_MS=text=>Math.max(3000,text/1e6*(YardEngineClient.renew&&heavyPage()?40000:20000));/* ★ */
 let openShareT=0;
-function openShare(text){clearInterval(openShareT);if(typeof loadShare!=='function')return;const t0=performance.now(),ms=OPEN_MS(text);openShareT=setInterval(()=>{if(pageStageNow!=='open')return clearInterval(openShareT);loadShare(.05+(OPEN_SHARE-.05)*(1-Math.exp(-1.8*(performance.now()-t0)/ms)));},400);}
+function openShare(text){if(typeof loadShare!=='function')return;clearInterval(openShareT);const t0=performance.now(),ms=OPEN_MS(text);openShareT=setInterval(()=>{if(pageStageNow!=='open')return clearInterval(openShareT);loadShare(.05+(OPEN_SHARE-.05)*(1-Math.exp(-1.8*(performance.now()-t0)/ms)));},400);}
 // Between two long pieces of the Worker's work on a design that was opened: another Worker goes on, or the same one where there can be none.
 const APART_REST=600;/* ★ ms the Worker rests first: its engine clears some of what the work let go of, before the ship is written down on top of it */
 const APART_SHARE={skin:.25,shapes:.75,figures:OPEN_SHARE};
