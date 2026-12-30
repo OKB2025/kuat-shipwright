@@ -2517,12 +2517,16 @@ const LOAD_LAST='yard.loadPic';
 // key; what it suits; where its subject stands (% across, kept in view where the screen is narrower than the picture); its caption: the ships' names are theirs in both languages, the place is translated
 const LOAD_PICS=[
  ['kuat','space design',38,'Imperial II','クワット'],
- ['venator','space design',46,'Venator','コルサント'],
+ ['venator','space design',36,'Venator','コルサント'],
  ['tie','space',62,'TIE/ln','ロザル'],
+ ['yavin','space design',60,'Nebulon-B, X-wing','ヤヴィン'],
  ['broadside','battle',56,'Venator, Munificent','リンゴ・ヴィンダ'],
- ['mc70','space design',34,'MC70, X-wing','ホズニアン・プライム'],
+ ['mc70','battle design',34,'MC70, X-wing','ホズニアン・プライム'],
  ['lucrehulk','space battle',40,'Lucrehulk, Munificent','ジオノーシス'],
- ['jakku','ground',67,'AT-AT','ジャクー']
+ ['jakku','ground',67,'AT-AT','ジャクー'],
+ ['at-te','ground',61,'AT-TE','ジオノーシス'],
+ ['geonosis','ground',46,'B1, OG-9','ジオノーシス'],
+ ['endor','ground',86,'T2-B','エンドア']
 ];
 // The tips, by what they are about (LOAD_TIP_GROUPS: the heading, what it suits, how many of the list in order).
 const LOAD_TIPS=[
