@@ -19296,6 +19296,11 @@ const VOY_FLOTILLAS = {
  rebel: [{id: 'guard', kind: 'guard', auto: true, ships: {mc75: 1, nebulon_b: 2, cr90: 3}}, {id: 'guard2', kind: 'guard', ships: {nebula: 1, nebulon_b: 2, cr90: 3}}, {id: 'patrol', kind: 'patrol', auto: true, ships: {mc75b: 1, cr90: 3}}, {id: 'patrol2', kind: 'patrol', ships: {nebulon_b: 1, cr90: 2, dp20: 2}}, {id: 'convoy', kind: 'convoy', auto: true, ships: {mc75a: 1, nebulon_b: 2, brahatok: 2}}, {id: 'carrier', kind: 'carrier', ships: {mc75c: 1, nebulon_b: 2, cr90: 2}}, {id: 'strike', kind: 'strike', ships: {mc75: 2, mc75d: 1, dp20: 2}}]
 };
 const voyFlotillas = fac => VOY_FLOTILLAS[fac] || VOY_FLOTILLAS[R.factionBase(fac)] || [], VOY_FLT_WORK = {screen: 'guard', recon: 'patrol', escort: 'convoy'}, VOY_FLT_FROM = 4/* so many groups before one that does not patrol */, VOY_FLT_STR = [15000, 45000]/* the strength from which a fleet has one, and two */;
+// A flotilla as a group of the navy's own designs (null where one of them is not to be had).
+function voyFltGroup(f, F, used = new Set(), rand = R.rng(5)) {
+ const ships = [];for (const [k, n] of Object.entries(F.ships)) { const d0 = voyDesign(k);if (!d0) return null;const d = voyFactionDesign(d0, f);for (let i = 0; i < n; i++) { const name = voyNextName(f, used, rand);used.add(name);ships.push({id: '', src: d.base ? d.key : k, key: d.key, name, ...voyAutoLoad(d, f)}); } }
+ const role = R.FLOTILLAS[F.kind].role;return {formation: R.GROUP_FORM[role] || 'abreast', role, flotilla: F.kind, ships};
+}
 // The flagship of a navy's list says so itself, so that the groups made anew in a battle keep her apart too (R.dealGroups).
 const voyFlagInfo = (key, info) => Object.values(VOY_FLEET_DOCTRINE).some(d => d.flag === key) ? {...info, flag: true} : info;
 const VOY_SEQ_REST = ['line', 'screen', 'line', 'line'], VOY_JOBS = ['screen', 'recon', 'raid', 'escort', 'air', 'train'], VOY_CTG = 4/* task groups to a combined group */, VOY_GIANT = 3000/* m */, VOY_SETS = 4/* 2026-12-30 user「インペリアル級は居ても4隻セットで2〜4では？」: no more than four groups of one class of the line, as long as there is another */;
@@ -20222,11 +20227,6 @@ async function voyObAddShip(t, src) {
  const s = voy.setup, ob = voyEdOb(s), f = voyEdFac(s);if (t.ships.length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; }
  const d = voyFactionDesign(await voyPrepare(src), f), used = new Set(voyObShips(ob).map(x => x.name));if (t.ships.length >= TG_MAX) { toast(`任務群は${TG_MAX}隻までです`); return; }/* several quick presses may be waiting for their ships */
  t.ships.push({id: voyUid(ob), src: d.base ? d.key : src, key: d.key, name: voyNextName(f, used), ...voyPlannedLoad(d, f),troops:0});voyObChanged();
-}
-// A flotilla as a group of the navy's own designs (null where one of them is not to be had).
-function voyFltGroup(f, F, used = new Set(), rand = R.rng(5)) {
- const ships = [];for (const [k, n] of Object.entries(F.ships)) { const d0 = voyDesign(k);if (!d0) return null;const d = voyFactionDesign(d0, f);for (let i = 0; i < n; i++) { const name = voyNextName(f, used, rand);used.add(name);ships.push({id: '', src: d.base ? d.key : k, key: d.key, name, ...voyAutoLoad(d, f)}); } }
- const role = R.FLOTILLAS[F.kind].role;return {formation: R.GROUP_FORM[role] || 'abreast', role, flotilla: F.kind, ships};
 }
 // A flotilla whole into a combined group.
 async function voyObAddFlotilla(c, F) {
