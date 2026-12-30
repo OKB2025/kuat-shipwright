@@ -22,10 +22,16 @@ test('the Mon Mothma and the New Republic\'s Imperial II wear the same blue; the
   const plain=G.C.deserialize(file(k)),x=J(G.C.serialize(s)),y=J(G.C.serialize(plain));for(const o of [x,y])for(const f of ['name','livery'])delete o[f];assert.deepEqual(x,y,k);}
  assert.ok(!B.imperial2.variant?.livery);
 });
-test('the New Republic\'s is the Imperial II itself: hull, guns, machines and mass; its own craft and troops, no TIE and no gravity well',()=>{
- const a=file(NR),b=file('imperial2');for(const f of ['hull','parts','fits','hatches','armor','zones','zoneContents'])assert.deepEqual(a[f],b[f],f);assert.equal(D[NR].p.mass,D.imperial2.p.mass);assert.equal(D[NR].p.gunBest,D.imperial2.p.gunBest);
- assert.ok(!a.parts.some(p=>/^gravityWell/.test(p.k)));assert.ok(!a.plannedAir.some(r=>/TIE/.test(r.name+(r.design?.name||''))));assert.equal(a.plannedAir.filter(r=>/wing/.test(r.name)).reduce((n,r)=>n+r.count,0),84);assert.ok(a.plannedGround.every(r=>!/ストームトルーパー/.test(r.name)));
+test('the New Republic\'s is the Imperial II itself: hull, guns and machines; its own craft and troops, no TIE and no gravity well',()=>{
+ const given=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples',k+'.json.gz')))),a=given(NR),b=given('imperial2'),made=l=>Array.isArray(l)?l.map(({techGen,crewProfile,...q})=>q):l/* its generation is its own (docs/new-republic-isd-generation-2026-12-31.md) */;for(const f of ['hull','parts','fits','hatches','armor','zones','zoneContents'])assert.deepEqual(made(a[f]),made(b[f]),f);assert.equal(D[NR].p.gunBest,D.imperial2.p.gunBest);
+ assert.ok(!a.parts.some(p=>/^gravityWell/.test(p.k)));assert.ok(!a.plannedAir.some(r=>/TIE/.test(r.name+(r.design?.name||''))));assert.equal(a.plannedAir.filter(r=>/wing/.test(r.name)).reduce((n,r)=>n+r.count,0),108);assert.ok(a.plannedGround.every(r=>!/ストームトルーパー/.test(r.name)));
  run('voyEnsureExamples()');assert.equal(run(`voyServes(voyDesign('${NR}'),'rebel')`),true);assert.equal(run(`voyServes(voyDesign('${NR}'),'empire')`),false);
  const l=run(`voyAutoLoad(voyDesign('${NR}'),'rebel')`);assert.ok(l.air.length>0&&l.air.every(q=>['rebel','any'].includes(R.CRAFT[q.craft].faction)));assert.ok(l.ground.length>0,'it lands a force');
  assert.ok(!run('Object.values(PATROL_FOES).flat()').includes(NR));
+});
+// 2026-12-31 (user「新共和国のインペリアル級2種は中身全部新共和国にして」; docs/new-republic-isd-generation-2026-12-31.md)
+test('both are the New Republic\'s inside too: every part and gun of the sixth generation, manned as its other ships are, its own craft; the Empire\'s ship is as it was',()=>{
+ for(const k of ['mon_mothma',NR]){const d=file(k);assert.equal(d.techGen,6);assert.equal(d.crewProfile,'automated');for(const l of ['parts','fits'])for(const p of d[l])if(G.C.techGenCarrier(l,p)){assert.equal(p.techGen,6,`${k} ${p.k}`);assert.equal(p.crewProfile,'automated',`${k} ${p.k}`);}
+  for(const r of d.plannedAir)assert.equal(B[r.design.ref].listing.faction,'rebel',`${k} ${r.name}`);const S=G.C.computeStats(G.C.deserialize(d));assert.deepEqual(J(S.warnings.filter(w=>w.lv==='bad'||w.lv==='warn')),[],k);assert.equal(S.plannedAviation.embarkedCount,S.plannedAviation.requestedCount);}
+ const e=file('imperial2');assert.equal(e.techGen,5);assert.equal(e.crewProfile,undefined);
 });
