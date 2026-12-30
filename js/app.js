@@ -27010,7 +27010,7 @@ async function msBattleGo() {
  const open = typeof openingArm === 'function' ? openingArm(w) : null;if (open) loadShow('艦隊戦の準備中…', '艦隊戦', 'battle');
  if (voyCan3D()) voyEnter3D().then(ok => { const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (ok && open?.on && trial.opening === open) openingRun(null, say);else { if (open) { if (trial.opening === open) trial.opening = null;loadHideSoon(); }say(); } voyWarm(keys); });else voyWarm(keys);
 }
-// The fleet battle's 終了 sheet in a mission: back to the galaxy map, the outcome settled.
+// The fleet battle's result sheet is voyShowResult's page; this is its 終了 sheet in a mission: back to the galaxy map, the outcome settled.
 function msBattleSheet(el) {
  const acts = el.querySelector('.vs-acts'), w = voy.w;if (!acts || !msUI.battle) return;
  const done = !!w?.result, h = el.querySelector('h3'), p = el.querySelector('.note');
