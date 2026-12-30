@@ -1,0 +1,58 @@
+# 公開するサイト：ゲームが読む物だけを集めて GitHub Pages に出す。説明：docs/site-only-game-2026-12-31.md
+# 出すのは、リポジトリの Settings → Pages の Source が「GitHub Actions」の時だけ。「Deploy from a branch」の間は、集めて確かめるだけで何も出さない。
+name: サイト
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', '.nojekyll', 'js/**', 'data/**', 'assets/licenses/**', 'scripts/build-site.cjs', '.github/workflows/site.yml']
+  pull_request: # この仕組みを変えた時に、集める所までを試す
+    paths: ['scripts/build-site.cjs', '.github/workflows/site.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: read
+concurrency: # 出している途中の物は止めない。待っている古い物は新しい物に替わる
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: 集める
+    runs-on: ubuntu-24.04
+    outputs:
+      source: ${{ steps.source.outputs.source }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            js
+            data
+            assets/licenses
+            scripts
+      - run: node scripts/build-site.cjs "$RUNNER_TEMP/site"
+      - id: source # legacy = 枝からの公開（今）、workflow = GitHub Actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          echo "Pages の Source：$source（workflow の時だけ出す）" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.source.outputs.source == 'workflow' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+  deploy:
+    name: 出す
+    needs: build
+    if: needs.build.outputs.source == 'workflow' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.out.outputs.page_url }}
+    steps:
+      - id: out
+        uses: actions/deploy-pages@v5
