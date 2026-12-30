@@ -20650,6 +20650,15 @@ function roomList() { try { return JSON.parse(LS.get(ROOM_KEY) || '[]').filter(r
 function roomKeep(r) { const l = roomList().filter(x => x.code !== r.code);l.unshift({code: r.code, key: r.key, seat: r.seat, seen: r.seen || 0, at: Date.now(), said: r.said || ''});LS.set(ROOM_KEY, JSON.stringify(l.slice(0, 20))); }
 function roomForget(code) { LS.set(ROOM_KEY, JSON.stringify(roomList().filter(x => x.code !== code))); }
 const roomWord = c => String(c).replace(/(.{4})(?=.)/g, '$1-'), roomClean = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// 2026-12-31 (user「合言葉コピー押すとリンクになって合言葉入れるとこからいけない」) What is put into the field, read as it was sent: the passphrase alone, the friend's link, or a message with either in it. {code}; with {seat, key} for the
+// link of one's own seat; {cut: true} for a link with a part missing, which is not taken for a passphrase: that would ask for a second place in the player's own room.
+function roomRead(t) {
+ const s = String(t || '').normalize('NFKC').replace(/%23/g, '#').replace(/%3D/gi, '=').replace(/%2E/gi, '.'), W = '[A-HJ-NP-Z2-9]{4}', C = `(${W}-?${W}-?${W})(?![A-Z0-9])`, find = (re, f = 'i') => new RegExp(re, f).exec(s);
+ const link = find(`(?:^|[^A-Z0-9])room=${C}(?:\\.([01])(?:\\.([0-9a-f]*))?)?`) || find(`(?:^|[^A-Z0-9])${C}\\.([01])(?![A-Z0-9])(?:\\.([0-9a-f]*))?`);
+ if (link) { const code = roomClean(link[1]);return link[2] == null ? {code} : link[3]?.length === 48 ? {code, seat: +link[2], key: link[3].toLowerCase()} : {cut: true}; }
+ if (find('(?:^|[^A-Z0-9])room=|#room')) return {cut: true};const all = roomClean(s);if (new RegExp(`^${W}${W}${W}$`).test(all)) return {code: all};
+ const dash = '\\s*[-\u2010-\u2015\u2212\u30fc]\\s*', m = find(`(?:^|[^A-Z0-9])(${W}${dash}${W}${dash}${W})(?![A-Z0-9])`) || find(`(?:^|[^A-Za-z0-9])(${W}\\s?${W}\\s?${W})(?![A-Za-z0-9])`, '');return m ? {code: roomClean(m[1])} : {};
+}
 const roomBuild = () => String(window.KS_FILES?.hashes?.['js/core.js'] || '').slice(0, 12);
 // One request. A line that is down is tried again by the caller's own next step, never in a loop of its own.
 async function roomAsk(method, path, {body, headers = {}, key = room.cur?.key, raw = false} = {}) {
@@ -20811,10 +20820,10 @@ function roomSheetHTML() {
  const v = room.view, r = room.cur, busy = room.busy ? `<p class="note" role="status">${esc(room.busy)}…</p>` : '', err = room.err ? `<p class="note bad" role="alert">${esc(room.err)}</p>` : '', dis = room.busy ? 'disabled' : '', close = '<button type="button" class="btn ghost sm" data-room="shut">閉じる</button>';
  const seg = (name, k, list, now) => `<div class="room-set"><span>${name}</span><div class="seg" role="group" aria-label="${name}">${list.map(([x, t]) => `<button type="button" data-room="${k}:${x}" aria-pressed="${x === now}">${t}</button>`).join('')}</div></div>`;
  if (room.tab === 'new') return `<header><h3>部屋を作る</h3>${close}</header>${seg('1ターンの長さ', 'turn', ROOM_TURNS.map(n => [n, n + '秒']), room.turn)}${seg('友だちを待つ時間', 'wait', ROOM_WAITS, room.wait)}<p class="note">友だちがこの時間を過ぎても命令を出さなければ、待たずに進められます。友だちの艦は、前の命令のまま戦います。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="make" ${dis}>作る</button></div>`;
- if (room.tab === 'enter') return `<header><h3>合言葉で入る</h3>${close}</header><label class="room-code"><span>友だちから届いた合言葉</span><input data-roomcode value="${esc(room.code)}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="join" ${dis}>入る</button></div>`;
+ if (room.tab === 'enter') return `<header><h3>合言葉で入る</h3>${close}</header><label class="room-code"><span>友だちから届いた合言葉か招待のリンク</span><input data-roomcode value="${esc(room.code)}" maxlength="4000" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label><p class="note">届いた文のまま貼れます。ホーム画面に追加したゲームで遊ぶときは、リンクを開かずにここへ貼ってください。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="join" ${dis}>入る</button></div>`;
  if (room.tab === 'list' || !r) { const l = roomList();return `<header><h3>入っている部屋</h3>${close}</header>${err}<div class="room-list">${l.map(x => `<button type="button" class="btn" data-room="open:${x.code}"><b data-l10n-skip translate="no">${roomWord(x.code)}</b><small>${x.said ? esc(x.said) : ''}</small></button>`).join('') || '<p class="muted">入っている部屋はありません。</p>'}</div><div class="vs-acts"><button type="button" class="btn sm" data-room="new">部屋を作る</button><button type="button" class="btn sm ghost" data-room="enter">合言葉で入る</button></div>`; }
  const s = voy.setup, ships = s && !voy.msn ? voySortieShips(s).length : 0, on = v && v.fleets[0] && v.fleets[1];
- const share = v && !v.friend ? `<div class="room-share"><b data-l10n-skip translate="no">${roomWord(r.code)}</b><button type="button" class="btn sm" data-room="copy">招待のリンクをコピー</button></div><p class="note">このリンクか合言葉を友だちに送ってください。先に開いた1人だけが入れます。</p>` : '';
+ const share = v && !v.friend ? `<div class="room-share"><b data-l10n-skip translate="no">${roomWord(r.code)}</b><div class="room-copy"><button type="button" class="btn sm" data-room="copyword">合言葉をコピー</button><button type="button" class="btn sm" data-room="copy">招待のリンクをコピー</button></div></div><p class="note">このリンクか合言葉を友だちに送ってください。先に開いた1人だけが入れます。</p>` : '';
  const fleetRow = !v || on ? '' : `<ul class="room-two"><li class="${v.fleets[0] ? 'ok' : ''}"><span>あなたの艦隊</span><b>${v.fleets[0] ? '出しました' : 'まだ'}</b></li><li class="${v.fleets[1] ? 'ok' : ''}"><span>友だちの艦隊</span><b>${v.fleets[1] ? '出しました' : v.friend ? 'まだ' : '友だちを待っています'}</b></li></ul><p class="note">${ships ? `今の編成：${esc(R.FACTIONS[s.own].name)} ${ships} 隻。相手の艦隊は、両方が出すまで見えません。` : '出撃させる艦がありません。艦隊編成で艦を入れてください。'}</p>`;
  const acts = !v ? '' : on ? `<button type="button" class="btn primary" data-room="play" ${dis}>${v.result ? '最後の戦場を見る' : v.t ? '戦場へ戻る' : '戦いを始める'}</button>` : `<button type="button" class="btn ${v.fleets[0] ? '' : 'primary'}" data-room="fleet" ${ships ? dis : 'disabled'}>${v.fleets[0] ? '今の編成で出し直す' : 'この艦隊で戦う'}</button><button type="button" class="btn ghost" data-room="orbat">編成を直す</button>`;
  return `<header><h3>対戦部屋</h3>${close}</header><p class="room-now">${on && !v.result ? `<span>第${v.t + 1}ターン</span>` : ''}<b>${esc(roomSaid(v))}</b></p>${share}${fleetRow}${v ? `<p class="note">1ターン ${v.cfg.turn}秒 · 待つ時間 ${ROOM_WAITS.find(x => x[0] === v.cfg.wait)?.[1] || ''}</p>` : ''}${err}${busy}<div class="vs-acts">${acts}</div>
@@ -20850,8 +20859,9 @@ async function roomPress(d, b) {
  else if (k === 'turn') { room.turn = +a;roomDraw(); }
  else if (k === 'wait') { room.wait = +a;roomDraw(); }
  else if (k === 'make') { let o;await roomDo('部屋を作っています', async () => { o = await roomAsk('POST', '', {key: null, body: JSON.stringify({turn: room.turn, wait: room.wait})}); });if (o) { roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
- else if (k === 'join') { const code = roomClean(room.code), have = roomList().find(x => x.code === code);if (have) { await roomOpen(have);return; } if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) { room.err = '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
+ else if (k === 'join') { const q = roomRead(room.code), code = q.code, have = roomList().find(x => x.code === code);if (q.key) { await roomSeat(q);return; } if (have) { await roomOpen(have);return; } if (!code) { room.err = q.cut ? ROOM_CUT : '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
  else if (k === 'open') { const r = roomList().find(x => x.code === a);if (r) await roomOpen(r); }
+ else if (k === 'copyword') roomCopy(roomWord(room.cur.code), '合言葉をコピーしました');
  else if (k === 'copy') roomCopy(roomLink(room.cur.code), '招待のリンクをコピーしました');
  else if (k === 'mykey') roomCopy(roomLink(room.cur.code, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
  else if (k === 'orbat') { roomSheet(false);if (!voy.open || voy.screen !== 'setup') voyOpen('setup', 'orbat'); else { s.tab = 'orbat';s.side = 0;voyRenderSetup(); } }
@@ -20863,6 +20873,14 @@ async function roomPress(d, b) {
  else if (k === 'retry') { room.err = '';room.fail = 0;{ const r = room.cur;try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur === r) roomFail(e);return; } } roomListen(); }
  else if (k === 'leave') { if (!b.dataset.sure) { b.dataset.sure = '1';b.textContent = roomLeaveSaid(room.view)[1];return; } await roomDo('部屋を出ています', async () => { const r = room.cur, o = await roomAsk('POST', roomPath('/leave'));if (o.gone) { roomForget(r.code);if (room.cur === r) { roomClose();roomSheet(); } } else roomTake(o, r); }); }
 }
+const ROOM_CUT = 'リンクの一部が欠けています。もう一度コピーして貼ってください';
+// The player's own seat, brought from another device: kept here, and its room opened.
+function roomSeat(q) { const r = {code: q.code, key: q.key, seat: q.seat, seen: 0};roomKeep(r);room.code = '';roomSheet();return roomOpen(r); }
+// The field as it is filled. Of a link or a whole message only the passphrase stays in it; the link of the player's own seat opens the room as it does from the address, and its key is not left where a picture of the screen shows it.
+function roomTyped(e) {
+ const t = e.value, q = roomRead(t);if (q.key) { e.value = '';room.err = '';return roomSeat(q); }
+ if (q.cut) { room.code = '';room.err = ROOM_CUT;roomDraw();return null; } if (q.code) { if (t.length > 14) e.value = roomWord(q.code);if (room.err) { room.err = '';e.closest('.room-card')?.querySelector('.note.bad')?.remove(); } } room.code = e.value;return null;
+}
 // A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
 function roomFromAddress() {
  const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
@@ -20870,7 +20888,7 @@ function roomFromAddress() {
 }
 function bindRoom() {
  document.addEventListener('click', e => { const b = e.target.closest?.('[data-room]');if (!b || b.disabled) return;e.preventDefault();e.stopPropagation();roomPress(b.dataset.room, b).catch(roomFail); }, true);
- document.addEventListener('input', e => { if (e.target.dataset?.roomcode != null) room.code = e.target.value; });
+ document.addEventListener('input', e => { if (e.target.dataset?.roomcode != null) roomTyped(e.target)?.catch(roomFail); });
  window.addEventListener('hashchange', roomFromAddress);
  document.addEventListener('visibilitychange', () => { if (!document.hidden && room.cur && !room.ws) { room.fail = 0;roomListen(); } });
  setInterval(() => { if (room.game) roomBar(); }, 500);
