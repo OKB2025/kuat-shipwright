@@ -27597,15 +27597,21 @@ function gsNearest() {
 
 // ---------- landing craft ----------
 // b.landers (Core): t0 in sight, t1 down, t2 the ramp is down, t3 all are out, t4 out of sight. Where it is between them: Ground.craftWay.
+// Where it is at a time, and how it lies: P its middle, M its frame, F the level one.
+function gsLanderAt(L, t) {
+ const l = L.l, W = GD.craftWay(l, t, gsGround)/* where the battle has it too */, {kin, h} = W, yaw = l.heading + (W.turn || 0), c = Math.cos(yaw), s = Math.sin(yaw);
+ const P = gsAt(W.x, W.y, W.z + (L.stand ?? l.dims[2] / 2) + gsOff(L, t)), up = tv.norm(P), pitch = t < l.t1 ? C.clamp(-kin * .5 + (kin > .05 && kin < .4 ? .16 : 0), -.35, .16) : C.clamp(kin * .8, 0, .35), F = trialFrame([c, 0, s], up), f = trialCol(F, 0), M = trialFrame(tv.add(tv.scale(f, Math.cos(pitch)), up, Math.sin(pitch)), tv.add(tv.scale(up, Math.cos(pitch)), f, -Math.sin(pitch)));
+ return {P, M, F, f, up, kin, h};
+}
 function gsLanders(dt) {
  const out = []; for (const l of gs.b.landers || []) {
   if (gs.time < l.t0 || gs.time > l.t4 && !(l.lost != null)) { if (gs.time > l.t4) gs.landers.delete(l.id); continue; } let L = gs.landers.get(l.id); if (!L) gs.landers.set(l.id, L = {l, seed: Math.random()}); const ref = gsCraft(l), a = gs.assets.get(ref), box = a && view.fleetCache?.get(a.key)?.bounds; if (l.exits && !(l.lost != null && gs.time >= l.lost)) { const q = gsShip(L, l, a, box, dt); if (q) out.push(q); continue; }/* 2026-12-27 */ if (!L.shape && (box || !ref)) gsLanderShape(L, a, box);
-  if (L.gone) continue; if (l.lost != null && gs.time >= l.lost) { L.gone = true; if (L.P) { fxGreat(L.P, L.V || [0, 0, 0], l.dims[0], {k: 1, up: null, chain: 5, spread: .3}); sndAt('explosion_large', L.P, {gain: 1, near: 900, far: 2e4}); } continue; }
-  const t = gs.time, c = Math.cos(l.heading), s = Math.sin(l.heading), g = gsGround(...l.at), W = GD.craftWay(l, t, gsGround)/* where the battle has it too */, {kin, h} = W;
-  const P = gsAt(W.x, W.y, W.z + (L.stand ?? l.dims[2] / 2) + gsOff(L, t)), up = tv.norm(P), pitch = t < l.t1 ? C.clamp(-kin * .5 + (kin > .05 && kin < .4 ? .16 : 0), -.35, .16) : C.clamp(kin * .8, 0, .35), F = trialFrame([c, 0, s], up), f = trialCol(F, 0), M = trialFrame(tv.add(tv.scale(f, Math.cos(pitch)), up, Math.sin(pitch)), tv.add(tv.scale(up, Math.cos(pitch)), f, -Math.sin(pitch)));
+  if (l.lost != null && gs.time >= l.lost) { const q = gsLanderDown(L, dt, a, box); if (q) out.push(q); continue; }
+  const t = gs.time, c = Math.cos(l.heading), s = Math.sin(l.heading), g = gsGround(...l.at), {P, M, F, f, up, kin, h} = gsLanderAt(L, t);
   if (L.P && dt > 0) L.V = tv.scale(tv.sub(P, L.P), 1 / dt); L.P = P; L.R = M; L.k = kin; L.ramp = C.clamp(t < l.t3 ? (t - l.t1 - 1) / Math.max(1, l.t2 - l.t1 - 1) : 1 - (t - l.t3 + 6) / 6, 0, 1); if (t >= l.t3 - 6 && t < l.t3) L.ramp = Math.min(L.ramp, (l.t3 - t) / 6);
   // The dust its drive raises near the ground.
   if (dt > 0 && h > 0 && h < 60 && (L.dust = (L.dust || 0) - dt) <= 0) { L.dust = .06; const a = Math.random() * 6.28, r = l.dims[0] * .35, o = [Math.cos(a), Math.sin(a)], p = gsAt(l.at[0] + o[0] * r, l.at[1] + o[1] * r, g + 1), k = 1 - h / 60; fxPuff({pos: p, vel: tv.add([o[0] * 16 * k, 0, o[1] * 16 * k], up, 1.5), max: gsRnd(1.6, 3), r0: 3, r1: gsRnd(8, 15), heat: 0, fire: 0, drag: 1, rise: .3, k: .4 * k, col: trialLandDust(p) || [138, 124, 106]}); }
+  gsLanderSore(L, dt);
   if (L.load?.length && t < l.t3) L.load.forEach((q, j) => {/* each until it is set down (Ground flightTick) */
    if (q.off || q.i < (q.q.out || 0)) return; const d = q.d, A = q.u.prof.ref && gs.assets.get(q.u.prof.ref); let p, R = M;
    if (t < l.t1) p = tv.add(P, trialApply(M, q.at)); else { const [x, y] = gsLoadAt(L, q), z = Math.max(0, L.stand + q.at[1] - d[2] / 2) * (1 - Math.min(1, t - l.t1) ** 2)/* one that hung higher than the others is let down */; p = gsAt(x, y, gsGround(x, y) + d[2] / 2 + z); R = trialFrame([c, 0, s], tv.norm(p)); }
@@ -27614,6 +27620,35 @@ function gsLanders(dt) {
   if (a && box) out.push({key: a.key, id: 'l' + l.id, pos: tv.sub(P, trial.P), rot: M, foils: L.wings?.(t), foilShade: true, turrets: undefined, glow: kin > 0 ? .8 : .1, hatchOpen: L.ramp, dead: false, stretch: 1}); else gsPut('shuttle', P, f, up, [l.dims[0], l.dims[2], l.dims[1]], GS_HULL[gsFac(gs.b.sides[l.side].faction)] || [.6, .62, .65], 0, 0, L.ramp, 0, 1, -l.dims[2] / 2);
  }
  return out;
+}
+// 2026-12-31 (user 「なぜ降下中のシャトルが攻撃を受けても撃墜されないの？」; docs/ground-hits-seen-2026-12-31.md) What strikes a landing craft is seen on it. sore: the places its hull was struck at, in its own frame, which smoke for `sore` s (at most `sores` of them).
+// One shot down burns and falls (it was one blast in the air, and gone): by its own speed and its weight, turning over, and bursts where it meets the ground; what is left lies there for `lie` s and burns for `burn` of them. most: wrecks at once.
+const GS_DOWN = Object.freeze({sore: 14, sores: 3, spin: .55, drag: .12, lie: 55, burn: 45, most: 12});
+// How far back along its way (0 to 1) the puffs of a picture's `dt` leave a craft at v: one for every `every` m, that they run together, and as often as every `s` s when it stands.
+function gsTrail(D, dt, v, every, s, far) {
+ D.trail = (D.trail || 0) + dt * Math.max(1 / s, tv.len(v) / every) * (far > 1500 ? .4 : 1); const n = Math.min(10, Math.floor(D.trail)); D.trail -= Math.floor(D.trail); return Array.from({length: n}, (_, i) => (i + Math.random()) / n);
+}
+function gsLanderSore(L, dt) {
+ if (!L.sore?.length || !(dt > 0)) return; L.sore = L.sore.filter(q => trial.t - q.t < GS_DOWN.sore); if (!L.sore.length) return; const far = tv.len(tv.sub(L.P, trial.P)); if (far > 4000) return; const n = L.l.dims[0], V = L.V || [0, 0, 0];
+ for (const b of gsTrail(L, dt, V, n * .18, .08, far)) { const q = L.sore[Math.floor(Math.random() * L.sore.length)], k = 1 - (trial.t - q.t) / GS_DOWN.sore; fxPuff({pos: tv.add(tv.add(L.P, trialApply(L.R, q.p)), V, -dt * b), vel: tv.scale(V, .12), max: gsRnd(1.6, 2.8), r0: n * .05, r1: n * gsRnd(.16, .28), heat: .8, fire: .7, cool: .2, drag: 1.2, rise: 1, k: .16 + .3 * k}); }
+}
+function gsLanderDown(L, dt, a, box) {
+ const l = L.l, n = l.dims[0]; if (L.gone || !L.P) { L.gone = true; return null; }
+ if (!L.down) {
+  const low = [...gs.landers.values()].filter(q => q.down && !q.gone); if (low.length >= GS_DOWN.most) low.sort((p, q) => p.down.t - q.down.t)[0].gone = true;
+  const R = [0, 1, 2].map(() => gsRnd(-1, 1)), v = L.V && tv.len(L.V) < 900 ? L.V : [0, 0, 0]; L.down = {t: trial.t, v: [...v], w: [gsRnd(.5, 1) * (R[0] < 0 ? -1 : 1), R[1] * .25, -gsRnd(.25, .6)], hit: 0}; fxBlast(L.P, v, n * .7, {}); fxLight(L.P, v, n * 2, .4); sndAt('explosion_small', L.P, {gain: 1, near: 700, far: 15000});
+ }
+ const D = L.down, age = trial.t - D.t, up = tv.norm(L.P);
+ if (!D.hit && dt > 0) for (let s = Math.max(1, Math.ceil(dt / .05)), h = dt / s; s > 0 && !D.hit; s--) {
+  D.v = tv.add(tv.scale(D.v, Math.max(0, 1 - GS_DOWN.drag * h)), up, -9.8 * h); L.P = tv.add(L.P, D.v, h); const k = GS_DOWN.spin * Math.min(1, age + .2) * h; L.R = trialFrame(tv.norm(tv.add(tv.add(trialCol(L.R, 0), trialCol(L.R, 1), D.w[2] * k), trialCol(L.R, 2), D.w[1] * k)), tv.norm(tv.add(trialCol(L.R, 1), trialCol(L.R, 2), D.w[0] * k)));
+  const [x, y] = gsMap(L.P), g = gsGround(x, y), z = tv.len(L.P) - gsR(); if (z > g + l.dims[2] * .3) continue;
+  L.P = gsAt(x, y, g + l.dims[2] * .22); D.hit = trial.t; L.sore = null; fxGreat(L.P, [0, 0, 0], n, {k: 1, up, chain: 5, spread: .3}); sndAt('explosion_large', L.P, {gain: 1, near: 900, far: 2e4});
+  const f = trialCol(L.R, 0), e = tv.norm(tv.add(f, up, -tv.dot(f, up) * .85)); L.R = trialFrame(e, tv.norm(tv.add(up, trialCol(L.R, 2), D.w[0] * .35)));
+ }
+ const lies = D.hit ? trial.t - D.hit : 0; if (lies > GS_DOWN.lie || !D.hit && age > 30) { L.gone = true; return null; }
+ const far = tv.len(tv.sub(L.P, trial.P)); if (dt > 0 && (!D.hit || lies < GS_DOWN.burn) && far < 5000) for (const b of gsTrail(D, dt, D.hit ? [0, 0, 0] : D.v, n * .14, D.hit ? .3 : .04, far)) { const o = trialApply(L.R, [gsRnd(-.35, .35) * n, 0, gsRnd(-.2, .2) * l.dims[1]]); fxPuff(D.hit ? {pos: tv.add(L.P, o), vel: tv.scale(up, 3), max: gsRnd(3, 5.5), r0: n * .1, r1: n * gsRnd(.3, .55), heat: .5, fire: .6, cool: .25, drag: .6, rise: 1.4, k: .55} : {pos: tv.add(tv.add(L.P, o), D.v, -dt * b), vel: tv.scale(D.v, .15), max: gsRnd(1.8, 3.2), r0: n * .09, r1: n * gsRnd(.28, .45), heat: 1, fire: 1, cool: .3, drag: 1.4, rise: 1, k: .5}); }
+ if (a && box) return {key: a.key, id: 'l' + l.id, pos: tv.sub(L.P, trial.P), rot: L.R, foils: undefined, turrets: undefined, glow: 0, hatchOpen: 0, dead: false/* that would be not drawn at all */, char: .75, stretch: 1};
+ gsPut('shuttle', L.P, trialCol(L.R, 0), trialCol(L.R, 1), [l.dims[0], l.dims[2], l.dims[1]], [.16, .15, .14], 0, 0, 0, 0, 1, -l.dims[2] / 2); return null;
 }
 // 2026-12-27 (docs/ship-landing-2026-12-27.md) A ship that has come down itself (Ground: shipSpot): it settles on its legs, square to the ground under its feet, and lets down the ramps on its sides.
 function gsShipShape(L, l, a, box) {
@@ -27670,28 +27705,50 @@ function gsSore(dt) {
  for (const f of gs.cars.values()) { const l = f.car.sore; if (!l || f.from || (f.burn = (f.burn || 0) - dt) > 0) continue; f.burn = gsRnd(.2, .45); const p = gsMark(f, l[Math.floor(Math.random() * l.length)]), L = Math.max(...f.g.dims); if (tv.len(tv.sub(p, trial.P)) > 1500) continue; fxPuff({pos: p, vel: tv.scale(tv.norm(p), 2.2), max: gsRnd(2.2, 3.6), r0: L * .035, r1: L * gsRnd(.12, .2), heat: .8, fire: .7, cool: .3, drag: .6, rise: 1.3, k: .55}); }
 }
 function gsFire(dt) {
- const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') continue;/* they have been on their way since they turned in (gsBombers) */ if (f.k === 'y') { gsSkyShot(f); continue; } if (f.k === 'n' || f.k === 'm' || f.k === 'x'/* 2026-12-28 a thrown shell shot down in its fall: it bursts in the air (gsShell). Unknown here, it stopped the picture and the map */) continue;/* its bolt brings it (gsShells) */ if (f.k === 'c') { gsCut(f); continue; } if (f.k === 'sweep') { gsSweepOn(f); continue; }
+ const b = gs.b; gsShells(); gsBombers(); gsSore(dt); for (const f of b.fx || []) { if (gs.seen.has(f)) continue; gs.seen.add(f); if (f.k === 'air') { gsStrike(f); continue; } if (f.k === 's') { if (f.L) gsGunPass(f); continue; }/* aircraft have been on their way since they turned in (gsBombers) */ if (f.k === 'y') { gsSkyShot(f); continue; } if (f.k === 'n' || f.k === 'm' || f.k === 'x'/* 2026-12-28 a thrown shell shot down in its fall: it bursts in the air (gsShell). Unknown here, it stopped the picture and the map */) continue;/* its bolt brings it (gsShells) */ if (f.k === 'c') { gsCut(f); continue; } if (f.k === 'sweep') { gsSweepOn(f); continue; }
   const A = gs.figs.get(f.u) || gsNear(f.a, f.side), Z = gs.figs.get(f.v) || gsNear(f.z, 1 - f.side), men = f.k === 'b' || f.k === 'r', n = men ? f.k === 'r' ? Math.min(2, f.n || 1) : Math.min(5, 1 + Math.round((A?.list.length || 4) / 6)) : Math.min(4, f.n || 1); if (gs.pend.length > 220) continue;
   const ward = f.k === 'b' && Z?.army === 'jedi' ? Math.min(n, Math.min(6, (Z.u.parried || 0) - (Z.wards || 0))) : 0; if (ward > 0) Z.wards = Math.max((Z.wards || 0) + ward, (Z.u.parried || 0) - 6)/* 2026-12-28 of the bolts drawn, those that the blade turned away (Ground wardOff) */;
   for (let i = 0; i < n; i++) gs.pend.push({f, A, Z, i, men, ward: i < ward, on: f.on?.[i], t: gsRnd(0, .9)}); }
  gsSweeps();if (trial.standing?.length) trial.standing = trial.standing.filter(q => (q.left -= dt) > 0);
- for (const q of gs.pend) if ((q.t -= dt) <= 0) { q.done = true; gsShoot(q); } gs.pend = gs.pend.filter(q => !q.done);
+ for (const q of gs.pend) if ((q.t -= dt) <= 0) { q.done = true; if (q.pass) gsGunBolt(q); else if (q.sky) gsSkyBolt(q); else gsShoot(q); } gs.pend = gs.pend.filter(q => !q.done);
  // A bolt flies to its end and bursts there.
- const keep = []; for (const q of trial.bolts) { if (q.shell) { if (gsShell(q)) keep.push(q); continue; } q.left -= q.spd * dt; q.age += dt; if (q.left > 0) { q.pos = tv.add(q.pos, q.vel, dt); keep.push(q); continue; } if (q.sky && !q.war) continue;/* gone on into the sky */ const p = q.to, up = tv.norm(p); if (q.ward) { fxHit({pos: p, way: q.way, n: tv.scale(q.way, -1), E: 2e-9, L: 3, look: 'hull'}); fxLight(p, [0, 0, 0], 5, .12); } else if (q.men) { if (Math.random() < .5) fxHit({pos: p, way: q.way, n: up, E: 1e-7, L: 0, D: .5, look: 'ground', col: trialLandDust(p) || undefined}); } else { fxHit({pos: p, way: q.way, n: q.on ? tv.norm(tv.add(tv.scale(q.way, -1), up, .4)) : up, E: q.E, L: q.on ? q.L : 0, look: q.on ? 'hull' : 'ground', war: q.war, ion: q.ion, col: trialLandDust(p) || undefined}); if (q.Z) q.Z.hitWay = q.way; } }
+ const keep = []; for (const q of trial.bolts) { if (q.shell) { if (gsShell(q)) keep.push(q); continue; } q.left -= q.spd * dt; q.age += dt; if (q.left > 0) { q.pos = tv.add(q.pos, q.vel, dt); keep.push(q); continue; } if (q.hit) { gsSkyHit(q); if (q.war) fxBlast(q.to, [0, 0, 0], 9, {small: true}); continue; } if (q.sky) { if (q.war) fxBlast(q.to, [0, 0, 0], 7, {small: true}); continue; }/* gone on into the sky */ const p = q.to, up = tv.norm(p); if (q.ward) { fxHit({pos: p, way: q.way, n: tv.scale(q.way, -1), E: 2e-9, L: 3, look: 'hull'}); fxLight(p, [0, 0, 0], 5, .12); } else if (q.men) { if (Math.random() < .5) fxHit({pos: p, way: q.way, n: up, E: 1e-7, L: 0, D: .5, look: 'ground', col: trialLandDust(p) || undefined}); } else { fxHit({pos: p, way: q.way, n: q.on ? tv.norm(tv.add(tv.scale(q.way, -1), up, .4)) : up, E: q.E, L: q.on ? q.L : 0, look: q.on ? 'hull' : 'ground', war: q.war, ion: q.ion, col: trialLandDust(p) || undefined}); if (q.Z) q.Z.hitWay = q.way; } }
  trial.bolts = keep;
 }
 const gsNear = (p, side) => { let best = null, d = 1e9; for (const g of gs.figs.values()) if (g.u.side === side) { const e = Math.hypot(g.at[0] - p[0], g.at[1] - p[1]); if (e < d) { d = e; best = g; } } return d < 120 ? best : null; };
-// 2026-12-27 A great beam swept over the sky (Ground skyTick): f.a its muzzle, f.pts where it lies packet by packet, [x, y, height, 1 when something is struck there] or null, over f.s seconds. One line of light that goes from one to the next; what it does not strike it runs on past.
+// 2026-12-27 A great beam swept over the sky (Ground skyTick): f.a its muzzle, f.pts where it lies packet by packet, [x, y, height, 1 when a field is struck there, 2 when a hull is] or null, over f.s seconds. One line of light that goes from one to the next; what it does not strike it runs on past.
 function gsSweepOn(f) { const g = gs.figs.get(f.u), B = g?.u.prof?.weapons?.[f.w]?.beam, from = gsAt(...f.a), q = {a: from, b: from, r: (B?.bore || .6) / 2, col: C.BOLT_COLORS[B?.color]?.rgb || VOY_BOLT.neutral, left: f.s + .2, ...(B?.dish ? {dish: B.dish} : {})}; (gs.sweeps ||= []).push({f, q}); (trial.standing ||= []).push(q); sndAt('gun_rebel', from, {gain: .9, pitch: .35, near: 900, far: 16000}); fxLight(from, [0, 0, 0], 60, .6); gsSweeps(); }
-// 2026-12-27 Fire of any gun at what flies (Ground skyFire): f.up where that is, [x, y, height]. A few bolts of the second it stands for, past it by as much as such fire goes wide; a beam as one line; a missile as a round.
+// 2026-12-27 Fire of any gun at what flies (Ground skyFire): f.up where that is, [x, y, height]. A few bolts of the second it stands for; a beam as one line; a missile as a round.
+// 2026-12-31 (docs/ground-hits-seen-2026-12-31.md) As many of them strike as the battle reckons (f.hit), of a landing craft (f.L) where it will be by then: on its field as a turbolaser on a ship's (f.held), else on its hull. The others go past it, well clear. Spread over the second (gs.pend).
 function gsSkyShot(f) {
- const A = gs.figs.get(f.u), a = A?.list.length ? A.list[Math.floor(Math.random() * A.list.length)] : null, gun = A?.u.prof?.weapons?.[f.w], x = a ? a.x : f.a[0], y = a ? a.y : f.a[1], from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + (A?.dims[2] || 4) * .75), col = VOY_BOLT[gsFac(gs.b.sides[f.side].faction)] || VOY_BOLT.neutral, war = gun?.k === 'store', beam = /ビーム/.test(gun?.name || '');
- for (let i = 0, n = beam || war ? 1 : Math.min(4, f.n); i < n; i++) { const r = Math.hypot(f.up[0] - x, f.up[1] - y, f.up[2]) * .02, to = gsAt(f.up[0] + gsRnd(-r, r), f.up[1] + gsRnd(-r, r), f.up[2] + gsRnd(-r, r)), d = tv.sub(to, from), l = tv.len(d), way = tv.norm(d), spd = war ? 190 : GS.bolt;
-  if (beam) { (trial.standing ||= []).push({a: from, b: tv.add(from, way, l * 2), r: .23, col, left: .5}); sndAt('gun_rebel', from, {gain: .8, pitch: .4, near: 400, far: 8000}); continue; }
-  trial.bolts.push({pos: tv.add(from, way, i * 60), vel: tv.scale(way, spd), len: 9, size: 1.5, col: war ? [255, 210, 140] : gun?.ion ? [185, 215, 255] : col, age: 0, spd, left: war ? l : l * 1.5, to: tv.add(from, way, l * 1.5), way, men: false, war, ion: gun?.ion, on: false, E: 0, L: 0, Z: null, life: 9, sky: true}); }
- if (!beam) sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[gsFac(gs.b.sides[f.side].faction)] || 'gun_rebel', from, {gain: .4, pitch: .7, near: 220, far: 5000});
+ const gun = gs.figs.get(f.u)?.u.prof?.weapons?.[f.w], n = /ビーム/.test(gun?.name || '') || gun?.k === 'store' ? 1 : Math.min(4, f.n), on = Math.min(n, Math.floor((f.hit || 0) + Math.random())), room = gs.pend.length < 220; for (let i = 0; i < n; i++) if (room || i < on) gs.pend.push({f, i, sky: true, on: i < on, t: room ? gsRnd(0, .9) : 0});
 }
-function gsSweeps() { if (!gs.sweeps?.length) return; gs.sweeps = gs.sweeps.filter(({f, q}) => { const t = (gs.time - f.t) / f.s * f.pts.length, k = Math.max(0, Math.floor(t)), p = f.pts[k], n = f.pts[k + 1] || p; if (!p || t >= f.pts.length) { q.left = Math.min(q.left, .05); return !p && t < f.pts.length; } const e = t - k, z = [0, 1, 2].map(i => p[i] + (n[i] - p[i]) * e), far = p[3] ? 1 : 3; q.b = gsAt(...z.map((v, i) => f.a[i] + (v - f.a[i]) * far)); q.hit = !!p[3]; return true; }); }
+// 2026-12-31 (docs/republic-landing-2026-12-31.md) A landing craft that fires at who fires at it, on its way in (Ground gunPass): a second of its lasers, from its bow to the ground round the one it is after.
+function gsGunPass(f) { if (gs.pend.length < 220) for (let i = 0; i < 8; i++) gs.pend.push({f, i, pass: true, t: i * .12}); }
+function gsGunBolt({f, i}) {
+ const L = gs.landers.get(f.L); if (!L?.P || !L.R || L.down || L.gone) return; const d = L.l.dims, from = tv.add(L.P, trialApply(L.R, [d[0] * .42, -d[2] * .1, (i % 2 ? 1 : -1) * d[1] * .1])), w = Math.random() * 6.28, r = gsRnd(0, 16), x = f.at[0] + Math.cos(w) * r, y = f.at[1] + Math.sin(w) * r, to = gsAt(x, y, gsGround(x, y) + 1), D = tv.sub(to, from), way = tv.norm(D), fac = gsFac(gs.b.sides[f.side].faction), col = VOY_BOLT[fac] || VOY_BOLT.neutral;
+ trial.bolts.push({pos: from, vel: tv.scale(way, GS.bolt), len: 9, size: 1.5, col, age: 0, spd: GS.bolt, left: tv.len(D), to, way, men: false, war: false, on: false, E: 2e-7, L: 0, Z: null, life: 9}); trial.fx.push({pos: from, vel: L.V || [0, 0, 0], life: .1, max: .1, size: 3, col});
+ if (!(i % 3)) sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[fac] || 'gun_rebel', from, {gain: .6, pitch: .85, near: 260, far: 6000});
+}
+const gsSkyHull = (L, k) => { const d = L.l.dims; return [d[0] / 2 * k, d[2] / 2 * k, d[1] / 2 * k]; };
+function gsSkyBolt({f, on}) {
+ const A = gs.figs.get(f.u), a = A?.list.length ? A.list[Math.floor(Math.random() * A.list.length)] : null, gun = A?.u.prof?.weapons?.[f.w], x = a ? a.x : f.a[0], y = a ? a.y : f.a[1], from = gsAt(x, y, (a?.hy ?? gsGround(x, y)) + (A?.dims[2] || 4) * .75), fac = gsFac(gs.b.sides[f.side].faction), col = VOY_BOLT[fac] || VOY_BOLT.neutral, war = gun?.k === 'store', beam = /ビーム/.test(gun?.name || ''), spd = war ? 190 : GS.bolt;
+ const L = f.L && gs.landers.get(f.L), up = tv.norm(from); let at = gsAt(...f.up), M = null; if (L?.l && !L.gone && !L.down) for (let i = 0; i < 3; i++) { const q = gsLanderAt(L, Math.max(L.l.t0, gs.time + (beam ? 0 : tv.len(tv.sub(at, from)) / spd * (gs.speed || 1)))); at = q.P; M = q.M; }
+ const d0 = tv.sub(at, from), far = tv.len(d0), size = L?.l ? L.l.dims[0] : 10; let to = at, off = null; on = on && !!M/* what else flies is drawn on its own way (gsFlights) */;
+ if (on) { const semi = gsSkyHull(L, f.held ? 1.1 : .7), aim = tv.add(at, trialApply(M, semi.map(v => gsRnd(-.4, .4) * v))); to = ellipsoidEntry(at, M, semi, from, tv.add(from, tv.norm(tv.sub(aim, from)), far + size)) || at; off = trialApplyT(M, tv.sub(to, at)); }
+ else { const w = tv.norm(d0), s = tv.norm(tv.cross(w, up)), h = tv.cross(s, w), e = Math.random() * 6.28, r = size * gsRnd(.75, 1.5) + far * gsRnd(0, .02); to = tv.add(tv.add(at, s, Math.cos(e) * r), h, Math.abs(Math.sin(e)) * r); }
+ const d = tv.sub(to, from), l = tv.len(d), way = tv.norm(d), hit = on ? {L, off, held: f.held} : null, E = Math.max(1e-9, (gun && GD.skyRow(gun)?.kt || 20) / C.KT_PER_TT);
+ if (beam) { (trial.standing ||= []).push({a: from, b: on ? to : tv.add(from, way, l * 2), r: .23, col, left: .5}); if (on) gsSkyHit({hit, to, way, E, war, ion: gun?.ion}); sndAt('gun_rebel', from, {gain: .8, pitch: .4, near: 400, far: 8000}); return; }
+ const go = on || war ? l : l * 1.5; trial.bolts.push({pos: from, vel: tv.scale(way, spd), len: 9, size: 1.5, col: war ? [255, 210, 140] : gun?.ion ? [185, 215, 255] : col, age: 0, spd, left: go, to: tv.add(from, way, go), way, men: false, war, ion: gun?.ion, on: false, E, L: 0, Z: null, life: 9, sky: true, hit});
+ sndAt(({empire: 'gun_tie', rebel: 'gun_rebel', cis: 'gun_droid'})[fac] || 'gun_rebel', from, {gain: .4, pitch: .7, near: 220, far: 5000});
+}
+// One that strikes: at the place on the craft it was aimed at, wherever that is by now. The field bursts it there and no more is seen of it (user 2026-11-16); a hull throws sparks and smokes from there.
+function gsSkyHit({hit, to, way, E, war, ion}) {
+ const {L, off, held} = hit, live = L?.P && L.R && !L.gone, p = live && off ? tv.add(L.P, trialApply(L.R, off)) : to, n = live ? L.l.dims[0] : 10, out = live ? tv.norm(tv.sub(p, L.P)) : tv.scale(way, -1), norm = tv.dot(out, way) > -.15 ? tv.scale(way, -1) : out;
+ fxHit({pos: p, vel: live ? L.down?.v || L.V || [0, 0, 0] : [0, 0, 0], way, n: norm, E, L: n, D: Math.max(hitSize(E, n), n * (held ? .09 : .07)), look: held ? 'shield' : 'hull', war, ion}); fxLight(p, [0, 0, 0], Math.min(20, n * (held ? .5 : .4))/* only where it is struck: not the whole craft */, .12);
+ if (live && !held && !L.down) { L.sore = [...(L.sore || []), {p: off || [0, 0, 0], t: trial.t}].slice(-GS_DOWN.sores); }
+}
+function gsSweeps() { if (!gs.sweeps?.length) return; gs.sweeps = gs.sweeps.filter(({f, q}) => { const t = (gs.time - f.t) / f.s * f.pts.length, k = Math.max(0, Math.floor(t)), p = f.pts[k], n = f.pts[k + 1] || p; if (!p || t >= f.pts.length) { q.left = Math.min(q.left, .05); return !p && t < f.pts.length; } const e = t - k, z = [0, 1, 2].map(i => p[i] + (n[i] - p[i]) * e), far = p[3] ? 1 : 3; q.b = gsAt(...z.map((v, i) => f.a[i] + (v - f.a[i]) * far)); q.hit = !!p[3]; if (p[3] && q.lit !== k) { q.lit = k; const at = gsAt(p[0], p[1], p[2]), L = [...gs.landers.values()].filter(L => L.l && L.P && !L.gone && tv.len(tv.sub(L.P, at)) < L.l.dims[0] * 1.5)[0]; gsSkyHit({hit: {L, off: null, held: p[3] < 2}, to: at, way: tv.norm(tv.sub(at, q.a)), E: (GD.skyRow(gs.figs.get(f.u)?.u.prof?.weapons?.[f.w])?.kt || 1e8) / C.KT_PER_TT}); } return true; }); }
 // 2026-12-27 A Jedi's blade through a vehicle's leg or door (Ground saberUnit): sparks where the two stand.
 function gsCut(f) { const g = gs.figs.get(f.u), a = g?.list[0], x = a?.x ?? f.a[0], y = a?.y ?? f.a[1], w = Math.atan2(f.z[1] - y, f.z[0] - x), p = gsAt(x + Math.cos(w) * 1.6, y + Math.sin(w) * 1.6, gsGround(x, y) + 1.3), up = tv.norm(p); if (a) { a.shot = trial.t; if (a.man) gsSwing(a, 'cutC', .15); } for (let i = 0; i < 3; i++) fxHit({pos: p, way: [Math.cos(w), 0, Math.sin(w)], n: up, E: 2e-9, L: 3, look: 'hull'}); fxLight(p, [0, 0, 0], 8, .5); }
 function gsShoot(q) {

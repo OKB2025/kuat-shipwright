@@ -22,9 +22,9 @@ test('a gun strikes as a vehicle in a ship\'s hatch does, and one of longer reac
 
 test('the field of a craft holds as many hits as in the fleet battle (combatResolve on the designs), and without one a few of any gun do', () => {
  // [the field, TT; what strikes, TT; hits until it was lost there], measured 2026-12-27.
- for (const [max, tt, hits] of [[.16885, .0159, 77], [.16885, .01, 120], [.16885, .05, 26.5], [.16885, 1.3, 3], [.014547, .01, 11.5], [0, 1.18e-7, 3], [0, 1.3, 3]]) { const n = C.craftFieldHits({s: max, max}, tt);assert.ok(n > hits * .6 && n < hits * 1.7, `${max} ${tt}: ${n} for ${hits}`); }
+ for (const [max, tt, hits] of [[.16885, .0159, 77], [.16885, .01, 120], [.16885, .05, 26.5], [.16885, 1.3, 3], [.014547, .01, 11.5], [0, 1.18e-7, 224]/* 2026-12-31 expectation changed (docs/craft-hull-hits-2026-12-31.md): the fleet battle takes some 200 to 300 of these today, it was 3 */, [0, 1.3, 3]]) { const n = C.craftFieldHits({s: max, max}, tt);assert.ok(n > hits * .6 && n < hits * 1.7, `${max} ${tt}: ${n} for ${hits}`); }
  const f = {s: .00818, max: .00818};for (let i = 0; i < 1000; i++) assert.equal(C.craftFieldHit(f, 1.18e-7), false);assert.ok(f.s > .99 * f.max, 'a thousand bolts of a small gun do nothing');assert.equal(C.craftFieldHit({s: 0, max: 0}, 5e-8), true);
- for (const [k, c] of Object.entries(R.CRAFT)) { const q = G.fieldOf(k, c.dims);assert.ok(q.max >= 0 && (c.role !== 'transport' || q.max > 0), k); }
+ for (const [k, c] of Object.entries(R.CRAFT)) { const q = G.fieldOf(k, c.dims);assert.ok(q.max >= 0 && (c.role !== 'transport' || q.max > 0 || /^laat_/.test(c.example)/* 2026-12-31 (user「外して測る」, docs/laat-no-shield-2026-12-31.md): the two LAATs hold no generator */), k); }
 });
 
 test('no weapon and no position has a figure of its own against aircraft: what the lists show is worked out from its gun', () => {
