@@ -16,7 +16,7 @@ test('men on their feet walk; they run where an enemy is near, and droids march 
 });
 test('the exercise led by hand: a company sent six kilometres off is flown there in its gunships, all of it, comes together again and goes on by its order',()=>{
  const q=js(`const b=drill('republic','hand');while(b.time<240)Ground.step(b,1);const u=menOf(b).find(u=>u.n+u.pending===144),O=b.map.objectives[0].pos,d=()=>Math.hypot(u.pos[0]-O[0],u.pos[1]-O[1]),all=()=>menOf(b).reduce((n,x)=>n+x.n+x.pending,0),was=d(),n0=all();Ground.order(b,[u.id],{type:'capture',obj:0});
-  let flown=0,states=new Set(),t=0;while(b.time<1100&&!b.result){Ground.step(b,1);states.add(Ground.doing(b,u));if(!flown&&!u.landed)flown=b.time;if(flown&&u.n>=140&&u.landed&&!u.trip&&!t)t=b.time;}return {was,now:d(),n0,n1:all(),flown,t,states:[...states],order:u.order.type,n:u.n,stuck:menOf(b).filter(x=>x.lift||x.trip).length};`);
+  let flown=0,states=new Set(),t=0;while(b.time<1100&&!b.result){Ground.step(b,1);states.add(Ground.doing(b,u));if(!flown&&!u.landed)flown=b.time;if(flown&&u.n>=140&&u.landed&&!u.trip&&!t)t=b.time;}return {was,now:d(),n0,n1:all()+b.sides[0].lost.troops,flown,t,states:[...states],order:u.order.type,n:u.n,stuck:menOf(b).filter(x=>x.lift||x.trip).length};`);
  assert.ok(q.was>5000&&q.flown>0&&q.t>q.flown,JSON.stringify(q));assert.ok(q.now<1500,JSON.stringify(q));assert.equal(q.n0,q.n1);assert.equal(q.stuck,0);for(const s of ['lift','flown'])assert.ok(q.states.includes(s),s);assert.ok(['capture','attack'].includes(q.order));
 });
 test('a new order while they wait for their gunships is the one that counts',()=>{

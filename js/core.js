@@ -39132,7 +39132,7 @@ function shade(b, sd, K) {
 }
 // Where a craft of the raiders comes down: out of reach of the next objective, the teams that hide with the others (set down alone nearer in, they fell before the platoons came).
 const raidAt = (b, cargo) => { for (const u of cargo.keys()) { const e = u.raid && b.units.find(e => e.id === u.raid && e.n > 0);if (e) return {at: [...e.pos], lo: GUNRAID.near[0], hi: GUNRAID.near[1], on: e.id}; }return null; };
-function insertAt(b, sd) { const f = b.map.objectives[sd.focus], o = b.goal ? goalOf(b) : f && f.owner !== sd.id ? f : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? MAP.plan.R * .75/* 2026-12-30 it was 1.05 to 1.9: an hour of circling on foot */ : RAID.insert[0], hi: MAP.free ? MAP.plan.R * 1.5 : RAID.insert[1]} : null; }
+function insertAt(b, sd) { const f = b.map.objectives[sd.focus], o = b.goal ? goalOf(b) : f && f.owner !== sd.id ? f : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? MAP.plan.R * (b.goal ? .75 : 1.05)/* 2026-12-30 ★ where one place is stormed they come down nearer: on foot they walk now, and the surprise would be over */ : RAID.insert[0], hi: MAP.free ? MAP.plan.R * (b.goal ? 1.5 : 1.9) : RAID.insert[1]} : null; }
 // The Jedi goes at the head of a platoon, and leaves it for a vehicle or men close by.
 function leadJedi(b, sd, u, go, vis) {
  const men = go.filter(q => q.kind === 'inf' && !q.P.blade), t = nearest(b, u, vis, JEDI.hunt, e => e.kind !== 'inf') || nearest(b, u, vis, JEDI.foe, e => e.kind === 'inf');if (t) { setOn(u, t);return; }
@@ -39161,7 +39161,7 @@ function leadRaid(b, sd, mine, vis) {
  }
  const todo = b.goal ? [goalOf(b)] : objs.filter(o => o.owner !== sd.id), list = todo.length ? todo : objs;
  // The next blow falls where the least is known to stand, not where the way is longest; it is kept while it goes on.
- let f = objs[sd.focus];if (b.goal) { f = todo[0];sd.focus = f.id; }else if (!f || f.owner === sd.id && todo.length || b.time - (sd.since || 0) > 420) { const some = go.slice(0, 8);f = list.slice().sort((p, q) => held(p) + some.reduce((n, u) => n + Math.min(3000, leftTo(b, u, p.pos)), 0) / Math.max(1, some.length) * .15 - held(q) - some.reduce((n, u) => n + Math.min(3000, leftTo(b, u, q.pos)), 0) / Math.max(1, some.length) * .15)[0];sd.focus = f?.id;sd.since = b.time; }
+ let f = objs[sd.focus];if (b.goal) { f = todo[0];sd.focus = f.id; }else if (!f || f.owner === sd.id && todo.length || b.time - (sd.since || 0) > (MAP.free ? 1800/* 2026-12-30 ★ kilometres apart: after seven minutes most were still on their way there, and turned about */ : 420)) { const some = go.slice(0, 8);f = list.slice().sort((p, q) => held(p) + some.reduce((n, u) => n + Math.min(3000, leftTo(b, u, p.pos)), 0) / Math.max(1, some.length) * .15 - held(q) - some.reduce((n, u) => n + Math.min(3000, leftTo(b, u, q.pos)), 0) / Math.max(1, some.length) * .15)[0];sd.focus = f?.id;sd.since = b.time; }
  if (!f) return;const teams = go.filter(u => u.men === 'commando'), rest = go.filter(u => u.men !== 'commando' && !u.P?.blade), foot = rest.filter(u => u.kind === 'inf');
  for (const u of mine) if (wait.has(u.id) && u.order.type !== 'move') halt(u);
  // The teams lie about the objectives, one or more to each, see, and lead the aircraft in; they shoot what comes near them, and go in with the others.
@@ -41170,7 +41170,7 @@ const WAIT = Object.freeze({time: 600/* s ★ */, worn: .5/* ★ */, least: 120/
 function baseOf(b, sd) {
  if (sd.base) return sd.base;if (b.map.objectives.some(o => o.owner === sd.id)) return 'held';let on = 0, came = 0, due = false;
  for (const u of b.units) { if (u.side !== sd.id || u.second) continue;came += unitValue(u, u.n0 - u.pending);on += u.landed ? unitValue(u, u.n) : 0;due ||= u.pending > (u.back || 0) && !sd.away?.has(u.src?.tag);/* also those who are on their way */ }
- if (came > 0) return b.time - (sd.first ??= b.time) >= WAIT.time + (MAP.free ? MAP.plan.land / MAP.plan.pace : 0)/* they have to get there */ || on <= came * WAIT.worn && b.time - sd.first >= WAIT.least ? 'here' : null;return due && b.time - (sd.since ??= b.time) < 2 * WAIT.time ? null : 'alone';
+ if (came > 0) return b.time - (sd.first ??= b.time) >= WAIT.time + (MAP.free ? MAP.plan.land / (MAP.plan.foot ? Math.min(MAP.plan.pace, STRIDE.walk) : MAP.plan.pace) : 0)/* they have to get there */ || on <= came * WAIT.worn && b.time - sd.first >= WAIT.least ? 'here' : null;return due && b.time - (sd.since ??= b.time) < 2 * WAIT.time ? null : 'alone';
 }
 const awaits = (b, sd) => baseOf(b, sd) == null;
 // How the field without edges of a siege is laid out (farPlan): by all the men and vehicles that may come down, whichever ship is the first, so that the plan drawn before (planField) and every attempt have the same objectives. Kept with the siege from the first battle on.
