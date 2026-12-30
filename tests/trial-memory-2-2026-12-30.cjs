@@ -1,0 +1,43 @@
+// 2026-12-30 (user「まだ再読み込みする」「17pro」「負荷の高いところで流し込む処理を時間がかかってでも少なくする」; docs/trial-memory-2-2026-12-30.md) On a phone: which heavy stage the page was in when its browser ended it, the Worker put away once it has
+// worked long, one heavy thing at a time in a trial, and the hand-over in pieces.
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
+const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),engine=fs.readFileSync(path.join(root,'js/engine.js'),'utf8');
+const cut=(from,to)=>{const a=app.indexOf(from),b=app.indexOf(to,a);assert.ok(a>=0&&b>a,from);return app.slice(a,b);};
+const stages=cut("const PAGE_STAGE='yard.pageStage'",'async function engineRenew(){');
+const tabOf=()=>{const m=new Map();return {m,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+const page=(tab,{phone=true,version='abcdef0123',name='MC-70',shares}={})=>{const on={},cx={window:{sessionStorage:tab,KS_FILES:{hashes:{'js/app.js':version}}},ship:{name},heavyPage:()=>phone,esc:s=>String(s).replace(/</g,'&lt;'),addEventListener:(k,f)=>{on[k]=f;},...(shares?{loadShare:x=>shares.push(x)}:{})};return {on,...vm.runInNewContext('(()=>{'+stages+'return {set:pageStage,read:pageStageRead,now:()=>pageStageNow};})()',cx)};};
+test('a page that was ended says at which stage, of which ship and in which version',()=>{
+ const tab=tabOf(),a=page(tab);assert.equal(a.read(),'');a.set('model');const b=page(tab,{version:'123456789'}).read();
+ assert.match(b,/「MC-70」/);assert.match(b,/公試用の3Dモデルを作っている時に/);assert.match(b,/版 abcdef → 123456/);assert.equal(page(tab).read(),'','said once');
+});
+test('nothing is said after an ordinary leave, a stage that ended, on a computer, or without a store',()=>{
+ let tab=tabOf(),a=page(tab);a.read();a.set('draw');a.on.pagehide();assert.equal(page(tab).read(),'');a=page(tab);a.set('open');a.set(null);assert.equal(page(tab).read(),'');
+ a=page(tab,{phone:false});a.set('open');assert.equal(tab.m.size,0);const none=page({getItem(){throw Error('no');},setItem(){throw Error('no');},removeItem(){throw Error('no');}});none.set('open');assert.equal(none.read(),'');
+ tab.setItem('yard.pageStage','{"s":"model","name":"<b>"}');assert.match(page(tab).read(),/&lt;b>/);
+});
+test('the loading screen hears how far the wait is',()=>{const shares=[],a=page(tabOf(),{shares});for(const s of ['renew','model','draw'])a.set(s);a.set(null);assert.deepEqual(shares,[.1,.3,.9]);});
+test('a trial\'s target ship waits on a phone until the flight has run a while',async()=>{
+ const code=cut('async function trialCalm(','\nasync function trialTargetsBattle('),make=(phone,trial,at)=>{const clock={t:at};return {clock,calm:vm.runInNewContext('('+code+')',{heavyPage:()=>phone,trial,performance:{now:()=>clock.t},setTimeout:f=>{clock.t+=100;setImmediate(f);},Promise})};};
+ assert.equal(await make(false,{resetGen:1}).calm(1),true);const trial={resetGen:1,on:true,startedAt:1000},q=make(true,trial,1000);assert.equal(await q.calm(1),true);assert.ok(q.clock.t>5000&&q.clock.t<5300);
+ trial.resetGen=2;assert.equal(await make(true,trial,1000).calm(1),false,'another flight has begun');
+});
+test('the Worker is put away only when its answers are here and it has worked long',()=>{
+ const code=cut('const RENEW_WORK=6000','// What a phone\'s page was about')+cut('async function engineRenew(){','function enginePending()'),run=(eng,over={})=>{const calls=[];const cx={eng,ship:{},dragSnap:null,pageStageNow:null,pageStage(){},YardEngineClient:{renew:async g=>{calls.push(g);return true;}},...over};return vm.runInNewContext('(()=>{'+code+'return engineRenew;})()',cx)().then(r=>[r,calls.length]);};
+ const calm=()=>({gen:4,sentGen:4,statsGen:4,adoptedGen:4,geoGen:4,work:9000});
+ return Promise.all([run(calm()),run({...calm(),work:500}),run({...calm(),statsGen:3}),run({...calm(),waiting:true}),run({...calm(),uploading:1}),run(calm(),{dragSnap:{}})]).then(r=>assert.deepEqual(r,[[true,1],[false,0],[false,0],[false,0],[false,0],[false,0]]));
+});
+test('between two long pieces of work the page changes the Worker and has the new one go on; an edit made meanwhile is left alone',async()=>{
+ const code=cut('const APART_REST=','async function engineRenew()'),run=async(eng,gen,renew=async()=>true)=>{const said=[],cx={eng,pageStageNow:'open',loadShare:k=>said.push(k),setTimeout:f=>f(),YardEngineClient:{renew:async g=>{said.push('renew '+g);return renew();},post:m=>said.push(m.type+' '+m.gen)}};await vm.runInNewContext('(()=>{'+code+'return onEngineApart;})()',cx)({gen,next:'shapes'});return said.join();};
+ assert.equal(await run({gen:3,sentGen:3},3),'0.45,renew 3,goOn 3');assert.equal(await run({gen:4,sentGen:3},3),'goOn 3');assert.equal(await run({gen:3,sentGen:3},3,async()=>{throw Error('lost');}),'0.45,renew 3,goOn 3','the same Worker goes on where there is no other');
+});
+test('long lists go over by themselves, shared ones once, and come back what they were',()=>{
+ const code=engine.slice(engine.indexOf('const HAND_BIG'),engine.indexOf('\n// Exact authored pick geometry')),q=vm.runInNewContext('(()=>{'+code+'return {packCaches,restoreCaches,HAND_BIG};})()',{structuredClone,C:{},SHIP_SKIP:new Set(['parts','fits','hatches'])});
+ const long=Array.from({length:3000},(_,i)=>i/7),bits=new Float32Array(3000).fill(.1),part={id:7,_shape:{a:long,b:bits,again:long,small:[1,2,3]}},ship={parts:[part],fits:[],hatches:[],_info:{t:bits,p:part,m:new Map([['k',long]])}},big=[],packed=q.packCaches(ship,{runtime:true,whole:true,big});
+ assert.equal(big.length,2);const fresh={parts:[{id:7}],fits:[],hatches:[]};assert.equal(q.restoreCaches(fresh,JSON.parse(JSON.stringify(packed,(k,v)=>Object.prototype.toString.call(v)==='[object Map]'?undefined:v)),true,big),true);
+ assert.equal(fresh.parts[0]._shape.a,long);assert.equal(fresh.parts[0]._shape.again,long);assert.equal(fresh.parts[0]._shape.b,bits);assert.equal(fresh._info.p,fresh.parts[0]);
+});
+test('the notice stands on the title itself, which covers the page\'s notices, and is there in English',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),lang=fs.readFileSync(path.join(root,'js/lang-en.js'),'utf8'),at=html.indexOf('id="title"');assert.ok(at>0&&html.indexOf('id="pageEnded"')>at&&html.indexOf('id="pageEnded"')<html.indexOf('</footer>',at));assert.match(app,/p = \$\('#pageEnded'\)/);
+ for(const s of ['open','figures','renew','model','draw','targets']){const tab=tabOf();tab.setItem('yard.pageStage',JSON.stringify({s,name:'{0}',v:'{1}'}));assert.ok(lang.includes('"'+page(tab,{version:'{1}'}).read()+'"'),s);}
+});

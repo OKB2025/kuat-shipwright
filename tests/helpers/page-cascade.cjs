@@ -23,7 +23,7 @@ const cutUp=new Map(),parts=sel=>{let p=cutUp.get(sel);if(p)return p;p=[];let d=
 function matches(sel,e){
  const p=parts(sel);
  const n=[0,0,0],add=q=>{for(let k=0;k<3;k++)n[k]+=q[k];};for(const c of p)if(!/^[>~+]$/.test(c))add(compound(c,e)[1]);
- const go=(k,at)=>{if(k<0)return true;const c=p[k];if(c==='~'||c==='+')return false;if(c==='>')return !!at&&compound(p[k-1],at)[0]&&go(k-2,at.up);for(let q=at;q;q=q.up)if(compound(c,q)[0]&&go(k-1,q.up))return true;return false;};
+ const go=(k,at)=>{if(k<0)return true;const c=p[k];if(c==='~'||c==='+')return false;if(c==='>')return !!at&&k>0/* one that begins with > stands in a :has(), which matches nothing here */&&compound(p[k-1],at)[0]&&go(k-2,at.up);for(let q=at;q;q=q.up)if(compound(c,q)[0]&&go(k-1,q.up))return true;return false;};
  const last=p.at(-1);return [!!last&&compound(last,e)[0]&&go(p.length-2,e.up),n];}
 module.exports=function pageCascade(root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'../..'))){
  const read=f=>fs.readFileSync(path.join(root,f),'utf8'),html=read('index.html'),head=html.indexOf('</head>'),app=read('js/app.js'),g=app.slice(app.indexOf('function gdStyle()')),own=g.slice(g.indexOf('s.textContent = `')+17,g.indexOf('`;\n')),sheets=[];let put=false;

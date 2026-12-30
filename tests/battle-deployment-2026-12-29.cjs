@@ -89,7 +89,7 @@ test('a place chosen for one fleet does not fall on another; a formation of ones
  run(`voy.setup.field=null;voy.setup.siege=null;voyDraftSave()`);assert.equal(await run('voyDraftLoad().then(s=>s.field)'),null);
 });
 test('every word of the page has an English form',()=>{
- const jp=/[\u3040-\u30ff\u4e00-\u9fff]/,words=new Set(['作戦','展開','並びは始まると','見えます','向かい合って始める','敵を探して始める','始まり方','任務群は、絵の上で引いて動かせます。','3個の任務群を手で置いています。陣形を選ぶと並べ直します。','鶴翼陣（並べ直す）','両軍の展開 — 任務群を押して選び、引いて動かします','作戦開始：クワット。銀河帝国の艦隊が200 km先に展開しています。','近い 80 km','標準 200 km','遠い 300 km','この戦いは相対した所から始まりません','戦いはもう始まっています','展開を読めません','距離を選んでください','その陣形はありません','その任務群は動かせません','置く所を選んでください']);
+ const jp=/[\u3040-\u30ff\u4e00-\u9fff]/,words=new Set(['作戦','展開','並びは始まると','見えます','向かい合って始める','敵を探して始める','始まり方','配置図で任務群をドラッグすると、配置を変えられます。','3個の任務群を手で置いています。陣形を選ぶと並べ直します。','鶴翼陣（並べ直す）','両軍の配置図 — 任務群を押して選び、ドラッグして動かします','作戦開始：クワット。銀河帝国の艦隊が200 km先に展開しています。','近い 80 km','標準 200 km','遠い 300 km','陣形を決められるのは、「向かい合って始める」を選んだ時だけです','戦いはもう始まっています','艦隊の配置を読み込めません','距離を選んでください','その陣形はありません','その任務群は動かせません','置く所を選んでください']);
  run(`voy.setup=voySetupFix({own:'rebel',foe:'empire',foeMode:'match',scale:'standard',region:'kuat',tab:'sortie',sel:{},editing:null,sheetTab:'air',seed:5});globalThis.PW=TW();oprOpen(PW);oprPress('dfoe:own')`);const eat=h=>{for(const m of h.matchAll(/>([^<>]+)</g))words.add(m[1].trim());for(const m of h.matchAll(/aria-label="([^"]+)"/g))words.add(m[1]);};eat(run('oprFieldHTML()'));run(`oprPress('dside:0');oprPress('dgrp:'+R.fieldPlaces(PW,0)[0].gid)`);eat(run('oprFieldHTML()'));run(`oprLeave('back')`);
  const own=new Set(plain(run('[...PW.groups.values()].map(g=>g.name)')));assert.deepEqual([...words].filter(t=>jp.test(t)&&!own.has(t)).map(t=>[t,KSI18n.english(t)]).filter(([,e])=>jp.test(e)),[]);
  assert.match(css,/\.opr-dp canvas\{touch-action:none/);assert.match(app,/data-voy="begin:search"/);
@@ -103,7 +103,7 @@ const line=(n,field={dist:80000,sides:[{form:'crane'},{form:'staff'}]})=>{const 
 const middles=w=>Object.fromEntries([...w.groups.values()].filter(g=>g.side===0).map(g=>{const u=g.units.map(i=>w.units.get(i)).filter(R.alive);return [g.id,[0,2].map(j=>u.reduce((n,x)=>n+x.pos[j],0)/u.length)];}));
 const breadth=c=>{const v=Object.values(c),m=[0,1].map(j=>v.reduce((n,x)=>n+x[j],0)/v.length);return Math.sqrt(v.reduce((n,x)=>n+(x[0]-m[0])**2+(x[1]-m[1])**2,0)/v.length);};
 test('the fleet keeps its form into the gun fight: the groups do not run together round one enemy',()=>{
- const w=line(8),b0=breadth(middles(w));let fired=false,near=Infinity;while(w.time<60&&!w.result){R.step(w,.5);near=Math.min(near,least(w));if(ships(w,0).some(u=>u.firingAt))fired=true;const b=breadth(middles(w))/b0;assert.ok(b>.85&&b<1.4,`${w.time} s: ${b.toFixed(2)} of the breadth it began with`);}
+ const w=line(8),b0=breadth(middles(w));let fired=false,near=Infinity;while(w.time<80/* 2026-12-30 60 before: the one ship no longer comes to meet them, it stands off (docs/long-battles-2026-12-30.md) */&&!w.result){R.step(w,.5);near=Math.min(near,least(w));if(ships(w,0).some(u=>u.firingAt))fired=true;const b=breadth(middles(w))/b0;assert.ok(b>.85&&b<1.4,`${w.time} s: ${b.toFixed(2)} of the breadth it began with`);}
  assert.ok(fired&&near<20000,'and it did close and fire');const was=w.sides[0].line.was;assert.ok(Object.keys(was).length>=5);
  for(const g of w.groups.values())if(was[g.id]){const u=g.tf.ref,p=was[g.id];assert.ok(Math.hypot(u[0]-p[0],u[2]-p[2])<4000,`${g.name} is in its place`);}
 });

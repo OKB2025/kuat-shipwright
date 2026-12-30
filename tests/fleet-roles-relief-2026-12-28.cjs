@@ -22,7 +22,12 @@ test('stronger: the reserve stays behind with its guns silent, and goes in when 
 test('between equals the reserve comes up to just outside the guns with its shields raised, and goes in once the lines are in fire',()=>{
  const {w,G,us}=field({a:3,b:3,roles:['line','line','reserve'],gap:30000});sure(w);const [f0,f1,r]=G(0),front=[f0,f1].flatMap(us),B=w.battles.get(8);for(const u of us(r))u.pos=[-6000,0,u.pos[2]];/* 6 km behind the others: abreast of them, as it was, it has come as far as it comes (#470) and centimetres decide */tick(w);assert.equal(force(w),'even');assert.equal(R.reliefOn(w,r).st,'wait');assert.equal(r.relief.go,true,'it comes up');
  for(const u of us(r))u.pos=[12000,0,u.pos[2]];tick(w);assert.equal(r.relief.go,false,'18 km off it stands');assert.equal(R.reliefOn(w,r).st,'wait');
- tick(w);assert.equal(R.reliefOn(w,r).st,'wait','not yet: nobody has fired');/* 2026-12-30 expectation changed (docs/reserve-comes-2026-12-30.md): it goes in when the lines are in fire; it was when the shields of ours were under .6 on the mean, and those in front were lost by then */for(const u of front){u.shield=u.shieldMax;delete u.stowed;u.firingAt=us(G(1)[0])[0].id;}tick(w);assert.equal(R.reliefOn(w,r).st,'in');assert.ok(front.every(u=>u.raised===B.t0));
+ tick(w);assert.equal(R.reliefOn(w,r).st,'wait','not yet: nobody has fired');/* 2026-12-30 expectation changed (docs/reserve-comes-2026-12-30.md): it goes in when the lines are in fire; it was when the shields of ours were under .6 on the mean, and those in front were lost by then */for(const u of front){u.shield=u.shieldMax;delete u.stowed;u.firingAt=us(G(1)[0])[0].id;}tick(w);
+ /* 2026-12-30 (docs/long-battles-2026-12-30.md, rule 3) so it is in a siege, and where a side is short of his strength; in a long exchange the front holds and falls back ship by ship, and the reserve waits till it is worn, but no longer */
+ assert.equal(R.reliefOn(w,r).st,'wait','the front is whole');for(const u of front)u.shield=u.shieldMax*.58;tick(w);assert.equal(R.reliefOn(w,r).st,'in','the front is worn');assert.ok(front.every(u=>u.raised===B.t0));
+});
+test('...where no long exchange is fought (a siege) it goes in as soon as the lines are in fire',()=>{
+ const was=R.LONG.on;R.LONG.on=false;try{const {w,G,us}=field({a:3,b:3,roles:['line','line','reserve'],gap:30000});sure(w);const [f0,f1,r]=G(0),front=[f0,f1].flatMap(us);tick(w);assert.equal(R.reliefOn(w,r).st,'wait');for(const u of front){u.shield=u.shieldMax;delete u.stowed;u.firingAt=us(G(1)[0])[0].id;}tick(w);assert.equal(R.reliefOn(w,r).st,'in');}finally{R.LONG.on=was;}
 });
 // 2026-12-30 (docs/reserve-comes-2026-12-30.md) With the reserve in the line nobody waits to change places.
 test('a worn group goes back though no reserve waits, one at a time, fills its shields and is the reserve; not the whole line, nor most of it',()=>{
@@ -31,9 +36,9 @@ test('a worn group goes back though no reserve waits, one at a time, fills its s
  const g=back[0];for(const u of us(g)){u.pos=[-60000,0,u.pos[2]];u.shield=u.shieldMax;u.firingAt=u.underFire=null;}tick(w);assert.notEqual(R.reliefOn(w,g)?.st,'out','whole again it is no longer out');
  const two=field({a:2,b:2,roles:['line','line'],gap:12000});sure(two.w);const l=two.G(0);tick(two.w);for(const u of l.flatMap(two.us)){u.shield=u.shieldMax*.3;delete u.stowed;u.raised=two.B.t0;u.firingAt=two.us(two.G(1)[0])[0].id;}tick(two.w);assert.ok(l.every(g=>!R.reliefOn(two.w,g)),'half of the strength is too much to spare');
 });
-test('a ship whose shields are down falls back, its guns silent, and comes again when they are up; no more than a third of them at a time',()=>{
- const {w,G,us}=field({a:2,b:2,per:3,gap:12000});sure(w);const l=G(0).flatMap(us),a=l[0];for(const u of l){u.shield=u.shieldMax;delete u.stowed;}tick(w);assert.ok(l.every(u=>!u.drawn));for(const u of l.slice(0,4))u.shield=u.shieldMax*.05;tick(w);const back=l.filter(u=>u.drawn);assert.equal(back.length,2);
- const u=back[0],o=R.effectiveOrder(u,w);assert.equal(o.type,'move');assert.ok(o.point[0]<u.pos[0],'away from the enemy');u.shield=u.shieldMax*.9;tick(w);assert.ok(!u.drawn);void a;
+test('a ship whose shields are down falls back, its guns silent, and comes again when they are up; no more than half of them at a time (2026-12-30, the long exchange: a third before)',()=>{
+ const {w,G,us}=field({a:2,b:2,per:3,gap:12000});sure(w);const l=G(0).flatMap(us),a=l[0];for(const u of l){u.shield=u.shieldMax;delete u.stowed;}tick(w);assert.ok(l.every(u=>!u.drawn));for(const u of l.slice(0,4))u.shield=u.shieldMax*.05;tick(w);const back=l.filter(u=>u.drawn);assert.equal(back.length,3);
+ const u=back[0],o=R.effectiveOrder(u,w);assert.equal(o.type,'move');assert.ok(o.point[0]<u.pos[0],'away from the enemy');u.shield=u.shieldMax*.96;tick(w);assert.ok(!u.drawn);void a;
 });
 test('weaker: the groups that can get clear run, one covers them and goes last; one with no way out fights on',()=>{
  const {w,G,us}=field({a:2,b:4,gap:75000,roles:['line','reserve']});sure(w);brain(w);const r=G(0).find(x=>x.role==='reserve'),g=G(0).find(x=>x!==r);tick(w);assert.equal(force(w),'weak');assert.equal(R.reliefOn(w,g).st,'leave');assert.equal(R.reliefOn(w,r).st,'cover');assert.ok(w.events.some(e=>/味方の撤退を援護$/.test(e.text)));
