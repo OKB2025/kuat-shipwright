@@ -2507,149 +2507,122 @@ function liveHidden() {
   return out;
 }
 let busyT = 0;
-function showBusyOverlay(text, background = false) { const el = $('#busy'); if (!el || titleVisible()) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
-function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; }
-// ---------- loading screen (v17) ----------
-// Every change of scene — a flight, a battle, the 3D view of a fleet battle —
-// loads behind a full-screen camera roll: moments captured from the player's
-// own 3D views, and painted stills until there are enough of those. The
-// fleet's clock is held while it shows (voy.loading).
-const LS_SHOTS='yard.shots1';
+function showBusyOverlay(text, background = false, kind = 'design') { const el = $('#busy'); if (!el || titleVisible() || background && (eng.failed || eng.error)/* 2026-12-30 nothing is being worked out: the card stayed for good */) return; if (typeof loadWait === 'function' && loadWait(text || '設計を展開中…', kind, background ? loadOpening : null)) return; el.classList.toggle('background', background); $('#busyText').textContent = text || '設計を展開中…'; clearTimeout(busyT); busyT = setTimeout(() => { el.hidden = false; }, 120); }
+function hideBusyOverlay() { clearTimeout(busyT); const el = $('#busy'); if (el) el.hidden = true; if (typeof loadWaitEnd === 'function') loadWaitEnd(); }
+// ---------- loading screen (v17; 2026-12-30 user「その間の読み込みに実際のいい感じに撮った映画風の写真や動かし方のコツなどを流すとか」, docs/loading-screen-2026-12-30.md) ----------
+// Every change of scene (a flight, a battle, the 3D view of a fleet battle, a large design) loads behind it: pictures taken by the game itself
+// (data/loading/<key>.webp), a tip on how to handle things, and how far the loading is. One picture is in memory, two while one gives way to the next, none once the screen is gone.
+// It waits for nothing and holds nothing back: a picture that has not come leaves the dark ground. The fleet's clock is held while it shows (voy.loading).
+const LOAD_LAST='yard.loadPic';
+// key; what it suits; where its subject stands (% across, kept in view where the screen is narrower than the picture); its caption: the ships' names are theirs in both languages, the place is translated
+const LOAD_PICS=[
+ ['kuat','space design',38,'Imperial II','クワット'],
+ ['venator','space design',36,'Venator','コルサント'],
+ ['tie','space',62,'TIE/ln','ロザル'],
+ ['yavin','space design',60,'Nebulon-B, X-wing','ヤヴィン'],
+ ['broadside','battle',56,'Venator, Munificent','リンゴ・ヴィンダ'],
+ ['mc70','battle design',34,'MC70, X-wing','ホズニアン・プライム'],
+ ['lucrehulk','space battle',40,'Lucrehulk, Munificent','ジオノーシス'],
+ ['jakku','ground',67,'AT-AT','ジャクー'],
+ ['at-te','ground',61,'AT-TE','ジオノーシス'],
+ ['geonosis','ground',46,'B1, OG-9','ジオノーシス'],
+ ['endor','ground',86,'T2-B','エンドア']
+];
+// The tips, by what they are about (LOAD_TIP_GROUPS: the heading, what it suits, how many of the list in order).
 const LOAD_TIPS=[
+ 'スロットルは、下げると0%で一度止まります。指を離してからもう一度下げると、後退します。',
+ '「横移動」を押している間は、艦首の向きを変えずに横へ寄ります。離すと止まります。',
+ '「水平」を押すと、艦の傾きが戻り、舵も中央に戻ります。',
+ '「ロール」を押すと、舵の左右が艦の傾きに替わります。もう一度押すと舵に戻ります。',
+ '目の印のボタンは、押したまますべらせると、照準を動かさずに周りを見回せます。',
+ '公試の標的は、右上の「標的あり」を押すと、いつでも消したり出したりできます。',
+ 'ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。',
+ '「目標」を押すと、次の敵に切り替わります。押し続けると、敵のいる方を見ます。',
+ '敵がいない間、シールドは自動で収納されます。敵が来ると、また張られます。',
+ '左上のメニューで「自動迎撃」を入れておくと、点防御砲が敵機とミサイルを自分で狙います。',
+ '味方艦が射線上にいると主砲は撃てません。艦どうしの間隔に注意しましょう。',
+ '艦をタップすると、1回目でその任務群、2回目でその艦を選びます。',
+ '任務群を選んで敵艦をタップすると攻撃し、何もない所をタップすると、その向きへ変針します。',
+ '時間を止めている間も、命令は出せます。',
+ '砲火を1隻に集めると、敵の数を早く減らせます。',
+ '飛行隊の番号札を押してから敵艦をタップすると、その艦へ攻撃に出ます。',
+ '艦を選んで「この艦を3Dで操艦」を押すと、その艦を自分で動かして撃てます。',
+ '「命令」で艦隊指揮の窓を開きます。窓の「作戦マップ」で宙域全体の地図に替わります。',
  '航行不能になった艦は、任務群のジャンプを止めます。「回収」か「自沈」を選びましょう。',
  '補給線は母港の星系から航路沿いに延びます。敵艦のいる星系は越えられません。',
- '1分間に供給できる資材の量には、艦隊全体で上限があります。複数の星系で同時に戦うと、修理や補充が追いつかなくなります。',
- '味方艦が射線上にいると主砲は撃てません。艦どうしの間隔に注意しましょう。',
  '艦どうしがぶつかると船体が損傷します。軽い艦ほど大きな傷を負います。',
- '自力でジャンプできる艦載機は母艦を追って離脱できます。ほかの機体は、母艦がジャンプする前に帰還させましょう。',
- '航行不能の艦は惑星の重力に引かれて落ちていきます。トラクター・ビームで捕まえれば止められます。',
- '戦術図で艦をタップすると、1回目でその任務群、2回目でその艦を選びます。',
- '「命令」で艦隊指揮の窓を開きます。窓の「作戦マップ」で宙域全体の地図に替わります。',
- 'ハイパードライブを余剰電力で満充電すると、ドライブが自動で光速の50%まで加速してから突入します。通常航行の速度は問いません。準備中も砲撃でき、被弾だけで準備が止まることはありません。突入前の加速中は操縦と射撃を固定します。',
- '母港の星系では、破壊された機器の交換や乗員の補充まで行えます。',
- '船体破断・爆沈・航行不能。艦の最期はその壊れ方で決まります。'
-];
-const load={on:false,timer:0,tipT:0,n:0,w:0,h:0,gap:0,pool:[],tip:Math.floor(Math.random()*12)};
-const shots={list:(()=>{try{const l=JSON.parse(LS.get(LS_SHOTS)||'[]');return Array.isArray(l)?l.filter(x=>x&&typeof x.u==='string'&&x.u.startsWith('data:image/')).slice(0,12):[];}catch(e){return [];}})(),last:0,painted:null};
-function loadShow(text,title){
- const el=$('#loadScreen');if(!el)return;$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
- if(load.on)return;load.on=true;hideBusyOverlay();el.classList.remove('out');el.hidden=false;loadLayout();loadFill();
- clearInterval(load.timer);load.timer=setInterval(loadAdvance,2000);loadTip();clearInterval(load.tipT);load.tipT=setInterval(loadTip,5600);
+ '部隊をタップして選び、もう一度タップすると、大隊全体を選べます。',
+ '森や起伏は射線をさえぎります。身を隠しながら近づきましょう。',
+ '「航空支援」を押して目標をタップすると、しばらくして攻撃機が来ます。味方の近くには呼ばないようにしましょう。',
+ '目標の輪の中に入って敵を追い出すと、その目標を奪えます。',
+ '車両のアクセルは、上まで押すと固定できます。',
+ '車両は、止まってからブレーキをもう一度押すと後退します。',
+ '部品を選んでから面、辺、角に触れると、そこを指で引いて形を変えられます。',
+ '「対称」を入れておくと、砲を1か所に置くだけで左右に付きます。',
+ 'ターボレーザーを撃つにはレーザーガスが要ります。貯蔵区画も用意しましょう。',
+ '反応炉を大きくすると出力が増えますが、費用も上がります。',
+ '「透視」を押すと、船体の中の部品と区画が見えます。'
+],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',10],['地上戦','ground',6],['設計','design',5]];
+const LOAD_AT={pic:7000,plate:700,wait:1000};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by; how long a wait with a small card goes on before the screen takes its place */
+const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0,leave:0,leaving:false};
+// What is waited for, by the words of its title: which pictures and tips suit it.
+const loadKindOf=title=>/設計/.test(title||'')?'design':/地上/.test(title||'')?'ground':/艦隊/.test(title||'')?'battle':'space';
+// Those that suit it first, each lot in an order of its own; the picture seen last comes last.
+function loadDeal(list,kind,suits){const mix=l=>{for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]];}return l;},fit=q=>suits(q).split(' ').includes(kind);return [...mix(list.filter(fit)),...mix(list.filter(q=>!fit(q)))];}
+function loadTipList(){let i=0;return LOAD_TIP_GROUPS.flatMap(([head,suits,n])=>LOAD_TIPS.slice(i,i+=n).map(text=>({head,suits,text})));}
+function loadShow(text,title,kind){
+ const el=$('#loadScreen');if(!el)return;load.byWait=false;load.leave++;load.leaving=false;clearTimeout(load.wait);{const out=$('#lsOut');if(out)out.hidden=true;}$('#lsText').textContent=text||'準備中…';$('#lsTitle').textContent=title||'出撃準備';
+ if(load.on)return;load.on=true;hideBusyOverlay();load.kind=kind||loadKindOf(title);load.seq++;load.pics=loadDeal(LOAD_PICS,load.kind,q=>q[1]);load.tips=loadDeal(loadTipList(),load.kind,q=>q.suits);
+ {const last=LS.get(LOAD_LAST),i=load.pics.findIndex(q=>q[0]===last);if(i>=0)load.pics.push(...load.pics.splice(i,1));}
+ loadShare(null);el.classList.remove('out','late','soft');el.hidden=false;clearTimeout(load.late);load.late=setTimeout(()=>{if(!load.on)return;el.classList.add('late');loadNext();},LOAD_AT.plate);
+}
+// A wait that starts with the small card (a design that opens, a battlefield's vehicles): after a second the screen takes the card's place, and it goes as the wait ends. True: the screen is up and says the text.
+const LOAD_WAITS={design:'設計',battle:'艦隊戦',ground:'地上戦'};
+// free: the wait of something that may be used meanwhile (a design being worked out), as a question whether the screen may still come; it then has a way out (loadOut).
+function loadWait(text,kind='design',free=null,still=null){
+ clearTimeout(load.wait);
+ if(load.on){
+  if(!load.byWait&&!load.leaving)return false;/* a flight's own screen */
+  if(free&&(load.leaving||!free(true))){loadWaitEnd();return false;}
+  load.byWait=true;load.leave++;load.leaving=false;/* one wait after the other: the same screen goes on */$('#lsText').textContent=text;$('#lsOut').hidden=!free;return true;
+ }
+ const come=()=>{
+  if(load.on||document.hidden||free&&!free(false)||still&&!still())return;
+  loadShow(text,LOAD_WAITS[kind]||'準備',kind);if(!load.on)return;load.byWait=true;clearTimeout(load.late);$('#lsOut').hidden=!free;$('#loadScreen').classList.add('late','soft');loadNext();
+ };
+ load.wait=setTimeout(come,LOAD_AT.wait);return false;
+}
+function loadWaitEnd(){clearTimeout(load.wait);if(load.byWait&&load.on){load.byWait=false;loadHideSoon();}}
+// Whether a design that was just opened may have the screen while it is worked out: not a lesson's, not once the player is elsewhere, not after an error. on: the screen is up from the reading of the design.
+const loadOpening=on=>!!eng.opening&&eng.ready&&!eng.error&&(on||eng.adoptedGen!==eng.gen)&&fleet.mode==='design'&&!voy.open&&!trial.on&&!titleVisible()&&!document.body.classList.contains('tut-on')&&!camp.edit&&!(typeof gsOn==='function'&&gsOn());
+// The way out: the design as far as it is, with the small card until it is done.
+function loadOut(){if(!load.on||!load.byWait)return;load.byWait=false;loadHide();const el=$('#busy');if(el&&!eng.error&&eng.adoptedGen!==eng.gen){el.classList.add('background');el.hidden=false;}}
+// How far it is, 0 to 1, as the loading says (never back); null: not known, the bar only shows that it goes on.
+function loadShare(k){
+ const bar=$('#lsBar'),n=$('#lsPct');if(!bar)return;if(k==null||!Number.isFinite(+k)){load.share=null;bar.classList.add('any');bar.removeAttribute('aria-valuenow');if(n)n.textContent='';return;}
+ load.share=Math.max(load.share||0,C.clamp(+k,0,1));bar.classList.remove('any');bar.style.setProperty('--k',load.share.toFixed(3));bar.setAttribute('aria-valuenow',String(Math.round(load.share*100)));if(n)n.textContent=Math.round(load.share*100)+'%';
 }
 function loadHide(){
- const el=$('#loadScreen');if(!el||!load.on)return;load.on=false;clearInterval(load.timer);clearInterval(load.tipT);el.classList.add('out');
- setTimeout(()=>{if(load.on)return;el.hidden=true;el.classList.remove('out');const s=$('#lsStrip');if(s)s.innerHTML='';},420);
+ const el=$('#loadScreen');if(!el||!load.on)return;load.on=false;load.byWait=false;load.leaving=false;load.seq++;clearInterval(load.timer);clearTimeout(load.late);el.classList.add('out');
+ setTimeout(()=>{if(load.on)return;el.hidden=true;el.classList.remove('out','late','soft');loadClear();},320);
 }
+const loadDrop=f=>{const i=f?.querySelector?.('img');if(i)i.removeAttribute('src');/* the browser lets its pixels go at once, not when it next clears up */f?.remove();};
+function loadClear(){const s=$('#lsPics');if(s)for(const f of [...s.children])loadDrop(f);load.pics=[];load.tips=[];}
 // Hidden once the new scene has drawn a frame or two.
-function loadHideSoon(){requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(loadHide,60)));}
-function loadLayout(){
- const el=$('#loadScreen'),W=innerWidth,H=innerHeight,w=Math.round(Math.max(200,Math.min(W*.6,H*.52*16/9,780))),h=Math.round(w*9/16),gap=Math.round(w*.06);
- Object.assign(load,{w,h,gap});el.style.setProperty('--ls-w',w+'px');el.style.setProperty('--ls-h',h+'px');el.style.setProperty('--ls-gap',gap+'px');
+function loadHideSoon(){const n=++load.leave;load.leaving=true;requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{if(n===load.leave)loadHide();/* else something else has taken the screen over meanwhile */},60)));}
+// The next picture and tip: by the clock, or at a tap.
+function loadNext(){
+ if(!load.on)return;clearInterval(load.timer);load.timer=setInterval(loadNext,LOAD_AT.pic);loadTip();loadPic();
 }
-function loadTip(){const t=$('#lsTip');if(!t)return;load.tip=(load.tip+1)%LOAD_TIPS.length;t.textContent='ヒント：'+LOAD_TIPS[load.tip];}
-function loadFrame(it){const f=document.createElement('div');f.className='ls-frame';let img;if(it.cv){/* 2026-12-28 a painted still is shown as it was painted; turning six of them into JPEG text held the page for 0.7 s before every first wait */img=document.createElement('canvas');img.width=it.cv.width;img.height=it.cv.height;img.getContext('2d').drawImage(it.cv,0,0);}else{img=new Image();img.alt='';img.decoding='async';img.src=it.src;}f.append(img);const c=document.createElement('span');c.className='ls-cap';c.textContent=it.cap;f.append(c);return f;}
-function loadFill(){
- const own=shots.list.map(s=>({src:s.u,cap:s.c})),painted=own.length>=4?[]:paintedStills().slice();for(let i=painted.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[painted[i],painted[j]]=[painted[j],painted[i]];}
- load.pool=own.length>=4?own:own.concat(painted);load.n=0;
- const strip=$('#lsStrip');strip.innerHTML='';for(let i=0;i<7;i++)strip.append(loadFrame(load.pool[load.n++%load.pool.length]));loadPlace(false);
+function loadTip(){const q=load.tips.shift(),t=$('#lsTip'),h=$('#lsHead');if(!q||!t)return;load.tips.push(q);h.textContent=q.head;t.textContent=q.text;const c=t.parentElement;c.classList.remove('in');void c.offsetWidth;c.classList.add('in');}
+async function loadPic(){
+ const box=$('#lsPics'),q=load.pics.shift(),seq=load.seq;if(!box||!q)return;load.pics.push(q);
+ const f=document.createElement('figure'),i=new Image(),c=document.createElement('figcaption');f.className='ls-pic';i.alt='';i.decoding='async';i.fetchPriority='low';i.style.objectPosition=q[2]+'% 50%';i.src='data/loading/'+q[0]+'.webp';c.innerHTML=`<b translate="no" data-l10n-skip>${esc(q[3])}</b><span>${esc(q[4])}</span>`;f.append(i,c);
+ try{await i.decode();}catch(e){loadDrop(f);return;}
+ if(!load.on||seq!==load.seq){loadDrop(f);return;}
+ while(box.children.length>1)loadDrop(box.firstElementChild);/* tapped quickly: never more than two */const old=box.lastElementChild;box.append(f);LS.set(LOAD_LAST,q[0]);
+ if(old)setTimeout(()=>loadDrop(old),950);
 }
-function loadPlace(anim){
- const strip=$('#lsStrip');if(!strip)return;const k=3,step=load.w+load.gap;
- strip.style.transition=anim?'transform .8s cubic-bezier(.62,.04,.24,1)':'none';strip.style.transform=`translateX(${-(k*step+load.w/2)-(anim?step:0)}px)`;
- [...strip.children].forEach((f,i)=>f.classList.toggle('on',i===k+(anim?1:0)));
-}
-function loadAdvance(){
- if(!load.on)return;const strip=$('#lsStrip');if(!strip||!load.pool.length)return;loadPlace(true);
- setTimeout(()=>{if(!load.on)return;strip.firstElementChild?.remove();strip.append(loadFrame(load.pool[load.n++%load.pool.length]));loadPlace(false);},840);
-}
-// ---- the player's own moments ----
-// A frame of the 3D view, grabbed right after it is drawn: cropped to 16:9,
-// kept small, the latest few remembered in this browser.
-function shotSoon(kind,delay=0){if(!trial.on||load.on)return;const now=performance.now();if(now-(shots.last||0)<12000)return;const at=now+delay*1000;if(!trial.shotAt||at<trial.shotAt)trial.shotAt=at;}
-function shotCaption(){
- const B=trial.battle,f=B?.rts&&voy.w&&B.follow!=null?voy.w.units.get(B.follow):null,me=B?.me,who=f?.name||me?.name||trial.asset?.design?.name||'',sys=trialSys()?.name||'';
- const t=voy.w&&trial.rts?'T+'+voyClock(voy.w.time):new Date().toLocaleTimeString(I18N?.locale||'ja-JP',{hour:'2-digit',minute:'2-digit'});
- return [sys&&sys+'星系',shipShort(who),t].filter(Boolean).join(' · ');
-}
-function shotCapture(){
- const src=view?.canvas;if(!src||!src.width||!src.height||load.on)return;
- try{const W=480,H=270,c=shots.cv||(shots.cv=document.createElement('canvas'));c.width=W;c.height=H;const g=localCanvas(c.getContext('2d',{willReadFrequently:true})),sw=src.width,sh=src.height,k=Math.min(sw/16,sh/9);
-  g.drawImage(src,(sw-k*16)/2,(sh-k*9)/2,k*16,k*9,0,0,W,H);
-  // A frame of nearly nothing (black space, a fade) is not worth keeping.
-  const px=g.getImageData(0,0,W,H).data;let sum=0,n=0;for(let i=0;i<px.length;i+=4*61){sum+=px[i]+px[i+1]+px[i+2];n++;}if(sum/n<22)return;
-  shots.list.unshift({u:c.toDataURL('image/jpeg',.74),c:shotCaption(),t:Date.now()});shots.list=shots.list.slice(0,12);shots.last=performance.now();LS.set(LS_SHOTS,JSON.stringify(shots.list.slice(0,6)));
- }catch(e){shots.last=performance.now();}
-}
-// Called after each 3D frame: a capture when one is due, and one every 45 s.
-function shotTick(now){
- if(trial.shotAt&&now>=trial.shotAt){trial.shotAt=0;shotCapture();return;}
- if(!trial.shotAt&&!trial.jump&&now-(trial.startedAt||now)>4500&&now-(shots.last||0)>45000)trial.shotAt=now+200;
-}
-// ---- painted stills ----
-// Until the player has a roll of their own: an orbit, hyperspace, a task
-// group, a battle, the sector map and a hull plan, painted once per visit.
-function paintedStills(){
- if(shots.painted)return shots.painted;const out=[];let seed=(Date.now()%100000)+7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
- const mk=(fn,cap)=>{try{const c=document.createElement('canvas');c.width=480;c.height=270;const g=localCanvas(c.getContext('2d'));fn(g,480,270,R);out.push({cv:c,cap});}catch(e){}};
- mk(paintOrbit,'記録 · クワット軌道');mk(paintHyper,'記録 · ハイパースペース');mk(paintFleet,'記録 · 第1合同任務群');mk(paintBattle,'記録 · 交戦');mk(paintMap,'作戦図 · クワット宙域');mk(paintPlan,'設計局 · 船体図');
- shots.painted=out;return out;
-}
-function paintStars(g,W,H,R,n){for(let i=0;i<n;i++){const b=R(),s=b>.97?1.6:b>.85?1.1:.7;g.fillStyle=`rgba(${200+R()*55|0},${210+R()*45|0},255,${.25+b*.7})`;g.fillRect(R()*W,R()*H,s,s);}}
-// A wedge-hulled warship seen from above and astern, bow toward ang.
-function paintWedge(g,x,y,s,ang,lit=1){
- g.save();g.translate(x,y);g.rotate(ang);
- const hull=g.createLinearGradient(0,-s*.3,0,s*.3);hull.addColorStop(0,`rgba(${150*lit|0},${160*lit|0},${170*lit|0},1)`);hull.addColorStop(.55,`rgba(${78*lit|0},${84*lit|0},${92*lit|0},1)`);hull.addColorStop(1,'#1d2227');
- g.fillStyle=hull;g.beginPath();g.moveTo(s,0);g.lineTo(-s*.62,-s*.36);g.lineTo(-s*.7,0);g.lineTo(-s*.62,s*.36);g.closePath();g.fill();
- g.strokeStyle='rgba(20,24,28,.7)';g.lineWidth=Math.max(.5,s*.012);g.beginPath();g.moveTo(s*.9,0);g.lineTo(-s*.66,0);g.stroke();
- g.fillStyle=`rgba(${120*lit|0},${128*lit|0},${136*lit|0},1)`;g.fillRect(-s*.52,-s*.09,s*.26,s*.18);g.fillRect(-s*.46,-s*.05,s*.12,s*.1);
- for(const k of [-.2,0,.2]){const e=g.createRadialGradient(-s*.7,k*s,0,-s*.7,k*s,s*.12);e.addColorStop(0,'rgba(220,240,255,.95)');e.addColorStop(.35,'rgba(120,190,255,.6)');e.addColorStop(1,'rgba(60,120,255,0)');g.fillStyle=e;g.beginPath();g.arc(-s*.7,k*s,s*.12,0,Math.PI*2);g.fill();}
- g.restore();
-}
-function paintGlow(g,x,y,r,c0,c1){const e=g.createRadialGradient(x,y,0,x,y,r);e.addColorStop(0,c0);e.addColorStop(1,c1);g.fillStyle=e;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}
-function paintOrbit(g,W,H,R){
- g.fillStyle='#03060a';g.fillRect(0,0,W,H);paintStars(g,W,H,R,260);
- const cx=W*.75,cy=H*2.15,r=H*1.65,p=g.createRadialGradient(cx-r*.3,cy-r*.75,r*.2,cx,cy,r);p.addColorStop(0,'#5a8fb0');p.addColorStop(.55,'#1c4a66');p.addColorStop(.85,'#0b2130');p.addColorStop(1,'#040a10');
- g.fillStyle=p;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();
- g.strokeStyle='rgba(120,190,255,.55)';g.lineWidth=5;g.beginPath();g.arc(cx,cy,r+2,Math.PI*1.08,Math.PI*1.82);g.stroke();g.strokeStyle='rgba(170,220,255,.25)';g.lineWidth=14;g.beginPath();g.arc(cx,cy,r+6,Math.PI*1.1,Math.PI*1.8);g.stroke();
- g.globalCompositeOperation='lighter';paintGlow(g,W*.12,H*.16,70,'rgba(255,240,210,.9)','rgba(255,200,140,0)');g.globalCompositeOperation='source-over';
- paintWedge(g,W*.44,H*.47,W*.2,-.18,1.05);paintWedge(g,W*.73,H*.28,W*.06,-.22,.8);paintWedge(g,W*.2,H*.62,W*.045,-.15,.7);
-}
-function paintHyper(g,W,H,R){
- const bg=g.createRadialGradient(W/2,H/2,0,W/2,H/2,W*.7);bg.addColorStop(0,'#c9e6ff');bg.addColorStop(.08,'#2f5f9c');bg.addColorStop(.45,'#0a1630');bg.addColorStop(1,'#02040a');g.fillStyle=bg;g.fillRect(0,0,W,H);
- g.globalCompositeOperation='lighter';
- for(let i=0;i<700;i++){const a=R()*Math.PI*2,r0=20+R()*W*.2,r1=r0+40+R()*W*.6,b=.25+R()*.7;g.strokeStyle=`rgba(${150+R()*100|0},${200+R()*55|0},255,${b*.55})`;g.lineWidth=.6+R()*1.6;g.beginPath();g.moveTo(W/2+Math.cos(a)*r0,H/2+Math.sin(a)*r0*.8);g.lineTo(W/2+Math.cos(a)*r1,H/2+Math.sin(a)*r1*.8);g.stroke();}
- paintGlow(g,W/2,H/2,60,'rgba(240,250,255,.95)','rgba(120,180,255,0)');g.globalCompositeOperation='source-over';paintWedge(g,W*.5,H*.62,W*.14,-Math.PI/2+.06,.9);
-}
-function paintFleet(g,W,H,R){
- g.fillStyle='#04070c';g.fillRect(0,0,W,H);g.globalCompositeOperation='lighter';paintGlow(g,W*.3,H*.4,W*.45,'rgba(90,50,130,.35)','rgba(20,10,40,0)');paintGlow(g,W*.75,H*.7,W*.4,'rgba(30,110,130,.3)','rgba(10,30,40,0)');g.globalCompositeOperation='source-over';
- paintStars(g,W,H,R,200);
- [[.22,.66,.09],[.37,.52,.13],[.55,.4,.17],[.73,.3,.11],[.86,.22,.07]].forEach(([x,y,s],i)=>paintWedge(g,W*x,H*y,W*s,-.42,.75+i*.06));
-}
-function paintBattle(g,W,H,R){
- g.fillStyle='#050608';g.fillRect(0,0,W,H);paintStars(g,W,H,R,150);
- g.globalCompositeOperation='lighter';paintGlow(g,W*.68,H*.36,90,'rgba(255,170,90,.55)','rgba(120,40,10,0)');paintGlow(g,W*.7,H*.35,26,'rgba(255,245,220,.95)','rgba(255,160,80,0)');
- for(let i=0;i<70;i++){const fromL=R()<.55,x0=fromL?W*(.1+R()*.3):W*(.6+R()*.3),y0=H*(.3+R()*.5),dx=(fromL?1:-1)*(14+R()*20),dy=(R()-.5)*6;g.strokeStyle=fromL?'rgba(110,255,140,.85)':'rgba(255,90,70,.85)';g.lineWidth=1.6;g.beginPath();g.moveTo(x0,y0);g.lineTo(x0+dx,y0+dy);g.stroke();}
- for(let i=0;i<5;i++)paintGlow(g,W*(.55+R()*.35),H*(.25+R()*.5),8+R()*14,'rgba(255,220,160,.9)','rgba(255,120,40,0)');
- g.globalCompositeOperation='source-over';paintWedge(g,W*.24,H*.58,W*.16,-.05,.95);paintWedge(g,W*.14,H*.36,W*.08,-.08,.8);
- g.save();g.translate(W*.72,H*.5);g.scale(-1,1);paintWedge(g,0,0,W*.13,.1,.7);g.restore();
-}
-function paintMap(g,W,H,R){
- g.fillStyle='#071019';g.fillRect(0,0,W,H);g.strokeStyle='rgba(104,194,219,.08)';g.lineWidth=1;for(let x=0;x<W;x+=24){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
- const pts=Array.from({length:26},()=>[20+R()*(W-40),16+R()*(H-32)]);
- g.strokeStyle='rgba(104,194,219,.3)';g.lineWidth=1;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts.map((q,j)=>[j,Math.hypot(q[0]-a[0],q[1]-a[1])]).filter(q=>q[0]!==i).sort((x,y)=>x[1]-y[1]).slice(0,2);for(const [j] of b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(pts[j][0],pts[j][1]);g.stroke();}}
- const route=pts.slice().sort((a,b)=>a[0]-b[0]).filter((_,i)=>i%4===0);g.strokeStyle='rgba(240,160,58,.85)';g.lineWidth=2.4;g.beginPath();route.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
- for(const p of pts){g.fillStyle='rgba(200,230,240,.85)';g.beginPath();g.arc(p[0],p[1],2.4,0,Math.PI*2);g.fill();}
- for(const p of [route[1],route[route.length-2]]){if(!p)continue;g.strokeStyle='rgba(240,160,58,.9)';g.lineWidth=1.5;g.beginPath();g.arc(p[0],p[1],8,0,Math.PI*2);g.stroke();}
-}
-function paintPlan(g,W,H,R){
- g.fillStyle='#0a2236';g.fillRect(0,0,W,H);g.strokeStyle='rgba(160,210,255,.1)';for(let x=0;x<W;x+=12){g.lineWidth=x%60?1:1.6;g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=12){g.lineWidth=y%60?1:1.6;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
- g.strokeStyle='rgba(225,240,255,.85)';g.lineWidth=1.4;g.beginPath();g.moveTo(W*.88,H*.5);g.lineTo(W*.14,H*.2);g.lineTo(W*.1,H*.5);g.lineTo(W*.14,H*.8);g.closePath();g.stroke();
- g.beginPath();for(const k of [.3,.45,.6,.75]){g.moveTo(W*k,H*.5-(W*.88-W*k)/(W*.74)*H*.3);g.lineTo(W*k,H*.5+(W*.88-W*k)/(W*.74)*H*.3);}g.stroke();
- g.strokeRect(W*.2,H*.42,W*.12,H*.16);g.setLineDash([4,4]);g.beginPath();g.moveTo(W*.1,H*.5);g.lineTo(W*.9,H*.5);g.stroke();g.setLineDash([]);
- g.strokeStyle='rgba(240,160,58,.85)';g.beginPath();g.moveTo(W*.1,H*.9);g.lineTo(W*.88,H*.9);g.moveTo(W*.1,H*.87);g.lineTo(W*.1,H*.93);g.moveTo(W*.88,H*.87);g.lineTo(W*.88,H*.93);g.stroke();
- g.fillStyle='rgba(240,160,58,.95)';g.font='600 12px ui-monospace, monospace';g.textAlign='center';g.fillText('1,600 m',W*.49,H*.885);
-}
-
 // Expensive shadow-map passes wait for an idle, current design. Camera input
 // and background updates keep the same meshes with ordinary lighting.
 function syncEditorShadowBudget(){
@@ -2741,7 +2714,7 @@ function setShip(s, opts) {
   // 2026-12-22 (user「タイトル画面から動かなくなったので確認」): the windows of the design before (区画割, 甲板, 性能 …) close with it, before the panel is drawn. They were closed
   // after it: the zone window left open drew itself for the new ship first, and a large one opened from the title then stopped the screen for 8-22 s.
   if(typeof designUI!=='undefined'&&designUI.source!==s){designUI.drawer=false;designUI.layout=null;}if(st.tab==='systems')st.tab='edit';
-  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
+  ship = s; s._client = true;if(opts?.deferPreparation)s._deferredPreparation=true;else delete s._deferredPreparation; S = null; prevS = null; eng.opening=opts?.opening===true;eng.error=null;/* the design before failed, not this one */ st.sel = null; st.multi = {parts: new Set(), fits: new Set()}; st.hatchA = null; resetSolidCutter();
   if(opts?.newDesign||st.tab==='hull')selectInitialHull();
   eng.profile = null; eng.profileGen = -1;
   // Loading another design remains undoable. The engine starts from scratch.
@@ -4486,7 +4459,7 @@ async function openExample(key) {
     const r = await YardEngineClient.request('build', {key, doctrine: voyDoctrineOf(key) || null}/* 2026-12-27; 2026-12-30 put in by the Worker, whose own copy then stays the design that is opened */);
     const s = JSON.parse(r.state);
     st.coded = true; st.view = 'normal'; st.tab = 'edit'; syncHud();
-    setShip(s, {busyText: '設計を展開中…'}); autosave();
+    setShip(s, {busyText: '設計を展開中…', opening: true}); autosave();
     toast(`「${esc(s.name)}」を開きました`);
     return s;
   } catch (e) { console.error(e); hideBusyOverlay(); toast('開けませんでした：' + esc((await LocalExamples.said(key, e)).message || '')); if (!ship || ship._deferredPreparation) showTitle('load'); return null; }
@@ -4769,6 +4742,7 @@ async function designRowPress(b, leave, again) {
 }
 const openDesign = src => src.startsWith('save:') ? loadSaved(src.slice(5)) : openExample(src);
 const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
+const saveConverted = s => SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);/* what was changed in it is told once, in a notice: no loading screen comes over that (2026-12-30) */
 async function loadSaved(id) {
   try {
     const found = await Store.find(id); if (!found) throw new Error('見つかりません'); const {stale, ...rec} = found;
@@ -4777,8 +4751,8 @@ async function loadSaved(id) {
     // the next load reads the converted design and shows no notice again. Only the record's design data is replaced: its class, length,
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
-    const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    setShip(s); closeSheet(); if (typeof designPics === 'object' && !rec.guest && !exampleOf(rec.example) && !(designPics.fresh(rec.id, rec.savedAt) && designPics.has(rec.id))) designPics.ask(rec.id, rec.savedAt); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    const converted = saveConverted(s);
+    setShip(s, {opening: !converted}); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
@@ -4801,7 +4775,7 @@ async function exportDesign() {
   toast('下の欄の文字列をコピーして保管してください');
 }
 function importText(txt) {
-  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
+  try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s, {opening: !saveConverted(s)}); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
   catch (e) { toast('読み込めませんでした：' + esc(e.message || '形式を確認してください')); return false; }
 }
 function openSheet() { $('#sheet').hidden = false; $('#sheetBg').hidden = false; $('#nameInput').value = ship.name; renderSaves(); }
@@ -5593,6 +5567,8 @@ function bind() {
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
   $('#btnMenu').addEventListener('click', openSheet);
+  $('#lsOut')?.addEventListener('click', ev => { ev.stopPropagation(); loadOut(); });
+  $('#loadScreen')?.addEventListener('click', () => { if (load.on && $('#loadScreen').classList.contains('late')) loadNext(); });/* 2026-12-30 a tap: the next picture and tip */
   $('#shipName').addEventListener('click', openSheet);
   $('#sheetBg').addEventListener('click', closeSheet);
   $('#sheet').addEventListener('click', async e => {
@@ -7417,7 +7393,7 @@ function start(hot) {
         preparation=s;mark(s.phase==='preparing');window.dispatchEvent(new CustomEvent('ks-preload-progress',{detail:s}));preparationStatus();
       }});
     }
-  }).catch(e => { console.error(e); toast('設計エンジンを起動できませんでした'); });
+  }).catch(e => { console.error(e); eng.failed = true; hideBusyOverlay(); toast('設計エンジンを起動できませんでした'); });
   boot?.step('view', 'done');
   // Keep the draft available without blocking New or examples behind work the
   // player has not selected. Continue starts its preparation when requested.
@@ -11244,7 +11220,7 @@ async function trialStart(opts={}){
  trial.asset=a;trial.p=a.p;trial.craft=!!a.geometry.eyes?.craft;trial.turrets=(a.geometry.turrets||[]).map(trialTurretState).concat(typeof trialCompositeTurret==='function'?trialCompositeTurret(a):[]);for(const t of trial.turrets)t.charge=t.cap?C.clamp(a.stats?.chargeInfo?.[t.id]?.ratio??0,0,1):1;trial.launchers=(a.geometry.launchers||[]).map(l=>({...l,reload:0,queue:0,next:0}));trial.designCamera={cam:JSON.parse(JSON.stringify(view.cam)),off:[...view.off]};
  closeSheet();hideInspect();clearHover();if(dragSnap)endDrag();
  view.off=[0,0,0];view.cam={...view.cam,target:[0,0,0],ortho:false};trialReset();
- trial.on=true;trialPark();trialMarkT=setTimeout(()=>trialMark(false),20000);trial.startedAt=performance.now();trial.shotAt=0;document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
+ trial.on=true;trialPark();trialMarkT=setTimeout(()=>trialMark(false),20000);trial.startedAt=performance.now();document.body.classList.add('trial-on');const hud=$('#trialHud');hud.hidden=false;hud.classList.toggle('spectate',!!trial.spectate);if(trial.spectate){hud.innerHTML=voySpectateHudHTML();voySpectateHudUpdate(true);}else{hud.innerHTML=trialHudHTML();trialBindHud(hud);trialHudUpdate(true);}
  requestAnimationFrame(()=>{requestDraw();});loadHideSoon();
 }
 function trialStop(){
@@ -12024,7 +12000,7 @@ function trialLoop(now){
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
  if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),doors:hk>=1||typeof trialDoorView!=='function'?null:trialDoorView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,star:trialStar(),twins:trialSys().twins||null,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */,globe:trial.landUV||trial.ground||hk>=1||typeof trialAirView!=='function'?null:trialAirView(true),...(trial.rts&&hk<1&&typeof landView==='function'?landView():null)/* what fights on the ground under the ships */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
- trialAdaptScale(real);if(dt>0)shotTick(now);
+ trialAdaptScale(real);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();trialWayHud();if(trial.battle)hitcamStep(now);
  if(now-trial.hud>120){trial.hud=now;if(trial.spectate)voySpectateHudUpdate();else trialHudUpdate();}
@@ -13566,7 +13542,7 @@ function trialJumpStep(dt){
   if(!j.follow&&!j.burst){next('spool');return;}
   if(bursting&&j.block&&j.t>=j.block.at-1e-9){trialEmergencyDeparture(j);return;}/* X-3 */
   if(bursting&&!C.hyperspaceReadiness(unit,trial.V,j.dir,{forwardDirection:trialCol(trial.R,0),hyperClass:trialHyperClass()}).powerReady){trialCancelJump(true);return;}
-  if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');shotSoon('hyper',1.1);trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
+  if(j.follow?j.t>=JUMP.enter:j.burst.t>=j.burst.duration&&(trial.escorts||[]).every(e=>e.burst?.t>=e.burst?.duration)&&!trialInExclusion(trial.P)&&!(trial.escorts||[]).some(e=>e.pos&&trialInExclusion(e.pos))/* (regression review 2026-12-10) its escorts out of the zone too */ /* 2026-12-10 #97: a burst begun in the jump-exclusion zone enters once out of it, running on at its speed (trialSublight) */){next('tunnel');trial.flash=Math.max(trial.flash||0,.8);trial.bolts=[];trial.missiles=[];trial.fx=[];trial.wrecks=[];trial.dying=[];trial.puffs=[];trial.shocks=[];trial.blasts=[];trial.scraps=[];trial.booms=[];trial.wounds=[];trial.vbolts=[];if(j.follow)j.end=null;else{if(unit)unit.hyperE=0;for(const e of trial.escorts||[]){const eu=escortSystemsUnit(e);if(eu)eu.hyperE=0;}j.end=j.tunnel;if(trial.battle?.jumpCarry)trialTargetsTake()/* a trial's target battle goes along (trialTargetsCarry) */;else if(trial.battle&&!trial.battle.result)spaceWithdraw();}}
  }
  else if(j.phase==='tunnel'){
   if(!j.arrived&&!j.follow&&trialTunnelLeft(j)<=JUMP.close){j.arrived=true;trialArrive(j.dest);}
@@ -14443,7 +14419,7 @@ function deathSnap(s){
   // What burns on it burns at the break.
   if(a)k.fl=q.pts.slice().sort((m,n)=>Math.abs(m[0]-x)-Math.abs(n[0]-x)).slice(0,8).map(m=>tv.sub([x+(m[0]-x)*.35,...[1,2].map(j=>s.snapAt[j]+(m[j]-s.snapAt[j])*Math.min(1,D*.5/Math.max(1e-6,Math.hypot(m[1]-s.snapAt[1],m[2]-s.snapAt[2]))))],a.center));}
  for(const q of deathLimbs(s))wreckLimb(s,q,{from:at,speed:L*.02,spin:.1,life:WRECK.life,char:.5},list);
- wreckKeep(list);shotSoon('wreck',.5);
+ wreckKeep(list);
 }
 // It keeps its shape and goes down: fire out of its hatches and its wounds, one repulsorlift after another failing; it sinks by the end it has lost, faster and faster, and bursts at last (END.fall), or where it strikes.
 // d: as wreckOff's s, with u (the unit), out: its lifts had failed already (Core's fate 'fall').
@@ -14507,7 +14483,6 @@ function spaceWreck(u,s=null/* the scene of its death, over now (deathStep) */){
  else wreckPiece({key,c:[...a.center],e:[0,1,2].map(i=>(a.bounds[i+3]-a.bounds[i])/2),pos,vel,rot:[...R],wv:tv.scale(rndDir(),.02),char:.8,life:WRECK.life,lift:1-lift0,L,p:u.p,burns:d.burns,seed:d.seed,boomT:2,foils,turrets,...links},pieces);
  if(!plan)wreckLater(pieces,g,d,(d,B,l)=>{fxEngulf(d,B,d.pos,boom);part(d,B,l);});
  wreckKeep(pieces);
- shotSoon('wreck',.5);
 }
 // The roof a piece comes down on, or 0 where it is beside the houses or came in through a wall. Looked for a few times a second; what lies on a roof falls on when the house goes down.
 function wreckRoof(q,R1){
@@ -14932,7 +14907,7 @@ function deathPieces(s){
  const part=(d,B,list)=>{const from=tv.add(d.pos,tv.sub(mid,s.pos));if(s.kind==='craft')for(const q of deathLimbs(d))wreckLimb(d,q,{from,speed:g*.8,spin:3.2,life:rnd(10,18),char:.8},list);B.pieces.forEach((q,i)=>{if(!q)return;const cell=i<s.g.wreck.seeds.length;wreckOff(d,B,i,s.kind==='craft'?{from,speed:g*.8,spin:3.2,life:rnd(10,18),char:.8,seamT:7}:{from,speed:g*(cell?.2:.45),spin:cell?.35:1.8,up:low?up:undefined,toss:low?g*(cell?.25:.5):0,life:low?DEATH.smoke+rnd(0,25):rnd(10,18),char:.8,seamT:12},list);});};
  if(B)part(s,B,pieces);
  else{const q=s.body||Gfx.bodyBox(s.g)||b.slice(0,6);put(q,{speed:g*.2,spin:.35,lift:g*.3,more:s.kind==='craft'?{turrets:s.turrets}:deathBody(s)});wreckLater(pieces,s.g,s,part);}
- wreckKeep(pieces);shotSoon('wreck',.5);
+ wreckKeep(pieces);
 }
 // ---------- v21 superweapons in the 3D battle ----------
 // B fires the selected emitters (all or an individual cannon); N changes that selection. Composite beams
@@ -17636,7 +17611,7 @@ function voyConvoyProfileKeys(sides) {
 function voyProfilesStale(keys) { return keys.some(k=>voyProfileStale(voyDesign(k))); }
 async function voyRequireProfiles(keys) {
  const stale=[...new Set(keys)].filter(k=>voyProfileStale(voyDesign(k)));if(!stale.length)return true;
- if(voy.profilePreparing)return false;voy.profilePreparing=true;showBusyOverlay('艦艇の性能を更新中…');
+ if(voy.profilePreparing)return false;voy.profilePreparing=true;showBusyOverlay('艦艇の性能を更新中…',false,'battle');
  try{for(const k of stale){const d=await voyPrepare(k);if(voyProfileStale(d))throw new Error('stale example fleet profile');}return true;}
  catch(e){console.warn('fleet profile not ready',e.message);toast('艦艇の性能を更新できません。もう一度出撃してください');return false;}
  finally{voy.profilePreparing=false;hideBusyOverlay();if(voy.screen==='setup')voyRenderSetup();}
@@ -22955,7 +22930,7 @@ function voyFollowDepart(f, mates, ahead = []) {
  trial.P = P;trial.R = trialFrame(fw, tv.norm(P));trial.V = trialApply(B.E,f.hyperEntryVelocity||[0,0,0]);spaceCineEnd();
  const burstDone=tv.len(trial.V)>=SUBLIGHT*(1-1e-9);
  trial.jump = {phase: burstDone?'tunnel':'accel', t: 0, ...(burstDone?{end:null}:{}), follow: true, uid: f.id, gid: f.group, dest: g?.transit?.to ?? g?.spool?.dest ?? null, dir: fw, v0:tv.len(trial.V), rot: spaceRot(B.E, f.yaw), P0: P, mates: [...mates.map(u => ({u, off: tv.sub(spaceWorld(u), P), rot: spaceRot(B.E, u.yaw)})), ...ahead.map(u => ({u, off: tv.sub(spaceWorld(u), P), rot: spaceRot(B.E, u.yaw), tunnel: true}))]};
- if(burstDone){trial.flash=Math.max(trial.flash||0,.8);shotSoon('hyper',1.1);}
+ if(burstDone){trial.flash=Math.max(trial.flash||0,.8);}
 }
 // Picked up while already in hyperspace: straight into the tunnel.
 function voyFollowTransit(u) {
@@ -24248,7 +24223,7 @@ function bindUnits() {
  $('#voyage').addEventListener('change', e => { const k = e.target.dataset.fmset; if (k && vfm.edit?.u.kind === 'tg') { vfm.edit.u.body[k] = e.target.value; voyUnitsRender(); } });
  document.addEventListener('keydown', e => { if (e.key === 'Escape' && voy.open && voy.screen === 'units' && !e.target.closest?.('#foldPick')) { e.preventDefault(); if (!$('#voySheet').hidden) $('#voySheet').hidden = true; else voyUnitsBack(); } });
 }
-function bindVoyage() { bindUnits(); voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); bindRoom(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (deckOn()) { deckSync(); if (deck.pop) deck.pop = null; else deckUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); deckRender(); return; }/* 2026-12-28 the command deck */ if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; if (deckOn() && voy.cmd?.type === 'cap') { deckTap(e.clientX, e.clientY); return; } voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); bindOpRoom();bindDeck();window.__voy = {voy, R, fed, deck: {state: deck, tap: deckTap, press: deckPress, unit: deckUnit, point: deckPoint, hit: deckHit, render: deckRender, tags: deckTags}, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, shots}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
+function bindVoyage() { bindUnits(); voyDraftLoad().then(d => { if (!voy.setup) voy.draft = d; });voyStorePrime(); voyBindSetup(); voyBindMap(); bindRoom(); document.addEventListener('click', e => { const hb = e.target.closest('[data-vhit],[data-vhitplay],[data-vhitclose]'); if (hb) { if (hb.dataset.vhit) { const [id, i] = hb.dataset.vhit.split(':'); voyHitReplay(id, +i); } else if ('vhitplay' in hb.dataset && voy.replay) voy.replay.t0 = performance.now(); else { $('#voySheet').hidden = true; voy.replay = null; } return; } if (trial.spectate) { const sb = e.target.closest('[data-spec]'); if (sb) { voySpectateCmd(sb.dataset.spec); return; } const mk = e.target.closest('.th-tmark'); if (mk?.dataset.tmark?.startsWith('u')) { if (deckOn()) { deckSync(); if (deck.pop) deck.pop = null; else deckUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); deckRender(); return; }/* 2026-12-28 the command deck */ if (voy.orders && voy.over3d) { voy3DTapUnit(voy.w.units.get(mk.dataset.tmark.slice(1))); return; }/* 2026-12-02 with the command window open a ship's mark picks it (or names it the target of the order in hand) */ voySpectateCmd('follow:' + mk.dataset.tmark.slice(1)); return; } if (mk?.dataset.tmark?.startsWith('q')) { if (voy.orders && voy.over3d) return; if (deckOn() && voy.cmd?.type === 'cap') { deckTap(e.clientX, e.clientY); return; } voySpectateCmd('sq:' + mk.dataset.tmark.slice(1)); return; } } const b = e.target.closest('[data-voyopen]'); if (b) { e.preventDefault(); voyOpenWithCurrent(); } }); bindOpRoom();bindDeck();window.__voy = {voy, R, fed, deck: {state: deck, tap: deckTap, press: deckPress, unit: deckUnit, point: deckPoint, hit: deckHit, render: deckRender, tags: deckTags}, sbox: {of: voyScenarioOf, apply: voyApplyScenario, exportJSON: voyScenarioExport, importJSON: voyScenarioImport, render: voyRenderSetup, start: voyStartBattle, camp: {slots: campSlots, save: campSave}}, open: voyOpen, pilot: voyPilot, go: voyGo, spectate: voySpectate, step: voySpectateStep, pilotStep: voyPilotStep, tap: voyMapTap, follow: voySpectateSwitch, tut: voyTutStart, vtut, vtutGo, load: {show: loadShow, hide: loadHide, share: loadShare}, boardFx: (w, sys, dt) => voyBoardFx(w, sys, dt), fxStep: (dt, n = 1) => { for (let i = 0; i < n; i++) { trialWrecksStep(dt); trialFxStep(dt); } }}; }
 
 // ============================================================
 // v23 任務 (mission): one fleet of the player's navy kept from one
@@ -26383,7 +26358,7 @@ const gdBodies = need => Promise.all(gdUnbuilt(need).map(([key, e]) => { if (!gd
 // Before a battle that nothing else goes on beside: the records it has no use for are let go.
 const gdLetGo = need => { for (const k of [...gdBuilt]) if (!need.includes(k)) { gdBuilt.delete(k);GD.body(k, null); } };
 // go() at once where all of it is there, else when it has come, or after four seconds without it; not at all where still() says no by then: the player has gone elsewhere meanwhile.
-const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; if (still()) go(); } };gdBodies(need).then(once);setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500);setTimeout(once, 4000); };
+const gdWhenBuilt = (go, still, need) => { if (!gdUnbuilt(need).length) return still() ? go() : undefined;let done = false;const once = () => { if (!done) { done = true; try { if (still()) go(); } finally { loadWaitEnd(); } } };if (still()) { loadWait('車両の設計を読み込んでいます', 'ground', null, () => !done && still());setTimeout(() => { if (!done && still()) toast(T('車両の設計を読み込んでいます')); }, 500); }gdBodies(need).then(once);setTimeout(once, 4000); };
 const gdF = f => R.FACTIONS[f]?.name || '惑星防衛軍';
 const gdT = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
