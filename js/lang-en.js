@@ -2790,6 +2790,7 @@ root.KS_EN={
   "· 戦闘不能": "· Disabled",
   "船体破断": "Hull Breakup",
   "造船リング": "Shipyard Ring",
+  "造船ドック": "Shipbuilding Docks",
   "低軌道": "Low Orbit",
   "深宇宙": "Deep Space",
   "リアルスペースへ復帰 · 亜光速": "Returning to Realspace · Sublight",
@@ -7253,6 +7254,8 @@ root.KS_EN={
   "雲の底：これ以上は降下できません": "The bottom of the clouds: cannot descend further.",
   "地表に接近中": "Approaching the ground",
   "造船リングに接触": "Touching the shipyard ring",
+  "造船ドックに接触": "Touching a shipbuilding dock",
+  "前方に造船ドック": "Shipbuilding dock ahead",
   "前方に造船リング": "Shipyard ring ahead",
   "地形に衝突": "Hit the terrain",
   "水が深くて進めません": "The water is too deep to go on",
@@ -12671,7 +12674,7 @@ Object.assign(root.KS_EN.messages,{
  "兵員を乗せる（船体内の {0} m³ に 1 名 · {1} 名）": "Seat troops (one per {0} m³ inside the hull · {1})",
  "フラップドアのハッチから兵員と車両を降ろせます": "Troops and vehicles go down by the flap-door hatch",
  "フラップドアのハッチが無いと、兵員と車両を自分で降ろせません": "Without a flap-door hatch, troops and vehicles cannot be put down by this vessel",
- "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch.",
+ "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。高い所の扉なら、兵はロープでも降りられます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch. From a door high up, troops can go down ropes as well.",
  "運用甲板に兵員を乗せる": "Seat troops on the operations deck",
  "運用甲板の兵員をやめる": "Stop seating troops on the operations deck",
  "運用甲板（旧兵員室）": "Operations Deck (former troop cabin)",
@@ -16042,6 +16045,10 @@ Object.assign(root.KS_EN.terms,{
  "部屋を開いています…": "Opening the room…",
  "リング型クレーン": "Ring Crane",
  "造船台の艦を囲む輪。内側へ腕が伸びる構造物": "A ring round the ship on a slipway: a structure with arms that reach inward",
+ "造船台の腕": "Slipway Crane Arm",
+ "岸壁から艦の上へ伸びる起重機の腕。先に操作室と吊り具": "A crane arm that reaches from the quay over the ship, with a cabin and a hoist at its end",
+ "弧のドック本体": "Curved Dock Section",
+ "輪の16分の1。16個並べるとリング型ドックになる構造物": "A sixteenth of a ring: sixteen of these structures side by side make a ring dock",
  "クワット軍港・上の大型係留リング": "Kuat Naval Harbor, Upper Great Mooring Ring",
  "クワット軍港・下の大型係留リング": "Kuat Naval Harbor, Lower Great Mooring Ring",
  "クワット軍港・管制塔": "Kuat Naval Harbor, Control Tower",
@@ -16439,7 +16446,20 @@ Object.assign(root.KS_EN.terms,{
  "下ろす": "Lower",
  "張る": "Raise",
  "下ろしている": "Lowered",
- "敵の下ろしている": "Enemy · Lowered"
+ "敵の下ろしている": "Enemy · Lowered",
+ // 2026-12-30 doors made of the design's own structures (docs/doors-that-open-2026-12-30.md)
+ "扉板": "Door Leaf",
+ "艦の扉板": "The Ship's Own Leaf",
+ "置いた構造物をそのまま扉にする": "Placed Structures as the Door",
+ "扉板の厚さ (m)": "Door Leaf Thickness (m)",
+ "開口の奥行き": "Depth of the Opening",
+ "開口の中にある構造物が、形も色もそのまま扉として動きます。外側の面から、この厚さまでが動きます。": "The structures standing in the opening move as the door, in their own shape and colors, from the outer face down to this thickness.",
+ "扉板の種類": "Door Leaf Type",
+ "扉板の厚さ": "Door Leaf Thickness",
+ "兵の降り方": "How Troops Get Down",
+ "扉板を渡る（フラップドア）": "Over the Leaf (Flap Door)",
+ "ロープで降りる": "Down Ropes",
+ "高い所の扉から、ロープ {0} 本で 1 人ずつ滑り降ります。高いほど、人数が多いほど時間がかかり、その間、車両は止まり、降りる途中の兵は撃てません。車両は降ろせません。": "From a door high up they slide down {0} ropes one at a time. The higher it is and the more they are, the longer it takes; meanwhile the vehicle stands still and those on their way down do not fire. No vehicle goes down this way."
  });
 })(typeof window!=='undefined'?window:globalThis);
 // <trial-targets-switch-2026-12-30> The switch of the trial's targets (docs/trial-targets-switch-2026-12-30.md).
