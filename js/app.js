@@ -17500,12 +17500,12 @@ function decalById(id){return (ship?.decals||[]).find(d=>d.id===id)||null;}
 function decalDefaultSize(){const L=Math.max(ship?.hull?.L||100,1);return Math.round(Math.min(2000,Math.max(.5,L*.08))*10)/10;}
 // 2026-12-27 艦体の帯 (Core normalizeLivery, Gfx meshLivery): the bands a navy paints on its ships, for any design. Each is a kind with where it begins and ends along
 // the ship, its place and its width, in per cent; a hoop needs only the first two, a centre band no place.
-const LIVERY_FIELDS={edge:['from','to','at','w'],center:['from','to','w'],side:['from','to','at','w'],hoop:['from','to']},LIVERY_LABELS={from:'後ろの端（%）',to:'前の端（%）',at:'位置（%）',w:'太さ（%）'};
+const LIVERY_FIELDS={edge:['from','to','at','w'],center:['from','to','w'],side:['from','to','at','w'],hoop:['from','to'],step:['from','to','w']},LIVERY_LABELS={from:'後ろの端（%）',to:'前の端（%）',at:'位置（%）',w:'太さ（%）'};
 function liveryPanelHTML(){
  const l=C.normalizeLivery(ship?.livery),marks=l?.marks||[],full=marks.length>=C.LIVERY_MARKS;
  return `<div class="pgroup" data-livery-panel><h4>艦体の帯</h4>
  <p class="note">艦の輪郭に合わせて帯を塗ります。構造物で組んだ艦にも付きます。質量や性能は変わりません。</p>
- <div class="seg" role="group" aria-label="帯を追加">${Object.entries(C.LIVERY_KINDS).map(([k,d])=>`<button type="button" class="btn sm" data-liveryadd="${k}" ${full?'disabled':''}>${esc(T(d.name))}</button>`).join('')}<button type="button" class="btn sm" data-liveryrepublic>共和国の赤帯</button></div>
+ <div class="seg" role="group" aria-label="帯を追加">${Object.entries(C.LIVERY_KINDS).map(([k,d])=>`<button type="button" class="btn sm" data-liveryadd="${k}" ${full?'disabled':''}>${esc(T(d.name))}</button>`).join('')}<button type="button" class="btn sm" data-liveryrepublic>共和国の赤帯</button><button type="button" class="btn sm" data-liverynewrepublic>新共和国の青い縁</button></div>
  ${l?`<label>帯の色 <input type="color" data-liverycolor value="${l.color}"></label>${marks.map((m,i)=>`<div class="pgroup" data-livery-mark="${i}"><h4>${esc(T(C.LIVERY_KINDS[m.k].name))}</h4><div class="sliders">${LIVERY_FIELDS[m.k].map(f=>`<label class="field-label">${esc(T(LIVERY_LABELS[f]))} <input type="number" data-liverynum="${i}:${f}" value="${Math.round(m[f]*1000)/10}" min="0" max="100" step="0.5"></label>`).join('')}</div><button type="button" class="btn sm danger" data-liverydel="${i}">削除</button></div>`).join('')}`:'<p class="note">まだありません。</p>'}
  </div>`;
 }
@@ -17514,6 +17514,7 @@ function bindLiveryPanel(panel){
  panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.closest('[data-livery-panel]'))return;const d=b.dataset;
   if(d.liveryadd&&C.LIVERY_KINDS[d.liveryadd])liveryEdit('艦体の帯を追加',l=>l.marks.push({...C.LIVERY_KINDS[d.liveryadd].mark}));
   else if('liveryrepublic'in d)liveryEdit('共和国の赤帯',l=>{l.color=C.LIVERY_RED;l.marks=['edge','center'].map(k=>({...C.LIVERY_KINDS[k].mark}));});
+  else if('liverynewrepublic'in d)liveryEdit('新共和国の青い縁',l=>{l.color=C.LIVERY_BLUE;l.marks=[{k:'edge',from:0,to:.985,at:0,w:.085},{k:'step',from:0,to:.98,at:0,w:.034}];/* as the Mon Mothma has them */});
   else if(d.liverydel!=null)liveryEdit('艦体の帯を削除',l=>l.marks.splice(+d.liverydel,1));
  });
  panel.addEventListener('change',e=>{const t=e.target;if(!t.closest?.('[data-livery-panel]'))return;

@@ -80,6 +80,7 @@
  "imperator": {"name": "Imperator-class Star Destroyer", "short": "Imperator"},
  "imperial": {"name": "Imperial I-class Star Destroyer", "short": "Imperial I"},
  "imperial2": {"name": "Imperial II-class Star Destroyer", "short": "Imperial II"},
+ "imperial2_new_republic": {"name": "Imperial II-class Star Destroyer (New Republic)", "short": "Imperial II (NR)"},
  "interior_shuttle": {"name": "Passenger Shuttle", "short": "Passenger Shuttle"},
  "invisible_hand": {"name": "Providence-class Dreadnought (Invisible Hand)", "short": "Invisible Hand"},
  "j_1": {"name": "J-1 Semi-autonomous Proton Cannon", "short": "J-1"},

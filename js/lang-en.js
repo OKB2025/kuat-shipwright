@@ -8066,6 +8066,8 @@ root.KS_EN={
   "中央の帯": "Center Band",
   "舷側の帯": "Side Bands",
   "輪の帯": "Hoop Band",
+  "段の縁の帯": "Step Edge Band",
+  "新共和国の青い縁": "New Republic Blue Edges",
   "帯の色": "Band color",
   "後ろの端（%）": "Aft end (%)",
   "前の端（%）": "Forward end (%)",

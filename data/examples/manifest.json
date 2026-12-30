@@ -1587,6 +1587,27 @@
     "craft": false
    }
   },
+  "imperial2_new_republic": {
+   "combat": {
+    "sha256": "8f8b3f24895dca77c1acd167a57f74e7801ca4179dabcee945b4b76edb510bb7"
+   },
+   "design": {
+    "sha256": "978e95b6193a4ad70c26cb9319e61aa66b9d0bb247ceab707c48b416c71b24a7",
+    "jsonSha256": "66ea5df15b867605480fbc08540a353bac6b7298523f434f9f51a19f6c499834",
+    "blueprintSha256": "f19b2e4909279353445b36783982029eafd18b03f8fef8e0b91eaac2aac043ba"
+   },
+   "prepared": {
+    "sha256": "fcda001c77b5a3254cf522c8b980f3a423974f12c82be4410b1a25cb693da50c",
+    "jsonSha256": "de6d866f15908ed2e914bccf26e89c07dcdc3ce001ebb248d6d39af5136db75e"
+   },
+   "listing": {
+    "name": "Imperial II-class Star Destroyer (New Republic)",
+    "faction": "rebel",
+    "len": 1600,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "interior_shuttle": {
    "design": {
     "sha256": "09ab87056cd8ace6cd0c4063cdb7ec13fefd3e706ca436c9aa35b8f165080ca6",
@@ -3544,6 +3565,48 @@
     }
    ]
   },
+  "imperial2_new_republic": {
+   "livery": {
+    "color": "#2f5a94",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0,
+      "to": 0.985,
+      "at": 0,
+      "w": 0.085
+     },
+     {
+      "k": "step",
+      "from": 0,
+      "to": 0.98,
+      "at": 0,
+      "w": 0.034
+     }
+    ]
+   }
+  },
+  "mon_mothma": {
+   "livery": {
+    "color": "#2f5a94",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0,
+      "to": 0.985,
+      "at": 0,
+      "w": 0.085
+     },
+     {
+      "k": "step",
+      "from": 0,
+      "to": 0.98,
+      "at": 0,
+      "w": 0.034
+     }
+    ]
+   }
+  },
   "proclamator": {
    "paint": "republic",
    "livery": {
@@ -3700,6 +3763,7 @@
   "imperator": "3db2e3e1d564a498",
   "imperial": "cda0daaae21ac028",
   "imperial2": "b0905e93a5215fbb",
+  "imperial2_new_republic": "7be66297792f921a",
   "invisible_hand": "a6b9875ee5fd6699",
   "jtype327": "c3137dc19e107932",
   "kontos": "ea3ffb5fe8ff2a08",
@@ -3724,7 +3788,7 @@
   "mc80_liberty_wingless": "84a4fcef1ef377a7",
   "mc80home": "b15da9136b49a722",
   "mc90": "ef02d7806c3ea75b",
-  "mon_mothma": "a41dfe7f578ef489",
+  "mon_mothma": "c178ce0656b43426",
   "munificent": "03fca3ff609aa436",
   "munificent_container": "544f8758d785c5a7",
   "nebula": "a0091650188cc211",
