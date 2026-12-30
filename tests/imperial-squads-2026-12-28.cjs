@@ -73,6 +73,6 @@ test('three squads are one platoon in what a side may bring, and a hand order en
 });
 
 test('the squads and the men with their crews are told in English too', () => {
- for (const s of ['第1戦闘中隊 第3分隊', '乗員を含めて 554 名（徒歩で戦う兵 286 名）']) { const t = I.t(s);assert.ok(!jp.test(t), t); }
+ for (const s of ['第1突撃中隊 第3分隊', '乗員を含めて 554 名（徒歩で戦う兵 286 名）']) { const t = I.t(s);assert.ok(!jp.test(t), t); }
  assert.ok(app.includes('乗員を含めて ${num(GD.wholeOf(k))} 名'));
 });

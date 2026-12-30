@@ -40,7 +40,6 @@ run(`const C=Core,R=Rts,esc=s=>String(s),num=s=>String(s),fCr=s=>s+' cr',fW=s=>s
   }
 `);
 section('const CRAFT_SYSTEM_KEYS=', 'function editCockpitEquipment(');
-section('function voyCraftPriceHTML(', 'function voySquadronsHTML(');
 section('function trialCraftSystemsSpec()', 'function trialReset()');
 // 2026-12-05 harness changed (no expectation changed; physics re-review F3, docs/parts-consolidation-2026-12-05.md): trialCraftGasNeed now takes the
 // shot's energy from trialShotEnergyTT, as for every other gun, so that function is extracted too.
@@ -119,21 +118,6 @@ test('computed system warnings translate complete sentences and retain engineeri
   for (const source of suitWarnings) translated(source);
 });
 
-test('cost details translate blueprint, saved-design and estimated prices', () => {
-  run(`R.CRAFT['i18n-snapshot']={snapshot:{craft:{cost:50000,crew:2,costBy:{power:50000}}},design:true};
-    R.CRAFT['i18n-estimate']={dims:[10,8,3],size:1,aa:1,crew:1};
-    R.CRAFT['i18n-total']={cost:0,design:true};`);
-  try {
-    for (const key of ['xwing', 'i18n-snapshot', 'i18n-estimate', 'i18n-total']) {
-      context.craftKey = key;
-      translatedHTML(run('voyCraftPriceHTML({craft:craftKey})'));
-    }
-  } finally {
-    run(`for(const key of ['i18n-snapshot','i18n-estimate','i18n-total'])delete R.CRAFT[key];`);
-  }
-  for (const source of app.matchAll(/toast\('(機体の価格[^']+)'\)/g)) translated(source[1]);
-});
-
 test('actual sortie consumable displays, low-life warnings and empty-gas notices translate', () => {
   for (const suit of [false, true]) {
     context.suit = suit;
@@ -155,3 +139,4 @@ test('actual sortie consumable displays, low-life warnings and empty-gas notices
     translatedHTML(run('trialCraftSystemsHTML()'));
   }
 });
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」; docs/battle-prep-2026-12-30.md): the English of a squadron's own price left with its row.

@@ -113,7 +113,7 @@ test('the land one stands on follows the map: its relief, its colours, its water
 });
 
 test('the page: drills choose a planet and a place; every new word is in English too', () => {
- assert.match(app, /data-gds="planet"/);assert.match(app, /data-gds="place"/);assert.match(app, /World\.lookOf\(sy\)/);const kana = /[ぁ-んァ-ヶ一-龠]/;
+ assert.match(app, /sel\('planet', '惑星'/);assert.match(app, /data-gdset="place:/)/* 2026-12-31 the places are pins on the map now (docs/results-and-drill-2026-12-31.md) */;assert.match(app, /World\.lookOf\(sy\)/);const kana = /[ぁ-んァ-ヶ一-龠]/;
  for (const k of World.KEYS) assert.ok(!kana.test(t(World.BIOMES[k].name)), World.BIOMES[k].name);
  for (const p of ['naboo', 'hoth', 'tatooine', 'scarif', 'mustafar']) for (const s of World.sites(of(p))) assert.ok(!kana.test(t(s.name)), t(s.name));
  for (const s of ['惑星', '降下地点', '指定しない（演習場）', '乱数で決める']) assert.ok(!kana.test(t(s)), s);
