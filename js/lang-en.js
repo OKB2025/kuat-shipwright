@@ -4914,6 +4914,7 @@ root.KS_EN={
  "{0}：快速戦車の予備を突破口へ投入": "{0}: the fast tanks of the reserve go through the gap",
  "{0}：快速戦車の予備を逆襲に投入": "{0}: the fast tanks of the reserve strike back",
  "重装甲の突破": "Armored Storm",
+ "{0}（重装甲の突破）": "{0} (Armored Storm)",
  "快速戦車中隊": "Fast Tank Company",
  "第1戦闘中隊": "Combat Company 1",
  "第2戦闘中隊": "Combat Company 2",
