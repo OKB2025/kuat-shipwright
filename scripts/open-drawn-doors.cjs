@@ -10,7 +10,9 @@ const BACK='（乗降口）';
 /* box: [x0,y0,z0,x1,y1,z1] m. room: the troop room's name; lobby: the piece behind the door; to: where the room itself begins (its other end moves until the seats are as before);
    leafM: how thick the drawn door is; move: other rooms that make way (name: how far, m). */
 const BROADSWORD={room:/^兵員室（8席）$/,face:'aft',lobby:[.2,.78,-1.38,1.14,2.64,1.38],to:1.15,leafM:.5};
-const STARSPEEDER={halls:[2.05,2.91,3.77,4.63,5.49].flatMap((x,i)=>[['stbd','右'],['port','左']].map(([face,n])=>[`搭乗扉 ${i+1}（${n}）`,face,[x+.005,1.13,face==='stbd'?2.66:-3.16,(i===4?6.29:x+.8)-.005,2.84,face==='stbd'?3.16:-2.66],.3]))};
+/* the ride's doors slide open side by side (docs): .76 m wide, .1 m of wall between them, so each runs aft in two leaves, one over the other */
+const SLATS={slats:2,slatPark:.09};
+const STARSPEEDER={halls:[2.05,2.91,3.77,4.63,5.49].flatMap((x,i)=>[['stbd','右'],['port','左']].map(([face,n])=>[`搭乗扉 ${i+1}（${n}）`,face,[x+.005,1.13,face==='stbd'?2.66:-3.16,(i===4?6.29:x+.8)-.005,2.84,face==='stbd'?3.16:-2.66],.3,'slide',.5,SLATS]))};
 const DOORS={broadsword_mavr:BROADSWORD,broadsword_mavr_aa:BROADSWORD,broadsword_mavr_howitzer:BROADSWORD,broadsword_mavr_missile:BROADSWORD,broadsword_mavr_rail:BROADSWORD,
  chariot_lavr_apc:{room:/^兵員室$/,face:'aft',lobby:[.17,1.05,-.86,.99,2.65,.86],to:1,leafM:.55},
  chariot_lavr_turret:{room:/^兵員室（6席）$/,face:'aft',lobby:[.17,1.05,-.86,.99,2.65,.86],to:1,leafM:.55,move:[[/^エネルギーセル$/,[1.15,0,0]]]},
@@ -52,8 +54,8 @@ function openHalls(C,ship,D){
  const seats=C.computeStats(ship).seatTroops,first=ship.parts.find(p=>p.k==='hangar'&&p.troopSeats),hs=[];
  for(const [re,by,size] of D.move||[])for(const p of ship.parts.filter(p=>re.test(p.label||'')&&p.k!=='struct')){p.c=p.c.map((v,i)=>r4(v+by[i]));if(size){p.room=size.slice();p.d=+Math.cbrt(size[0]*size[1]*size[2]).toFixed(6);}}
  if(D.hold){const [re,b]=D.hold,p=ship.parts.find(p=>p.zoneFill&&re.test(p.label||''));if(!p)throw new Error('no cargo room');p.c=[0,1,2].map(i=>r4((b[i]+b[i+3])/2));p.s=[r4(b[3]-b[0]),r4(b[5]-b[2]),r4(b[4]-b[1])];}
- for(const [label,face,box,leafM,door='flap',sill=.5] of D.halls){const p={id:ship.nextId++,k:'hangar',c:[0,0,0],d:1,...(first?.techGen!=null?{techGen:first.techGen}:{}),label,room:[1,1,1],airRole:'mixed',troopSeats:true,seatMax:0,corner:0,autoFit:false};put(p,box);ship.parts.push(p);if(!face)continue;
-  const h=C.setAviationSurfaceMode(ship,p,face,'open',true/* a ramp in the belly, as the Kappa shuttle's: no craft goes out by it */);if(!h)throw new Error('no opening '+label);Object.assign(h,{motion:'slide',door,open:0,aperture:.98,sill,crewProfile:'automated',leaf:'parts',leafM});hs.push(h);}
+ for(const [label,face,box,leafM,door='flap',sill=.5,more={}] of D.halls){const p={id:ship.nextId++,k:'hangar',c:[0,0,0],d:1,...(first?.techGen!=null?{techGen:first.techGen}:{}),label,room:[1,1,1],airRole:'mixed',troopSeats:true,seatMax:0,corner:0,autoFit:false};put(p,box);ship.parts.push(p);if(!face)continue;
+  const h=C.setAviationSurfaceMode(ship,p,face,'open',true/* a ramp in the belly, as the Kappa shuttle's: no craft goes out by it */);if(!h)throw new Error('no opening '+label);Object.assign(h,{motion:'slide',door,open:0,aperture:.98,sill,crewProfile:'automated',leaf:'parts',leafM,...more});hs.push(h);}
  const S=C.computeStats(ship);if(S.seatTroops!==seats)throw new Error(`${S.seatTroops} seats, not ${seats}`);for(const h of hs)if(!C.openingBounds(ship,h))throw new Error('the door does not reach the outside: '+h.face);return {hs,h:hs[0],o:C.openingBounds(ship,hs[0]),seats,S};
 }
 function openDoor(C,ship,D){

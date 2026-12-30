@@ -2523,9 +2523,9 @@
   },
   "starspeeder_1000": {
    "design": {
-    "sha256": "c6d39f6f6818df939020fb7902a7993e6c03e922062b5b9d719b54c03c156cc9",
-    "jsonSha256": "2a6a814a96cdd09c5a0ef4b0ea63f512c030da8613ea27942f1a3104dfe557ff",
-    "blueprintSha256": "e91234c10840fac271e5bbc700403b072f6dd42f2c1792b77aa442ec54f9e77b"
+    "sha256": "db9b61f151db0424ecc9243ffd1a8d57234826f3d6ace2cc69c44df49d564731",
+    "jsonSha256": "2abef13bcb5a1bd3967c02598cc8a97eba92300d402bc20fb99efb7a64cd7eca",
+    "blueprintSha256": "dd37459c0a6903badf8dd7cfe048f0c732170e59bd73491c4fd68d906efded72"
    },
    "listing": {
     "name": "StarSpeeder 1000",
@@ -2536,14 +2536,14 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "b8e8cab00c5c27bacdcf2c5af25781b036f0c4cae993ff804e142cb4c2194e36"
+    "sha256": "5f4b1e1761431435679a16d873d1e076dfeb047ace5a9f3c8d8927714d17f446"
    }
   },
   "starspeeder_3000": {
    "design": {
-    "sha256": "f0fcd23fa51026d669bacc111daeae7ce8e12413902a63c1ee7babb1fb4cd6ff",
-    "jsonSha256": "b0f4d48b605f44bbb41ef1bf4c3de735727de3404d2caca54d7831ec28a5bbcb",
-    "blueprintSha256": "5136a83e91468cba2a745a2785edce7d6438541821cf80f2982ec9db82e81780"
+    "sha256": "c0005d1bca6bae37112d987d924de26b7474a3a5f37da19896525eda13da3107",
+    "jsonSha256": "3c206710d2a323cd72354fed633554066436bcf4c63d1060ad9536100a20b0b2",
+    "blueprintSha256": "4de0b5f3eabd4d8e21dffc224f02b68a63b464a9b6546efe6a726265b635e715"
    },
    "listing": {
     "name": "StarSpeeder 3000",
@@ -2554,7 +2554,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "0431833752161f573a206514ede7982b8af22ddf71ae232e9f8d6759336491c9"
+    "sha256": "5476181f0928a2f19c96c7bdb683682bfe0d170a8ec03fa22d2b3953cacc1dab"
    }
   },
   "t2_apc": {

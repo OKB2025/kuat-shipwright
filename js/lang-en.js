@@ -12674,7 +12674,7 @@ Object.assign(root.KS_EN.messages,{
  "兵員を乗せる（船体内の {0} m³ に 1 名 · {1} 名）": "Seat troops (one per {0} m³ inside the hull · {1})",
  "フラップドアのハッチから兵員と車両を降ろせます": "Troops and vehicles go down by the flap-door hatch",
  "フラップドアのハッチが無いと、兵員と車両を自分で降ろせません": "Without a flap-door hatch, troops and vehicles cannot be put down by this vessel",
- "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。高い所の扉なら、兵はロープでも降りられます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch. From a door high up, troops can go down ropes as well.",
+ "兵員 {0} 名を乗せる運用甲板に、ランプ（フラップドア）がありません。兵員や車両は、フラップドアのハッチを付けた運用甲板からだけ降ろせます。兵だけなら、低い所の横滑りの扉からも、高い所の扉からロープでも降りられます。": "The operations deck seating {0} troops has no ramp (flap door). Troops and vehicles go down only from an operations deck with a flap-door hatch. Troops alone can also step out of a sliding door low down, or go down ropes from a door high up.",
  "運用甲板に兵員を乗せる": "Seat troops on the operations deck",
 "席の数の上限（空欄は部屋いっぱい、通路は 0）": "Most seats (empty: as many as fit; 0 for a passage)",
 "兵員の席の数の上限": "Limit of troop seats",
@@ -16431,6 +16431,16 @@ Object.assign(root.KS_EN.terms,{
  "兵の降り方": "How Troops Get Down",
  "扉板を渡る（フラップドア）": "Over the Leaf (Flap Door)",
  "ロープで降りる": "Down Ropes",
+ "横滑り": "Slides Aside",
+ "段を降りる（横滑りの扉）": "A Step Down (Sliding Door)",
+ "滑る向き": "Slides Toward",
+ "扉の枚数": "Door Leaves",
+ "横の壁へ出る長さ (m)": "Reach Over the Wall Beside (m)",
+ "扉1枚の幅": "One leaf's width",
+ "横滑りの扉": "Sliding Door",
+ "扉は少し外へ出てから、壁に沿って横へ滑ります。": "The door comes a little out of the wall, then runs aside along it.",
+ "扉は少し外へ出てから、壁に沿って横へ滑ります。開いた時に通れる幅は {0} m（開口の幅 {1} m）です。隣に扉がある時は、枚数を増やして横へ出る長さを短くします。扉の下の縁が設計の一番低い所から {2} m までなら、兵がそのまま降りられます。車両は降ろせません。": "The door comes a little out of the wall, then runs aside along it. Open, it leaves {0} m of the opening's {1} m free. With another door beside it, take more leaves and a shorter reach. Troops can step down where the door's foot is no more than {2} m over the design's lowest point. No vehicle goes down this way.",
+ "扉は少し外へ出てから、壁に沿って横へ滑ります。開いた時に通れる幅は {0} m（開口の幅 {1} m）です。隣に扉がある時は、枚数を増やして横へ出る長さを短くします。": "The door comes a little out of the wall, then runs aside along it. Open, it leaves {0} m of the opening's {1} m free. With another door beside it, take more leaves and a shorter reach.",
  "高い所の扉から、ロープ {0} 本で 1 人ずつ滑り降ります。高いほど、人数が多いほど時間がかかり、その間、車両は止まり、降りる途中の兵は撃てません。車両は降ろせません。": "From a door high up they slide down {0} ropes one at a time. The higher it is and the more they are, the longer it takes; meanwhile the vehicle stands still and those on their way down do not fire. No vehicle goes down this way."
  });
 })(typeof window!=='undefined'?window:globalThis);
