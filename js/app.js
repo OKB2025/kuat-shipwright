@@ -21352,7 +21352,7 @@ function voyUnitState(u,html=false) {
  if (u.warp) return 'ハイパースペースから出現';
  if (u.sys == null) return 'ハイパースペース';
  const tr = u.tractor ? (u.tractor.mode === 'capture' ? voyBoardBrief(u) : u.tractor.lock ? ' · 牽引中' : ' · 牽引へ接近') : '';
- const g = w.groups.get(u.group), lost = C.fleetLossText(u);return cap + (lost ? lost + ' · ' : '') + (u.order.type === 'group' ? (g ? voyGroupOrderText(g,html) : '待機') : '個別：' + voyOrderText(u.order,html)) + tr + (u.boarding ? voyBoardBrief(u) : '');
+ const g = w.groups.get(u.group), lost = C.fleetLossText(u);if (u.unled && lost) return cap + lost + tr + (u.boarding ? voyBoardBrief(u) : '');/* 2026-12-31 no order reaches it */return cap + (lost ? lost + ' · ' : '') + (u.order.type === 'group' ? (g ? voyGroupOrderText(g,html) : '待機') : '個別：' + voyOrderText(u.order,html)) + tr + (u.boarding ? voyBoardBrief(u) : '');
 }
 // ---- v26 boarding (接舷・移乗攻撃) ----
 // One phrase on a boarding: the attacker's (phase and progress) or the boarded ship's (compartments, troops a side).
