@@ -17900,7 +17900,7 @@ const voyRival = f => R.isCustomFaction(f) || !VOY_RIVAL[f] ? R.rivalOf(f) : VOY
 const VOY_FLEET_DOCTRINE = {
  // 2026-12-24 #209 (user「作例はこれを使って」): the classes of the new examples; one-off ships (the Invisible Hand) stay out as before
  // 2026-12-27 (user「作例に加える」) the nine new designs: the Empire's big ships close with the Secutor, its smaller ones go with the escorts, and the New Republic has its first ships
- empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance', 'secutor'], escorts: ['imperial', 'dreadnaught', 'arquitens_546', 'procursator', 'gladiator', 'kontos', 'ton_falk', 'vindicator', 'enforcer'/* 2026-12-27 (user「イモビライザーの実装に合わせてヴィンディケイターやエンフォーサーなども追加して」) */, 'dreadnaught', 'gozanti'], perTg: 4},
+ empire: {caps: ['imperial', 'victory', 'procursator', 'imperial', 'tector', 'onager', 'imperial', 'allegiance', 'secutor'], escorts: ['imperial', 'dreadnaught', 'arquitens_546', 'procursator', 'gladiator', 'kontos', 'ton_falk', 'vindicator', 'enforcer'/* 2026-12-27 (user「イモビライザーの実装に合わせてヴィンディケイターやエンフォーサーなども追加して」) */, 'dreadnaught', 'gozanti'], perTg: 4, land: ['gladiator', 'ton_falk']/* 2026-12-30 (docs/siege-landers-2026-12-30.md) the escorts with room for AT-AT barges go first in a fleet that attacks a planet */},
  // 2026-12-27 (user「共和国カラーリングのテクターとインペリアルI(インペレーター級として)」「ヴィクトリーもアーキテンスも共和国側にも追加」「セキューターも共和国カラーで追加」): the Venator stays the mainstay, the heavy ships join in turn
  republic: {caps: ['venator', 'venator', 'imperator', 'victory_republic', 'acclamator', 'venator', 'tector_republic', 'venator', 'secutor_republic'], escorts: ['arquitens_republic', 'provocator'/* user「プロヴォケイターは共和国艦として扱う」 */, 'proclamator'/* 2026-12-28 user「プロクラメイターは共和国艦」 */, 'arquitens', 'reptransport', 'charger_c70'/* 2026-12-27 of the user's small ships, as the three at the end of the Alliance's list */, 'arquitens_republic', 'dreadnaught_vwing']},
  cis: {caps: ['providence', 'recusant', 'providence', 'lucrehulk'], escorts: ['munificent', 'munificent', 'recusant', 'munificent']},
@@ -17936,7 +17936,8 @@ function voyAutoOrbat(faction, scale, rand = Math.random, opt = {}) {
   // (each list's first class leads, then the player's designs, then the rest: so that they sail even in a small fleet)
   const mix = (a, b) => a.length ? [a[0], ...b, ...a.slice(1)] : b;
   const c2 = mix(at(doc.caps, 'line'), own.filter(isLine)).filter(d => d.info.len < 5000 && people(d) <= cap.people * .3), e2 = mix(at(doc.escorts, 'escort'), own.filter(d => !isLine(d)));
-  if (c2.length) caps.splice(0, caps.length, ...c2); if (e2.length) escs = e2; }
+  if (c2.length) caps.splice(0, caps.length, ...c2); if (e2.length) escs = e2;
+  if (opt.land && doc.land) { const l2 = at(doc.land, 'escort'); escs = [...l2, ...escs.filter(d => !l2.includes(d))]; } }
  // 2026-12-27 A navy left without a line only because the player chose its big ships for something else has none to wait for (below).
  const away = !caps.length && use.some(d => place.get(d) && place.get(d) !== 'line' && d.info.capital && d.info.len < 5000 && people(d) <= cap.people * .3);
  const limit = opt.target ? VOY_SHIP_CAP : Math.min(VOY_SHIP_CAP, opt.cap || 72);
@@ -17984,7 +17985,7 @@ const VOY_FOE_SCALES = [[.7, '弱い'], [1, '同じ'], [1.4, '強い']];
 function voyFoeOrbat(s) {
  if (s.foeMode === 'manual') return s.foeOb || (s.foeOb = {ctgs: [], next: 1});   // SBOX-001 edited by hand in the same editor
  const target = s.foeMode === 'same' ? 0 : Math.round(voyShipsStrength(voySortieShips(s)) * (VOY_FOE_SCALES.some(x => x[0] === s.foeScale) ? s.foeScale : 1)), k = `${s.foe}|${s.scale}|${s.seed}|${s.foeMode}|${target}|${voy.poolGen}${s.siege?.attacker === 1 ? `|siege${s.siege.fort}` : ''}`;
- if (voy.foeOb?.k !== k) { voy.foeOb = {k, ob: voyAutoOrbat(s.foe, s.scale, R.rng(s.seed), target > 0 ? {target} : {})}; if (s.siege?.attacker === 1) voySiegeFit(voyObShips(voy.foeOb.ob), s.foe, s.siege.fort); }
+ if (voy.foeOb?.k !== k) { voy.foeOb = {k, ob: voyAutoOrbat(s.foe, s.scale, R.rng(s.seed), {...(target > 0 ? {target} : {}), land: s.siege?.attacker === 1})}; if (s.siege?.attacker === 1) voySiegeFit(voyObShips(voy.foeOb.ob), s.foe, s.siege.fort); }
  return voy.foeOb.ob;
 }
 function voyNewSetup() { return voySetupFix({own: 'empire', foe: 'rebel', foeMode: 'match', scale: 'standard', region: 'kuat', tab: 'orbat', sel: {}, editing: null, sheetTab: 'air', seed: (Math.random() * 1e6) | 0}); }
@@ -18207,25 +18208,55 @@ function voySiegeLoad(d, faction) {
  if (d.p?.cls?.station) return null;/* 2026-12-27 a station goes to no other planet: it lands nobody */
  const tpl = R.regimentOf(faction, R.plannedGround(d))/* 2026-12-30 a ship brings those it is planned for (docs/storm-first-2026-12-30.md) */, room = R.troopRoom(d.info, faction), per = R.COMPANY_TROOPS * tpl.companies.length;
  const fits = (air, ground) => { if (!d.info.stow) return true; const st = R.shipStow(d.info, air, [], ground); return !st.wings.some(q => q.unembarked > 0) && !st.vehicles.some(v => v.embarked < v.count); };
- for (let b = 4; b > 0; b--) for (const more of [2, 1]/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down */) {
-  const veh = {}; for (const t of tpl.companies) for (const [k, n] of Object.entries(tpl.vehicles[t] || {})) veh[k] = (veh[k] || 0) + n * b * (R.VEHICLES[k]?.size >= .1 ? more : 1);
+ for (const [b, more] of [[1, -1]/* 2026-12-30 a small hangar: one barge and what men's craft go beside it (voyLandFew) */, ...[4, 3, 2, 1].flatMap(b => [[b, 2], [b, 1]])/* twice the walkers and tanks (not the speeders) where the hangar has the room: a fortress wears them down */, [4, 0], [3, 0], [2, 0], [1, 0]/* none, where no barge goes in */]) {
+  if (more < 0) { const L = d.p?.landing?.ok ? null : voyLandFew(d, faction, tpl, per, room); if (L && fits(L.landers, L.ground)) return L; continue; }
+  const veh = {}; for (const t of tpl.companies) for (const [k, n] of Object.entries(tpl.vehicles[t] || {})) { const m = n * b * (R.VEHICLES[k]?.size >= .1 ? more : 1); if (m) veh[k] = (veh[k] || 0) + m; }
   const force = () => { const rows = Object.entries(veh).map(([type, count]) => ({kind: 'vehicle', type, count}));return R.canonGround([{kind: 'troops', count: per * b}, ...rows, ...R.carrierRows(per * b, faction, room, rows)/* 2026-12-28 a ship without quarters for them brings them in vehicles */], faction, room); }, craft = g => voyLanderRows(R.defaultAir(d.info, faction, [], g)); let ground = force(), landers = craft(ground);
   // 2026-12-29 (docs/real-landing-craft-2026-12-29.md) Vehicles that no craft aboard takes down stay out of the load (a ship that lands brings its own).
   if (!d.p?.landing?.ok) for (let i = 0; i < 4; i++) { const no = Object.keys(veh).filter(k => !landers.some(q => R.landerTakes(q.craft, k))); if (!no.length) break; for (const k of no) delete veh[k]; ground = force(); landers = craft(ground); }
-  if (!landers.length || !fits(landers, ground)) continue;
-  // (under fire everything should come down in one wave: up to three times the craft, in at most two fifths of the hangar)
-  const wave = landers.map(q => ({...q, n: Math.min(12, q.n * 3)})), cap = d.info.hangarCap || 0;
-  while (wave.some((q, i) => q.n > landers[i].n) && (wave.reduce((n, q) => n + q.n * R.CRAFT[q.craft].size, 0) > cap * .4 || !fits(wave, ground))) { const more = k => wave[k].n - landers[k].n + (C.craftLift(wave[k].craft).hung ? 0 : .5)/* 2026-12-30 of two the one that hangs vehicles stays: they take the most trips */, i = wave.reduce((m, q, k) => more(k) > more(m) ? k : m, 0); wave[i].n--; }
+  if (!landers.length) continue; const wave = d.p?.landing?.ok ? landers : voyLandCraft(d, faction, ground, landers); if (!wave || !fits(wave, ground)) continue;
   return {ground, landers: wave};
  }
  return null;
 }
-// Loads ships that bring no ground force yet, the roomiest first, until they match the garrison they will meet (or half of them carry). The fighters give up the room the landing force needs.
+// 2026-12-30 (docs/siege-landers-2026-12-30.md) No more of them than its craft have down within VOY_LAND.by s, and as many craft as that takes: a Victory brought four battalions and one barge, a Providence as many and seats for one man in nine. All ★: share: of the hangar, for the craft; small: a hangar below this size gives all it has; alone: no force hangs on fewer craft.
+const VOY_LAND = Object.freeze({by: 1560, share: .6, small: 60, alone: 4});
+// How often a craft comes down within that time.
+const voyLandTrips = k => { const d = GD.craftDescent(k), F = GD.FLIGHT; return 1 + Math.max(0, Math.floor((VOY_LAND.by - d) / (2 * d + F.ready + F.ramp))); };
+// Landing craft of the faction that this ship can launch.
+const voyLandPool = (d, faction) => Object.keys(R.CRAFT).filter(k => { const c = R.CRAFT[k]; return C.craftLift(k) && (c.snapshot ? [faction, R.factionBase(faction), 'any'].includes(c.faction) : C.CRAFT_TYPES[k]?.design && [faction, R.factionBase(faction)].includes(c.side)) && (!d.info.stow || R.shipStow(d.info, [{craft: k, n: 1}]).wings[0]?.deployable > 0); });
+// The craft that have a force down in time, out of those this ship can launch: [{craft, n}], or null where its hangar does not take them. ground: regiments; craft: those the ship would take for it (R.defaultAir).
+function voyLandCraft(d, faction, ground, craft) {
+ const t = {troops: 0, veh: {}}, pick = new Map(), room = (d.info.hangarCap || 0) * ((d.info.hangarCap || 0) < VOY_LAND.small ? 1 : VOY_LAND.share), size = k => R.CRAFT[k].size, lift = k => C.craftLift(k); for (const r of ground) { const q = R.regimentTotals(r); t.troops += q.troops; for (const [k, n] of Object.entries(q.vehicles)) t.veh[k] = (t.veh[k] || 0) + n; }
+ const pool = voyLandPool(d, faction).filter(k => !lift(k).hung);
+ let men = t.troops; const loads = new Map();
+ for (const [k, n] of Object.entries(t.veh)) { const v = R.VEHICLES[k], c = (v.size < .1 ? [...craft.map(q => q.craft), ...pool]/* a speeder goes with the men */ : craft.map(q => q.craft)).filter(c => R.landerTakes(c, k)).sort((a, b) => size(a) / (lift(a).hung || 1) - size(b) / (lift(b).hung || 1))[0]; if (!c) return null; loads.set(c, (loads.get(c) || 0) + n / (lift(c).hung || Math.max(1, Math.floor(lift(c).size / v.size)))); men -= n * (v.seats || 0); }
+ for (const [c, n] of loads) { pick.set(c, Math.ceil(n / voyLandTrips(c) - 1e-9)); men -= lift(c).troops * pick.get(c) * voyLandTrips(c); }
+ if (men > 0) { const l = pool.filter(k => lift(k).troops > 0).map(k => ({k, n: Math.ceil(men / Math.min(lift(k).troops, 1200 * (lift(k).doors || 1)) / voyLandTrips(k) - 1e-9)})).sort((a, b) => a.n * size(a.k) - b.n * size(b.k) || (a.k < b.k ? -1 : 1))[0]; if (!l) return null; pick.set(l.k, (pick.get(l.k) || 0) + l.n); }
+ const n = [...pick.values()].reduce((a, b) => a + b, 0); if (n < VOY_LAND.alone && [...pick.keys()].every(k => size(k) < 200)) { const k = [...pick.keys()].sort((a, b) => size(a) - size(b))[0]; pick.set(k, pick.get(k) + VOY_LAND.alone - n); }
+ const used = () => [...pick].reduce((a, [k, n]) => a + n * size(k), 0); if (used() > room) return null;
+ // (under fire everything should come down in one wave: up to three times the craft, in at most two fifths of the hangar)
+ const most = new Map([...pick].map(([k, n]) => [k, n * Math.min(3, voyLandTrips(k))])); for (let on = true; on;) { on = false; for (const k of [...pick.keys()].sort((a, b) => pick.get(a) / most.get(a) - pick.get(b) / most.get(b))) if (pick.get(k) < most.get(k) && used() + size(k) <= (d.info.hangarCap || 0) * .4) { pick.set(k, pick.get(k) + 1); on = true; break; } }
+ return voyLandRows(pick);
+}
+const voyLandRows = pick => { const out = []; for (const [k, n] of pick) for (let left = n; left > 0; left -= 12) out.push({craft: k, n: Math.min(12, left), name: `第${out.length + 1}輸送中隊`, wingNo: Math.floor(out.length / 6) + 1, groupNo: 1, ...(R.CRAFT[k].snapshot ? {design: R.CRAFT[k].snapshot} : {})}); return out; };
+// A hangar too small for a battalion within that time (a Victory's) still takes one barge: the walkers go first, as light craft alone fall to one sweep of a fortress's beam. Beside it as many men's craft as go in, and one battalion, which is longer on the way; with room for none, the walkers and the men who ride them.
+function voyLandFew(d, faction, tpl, per, room) {
+ const cap = d.info.hangarCap || 0, size = k => R.CRAFT[k].size, veh = {}; if (!(cap < VOY_LAND.small)) return null; for (const t of tpl.companies) for (const [k, n] of Object.entries(tpl.vehicles[t] || {})) veh[k] = (veh[k] || 0) + n;
+ const big = Object.keys(veh).sort((a, b) => R.VEHICLES[b].size - R.VEHICLES[a].size)[0], pool = voyLandPool(d, faction), barge = pool.filter(k => C.craftLift(k).hung && R.landerTakes(k, big) && size(k) <= cap).sort((a, b) => size(b) - size(a) || (a < b ? -1 : 1))[0]; if (!big || !barge) return null;
+ const men = pool.filter(k => C.craftLift(k).troops > 0 && Object.keys(veh).every(v => R.VEHICLES[v].size >= .1 || R.landerTakes(k, v))).map(k => ({k, n: Math.floor((cap - size(barge)) / size(k) + 1e-9)})).filter(q => q.n > 0).sort((a, b) => b.n * C.craftLift(b.k).troops - a.n * C.craftLift(a.k).troops || (a.k < b.k ? -1 : 1))[0];
+ const rows = men ? Object.entries(veh) : [[big, voyLandTrips(barge) * C.craftLift(barge).hung]], on = rows.reduce((n, [k, c]) => n + c * (R.VEHICLES[k].seats || 0), 0); if (!men && !on) return null;
+ return {ground: R.canonGround([{kind: 'troops', count: men ? per : on}, ...rows.map(([type, count]) => ({kind: 'vehicle', type, count}))], faction, room), landers: voyLandRows([[barge, 1], ...(men ? [[men.k, men.n]] : [])])};
+}
+// Loads ships that bring no ground force yet, those that land the most first (2026-12-30; it was the roomiest), until they match the garrison they will meet (or half of them carry, two at least). The fighters give up the room the landing force needs.
 function voySiegeFit(ships, faction, fort) {
- const want = [0, 1500, 2500, 4000][fort] || 2500, rows = ships.map(sh => ({sh, d: voyShipDesign(sh)})).filter(x => x.d?.info && !(x.sh.ground || []).length).sort((a, b) => R.troopRoom(b.d.info, faction) - R.troopRoom(a.d.info, faction) || (b.d.info.hangarCap || 0) - (a.d.info.hangarCap || 0)); let n = 0;
+ const want = [0, 1500, 2500, 4000][fort] || 2500, rows = ships.map(sh => ({sh, d: voyShipDesign(sh)})).filter(x => x.d?.info && !(x.sh.ground || []).length); let n = 0;
+ const by = new Map(), load = d => { if (!by.has(d.key)) by.set(d.key, voySiegeLoad(d, faction)); const L = by.get(d.key); return L && structuredClone(L); }, worth = L => !L ? 0 : L.ground.reduce((n, r) => { const q = R.regimentTotals(r); return n + q.troops + 60 * Object.values(q.vehicles).reduce((a, b) => a + b, 0); }, 0);
+ for (const x of rows) x.v = worth(load(x.d)); rows.sort((a, b) => b.v - a.v || R.troopRoom(b.d.info, faction) - R.troopRoom(a.d.info, faction) || (b.d.info.hangarCap || 0) - (a.d.info.hangarCap || 0));
  const have = () => { const f = voySiegeForce(ships); return f.landers + f.down ? f.troops + f.vehicles * 60 : 0; };
+ const force = () => ships.reduce((n, sh) => n + (sh.ground || []).reduce((a, r) => a + r.battalions.length, 0), 0);
  for (const {sh, d} of rows) {
-  if (have() >= want || n >= Math.max(1, Math.ceil(ships.length / 2))) break; const L = voySiegeLoad(d, faction); if (!L) continue;
+  if (have() >= want && force() >= 4/* 2026-12-30 battalions, without which the staff keeps none back (PLAN.reserve) */ || n >= Math.max(2/* 2026-12-30 both of two */, Math.ceil(ships.length / 2))) break; const L = load(d); if (!L) continue;
   const rest = (sh.air || []).filter(q => !C.craftLift(q.craft)), short = () => { const t = {...sh, ground: L.ground, air: [...L.landers, ...rest]}, st = d.info.stow ? voyStow(t, d) : null; return st ? st.wings.some(q => q.unembarked > 0) || st.carried.some(q => q.unembarked > 0) || st.vehicles.some(v => v.embarked < v.count) : R.airTotals(t.air).size > (d.info.hangarCap || d.info.slotCap || 0); };
   while (rest.length && short()) rest.pop(); sh.ground = L.ground; sh.air = [...L.landers, ...rest]; n++;
  }
@@ -18721,7 +18752,7 @@ function voyBindSetup() {
   if (d.fxb) { voyFactionClick(b); return; }
   if ((d.docset || /^(doc(kind|pick|reset)|fd)/.test(d.voy || '')) && voyDoctrineClick(d)) return;
   if (d.voy?.startsWith('side:')) { s.side = +d.voy.slice(5) ? 1 : 0; s.editing = null; $('#voySheet').hidden = true; voyDraftSave(); voyRenderSetup(); return; }
-  if (d.voy === 'auto') { const side = voyEdSide(s), f = voyEdFac(s), ob = voyAutoOrbat(f, s.scale, Math.random, {cap: 48}); if (side) { s.foeOb = ob; s.foeSel = {}; } else if (s.ownOb) { s.ownOb = ob; s.sel = {}; } else { voy.orbat.factions[s.own] = ob; s.sel = {}; } voyObChanged(); return; }
+  if (d.voy === 'auto') { const side = voyEdSide(s), f = voyEdFac(s), ob = voyAutoOrbat(f, s.scale, Math.random, {cap: 48, land: s.siege?.attacker === side}); if (side) { s.foeOb = ob; s.foeSel = {}; } else if (s.ownOb) { s.ownOb = ob; s.sel = {}; } else { voy.orbat.factions[s.own] = ob; s.sel = {}; } voyObChanged(); return; }
   if (d.voy === 'foemanual' || d.voy === 'foeempty') { s.foeOb = d.voy === 'foeempty' ? {ctgs: [{id: 'o2', name: '第1合同任務群', tgs: [{id: 'o3', name: '第11任務群', formation: 'abreast', ships: []}]}], next: 3} : R.normalizeFleet(JSON.parse(JSON.stringify(voyFoeOrbat(s)))); s.foeMode = 'manual'; s.foeSel = {}; voyObChanged(); return; }
   if (d.voy === 'foeauto') { s.foeMode = 'match'; s.foeOb = null; voy.foeOb = null; s.foeSel = {}; voyObChanged(); return; }
   if (d.voy === 'ownreset') { delete s.ownOb; s.sel = {}; voyEnsureDesigns(voySideOb(s, 0)); voyObChanged(); return; }
