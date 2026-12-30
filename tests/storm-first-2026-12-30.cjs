@@ -58,6 +58,6 @@ test('an AT-AT comes by the barge that is made for it, and what a ship of the Re
  const rep=R.landingCraftFor({},'republic',[R.makeRegiment('republic','R')],1e4).map(q=>R.CRAFT[q.craft].faction);assert.ok(rep.every(f=>f!=='empire'));
 });
 test('the screen says it, in English too',()=>{
- const app=read('js/app.js');assert.match(app,/data-vo="regadd">連隊を追加（\$\{esc\(R\.regimentOf\(voyEdFac\(voy\.setup\), R\.plannedGround\(d\)\)/);assert.match(app,/function voySiegeLoad[\s\S]{0,400}R\.regimentOf\(faction, R\.plannedGround\(d\)\)/);assert.match(app,/GD\.landingForces\(st\.faction, L\.ships\)/);
+ const app=read('js/app.js');/* 2026-12-30 (docs/battle-prep-2026-12-30.md) the button that added a regiment is gone: ground units are chosen from the 編成 menu */assert.match(app,/function voySiegeLoad[\s\S]{0,400}R\.regimentOf\(faction, R\.plannedGround\(d\)\)/);assert.match(app,/GD\.landingForces\(st\.faction, L\.ships\)/);
  for(const s of ['帝国：目標Aを拠点にし、陸軍の降下を始める','帝国：先に降りる部隊が無く、陸軍だけで降下する','帝国：降りた場所を拠点にし、陸軍の降下を始める',app.match(/const GD_BASE = '([^']+)'/)[1]]){const t=I.t(s);assert.ok(!/[぀-ヿ㐀-鿿]/.test(t),t);}
 });
