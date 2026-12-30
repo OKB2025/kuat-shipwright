@@ -10554,7 +10554,7 @@ function trialFoilProgress(){
 function trialFoilLimit(){
  const u=trialFoilShip(),q=u&&trial.air0>0&&!trial.ground&&typeof C.foilSafeSpeed==='function'?C.foilSafeSpeed(u):null;if(!q)return null;const v=tv.len(trial.V),F=u.p.foils,d=u.fo?.d||[],open=q.now<Infinity,still=F.every((f,i)=>!f.air||d[i]===(u.fo?.want?.[i]??0)||u.fo?.jam?.[i]),kmh=x=>Math.floor(x*3.6/10)*10;
  if(q.move==null&&!open)return null;const top=still&&open?q.now:Math.min(q.move??Infinity,q.now),far=v>top?2:v>top*.93?1:0;
- return {top:kmh(top),level:still&&!open?Math.min(1,far)/* closed and at rest: nothing is at risk yet */:far,open,moving:!still,text:q.move==null?`開いたままは時速${kmh(q.now)} kmまで`:open&&still?`開いたままは時速${kmh(q.now)} km、開閉は時速${kmh(q.move)} kmまで`:`開閉は時速${kmh(q.move)} kmまで`};
+ return {top:kmh(top),level:still&&!open?Math.min(1,far)/* closed and at rest: nothing is at risk yet */:far,open,moving:!still,text:q.move==null?`固着：時速${kmh(q.now)} kmまで`:open&&still?`開いたままは時速${kmh(q.now)} km、開閉は時速${kmh(q.move)} kmまで`:`開閉は時速${kmh(q.move)} kmまで`};
 }
 function trialFoilButtonHTML(kind='hud'){
  if(!trialHasFoils())return '';const open=trialFoilTarget(),action=open?'Sフォイルを収納':'Sフォイルを展開',attr=kind==='shot'?'data-shot="foil"':'data-trial-cmd="foil"';
@@ -12409,8 +12409,8 @@ function trialOwnHud(hud){
  const g=el('ownturret'),t=(trial.turrets||[]).find(t=>!t.dead&&!t.pd&&!t.pilot)||(trial.turrets||[]).find(t=>!t.dead&&!t.pd),way=t?.bd?Math.atan2(t.bd[2],t.bd[0])*180/Math.PI:0;if(g)g.style.transform=`rotate(${way.toFixed(0)}deg)`;
  const put=(k,v,cls)=>{const e=el(k);if(!e)return;if(sourceText(e)!==v)e.textContent=v;if(cls!=null&&e.className!==cls)e.className=cls;};
  put('turretnow',Math.abs(way)<1.5?'正面':`${way<0?'左':'右'} ${Math.abs(way).toFixed(0)}°`);{const h=C.holdingState(u);put('holdnow',{cruise:'切',braking:'減速中',holding:'入'}[h],h==='holding'?'ok':h==='braking'?'wait':'');}
- if(el('foilnow')){const open=trialFoilTarget(),q=u&&trialFoilUnit()?.fo,d=q?.d?.length?q.d.reduce((a,b)=>a+b,0)/q.d.length:open?1:0;put('foilnow',d>.99?'開':d<.01?'閉':'動作中',d>.99?'ok':d<.01?'':'wait');}
- const chips=trial.course&&trial.courseText?[['on',trial.courseText]]:[],load=trial.power?.load||0,r=trial.systemsRuntime;if(hot>=.9)chips.push(['ng','過熱']);else if(hot>=.7)chips.push(['wait',`蓄熱 ${pc(hot)}%`]);if(load>=1.15)chips.push(['wait',`電力不足 ${Math.round(load*100)}%`]);if(fuel?.reactorW>0&&fuel.share<.2)chips.push([fuel.leftJ<=0?'ng':'wait',fuel.leftJ<=0?'燃料切れ':`燃料 ${pc(fuel.share)}%`]);{const q=typeof trialFoilLimit==='function'?trialFoilLimit():null;if(q?.level)chips.push([q.level===2?'ng':q.open||q.moving?'wait':'on',`Sフォイル ${q.top} km/hまで`]);}/* 2026-12-28 how fast they may be moved, or stay open, here (Core FOIL_AIR) */if(r?.gasSeconds===0)chips.push(['ng','レーザーガス切れ']);if(r?.lifeSeconds===0)chips.push(['ng','物資切れ']);if(C.shieldStowed(u)&&u.shieldMax>0&&trial.battle&&(!trial.battlePlan?.targets||typeof trialTargetsOn==='function'&&!trialTargetsOn()/* 2026-12-30 with nobody about it puts itself away: that is why its bar is empty */))chips.push(['','シールド収納中']);if(u.fire?.some?.(f=>f>0))chips.push(['ng','火災']);
+ if(el('foilnow')){const open=trialFoilTarget(),q=u&&trialFoilUnit()?.fo,d=q?.d?.length?q.d.reduce((a,b)=>a+b,0)/q.d.length:open?1:0;const F=trialFoilUnit()?.p?.foils||[],stuck=q?.jam?.some(Boolean)&&F.every((f,i)=>f.land||q.jam[i]||q.d[i]===q.want?.[i])/* 2026-12-30 one that is jammed is not on its way any more */;put('foilnow',stuck?'固着':d>.99?'開':d<.01?'閉':'動作中',stuck?'ng':d>.99?'ok':d<.01?'':'wait');}
+ const chips=trial.course&&trial.courseText?[['on',trial.courseText]]:[],load=trial.power?.load||0,r=trial.systemsRuntime;if(hot>=.9)chips.push(['ng','過熱']);else if(hot>=.7)chips.push(['wait',`蓄熱 ${pc(hot)}%`]);if(load>=1.15)chips.push(['wait',`電力不足 ${Math.round(load*100)}%`]);if(fuel?.reactorW>0&&fuel.share<.2)chips.push([fuel.leftJ<=0?'ng':'wait',fuel.leftJ<=0?'燃料切れ':`燃料 ${pc(fuel.share)}%`]);{const q=typeof trialFoilLimit==='function'?trialFoilLimit():null;if(q?.level&&!(q.level===2&&(q.open||q.moving))/* the warning says it then, in the same place on a phone (2026-12-30) */)chips.push([q.level===2?'ng':q.open||q.moving?'wait':'on',`Sフォイル ${q.top} km/hまで`]);}/* 2026-12-28 how fast they may be moved, or stay open, here (Core FOIL_AIR) */if(r?.gasSeconds===0)chips.push(['ng','レーザーガス切れ']);if(r?.lifeSeconds===0)chips.push(['ng','物資切れ']);if(C.shieldStowed(u)&&u.shieldMax>0&&trial.battle&&(!trial.battlePlan?.targets||typeof trialTargetsOn==='function'&&!trialTargetsOn()/* 2026-12-30 with nobody about it puts itself away: that is why its bar is empty */))chips.push(['','シールド収納中']);if(u.fire?.some?.(f=>f>0))chips.push(['ng','火災']);
  setHTML(el('chips'),chips.map(([c,t])=>`<span class="${c}">${t}</span>`).join(''));
 }
 function trialLeverHud(hud){
@@ -12757,7 +12757,7 @@ function trialLowest(){return trialGasWorld()?TRIAL_AIR.gas:trialGroundClear()+t
 function trialAirWarning(up,h){
  const sink=-tv.dot(trial.V,up),u=trialSystemsUnit(),v=tv.len(trial.V);if(h<Math.max(150,sink*10))return trialGasWorld()?'雲の底に接近中':'地表に接近中';
  if(!(trial.air0>0))return h<130000&&sink>0?'大気圏に接近中':'';
- {const q=typeof trialFoilLimit==='function'?trialFoilLimit():null;if(q?.level===2&&(q.open||q.moving))return '速すぎます：Sフォイルが風圧で壊れます。減速してください';}/* 2026-12-28 */
+ {const q=typeof trialFoilLimit==='function'?trialFoilLimit():null;if(q?.level===2&&(q.open||q.moving))return `速すぎます：時速${q.top} kmまで落とさないと、Sフォイルが風圧で壊れます`;}/* 2026-12-28 */
  return u&&!u.out&&v>600&&C.airDragRate(u,v)*v>10?'大気圏突入：空気の抵抗で減速中':'';/* the air alone takes more than 1 G off */
 }
 // The units of a battle, and the escorts: none goes into the ground; what it had of speed downward is lost. One that falls without power does (Core planetFall).
