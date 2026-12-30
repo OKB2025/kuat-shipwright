@@ -53,3 +53,10 @@ test('the chosen output is for one flight, and the heat of a shot goes by what i
  assert.ok(/swSelect='all';trial\.swPower=null/.test(app)&&/swSelect:'all',swPower:null/.test(app));
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(/heatSwShot\(u,w,shotTT\)/.test(core)&&/swOverload\(u,w,keep\?x\.beamEnergyTT:0\)/.test(core));
 });
+test('the pieces and the dust fly the same paths, and nothing of it stays up',()=>{
+ const js=t=>t.replace(/\b(sqrt|max|min)\(/g,'Math.$1('),GR=+gfx.match(/#define GR ([\d.]+)/)[1],fall=gfx.match(/vec3 vel\(vec3 q\)\{float t=tt\(\);return \(q\+vec3\(0\.0,(.+?),0\.0\)\)\/\(t\*VU\);\}/)[1],up=gfx.match(/vec3 path\(vec3 v,float t\)\{float V=v\.y\*t,D=(.+?),b=(.+?),y=(.+?);return/);
+ const vy=new Function('q','t','GR','return (q.y+'+js(fall)+')/t'),y=new Function('v','t','GR','const V=v.y*t,D='+js(up[1])+',b='+js(up[2])+';return '+js(up[3]));
+ for(const v of [.03,.08,.15])for(const t of [2,10,25]){const h=y({y:v},t,GR);if(h>0)assert.ok(Math.abs(vy({y:h},t,GR)-v)<1e-6,v+' '+t+' '+h);}
+ assert.ok(Math.abs(2*.05/GR-34.48)<.01);assert.equal(y({y:.05},35,GR)<=1e-9,true,'a slow piece is down again');
+ assert.match(gfx,/1\.0-smoothstep\(72\.0,104\.0,uT\)/);
+});

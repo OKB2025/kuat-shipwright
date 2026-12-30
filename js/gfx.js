@@ -1687,8 +1687,24 @@ const MOONS = Object.freeze({
 // A ring of rock about a planet (Galaxy.SKIES, belt), after the planet: its near and far part, the planet's shadow on it and its own on the planet's day. uB: inner and outer edge, how dense, how much of it is dust. From afar the bands; the nearer, the smaller the clumps and at last the rocks' own grain, each no finer than a pixel.
 // ---- STRIKE BEGIN ----
 // 2026-12-30 (user「デススターのレーザーは出力によりこのように着弾が変わるように」「こんな感じの破壊」「もっと煙を残すのとレーザーの照射時間を短くするのと最初の閃光と火球、地表を走る衝撃波もしっかり、巻き上げられた瓦礫と溶けた地表が冷えた粒で大気が濁り上から地表はほとんど見えない(マントルが出てる部分が光源で出る)」, docs/superlaser-impact-2026-12-30.md) Where a superlaser met a planet without breaking it (planet.strikes): the flash and its fireball, a shock wave that runs over the
-// whole world, the crust thrown up as a wall of rock and dust, higher than the air, on a thick stem, with lava within, the ground that breaks open round it, and behind the wave the air that thickens with rubble and cooled drops until hardly any ground is seen, but for the light of the open mantle. All in planet radii, about the place that was hit (uN, upwards).
-// uK: the size (radii: how far the wall is wide; from the energy, strikeSize), uT: seconds since the hit, uQ: a number of its own. The wall is a volume: over each point of its foot stands a column as high as the noise there says, and the columns lean outward.
+// whole world, the crust thrown up higher than the air, every part on its own path until it has come down or thinned out (user「そのまま拡大してるだけに見えるのと停止させるだけではその後消えない。リアルに作って」), the ground that breaks open round it, and behind the wave the air that thickens with rubble and cooled drops until hardly any ground is seen, but for the light of the open mantle. All in planet radii, about the place that was hit (uN, upwards).
+// uK: the size (radii: how far the wall is wide; from the energy, strikeSize), uT: seconds since the hit, uQ: a number of its own. STEPS: how many steps through the dust, PART: 0 all, 1 the dust and the light alone, 2 the ground and the murk alone.
+const STRIKE_PLUME = `// What is thrown up, at q (x, z along the ground, y up, in uK), uT seconds after the hit. There is no air up there: every piece flies on a path of its own. So the question asked at a place is with what speed and in which direction a piece had to leave to be here now (vel), and how much left that way (thick, mass). What was fast is far ahead, what was slow stays low, comes down again, near the place first and then further and further out.
+#define GR 0.0029
+#define VU 0.105
+float tt(){return max(0.25,uT-0.7);}
+vec3 vel(vec3 q){float t=tt();return (q+vec3(0.0,0.5*GR*t*t/(1.0+0.35*max(0.0,q.y)),0.0))/(t*VU);}
+// How much left with the speed u: a cone that opens outward (the curtain, cut at another speed on every side), and jets in the middle, each as fast as it is.
+float left(vec3 u,out float a,out float s,out vec3 d,out float e1,out float e2){s=length(u);d=u/max(1e-4,s);a=acos(clamp(d.y,-1.0,1.0));e1=0.5;e2=0.5;if(s>1.80||a>1.40||(a>0.62&&s>1.55))return 0.0;e1=v3(d*2.7+uQ);if(s>1.09+0.80*e1&&s>0.72+0.90*e1*e1)return 0.0;e2=v3(d*8.0+s*vec3(2.9,3.6,-2.4)+uQ*2.0);
+ float ac=0.80+0.42*(e1-0.5)+0.16*(e2-0.5),wc=0.24+0.20*e1,cm=0.36+0.85*e1*e1+0.60*(e2-0.4),jm=(0.35+0.75*e1+1.05*(e2-0.30))*mix(1.0,0.55,smoothstep(0.10,0.62,a));
+ float c=smoothstep(wc,wc*0.35,abs(a-ac))*smoothstep(cm,cm*0.62,s)*smoothstep(0.03,0.12,s),j=smoothstep(jm,jm*0.66,s)*smoothstep(0.80,0.42,a),f=smoothstep(ac,ac-0.25,a)*smoothstep(0.66,0.24,s+0.35*(e2-0.5));
+ return max(c,max(j,f*0.8));}
+float thick(vec3 q){if(q.y<-0.03)return 0.0;float a,s,e1,e2;vec3 d;return left(vel(q),a,s,d,e1,e2);}
+// How dense it still is: the same matter in more and more room.
+float thin(){float t=tt();return 70.0*min(1.0,pow(14.0/t,1.6))*(1.0-smoothstep(72.0,104.0,uT));}
+// The size of the room it fills.
+float room(){return min(3.4,0.30+0.11*tt());}
+`;
 const FS_STRIKE = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -1705,71 +1721,76 @@ vec2 plates(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0,b=9.0,id=0.0;for(int 
 float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),r=g+vec2(h2(i+g),h2(i+g+17.0))-f;a=min(a,dot(r,r));}return 1.0-min(1.0,a*1.15);}
 #if STEPS > 50
 #define WAVE 18
+#define EXTRA 96\n#define SHADE 6
 #else
 #define WAVE 8
+#define EXTRA 60\n#define SHADE 3
 #endif
-float grow;
-// The thrown-up crust, at q (x, z along the ground, y up, in uK, as it is when it stands). There is no air up there: every piece flies straight out of the place that was hit, so the whole is one shape that grows (grow) and then stands still.
-// It is told by the way out of the place, d: how far it reaches there (a spire in the middle, a wide bowl round it), and how far down to the sides it goes.
-float reach(vec3 d,float a,float e1){return (1.06-0.16*exp(-(a-0.60)*(a-0.60)*20.0)+0.17*exp(-a*a*14.0)+0.14*smoothstep(0.75,1.05,a))*(0.78+0.40*e1);}
-// Its foot: a broad waist that runs out into the ground on all sides, a slope of rubble and dust.
-float foot1(vec3 q,float e,float w){float r=length(q.xz),h=0.92*exp(-max(0.0,r-0.40-0.16*e)/0.16)+0.13*exp(-r*r*1.4);return min((h*(0.72+0.56*w)-q.y)*8.0,(0.74-q.y)*6.0);}
-float mass(vec3 q,out float skin){vec3 p=q-vec3(-0.05*q.y,0.06,0.02*q.y);float l=length(p),r=length(p.xz);skin=1.0;if(q.y<-0.05)return 0.0;vec3 d=p/max(1e-4,l);float a=acos(clamp(d.y,-1.0,1.0)),e1=v3(d*3.4+uQ),e2=v3(d*10.0+uQ*2.0),e3=v3(d*31.0+uQ),puff=smoothstep(-0.1,0.7,dot(d.xz,vec2(0.75,-0.55))+e1-0.5);
- float E=reach(d,a,e1)*(0.86+0.28*e2+mix(0.44,0.12,puff)*(e3*e3-0.20)*(0.45+0.75*smoothstep(0.2,1.2,l))
+${STRIKE_PLUME}// The same with its small parts. It is torn as it flies: threads along the way of the flight, finer and finer beside the whole, and between them it opens. n: the threads here, hot: what still glows.
+float mass(vec3 q,out float n,out float hot,out float s){n=0.5;hot=0.0;s=9.0;if(q.y<-0.03)return 0.0;float a,e1,e2;vec3 d;float t=tt(),m=left(vel(q),a,s,d,e1,e2);if(m<0.004)return 0.0;
+ float L=max(0.0,0.62*log2(t/2.2)),i=floor(L),f=L-i,F=5.0*exp2(i),open,pw;vec3 p=d*(0.85+0.62*s)+uQ*0.37;
+ vec3 z=d*s+uQ*0.61;open=smoothstep(3.0,75.0,t),pw=mix(0.58,0.22,smoothstep(8.0,40.0,t)); n=mix(pw*v3(p*F)+(1.0-pw)*v3(z*F*1.5),pw*v3(p*F*2.0)+(1.0-pw)*v3(z*F*3.0),f);
 #if STEPS > 50
- +0.10*(v3(d*83.0+uQ)-0.5)
+ n=0.80*n+0.20*mix(v3(p*F*7.0),v3(p*F*14.0),f);
 #endif
- ),side=1.17+0.26*(e1-0.5)+0.16*(e2-0.5),w=0.5*v3(q*6.5+uQ)+0.3*v3(q*15.0)+0.2*v3(q*37.0),b=0.6*bil(q*5.0+uQ)+0.4*bil(q*11.0+uQ);w=mix(w,1.0-b,0.55*puff);
- float s=min((E-l)*5.5,(side-a)*l*7.5),st=foot1(q,e1,w);skin=max(s,min(st,0.5));return clamp(max(s,st)+(w-0.52)*1.7*smoothstep(-0.05,0.10,q.y+0.06),0.0,1.0);}
-// The same without its small parts, for its shadows.
-float thick(vec3 q){vec3 p=q-vec3(-0.05*q.y,0.06,0.02*q.y);float l=length(p);if(q.y<-0.05||l>1.9)return 0.0;vec3 d=p/max(1e-4,l);float a=acos(clamp(d.y,-1.0,1.0)),e1=v3(d*3.4+uQ),e2=v3(d*10.0+uQ*2.0),s=min((reach(d,a,e1)*(0.86+0.28*e2)-l)*5.0,(1.17+0.26*(e1-0.5)+0.16*(e2-0.5)-a)*l*7.0),st=foot1(q,e1,0.5);return clamp(max(s,st)+0.05,0.0,1.0);}
-float shade(vec2 g,vec3 l,float n){float s=0.0;for(int i=1;i<=7;i++)s+=thick((vec3(g.x,0.10,g.y)+l*(float(i)-n)*0.24)/grow);return s;}
+ float th=mix(0.12,0.54,open)+0.14*open*smoothstep(0.2,1.0,s),w=mix(0.34,0.20,open);
+#if STEPS < 50
+ w*=1.25;
+#endif
+
+ if(uT<62.0&&a<0.90)hot=smoothstep(0.66,0.40,a+0.45*(e2-0.5))*smoothstep(0.22,0.46,s)*smoothstep(1.25,0.75,s)*smoothstep(0.42,0.56,0.62*v3(vec3(d*5.5+uQ*1.7)+s*vec3(2.6,3.1,2.2))+0.38*e2+0.30*(n-0.5));
+ float fl=smoothstep(-0.105,-0.034,q.y/t-0.5*GR*t);/* what falls fast is drawn out: the foot opens first */return clamp(m*(0.25+0.75*fl)*(smoothstep(th,th+w,n-0.30*(1.0-fl)+0.55*(m-0.55)*(1.0-0.6*open))+0.04*open*m*fl),0.0,1.0)*(0.55+0.9*exp(-2.2*s));}
+float shade(vec2 g,vec3 l,float n){float s=0.0,z=0.96*room()/float(SHADE);for(int i=1;i<=SHADE;i++)s+=thick(vec3(g.x,0.03,g.y)+l*(float(i)-n)*z);return s*6.0/float(SHADE)*min(1.0,thin()*0.06);}
+float blocks(vec2 g,float big,float b){return 0.46*b*mix(lumps(g*6.5+uQ),lumps(g*2.3+uQ),big)+0.42*(1.2-b)*lumps(g*13.0)+0.26*lumps(g*31.0);}
 // What hangs in the air at n: billows, large ones and small ones on them.
 float murk(vec3 n,vec3 w){vec3 p=n+w*0.12;return clamp(0.50*v3(p*3.6+uQ)+0.27*v3(p*9.0+w*0.5+uQ)+0.15*v3(p*23.0+w*0.8)+0.08*v3(p*61.0+w*1.0),0.0,1.0);}
-float zoneAt(vec3 q){float n=v3(q*4.3+uQ*2.3)-0.5,m=v3(q*11.0+uQ)-0.5;return smoothstep(0.66,0.86,q.y+0.30*n+0.10*m)*smoothstep(1.36,1.02,q.y+0.40*n+0.14*m)*smoothstep(0.66,0.36,length(q.xz)+0.30*n+0.10*m);}
-float fireAt(vec3 q){return smoothstep(0.53,0.62,0.72*v3(q*vec3(6.4,5.2,6.4)+uQ*1.7)+0.28*v3(q*17.0));}
 float rw0(float y,float rc){return rc+y*0.60;}
 void main(){
  vec4 a4=uInv*vec4(vP,-1.0,1.0),b4=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b4.xyz/b4.w-a4.xyz/a4.w),o=(uEye-uPC)/uR;float B=dot(o,rd),oo=dot(o,o),H=B*B-oo+1.0,tp=H>=0.0&&B<=0.0?-B-sqrt(H):1e9;
- grow=max(0.02,1.0-exp(-max(0.0,uT-1.5)/15.0));vec3 lsun=vec3(dot(uSun,uA),dot(uSun,uN),dot(uSun,uB)),acc=vec3(0.0);float al=0.0,foot0=uPix/uK,cool=0.30+0.70*exp(-uT/420.0);
+ vec3 lsun=vec3(dot(uSun,uA),dot(uSun,uN),dot(uSun,uB)),acc=vec3(0.0);float al=0.0,foot0=uPix/uK;
  // The murk: a layer of the air as high as hm over the whole world, that rolls out from the place behind the wave. Mh: its top on this ray.
  float hm=min(0.0125,0.19*uK),Rm=1.0+hm,Hm=B*B-oo+Rm*Rm,Mh=oo<Rm*Rm?0.0:Hm>=0.0&&B<=0.0?-B-sqrt(Hm):1e9,air=mix(0.55,1.0,uAir),mt=max(0.0,uT-13.0)*uS,mf=3.4*(1.0-exp(-mt/60.0)),mh0=air*smoothstep(0.0,14.0,mt);
+#if PART != 2
  // The ball of fire inside the crown: layers of burning gas, gold, then red; it is gone when the wall stands.
- float fr=uK*(0.07+0.15*(1.0-exp(-uT/2.2))),ff=exp(-uT*uT/75.0);if(ff>0.004){vec3 oc=o-uN*(1.0+0.12*fr);float fb=dot(oc,rd),fh=fb*fb-dot(oc,oc)+fr*fr;if(fh>0.0){float s=sqrt(fh),t0=max(0.0,-fb-s),t1=min(-fb+s,tp);if(t1>t0){vec3 m=normalize(oc+rd*t0+rd*1e-5);float my=dot(m,uN),nb=0.40*v3(m*4.0+vec3(uQ,-uT*0.25,0.0))+0.25*v3(m*10.0+vec3(0.0,-uT*0.4,uQ))+0.35*v3(vec3(m.x*1.6,my*11.0,m.z*1.6)+uQ),L=(t1-t0)/fr,T=clamp(0.72*exp(-uT/6.0)+1.5*(nb-0.5)*min(1.0,uT/0.8+0.3),0.0,1.2);
+ float fr=uK*(0.07+0.15*(1.0-exp(-uT/2.2))),ff=exp(-uT*uT/24.0);if(ff>0.004){vec3 oc=o-uN*(1.0+0.12*fr);float fb=dot(oc,rd),fh=fb*fb-dot(oc,oc)+fr*fr;if(fh>0.0){float s=sqrt(fh),t0=max(0.0,-fb-s),t1=min(-fb+s,tp);if(t1>t0){vec3 m=normalize(oc+rd*t0+rd*1e-5);float my=dot(m,uN),nb=0.40*v3(m*4.0+vec3(uQ,-uT*0.25,0.0))+0.25*v3(m*10.0+vec3(0.0,-uT*0.4,uQ))+0.35*v3(vec3(m.x*1.6,my*11.0,m.z*1.6)+uQ),L=(t1-t0)/fr,T=clamp(0.72*exp(-uT/6.0)+1.5*(nb-0.5)*min(1.0,uT/0.8+0.3),0.0,1.2);
   vec3 c=mix(mix(vec3(0.10,0.055,0.04),vec3(0.95,0.27,0.06),smoothstep(0.02,0.30,T)),mix(vec3(1.7,0.88,0.33),vec3(3.6,2.9,2.0),smoothstep(0.60,0.98,T)),smoothstep(0.25,0.62,T));float a=(1.0-exp(-L*(1.5+4.0*nb)))*ff;acc+=c*a;al+=a;}}}
  // The crown: a ring of ground splashed up and outward round the ball, lit from within.
- float rc=0.13+0.52*(1.0-exp(-uT/8.0)),hc=0.17*(1.0-exp(-uT/1.2))*exp(-uT*uT/260.0),young=uT<34.0?1.0:0.0;
+ float rc=0.13+0.52*(1.0-exp(-uT/8.0)),hc=0.17*(1.0-exp(-uT/1.2))*exp(-uT*uT/70.0),young=uT<16.0?1.0:0.0;
  // The volume, between the two ends of the ball it lies in.
- float br0=max(1.50*grow,young*0.92),bc0=max(0.74*grow,0.05);vec3 bc=uN*(1.0+bc0*uK),oc=o-bc;float bb=dot(oc,rd),bh=bb*bb-dot(oc,oc)+br0*br0*uK*uK;
- if(bh>0.0&&al<0.97){float s=sqrt(bh),t0=max(0.0,-bb-s),t1=min(-bb+s,tp);if(t1>t0){float dt=(t1-t0)/float(STEPS),t=t0+dt*h2(gl_FragCoord.xy*0.71),first=1.0;
-  for(int i=0;i<STEPS+24;i++){if(al>0.98||t>t1)break;vec3 w=o+rd*t,d=w-uN;vec3 q0=vec3(dot(d,uA),length(w)-1.0,dot(d,uB))/uK,q=q0/grow;float skin,k=uT>1.5?mass(q,skin):0.0,ck=0.0,zz=0.0,ff0=0.0,low=(1.0-mh0*smoothstep(1.0,0.45,q0.y*uK/hm)*smoothstep(1.2,3.2,length(q0.xz)))*smoothstep(1.49,1.36,length(q-vec3(0.0,0.74,0.0)));k*=low;if(k>0.0&&q.y>0.52&&q.y<1.56){zz=zoneAt(q);if(zz>0.0){ff0=fireAt(q);k*=1.0-smoothstep(0.35,0.75,zz*ff0)*smoothstep(0.95,0.45,skin);}}
-   if(young>0.5&&q0.y<0.30){float r=length(q0.xz),rw=rc+q0.y*0.60;vec2 az=q0.xz/max(1e-4,r);float sp=v2(az*17.0+uQ)*0.5+v2(az*43.0)*0.5;ck=clamp((0.040-abs(r-rw-0.05*(sp-0.5)))*30.0,0.0,1.0)*smoothstep(1.0,0.75,q0.y/max(1e-3,hc*(0.55+0.9*sp)));}
+ float R0=room(),den=thin(),br0=max(R0,young*0.92),bc0=max(0.62*R0,0.05);vec3 bc=uN*(1.0+bc0*uK),oc=o-bc;float bb=dot(oc,rd),bh=bb*bb-dot(oc,oc)+br0*br0*uK*uK;
+ if(bh>0.0&&al<0.97&&uT<104.0){float s=sqrt(bh),t0=max(0.0,-bb-s),t1=min(-bb+s,tp);if(t1>t0){float dt=(t1-t0)/float(STEPS),t=t0+dt*h2(gl_FragCoord.xy*0.71),first=1.0;
+  // From yellow over red to dark, the thin parts first.
+  float heat=exp(-max(0.0,uT-2.0)/16.0),sl=0.20*min(1.0,R0),day0=smoothstep(-0.10,0.10,dot(uSun,uN)+0.06);
+  for(int i=0;i<EXTRA;i++){if(al>0.98||t>t1)break;vec3 w=o+rd*t,d=w-uN;vec3 q=vec3(dot(d,uA),length(w)-1.0,dot(d,uB))/uK;float n=0.5,hot=0.0,sp0=9.0,k=uT>0.95?mass(q,n,hot,sp0):0.0,ck=0.0,r=length(q.xz);
+   k*=smoothstep(1.0,0.88,length(q-vec3(0.0,bc0,0.0))/br0);
+   if(young>0.5&&q.y<0.30){float rw=rc+q.y*0.60;vec2 az=q.xz/max(1e-4,r);float sp=v2(az*17.0+uQ)*0.5+v2(az*43.0)*0.5;ck=clamp((0.040-abs(r-rw-0.05*(sp-0.5)))*30.0,0.0,1.0)*smoothstep(1.0,0.75,q.y/max(1e-3,hc*(0.55+0.9*sp)));}
    if(max(k,ck)>0.01&&first>0.5){first=0.0;t-=dt*0.7;dt*=0.5;continue;}
-   if(k+ck>0.004){float r=length(q.xz);
+   if(k+ck>0.004){
 #if STEPS > 50
-    float sh=thick(q+lsun*0.06)+thick(q+lsun*0.16)+thick(q+lsun*0.34)+0.8*thick(q+lsun*0.6);
+    float sh=thick(q+lsun*sl*0.35)+thick(q+lsun*sl)+thick(q+lsun*sl*2.1)+0.8*thick(q+lsun*sl*4.0);
 #else
-    float sh=1.6*thick(q+lsun*0.09)+2.0*thick(q+lsun*0.30);
+    float sh=1.6*thick(q+lsun*sl*0.5)+2.0*thick(q+lsun*sl*1.8);
 #endif
-    float day=smoothstep(-0.10,0.10,dot(uSun,normalize(w))+0.35*sqrt(max(0.0,2.0*q0.y*uK))),gr=0.35*v3(q*8.0+uQ)+0.35*v3(q*vec3(40.0,18.0,40.0))+0.30*v3(q*vec3(95.0,50.0,95.0));vec3 rock=mix(vec3(0.075,0.060,0.055),vec3(0.56,0.44,0.375),smoothstep(0.22,0.80,gr));
-    // Broken rock on the underside of the bowl: dark and light grains.
-    rock*=mix(1.0,0.30+1.5*step(0.52,v3(q*64.0)),0.25+0.55*smoothstep(0.75,0.45,q.y)*smoothstep(0.10,0.20,q.y));
-    float zone=zz,fire=ff0,crack=0.05+1.0*smoothstep(0.42,0.66,0.5*v3(q*24.0+uQ)+0.5*v3(q*54.0));
-    vec3 c=rock*(vec3(0.040,0.037,0.042)+uSunCol*1.45*exp(-1.15*sh)*day);c*=mix(vec3(1.0),vec3(1.05,0.82,0.72),smoothstep(0.55,0.85,q.y));
-    float glow=zone*fire*crack*cool*(0.45+0.55*grow);c=mix(c,vec3(0.0),0.6*zone*fire)+mix(vec3(1.0,0.13,0.015),vec3(1.0,0.44,0.09),clamp(glow*1.2-0.45,0.0,1.0))*glow*2.6+vec3(0.55,0.12,0.03)*zone*0.10*cool;
+    sh*=min(1.0,den*0.09);float day=smoothstep(-0.10,0.10,dot(uSun,normalize(w))+0.35*sqrt(max(0.0,2.0*q.y*uK)));
+    vec3 rock=mix(vec3(0.085,0.058,0.046),vec3(0.66,0.475,0.375),smoothstep(0.30,0.74,n));
+    vec3 c=rock*(vec3(0.045,0.041,0.046)+uSunCol*1.45*exp(-1.05*sh)*day);
+    // The glowing parts: the melt in the threads. The thin outside is cold first.
+    float T=hot*heat*(0.35+1.25*smoothstep(0.42,0.72,n));c=mix(c,vec3(0.0),min(0.7,T))+mix(mix(vec3(0.42,0.035,0.008),vec3(1.0,0.20,0.03),smoothstep(0.10,0.45,T)),vec3(1.0,0.60,0.20),smoothstep(0.50,1.15,T))*T*2.5;
     // The foot, lit by the open mantle.
-    float ft=smoothstep(0.42,0.0,q0.y)*exp(-uT/40.0);c+=rock*vec3(0.20,0.17,0.16)*day*smoothstep(0.9,0.1,q.y);c+=vec3(1.0,0.42,0.13)*ft*(0.25*gr*gr*4.0*smoothstep(0.75,0.35,r)+0.9*exp(-uT/9.0));
-    if(ck>0.0){float in0=exp(-uT/13.0),st=v2(q0.xz/max(1e-4,length(q0.xz))*48.0);vec3 cc=mix(vec3(0.16,0.085,0.055),vec3(0.80,0.50,0.28),st*st)*(0.35+1.0*in0)*(0.45+1.5*smoothstep(0.35,1.0,q0.y/max(1e-3,hc)))+vec3(1.0,0.62,0.28)*in0*smoothstep(0.02,-0.06,length(q0.xz)-rw0(q0.y,rc))*0.9;c=mix(c,cc,ck/(k+ck));}
-    float a=1.0-exp(-(k*60.0/grow+ck*70.0)*dt/uK);acc+=c*a*(1.0-al);al+=a*(1.0-al);}
+    float ft=smoothstep(0.42,0.0,q.y)*exp(-uT/30.0);c+=vec3(1.0,0.42,0.13)*ft*(0.5*n*smoothstep(0.75,0.25,r)+0.9*exp(-uT/7.0));
+    if(ck>0.0){float in0=exp(-uT/13.0),st=v2(q.xz/max(1e-4,r)*48.0);vec3 cc=mix(vec3(0.16,0.085,0.055),vec3(0.80,0.50,0.28),st*st)*(0.35+1.0*in0)*(0.45+1.5*smoothstep(0.35,1.0,q.y/max(1e-3,hc)))+vec3(1.0,0.62,0.28)*in0*smoothstep(0.02,-0.06,r-rw0(q.y,rc))*0.9;c=mix(c,cc,ck/(k+ck));}
+    float a=1.0-exp(-(k*den+ck*70.0*exp(-uT*uT/60.0))*dt/uK);acc+=c*a*(1.0-al);al+=a*(1.0-al);}
    else if(first<0.5)t+=dt;
    t+=dt;}}}
+#endif
+#if PART != 1
  // The ground and the layer of murk over it, and the layer alone where the ray goes past the edge of the world.
  float over=tp>1e8?1.0:0.0,tg=tp;vec3 pg=o+rd*tp;float alt=0.0;if(over>0.5){tg=max(0.0,-B);pg=o+rd*tg;alt=length(pg)-1.0;}
  if((over<0.5||(B<0.0&&alt<hm*4.0))&&al<0.99){vec3 n=normalize(pg),d=n-uN;vec2 g=vec2(dot(d,uA),dot(d,uB))/uK;float dn=dot(n,uN),th=acos(clamp(dn,-1.0,1.0)),r=length(g)+(dn<0.0?99.0:0.0),foot=foot0*tg/max(0.08,abs(dot(rd,n))),edge=over>0.5?exp(-max(0.0,alt-0.003)/0.012):1.0;
   float sun=dot(n,uSun),day=smoothstep(-0.08,0.12,sun);vec3 lit=vec3(0.03)+uSunCol*1.1*max(0.0,sun);vec3 c=vec3(0.0);float a=0.0;
   float tau=50.0/uS,front=3.1416*(1.0-exp(-uT/tau));vec2 dir=normalize(vec2(dot(n,uA),dot(n,uB))+1e-5);
   // How thick the murk is here: V, opaque a little behind its rolling edge.
-  vec3 nm=n;if(Mh<1e8)nm=normalize(o+rd*max(Mh,0.0));vec3 wv=vec3(v3(nm*3.7+uQ),v3(nm*3.7+uQ+7.0),v3(nm*3.7+uQ+13.0))-0.5;float mk=murk(nm,wv),thm=acos(clamp(dot(nm,uN),-1.0,1.0)),lead0=mf-thm+0.34*min(1.0,mf)*(mk-0.5),V=air*smoothstep(0.0,0.05+0.10*min(1.0,mf),lead0)*smoothstep(0.0,14.0,mt+4.0*mk),near=uFirst>0.5?1.0:smoothstep(6.0,2.5,r),op=V*near*(1.0-0.94*smoothstep(3.9,1.0,r+1.5*(v2(g*1.1+uQ*3.0)-0.5)+0.7*(v2(g*3.7+uQ)-0.5)+0.3*(v2(g*11.0)-0.5)));
+  vec3 nm=n;if(Mh<1e8)nm=normalize(o+rd*max(Mh,0.0));vec3 wv=vec3(v3(nm*3.7+uQ),v3(nm*3.7+uQ+7.0),v3(nm*3.7+uQ+13.0))-0.5;float mk=murk(nm,wv),thm=acos(clamp(dot(nm,uN),-1.0,1.0)),lead0=mf-thm+0.34*min(1.0,mf)*(mk-0.5),V=air*smoothstep(0.0,0.05+0.10*min(1.0,mf),lead0)*smoothstep(0.0,14.0,mt+4.0*mk),near=uFirst>0.5?1.0:smoothstep(6.0,2.5,r),op=V*near*(1.0-0.94*(1.0-smoothstep(22.0,75.0,uT))*smoothstep(3.9,1.0,r+1.5*(v2(g*1.1+uQ*3.0)-0.5)+0.7*(v2(g*3.7+uQ)-0.5)+0.3*(v2(g*11.0)-0.5)));
   if(over>0.5)op*=max(smoothstep(hm*1.25,hm*0.55,alt+hm*0.7*(mk-0.5)),0.42*exp(-max(0.0,alt-hm*0.7)/(hm*0.9)));
   float sw=0.0;if(day>0.0&&r<6.5)sw=shade(g,lsun,0.5);
   if(r<9.0&&over<0.5&&op<0.985){
@@ -1777,11 +1798,12 @@ void main(){
    // The land round it, red and brown, and lit by the fire.
    float hz=0.62*exp(-r*0.42)*(1.0-exp(-uT/3.0));vec3 hc=vec3(0.52,0.30,0.21)*lit*(0.7+0.5*v2(g*5.0))+vec3(0.80,0.33,0.10)*exp(-uT/13.0)*exp(-r*0.9);c=mix(c,hc,hz/max(1e-4,hz+a*(1.0-hz)));a=a+hz*(1.0-a);
    // Broken ground: lumps of pale rubble thrown outward, plates that have come loose and dark cracks at their edge, the open mantle in the middle.
-   float far=max(0.02,3.9*(1.0-exp(-uT/11.0))),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.26*(v2(g*8.0+uQ)-0.5)+0.22*(v2(g*21.0)-0.5)));
+   float far=max(0.02,3.9*(1.0-exp(-uT/19.0-uT*uT/900.0))),br=smoothstep(far,far*0.80,r+far*(0.30*(v2(g*2.9/max(0.5,far)*2.5+uQ)-0.5)+0.26*(v2(g*8.0+uQ)-0.5)+0.22*(v2(g*21.0)-0.5)));
    if(br>0.0){float fine=1.0-smoothstep(0.02,0.12,foot);vec2 wg=g+0.16*vec2(v2(g*2.6+uQ)-0.5,v2(g*2.6+uQ+9.0)-0.5),pl=plates(wg*3.6+uQ),lp=lsun.xz*0.05;float out0=smoothstep(far*0.35,far*0.95,r),ck=(1.0-smoothstep(0.0,0.03+0.10*v2(g*7.0),pl.x))*mix(0.35,1.0,out0);
-    float ra=v2(vec2(atan(g.y,g.x)*9.0,r*2.2)+uQ),pt=smoothstep(0.30,0.62,0.55*v2(g*1.7+uQ*5.0)+0.30*v2(g*5.3+uQ)+0.15*v2(g*15.0)+0.34*smoothstep(2.4,0.9,r)-0.10),l1=0.38*lumps(wg*5.0+uQ)+0.36*lumps(wg*13.0)+0.26*lumps(wg*31.0),l2=0.38*lumps((wg+lp)*5.0+uQ)+0.36*lumps((wg+lp)*13.0)+0.26*lumps((wg+lp)*31.0),rl=clamp((l1-l2)*2.4,-0.70,0.9)*(0.30+0.70*pt);
-    vec3 gr=mix(vec3(0.27,0.20,0.17),vec3(0.82,0.67,0.55),clamp(l1*1.35-0.15+0.5*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr=mix(vec3(0.33,0.185,0.13)*(0.65+0.7*v2(g*9.0+uQ))*lit*(1.0+rl),gr,pt);gr*=1.0-0.82*ck;
-    float lava=smoothstep(0.75,0.20,r)*(0.35+0.9*v2(g*9.0))*(0.45+0.55*exp(-uT/300.0));gr+=mix(vec3(0.95,0.17,0.02),vec3(1.0,0.62,0.22),clamp(lava-0.45,0.0,1.0))*lava*1.7;gr*=1.0-0.75*day*(1.0-exp(-sw*0.8))*step(0.75,r);
+    float az=atan(g.y,g.x),ra=0.55*v2(vec2(az*7.0,r*0.8)+uQ)+0.45*v2(vec2(az*23.0,r*1.9)+uQ),big=smoothstep(0.38,0.62,v2(g*0.83+uQ*2.7)),fd=smoothstep(0.30,0.70,0.5*v2(g*1.15+uQ*4.1)+0.3*v2(g*3.3+uQ)+0.45*(ra-0.5)+0.12);
+    vec2 g1=wg+0.05*vec2(v2(g*6.3),v2(g*6.3+4.0)),g2=g1+lp;float pt=smoothstep(0.30,0.62,0.55*v2(g*1.7+uQ*5.0)+0.30*v2(g*5.3+uQ)+0.15*v2(g*15.0)+0.34*smoothstep(2.4,0.9,r)-0.10),b1=v2(g*4.7+uQ),l1=blocks(g1,big,b1),l2=blocks(g2,big,b1),rl=clamp((l1-l2)*2.4,-0.70,0.9)*(0.30+0.70*pt)*mix(0.22,1.0,fd);
+    vec3 gr=mix(vec3(0.26,0.19,0.155),vec3(0.80,0.63,0.51),clamp(l1*1.35*mix(0.45,1.0,fd)-0.05+0.9*(ra-0.5)+0.25*(v2(wg*40.0)-0.5)*fine,0.0,1.0))*lit*(0.85+rl);gr=mix(vec3(0.33,0.185,0.13)*(0.65+0.7*v2(g*9.0+uQ))*lit*(1.0+rl),gr,pt);gr*=1.0-0.62*ck*smoothstep(0.35,0.65,v2(g*1.9+uQ*1.9));
+    float lava=smoothstep(0.75,0.20,r)*(0.35+0.9*v2(g*9.0))*(0.45+0.55*exp(-uT/300.0));gr+=mix(vec3(0.95,0.17,0.02),vec3(1.0,0.62,0.22),clamp(lava-0.45,0.0,1.0))*lava*1.7;gr*=1.0-0.75*day*(1.0-exp(-sw*0.8))*smoothstep(0.45,1.15,r);
     float ba=br*0.96;c=mix(c,gr,ba/max(1e-4,ba+a*(1.0-ba)*0.35));a=ba+a*(1.0-ba);}}
   // The murk itself: rubble and cooled drops in billows with a lit and a dark side; the open mantle shines through from below, red and without an outline.
   if(op>0.003){float sn=dot(nm,uSun);vec3 ls=uSun-nm*sn;float rel=clamp((mk-murk(normalize(nm+ls*0.012),wv))*3.4,-0.50,0.55),big=v3(nm*2.3+uQ*3.0);vec3 vc=mix(vec3(0.27,0.225,0.195),vec3(0.60,0.515,0.44),clamp(1.9*mk-0.42+0.45*(big-0.5),0.0,1.0));vc*=vec3(0.020)+uSunCol*1.15*smoothstep(-0.15,0.25,sn)*max(0.0,sn*0.8+0.16)*(1.0+rel);vc*=1.0-0.68*day*(1.0-exp(-sw*0.8));
@@ -1793,19 +1815,61 @@ void main(){
     for(int i=0;i<2*WAVE;i++){if(wo>0.97||(i>=WAVE&&over<0.5))break;float x=1.0-(float(i)+0.5+0.6*(jt-0.5))/float(WAVE),h=Hw*1.6*x*x,dh=Hw*3.2*x/float(WAVE),tw=0.0;
      if(over>0.5){float hf=(1.0+Hw*1.6)*(1.0+Hw*1.6)-(1.0+alt)*(1.0+alt);if(hf<=0.0)break;hf=sqrt(hf);tw=tg+hf*((float(i)+jt)/float(WAVE)-1.0);h=length(o+rd*tw)-1.0;dh=Hw*0.2;}
      else{float hh=B*B-oo+(1.0+h)*(1.0+h);if(hh<0.0)continue;tw=-B-sqrt(hh);}
-     if(tw<0.0)continue;vec3 wn=normalize(o+rd*tw);float ww=front-acos(clamp(dot(wn,uN),-1.0,1.0))+0.030*min(1.0,front*3.0)*(v3(wn*5.0+uQ)-0.5);if(ww<-0.02||ww>w*14.0)continue;
-     vec3 bp=wn*(1.0/w);float bl=0.55*v3(bp*0.85+vec3(uQ,h/Hw*0.7,0.0))+0.30*v3(bp*2.3+vec3(0.0,h/Hw,uQ))+0.15*v3(bp*6.1),pr=smoothstep(-0.25*w,0.55*w,ww+w*0.9*(bl-0.5))*(0.80*exp(-max(0.0,ww-0.6*w)/(w*1.5))+0.20*exp(-max(0.0,ww)/(w*5.0))),top=Hw*pr*(over>0.5?0.35+0.85*bl:0.30+1.55*bl),dd=clamp((top-h)/(dh+Hw*0.06),0.0,1.0);if(dd<=0.0)continue;
+     if(tw<0.0)continue;vec3 wn=normalize(o+rd*tw);float ww=front-acos(clamp(dot(wn,uN),-1.0,1.0))+min(0.055,0.42*front)*(v3(wn*7.0+uQ)-0.5)+min(0.040,0.30*front)*(v3(wn*19.0+vec3(0.0,h/Hw*2.3,uQ*2.0))-0.5)-0.35*h+min(0.018,0.12*front)*(v3(wn*53.0)-0.5);if(ww<-0.02||ww>w*14.0)continue;
+     vec3 bp=wn*(1.0/w);float bl=0.55*v3(bp*0.85+vec3(uQ,h/Hw*0.7,0.0))+0.30*v3(bp*2.3+vec3(0.0,h/Hw,uQ))+0.15*v3(bp*6.1),pr=smoothstep(-0.25*w,0.55*w,ww+w*0.9*(bl-0.5))*(0.80*exp(-max(0.0,ww-0.6*w)/(w*1.5))+0.20*exp(-max(0.0,ww)/(w*5.0)))*smoothstep(14.0,7.0,ww/w),top=Hw*pr*(0.30+1.45*v3(wn*13.0+uQ*1.3)*v3(wn*4.1+uQ*2.1)*1.5)*(over>0.5?0.35+0.85*bl:0.30+1.55*bl),dd=clamp((top-h)/(dh+Hw*0.06),0.0,1.0);if(dd<=0.0)continue;
      float hr=clamp(h/max(1e-5,Hw),0.0,1.0),hot=fresh*exp(-max(0.0,ww)/(w*2.0));vec3 wl=vec3(0.03)+uSunCol*1.1*max(0.0,dot(wn,uSun));vec3 wc=mix(vec3(0.27,0.215,0.18),vec3(0.80,0.69,0.58),clamp(0.15+0.75*hr+0.9*(bl-0.5),0.0,1.0))*wl+mix(vec3(0.95,0.36,0.10),vec3(1.0,0.74,0.42),hr)*hot*(0.25+0.75*hr);
      float wa=(1.0-exp(-dd*((over>0.5?9.0:18.0)/float(WAVE))))*min(1.0,0.30+str*1.4);wa3+=wc*wa*(1.0-wo);wo+=wa*(1.0-wo);}
     wo*=1.0-0.6*op;wa3*=1.0-0.6*op;float ao=wo+a*(1.0-wo);c=(wa3+c*a*(1.0-wo))/max(1e-4,ao);a=ao;}}
   // The fire lights the land round it.
   float fg=(1.5*exp(-uT/0.5)*exp(-th/(uK*3.0))+0.34*exp(-uT/11.0)*exp(-th/(uK*1.8)))*edge;c=c*a+vec3(1.0,0.62,0.30)*fg*0.55;a=max(a,min(1.0,fg*0.45));
   acc+=c*(1.0-al);al+=a*(1.0-al);}
+#endif
+#if PART != 2
  // The flash, small and short, and the light of the ball.
  if(uT<60.0){vec3 fc=uN*(1.0+0.07*uK),of=o-fc;float tb=max(0.0,-dot(of,rd));if(tb<tp+0.2*uK){vec3 m=of+rd*tb;float r2=dot(m,m)/(uK*uK),fl=2.4*exp(-uT/0.28)*exp(-r2*22.0)+0.45*exp(-uT/0.4)*exp(-r2*3.2),ball=1.5*exp(-r2*110.0)*exp(-uT/8.0)+0.26*exp(-r2*8.0)*exp(-uT/9.0);
    vec3 e=mix(vec3(1.0,0.60,0.28),vec3(1.0,0.96,0.86),clamp(fl+ball*0.6,0.0,1.0))*(fl+ball);float ea=clamp(max(e.r,max(e.g,e.b)),0.0,1.0);acc=acc*(1.0-ea*0.5)+e;al=max(al,ea);}}
- if(al<0.003)discard;vec3 col=acc/max(al,1e-3);col=1.0-exp(-col*1.35);if(uVeil>0.0){gl_FragColor=vec4(col*al*uVeil,1.0);return;}gl_FragColor=vec4(col,al);}
+#endif
+ if(al<0.003)discard;vec3 col=acc/max(al,1e-3);col=1.0-exp(-col*1.35);
+#if PART == 1
+ gl_FragColor=vec4(col*al,al);return;
+#endif
+ if(uVeil>0.0){gl_FragColor=vec4(col*al*uVeil,1.0);return;}gl_FragColor=vec4(col,al);}
 `;
+// The single pieces: each a small square of its own, whose place is worked out from its number alone (on its own path, breaking on the way, cooling, lighting up again as it falls into the air).
+const VS_STRIKE_BITS = `attribute vec2 aP;
+uniform float uVeil;uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uPC;uniform float uR;uniform vec3 uSun;uniform vec3 uSunCol;uniform vec2 uRes;uniform float uFl;uniform vec3 uN;uniform vec3 uA;uniform vec3 uB;uniform float uK;uniform float uT;uniform float uQ;uniform float uAir;
+varying vec3 vC;varying vec2 vR;varying vec4 vS;varying vec3 vG;
+float h3(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float v3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+${STRIKE_PLUME}float hh(float i,float n){return h3(vec3(i*1.37+0.5,n*7.1+uQ,i*0.013+n));}
+// Where a piece that left with v (uK a second) is after t seconds: the other way round from vel.
+vec3 path(vec3 v,float t){float V=v.y*t,D=0.5*GR*t*t,b=1.0-0.35*V,y=(sqrt(max(0.0,b*b+1.4*(V-D)))-b)/0.7;return vec3(v.x*t,y,v.z*t);}
+vec3 world(vec3 q){return normalize(uN+uK*(uA*q.x+uB*q.z))*(1.0+uK*q.y);}
+void main(){
+ float i=aP.x,g=floor(i/4.0),j=i-4.0*g,k=aP.y;vC=vec3(0.0);vR=vec2(0.0);vS=vec4(0.0);vG=vec3(0.0);gl_Position=vec4(2.0,2.0,2.0,1.0);
+ // How it left: with the curtain or with the jets, a little ahead of the dust. Four and four belong together until the lump breaks.
+ float az=6.2832*hh(g,1.0),cu=step(hh(g,2.0),0.66),a=mix(0.50*sqrt(hh(g,3.0)),0.82+0.46*(hh(g,3.0)-0.5),cu),r=hh(g,4.0),s=mix(0.45+1.20*r,0.25+0.90*r*r,cu),late=3.5*hh(g,5.0)*(1.0-r),t=uT-0.7-late;if(t<0.05)return;
+ vec3 v=VU*s*vec3(sin(a)*cos(az),cos(a),sin(a)*sin(az));float tb=5.0+26.0*hh(g,6.0);vec3 dv=0.016*(vec3(hh(i,7.0),hh(i,8.0),hh(i,9.0))-0.5)*(0.4+s);if(t<tb&&j>0.5)return;
+ vec3 off=dv*max(0.0,t-tb),q=path(v,t)+off;if(q.y<0.0||(path(v,t).y<=1e-4&&t>1.0))return;
+ float e=0.02;vec3 q1=path(v,t-e)+dv*max(0.0,t-e-tb),m=(q-q1)/e;
+ // On its way down into the air it lights up again.
+ float in0=uAir*smoothstep(0.024,0.011,q.y*uK)*step(m.y,-0.004)*step(6.0,t),big=hh(i,10.0),sz=(0.0026+0.0075*pow(big,8.0))*(t<tb?1.5:1.0),cold=exp(-t/(7.0+24.0*big)),T=max(cold*0.95*step(0.45,hh(g,11.0)),1.15*in0),lng=mix(0.5+1.6*cold+1.6*step(t,tb)*step(big,0.5),2.6,in0);
+ vec3 w=world(q),w1=world(q-m*lng),o=(uEye-uPC)/uR,d=w-o;float l=length(d),b=-dot(o,d)/(l*l);if(b>0.0&&b<1.0&&length(o+d*b)<1.0)return;
+ vec4 c0=uVP*vec4((w)*uR+uPC,1.0),c1=uVP*vec4(w1*uR+uPC,1.0);if(c0.w<=0.0||c1.w<=0.0)return;
+ vec2 p0=c0.xy/c0.w*uRes*0.5,p1=c1.xy/c1.w*uRes*0.5,ax=p0-p1;float L=length(ax),px=sz*uK*uR*uFl/c0.w,wd=max(px,0.9);ax=L>0.5?ax/L:vec2(0.0,1.0);L=min(L,wd*34.0);
+ float sx=k<0.5||k>2.5&&k<3.5||k>4.5?0.0:1.0,sy=k<1.5||k>2.5&&k<3.5?-1.0:1.0;/* 0 --, 1 +-, 2 ++, 3 --, 4 ++, 5 -+ */
+ vec2 P=p0+ax*mix(-L-wd,wd,sx)+vec2(-ax.y,ax.x)*sy*wd;gl_Position=vec4(P/(uRes*0.5),0.0,1.0);vC=vec3(mix(-L/wd-1.0,1.0,sx),sy,L/wd);
+ // Dust between it and the eye hides it.
+ vec3 te=-vec3(dot(d,uA),dot(d,uN),dot(d,uB))/l;float z=0.12*room(),h=thick(q+te*z)+thick(q+te*z*2.4)+thick(q+te*z*4.2),vis=exp(-h*min(4.0,thin()*0.05));
+ float day=smoothstep(-0.10,0.10,dot(uSun,normalize(w))+0.35*sqrt(max(0.0,2.0*q.y*uK))),turn=0.45+0.55*abs(sin(t*(0.7+3.0*hh(i,12.0))+6.3*hh(i,13.0)));
+ vec3 rock=vec3(0.42,0.31,0.25)*(vec3(0.05)+uSunCol*1.2*day*turn),glow=mix(mix(vec3(0.45,0.04,0.01),vec3(1.0,0.24,0.04),smoothstep(0.08,0.40,T)),vec3(1.0,0.72,0.34),smoothstep(0.45,1.0,T))*T*1.7*(0.5+0.5*turn);
+ vR=vec2(6.3*hh(i,14.0)+t*(0.4+2.0*hh(i,12.0)),wd);vG=rock*0.55;vS=vec4(rock+glow,vis*min(1.0,px*px/(wd*wd)*1.6+0.16+0.6*min(1.0,T))*(1.0-smoothstep(80.0,120.0,uT)));vG+=glow*0.30;}
+`;
+const FS_STRIKE_BITS = `precision mediump float;
+uniform float uVeil;varying vec3 vC;varying vec4 vS;varying vec2 vR;varying vec3 vG;
+void main(){float x=vC.x,L=max(0.01,vC.z),an=atan(vC.y,x)+vR.x,h=smoothstep(1.0,mix(0.35,0.72,smoothstep(1.5,5.0,vR.y)),length(vec2(max(0.0,x)+min(0.0,x)*0.9,vC.y))*(1.12+0.13*sin(an*2.0+vR.x)+0.11*sin(an*5.0))),u=clamp(-x/L,0.0,1.0),tl=x<0.0?(1.0-u)*(1.0-u)*0.40*smoothstep(1.0-0.55*u,0.15,abs(vC.y)):0.0,a=max(h,tl)*vS.a;if(a<0.004)discard;vec3 c=1.0-exp(-mix(vG,vS.rgb,h)*1.35);if(uVeil>0.0){gl_FragColor=vec4(c*a*uVeil,1.0);return;}gl_FragColor=vec4(c,a);}
+`;
+const FS_STRIKE_LAY = `precision mediump float;uniform sampler2D uT;uniform float uVeil;varying vec2 vP;void main(){vec4 c=texture2D(uT,vP*0.5+0.5);if(c.a<0.004)discard;gl_FragColor=uVeil>0.0?vec4(c.rgb*uVeil,1.0):c;}`;
 // How wide the wall is, in radii of the planet, by the energy (ZT): the wall of the low shot (2 ZT) reaches about 1/9 of the radius of a world of 6,400 km; it grows with the cube root of the energy, and is as many metres on any world.
 const strikeSize = (zt, R) => Math.min(.5, .072 * Math.cbrt(Math.max(1e-6, zt) / 2) * 6.4e6 / Math.max(1e5, R)), STRIKE_LONG = 2400/* s: it stays as it is then */;
 // ---- STRIKE END ----
@@ -4464,11 +4528,34 @@ class Renderer {
   // q: {n: the place (unit, from the planet's centre), t: seconds since, zt: its energy, seed}
   drawStrike(m, planet, q, later/* the first strike's murk is over the whole world already: this one adds its own place, and its wave while that runs */) {
     const k = strikeSize(q.zt, planet.radius), pace = Math.max(.4, Math.cbrt(Math.max(1e-6, q.zt) / 2))/* a stronger shot: the wave and the murk are faster */, n = q.n; if (!(k > 0)) return; const at = [0, 1, 2].map(i => planet.center[i] + n[i] * planet.radius), hit = this.ballSquare(m, at, planet.radius * k * 9.2), world = later && q.t * pace > 430 ? null : this.ballSquare(m, planet.center, planet.radius * 1.045), square = hit && world ? [0, 1, 2, 3].map(i => i < 2 ? Math.min(hit[i], world[i]) : Math.max(hit[i], world[i])) : hit || world; if (!square) return;/* the wave and the murk go round the whole world */
-    const near = !q.fine && hit && (hit[2] - hit[0]) * (hit[3] - hit[1]) > 1.6, steps = q.fine ? 72 : near ? 22 : 32;/* a phone takes fewer steps where it fills the picture */
-    const p = this.skyProgram('pstrike' + steps, `#define STEPS ${steps}\n` + FS_STRIKE, m, planet); if (!p) return; const gl = this.gl; gl.disable(gl.DEPTH_TEST);/* over the land that drawGlobe has put there, whose depths would hide it; ships are drawn after it */ const T = planet.turn, own = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v;
+    const near = !q.fine && hit && (hit[2] - hit[0]) * (hit[3] - hit[1]) > 1.6, steps = q.fine ? 72 : near ? 36 : 44;
+    if (q.fine) this.strikePart(m, planet, q, later, 0, steps, k, pace, n, at, square); else { this.strikePart(m, planet, q, later, 2, steps, k, pace, n, at, square); if (q.t < 104) this.strikeDust(m, planet, q, later, steps, k, pace, n, at); }
+    if (hit && q.t > .7 && q.t < 120) this.strikeBits(m, planet, q, k, n);
+  }
+  // A phone draws the plume by itself, at half the size, and lays it over the ground: a quarter of the points, so each can have more steps.
+  strikeDust(m, planet, q, later, steps, k, pace, n, at) {
+    const gl = this.gl, square = this.ballSquare(m, at, planet.radius * k * 6); if (!square) return; const w = Math.ceil(this.canvas.width / 2), h = Math.ceil(this.canvas.height / 2);
+    if (this.pdust === undefined) { try { this.pdust = compile(gl, VS_BG, FS_STRIKE_LAY); } catch (e) { console.error(e); this.pdust = null; } } if (!this.pdust) return;
+    if (!this.dust || this.dust.w !== w || this.dust.h !== h) { if (this.dust) { gl.deleteTexture(this.dust.t); gl.deleteFramebuffer(this.dust.fb); } const t = gl.createTexture(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); this.dust = {t, fb, w, h}; }
+    const D = this.dust, cc = gl.getParameter(gl.COLOR_CLEAR_VALUE); gl.bindFramebuffer(gl.FRAMEBUFFER, D.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.clearColor(cc[0], cc[1], cc[2], cc[3]);
+    this.strikePart(m, planet, q, later, 1, steps, k, pace, n, at, square);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this._post?.fb || null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); const p = this.pdust, veil = planet.veil || 0; gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, D.t); gl.uniform1i(p.u.uT, 0); gl.uniform1f(p.u.uVeil, veil); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, veil > 0 ? gl.ONE_MINUS_SRC_COLOR : gl.ONE_MINUS_SRC_ALPHA); this.fillSquare(p, square); gl.blendFunc(veil > 0 ? gl.ONE : gl.SRC_ALPHA, veil > 0 ? gl.ONE_MINUS_SRC_COLOR : gl.ONE_MINUS_SRC_ALPHA); gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  // part: 0 all of it, 1 the plume and the light alone, 2 the ground and the murk alone
+  strikePart(m, planet, q, later, part, steps, k, pace, n, at, square) {
+    const p = this.skyProgram('pstrike' + part + '_' + steps, `#define STEPS ${steps}\n#define PART ${part}\n` + FS_STRIKE, m, planet); if (!p) return; const gl = this.gl; if (part === 1) gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);/* over the land that drawGlobe has put there, whose depths would hide it; ships are drawn after it */ const T = planet.turn, own = v => T ? [0, 1, 2].map(i => T[0][i] * v[0] + T[1][i] * v[1] + T[2][i] * v[2]) : v;
     const a = C.norm(Math.abs(n[1]) < .9 ? C.cross(n, [0, 1, 0]) : C.cross(n, [1, 0, 0])), b = C.cross(n, a);
     gl.uniform3fv(p.u.uN, own(n)); gl.uniform3fv(p.u.uA, own(a)); gl.uniform3fv(p.u.uB, own(b)); gl.uniform1f(p.u.uK, k); gl.uniform1f(p.u.uT, Math.min(STRIKE_LONG, Math.max(0, q.t))); gl.uniform1f(p.u.uQ, q.seed || 3.7); gl.uniform1f(p.u.uAir, planetAiry(planet)); gl.uniform1f(p.u.uS, pace); gl.uniform1f(p.u.uFirst, later ? 0 : 1);
     this.fillSquare(p, square);
+  }
+  // The pieces of a strike, over its dust.
+  strikeBits(m, planet, q, k, n) {
+    const a = C.norm(Math.abs(n[1]) < .9 ? C.cross(n, [0, 1, 0]) : C.cross(n, [1, 0, 0])), b = C.cross(n, a), gl = this.gl, count = q.fine ? 2400 : 800; if (this.pbits === undefined) { try { this.pbits = compile(gl, VS_STRIKE_BITS, FS_STRIKE_BITS); } catch (e) { console.error(e); this.pbits = null; } } const p = this.pbits; if (!p) return;
+    if (this.bitsOf !== count) { const F = new Float32Array(count * 12); for (let i = 0; i < count * 6; i++) { F[i * 2] = Math.floor(i / 6); F[i * 2 + 1] = i % 6; } this.bitsBuf = this.bitsBuf || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.bitsBuf); gl.bufferData(gl.ARRAY_BUFFER, F, gl.STATIC_DRAW); this.bitsOf = count; }
+    gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, this.bitsBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(p.u.uVeil, planet.veil || 0); gl.uniformMatrix4fv(p.u.uVP, false, m.VP); gl.uniform3fv(p.u.uEye, m.eye); gl.uniform3fv(p.u.uPC, planet.center); gl.uniform1f(p.u.uR, planet.radius); gl.uniform3fv(p.u.uSun, planet.sun); gl.uniform3fv(p.u.uSunCol, stellarLightColor(planet)); gl.uniform2f(p.u.uRes, this.canvas.width, this.canvas.height); gl.uniform1f(p.u.uFl, .5 * this.canvas.height / Math.tan(this.cam.fov / 2));
+    gl.uniform3fv(p.u.uN, n); gl.uniform3fv(p.u.uA, a); gl.uniform3fv(p.u.uB, b); gl.uniform1f(p.u.uK, k); gl.uniform1f(p.u.uT, q.t); gl.uniform1f(p.u.uQ, q.seed || 3.7); gl.uniform1f(p.u.uAir, planetAiry(planet));
+    gl.drawArrays(gl.TRIANGLES, 0, count * 6); gl.disableVertexAttribArray(p.a.aP);
   }
   // ground: {P: the flown vehicle's place about the planet's centre (the view's origin), R: the planet's radius, sun, star}; shadows: the units' shadow maps
   drawGround(m, ground, shadows) {
