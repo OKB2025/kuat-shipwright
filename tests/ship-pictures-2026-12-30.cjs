@@ -51,10 +51,11 @@ test('a picture that cannot be taken just now is tried again and not kept as non
 });
 test('the view stands as before once its picture is taken: its table of meshes, what each holds, its camera',()=>{
  const c=vm.createContext({console}),run=s=>vm.runInContext(s,c);
- run(`var missing=0,lost=false,ok=true,lit=200,seen=null;const PIC={W:320,H:160,th:.74,ph:1.13,fx:.92,fy:.88},C={hullLights:()=>null},meshStore={districts:{}},ship={hull:{L:9}},xfUnion=b=>b[0]||[NaN],bb=[-1,-1,-1,1,1,1],document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8Array(320*160*4).fill(lit)})}),toDataURL:t=>'data:'+t})};
+ run(`var xfUnion=b=>b[0]||[NaN],missing=0,lost=false,ok=true,lit=200,seen=null;const PIC={W:320,H:160,th:.74,ph:1.13,fx:.92,fy:.88},C={hullLights:()=>null},meshStore={districts:{}},ship={hull:{L:9}},bb=[-1,-1,-1,1,1,1],document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8Array(320*160*4).fill(lit)})}),toDataURL:t=>'data:'+t})};
   const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],meshes={hull:{count:9,bb},preview:{count:4,bb},ghostA:{count:5,bb},empty:{count:0}},cam={fov:.7,r:50,target:[1,2,3]},view={meshes,lines:{a:1},points:{},off:[1,1,1],cam,gl:{isContextLost:()=>lost},canvas:{width:800,height:600},districtSets:new Map([['',{get missing(){return missing}}]]),resize(){},matrices:()=>({VP:I,V:I}),draw(){seen=[this.meshes===meshes,...Object.values(this.meshes).map(m=>m.count)];return ok}};`);
  run(cut('function designPicture(key)','const galState ='));const same=()=>assert.deepEqual([...run('[view.meshes===meshes,view.cam===cam,view.off[0],view.lines.a,...Object.values(meshes).map(m=>m.count)]')],[true,true,1,1,9,4,5,0]);
  assert.equal(run('designPicture()'),'data:image/webp');assert.deepEqual([...run('seen')],[true,9,0,0,0]);same();
  for(const [set,back,want] of [['missing=3','missing=0',null],['ok=false','ok=true',null],['lost=true','lost=false',null],['lit=0','lit=200','']]){run(set);assert.equal(run('designPicture()'),want,set);same();run(back);}
  assert.equal(run("designPicture('gone')"),null);
+ run("var box;const union=xfUnion;xfUnion=b=>(box=b,union(b));view.fleetCache=new Map([['m',{meshes:{struct:{count:9,bb},trialTarget:{count:9,bb:[-40,-40,-40,40,40,40]}},center:[0,0,0]}]]);designPicture('m')");assert.equal(run('box.length'),1,'the target of the trial is no part of the ship');
 });
