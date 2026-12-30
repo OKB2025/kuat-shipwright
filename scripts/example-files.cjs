@@ -121,7 +121,7 @@ function readNames(root){const f=namesPath(root);return fs.existsSync(f)?JSON.pa
 function nameExamples(root,manifest,designs,blueprints){
  const names=readNames(root),was=new Map();
  for(const key of Object.keys(blueprints)){const n=names[key]?.name,l=blueprints[key].listing;if(l&&n)was.set(manifest.ships[key]?.listing?.name||l.name,n);}
- for(const key of Object.keys(blueprints)){const n=names[key],b=blueprints[key];if(!n||!b.listing)continue;b.listing={...b.listing,name:n.name,short:n.short};b.variant={...b.variant,name:n.name};}
+ for(const key of Object.keys(blueprints)){const n=names[key],b=blueprints[key];if(!n||!b.listing)continue;const same=b.listing.name===n.name;b.listing={...b.listing,name:n.name,short:n.short};if(!same||b.variant)b.variant={...b.variant,name:n.name}/* only where the design file says another */;}
  for(const [key,d] of Object.entries(designs)){const n=names[key]?.name;if(n){d.name=n;if(d.p&&!d.variantOf)d.p={...d.p,name:n};}
   for(const k of ['air','ground'])if(Array.isArray(d[k])&&d[k].some(r=>was.has(r?.name)))d[k]=d[k].map(r=>was.has(r?.name)?{...r,name:was.get(r.name)}:r);}
 }
