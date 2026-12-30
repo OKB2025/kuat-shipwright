@@ -92,7 +92,7 @@ const noGuns = v => { for (const m of v.p.guns.flat()) v.mods[m] = 0; }, noLegs 
 test('what a loss leaves: a leg, a leg and the guns, the guns, more than half of the legs', () => {
  const one = hurt(v => noLegs(v, [1]));assert.equal(one.u.fixed, true);assert.notEqual(one.u.id, one.home.id);assert.equal(one.u.n, 1);
  const two = hurt(v => noLegs(v, [0, 3]));assert.equal(two.u?.fixed, true, 'half of them');assert.ok(hurt(v => noLegs(v, [0, 1, 2])).q.gone != null, 'three of four');assert.ok(hurt(v => { noGuns(v);noLegs(v, [2]); }).q.gone != null, 'nothing left to fight with');
- const bare = hurt(noGuns);if (bare.q.gone == null) { assert.ok(!bare.u.fixed);assert.deepEqual(plain(G.gunsOf(bare.u)), {up: 4 * (bare.u.n - 1), all: 4 * bare.u.n}); }
+ const bare = hurt(noGuns);if (bare.q.gone == null) { assert.ok(!bare.u.fixed);const left = q => q.v ? bare.u.body.guns.flat().filter(m => q.v.mods[m] > 0).length : 4;assert.equal(left(bare.q), 0);assert.deepEqual(plain(G.gunsOf(bare.u)), {up: bare.u.line.filter(q => q.gone == null).reduce((n, q) => n + left(q), 0), all: 4 * bare.u.n}); }/* 2026-12-30 (docs/doors-that-open-2026-12-30.md) counted on the vehicles: was 4 × (n − 1), and with the AT-AT's side doors the same shots take one gun of the other as well */
 });
 
 test('a gun that is lost does not fire: the platoon\'s fire and its strength go by the guns it has', () => {
