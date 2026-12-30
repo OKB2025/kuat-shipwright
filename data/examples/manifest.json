@@ -3050,6 +3050,40 @@
     "sha256": "02190d512e4a33c5af291c2764c93e2f34fe17fd864c800b7d36db26325bca3d"
    }
   },
+  "tie_rc": {
+   "design": {
+    "sha256": "3adbfcf6d32a281169b0b6e417aa0c3ed9bda503c76f4897fcd2d4b779f4a9fd",
+    "jsonSha256": "65160d51dd2a4d934b5b167005dd0135d06d8c2e30fdb54efdc943c75ed62c20",
+    "blueprintSha256": "28dad75696a1eb3a4a478f5d365006cd93b8668770e46d7dbef964349e133626"
+   },
+   "listing": {
+    "name": "TIE/rc 偵察機（TIE/rc Starfighter）",
+    "faction": "empire",
+    "len": 7.24,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "689782b2fa37fd3b328ff4af627367df5490fe1e9b649c882c4d270d967e221f"
+   }
+  },
+  "tie_reaper": {
+   "design": {
+    "sha256": "7aa891f4b3df7b0dcc705bb73ddd9fb008377f0ff1ffb3377ca8623ebbedac66",
+    "jsonSha256": "f0517e70ec744f1767b9577424f9c9e537a273f0cf5eea404b31f88754ff1f60",
+    "blueprintSha256": "6e5b57c8e536c3b5ab803735db1bf32b9e1f56e47c6f431241ea2c0ecd0c32f3"
+   },
+   "listing": {
+    "name": "TIEリーパー（TIE/rp 強襲揚陸艇）",
+    "faction": "empire",
+    "len": 24.2,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "71392feaa3648ee0cbb551bc8ecf23a94153b824839983c8dc0315c06b587d2c"
+   }
+  },
   "tie_sa": {
    "design": {
     "sha256": "14335766921d7cf883bff385531a31101fea6bf169ecf61332ecd53d055b72bc",
@@ -3065,6 +3099,23 @@
    },
    "craft": {
     "sha256": "5713bcc1b72e12c64cba11b03d2220dabbf457fa48d3f991b73aaf30bb703709"
+   }
+  },
+  "tie_striker": {
+   "design": {
+    "sha256": "992531eda208325c0b2be4d762cde0d08131f2ff6dfb0e432da84d298508e3a1",
+    "jsonSha256": "0acd24198008bdb7cb9f2a6526467c3e6389f0f5d9ef28fa9788daec24d7f5b2",
+    "blueprintSha256": "8f4533b2c847e0a49320bd0b13c47b3e2b7bfb60564f6447e289f1639753010b"
+   },
+   "listing": {
+    "name": "TIEストライカー（TIE/sk x1）",
+    "faction": "empire",
+    "len": 17.18,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "6ead8b6339c352d0a560ccc84e542cadc455ea8d6415658e09306bbe5edff935"
    }
   },
   "ton_falk": {
@@ -3362,6 +3413,23 @@
    },
    "craft": {
     "sha256": "77a76dd87a013556755cd8a1ba45dee97a4778b00259f8430402ed3a42d3ee1b"
+   }
+  },
+  "zeta_cargo_shuttle": {
+   "design": {
+    "sha256": "ee3938e1e22aefed0884196a08337ac4d136b76ea21d9614632dac43b2d7fae2",
+    "jsonSha256": "cf3d3d9510fde08b30b56259c2f1fcd9ca23ef662e85026190a414bdc2083c71",
+    "blueprintSha256": "2e2ff2d0ea04aaccee05587f62952885c97e6b67bc895d042550ec743f73c0a4"
+   },
+   "listing": {
+    "name": "ゼータ級重貨物シャトル（ゼータ級貨物シャトル）",
+    "faction": "empire",
+    "len": 35.68,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "9c9dd79d02463d5aa93e37854eaab1c802f58e2c5c36e0285ad63c0897625956"
    }
   },
   "zeta_carryall": {
