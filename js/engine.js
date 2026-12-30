@@ -1143,7 +1143,7 @@ const handDB = () => new Promise(resolve => {
   try { const rq = indexedDB.open(HAND_DB, 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('rec'); } catch (e) {} }; rq.onsuccess = () => fin(rq.result); rq.onerror = rq.onblocked = () => fin(null); } catch (e) { fin(null); }
 });
 const handRun = (db, mode, fn) => new Promise(resolve => { try { const tx = db.transaction('rec', mode); let out = null; fn(tx.objectStore('rec'), v => { out = v; }); tx.oncomplete = () => resolve({out}); tx.onerror = tx.onabort = e => { e?.preventDefault?.(); resolve(null); }; } catch (e) { resolve(null); } });
-async function handOver(job) {
+async function passShipOn(job) {
   const t0 = now(), idle = () => !!ship && !queue.length && !trialHold && !figuresOwed && stateGen === job.gen && lastStats?.gen === shipGen && !!lastStats.profile && !C.solidFault(); let ok = false;
   const db = idle() && !ship._surfaceSource ? await handDB() : null;
   if (db) try {
@@ -1157,7 +1157,7 @@ async function handOver(job) {
   } finally { db.close(); }
   post({type: 'handOver', id: job.id, ok, ms: now() - t0});
 }
-async function takeOver(job) {
+async function takeShipOver(job) {
   const t0 = now(), db = await handDB(), take = async k => (await handRun(db, 'readwrite', (s, set) => { const q = s.get(k); q.onsuccess = () => { set(q.result); s.delete(k); }; }))?.out; let ok = false;
   if (db) try {
     const rec = await take('ship');
@@ -1489,8 +1489,8 @@ async function pump() {
         else if (job.type === 'trialEnd') { trialHold = null; await figuresOwedPass(); }
         else if (job.type === 'op') handleOp(job);
         else if (job.type === 'hullPlates') { if (ship && stateGen != null && view.plates) await platesPass(); }
-        else if (job.type === 'handOver') await handOver(job);
-        else if (job.type === 'takeOver') await takeOver(job);
+        else if (job.type === 'handOver') await passShipOn(job);
+        else if (job.type === 'takeOver') await takeShipOver(job);
         else if (job.type === 'ping') post({type: 'pong', id: job.id});
       });
     }
@@ -1635,7 +1635,7 @@ function fail() {
   } else inline();
   const h = handlers.restart; if (h) h();
 }
-// 2026-12-30 One Worker for another, with the ship on the stocks taken over (handOver, takeOver above): true when the new one stands where the old one stood. What is posted meanwhile waits and is then done by whichever is there.
+// 2026-12-30 One Worker for another, with the ship on the stocks taken over (passShipOn, takeShipOver above): true when the new one stands where the old one stood. What is posted meanwhile waits and is then done by whichever is there.
 // Not while an answer is owed, nor where there is no store on the device: then nothing has changed. A new Worker that finds no record is sent the whole design, as after a restart.
 let renewing = false;
 async function renew(gen) {
