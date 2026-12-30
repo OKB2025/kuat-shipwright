@@ -706,7 +706,8 @@ function openedFigures(job) {
 const OWN_MS = 3000;/* ★ of work, from which on they are worth keeping */
 function ownPrint(s) {
   const sorted = v => { if (Array.isArray(v)) return v.map(sorted); if (!v || typeof v !== 'object') return v; const o = {}; for (const k of Object.keys(v).sort()) o[k] = sorted(v[k]); return o; };
-  const {nextId, saveId, ...design} = JSON.parse(C.publicJSON(s)), t = JSON.stringify(sorted(design)); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  const {nextId, saveId, ...design} = JSON.parse(JSON.stringify(C.serialize(JSON.parse(C.publicJSON(s)))))/* as a file holds it: which body a part stands on is found anew at each opening (forgetPlacementBody) */; for (const f of design.fits || []) if (f.float === false) delete f.float;
+  const t = JSON.stringify(sorted(design)); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
   return 'f:' + (a >>> 0).toString(36) + (b >>> 0).toString(36) + ':' + t.length;
 }
 async function ownFigures(job) {
