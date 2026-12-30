@@ -13,16 +13,6 @@ run(`const LocalExamples={sha:()=>'',at:()=>'here'},C=Core,R=Rts,esc=s=>String(s
 const a=app.indexOf('function voyEmbarkedSources()'),b=app.indexOf('// ---- the order of battle of one ship',a);
 assert.ok(a>=0&&b>a);run(app.slice(a,b));run(app.slice(app.indexOf('const EXAMPLES = Object.entries('),app.indexOf('const titleState = ')));/* 2026-12-27 the lists fold by kind and faction: the harness loads that section too */
 
-test('custom design and source labels translate without changing their stored names',()=>{
- const before=run('JSON.stringify({ship,saves:voy.saves})');
- translatedHTML(run('voyEmbarkedDesignOptions({craft:"xwing",design:{name:"Xウイング"}})'));
- translatedHTML(run('voySquadTypeOptions({craft:"xwing"})'));
- assert.equal(run('JSON.stringify({ship,saves:voy.saves})'),before);
- assert.equal(context.KSI18n.t('私の試作艇Ω（編成時の設計）'),'私の試作艇Ω (Assigned Design)');
- assert.equal(context.KSI18n.t('私の試作艇Ω（設計中）'),'私の試作艇Ω (Current Draft)');
- for(const source of ['設計を読み込み中…','設計した機体・小型艦を読み込めません'])translated(source);
-});
-
 test('air group, wing and squadron headings stay distinct and retain their numbers',()=>{
  for(const group of [1,3,99])for(const wing of [1,7,99]){
   assert.equal(context.KSI18n.t(`第${group}飛行団`),`Air Group ${group}`);
@@ -32,18 +22,7 @@ test('air group, wing and squadron headings stay distinct and retain their numbe
  assert.equal(context.KSI18n.t('飛行団'),'Air Group');
  assert.equal(context.KSI18n.t('第1合同任務群飛行団'),'CTF-1 Air Group');
  assert.equal(context.KSI18n.t('第12戦闘中隊'),'Fighter Squadron 12');
- translatedHTML(run('voySquadronsHTML([{craft:"xwing",n:12,groupNo:3,wingNo:7},{craft:"tie_ln",n:6,groupNo:4,wingNo:2}],null)'));
 });
-
-test('actual assignment guidance explains snapshots, hierarchy and hangar limits in English',()=>{
- const notes=Array.from(app.matchAll(/<p class="note">([^<`\n]+)<\/p>/g),m=>m[1]).filter(text=>/^(飛行団 →|自分で保存した設計を追加すると|格納区画に入っても、出入口)/.test(text));
- assert.equal(notes.length,3,'all three assignment guidance paragraphs are tested');
- const outputs=notes.map(translated);
- assert.match(outputs[0],/air groups, wings, and squadrons/i);
- assert.match(outputs[1],/editing or deleting the source design does not change/i);
- assert.match(outputs[2],/fit through the hangar hatch/i);
-});
-
 
 test('battle lists translate the parent air group, nested wing and its squadrons together',()=>{
  const html=run(`(()=>{
@@ -55,3 +34,4 @@ test('battle lists translate the parent air group, nested wing and its squadrons
  translatedHTML(html);
  assert.match(html,/第3飛行団/);assert.match(html,/第7飛行隊/);assert.match(html,/第1戦闘中隊/);
 });
+// 2026-12-30 (user「航空隊の編成や地上部隊は数を入れるのではなく部隊単位で入れる」; docs/battle-prep-2026-12-30.md): the rows of squadrons and the notes under them left the preparation, and their English checks with them.

@@ -7,13 +7,20 @@ const {C,R,F}=vm.runInContext('({C:Core,R:Rts,F:YardFleetData})',cx),near=(a,b,e
 const source=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples/'+k+'.json.gz')))),prepared=k=>{cx.raw=zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'prepared.json.gz'))).toString();return vm.runInContext('JSON.parse(raw).profile',cx);};
 const SHIPS={vindicator:{fits:{single40:4,quad200:11,pd:14},engines:5,gen:4,air:72,TT:120},enforcer:{fits:{triple25F:4,quad500:3,ionL500MT:6,pd:10},engines:6,gen:5,air:36,TT:191}};
 
-test('the frigate-size triple turret is the listed 25 TT triple at .63 of its size, offered to every design',()=>{
- const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = [')),en=read('js/lang-en.js'),a=C.FITS.triple25,b=C.FITS.triple25F,A=C.REFERENCE_ASSETS[a.asset],B=C.REFERENCE_ASSETS[b.asset],k=.63;
+test('the 25 TT triple turret, 34 m long, is offered to every design; its shape is sheet 54 at .63 of its size',()=>{
+ const line=read('js/app.js').split('\n').find(l=>l.startsWith('const WEAPONS = [')),en=read('js/lang-en.js'),b=C.FITS.triple25F,A=C.REFERENCE_ASSETS.r24_triple25,B=C.REFERENCE_ASSETS[b.asset],k=.63;
  assert.ok(line.includes('...(C.SCALED_GUN_KEYS||[])'),'in the weapon list');assert.deepEqual([...C.SCALED_GUN_KEYS],['triple25F']);assert.equal(!!b.catalogHidden,false);
  for(const t of [b.name,b.short,b.desc])assert.ok(en.includes(JSON.stringify(t)+':'),'in English: '+t);
- A.size.forEach((v,i)=>near(B.size[i],v*k,1e-9,'size '+i));near(b.fm,33.6,.1,'length');assert.ok(b.mass<a.mass*k,'lighter');near(b.cost/a.cost,k**3,1e-3,'price');near(b.crew,a.crew*k**3,.5,'crew');
+ A.size.forEach((v,i)=>near(B.size[i],v*k,1e-9,'size '+i));near(b.fm,33.6,.1,'length');
  A.barrelCenters.forEach((q,i)=>{near(B.barrelCenters[i].boreRadiusM,q.boreRadiusM*k,1e-9,'bore');q.muzzle.forEach((v,j)=>near(B.barrelCenters[i].muzzle[j],v*k,1e-9,'muzzle'));});
- assert.equal(b.tt,a.tt,'the same shot');assert.ok(b.gunRule.rangeM<a.gunRule.rangeM,'a shorter barrel reaches less far');assert.ok(A.data&&B.data===A.data,'the mesh is the listed gun\'s own');
+ assert.equal(b.tt,75);assert.ok(A.data&&B.data===A.data,'the mesh is the sheet\'s own');
+});
+// 2026-12-31 (user「通常のはサイズが間違ってたみたいだから削除で」)
+test('the 53 m one is no gun any more: a saved design gets the 34 m one in the same place, and says how many',()=>{
+ assert.equal(C.FITS.triple25,undefined);assert.ok(!C.R24_NEW_GUN_KEYS.includes('triple25'));assert.equal(C.FITS.triple25F.name,'25TT 3連装ターボレーザー');assert.equal(Object.values(C.FITS).filter(d=>/^25TT 3連装/.test(d.name)).length,1);
+ const old=source('enforcer'),now=C.deserialize(copy(old));assert.equal(now.resizedGuns,undefined);for(const f of old.fits)if(f.k==='triple25F')f.k='triple25';
+ const s=C.deserialize(copy(old)),guns=l=>copy(l.filter(f=>f.k==='triple25F').map(f=>({p:f.p,n:f.n,a:f.a,float:!!f.float})));assert.equal(s.resizedGuns,4);assert.deepEqual(guns(s.fits),guns(now.fits));assert.ok(!JSON.stringify(C.serialize(s)).includes('"triple25"'));
+ const app=read('js/app.js');assert.ok(app.includes("'resizedGuns'")&&/s\.resizedGuns; delete s\.resizedGuns/.test(app),'the page says it once');
 });
 
 for(const [key,want] of Object.entries(SHIPS))test(key+': guns of the weapon list, engines, generation, craft and troops of the notes, on the hull the Immobilizer 418 has',()=>{
