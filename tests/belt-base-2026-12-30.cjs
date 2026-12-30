@@ -60,6 +60,12 @@ test('the ship that sent the boats is lost: they still board, and the battle goe
  R.stormTick(w, .25);assert.equal(t.boarding?.side, 0);assert.ok(t.boarding.aboard > 0);assert.ok(t.boarding.name === undefined);for (let i = 0; i < 40; i++) R.tick(w, .25);assert.ok(w.time > 0);
 });
 
+test('the ship that sent the boats was taken meanwhile: its men win the base for their own side, not for the ship\'s new one', () => {
+ const w = world([troopShip(1)], [ship('nebulon_b', 1)]), t = base(w), u = of(w, 0)[0];u.side = 1;u.team = 1;
+ t.boarding = {by: u.id, side: 0, goal: 'capture', crew: false, storm: true, aboard: 900, sent: 900, crossed: 900, lostA: 0, lostD: 0, dC: 0, dT: 0, dS: 0, d0: 1, qA: 1, qC: 1, qT: 1, path: [3], need: 1, comp: 1, prog: 1, held: 1e9, phase: 'fight', t0: 0, cut: false};
+ for (let i = 0; i < 400 && t.boarding; i++) R.tick(w, .25);assert.equal(t.side, 0);assert.equal(t.team, 0);assert.equal(R.siegeInfo(w).base.side, 0);
+});
+
 test('the base stays where it is: it neither jumps, joins a group, is towed, sent to the rear nor scuttled', () => {
  const w = world([troopShip(1)], [troopShip(2)]), t = base(w), g = w.groups.get(t.group), other = [...w.groups.values()].find(h => h.side === 1 && h !== g), far = w.sector.systems.find(s => s.id).id;
  assert.equal(R.orderJump(w, g.id, far).ok, false);assert.equal(R.mergeGroups(w, other.id, g.id), false);t.out = '電源喪失';assert.equal(R.orderRecover(w, t.id).ok, false);assert.equal(R.orderScuttle(w, t.id).ok, false);

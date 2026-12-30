@@ -32802,7 +32802,7 @@ function boardSabotage(w, t, b) {
  event(w, `${t.name} の艦内で破壊工作（${n} 区画の設備を破壊）`, {side: b.side, sys: t.sys});boardBack(w, t, b, `破壊工作 ${n} 件を完了`);
 }
 function boardCapture(w, t, b, why) {
- const u = b.storm ? stormOf(w, t, b).ship || w.units.get(b.by) : w.units.get(b.by), s = Math.max(0, b.aboard), cm = t.p.crewMax ?? t.p.crewNeed ?? 0;
+ const from = w.units.get(b.by), u = b.storm ? stormOf(w, t, b).ship || (from?.side === b.side ? from : {id: b.by, side: b.side, team: b.side, sys: t.sys, name: from?.name || t.name}/* the ship they came from is the enemy's now */) : from, s = Math.max(0, b.aboard), cm = t.p.crewMax ?? t.p.crewNeed ?? 0;
  t.prisoners = Math.round((t.crew || 0) + (t.troops || 0));t.boarding = null;
  // troops not yet across go back to their quarters
  if (u?.tractor?.target === t.id && u.tractor.wait > 0) { boardReturn(u, b.crew, u.tractor.wait); u.tractor.wait = 0; }
@@ -32815,8 +32815,8 @@ function boardCapture(w, t, b, why) {
 function boardEnd(w, t, b, how) {
  const u = w.units.get(b.by);t.boarding = null;
  blog(w, t.sys, how === 'back' ? `${t.name}：移乗部隊が帰艦（損失 ${Math.round(b.lostA)} 名）` : `${t.name}：取り残された移乗部隊 ${Math.round(Math.max(0, b.aboard))} 名が捕虜に`, u || t);
- if (how !== 'back' && u) event(w, `${u.name} の移乗攻撃は失敗（${t.name}）`, {side: u.side, sys: t.sys});
- else if (u) event(w, `${u.name} の移乗部隊が ${t.name} から帰艦（${b.why || ''}）`, {side: u.side, sys: t.sys});
+ if (how !== 'back' && u) event(w, `${u.name} の移乗攻撃は失敗（${t.name}）`, {side: b.storm ? b.side : u.side, sys: t.sys});
+ else if (u) event(w, `${u.name} の移乗部隊が ${t.name} から帰艦（${b.why || ''}）`, {side: b.storm ? b.side : u.side, sys: t.sys});
  if (u?.tractor?.mode === 'capture' && u.tractor.target === t.id) releaseTractor(w, u, '移乗部隊を収容');
 }
 // The beam let go (ordered, broken, lost): troops still waiting go back to their quarters; boarders aboard are cut off.

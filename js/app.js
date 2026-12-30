@@ -13658,7 +13658,7 @@ function missionSideRender(){
  side.scrollTop=top;}
 async function missionFleetGo(){
  const key=mm.fleetSys;hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;
- if(Rts.REGIONS[key])s.region=key;const bt=Galaxy.BATTLES[key];if(bt){if(s.own!==bt.own){s.own=bt.own;s.sel={};voyEnsureDesigns(voyOb(s.own));}s.foe=bt.foe;}voyRenderSetup();}
+ if(Rts.REGIONS[key]){if(s.region!==key&&s.siege)s.siege.sys=null;/* 2026-12-30 a planet of the area before */s.region=key;}const bt=Galaxy.BATTLES[key];if(bt){if(s.own!==bt.own){s.own=bt.own;s.sel={};voyEnsureDesigns(voyOb(s.own));}s.foe=bt.foe;}voyRenderSetup();}
 
 // ---------- space battle ----------
 // The flagship is flown with the trial controls; escorts and the enemy fight on
@@ -17468,12 +17468,14 @@ async function voyExampleFigures(previous,source){
  if(!f?.profile)return null;const p=C.emptyDesignProfile(f.profile),d={...previous,key:source,name:p.name||previous.name,cls:f.cls??previous.cls,p,info:f.info?R.withDoctrine(f.info,voyDoctrineOf(previous.base||source)):previous.info,doctrineSet:!!previous.doctrineSet,anyFaction:false,model:voyModelNow(p),planned:f.planned||null,src:'example'};
  if(voyProfileStale(d))return null;fleet.figures.set(source,f.profile);return d;
 }
+// 2026-12-30 One of the player's own that was saved again since it was made ready: the design of before.
+function voySaveStale(source,d){const r=d.src==='save'&&/^save:/.test(source)?findSave(voy.saves,source):null;return !!r&&d.key!==voySaveKey(r);}
 async function voyPrepare(source) {
  // source: 'current' | 'save:<id>' | example key
  const previous=voy.designs.get(source);
  // (the ship on the drawing board, whose doctrine was changed since it was prepared: the same ship, used as it says now)
  if (source==='current'&&previous?.plain&&ship&&previous.plain===voyPlainKey(ship)){previous.info=R.withDoctrine(previous.info,ship.doctrine);previous.doctrineSet=!!C.cleanDoctrine(ship.doctrine);}
- if (previous&&!voyProfileStale(previous)) return previous;
+ if (previous&&!voyProfileStale(previous)&&!voySaveStale(source,previous)) return previous;
  if (voy.pending.has(source)) return voy.pending.get(source);
  const job = (async () => {
   // 2026-12-28 (user「先に置いて計算はバックグランドで動かすようにして」, docs/battle-start-2026-12-28.md) An example's figures ship with the game: a battle takes them without its 3D model, which is made in the background (it used to wait
@@ -18343,10 +18345,11 @@ const VOY_FORTS = [[1, '小要塞'], [2, '要塞'], [3, '大要塞（軌道砲�
 const voySiegePlanets = S => S.systems.filter(x => x.pop > 0 && x.planet?.kind !== 3 && !R.beltOnly?.(x));
 // 2026-12-30 (docs/belt-base-2026-12-30.md) The worlds held by a base in their ring of asteroids, and what such a base can be: the Golan, the orbital port or a station of the player's own.
 // A siege of such a world is one for its base, however it came to be chosen.
-function voyBeltSettle(s) { const g = s.siege;if (!g || g.base || !R.beltOnly) return;const S = voySector(s);if (R.beltOnly(S.systems[g.sys]) || !voySiegePlanets(S).length && voyBeltWorlds(S).length) s.siege = R.normalizeSiege({...g, base: R.BELT.design}); }
+// A station of the player's own that is no longer saved gives way to the usual one.
+function voyBeltSettle(s) { const g = s.siege;if (g?.base && /^save:/.test(g.base) && voy.saves && !findSave(voy.saves, g.base)) g.base = R.BELT.design;if (!g || g.base || !R.beltOnly) return;const S = voySector(s);if (R.beltOnly(S.systems[g.sys]) || !voySiegePlanets(S).length && voyBeltWorlds(S).length) s.siege = R.normalizeSiege({...g, base: R.BELT.design}); }
 const voyBeltWorlds = S => R.beltOnly ? S.systems.filter(R.beltOnly) : [];
 const voyBeltKey = d => d.src === 'save' ? 'save:' + d.saveId : d.key;// one of the player's own by its save, whichever state of it is the newest
-const voyBeltDesigns = () => [...new Set(voy.designs.values())].filter(d => d.p?.cls?.station && !d.p.cls.ground && !d.paint && (d.src === 'save' ? d.saveId && !voyIsGuest(d.saveId) : ['golan_m3185', 'orbital_spaceport'].includes(d.key)));
+const voyBeltDesigns = () => [...new Set(voy.designs.values())].filter(d => d.p?.cls?.station && !d.p.cls.ground && !d.paint && (d.src === 'save' ? d.saveId && !voyIsGuest(d.saveId) && (voy.saves || []).some(r => voySaveKey(r) === d.key) : ['golan_m3185', 'orbital_spaceport'].includes(d.key)));
 const voyLanderRows = air => (air || []).filter(q => q.n > 0 && C.craftLift(q.craft));
 function voySiegeForce(ships) {
  const f = {troops: 0, vehicles: 0, landers: 0, down: 0/* 2026-12-27 ships that land themselves */};
@@ -18569,7 +18572,7 @@ function voyQuickHTML(s, a, b, foe, word) {
 }
 // Why the fleet cannot sail as it stands, in a line.
 function voyWhyNot(s) {
- const ships = voySortieShips(s), n = voyFoeTgs(s).reduce((k, t) => k + t.ships.length, 0), t = voyShipsTotals(ships), cap = VOY_SCALES[s.scale], why = !ships.length ? '自軍の任務群がありません' : !n ? '敵の任務群がありません' : Math.max(ships.length, n) > VOY_SHIP_CAP ? `${ships.length > VOY_SHIP_CAP ? '自軍' : '敵'}が${VOY_SHIP_CAP}隻を超えています。任務群を外してください` : t.people > cap.people || t.supply > cap.supply ? '編成枠を超えています。詳しい条件で枠を広げるか、任務群を外してください' : '', left = new Set([...ships, ...voyFoeTgs(s).flatMap(x => x.ships)].filter(sh => voyProfileStale(voyShipDesign(sh))).map(sh => sh.key)).size;
+ const ships = voySortieShips(s), n = voyFoeTgs(s).reduce((k, t) => k + t.ships.length, 0), t = voyShipsTotals(ships), cap = VOY_SCALES[s.scale], why = !ships.length ? '自軍の任務群がありません' : !n ? '敵の任務群がありません' : s.siege?.base && !voyBeltWorlds(voySector(s)).length ? '小惑星帯の基地を置ける惑星がありません。戦域「ボサウイ」を選んでください' : Math.max(ships.length, n) > VOY_SHIP_CAP ? `${ships.length > VOY_SHIP_CAP ? '自軍' : '敵'}が${VOY_SHIP_CAP}隻を超えています。任務群を外してください` : t.people > cap.people || t.supply > cap.supply ? '編成枠を超えています。詳しい条件で枠を広げるか、任務群を外してください' : '', left = new Set([...ships, ...voyFoeTgs(s).flatMap(x => x.ships)].filter(sh => voyProfileStale(voyShipDesign(sh))).map(sh => sh.key)).size;
  if (!why && left && voy.pending.size) return `<p class="note" role="status">艦の性能を準備しています（あと${num(left)}種）。終わると出撃できます。</p>`;
  return why ? `<p class="note bad" role="status">${why}</p>` : '';
 }
@@ -18608,7 +18611,7 @@ function voyScenarioHTML(s) {
   <p class="note">シナリオは両軍の編成（出撃させる任務群）・配置・AI・勝利条件・コスト上限・乱数シードをまとめて保存します。同じシナリオを同じシードで始めると、同じ初期条件で戦えます。保存した自作の設計は JSON に含めて書き出し、読み込んだ端末に無ければ設計図として追加します（設計中の艦は含まれないので、保存してから使ってください）。</p></section>
   ${sideCard(0)}${sideCard(1)}
   <section class="voy-card"><h3>勝利条件</h3><div class="voy-row"><label>撃破判定<select data-scvic="breakAt">${VOY_BREAK.map(([v, t]) => `<option value="${v}" ${Math.abs(s.victory.breakAt - v) < 1e-9 ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><label>制限時間<select data-scvic="timeLimit">${VOY_TIME.map(([v, t]) => `<option value="${v}" ${s.victory.timeLimit === v ? 'selected' : ''}>${esc(v || !s.siege ? t : `指定なし（惑星攻略戦は${R.SIEGE.timeLimit / 3600}時間）`)}</option>`).join('')}</select></label></div>
-   ${s.siege?.base ? '<p class="note">基地を持つ側が惑星を支配します。攻撃側の艦隊が撃破判定を下回るか、制限時間が来ると、防御側の勝利です。防御側の艦隊が撃破判定を下回っても、戦いは続きます。</p>' : `
+   ${s.siege?.base ? '<p class="note">基地を持つ側が惑星を支配します。攻撃側の艦隊が撃破判定を下回るか、防御側が基地を持ったまま制限時間が来ると、防御側の勝利です。防御側の艦隊が撃破判定を下回っても、戦いは続きます。</p>' : `
    <p class="note">${s.siege ? '惑星攻略戦では、攻撃側は目標をすべて奪えば勝利、防御側は制限時間まで惑星を守り切れば勝利です。揚陸作戦中でなければ、攻撃側の艦隊が撃破判定を下回るか、戦える艦がなくなった場合も防御側の勝利です。防御側の艦隊が撃破判定を下回っても、戦いは続きます。' : '撃破判定を下回るか、戦える艦がなくなった側の負けです。時間切れになると、各軍の開戦時の戦力を100%として、残存戦力の割合を比べます。差が5ポイント以内なら引き分け、それを超えたら割合の高い側の勝利です。'}</p>`}</section>
   <section class="voy-card"><h3>コスト上限</h3><div class="voy-row"><label class="sc-check"><input type="checkbox" data-sccost="on" ${lim.on ? 'checked' : ''}>上限を設ける</label><label>上限（億 cr）<input type="number" data-sccost="value" min="0" step="0.5" value="${lim.value ? +(lim.value / 1e8).toFixed(2) : ''}" ${lim.on ? '' : 'disabled'}></label></div>
    <p class="vs-sub">自軍 ${voyCostText(costs[0]||{total:0})} · 敵軍 ${voyCostText(costs[1]||{total:0})}</p><p class="note">両軍とも出撃させる艦の費用（艦・艦載機・搭載艦）がこの上限以内でないと出撃できません。サンドボックスでは既定で上限なしです。</p></section>
@@ -18617,7 +18620,7 @@ function voyScenarioHTML(s) {
 }
 // JSON out: the scenario, with the player's saved designs it uses (so that it opens on another device).
 function voyScenarioExport(s) {
- const sc = voyScenarioOf(s);for (const sd of sc.sides) R.freeCadres(sd.fleet);/* 2026-12-28 the units of 編成 stay with this player; the file has what is in them */const ids = new Set(sc.sides.flatMap(sd => sd.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])])))).map(x => x.src).filter(x => /^save:/.test(x)).map(x => x.slice(5)));
+ const sc = voyScenarioOf(s);for (const sd of sc.sides) R.freeCadres(sd.fleet);/* 2026-12-28 the units of 編成 stay with this player; the file has what is in them */const ids = new Set(sc.sides.flatMap(sd => sd.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])])))).map(x => x.src).filter(x => /^save:/.test(x)).map(x => x.slice(5)));if (/^save:/.test(sc.siege?.base || '')) { const r = findSave(voy.saves, sc.siege.base);if (r) ids.add(r.id); }/* 2026-12-30 the base in the ring */
  const designs = (voy.saves || []).filter(r => ids.has(r.id));return JSON.stringify(R.storedDesignsOut({...sc, designs}), null, 1);
 }
 async function voyScenarioImport(text) {
@@ -18628,7 +18631,7 @@ async function voyScenarioImport(text) {
  // Saved designs carried in the file are added to the designs on this device when missing.
  const recs = Array.isArray(raw.designs) ? raw.designs.filter(r => r && typeof r.id === 'string' && /^[\w-]{1,80}$/.test(r.id) && r.kind === 'ship' && typeof r.data === 'string') : [];
  if (recs.length) { const have = new Set((await Store.list().catch(() => [])).map(r => r.id));let n = 0; for (const r of recs) if (!have.has(r.id)) { try { await Store.save(await voyDesignRecord(r)); n++; } catch (e) { console.warn('design not added', r.id, e.message); } } if (n) { voy.saves = await Store.list().catch(() => voy.saves); fleet.saves = voy.saves; toast(`設計図 ${n} 件を追加しました`); } }
- voyApplyScenario(sc);voyObChanged();return true;
+ voyApplyScenario(sc);voyObChanged();if (sc.siege?.base) voyPrepareSaves();return true;
 }
 // ---------- 2026-12-28 a challenge: the player's fleet as a file for a friend, and a friend's fleet as the enemy (user「作り始める」, docs/challenge-fleet-2026-12-28.md) ----------
 // The checks are R.challengeOf / challengeHead / challengeIn (js/core.js); here the packing, the designs of the ships and the screen.
@@ -18915,7 +18918,7 @@ function voyBindSetup() {
    if ((k === 'own' || k === 'foe') && R.isCustomFaction(t.value)) s.ai[k === 'foe' ? 1 : 0].strategy = R.factionDef(t.value).strategy;
    // The faction of a fleet loaded from a scenario, or of a hand-made enemy, is only its label; the player's own fleet otherwise is kept per faction.
    if (k === 'own' && !s.ownOb) { s.sel = {}; voyEnsureDesigns(voySideOb(s, 0)); if (s.foeMode !== 'manual') s.foe = voyDefaultFoe(s); }
-   if (k === 'region') voyRegionSides(s);voyDraftSave();voyRenderSetup();return; }
+   if (k === 'region') { voyRegionSides(s);if (s.siege) s.siege.sys = null;/* 2026-12-30 a planet of the area before */ }voyDraftSave();voyRenderSetup();return; }
   if (t.dataset.voyrocks) { voyRocksSet(s, t.dataset.voyrocks, t.value); return; }
   if (t.dataset.voysiege) { voySiegeSet(s, t.dataset.voysiege, t.value); return; }
   if (t.dataset.pickfoe) { s.foeSel[t.dataset.pickfoe] = t.checked; voyDraftSave(); voyRenderSetup(); return; }
@@ -19196,6 +19199,8 @@ function voyBattleOrbat(ob, tgs, faction) { return R.battleOrbat(ob, tgs.map(t =
 async function voyStartBattle() {
  if(voyCraftPricesBlocked()){toast('機体の価格を更新中です');return;}
  const s = voy.setup;let sc=voyScenarioOf(s);
+ // 2026-12-30 The base in the ring of asteroids, one of the player's own: made ready first, in the state it was last saved in.
+ if(/^save:/.test(sc.siege?.base||'')){const k=sc.siege.base,r=findSave(voy.saves,k);let d=null;try{d=r&&await voyPrepare('save:'+r.id);}catch(e){console.warn('base not ready',k,e?.message||e);}if(voy.setup!==s||!voy.open)return;if(!d?.p?.cls?.station||d.p.cls.ground){s.siege=R.normalizeSiege({...s.siege,base:R.BELT.design});voyDraftSave();voyRenderSetup();toast('基地の設計図を読み込めません。基地をゴランに戻しました');return;}sc=voyScenarioOf(s);}
  // Refresh only the ships that will sail. A changed friendly profile can also
  // change the automatically generated enemy, so resolve its final roster too.
  for(;;){
