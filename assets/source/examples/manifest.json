@@ -303,9 +303,9 @@
   },
   "dreadnaught_vwing": {
    "file": "assets/source/examples/dreadnaught_vwing.json.gz",
-   "gzip_sha256": "1477b557484726cbca225688e3151c54ab9742251a07cfcf944979a42dcbebf1",
-   "source_sha256": "920c1d3bd2b602658d2b4f492432f1108b1fddb3b149c2090325a269eb79e611",
-   "source_bytes": 379896
+   "gzip_sha256": "9f497e2d6bf251a3aef2e6110113a60ac256c9f1ca5c955792eea1afa3c0547e",
+   "source_sha256": "ebf71605726280928e539ef7133392fefdbb6dd2b24eeea5d622a06d1a5fc377",
+   "source_bytes": 380136
   },
   "droch_boarder": {
    "file": "assets/source/examples/droch_boarder.json.gz",
@@ -591,15 +591,15 @@
   },
   "mc70": {
    "file": "assets/source/examples/mc70.json.gz",
-   "gzip_sha256": "29cfcb7c8a05427dea85b3cf6d3cd202993d896f74586e2024ed961c1f5621b2",
-   "source_sha256": "73a85f69870f91a220560b1d3738e6f53843a96465a1daf5672bb016db0803d0",
-   "source_bytes": 1282565
+   "gzip_sha256": "c9cb1198a3b3afe80f13655c61786700f58b7af44b7c8e2e53a7a441f8ab9dc6",
+   "source_sha256": "12b6fac4e97162f0f79f42175fcf8d9620115fa671cfe63e618165ad323ba57e",
+   "source_bytes": 1283146
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
-   "gzip_sha256": "0fa7b84337704b781ccc5fdf662232c8821b833df43010c92d47fdf12d5b07b8",
-   "source_sha256": "43726b2d2238675ce0a16ee343f56c3fb916c44374778b79ad2969e4a6e76e80",
-   "source_bytes": 687863
+   "gzip_sha256": "3d6599c3513599ad3018c61c2c81102dd45fbd43b3f381f961a379c306ccace6",
+   "source_sha256": "7439eab5ea406a902b9b019e47318ada188989d4e53fc1ef0f051360d4c703a3",
+   "source_bytes": 688095
   },
   "mtt": {
    "file": "assets/source/examples/mtt.json.gz",
@@ -621,9 +621,9 @@
   },
   "nebula": {
    "file": "assets/source/examples/nebula.json.gz",
-   "gzip_sha256": "67e3c28c89594e709e88467145817c8b9ad3c1b7d8480b74b7b9850e642403ab",
-   "source_sha256": "f8fdf7a20e8cdaa28f726f6b7f22584c6b4e5c86fec1c783d13246fbcdc77842",
-   "source_bytes": 723118
+   "gzip_sha256": "55e4f795dfb7156afb2d0041e025b4fb02c0db45d6514a3de52c63913601b735",
+   "source_sha256": "398e15b06f03bc51b46f7382681f77645eec50958191098c6d1df2207bdde5b5",
+   "source_bytes": 723699
   },
   "nebulon_b": {
    "file": "assets/source/examples/nebulon_b.json.gz",
@@ -657,9 +657,9 @@
   },
   "proclamator": {
    "file": "assets/source/examples/proclamator.json.gz",
-   "gzip_sha256": "bb22e22f402dcb58462f22164790f386f963642f6056b601d7627ce87dc3e45c",
-   "source_sha256": "6ee81fd2d4d0e56c3c074fcbc788260f347f4526f4b649904e7fc6545e05ef5e",
-   "source_bytes": 1625620
+   "gzip_sha256": "7bc2874d00d8369eee5896402ac55e66ed598350958b36499839b8ea948f50c2",
+   "source_sha256": "cb408beca74345c2381fb5feab1b71ac1d501df2d0a57ec1315eac050b7ee26f",
+   "source_bytes": 1626580
   },
   "procursator": {
    "file": "assets/source/examples/procursator.json.gz",
@@ -675,9 +675,9 @@
   },
   "provocator": {
    "file": "assets/source/examples/provocator.json.gz",
-   "gzip_sha256": "d1cc6def697394fafb0cc0b35a9884f63ddeef25d205fead7d7eba08346a485b",
-   "source_sha256": "c5189ee23a3895106468650c4a193206f3051a1b33e39cbef74e51dc1178056d",
-   "source_bytes": 597511
+   "gzip_sha256": "43c2e4ed9578500013401db3abd3420a80365c3a58ed7da9446dba226292a79a",
+   "source_sha256": "9b4820b859afc04460b47663ffb8edb579d01b7eded20a7e0c070911ea9a6bbf",
+   "source_bytes": 598471
   },
   "raider_ii": {
    "file": "assets/source/examples/raider_ii.json.gz",
@@ -693,9 +693,9 @@
   },
   "republic_sd": {
    "file": "assets/source/examples/republic_sd.json.gz",
-   "gzip_sha256": "06f18995249d790c13dc8960376fe10755acba55dcc0f1d3ed5b810520fb7608",
-   "source_sha256": "954b28e636b8ad3ab4661f85448b051dce4f009486ed7d6725be188a0f2de816",
-   "source_bytes": 348402
+   "gzip_sha256": "1d71acb386ee98f6c7474a2588c5510c92ebe87414996af819616a3cc0bf2af3",
+   "source_sha256": "eaa85538bcd5bd4e653363275949fd90fdc11f9b3870d6089c21eac1969d4414",
+   "source_bytes": 348983
   },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",
@@ -891,9 +891,9 @@
   },
   "venator": {
    "file": "assets/source/examples/venator.json.gz",
-   "gzip_sha256": "191a923a6083be4d25555b73a92f2e745d8feb17b52314aeca452079e9f52170",
-   "source_sha256": "36b8fa41f5f7ab9f5db46006282f92cb37918afaffa6b562afb9230683eaf21e",
-   "source_bytes": 771874
+   "gzip_sha256": "66a5ed911f3038a873172723599523a7dd4adbf2b71782bb3578b923213def5f",
+   "source_sha256": "1c4a55774d22a0b5aee7ba7d4d58ab9b0f10432579452348df6f26a73fa56c3c",
+   "source_bytes": 772590
   },
   "victory": {
    "file": "assets/source/examples/victory.json.gz",
