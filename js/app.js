@@ -13057,10 +13057,12 @@ function trialYardStart(s){
  for(let i=0;i<Y.n;i++){if(i%15!==5)continue;/* two stretches before one of the great hubs */const F=Gfx.yardFrame(Y,i),u=tv.dot(F[2],sun),v=-Math.abs(u-.42)+.25*tv.dot(F[0],sun);if(!best||v>best.v)best={v,i,F};}
  const {i,F}=best,P=Gfx.yardOut(Y,i,[-2e4,9500+L,86000]);return {P,R:trialFrame(tv.norm(tv.add(F[0],F[2],-.12)),F[1])};
 }
-// The start before the docks (the place about which Yards' rows stand): out in the street between them, a little over the nearest arc, looking along the row.
+// The start among the docks (Core Yards: they lie scattered about the place of the battles): beside one of them and a little over it, where the most others are in sight behind it.
 function trialDocksStart(s){
- const l=trialDocks(s)?Yards.list(s.key,s.planet.radius):null;if(!l)return null;const R0=s.planet.radius+Yards.of(s.key).high,L=trial.p.len,z=v=>v.p[2],row=l.filter(d=>d.by&&d.p[0]>0).sort((a,b)=>z(a)-z(b)),d=row.find(q=>q.kind==='arc'&&z(q)>-4e4)||row[0];if(!d)return null;
- const P=[d.p[0]-9000-L*2,R0+600+L*.3,z(d)-7000],up=tv.norm(P),f=tv.norm([.22,0,1]);return {P,R:trialFrame(tv.norm(tv.add(f,up,-tv.dot(f,up))),up)};
+ const l=trialDocks(s)?Yards.list(s.key,s.planet.radius):null;if(!l)return null;const L=trial.p.len,wayOf=(a,b)=>{const d=tv.sub(b,a),n=tv.len(d);return [tv.scale(d,1/n),n];};let best=null;
+ for(const d of l)if(d.by&&d.kind!=='port')for(let k=0;k<8;k++){const a=k*Math.PI/4,up=tv.norm(d.p),out=tv.add(tv.scale(d.F[0],Math.sin(a)),d.F[2],Math.cos(a)),P=tv.add(tv.add(d.p,out,d.r*1.75+L*2),up,2100+L*.3),[f]=wayOf(P,tv.add(d.p,up,900));
+  if(l.some(q=>tv.len(tv.sub(q.p,P))<q.r+1500+L))continue;let v=0;for(const q of l)if(q!==d){const [e,n]=wayOf(P,q.p);if(tv.dot(e,f)>.9&&n<15e4)v+=3e4/(3e4+n);}v+=.6*tv.dot(out,tv.norm(s.sun));if(!best||v>best.v)best={v,P,f,up};}
+ return best?{P:best.P,R:trialFrame(tv.norm(tv.add(best.f,best.up,-tv.dot(best.f,best.up)*.6)),best.up)}:null;
 }
 function trialStartAltitude(s){const st=trialStartOpt(),S=R.SPACE,r=s.planet.radius;return st.k==='edge'?S.radius*R.HYPER_SPACE.edgeInset-(r>S.bigBody?0:r):st.alt||null;}
 // How far the superlaser's full shot reaches the planet: from anywhere in the system's space (its far corner), whatever the body's size.

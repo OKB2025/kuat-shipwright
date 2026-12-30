@@ -27945,11 +27945,14 @@ return {RULES,DENSITY,WHERE,option,field,near,first,clear,mass,shotShare,hurt,un
 const Yards = (() => {
 'use strict';
 const {Number,Object,Array,Map,String}=globalThis,Infinity=globalThis.Infinity;
-// high: m over the ground: the plane the fleets of such a system fight on (Rts.sysHigh), and where a flight about it begins. rows: two lines of docks with a free street between them, [x (km), the side its slips look to], a dock each `step` km from z `from` to `to`; those within `by` km are met in battles. belt: the others, in groups along an orbit that leans by `lean` (rad) against the rows' way.
-// ★ all of it: no source gives the number or the size of the docks, only that they are dozens that stand apart (the galaxy guide's Fondor). The street, 42 km wide, holds the middle of the battle and the place where a fleet stands at first (0, 0, -30); the docks lie 1.6 to 3 km under the plane of the battle, so that they close no line of fire along it.
+// high: m over the ground: the plane the fleets of such a system fight on (Rts.sysHigh), and where a flight about it begins.
+// field: the docks about the place of the battles, scattered (user 2026-12-30「もっとまばらに並べて、上下も左右も」), all in km: long, wide, tall: from … to along z, to each side, over and under that plane; groups: loose groups, each about a port, of `many` docks (least, most); flank: docks at the fleets' own height to the sides of the battle, to hide and fight behind; alone: docks by themselves; gap: the least way between the middles of two of a group, and of any other two; tilt: the most they lean (rad).
+// free: what is kept clear for fleets, landings and those that come out of hyperspace: open: nothing at any height nearer than this (sideways) to the middle; ways: the bearings (rad from +z towards +x) of the lines on which fleets stand at first, come out of hyperspace and meet; lane: nothing nearer than this to them within `reach`, unless it lies over or under them by more than `over`.
+// belt: the others, in groups along an orbit that leans by `lean` (rad) against z. by: those within so many km can be met in battles.
+// ★ all of it: no source gives the number or the size of the docks, only that they are dozens that stand apart (the galaxy guide's Fondor). The same on every machine and at every start: only `seed`, hash and Core's own mathematics.
 const TABLE = Object.freeze({
- fondor: Object.freeze({high: 228000, rows: Object.freeze([[-24, 1], [27, -1]].map(Object.freeze)), step: 16, from: -168, to: 264, by: 70,
-  belt: Object.freeze({groups: 13, lean: 1.35, seed: 41})}),
+ fondor: Object.freeze({high: 228000, seed: 41, by: 80, field: Object.freeze({long: Object.freeze([-150, 210]), wide: 76, tall: 27, groups: 5, many: Object.freeze([2, 4]), flank: 3, alone: 10, gap: Object.freeze([15.5, 23]), tilt: .42}),
+  free: Object.freeze({open: 20, ways: Object.freeze([0, .57]), lane: 15, reach: 90, over: 7}), belt: Object.freeze({groups: 10, lean: 1.35})}),
 });
 // arms: the bearings (degrees) its body covers; slips: [bearing, how wide a ship it takes]; r: a ball about its middle holds all of it.
 const KINDS = Object.freeze({
@@ -27961,19 +27964,24 @@ const KINDS = Object.freeze({
 const RIM = Object.freeze([1500, 2640, 3900]), BOW = 2760;
 const D = Math.PI / 180, of = key => Object.hasOwn(TABLE, String(key)) ? TABLE[key] : null, all = new Map();
 const hash = (a, b) => { let h = Math.imul(a + 0x9E3779B9 | 0, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15 | 0, 0xC2B2AE35);h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D);h ^= h >>> 13;return ((h ^ h >>> 16) >>> 0) / 4294967296; };
-// The docks of a planet of that radius: [{i, kind, seed, p: middle about the planet's centre, F: [x, y, z] its ways there, r, by: whether it stands about the place of the battles}], or null.
+// The docks of a planet of that radius: [{i, kind, seed, p: middle about the planet's centre, F: [x, y, z] its ways there, r, by: whether it can be met in a battle}], or null.
 function list(key, radius) {
  const T = of(key);if (!T || !(radius > 0)) return null;const id = key + ':' + radius;if (all.has(id)) return all.get(id);
- const R = radius + T.high, out = [], put = (kind, x, y, z, turn, by) => {
-  // x and z are ways along the orbit's shell from the place over +y; the dock's y is the way up there.
-  const l = Math.sqrt(x * x + z * z), a = l / R, s = l > 0 ? Math.sin(a) / l : 0, up = [x * s, Math.cos(a), z * s], h = R + y, c = Math.cos(turn), v = Math.sin(turn);
-  let f = [up[1], -up[0], 0];const m = Math.sqrt(f[0] * f[0] + f[1] * f[1]) || 1;f = f.map(k => k / m);const g = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]];
-  const fz = f.map((k, i) => k * c + g[i] * v), fx = [up[1] * fz[2] - up[2] * fz[1], up[2] * fz[0] - up[0] * fz[2], up[0] * fz[1] - up[1] * fz[0]];
-  out.push({i: out.length, kind, seed: out.length + (T.belt?.seed || 0), p: up.map(k => k * h), F: [fx, up, fz], r: KINDS[kind].r, by}); };
- (T.rows || []).forEach(([x, face], j) => { let n = 0;const r = () => hash(7919 + j, n++);for (let z = T.from + j * T.step * .45, k = 0; z <= T.to; z += T.step, k++) { const t = r(), a = r(), b = r(), c = r();
-  put(k % 9 === 3 + j * 4 ? 'port' : t < .36 ? 'ring' : 'arc', (x + (a - .5) * 3) * 1e3, -(1.6 + 1.4 * b) * 1e3, (z + (c - .5) * 1.6) * 1e3, Math.PI / 2 * face + (r() - .5) * .9, Math.abs(z) <= T.by); } });
- const B = T.belt;if (B) for (let g = 1; g <= B.groups; g++) { let n = 0;const r = () => hash(B.seed * 1000 + g, n++), a = g / (B.groups + 1) * 2 * Math.PI, far = (a > Math.PI ? a - 2 * Math.PI : a) * R, many = 2 + Math.floor(r() * 2.6), turn = r() * 6.283;
-  for (let k = 0; k < many; k++) { const along = far + (k - (many - 1) / 2) * 15000 + (r() - .5) * 3000, off = (r() - .5) * 26000, w = B.lean;if (off * off + along * along < 4e10) continue;put(g % 5 === 2 && k === 0 ? 'port' : r() < .4 ? 'ring' : 'arc', along * Math.cos(w) - off * Math.sin(w), (r() - .5) * 5000, along * Math.sin(w) + off * Math.cos(w), turn + r() * 2.4, false); } }
+ const R = radius + T.high, out = [], put = (kind, x, y, z, turn, lean, to) => {
+  // x and z are ways along the orbit's shell from the place over +y; the dock's y is the way up there, leaning by `lean` towards the bearing `to`.
+  const l = Math.sqrt(x * x + z * z), a = l / R, s = l > 0 ? Math.sin(a) / l : 0, up = [x * s, Math.cos(a), z * s], h = R + y, X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], one = q => { const m = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]) || 1;return q.map(k => k / m); };
+  const f = one([up[1], -up[0], 0]), g = X(f, up), t = Math.sin(lean), w = up.map((k, i) => k * Math.cos(lean) + (f[i] * Math.cos(to) + g[i] * Math.sin(to)) * t), e = one([w[1], -w[0], 0]), o = X(e, w), fz = e.map((k, i) => k * Math.cos(turn) + o[i] * Math.sin(turn));
+  out.push({i: out.length, kind, seed: out.length + T.seed, p: up.map(k => k * h), F: [X(w, fz), w, fz], r: KINDS[kind].r, by: l <= T.by * 1e3 && Math.abs(y) <= 4e4}); };
+ const F = T.field, K = T.free, way = q => { const l = Math.sqrt(q[0] * q[0] + q[2] * q[2]), a = l * 1e3 / R, h = R / 1e3 + q[1], s = l > 0 ? Math.sin(a) / l * h : 0;return [q[0] * s, Math.cos(a) * h, q[2] * s]; }, set = [], away = (q, gap) => { const p = way(q);return set.every(o => { const x = o[0] - p[0], y = o[1] - p[1], z = o[2] - p[2];return x * x + y * y + z * z >= gap * gap; }); };
+ const open = q => { const d = Math.sqrt(q[0] * q[0] + q[2] * q[2]), r = 7.1;if (d < K.open + r) return false;return d > K.reach || Math.abs(q[1]) > K.over || K.ways.every(a => Math.abs(q[0] * Math.cos(a) - q[2] * Math.sin(a)) > K.lane + r); }, inside = q => Math.abs(q[0]) <= F.wide && Math.abs(q[1]) <= F.tall && q[2] >= F.long[0] && q[2] <= F.long[1];
+ const add = (r, kind, q) => { set.push(way(q));put(kind, q[0] * 1e3, q[1] * 1e3, q[2] * 1e3, r() * 6.283, F.tilt * r(), r() * 6.283); }, drawn = r => r() < .36 ? 'ring' : 'arc', near = (r, c) => { const a = r() * 6.283, d = F.gap[0] + r() * 15;return [c[0] + Math.cos(a) * d, c[1] + (r() - .5) * F.tall, c[2] + Math.sin(a) * d]; };
+ const some = (r, make, ok) => { for (let k = 0; k < 200; k++) { const q = make(r);if (ok(q)) return q; } return null; }, long = F.long[1] - F.long[0];
+ // the groups: the ports first, each in its own part of the length, then what lies about them; then those that stand alone
+ const heart = [];for (let g = 0; g < F.groups; g++) { let n = 0;const r = () => hash(T.seed * 100 + g, n++), q = some(r, r => [(r() - .5) * 2 * F.wide * .8, (r() - .5) * 2 * F.tall * .7, F.long[0] + long * (g + r()) / F.groups], q => open(q) && away(q, 42));if (q) { add(r, 'port', q);heart.push([r, q]); } }
+ for (const [r, c] of heart) for (let k = F.many[0] + Math.floor(r() * (F.many[1] - F.many[0] + 1)); k > 0; k--) { const q = some(r, r => near(r, c), q => inside(q) && open(q) && away(q, F.gap[0]));if (q) add(r, drawn(r), q); }
+ { let n = 0;const r = () => hash(T.seed * 100 + 99, n++);for (let k = 0; k < F.flank + F.alone; k++) { const q = some(r, k < F.flank ? r => { const a = r() * 6.283, d = 32 + r() * 28;return [Math.cos(a) * d, (r() - .5) * 5, Math.sin(a) * d]; } : r => [(r() - .5) * 2 * F.wide, (r() - .5) * 2 * F.tall, F.long[0] + r() * long], q => open(q) && away(q, F.gap[1]));if (q) add(r, drawn(r), q); } }
+ const B = T.belt;if (B) for (let g = 1; g <= B.groups; g++) { let n = 0;const r = () => hash(T.seed * 1000 + g, n++), a = (g + (r() - .5) * .5) / (B.groups + 1) * 2 * Math.PI, far = (a > Math.PI ? a - 2 * Math.PI : a) * R / 1e3, off = (r() - .5) * 300, c = [far * Math.cos(B.lean) - off * Math.sin(B.lean), (r() - .5) * F.tall, far * Math.sin(B.lean) + off * Math.cos(B.lean)];if (c[0] * c[0] + c[2] * c[2] < 2.5e5 || !away(c, 60)) continue;
+  add(r, g % 3 === 1 ? 'port' : drawn(r), c);for (let k = 1 + Math.floor(r() * 2.6); k > 0; k--) { const q = some(r, r => near(r, c), q => away(q, F.gap[0]));if (q) add(r, drawn(r), q); } }
  all.set(id, out);return out;
 }
 // The balls of a dock in its own frame: [x, y, z, r].
@@ -27992,7 +28000,7 @@ function quays(kind) { const K = KINDS[kind], out = [];for (const [a, b] of K.ar
 // The balls about a battle whose middle lies `up` m over the ground, in its axes (x, y up, z): [{pos, r, dock}].
 function field(key, radius, up, reach) {
  const l = list(key, radius);if (!l) return [];const C0 = radius + up, out = [];
- for (const d of l) { if (!d.by || Math.sqrt(d.p[0] * d.p[0] + d.p[2] * d.p[2]) > reach || Math.abs(d.p[1] - C0) > 3e4) continue;
+ for (const d of l) { if (!d.by || Math.sqrt(d.p[0] * d.p[0] + d.p[2] * d.p[2]) > reach || Math.abs(d.p[1] - C0) > 4e4) continue;
   for (const [x, y, z, r] of solids(d.kind)) out.push({pos: [0, 1, 2].map(k => d.p[k] + d.F[0][k] * x + d.F[1][k] * y + d.F[2][k] * z - (k === 1 ? C0 : 0)), r, dock: d.i}); }
  return out;
 }
