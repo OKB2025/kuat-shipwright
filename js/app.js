@@ -6120,7 +6120,7 @@ function designFaultPress(what){
  const t=designUIPlacementStage().failed.find(t=>selFind(t.list,t.id));if(!t)return;
  if(what==='shut'){designFault.shut=designUIPlacementStage().failed.map(t=>[t,selFind(t.list,t.id)]).filter(r=>r[1]).map(([t,q])=>t.list+q.id+q.placement?.validationSourceKey).join();designUIMetrics();return;}
  if(what==='undo'){designUICancel();undo();return;}
- dsIssuePick({targets:[t]});if(what==='drop')editDelete();else dsMarkMade('copy');/* 2026-12-30 「直す」: one put on just now goes again with 取消 */
+ const open=!!dshelf.mark?.ids.includes(t.list+t.id);dsIssuePick({targets:[t]});if(what==='drop')editDelete();else if(!open)dsMarkMade('copy');/* 2026-12-30 「直す」: one put on just now goes again with 取消 */
 }
 function designUISchedulePreview(){
  cancelAnimationFrame(designUI.previewFrame);designUI.previewFrame=requestAnimationFrame(()=>{
@@ -6523,9 +6523,9 @@ function dsItemHTML(q){
 // The steps of 元に戻す are what 取消 goes by, nothing is kept beside them: a mark says which of them was the first one after the part was opened (at), so the design of before stands at that place. What was put on or
 // copied a moment ago is opened with the step that made it, so 取消 takes it away again.
 function dsMarkSync(q){
- if(!q){if(!designUI.drawer)dshelf.mark=null;return;}
+ if(!q){dshelf.mark=null;return;}/* closed, or a window over it: what is done there is not the part's */
  const ids=[q.list+q.it.id,...['parts','fits'].flatMap(l=>[...(st.multi?.[l]||[])].map(id=>l+id))],m=dshelf.mark,came=dshelf.came;dshelf.came=null;if(m&&m.ship===ship&&m.ids.some(id=>ids.includes(id))){m.ids=ids;if(m.at>undoStack.length)m.at=undoStack.length;return;}
- let at=undoStack.length;if(came){const has=s=>new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(undoStack[i])){at=i;break;}}
+ let at=undoStack.length;if(came){const has=s=>!s.endsWith(`"_historySaveId":${JSON.stringify(ship.saveId)}}`)/* the design that was open before this one */||new RegExp(`"id":${q.it.id}[,}]`).test(s),far=came==='put'?0:at-1;/* a gun put on may have been turned since, by its heading */for(let i=at-1;i>=Math.max(0,far);i--)if(!has(undoStack[i])){at=i;break;}}
  dshelf.mark={ship,ids,at,past:0,before:null,made:at<undoStack.length};
 }
 // The part now open is one that was put on or copied a moment ago.
@@ -6539,7 +6539,7 @@ function dsMarkButton(){const m=dshelf.mark;if(!m)return;if(!redoStack.length)m.
 // The pair stays the same two buttons while the shelf is drawn anew: a number typed and not yet taken over is taken over by the very tap on them (hence aria-disabled, too: a button that is off at that moment loses the tap).
 const dsEndsHTML=()=>`<button type="button" data-ds="cancel" title="${esc(T('開いてからの変更を捨てて、元に戻す'))}">${esc(T('取消'))}</button><button type="button" class="ds-ok" data-ds="deselect" title="${esc(T('変更を残して閉じる'))}">${esc(T('決定'))}</button>`;
 function dsCancel(){
- if(typeof shpSettle==='function')shpSettle();dshelf.drag=null;if(dragSnap)endDrag();if(!dsDirty())return;const m=dshelf.mark,step=m.at<0?m.before:undoStack[m.at];dsDeselect();dshelf.mark=null;
+ if(typeof shpSettle==='function')shpSettle();dshelf.drag=null;itemDrag=null;if(dragSnap)endDrag();if(!dsDirty())return;const m=dshelf.mark,step=m.at<0?m.before:undoStack[m.at];dsDeselect();dshelf.mark=null;
  stepAside(undoStack);if(undoStack.length>60)undoTrim();redoStack.length=0;lastOp='編集を取り消し';restore(step);toast(m.made?'置くのをやめました':'開く前に戻しました');
 }
 // ---- drawing the shelf ----
@@ -6683,6 +6683,7 @@ function dsEscape(){
 }
 function dsDeselect(){designUI.info=null;selClear();xfReset();st.editTool='select';hideInspect();designUIPanel();syncHud();refreshOverlay();requestDraw();}
 function dsPress(k){
+ if((k==='cancel'||k==='deselect')&&document.activeElement?.matches?.('#dsBody input'))document.activeElement.blur();/* a typed number counts, also where a tap leaves the box in focus */
  const q=dsItem();
  if(['move','turn','size'].includes(k)){dshelf.tool=k;xfReset();st.xf.ang=90;refreshOverlay();shelfSync();}
  else if(k==='shape')shpPress('open');
