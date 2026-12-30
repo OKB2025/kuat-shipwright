@@ -38,11 +38,11 @@ const SIZE={land:{width:874,height:402},en:{width:874,height:402},port:{width:40
   for(let i=0;i<10;i++){await ev(i=>{sgTurn(-26,i<5?-6:6);},i);await paint();await frame('惑星を回して、降りる場所を探す',1);}
   await pick('fort');await only([0,1]);await paint();await frame('要塞へ2個連隊を降ろす',12);await go();
   await pick('else');await only([2]);await paint();await frame('要塞から離れた所へも、同時に1個連隊を降ろす',12);await go();await paint();
-  let landed=false;for(let i=0;i<90;i++){await adv(180);const [sh,kn,g,win]=await ev(()=>{const w=voy.w,F=w.siege.far;return [F.shots,F.known,F.guns,w.landings.map(L=>L.done?L.b.result.winner:null)];});
+  let landed=false;for(let i=0;i<260;i++){await adv(180);const [sh,kn,g,win]=await ev(()=>{const w=voy.w,F=w.siege.far;return [F.shots,F.known,F.guns,w.landings.map(L=>L.done?L.b.result.winner:null)];});
    if(kn&&!landed){landed=true;await paint();await frame('敵の遠距離砲台が撃ち始め、砲弾の落ち方から位置が分かった',14);await pick('far');await only([3]);await paint();await frame('砲台のある場所へ、残りの1個連隊を降ろす',14);await go();await paint();}
-   if(i%2===0||win[0]!=null)await frame(!sh?'揚陸艇が降りていく':!landed?'遠距離砲台が、降りた部隊を撃つ':g>0?'3か所で同時に戦う。砲台は自分の身を守って戦い、ほかを撃てない':'砲台を壊した。要塞が落ちると惑星を取る',1);
-   if(i%15===0)say(i,JSON.stringify([sh,kn,g,win]));if(win[0]!=null&&win.length>2&&win[2]!=null)break;}
-  say('END',await ev(()=>JSON.stringify([voy.w.time,voy.w.landings.map(L=>[L.front?.name||'fort',L.b.result])])));await frame('要塞を落とし、惑星を取った',14);say('frames',n);
+   if(i%(i<40?2:6)===0||win[0]!=null)await frame(!sh?'揚陸艇が降りていく':!landed?'遠距離砲台が、降りた部隊を撃つ':g>0?'3か所で同時に戦う。砲台は自分の身を守って戦い、ほかを撃てない':win[0]===0?'要塞が落ちた':win[2]===0?'砲台を取った。残りは要塞':'要塞と、離れた場所で戦い続ける',1);
+   if(i%15===0)say(i,JSON.stringify([sh,kn,g,win]));if(win[0]!=null)break;}
+  say('END',await ev(()=>JSON.stringify([voy.w.time,voy.w.landings.map(L=>[L.front?.name||'fort',L.b.result])])));const over=await ev(()=>{const L=voy.w.landings[0];return [L.b.result?.winner??null,voy.w.result?.winner??null];});say('OVER',JSON.stringify(over));await frame(over[0]===0?'要塞を落とし、惑星を取った':over[0]===1?'要塞の守備隊に撃退された':'要塞の戦いは続く',14);say('frames',n);
  }
  await browser.close();say('done');
 })().catch(e=>{console.error(e);process.exit(1);});
