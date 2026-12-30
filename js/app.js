@@ -14114,7 +14114,7 @@ function spaceBattleInit(plan){
 }
 const spaceRot=(E,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw),a=trialApply(E,[c,0,s]),b=trialApply(E,[0,1,0]),d=trialApply(E,[-s,0,c]);return [...a,...b,...d];};
 // World position of a unit, carried forward by its velocity between model steps.
-function spaceWorld(u,lead=0){const B=trial.battle;if(u.manual)return trial.P;if((u.sling||u.docked?.hung)&&typeof trialSlingPose==='function'){const q=trialSlingPose(u);if(q)return q.P;}/* 2026-12-26 under a clamp, or let down from one */return tv.add(B.O,trialApply(B.E,tv.add(u.pos,u.velocity||[0,0,0],B.acc+lead)));}
+function spaceWorld(u,lead=0){const B=trial.battle;if(u.manual)return trial.P;if((u.sling||u.docked?.hung)&&typeof trialSlingPose==='function'){const q=trialSlingPose(u);if(q)return q.P;}/* 2026-12-26 under a clamp, or let down from one */const off=typeof spaceAtt==='undefined'?null:spaceAtt.get(u)?.off/* 2026-12-30 a craft: what is left of the jerk of the last step (craftFlyUnit) */,p=tv.add(u.pos,u.velocity||[0,0,0],B.acc+lead);return tv.add(B.O,trialApply(B.E,off?tv.add(p,off):p));}
 function spaceVel(u){return u.manual?trial.V:trialApply(trial.battle.E,u.velocity||[0,0,0]);}
 function spaceHullPoint(u,k){const L=u.p.len,W=u.p.width||L*.5,H=u.p.height||L*.2,R=u.manual?trial.R:spaceRotU(trial.battle.E,u),c=u.manual?tv.sub(trial.P,[0,0,0]):spaceWorld(u);return tv.add(c,trialApply(R,[(Math.random()-.5)*L*k*2,(Math.random()-.3)*H*.5,(Math.random()-.5)*W*.6]));}
 // Enemy ships become gunnery targets: an ellipsoid of the ship's own size.
@@ -14224,9 +14224,34 @@ function trialExplosion(pos,vel,L,big){
 // falls. Smoothed per ship, since the battle model moves in quarter seconds;
 // the last velocity seen alive is kept for its wreck.
 const spaceAtt=new WeakMap(),m3Mul=(A,B)=>{const o=new Array(9);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*3+r]=A[r]*B[c*3]+A[3+r]*B[c*3+1]+A[6+r]*B[c*3+2];return o;};
+// 2026-12-30 (user「空戦シーンがラダーで戦ってて変」「ゲーム自体も直さないといけない」, docs/craft-bank-turns-2026-12-30.md) A craft as it is drawn: it rolls its lift vector into its turn and pulls the nose round. Its bow is the battle's, carried on between the
+// steps at the rate it swings (w: how its bow's direction changes, 1/s) and brought back onto the battle's without a jerk; its lift vector is the pull of that turn (w times its speed) against a little weight toward `up`, as an
+// aircraft in a balanced turn has it, reached at the pace a craft rolls. In a barrel roll (spin: rad/s) it rolls as the battle rolls it. a: {f, up} and what is kept between frames; the frame of all of it is the caller's.
+// ★ g: m/s² of that weight (the more, the less a small correction leans it: at 400 m/s 1 degree a second gives 13 degrees, 10 give 67); roll: rad/s at most for a craft of len m and shorter; snap, ease, near: s.
+const CRAFT_LEAN={g:30,roll:3.4,len:14,snap:5,ease:.09,near:.13,heavy:4};
+function craftFlyStep(a,q,dt){
+ const f1=tv.norm(q.f),w0=q.w||[0,0,0];if(!a.f){a.f=f1;a.up=trialFrame(f1,Math.abs(tv.dot(f1,q.up0))>.97?q.up||[1,0,0]:q.up0).slice(3,6);a.w=[0,0,0];a.spin=0;return a;}if(!(dt>0))return a;const ease=t=>1-Math.exp(-dt/t);
+ a.w=tv.add(a.w,tv.sub(w0,a.w),ease(CRAFT_LEAN.near));let f=tv.add(a.f,w0,dt);f=tv.add(f,tv.sub(f1,f),ease(CRAFT_LEAN.near));if(tv.len(f)>.05)a.f=tv.norm(f);a.up=trialFrame(a.f,a.up).slice(3,6);
+ const most=CRAFT_LEAN.roll*Math.min(1,Math.sqrt(CRAFT_LEAN.len/Math.max(1,q.len||10)));let to;
+ if(q.spin)to=q.spin;else{let l=q.lie||tv.add(tv.scale(q.up0,CRAFT_LEAN.g*(q.heavy?CRAFT_LEAN.heavy:1)),a.w,q.v||0);l=tv.add(l,a.f,-tv.dot(l,a.f));const m=tv.len(l);let e=m>1e-6?Math.atan2(tv.dot(tv.cross(a.up,l),a.f),tv.dot(a.up,l)):0;if(Math.abs(e)>2.8&&a.spin&&Math.sign(e)!==Math.sign(a.spin))e=-e;/* right over: it goes on the way it began */to=C.clamp(e*CRAFT_LEAN.snap,-most,most)*Math.min(1,m/(CRAFT_LEAN.g*.5));}
+ a.spin+=(to-a.spin)*ease(CRAFT_LEAN.ease);a.up=trialRot(a.up,a.f,a.spin*dt);return a;
+}
+// A craft of the 3D battle (fleetTick), once a frame: its drawn frame (a.F, in the battle's own axes) and its place (a.off). Docked, slung or let go of, it lies as before.
+function craftFlyUnit(B,u,a,dt){
+ if(u.docked||u.sling||u.absent||u.warp||u.trialStatic||u.trialDocked){a.F=a.off=a.fly=a.last=null;return;}
+ const now=B.b.time,v=u.velocity||[0,0,0],f=u.att?.f&&tv.len(u.att.f)>1e-6?tv.norm(u.att.f):[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)],raw=tv.add(u.pos,v,B.acc),L=a.last,o=L&&now-L.t<=.6&&now>=L.t;let w=L?.w||[0,0,0];
+ if(o&&now>L.t){w=tv.scale(tv.sub(f,L.f),1/(now-L.t));w=tv.add(w,f,-tv.dot(w,f));}else if(!o)w=[0,0,0];
+ // its place: the way it was going goes on, and what the step put it off that way dies out
+ if(o&&dt>0){const jump=tv.add(tv.sub(L.raw,raw),L.v,dt);a.off=tv.len(jump)<120?tv.scale(tv.add(a.off||[0,0,0],jump),Math.exp(-dt/CRAFT_LEAN.near)):null;if(a.off&&tv.len(a.off)<.01)a.off=null;}else if(!o)a.off=null;
+ a.last={t:now,f,w,raw,v:[...v]};if(!o)a.fly=null;const s=a.fly||(a.fly={}),up0=[0,1,0],q={f:tv.norm(tv.add(f,w,B.acc)),w,v:tv.len(v),up0,len:u.p.len,heavy:u.p.cls?.role==='非武装'||u.cargo!=null,up:u.att?.up};
+ if(u.fall){const p=(u.climb||0)-u.fall.pitch,r=u.fall.roll*Math.min(1,u.fall.t/25),y=u.yaw||0;q.f=[Math.cos(p)*Math.cos(y),Math.sin(p),Math.cos(p)*Math.sin(y)];q.w=[0,0,0];q.lie=tv.scale(trialRot(trialFrame(q.f,up0).slice(3,6),q.f,r),CRAFT_LEAN.g);}
+ else if(u.out&&s.f){q.f=s.f;q.w=[0,0,0];q.lie=s.up;}/* no power: it drifts as it lay */
+ else if(u.pass?.phase==='dogfight'&&u.pass.barrel>0)q.spin=C.CRAFT_DOGFIGHT.roll*(u.pass.barrelDir||1);
+ craftFlyStep(s,q,dt);a.F=trialFrame(s.f,s.up);
+}
 function spaceAttStep(dt){
  const B=trial.battle;if(!B)return;const k=1-Math.exp(-Math.max(0,dt)*1.6);
- for(const u of B.b.units){if(u.manual||u.dead)continue;let a=spaceAtt.get(u);if(!a){a={p:0,r:0,v:[0,0,0]};spaceAtt.set(u,a);}
+ for(const u of B.b.units){if(u.manual||u.dead)continue;let a=spaceAtt.get(u);if(!a){a={p:0,r:0,v:[0,0,0]};spaceAtt.set(u,a);}if(!B.rts&&C.craftUnit(u))craftFlyUnit(B,u,a,dt);
   const v=u.velocity||[0,0,0],h=Math.hypot(v[0],v[2]);let p=0,r=0;
   if(u.fall){p=(u.climb||0)-u.fall.pitch;r=u.fall.roll*Math.min(1,u.fall.t/25);}
   else if(!u.out&&!u.towedBy){p=u.climb!=null?u.climb/* 2026-12-28 the bow lies where the battle has it */:C.clamp(Math.atan2(v[1],Math.max(80,h))*.7,-.32,.32);r=C.clamp(-(u.turnK||0)*.1,-.12,.12);}
@@ -14234,7 +14259,7 @@ function spaceAttStep(dt){
 }
 function spaceRotU(E,u){
  if((u.sling||u.docked?.hung)&&!u.manual&&typeof trialSlingPose==='function'){const q=trialSlingPose(u);if(q)return q.R;}
- const R=spaceRot(E,u.yaw),a=spaceAtt.get(u);if(!a||Math.abs(a.p)+Math.abs(a.r)<1e-4)return R;
+ const R=spaceRot(E,u.yaw),a=spaceAtt.get(u);if(a?.F&&!u.manual)return [...trialApply(E,trialCol(a.F,0)),...trialApply(E,trialCol(a.F,1)),...trialApply(E,trialCol(a.F,2))];/* 2026-12-30 a craft: craftFlyUnit */if(!a||Math.abs(a.p)+Math.abs(a.r)<1e-4)return R;
  const f=trialCol(R,0),up=trialCol(R,1),sd=trialCol(R,2),cp=Math.cos(a.p),sp=Math.sin(a.p),f1=tv.add(tv.scale(f,cp),up,sp),u1=tv.add(tv.scale(up,cp),f,-sp),cr=Math.cos(a.r),sr=Math.sin(a.r);
  return [...f1,...tv.add(tv.scale(u1,cr),sd,sr),...tv.add(tv.scale(sd,cr),u1,-sr)];
 }
@@ -22430,12 +22455,14 @@ function craftLayout(cf, st, a) {
   // the formation. Its place in the formation's frame is kept as it goes, so that it eases back into the formation afterwards.
   const real = a.ind?.get(id);let p, rl = null;/* what holds it to the deck and the mouth; none for one that fights by itself */
   if (real) {
-   if (q.rt !== a.time) { q.r0 = q.r1 && a.time > q.rt && a.time - q.rt < a.T * 1.5 ? q.r1 : [real.pos[0] - real.vel[0] * a.T, real.pos[1] - real.vel[1] * a.T, real.pos[2] - real.vel[2] * a.T]; q.r1 = real.pos.slice(); q.rt = a.time; }
+   if (q.rt !== a.time) { const f = a.dir(real.f), on = q.rf && a.time > q.rt && a.time - q.rt < a.T * 1.5;q.f0 = on ? q.rf : f;q.rf = f;q.r0 = q.r1 && a.time > q.rt && a.time - q.rt < a.T * 1.5 ? q.r1 : [real.pos[0] - real.vel[0] * a.T, real.pos[1] - real.vel[1] * a.T, real.pos[2] - real.vel[2] * a.T]; q.r1 = real.pos.slice(); q.rt = a.time; }
    p = a.world([q.r0[0] + (q.r1[0] - q.r0[0]) * a.k, q.r0[1] + (q.r1[1] - q.r0[1]) * a.k, q.r0[2] + (q.r1[2] - q.r0[2]) * a.k]);
    const dW = tv.sub(p, fr.c);o[0] = tv.dot(dW, fr.fw) / spread;o[1] = tv.dot(dW, fr.uv) / spread;o[2] = tv.dot(dW, fr.rt) / spread;q.set = false;q.dW = null;q.vm = null;
-   q.h = a.dir(real.f);q.up = a.dir(real.up);q.hd = q.h;q.upS = q.up;q.pos = p;q.vel = a.dir(real.vel);
+   // 2026-12-30 its bow between the last two steps, as its place, and its lift vector rolled into the turn (craftFlyStep): both stood still for a step and then jumped
+   const at = a.time + a.k * a.T, fly = q.fly || (q.fly = q.h && q.up ? {f: q.h, up: q.up, w: [0, 0, 0], spin: 0} : {}), v = a.dir(real.vel);craftFlyStep(fly, {f: tv.norm(tv.add(q.f0, tv.sub(q.rf, q.f0), a.k)), w: tv.scale(tv.sub(q.rf, q.f0), 1 / a.T), v: tv.len(v), up0: a.dir([0, 1, 0]), up: a.dir(real.up), len: L, heavy: c.role === 'transport', spin: real.st?.barrel > 0 ? C.CRAFT_DOGFIGHT.roll * (real.st.barrelDir || 1) : 0}, C.clamp(at - (q.flyAt ?? at), 0, .5));q.flyAt = at;
+   q.h = fly.f;q.up = fly.up;q.hd = q.h;q.upS = q.up;q.pos = p;q.vel = v;
   } else {
-  if (q.rt != null) { q.rt = null; q.r1 = null; }
+  if (q.rt != null) { q.rt = null; q.r1 = null; q.rf = q.f0 = q.fly = q.flyAt = null; }
   const m = craftMan(q, S, i, id, d, st, ct, cdt), ox = o[0] * spread + m[0], oy = o[1] * spread + m[1], oz = o[2] * spread + m[2];
   p = [fr.c[0] + fr.fw[0] * ox + fr.uv[0] * oy + fr.rt[0] * oz, fr.c[1] + fr.fw[1] * ox + fr.uv[1] * oy + fr.rt[1] * oz, fr.c[2] + fr.fw[2] * ox + fr.uv[2] * oy + fr.rt[2] * oz];
   rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
