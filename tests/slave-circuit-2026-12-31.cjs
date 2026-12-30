@@ -114,5 +114,5 @@ test('a droid crew: the same posts, two in a hundred people, no quarters for the
 });
 test('no slave in a fleet the game puts together itself',()=>{const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),f=app.slice(app.indexOf('function voyAutoOrbat('),app.indexOf('function voyAutoOrbat(')+900);assert.equal((f.match(/circuitNeedsMaster/g)||[]).length,2);});
 test('the screens: the setup, the sortie and the missions all ask for the master',()=>{
- const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.ok((app.match(/voyCircuitWhy\(/g)||[]).length>=5);for(const s of ['data-circuit-id','data-circuit-role','data-crew-kind'])assert.ok(app.includes(s),s);
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.ok((app.match(/voyCircuitWhy\(/g)||[]).length>=5);for(const k of ["circuitId:'set:従属回路'","circuitRole:'set:従属回路'","it.k==='slaveCircuit'&&selSingle()"])assert.ok(app.includes(k),'the settings window has it: '+k);for(const s of ['data-circuit-id','data-circuit-role','data-crew-kind'])assert.ok(app.includes(s),s);
 });
