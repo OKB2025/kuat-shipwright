@@ -6200,7 +6200,6 @@ root.KS_EN={
   "{0} が{1}に入渠（修理完了まで約 {2} 分）": "{0} docked at {1} (repairs complete in about {2} min)",
   "{0} が修理を終えて{1}を離れられる": "{0} is fully repaired and can leave {1}",
   "{0} が修理のため{1}の造船所へ向かう": "{0} is heading for the shipyard at {1} for repairs",
-  "{0}：{1}の造船所を取りに向かう": "{0}: moving to take the shipyard at {1}",
   "{0}（修理へ）": "{0} (to the Yard)",
   "{0} が修理を終えて{1}のドックを出た": "{0} left the dock at {1}, fully repaired",
   "{0}：敵の接近で修理を中断し、ドックを出た": "{0}: broke off repairs and left the dock as the enemy came near",
