@@ -1253,9 +1253,9 @@
   },
   "ground_shield_gate": {
    "design": {
-    "sha256": "b77199e4c96a2591da716979920f79be972dbaf6aeda8bb7846b95222829a62c",
-    "jsonSha256": "79b5a9f3bd727f848431be309ceb3fd54f8feeb592026b3f6f256a56eda98419",
-    "blueprintSha256": "35893a13fc0356fed50024a21937708c59e9d94f659abae10f3c40f23a3b4f57"
+    "sha256": "e63e93ce0376f5d7604a3045402eb5a8cfc0745ef5ef3b869c9d0125872d6dae",
+    "jsonSha256": "d9ab1a96df19379a2f4926d4e421e276dfc143d9dac85956006b68a3b2876c5b",
+    "blueprintSha256": "037c1661223b02be1c35554667209f42a72b616365b0b295b2c6a3eb29599e43"
    },
    "listing": {
     "name": "地上シールド装置",
@@ -1407,9 +1407,9 @@
   },
   "hwk290": {
    "design": {
-    "sha256": "dc7814855193dbfbaec7c5cd7757a60ed4785a84d61e4df9cb920f53deab864a",
-    "jsonSha256": "e9ab0ec6b01947ade3e9b84b5f6fdfd51b3d9b5e68a11547ef451fa62f99b7a0",
-    "blueprintSha256": "89409c527cadc3323302d0c90f09396c9f4b8939524344386bd085b63eca71de"
+    "sha256": "c6288b35978afc5c13371e55cba82ac0c55913709ff96667f383fad0bd5c6796",
+    "jsonSha256": "49f3074f2c2b1dca49dbb0e59f3e8188988fdf1b1839c338018312de65762d92",
+    "blueprintSha256": "722ca5f033066677a437b6f37b8a24c21b8da6a55b8b66ed9a82c9ec9ce81eae"
    },
    "listing": {
     "name": "HWK-290 Light Freighter",
@@ -1419,7 +1419,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "1b1b816f1b8e78f4caf4d63a3c57c183d41028dd4b53953e9a87668aa491b035"
+    "sha256": "47d84fcfd049467b5af845707ef91905e15ee28d493a1e0f9597bf6da1fd7352"
    }
   },
   "hyena_bomber_remodel": {
@@ -1547,9 +1547,9 @@
   },
   "interior_shuttle": {
    "design": {
-    "sha256": "e80a69b9fac7a0c242eebdc6b4cc5b68073dc9d0ad9fd73dbc4b5d6f5eb77651",
-    "jsonSha256": "013440ccf6782dab82659ee813e436fd147a31bc197537b0729f9aec216cd7d0",
-    "blueprintSha256": "0523f8331e1f6ad07bf55dbed553f4a0febdc1ea7ec39ced15124a1436a0d83b"
+    "sha256": "09ab87056cd8ace6cd0c4063cdb7ec13fefd3e706ca436c9aa35b8f165080ca6",
+    "jsonSha256": "c3095d79a3cd61915b35ddb8bbaa4a725a3e0d8ed99157d46ebf9e31dd1c5cec",
+    "blueprintSha256": "63d14b1f85b336200b5b22a1a13c6659199f77f3bb20fb7898847b0cf93c4fb5"
    },
    "listing": {
     "name": "Shuttle with Interior",
@@ -1560,7 +1560,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "948c2e55a1d9333324588ed828e933fe258cfafcd6a8d6a48ba64f9a17d33c72"
+    "sha256": "806724da1b5ec0d602c26ce2d9a378c5e5b60f728930cad0236aa4f00bab255f"
    }
   },
   "invisible_hand": {
@@ -2506,9 +2506,9 @@
   },
   "st70": {
    "design": {
-    "sha256": "f9af4a56024826ca193acf4bb8491d23e81dc5c6437aad83e7b805935b682fc6",
-    "jsonSha256": "361b354589bc3afc61225cb23f2000c72a466d4ca0763aa3ccf86df255eaed48",
-    "blueprintSha256": "1240e46adad9733c13f29e872042642a62b179e82c70224c0070997d2677ebf6"
+    "sha256": "a95ef0044798e03dee52d707f129431d8595eda7d01dbb1fa9e41433607d3582",
+    "jsonSha256": "635144fa9ad0757d2ae7d2710c1421f9866f70aab7813873ecb6d892ff2f3815",
+    "blueprintSha256": "25cf57498f3d7a0c0690d471c188a856ca27f49dc5f0b1c752899093586c0367"
    },
    "listing": {
     "name": "ST-70 Assault Ship",
@@ -2518,14 +2518,14 @@
     "craft": true
    },
    "craft": {
-    "sha256": "467e2b127a744b28b5f139911b8eceea689fb11879021d53aa20ff8f8a76a118"
+    "sha256": "026ec622a86ba048dd2b4111e521a8447c010e3fd6521d134f6f2ea05d5aa443"
    }
   },
   "starspeeder_1000": {
    "design": {
-    "sha256": "df26b2f32b1d2d582acfda151ec6622b0a85b118b96dfc5cfb76248047bcef22",
-    "jsonSha256": "e1daecaa519d655cb918d944b35ec4371f0723d731db80bbe752129d14370b7c",
-    "blueprintSha256": "044535e81d0cd9605ccdd422605075bfca45e2433b7f6197937b57afaf724d0f"
+    "sha256": "c6d39f6f6818df939020fb7902a7993e6c03e922062b5b9d719b54c03c156cc9",
+    "jsonSha256": "2a6a814a96cdd09c5a0ef4b0ea63f512c030da8613ea27942f1a3104dfe557ff",
+    "blueprintSha256": "e91234c10840fac271e5bbc700403b072f6dd42f2c1792b77aa442ec54f9e77b"
    },
    "listing": {
     "name": "StarSpeeder 1000",
@@ -2536,14 +2536,14 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "31e4c1c531367da49426578643986db6aeadb13d3cdc26899b34530f028c0fbb"
+    "sha256": "b8e8cab00c5c27bacdcf2c5af25781b036f0c4cae993ff804e142cb4c2194e36"
    }
   },
   "starspeeder_3000": {
    "design": {
-    "sha256": "3a865115677a7a3706330d23132cadafccaccfde2d63926f8bab415abd4c0505",
-    "jsonSha256": "89150a99021b8e63b3ded7e5b0b75a446e506f472831d34aa26225838ac5b814",
-    "blueprintSha256": "929cdda04c7bc8c63c5966b2e045a7f4a1ce473f21e053a6cc055f3216906af1"
+    "sha256": "f0fcd23fa51026d669bacc111daeae7ce8e12413902a63c1ee7babb1fb4cd6ff",
+    "jsonSha256": "b0f4d48b605f44bbb41ef1bf4c3de735727de3404d2caca54d7831ec28a5bbcb",
+    "blueprintSha256": "5136a83e91468cba2a745a2785edce7d6438541821cf80f2982ec9db82e81780"
    },
    "listing": {
     "name": "StarSpeeder 3000",
@@ -2554,7 +2554,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "16aed5e4c4f72cfa0d936db8e493f9bfeadaf608a4cf18394e7945b1941b148f"
+    "sha256": "0431833752161f573a206514ede7982b8af22ddf71ae232e9f8d6759336491c9"
    }
   },
   "t2_apc": {
@@ -2878,9 +2878,9 @@
   },
   "vcx100": {
    "design": {
-    "sha256": "18699178849d8886befb3d74d5d0f1c469e8f023b7a72a12839744567e59182f",
-    "jsonSha256": "7eb46ed3cf4fb9a16b758a9cdcdf10238dc07d415b0e00667f912b3c0bcb18e7",
-    "blueprintSha256": "d504f3e7bb28b4bca9006bbb80fe6c174f0c7f50e6de8192ca1a8e1dfe093738"
+    "sha256": "f7c4eeb61b4ec42d529a99c121ac76c0e0a3ed7bc6291f8e30d3cd26ac1e6ad0",
+    "jsonSha256": "51153faa28d17e84024f94b0085d3226a6f8eb163be69b12a3b1344788630c05",
+    "blueprintSha256": "5bd17bf339a2b0f1c08f308cb84962e734da6390c48492d8ff06ac6137ad84aa"
    },
    "listing": {
     "name": "VCX-100 Light Freighter",
@@ -2890,7 +2890,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "5015a75b2b722c0608a992129750a97cbe0df19a7971da761d2b436a7eab7883"
+    "sha256": "1c3714b221605a2eb2eecbc165da6a5f2e8d566262548398ee6e4d4450f590dd"
    }
   },
   "venator": {
@@ -3013,9 +3013,9 @@
   },
   "yt1300": {
    "design": {
-    "sha256": "aba5f6af3016685f621e6147ec116264c81b1c1ba9b67437ea2be071c8cd73b2",
-    "jsonSha256": "1f777c431ba7219f9870a135f4bce4ed28187557358732f394fd139d3c4611e8",
-    "blueprintSha256": "2f9fea62582b987a79d4487e847a32ef29ba9b13b45bf17d9b68974f8ac62ed9"
+    "sha256": "1880b7e609c0afe614ed8858bde2429f06eccc38f6b4ee7b03bf2dfa07e3de95",
+    "jsonSha256": "e8f1528783c58b25fc29c3c07215ac553fc84dfe1dcacb9d0b8224ef2ae967d5",
+    "blueprintSha256": "606c42095f38b19702f25df63cc1880f8597185d29c69cef20116eb990096322"
    },
    "listing": {
     "name": "YT-1300 Light Freighter",
@@ -3026,14 +3026,14 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "ad288b59c300bfb54054c3dc4ff887a1c6f76b985d47157c4422cc33195ed7a7"
+    "sha256": "fee29a76e6e4d7299c46b3000b1f91e2d99dde8dd64a1a5b1125eaf304aeabbb"
    }
   },
   "yt2400": {
    "design": {
-    "sha256": "618e541b58c0c144631e465a566d79492ba35eca7b7e96d02c827695fabe4202",
-    "jsonSha256": "6dfc0e2e5c9d06e051a4655aadf0f49f2f06c58bc7ec727aa4b6ad9369441fc1",
-    "blueprintSha256": "7f7c0f03700aaf9f803f0794b5dd4f0a000528c167528389457d4adaeeb086a0"
+    "sha256": "8dd3527772f0fd20f75d9b49ca2f4c8c34a2496cacf7af7fa6b1c022b8f23efc",
+    "jsonSha256": "00c7123588d798b5841c234fb4bb8dbec28945f568000ae64672b823fcfeddeb",
+    "blueprintSha256": "4e6b53b99a3a14a968f7e56aa05da60271b0490ce1d0221a96a03fba3dd98693"
    },
    "listing": {
     "name": "YT-2400 Light Freighter",
@@ -3044,7 +3044,7 @@
     "civil": "light"
    },
    "craft": {
-    "sha256": "423de5ce9454eccddda0613ff094adc689e53d4ac42fb4a437c2e003f5f9c85c"
+    "sha256": "16ac810c7d58f21536e2b615406507bcbff7cb64a5d581996058125360f33ac4"
    }
   },
   "yt_950": {
