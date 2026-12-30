@@ -22,13 +22,13 @@ const send=(name,b)=>{const s=b.toString('base64'),N=6000;for(let i=0,k=0;i<s.le
  // the game's clock in our hand
  await js(()=>{let Q=[],id=1e6;window.__vt=performance.now();performance.now=()=>__vt;window.requestAnimationFrame=f=>{Q.push([++id,f]);return id;};window.cancelAnimationFrame=i=>{Q=Q.filter(q=>q[0]!==i);};window.__tick=()=>{__vt+=50;const q=Q;Q=[];for(const [,f]of q)try{f(__vt);}catch(e){console.error(e);}return q.length;};});
  await wait(1500);
- const N=300,rows=[];
+ const N=270,rows=[];
  for(let i=0;i<N;i++){
   if(Date.now()-T0>25*60e3){say('no more time at',i);break;}
-  const r=await js(([i,craft])=>{const t=__yard.trial,u=(t.battle?.me)||t.systemsUnit,v=Math.hypot(...t.V)*3.6,d=t.foilUnit?.fo?.d||u?.fo?.d||[];
+  const r=await js(([i,craft])=>{const t=__yard.trial,u=(t.battle?.me)||t.systemsUnit,v=Math.hypot(...t.V)*3.6,d=u?.fo?.d||t.foilUnit?.fo?.d||[];
    __yard.view().renderScale=1;t.scaleAt=1e15;const d1=d.length&&d.every(x=>x>.99);
-   if(i===50)t.throttle=-1;if(i>50&&!window.__open&&v<730){window.__open=i;__yard.trialCommand('foil:open');}if(window.__open&&!window.__fire)t.throttle=v<700?.2:0;
-   if(window.__open&&d1&&!window.__fire&&i>window.__open+50){window.__fire=i;t.throttle=.1;}if(window.__fire){const a=t.targets.filter(q=>q.alive).map(q=>[Math.hypot(...q.pos.map((x,k)=>x-t.P[k])),q]).sort((a,b)=>a[0]-b[0])[0]?.[1];if(a&&i===window.__fire){const f=a.pos.map((x,k)=>x-t.P[k]),l=Math.hypot(...f);window.__aim=[l,f];__yard.trialCommand('target');}t.fire=i>window.__fire+15&&i<window.__fire+100;}
+   if(i===36)t.throttle=-1;if(i>36&&!window.__open&&v<730){window.__open=i;__yard.trialCommand('foil:open');}if(window.__open&&!window.__fire)t.throttle=v<700?.2:0;
+   if(window.__open&&d1&&!window.__fire&&i>window.__open+8){window.__fire=i;t.throttle=.1;}if(window.__fire){const a=t.targets.filter(q=>q.alive).map(q=>[Math.hypot(...q.pos.map((x,k)=>x-t.P[k])),q]).sort((a,b)=>a[0]-b[0])[0]?.[1];if(a&&i===window.__fire){const f=a.pos.map((x,k)=>x-t.P[k]),l=Math.hypot(...f);window.__aim=[l,f];__yard.trialCommand('target');}t.fire=i>window.__fire+10&&i<window.__fire+95;}
    const n=__tick();return [i,Math.round(v),d.map(x=>+x.toFixed(2)),u?.borne&&[+u.borne.wing.toFixed(2),+u.borne.lift.toFixed(2)],u?.sinks||0,t.throttle,!!t.fire,t.bolts.length,t.targets.filter(q=>q.alive).length,Math.round(u?.inAir?.up||0),n,t.warn];},[i,group==='xwing']);
   if(i%10===0){rows.push(r);say('F',JSON.stringify(r));}await page.screenshot({path:`${out}/${String(i).padStart(4,'0')}.jpg`,type:'jpeg',quality:88,timeout:90000});}
  await browser.close();
