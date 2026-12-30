@@ -135,8 +135,8 @@ test('point defence fires no more than the gas left, and the battle says when it
  assert.equal(C.fundAutomaticPointDefense(u,[1000,0,0],1,{}),0,'no gas, no point defence');
 });
 // Physics re-review round 3 (2026-12-05): on the strategic map the point defence's gas-out mark waits on the unit until its next battle step;
-// it is reported there only while the gas is still out, and the dock and the yard (rearTick) refill the gas and take the mark away.
-test('the strategic map reports the point defence\'s gas-out only while the gas is out, and the dock and the yard refill it (physics re-review round 3)',()=>{
+// it is reported there only while the gas is still out, and the dock refills the gas and take the mark away.
+test('the strategic map reports the point defence\'s gas-out only while the gas is out, and the dock refills it (physics re-review round 3)',()=>{
  const s=plainShip([{id:1,k:'gen',c:[200,30,0],d:20},{id:2,k:'fuel',c:[150,30,0],d:10}]);
  const top=C.rayEnv(s,[200,500,0],[0,-1,0],{});s.fits.push({id:30,k:'stl',p:Array.from(top.p),n:[0,1,0],a:2});C.remount?.(s);loadGas(C,s,8);
  const p=C.fleetProfile(C.computeStats(s),s.name,s);assert.ok(p.systems.laserGasSeconds>0);
@@ -147,8 +147,7 @@ test('the strategic map reports the point defence\'s gas-out only while the gas 
  {const {w,u}=world();u.laserGas=0;u.gasOutPending=true;R.tick(w,.25);R.tick(w,.25);assert.equal(w.battles.size,1,'the two ships are in a battle');
   assert.equal(said(w,u),1,'reported once at the next battle step');assert.equal(u.gasOutPending,undefined);}
  {const {w,u}=world();u.laserGas=5;u.gasOutPending=true;R.tick(w,.25);assert.equal(said(w,u),0,'refilled before the step: not reported');assert.equal(u.gasOutPending,undefined);}
- {const {w,u}=world();u.laserGas=0;u.gasOutPending=true;u.status='rear';u.rear={back:0};R.tick(w,.25);
-  assert.equal(u.status,'ready');assert.equal(u.laserGas,undefined,'the yard empties the record; laserGasStart fills it at the next shot');assert.equal(u.gasOutPending,undefined);}
+ // 2026-12-30: no ship comes back from the rear within a battle any more (docs/ship-repair-2026-12-30.md)
  {const u={p:plain(p),laserGas:0,gasOutPending:true,energy:0};C.dockResupplyStep(u,1);assert.ok(u.laserGas>0,'the dock refills the gas');assert.equal(u.gasOutPending,undefined);}
 });
 // Additional save-format review 2026-12-05 (FAIL-b): a current design keeps the names the user gave, even an old default name;
@@ -281,7 +280,7 @@ test('the supply line carries laser gas: a ship short of gas asks for its weight
  near(nd.gas,want,1e-9,'three quarters of the gas, as volume at the gas\'s energy density, at what a tank\'s contents weigh');assert.ok(nd.total>=nd.gas&&nd.total>0,'asked for however little');
  assert.equal(nd.total,nd.gas,'nothing else is short on this ship');R.supplyGive(w,u,nd,nd.gas/2);near(u.laserGas,g/4+g*.75/2,1e-9,'half the gas asked for arrives');assert.equal(u.gasOutPending,undefined);
  // additional review 2026-12-05: gas takes its share by weight, so a repair is not held back until the tanks are full
- {const i=u.sec.findIndex((x,j)=>!u.secLost.includes(j)&&x.max>0),x=u.sec[i];x.s=x.max/2;u.laserGas=g/4;const n=R.supplyNeeds(w,u,null);assert.ok(n.hull>0&&n.gas>0);const s0=x.s,g0=u.laserGas;
+ {u.p={...u.p,cls:{...u.p.cls,craft:true}};/* 2026-12-30: the train mends craft only (docs/ship-repair-2026-12-30.md) */const i=u.sec.findIndex((x,j)=>!u.secLost.includes(j)&&x.max>0),x=u.sec[i];x.s=x.max/2;u.laserGas=g/4;const n=R.supplyNeeds(w,u,null);assert.ok(n.hull>0&&n.gas>0);const s0=x.s,g0=u.laserGas;
   R.supplyGive(w,u,n,n.total/4);assert.ok(x.s>s0,'the hull is repaired while the gas is still short');near(u.laserGas,g0+(g-g0)/4,1e-6,'the gas gets a quarter of its need from a quarter of the total');
   near((x.s-s0)/(x.max-s0),.25,1e-6,'and the hull a quarter of its');x.s=x.max;}
  // a refill by a small share may stop an ulp short of full: that dust is no need (additional review)

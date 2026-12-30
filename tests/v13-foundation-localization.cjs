@@ -96,14 +96,14 @@ test('the actual strategic sortie button translates restored intermediate stops 
  section('function navigationPlanHTML(','function gmLegendHTML(');section('function msDur(','function msClock(');section('function msBattlePanel(','function msWait(');
  run(`let sortieIntermediate=true,sortieSeconds=7140;
  const msUI={foe:'f',pick:{}},msFoeInfo=()=>({n:1,caps:0,str:1}),msFoeName=()=>"Enemy Fleet",msSeg=String,msSysName=id=>({start:'Start System',stop:'Stop System',final:'Final System'}[id]||id);
- const voyObTgs=ob=>ob.tgs,msReadyShips=t=>t.ships,msSortieTgs=st=>st.ob.tgs,msSortieEta=()=>sortieSeconds,voyShipsStrength=()=>1,gmSysCardHTML=()=>'',msHereHTML=()=>'',msAt=()=>"start",msJumpSeconds=()=>sortieSeconds,msHyper=()=>2,VOY_SHIP_CAP=150;
+ const voyObTgs=ob=>ob.tgs,msReadyShips=t=>t.ships,msSortieTgs=st=>st.ob.tgs,msSortieEta=()=>sortieSeconds,voyShipsStrength=()=>1,gmSysCardHTML=()=>'',ppFacts=()=>[],msHereHTML=()=>'',msAt=()=>"start",msJumpSeconds=()=>sortieSeconds,msHyper=()=>2,VOY_SHIP_CAP=150;
  const msSortiePlan=()=>({next:sortieIntermediate?'stop':'final',final:'final',segments:sortieIntermediate?[{},{}]:[{}],stops:sortieIntermediate?['stop','final']:['final']}),sortieState={t:0,foes:[{id:'f',sys:'final',t0:0,until:300000}],ob:{tgs:[{id:'tg',name:'QA Group',ships:[{id:'ship'}]}]}};
  `);
  const before=run('JSON.stringify(sortieState)');
  for(const intermediate of [true,false])for(const seconds of [0,30,1800,7140,216000]){
   run(`sortieIntermediate=${intermediate};sortieSeconds=${seconds}`);const html=run('msBattlePanel(sortieState)'),button=html.match(/<button\b[^>]*data-msn="go"[^>]*>([\s\S]*?)<\/button>/);assert.ok(button,'real strategic go button');
-  const prefix=intermediate?'Proceed to the Next Mandatory Stop':'Sail to Final System',duration=t(run('msDur(sortieSeconds)')),expected=prefix+(seconds?` (Current Segment: ${duration})`:'');
-  assert.equal(t(button[1]),expected);assert.doesNotMatch(t(button[1]),/[\u3040-\u30ff\u3400-\u9fff]/);
+  const prefix=intermediate?'Proceed to the Next Mandatory Stop':'Sail to Final System',duration=t(run('msDur(sortieSeconds)')),words=[...button[1].matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/g)].map(m=>t(m[1]));/* 2026-12-30 the place and the time are two words, so that neither breaks */
+  assert.deepEqual([...words],seconds?[prefix,duration]:[prefix]);assert.doesNotMatch(words.join(' '),/[\u3040-\u30ff\u3400-\u9fff]/);
  }
  assert.equal(run('JSON.stringify(sortieState)'),before,'rendering cannot advance a restored pending itinerary');
 });
