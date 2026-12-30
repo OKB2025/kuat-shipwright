@@ -25954,7 +25954,9 @@ function msTrimOb(ob, maxTgs = Infinity, maxShips = Infinity) {
 // The starting fleet: the navy's task groups as お任せ makes them up (one class each: the line, its screen, a reserve and a group to scout or raid, with
 // the class's canon air wing and troops), startTgs of them — the same size for every navy, not cut by the allowance
 // of crews and stores that balances the custom battle.
-function msStartFleet(faction) { return voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12, groups: MS_RULES.startTgs}); }
+// 2026-12-31 (docs/mission-planet-assault-2026-12-31.md): a navy whose standard ships sail with no troops at all could take no planet, so its ships are given what they land with in a siege.
+function msStartFleet(faction) { const ob = voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12, groups: MS_RULES.startTgs}), L = voyObTgs(ob);
+ if (!L.some(t => t.ships.some(x => x.ground?.length))) for (const t of L.slice(0, 2)) voySiegeFit(t.ships, faction, 2)/* ★ the two first of its groups, each with what a fortress of the middle size takes */;return ob; }
 // The mission is kept in this browser compressed (pack: 'z1:' deflate, or 'j1:' JSON where the browser cannot
 // compress): a Separatist fleet's droid regiments alone come to megabytes of JSON. Reading it back is asynchronous, so
 // the title's 続きから waits for it (msLoad returns null until then and the title is drawn again when it is in).
