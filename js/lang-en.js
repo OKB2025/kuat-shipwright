@@ -4258,8 +4258,8 @@ root.KS_EN={
  },
  "messages": {
  // 2026-12-30 the text review, 3rd edition
-  "75%未満で後退": "Fall back below 75%",
-  "50%未満で後退": "Fall back below 50%",
+  "75%で後退": "Fall back below 75%",
+  "50%で後退": "Fall back below 50%",
   "艦は通れず、艦砲射撃も地表に届きません。砲撃でシールドを破るか、シールドを張っているステーションを壊してください": "No ship gets through, and no ship's fire reaches the ground. Shoot the shield down, or destroy the station that keeps it up",
   "{0}：作例{1}隻中{2}位": "{0}: No. {2} of {1} examples",
   "{0}：作例{1}隻のどれよりも下": "{0}: below all {1} examples",
