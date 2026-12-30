@@ -7871,7 +7871,7 @@ function bindTitle() {
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { const was = savesMark(); missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null, 'voyage'); savesRead().then(() => { if (titleState.panel === 'missions' && savesMark() !== was) missionSideRender(); }); return; }
     if (d.pp) { ppDo(d.pp); ppFocus(d.pp); return; }
-    if (d.mmPick) { mmPick(d.mmPick); return; }
+    if (d.mmPick) { mmPick(d.mmPick); ppFocus(d.mmPick); return; }
     if (d.title === 'orbat') { hideTitle(); voy.saves = await Store.list().catch(() => []); voyOpen('setup', d.title === 'orbat' ? 'orbat' : 'sortie'); return; }
     if (d.titlePatrol) { voyPatrol(d.titlePatrol); return; }
     if (d.patrolSys) { if (SYSTEMS[d.patrolSys]) { patrolOpt.sys = d.patrolSys; patrolSave(); renderTitle(); } return; }
@@ -14092,7 +14092,7 @@ function ppFrom(s){
 // The side set on the battle's page is the one the map offers next.
 function ppKeep(s){mm.own=s.own;if(R.FACTIONS[s.own])mm.era=ppTheater(s.region)?.era||Galaxy.eraOf([s.own,s.foe]);if(s.siege)mm.role=s.siege.attacker?'def':'att';mmSave();}
 // A button drawn anew keeps the keyboard's place; one that is gone hands it to the way back.
-function ppFocus(a){const el=$('#missionMap'),now=document.activeElement;if(!el||el.hidden||now&&now!==document.body&&now.isConnected)return;(el.querySelector(`[data-pp="${CSS.escape(a)}"]`)||el.querySelector('[data-pp="back"]'))?.focus({preventScroll:true});}
+function ppFocus(a){const el=$('#missionMap'),now=document.activeElement;if(!el||el.hidden||now&&now!==document.body&&now.isConnected)return;const seen=q=>[...el.querySelectorAll(q)].find(e=>e.getClientRects().length);(seen(`[data-pp="${CSS.escape(a)}"]`)||seen(`[data-mm-pick="${CSS.escape(a)}"]`)||seen('[data-pp="back"]'))?.focus({preventScroll:true});}
 // The last battle's page as it was left, nothing changed.
 async function ppAgain(){mm.view='kinds';hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');}
 // ---- the page ----
@@ -14175,12 +14175,13 @@ function ppApply(s){
  if(o){if(s.own!==o.own){s.own=o.own;if(!s.ownOb)s.sel={};voyEnsureDesigns(voySideOb(s,0));}s.foe=ppFoe(o);}
  if(land){const base=ppFact(key).base,sys=voySector(s).systems.find(x=>x.gal===key);s.siege=R.normalizeSiege({...(s.siege||{}),attacker:o.role==='def'?1:0,sys:sys?sys.id:null,fort:s.siege?.fort||2,base:base?s.siege?.base||R.BELT.design:null});}
  else{const goals=ppGoals(key),sys=goals.length?voySector(s).systems.find(x=>x.gal===key):null,q=goals.find(x=>x.id===mm.goal)||goals[0];s.siege=q?R.normalizeSiege({attacker:o.role==='def'?1:0,sys:sys?sys.id:null,yard:q.id}):null;}
- if(!land&&own){if(PP_PLACED.includes(mm.kind)){if(!s.field)mm.face=true;s.field=R.normalizeField({...(s.field||{}),world:true});}else if(mm.face){mm.face=false;s.field=null;}else if(s.field)s.field=R.normalizeField({...s.field,world:true});}
+ if(!land&&own){if(PP_PLACED.includes(mm.kind)){if(!s.field)mm.face=true;s.field=R.normalizeField({...(s.field||{}),world:true});}else if(!mm.face&&s.field)s.field=R.normalizeField({...s.field,world:true});}
+ if(!land&&mm.face&&!(own&&PP_PLACED.includes(mm.kind))){mm.face=false;s.field=null;}
  if(mm.kind==='rocks'&&!land){if(!s.rocks){s.rocks=Rocks.option({where:'belt',density:'standard'});mm.rocks=true;}}else if(mm.rocks){if(s.rocks?.where==='belt')s.rocks=null;mm.rocks=false;}/* only what this page put there */
  mmSave();return s;}
 async function missionFleetGo(){
  const key=mm.fleetSys;if(GMAP.mission?.glide?.into){gmGlideEnd('mission',true);return;}/* pressed again: there at once */
- if(GMAP.mission?.root?.getClientRects?.().length){mm.leave=false;$('#missionMap')?.classList.add('go');await new Promise(y=>{gmInto('mission',key,y);const g=GMAP.mission.glide;if(g)g.into=true;});if(mm.leave){mm.leave=false;$('#missionMap')?.classList.remove('go');ppGo(key);return;}}if(titleState.panel!=='missions'||mm.view==='kinds'||mm.fleetSys!==key)return;/* left on the way */
+ if(GMAP.mission?.root?.getClientRects?.().length){mm.leave=false;$('#missionMap')?.classList.add('go');await new Promise(y=>{gmInto('mission',key,y);const g=GMAP.mission.glide;if(g)g.into=true;});if(mm.leave){mm.leave=false;$('#missionMap')?.classList.remove('go');if(mm.kind)ppFrame();else ppGo(key);return;}}if(titleState.panel!=='missions'||mm.view==='kinds'||mm.fleetSys!==key)return;/* left on the way */
  hideTitle();voy.saves=await Store.list().catch(()=>[]);voyOpen('setup','sortie');const s=voy.setup;if(!s)return;ppApply(s);voyDraftSave();voyRenderSetup();}
 
 // ---------- space battle ----------
@@ -18693,6 +18694,7 @@ function voyScenarioOf(s, lean = false) {
 }
 // A loaded scenario fights as saved: its enemy fleet is kept as edited (manual), so the same seed gives the same battle.
 function voyApplyScenario(sc, s = voy.setup, keep = true) {
+ if (s === voy.setup && typeof mm === 'object') { mm.rocks = mm.face = false; mmSave(); }/* its rocks and its start are its own (ppApply) */
  voyFactionsAdopt(sc.factions, keep);   // FACTION-001 the made factions it uses join this device's
  const [a, b] = sc.sides, has = ob => ob.ctgs.some(c => c.tgs.some(t => t.ships.length));
  Object.assign(s, {name: sc.name, region: sc.region, seed: sc.seed, seedFixed: sc.seedFixed, scale: VOY_SCALES[sc.scale] ? sc.scale : 'standard', victory: {...sc.victory}, costLimit: {...sc.costLimit}, siege: sc.siege ? {...sc.siege} : null, field: sc.field || null, fieldFor: null, rocks: sc.rocks ? {...sc.rocks} : null, own: a.faction, foe: b.faction,
@@ -21246,9 +21248,9 @@ function voySidebarClick(e) {
  const b = e.target.closest('button,input[type=checkbox]');if (!b) return;const d = b.dataset, w = voy.w;if (!w) return;
  if (d.vspeed != null) { voy.speed = +d.vspeed; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); return; }
  if (d.vgo) { voyGo(d.vgo); return; }
- if (d.vq) { $('#voySheet').hidden = true;if (d.vq === 'bdz') { const c = R.orderBdz(voy.w, 0); toast(T(c.ok ? 'ベース・デルタ・ゼロを開始しました' : c.text)); voy.sgK = null; voyRenderHud(); return; } if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { voyClose(); showTitle('missions'); } return; }
+ if (d.vq) { $('#voySheet').hidden = true;if (d.vq === 'bdz') { const c = R.orderBdz(voy.w, 0); toast(T(c.ok ? 'ベース・デルタ・ゼロを開始しました' : c.text)); voy.sgK = null; voyRenderHud(); return; } if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { if (!voy.msn && voy.setup) ppKeep(voy.setup); voyClose(); showTitle('missions'); } return; }
  if (d.vresult?.startsWith('land')) { const [a, id] = d.vresult.split(':');if (a === 'land') voyLandingAct('land', w.groups.get(id));else { const L = w.landings.find(L => L.id === id); if (L) voyLandingShow(L); } return; }
- if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
+ if (d.vresult) { $('#voySheet').hidden = true; if (d.vresult === 'setup' || d.vresult === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup') voyShow('setup'); else if (d.vresult === 'title') { if (!voy.msn && voy.setup) ppKeep(voy.setup); voyClose(); showTitle('missions'); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
  if (d.vctg) { voySelect({ctg: d.vctg}); const g = voyCtgGroups(w.ctgs.get(d.vctg))[0]; if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); voyRenderSide(); return; }
  if (d.vgroup) { voySelect({group: d.vgroup}); const g = w.groups.get(d.vgroup); if (g && voy.screen === 'ops') voyCenterOps(R.groupMapPos(w, g)); else if (g) { const gd = w.units.get(g.flag); if (gd && gd.sys === voy.tac.sys) voyCenterTac(gd.pos, false); } voyRenderSide(); return; }
  if (d.varr != null) { const g = w.groups.get(voy.sel.group), dest = voy.sel.dest ?? g?.navigation?.final; if (!g || dest == null) return; const a = {...(g.arrive && (g.arrive.dest == null || g.arrive.dest === dest) ? g.arrive : {}), dest}, i = d.varr.indexOf(':'), k = d.varr.slice(0, i), v = d.varr.slice(i + 1);

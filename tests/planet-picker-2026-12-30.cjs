@@ -63,6 +63,7 @@ test('a filter stays only where it means something, and what this page set by it
  for(const mode of ['patrol','siege'])assert.deepEqual(run(`ppKeys('theater','${mode}')`),[],mode);
  run("mm.mode='fleet';mm.kind='theater';mm.fleetSys='th_ryloth';missionMapOpen('patrol')");assert.deepEqual(run('[mm.mode,mm.kind]'),['patrol','']);
  let s=run("mm.mode='fleet';mm.kind='gas';mm.era='gcw';mm.fleetSys='endor';mm.face=false;voySetup0.siege=null;voySetup0.field=null;ppApply(voySetup0)");assert.equal(s.field.world,true);s=run("mm.kind='';mm.fleetSys='naboo';ppApply(voySetup0)");assert.equal(s.field,null,'looking for the enemy comes back');
+ run("mm.kind='gas';mm.fleetSys='endor';ppApply(voySetup0)");s=run("mm.kind='theater';mm.era='cw';mm.fleetSys='th_ryloth';ppApply(voySetup0)");assert.equal(s.field,null,'in a theatre too');run("mm.era='gcw'");
  s=run("mm.kind='rocks';mm.fleetSys='geonosis';voySetup0.rocks={where:'all',density:'dense'};ppApply(voySetup0)");assert.equal(s.rocks.where,'all','rocks the player set before stay as they are');s=run("mm.kind='';mm.fleetSys='naboo';ppApply(voySetup0)");assert.equal(s.rocks.where,'all');
 });
 
