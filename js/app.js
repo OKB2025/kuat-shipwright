@@ -25902,7 +25902,7 @@ function gsRampWay(f, tx, ty) { const l = f.from.l, o = gsFromAt(f.from), h = gs
 // A light figure: it runs at its own pace and turns as fast as it may.
 function gsGo(f, tx, ty, dir, dt) {
  const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (f.rope) { gsRopeAt(f); f.v = 0; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
- const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = Math.max(g.vmax, inf ? 1.4 : .5) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
+ const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = (gsWalks(g) ? Math.min(g.vmax, 1.5)/* 2026-12-30 men who are not in a hurry (Ground's strideOf) come up at a brisk walk */ : Math.max(g.vmax, inf ? 1.4 : .5)) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
  f.v += C.clamp(v - f.v, -dt * (inf ? 6 : 2), dt * (inf ? 4 : 1.5)); const s = Math.min(f.v * dt, d); f.x += Math.cos(f.h) * s; f.y += Math.sin(f.h) * s; const st = f.man ? gsStride(f) : Gfx.figureStep?.(g.shape, g.dims[2], Math.max(.25, Math.min(1, f.v / top))) || g.dims[2] * 1.2; f.ph += 2 * Math.PI * s / st;
 }
 // ---- the designs' own legs ----
@@ -26124,7 +26124,8 @@ function gsHides(g) {
 }
 const gsBehind = (h, i) => { const q = h.l[Math.floor(i / 8)]; if (!q) return null; const k = i % 8, back = q.L + 1.6 + Math.floor(k / 4) * 1.7, side = ((k % 4) - 1.5) * Math.max(1, q.w / 4.5), c = Math.cos(h.a), s = Math.sin(h.a); return [q.x - c * back - s * side, q.y - s * back + c * side, h.a]; };
 // How a man bears himself just now. f.st: 0 stands, 1 kneels, 2 lies, and the way between; f.gait, f.v: his step.
-const gsStride = f => { const g = f.g, a = GS_ARMY[g.army], c = Gfx.soldierPoses().at; f.gait = a.march ? 'march' : g.u.sup > .22 || g.u.target && f.v < 2.6 ? 'creep' : f.v > (f.gait === 'walk' ? 1.75 : 1.5) ? 'run' : 'walk'; return c[f.gait].L * Gfx.SOLDIERS[f.man].size / 1.83; };
+const gsWalks = g => g.u.kind === 'inf' && !g.u.droid && g.u.jog === false;
+const gsStride = f => { const g = f.g, a = GS_ARMY[g.army], c = Gfx.soldierPoses().at; f.gait = a.march ? 'march' : g.u.sup > .22 || g.u.target && f.v < 2.6 ? 'creep' : gsWalks(g) ? 'walk' : f.v > (f.gait === 'walk' ? 1.75 : 1.5) ? 'run' : 'walk'; return c[f.gait].L * Gfx.SOLDIERS[f.man].size / 1.83; };
 const gsDeath = f => f.st > 1.5 ? 'face' : f.st > .5 ? 'sink' : ['back', 'side', 'face', 'sink', 'back', 'side'][Math.floor(f.seed * 997) % 6];
 const GS_KIN = {shoot: 'aim', lowShoot: 'low', lieShoot: 'lie'}, gsFlows = (a, b) => a === b || GS_KIN[b] === a || GS_KIN[a] === b || GS_BLADE.after[b] === a;// whether b goes on from a without a break
 function gsBear(f, dt) {
@@ -26639,7 +26640,7 @@ function gdWhy(ctx, q) {
 }
 // What a unit is doing (Ground.doing), in words.
 const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
-const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', rank: '戦列で前進中', volley: '一斉射撃中'};
+const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', lift: '乗機へ集合中', flown: '乗機で移動中', rank: '戦列で前進中', volley: '一斉射撃中'};
 // 2026-12-28 A long battle (Ground.DEPTH): what a unit has left, what its company is at, and whether orders reach it.
 const GD_TEAM = {wait: '予備', next: '交代待ち', out: '後ろで補給', guard: '段列を護衛', post: '指揮所', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
 const gdDepth = (b, u) => { const q = GD.depthUnit?.(b, u);if (!q) return '';if (q.stock != null) return q.back ? `集積所へ（${Math.max(1, Math.ceil(q.back / 60))}分で戻る）` : `積み荷 ${gdPct(q.stock)}%`;return [q.deaf ? '命令が届かない' : GD_TEAM[q.st] || '', q.charge != null ? `蓄電 ${gdPct(q.charge)}%` : '', q.rounds != null && q.rounds < .995 ? `弾 ${gdPct(q.rounds)}%` : ''].filter(Boolean).join(' · '); };

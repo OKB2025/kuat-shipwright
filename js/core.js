@@ -38340,6 +38340,14 @@ function swiftOn(b, u, vis) {
 }
 // How many of the shots at a vehicle that crosses the line of fire still strike it (t.ran: the way it made in the last second, m/s).
 function aside(t, from, d) { const v = t.kind === 'veh' && t.ran;if (!v) return 1;const l = Math.max(1, d), cross = Math.abs(v[0] * (t.pos[1] - from[1]) - v[1] * (t.pos[0] - from[0])) / l;return cross > SWIFT.free ? 1 / (1 + (cross - SWIFT.free) / SWIFT.aside * clamp(d / SWIFT.far, .3, 2)) : 1; }
+// 2026-12-30 (user「演習や戦闘で歩兵が走って移動してるのは何故？」; docs/infantry-rides-2026-12-30.md) Living men go at a walk and run only where it counts: under fire or with an enemy they know of near by, in the assault on a place, to a craft or a vehicle that waits for them, back to their company. Droids march at the pace they are built for.
+// STRIDE: walk, blade: m/s, for men and for a Jedi; foe: m to an enemy they see within which they run, goal: m before a place that is still the enemy's; keep: s they go on running after that. ★ all of them. u.jog: they run (the picture goes by it as well).
+const STRIDE = Object.freeze({walk: 1.4, blade: 1.8, foe: 700, goal: 300, keep: 10});
+function strideOf(b, u, o) {
+ if (u.droid) return u.P.speed;const sd = b.sides[u.side], ob = o.type === 'capture' ? b.map.objectives[o.obj] : null;
+ if (u.lift || u.rush || u.sup > .1 || u.rest > b.time || u.dodge > b.time || b.time - (u.under ?? -1e9) < 30 || o.type === 'mount' || o.type === 'join' || o.type === 'attack' && sd.vis.has(o.target) || ob && ob.owner !== u.side && hyp(ob.pos[0] - u.pos[0], ob.pos[1] - u.pos[1]) < STRIDE.goal || foesOf(b, sd).some(e => gap(u, e) < STRIDE.foe)) u.jogT = b.time + STRIDE.keep;
+ u.jog = u.jogT > b.time;return u.jog ? u.P.speed : Math.min(u.P.speed, u.P.blade ? STRIDE.blade : STRIDE.walk);
+}
 // One second of a unit's way over the land: it turns at its own rate and goes on roughly where it faces (men go where they will), over ground it can walk on and no other.
 function moveLand(b, u, dt) {
  const o = u.order, sd = b.sides[u.side], own = sd.ai || sd.assist && !u.byHand;let to = null, stop = 6;u.moving = false;
@@ -38357,10 +38365,10 @@ function moveLand(b, u, dt) {
  if (to && (u.pathTo !== gk || !u.path)) { u.pathTo = gk;u.goal = fitTo(K, to, u.pos);u.path = wayTo(b, u.shade/* 2026-12-26 round what is known of the enemy (shade) */ ? {go: u.shade, pos: u.pos} : u, u.goal);u.stuck = 0;u.nigh = null;if (!u.path) { u.path = [];u.goal = [...u.pos];u.noway = true; }else u.noway = false; }
  else if (to && linked(K, navOf(u.pos[0], u.pos[1]), gk)) u.goal = to/* a target that moves about in its square */;
  if (!to || u.path.length < 2 && hyp(u.goal[0] - u.pos[0], u.goal[1] - u.pos[1]) <= stop) { if (o.type === 'mount') u.door ??= b.time;if (o.type === 'move') u.order = {type: 'hold'};if (o.type === 'rank') { u.nigh = null;u.vain = 0;turnTo(u, rankOf(b, u)?.h ?? u.heading, dt); }else if (u.face != null && Math.abs(turnTo(u, u.face, dt)) < .02) u.face = null;return; }
- u.face = null;let sp = (u.kind === 'inf' ? u.P.speed * (1 - u.sup * .5) * (u.rush ? .5 : 1)/* 2026-12-28 half of the squad at a time (DRILL) */ : u.prof.speedMs);if (own && u.pace > 0) sp = Math.min(sp, u.pace);/* 2026-12-26 its army's pace (lead) */if (u.rock > 0) sp *= C.rockPace(u.rock, u.prof?.speedMs || 0);
+ u.face = null;let sp = (u.kind === 'inf' ? strideOf(b, u, o) * (1 - u.sup * .5) * (u.rush ? .5 : 1)/* 2026-12-28 half of the squad at a time (DRILL) */ : u.prof.speedMs);if (own && u.pace > 0) sp = Math.min(sp, u.pace);/* 2026-12-26 its army's pace (lead) */if (u.rock > 0) sp *= C.rockPace(u.rock, u.prof?.speedMs || 0);
  // A force under the AI's lead goes together: its vehicles at the men's pace and not far before them, the men close behind the vehicles (sd.van, sd.rear: thinkLand).
  if (own && !sd.way && sd.role === 'attack' && o.type === 'capture' && !u.hurry) { const sf = sd.forces?.[u.force] || sd/* 2026-12-28 its own force of a plan */, left = leftBy(K, u.pos, b.map.objectives[o.obj].pos);
-  if (u.kind === 'veh') { if (sf.rear != null && !(swift(u) && left > sf.rear - 700)/* 2026-12-27 fast ones go before */ && dutyOf(u) !== 'scout') { sp = Math.min(sp, LAND.pace);if (left < sf.rear - 180) sp *= .4; } } else if (sf.van != null && left < sf.van + 50) sp *= .35; }
+  if (u.kind === 'veh') { if (sf.rear != null && !(swift(u) && left > sf.rear - 700)/* 2026-12-27 fast ones go before */ && dutyOf(u) !== 'scout') { sp = Math.min(sp, sf.step || LAND.pace);if (left < sf.rear - 180) sp *= .4; } } else if (sf.van != null && left < sf.van + 50) sp *= .35; }
  if (o.pack && !own) sp = Math.min(sp, packPace(b, o.pack));/* several under one order of the player's go at the pace of the slowest (order) */
  if (u.line) sp = formPace(u, K, sp);
  // 2026-12-27 One that falls into a line too: three that kept out of one another's way held up the whole line for good.
@@ -38450,7 +38458,7 @@ function downCars(b, u, n, from, car = null/* this one */) {
 }
 // Vehicles that came down far from their platoon are a unit of their own (flightTick) and go after it until they are with it: {type: 'join'}. True: they are part of it now.
 function joinUp(b, u) {
- const p = b.units.find(x => x.id === u.join);if (!p || !onField(p) || p.fixed || p.join === u.id || p.post != null || u.post != null/* a command post is nobody's company (siegePost) */) { u.join = null;if (u.order.type === 'join') u.order = {type: 'hold'};return false; }
+ const p = b.units.find(x => x.id === u.join);if (p && !u.line && (p.lift || p.pending > 0 && !onField(p))) { if (u.order.type === 'join') u.order = {type: 'hold'};return false; }/* 2026-12-30 its company is being flown on (share): it waits for it, here or there */if (!p || !onField(p) || p.fixed || p.join === u.id || p.post != null || u.post != null/* a command post is nobody's company (siegePost) */) { u.join = null;if (u.order.type === 'join') u.order = {type: 'hold'};return false; }
  if (u.order.type === 'hold' && !(u.aboard > 0)) u.order = {type: 'join'};if (u.order.type !== 'join' || u.pending > 0 || hyp(p.pos[0] - u.pos[0], p.pos[1] - u.pos[1]) > FORM.join) return false;
  for (const k of ['n', 'n0', 'kills']) p[k] += u[k];if (!p.line) { p.sup = Math.max(p.sup, u.sup);joined(b, p, u);return true; }p.ammo = p.ammo.map((a, i) => a + u.ammo[i]);p.worn = (p.worn || 0) + (u.worn || 0) + p.hpEach - Math.max(p.hp, u.hp);p.hp = Math.min(p.hp, u.hp);
  p.wait.push(...u.wait);p.gone.push(...u.gone);p.line.push(...u.line);refit(p);joined(b, p, u);return true;
@@ -38583,7 +38591,7 @@ function aimOf(b, u) {
 function inReach(b, u) { const t = u.order.type === 'attack' && b.units.find(x => x.id === u.order.target);return !!t && onField(t) && b.sides[u.side].vis.has(t.id) && hyp(t.pos[0] - u.pos[0], t.pos[1] - u.pos[1]) <= reachOf(u, t) && los(b, u.pos, t.pos, u.eye, t.eye); }
 // What a unit is doing, for the screen: move; form (it goes slowly or stands until its vehicles are in their places); join (after its platoon); fight; take (at its objective); land (on its way down); hold; noway (there is no way there, or none to where it could fire); shut (something stands in its way); lame (it has lost a leg: leaveBehind).
 function doing(b, u) {
- if (!u.landed || !(u.n > 0)) return 'land';if (u.in) return 'ride';if (u.fixed) return 'lame';const o = u.order, late = u.line?.length > 1 && (u.form.lag > nearOf() || u.form.busy);
+ if (u.hop && u.kind === 'inf' && !(u.n > 0) && u.pending > 0) return 'flown';if (!u.landed || !(u.n > 0)) return 'land';if (u.lift) return 'lift';if (u.in) return 'ride';if (u.fixed) return 'lame';const o = u.order, late = u.line?.length > 1 && (u.form.lag > nearOf() || u.form.busy);
  if (o.type === 'hold') return u.noway ? 'noway' : late ? 'form' : 'hold';if (u.moving) return late ? 'form' : o.type === 'join' ? 'join' : 'move';
  if (o.type === 'attack' && inReach(b, u)) return 'fight';if (o.type === 'rank') return rankOf(b, u)?.state === 'volley' ? 'volley' : 'rank';if (o.type === 'capture') { const p = b.map.objectives[o.obj]?.pos;if (p && hyp(p[0] - u.pos[0], p[1] - u.pos[1]) < ringOf(b.map) + 60) return 'take'; }
  const at = aimOf(b, u);if (!at) return 'hold';if (u.pathTo !== navOf(at[0], at[1])) return o.type === 'join' ? 'join' : 'move'/* it sets out with its next second */;
@@ -38642,7 +38650,7 @@ function thinkLand(b, sd, mine, vis) {
  // The objective nearest by the way there; it is kept until it is taken.
  let focus = b.goal ? goalOf(b) : objs[sd.focus];if (b.goal) sd.focus = focus.id;if (!focus || focus.owner === sd.id && !b.goal && !sd.only/* 2026-12-28 one force of a plan: this one and no other */) { const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;focus = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1])/* nobody is down yet: from where they will be */ : some.reduce((n, u) => n + Math.min(1e5, left(u, o)), 0);if (d < bd) { bd = d; focus = o; } }sd.focus = focus?.id; }
  if (!focus) return;const go = mine.filter(u => !wait.has(u.id)), leads = u => !REAR.has(dutyOf(u)) && dutyOf(u) !== 'scout', dist = kind => go.filter(u => u.kind === kind && leads(u)).map(u => left(u, focus)).filter(d => d < 1e5).sort((p, q) => p - q), dv = dist('veh'), di = dist('inf');
- sd.van = dv.length ? dv[0] : null;sd.rear = di.length ? di[Math.floor(di.length / 2)] : null;const post = berths(mine.filter(u => u.kind === 'veh'));let ki = 0;
+ sd.van = dv.length ? dv[0] : null;sd.rear = di.length ? di[Math.floor(di.length / 2)] : null;sd.step = go.some(u => u.kind === 'inf' && (u.jog || u.droid)) ? LAND.pace : STRIDE.walk * 1.1;const post = berths(mine.filter(u => u.kind === 'veh'));let ki = 0;
  for (const u of mine) {
   const veh = u.kind === 'veh', k = veh ? 0 : ki++, hot = still(u), duty = dutyOf(u);if (u.join && u.order.type !== 'attack' || swiftOn(b, u, vis)) continue;/* it goes after its platoon first */
   if (hot && (!veh || hyp(hot.pos[0] - u.pos[0], hot.pos[1] - u.pos[1]) < (hot.kind === 'inf' ? 1000 : seek(u, 1300) + 200))) continue;
@@ -38940,6 +38948,7 @@ function gather(b, sd) {
 // The objective the force makes for: the nearest by the way there it does not hold, kept until it is taken.
 function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && (sd.only || f.owner !== sd.id)) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1]) : some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
 const MUSTER = 600;/* s ★ */
+const SEATS = Object.freeze({wait: 900, far: 1500, by: 900, mount: 240});/* ★ by, mount: a vehicle waits for those on their way to it from so many m, so many s */
 // Two echelons on one axis. The first breaks in with its men aboard; the second follows and goes through it to the next objective when that one falls or the first is worn down, and the first becomes the second.
 function leadDeep(b, sd, mine, vis) {
  const objs = b.map.objectives, late = pastHq(b, sd), veh = mine.filter(u => u.kind === 'veh'), all = b.units.filter(u => u.side === sd.id && u.kind === 'inf' && u.n > 0 && u.landed && (sd.ai || !u.byHand) && (!b.depth || led(b, u))), wait = gather(b, sd);
@@ -38952,7 +38961,11 @@ function leadDeep(b, sd, mine, vis) {
  // Men on foot get in where there is room near by, unless an enemy is close.
  const danger = (p, u = null) => u?.car ? near(p, DRILL.again) > 0 : vis.some(e => headsOf(e) > (e.kind === 'inf' ? 11 : 0) && hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < DEEP.again), room = new Map(veh.map(v => [v, seatsLeft(b, v)]));for (const u of all) if (!u.in && !u.car && u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v) room.set(v, room.get(v) - u.n); }
  const rideOn = u => { if (u.car) { const c = carOf(b, u);if (!c) { if (!carLost(b, u)) return false;/* not down yet: on foot till then */u.car = null;u.walks = true; }else { const q = c.q, off = q.x == null ? 0 : hyp(q.x - u.pos[0], q.y - u.pos[1]);if (c.v.byHand && !sd.ai || off > DRILL.fetch && u.order.type !== 'mount'/* it comes for them (fetch) */ || !onField(c.v) || c.v.fixed || q.x == null || danger(u.pos, u) || danger([q.x, q.y], u) || !(b.time - (u.near ?? -1e9) >= DRILL.calm) || sd.role === 'attack' && objs.some(o => o.owner !== sd.id && hyp(o.pos[0] - u.pos[0], o.pos[1] - u.pos[1]) < DEEP.home + 40)/* what it got out for */ || wait.has(u.id)) { if (u.order.type === 'mount') u.order = {type: 'hold'};return false; }if (off < bodyOf(c.v) + 12 || u.order.type === 'mount' && fetched(b, u, c.v)) board(b, u, c.v);else if (u.order.type !== 'mount' || u.order.v !== c.v.id) { u.order = {type: 'mount', v: c.v.id, t: b.time};u.dig = 0;u.door = null; }return true; } }
-  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v && !danger(u.pos) && !(MAP.free && gap(u, v) > far(1200)/* it has gone without them */)) { if (gap(u, v) < 32 || fetched(b, u, v)) board(b, u, v);return true; }u.order = {type: 'hold'}; }if (danger(u.pos) || wait.has(u.id)) return false;let best = null, bd = far(500);for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n) { const d = gap(u, v) + (v.key === 'atat' ? 0 : 60);if (d < bd) { bd = d;best = v; } }if (!best) return false;room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id};u.dig = 0;u.door = null;return true; };
+  if (u.order.type === 'mount') { const v = veh.find(x => x.id === u.order.v);if (v && !danger(u.pos) && !(MAP.free && gap(u, v) > far(1200)/* it has gone without them */)) { if (gap(u, v) < 32 || fetched(b, u, v)) board(b, u, v);return true; }u.order = {type: 'hold'}; }if (danger(u.pos) || wait.has(u.id)) return false;let best = null, bd = far(500);for (const v of veh) if (!wait.has(v.id) && room.get(v) >= u.n) { const d = gap(u, v) + (v.key === 'atat' ? 0 : 60);if (d < bd) { bd = d;best = v; } }if (!best) return false;room.set(best, room.get(best) - u.n);u.order = {type: 'mount', v: best.id, t: b.time};u.dig = 0;u.door = null;return true; };
+ // 2026-12-30 Seats that are still to come down: the men who find none wait for them where they landed, as long as they are far from the enemy (SEATS ★: s after the force has set out, m from the objective).
+ const up = b.units.reduce((n, v) => n + (v.side === sd.id && v.kind === 'veh' && !v.apc ? vehSeats(v) * (v.pending || 0) : 0), 0);if (sd.off) sd.offT ??= b.time;let lot = up;
+ const seatSoon = (u, o) => { if (!(lot >= u.n) || b.time - (sd.offT ?? b.time) > SEATS.wait || danger(u.pos) || leftTo(b, u, o.pos) < SEATS.far) return false;lot -= u.n;return true; };
+ const coming = v => all.some(u => !u.in && u.order.type === 'mount' && u.order.v === v.id && (gap(u, v) < 300 || gap(u, v) < SEATS.by && b.time - (u.order.t ?? -1e9) < SEATS.mount));
  const outAt = (v, o) => v.apc ? near(v.pos) >= DRILL.arms || !!o && o.owner !== sd.id && hyp(v.pos[0] - o.pos[0], v.pos[1] - o.pos[1]) < DEEP.home : vis.some(e => e.kind !== 'fort' ? gap(v, e) < DEEP.out : gap(v, e) < DEEP.out * .7) || o && o.owner !== sd.id && hyp(v.pos[0] - o.pos[0], v.pos[1] - o.pos[1]) < DEEP.home;
  // Squads in a fight go on by halves, one firing while the other runs. Their carriers fire over them from behind, going from one place to the next, and wait for them when they come back.
  for (const u of all) if (u.sq) { if (danger(u.pos, u) || u.sup > .2) u.near = b.time;u.rush = !u.in && !!nearest(b, u, vis, u.P.range * DRILL.rush); }
@@ -38999,7 +39012,7 @@ function leadDeep(b, sd, mine, vis) {
   if (covers(v) || !wait.has(v.id) && fetch(v)) continue;
   if (v.apc && (heavy || riders.length)) {
    if (wait.has(v.id) || !sd.off) { if (v.order.type !== 'hold' && v.order.type !== 'move') halt(v);continue; }
-   if (all.some(u => !u.in && u.order.type === 'mount' && u.order.v === v.id && gap(u, v) < 300) && !danger(v.pos)) { halt(v);continue; }
+   if (coming(v) && !danger(v.pos)) { halt(v);continue; }
    if (riders.length && !wait.has(v.id) && sd.off) { const e = closeIn(v);if (e) { goAt(v, [...e.pos]);continue; } }
    if (filed(v)) continue;
    const d = heavy ? DRILL.tanks + (v.ech === sd.first ? 0 : follow) : 0;if (d && !(b.time < sd.jam) && leftTo(b, v, o.pos) < van + d - 40) halt(v);else sendTo(v, o, [cars.get(v)[0], cars.get(v)[1] + d]);continue;
@@ -39012,7 +39025,7 @@ function leadDeep(b, sd, mine, vis) {
   const t = nearest(b, v, vis, seek(v, 1300), e => e.kind !== 'inf') || nearest(b, v, vis, Math.min(900, maxRange(v) * 1.1));if (t && (inFront || gap(v, t) < maxRange(v) * .95)) { setOn(v, t);continue; }
   if (wait.has(v.id) || !sd.off) { if (v.order.type !== 'hold' && v.order.type !== 'move') halt(v);continue; }
   // The men who go for this one are waited for where nobody threatens.
-  if (all.some(u => !u.in && u.order.type === 'mount' && u.order.v === v.id && gap(u, v) < 300) && !danger(v.pos)) { halt(v);continue; }
+  if (coming(v) && !danger(v.pos)) { halt(v);continue; }
   if (holdUp(v)) { halt(v);continue; }
   if (filed(v)) continue;
   if (inFront) sendTo(v, o, [post.get(v)[0], post.get(v)[1] - 25]);
@@ -39022,7 +39035,7 @@ function leadDeep(b, sd, mine, vis) {
   if (u.in) continue;k++;const t = nearest(b, u, vis, u.P.range * 1.1, e => e.kind === 'inf') || nearest(b, u, vis, u.P.at.range * 1.2);if (t) { setOn(u, t);continue; }
   if (u.hq) { if (!rideOn(u)) { if (leftTo(b, u, o.pos) < van + follow) halt(u);else sendTo(u, o, [0, 140]); }continue; }
   if (wait.has(u.id)) continue;if (o.owner !== sd.id && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < 320) { sendTo(u, o, [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45 + 25]);continue; }
-  if (!rideOn(u) && sd.off) sendTo(u, o, [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45 + 25]);
+  if (!rideOn(u) && sd.off) if (seatSoon(u, o)) halt(u);else sendTo(u, o, [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45 + 25]);
  }
 }
 // ---------- the line ----------
@@ -39105,6 +39118,7 @@ function leadLine(b, sd, mine, vis) {
   const kk = l + u.key, k = n[kk] = (n[kk] ?? -1) + 1, pl = DUTY_PL[dutyOf(u)] || PL[u.key] || [[k % 2 ? 1 : -1, 60, 80]], [s, out, back] = pl[k % pl.length], half = (Math.min(L.files, L.of ? L.of.split(',').length : L.files) - 1) / 2 * RANK.wide, x = s * half + Math.sign(s) * out;
   u.slot = {l, r: 9, f: k, x: x + (k >= pl.length ? Math.sign(s || 1) * 70 * Math.floor(k / pl.length) : 0), y: back};if (u.hq) { if (u.order.type !== 'rank') u.order = {type: 'rank'};continue; }
   const fast = swift(u);if (fast && swiftOn(b, u, vis)) continue;
+  if (seatsOf(u)) { const in_ = aboardOf(b, u);if (in_.length && (L.state === 'volley' || L.stand && !attack || vis.some(e => gap(u, e) < RANK.fire * 3) || leftTo(b, u, b.map.objectives[L.obj].pos) < 600)) for (const m of in_) alight(b, m); }/* 2026-12-30 a company that came down in it (stayIn) rides behind the line and gets out before the fight */
   const p = rankAt(b, u), t = nearest(b, u, vis, fast ? roam(1500) : Math.min(maxRange(u) * .95, seek(u, 1300)), e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(maxRange(u) * .9, u.key === 'droideka' ? 420 : 700));
   if (t && (hyp(u.pos[0] - p[0], u.pos[1] - p[1]) < 260 || fast/* it goes where the enemy is and comes back to its wing */)) setOn(u, t);else if (u.order.type !== 'rank') { u.order = {type: 'rank'};u.pathTo = null; }
  }
@@ -39118,7 +39132,7 @@ function shade(b, sd, K) {
 }
 // Where a craft of the raiders comes down: out of reach of the next objective, the teams that hide with the others (set down alone nearer in, they fell before the platoons came).
 const raidAt = (b, cargo) => { for (const u of cargo.keys()) { const e = u.raid && b.units.find(e => e.id === u.raid && e.n > 0);if (e) return {at: [...e.pos], lo: GUNRAID.near[0], hi: GUNRAID.near[1], on: e.id}; }return null; };
-function insertAt(b, sd) { const o = b.goal ? goalOf(b) : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? MAP.plan.R * 1.05 : RAID.insert[0], hi: MAP.free ? MAP.plan.R * 1.9 : RAID.insert[1]} : null; }
+function insertAt(b, sd) { const f = b.map.objectives[sd.focus], o = b.goal ? goalOf(b) : f && f.owner !== sd.id ? f : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? MAP.plan.R * .75/* 2026-12-30 it was 1.05 to 1.9: an hour of circling on foot */ : RAID.insert[0], hi: MAP.free ? MAP.plan.R * 1.5 : RAID.insert[1]} : null; }
 // The Jedi goes at the head of a platoon, and leaves it for a vehicle or men close by.
 function leadJedi(b, sd, u, go, vis) {
  const men = go.filter(q => q.kind === 'inf' && !q.P.blade), t = nearest(b, u, vis, JEDI.hunt, e => e.kind !== 'inf') || nearest(b, u, vis, JEDI.foe, e => e.kind === 'inf');if (t) { setOn(u, t);return; }
@@ -39126,6 +39140,8 @@ function leadJedi(b, sd, u, go, vis) {
  let m = men.find(q => q.id === u.with && q.n > 6);if (!m || !(b.time < u.stay)) { const at = q => gap(u, q) * .5 + (q.men === 'ranger' && !q.hq ? 0 : 300) + Math.min(900, ...vis.map(e => gap(q, e)));m = men.filter(q => q.n > 6 && !(q.rest > b.time)).reduce((p, q) => !p || at(q) < at(p) ? q : p, null) || m;u.with = m?.id;u.stay = b.time + 60; }
  if (!m) { halt(u);return; }const h = m.heading || 0, p = fitTo(goer(b, u), [m.pos[0] + Math.cos(h) * 14, m.pos[1] + Math.sin(h) * 14], m.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 15) goAt(u, p);else halt(u);
 }
+// 2026-12-30 The place out of the enemy's sight, m from an objective on the side a unit comes from, that it goes to: chosen once and kept as long as the objective is the same. By where it stood each time, one that had to go round an enemy ran before its own place in circles, for hours.
+function lurkAt(b, u, o, m) { const q = u.lurk;if (q && q.o === o.id && q.m === m && !(hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) > q.d + far(1500))/* it has been set down somewhere else */) return q.p;const h = Math.atan2(u.pos[1] - o.pos[1], u.pos[0] - o.pos[0]), p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * m, o.pos[1] + Math.sin(h) * m], u.pos);u.lurk = {o: o.id, m, p, d: hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1])};return p; }
 function leadRaid(b, sd, mine, vis) {
  const objs = b.map.objectives, attack = sd.role === 'attack', wait = attack ? gather(b, sd) : new Set();
  const know = [...sd.seen].filter(([, s]) => !s.over && b.time - s.t < 240).map(([id, s]) => ({e: b.units.find(x => x.id === id), p: s.pos, n: s.n})).filter(q => q.e && q.n > 0), held = o => know.reduce((n, q) => n + (hyp(q.p[0] - o.pos[0], q.p[1] - o.pos[1]) < 450 ? unitValue(q.e, q.n) : 0), 0);
@@ -39150,7 +39166,7 @@ function leadRaid(b, sd, mine, vis) {
  for (const u of mine) if (wait.has(u.id) && u.order.type !== 'move') halt(u);
  // The teams lie about the objectives, one or more to each, see, and lead the aircraft in; they shoot what comes near them, and go in with the others.
  teams.forEach((u, i) => { if (u.raid) { const e = b.units.find(e => e.id === u.raid && onField(e));if (e) { if (sd.vis.has(e.id)) setOn(u, e);else goAt(u, fitTo(goer(b, u), e.pos, u.pos));return; }u.raid = null; }if (away(u)) return;const o = list[i % list.length], strike = o === f && sd.in;pathed(u, !strike);const t = nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, RAID.hunt, e => bigGame(u, e)) || nearest(b, u, vis, u.P.at.range * .95);if (t) { setOn(u, t);return; }
-  if (strike) { sendTo(u, o, [((i % 3) - 1) * 50, 0]);return; }const h = Math.atan2(u.pos[1] - o.pos[1], u.pos[0] - o.pos[0]) , p = fitTo(goer(b, u), [o.pos[0] + Math.cos(h) * far(RAID.watch), o.pos[1] + Math.sin(h) * far(RAID.watch)], u.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 80) goAt(u, p);else halt(u); });
+  if (strike) { sendTo(u, o, [((i % 3) - 1) * 50, 0]);return; }const p = lurkAt(b, u, o, far(RAID.watch));if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 80) goAt(u, p);else halt(u); });
  if (!sd.off) { for (const u of rest) if (u.order.type !== 'move') halt(u);return; }
  // The others gather out of sight, and strike together once most are there.
  const D = rest.map(u => ({u, d: hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1])})), near = D.filter(q => q.d < far(760) && !(q.u.rest > b.time)), ready = worthOf(near.map(q => q.u)) > worthOf(rest) * .5;if (sd.on !== f.id) { sd.on = f.id;sd.in = false; }if (ready) sd.in = true;else if (sd.in && worthOf(near.map(q => q.u)) < worthOf(rest) * .2) sd.in = false;
@@ -39160,7 +39176,7 @@ function leadRaid(b, sd, mine, vis) {
   if (REAR.has(dutyOf(u)) && (rest.some(q => !REAR.has(dutyOf(q))) || leadersToCome(b, sd))) { const e = nearest(b, u, vis, maxRange(u) * .8);if (e) { setOn(u, e);continue; }if (sd.in) { const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < far(480)) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * far(420), f.pos[1] + Math.sin(h) * far(420)], u.pos));continue; } }
   const t = veh ? nearest(b, u, vis, seek(u, 1300), e => e.kind !== 'inf') || nearest(b, u, vis, Math.min(900, maxRange(u) * 1.1)) : nearest(b, u, vis, u.P.range * .95, e => e.kind === 'inf') || nearest(b, u, vis, u.P.at.range);if (t && (sd.in || heavy || gap(u, t) < (veh ? 700 : 420))) { setOn(u, t);continue; }
   if (sd.in) { sendTo(u, f, veh ? [((k % 5) - 2) * 50, 60] : [((k % 5) - 2) * 45, (Math.floor(k / 5) % 3 - 1) * 45]);continue; }
-  const h = Math.atan2(u.pos[1] - f.pos[1], u.pos[0] - f.pos[0]);if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < far(700)) halt(u);else goAt(u, fitTo(goer(b, u), [f.pos[0] + Math.cos(h) * far(640), f.pos[1] + Math.sin(h) * far(640)], u.pos));
+  if (hyp(u.pos[0] - f.pos[0], u.pos[1] - f.pos[1]) < far(700)) halt(u);else goAt(u, lurkAt(b, u, f, far(640)));
  }
 }
 // An engagement of two of these armies on real land, for tests and the exercise: a and d the factions, opt {seed, kind, land, scale}.
@@ -39651,14 +39667,14 @@ function packPace(b, pack) { let v = Infinity;for (const u of b.units) if (u.ord
 function order(b, ids, o) { inField(b.map);
  // 2026-12-27 What a great beam is for just now: 'sky', 'ground', or as its side needs it (skyRole).
  if (o?.type === 'role') { let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id);if (!u || !(skyGun(u.prof) >= 0)) continue;if (o.role === 'sky' || o.role === 'ground') u.role = o.role;else delete u.role;k++; }return k; }
- if (o?.type === 'auto') { let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id);if (!u || u.fixed || !b.sides[u.side].assist && !b.sides[u.side].ai) continue;u.byHand = false;if (u.guns_) { k++;continue; }if (u.form?.hand) u.form.hand = false;if (u.join && !(u.aboard > 0)) u.order = {type: 'join'};else if (b.sides[u.side].role === 'defend' && u.kind !== 'fort') u.order = {type: 'capture', obj: u.home ?? u.obj ?? 0};/* 2026-12-26 a garrison's go back to their place */k++; }if (k) b.timers.ai = 0;return k; }
+ if (o?.type === 'auto') { let k = 0;for (const id of Array.isArray(ids) ? ids : [ids]) { const u = b.units.find(x => x.id === id);if (!u || u.fixed || !b.sides[u.side].assist && !b.sides[u.side].ai) continue;u.byHand = false;if (u.trip) { u.trip = null;u.lift = null; }if (u.guns_) { k++;continue; }if (u.form?.hand) u.form.hand = false;if (u.join && !(u.aboard > 0)) u.order = {type: 'join'};else if (b.sides[u.side].role === 'defend' && u.kind !== 'fort') u.order = {type: 'capture', obj: u.home ?? u.obj ?? 0};/* 2026-12-26 a garrison's go back to their place */k++; }if (k) b.timers.ai = 0;return k; }
  if (!o || !ORDER_TYPES[o.type]) return 0;let k = 0;
  // 2026-12-30 The guns behind do not go for an enemy or for an objective: they fire at the place.
  if (MAP.free && (o.type === 'attack' || o.type === 'capture')) { const l = (Array.isArray(ids) ? ids : [ids]).map(id => b.units.find(u => u.id === id)), g = l.filter(u => u?.guns_ && u.n > 0);if (g.length) { const at = o.type === 'attack' ? b.units.find(x => x.id === o.target && x.side !== g[0].side)?.pos : b.map.objectives[o.obj]?.pos;if (at && fireAt(b, g[0].side, at)) k += g.length;ids = l.filter(u => u && !u.guns_).map(u => u.id);if (!ids.length) return k; } }
  const L = b.map.land, all = (Array.isArray(ids) ? ids : [ids]).map(id => b.units.find(u => u.id === id)).filter(u => u && unitAlive(u) && u.kind !== 'fort' && !u.fixed && (b.sides[u.side].ai || heard(b, u, true))), late = new Set(L ? all.filter(u => u.join && all.some(p => p.id === u.join)) : []), list = all.filter(u => !late.has(u)), hand = u => { if (!b.sides[u.side].ai) u.byHand = true;if (u.rush) u.rush = false;k++; };
  const n = list.length, to = L && o.type === 'move' && Array.isArray(o.to) ? settle(b, list, (n > 1 ? arrange(b, list, o.to) : [o.to]).map(q => [kept(q[0], 10, MAP.W - 10), kept(q[1], 10, MAP.H - 10)])) : null, pack = L && n > 1 && (o.type === 'move' || o.type === 'capture') ? b.packs = (b.packs || 0) + 1 : 0;
  const has = u => u.order.type === 'capture' && u.order.obj === o.obj && u.order.off, there = L && o.type === 'capture' ? b.units.filter(u => u.side === list[0]?.side && onField(u) && has(u)) : [], come = list.filter(u => !there.includes(u)), post = L && o.type === 'capture' && there.length + come.length > 1 ? postsAt(there, come) : null;
- for (const u of all) { if (u.in) alight(b, u);if (u.rank) u.rank = null;if (u.shade) { u.shade = null;u.pathTo = null; } }
+ for (const u of all) { if (u.trip) { u.trip = null;u.lift = null; }if (u.in) alight(b, u);if (u.rank) u.rank = null;if (u.shade) { u.shade = null;u.pathTo = null; } }
  list.forEach((u, i) => {
   const off = n > 1 ? (i - (n - 1) / 2) * 70 : 0;
   if (o.type === 'move' && Array.isArray(o.to)) { u.order = {type: 'move', to: to ? to[i] : [kept(o.to[0] + off, 10, MAP.W - 10), kept(o.to[1], 10, MAP.H - 10)]};if (L) { const z = [kept(o.to[0], 10, MAP.W - 10), kept(o.to[1], 10, MAP.H - 10)], e = fitTo(goer(b, u), z, u.pos);if (hyp(z[0] - e[0], z[1] - e[1]) > 60) u.order.short = true;/* it cannot get to the place it was sent to (not: its own place beside the others): as near as it can */ } }
@@ -39687,7 +39703,7 @@ function toldOn(b, sd) {
   const late = us.filter(u => !q.done.includes(u.id) && !(u.pending > 0)).map(u => u.id);if (late.length) { q.done.push(...late);if (q.o.type !== 'hold') order(b, late, {...q.o, rough: true}); } }
 }
 // Who leads a side: 'ai' the AI alone, 'assist' the AI the units the player has not ordered (and no air strikes), 'hand' the player alone.
-function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand', 'rough'].includes(mode)) return false;sd.ai = mode === 'ai';sd.rough = mode === 'rough';if (sd.rough) sd.rough0 = true;sd.assist = mode === 'assist' || sd.rough;if (sd.ai) for (const u of b.units) if (u.side === sd.id) u.byHand = false;if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
+function command(b, side, mode) { const sd = b.sides[side];if (!sd || !['ai', 'assist', 'hand', 'rough'].includes(mode)) return false;sd.ai = mode === 'ai';sd.rough = mode === 'rough';if (sd.rough) sd.rough0 = true;sd.assist = mode === 'assist' || sd.rough;if (sd.ai) for (const u of b.units) if (u.side === sd.id) { u.byHand = false;if (u.trip) u.trip = null; }if (mode === 'hand') for (const u of b.units) if (u.side === sd.id) { if (u.rush) u.rush = false;if (u.shade) { u.shade = null;u.pathTo = null; } }if (mode !== 'hand') b.timers.ai = 0;return true; }
 // The landing zone for the attacker's next sorties (x along the southern edge), and the start of the battle.
 // On a field without an edge one comes down wherever one says: at the nearest place from which there is a way to the objectives, no farther off than ringTo looks and no more than FAR_LAND m from them; else not at all. What stands behind its own side goes by that place, and does so anew.
 const FAR_LAND = 60000;/* m ★ */
@@ -39720,7 +39736,7 @@ function tick(b, dt) { inField(b.map);
  skyTick(b);if (b.cond) seadTick(b);
  landTick(b);
  if ((b.timers.vis -= dt) <= 0) { b.timers.vis = RULES.visEvery; visibility(b); }
- if ((b.timers.ai -= dt) <= 0) { b.timers.ai = RULES.aiEvery; for (const sd of b.sides) if (sd.ai || sd.assist) think(b, sd); }
+ if ((b.timers.ai -= dt) <= 0) { b.timers.ai = RULES.aiEvery; for (const sd of b.sides) { if (sd.ai || sd.assist) think(b, sd);if (!sd.ai && b.map.land) tripTick(b, sd); } }
  for (const sd of b.sides) if (sd.lines) rankTick(b, sd, dt);
  if (b.led) for (const sd of b.sides) sd.heads = b.units.filter(u => u.side === sd.id && u.P?.blade && onField(u));
  if (b.depth) depthTick(b, dt);
@@ -39752,12 +39768,47 @@ function waveTick(b, sd) {
 }
 // 2026-12-27 (user「共和国グランドアーミーはウォーカーやリパルサー関係なく空中機動で強襲しまくり制圧していく」) Those who fight by raids do not march from one objective to the next: a free craft comes down by whoever has done his work, takes him up, men and vehicles, and sets him
 // down by the next. ★ done: m from every objective still to be taken, by: m about the one that is; calm: m free of enemies; local: s the craft needs over there before it can be let down again.
-const HOP = Object.freeze({done: 600, by: 900, calm: 320, near: 320, local: 30});
+const HOP = Object.freeze({done: 600, by: 900, calm: 320, near: 320, local: 30, long: 2.2});
+// 2026-12-30 So does the Republic wherever there is more than one place to take (an exercise, a landing without a mission, a planet's assault), and whoever has been set down or left `long` ★ reaches of the guns from the next one is flown there too. Not under the shield of a generator (b.ward), and not where there is one place to storm: there they are down already.
+const ferries = (b, sd) => b.mission ? MISSIONS[b.mission].hop && sd.way === 'raid' : !b.ward && b.map.land && (sd.way ? sd.way === 'raid' : R.factionBase(sd.faction) === 'republic');
+// 2026-12-30 Men whom the player sends far (TRIP.far ★ m or more, with no enemy they see within TRIP.calm) do not walk it if something can carry them: a gunship of theirs that is free (ferries), the carrier of their squad, or a vehicle with seats that was sent to the same place. They get out TRIP.by m from there at the latest, or as soon as an
+// enemy is near, and finish the order on foot. u.trip: {order: what they were told, at, t}; v.trip: a vehicle that waits for them {order, t}, no longer than TRIP.wait s. Any new order ends it (order).
+const TRIP = Object.freeze({far: 900, calm: 700, by: 250, near: 500, wait: 240, lift: 1500, off: .6});
+const tripAt = (b, cargo) => { for (const u of cargo.keys()) if (u.trip) { const o = u.trip.order.type === 'capture' ? b.map.objectives[u.trip.order.obj] : null, foe = b.units.some(e => b.sides[u.side].vis.has(e.id) && onField(e) && hyp(e.pos[0] - u.trip.at[0], e.pos[1] - u.trip.at[1]) < TRIP.calm), lo = foe || o && o.owner !== u.side ? far(1000) * TRIP.off : 0;return {at: [...u.trip.at], lo, hi: lo + far(700)}; }return null; };
+const followed = (b, u) => u.kind === 'inf' && b.units.some(q => q.join === u.id && q.n > 0 && gap(q, u) < 900);/* the rest of it is on its way to it: they go together */
+const wayPlace = (b, o) => o.type === 'move' ? o.to : o.type === 'capture' ? b.map.objectives[o.obj]?.pos : null;
+function tripTick(b, sd) {
+ const foes = foesOf(b, sd), calm = p => !foes.some(e => hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < TRIP.calm), d = (p, q) => hyp(p[0] - q[0], p[1] - q[1]), own = b.units.filter(u => u.side === sd.id && u.n > 0 && u.landed), go = u => { const o = u.trip.order;u.trip = null;u.order = u.join ? {type: 'join'} : o;u.pathTo = null;u.dig = 0; };
+ for (const u of own) if (u.kind === 'inf' && u.trip) {
+  if (u.in) { const v = own.find(x => x.id === u.in);if (!v || !calm(v.pos) || d(v.pos, u.trip.at) < TRIP.by || v.order.type === 'hold' && !v.trip) { alight(b, u);go(u); }continue; }
+  if (u.lift) { if (!calm(u.pos)) { u.lift = null;go(u); }continue; }
+  if (u.order.type === 'mount') { const v = own.find(x => x.id === u.order.v);if (!v || !onField(v) || !calm(u.pos) || b.time - u.trip.t > TRIP.wait) go(u);else if (gap(u, v) < 32 || u.car && (q => q && q.x != null && d(u.pos, [q.x, q.y]) < bodyOf(v) + 12)(carOf(b, u)?.q)) board(b, u, v);continue; }
+  if (!(u.pending > 0) && !(u.order.type === 'move' && u.moving)) go(u);/* set down: the rest on foot */
+ }
+ const men = own.filter(u => u.kind === 'inf' && !u.trip && !u.in && !u.lift && !u.fixed && !u.join && !(u.pending > 0) && !u.P.blade && (u.byHand || !sd.assist) && (u.order.type === 'move' || u.order.type === 'capture') && !u.order.short && !followed(b, u)), craft = sd.lift?.craft && b.map.land && !b.ward ? sd.lift.craft.filter(c => c.lost == null && !c.gone && !c.stand && !c.supply && c.troops > 0 && c.troops < 200/* no landing ship */ && b.time >= c.back && !b.landers.some(L => L.side === sd.id && L.lost == null && b.time < L.t4 && sd.lift.craft[L.craft] === c) && !b.units.some(q => q.side === sd.id && q.bird != null && sd.lift.craft[q.bird] === c && q.pending > 0) && !(sd.away?.has(c.src?.unit))) : [];
+ for (const u of men) {
+  if (u.trip || u.lift) continue;const at = wayPlace(b, u.order);if (!at || d(at, u.pos) < TRIP.far || !calm(u.pos)) continue;const same = q => { const p = wayPlace(b, q.trip?.order || q.order);return !!p && d(p, at) < TRIP.by; }, on = q => { q.trip = {order: q.order, at: [...at], t: b.time}; };
+  const c = u.car ? carOf(b, u) : null, v = c && onField(c.v) && !c.v.fixed && gap(u, c.v) < TRIP.near && (same(c.v) || !c.v.byHand || c.v.order.type === 'hold') ? c.v : u.car ? null : own.filter(q => q.kind === 'veh' && !q.apc && onField(q) && !q.fixed && gap(u, q) < TRIP.near && same(q) && seatsLeft(b, q) - own.reduce((n, m) => n + (m.order.type === 'mount' && m.order.v === q.id ? m.n : 0), 0) >= u.n).sort((p, q) => gap(u, p) - gap(u, q))[0];
+  if (v) { on(u);if (!v.trip) { const o = same(v) ? v.order : {...u.order};v.trip = {order: o, t: b.time};v.order = {type: 'hold'};v.byHand = true; }u.order = {type: 'mount', v: v.id, t: b.time};u.door = null;continue; }
+  if (u.droid/* they march */ || !craft.length || d(at, u.pos) < far(TRIP.lift)) continue;const k = Math.max(0, craft.findIndex(c => sd.lift.craft.indexOf(c) === u.bird)), us = men.filter(q => !q.trip && !q.lift && same(q) && gap(q, u) < HOP.near && q.load === u.load);
+  if (k > 0) craft.unshift(...craft.splice(k, 1));hopTick(b, sd, [...craft], b.landers.filter(L => L.side === sd.id && L.lost == null && b.time < L.t4), [...us]);const up = us.filter(q => q.lift);for (let i = craft.length - 1; i >= 0; i--) if (craft[i].back === Infinity) craft.splice(i, 1);for (const q of up) { on(q);q.order = {type: 'hold'}; }
+ }
+ for (const v of own) if (v.kind === 'veh' && v.trip && !own.some(u => u.order.type === 'mount' && u.order.v === v.id && u.trip)) go(v);
+}
+// A company that is more than one of them takes goes in several at once (L.grp: the first of them, the same for all; pick.m: how many of it each takes up); if there are not enough free it waits.
+function share(b, sd, u, free, busy) {
+ const T = b.time, cs = [];let n = u.n;for (const c of free) { if (n <= 0) break;const k = Math.min(n, c.troops, c.seat ? Math.floor(c.size / c.seat + 1e-9) : Infinity);if (!(k > 0) || birdFit(c) && b.units.some(q => q.bird === sd.lift.craft.indexOf(c) && q.side === sd.id && q.pending > 0) || b.landers.some(L => L.lost == null && !L.left && T < L.t4 && sd.lift.craft[L.craft] === c)) continue;cs.push([c, k]);n -= k; }
+ if (n > 0) return false;const out = [];for (const [c, k] of cs) { const s = landingSpot(b, sd, c.dims, busy, {at: u.pos, lo: 0, hi: HOP.near});if (!s) break;const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, at: s.at, heading: s.heading, t0: T, t1: T + FLIGHT.view, t2: T + FLIGHT.view + FLIGHT.ramp, lost: null, cargo: [], wave: sd.waves || 1, lane: 1, craft: sd.lift.craft.indexOf(c), low: true};
+  L.grp = out[0]?.id || L.id;L.t3 = L.t2 + outTime(u, k);L.t4 = L.t3 + FLIGHT.away;L.pick = [{u: u.id, a: L.t2, e: L.t3, m: k, part: true}];out.push(L);busy.push(L); }
+ if (out.length < cs.length) { for (const L of out) busy.splice(busy.indexOf(L), 1);return false; }
+ for (const L of out) { const c = sd.lift.craft[L.craft];c.trips++;c.back = Infinity;b.landers.push(L); }u.lift = out[0].id;return true;
+}
 function hopTick(b, sd, free, busy, who = null/* these and no others */) {
- const O = b.map.objectives, todo = O.filter(o => o.owner !== sd.id), won = O.filter(o => o.owner === sd.id);if (!who && (b.goal || !todo.length || !won.length)) return;const far = (u, o) => hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]);
- const foes = b.units.filter(e => sd.vis.has(e.id) && onField(e)), left = who || b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed && !u.lift && !u.join && (sd.ai || !u.byHand) && !(u.pending > 0) && todo.every(o => far(u, o) > HOP.done) && won.some(o => far(u, o) < HOP.by) && !foes.some(e => gap(u, e) < HOP.calm));
+ const O = b.map.objectives, todo = O.filter(o => o.owner !== sd.id), won = O.filter(o => o.owner === sd.id);if (!who && (b.goal || !todo.length || !won.length && !MAP.free)) return;const wide = MAP.free ? HOP.long * MAP.plan.R : Infinity;const far = (u, o) => hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]);
+ const foes = b.units.filter(e => sd.vis.has(e.id) && onField(e)), left = who || b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed && !u.lift && !u.join && !followed(b, u) && (sd.ai || (sd.assist || b.mission) && !u.byHand) && !(u.pending > 0) && !u.trip && (sd.off || !sd.way && b.time > 600) && todo.every(o => far(u, o) > HOP.done) && (won.some(o => far(u, o) < HOP.by) || far(u, O[sd.focus] && O[sd.focus].owner !== sd.id ? O[sd.focus] : todo.reduce((p, o) => far(u, o) < far(u, p) ? o : p)) > wide) && !foes.some(e => gap(u, e) < HOP.calm));
  for (const c of free) {
-  const no = sd.lift.craft.indexOf(c), first = left.find(u => u.bird != null && u.bird === no) || left.find(u => u.kind === 'inf' ? u.bird == null && c.troops > 0 : takesVeh(c, u));if (!first) continue;const its = first.load;const at = landingSpot(b, sd, c.dims, busy, {at: first.pos, lo: 0, hi: HOP.near});if (!at) { left.splice(left.indexOf(first), 1);continue; }
+  if (b.landers.some(L => L.pick && !L.left && L.lost == null && sd.lift.craft[L.craft] === c)) continue;/* it was sent with the one before (share) */
+  const no = sd.lift.craft.indexOf(c), first = left.find(u => u.bird != null && u.bird === no) || left.find(u => u.kind === 'inf' ? u.bird == null && c.troops > 0 : takesVeh(c, u));if (!first) continue;const its = first.load;if (first.kind === 'inf' && first.n > c.troops) { left.splice(left.indexOf(first), 1);share(b, sd, first, free, busy);continue; }const at = landingSpot(b, sd, c.dims, busy, {at: first.pos, lo: 0, hi: HOP.near});if (!at) { left.splice(left.indexOf(first), 1);continue; }
   let S = c.size, N = c.hung || Infinity, Q = c.troops, V = 0, t = b.time + FLIGHT.view + FLIGHT.ramp;const pick = [];
   for (const u of [first, ...left.filter(u => u !== first && gap(u, first) < HOP.near && u.load === its)]) { if (u.kind === 'veh') { const z = roomIn(c.box, u) * u.n;if (!takesVeh(c, u) || N < u.n || S + 1e-9 < z) continue;S -= z;N -= u.n;V += vehSeats(u) * u.n; }else { const room = Math.min(Q, c.seat ? Math.floor(S / c.seat + 1e-9) : Infinity) + V;if (room < u.n) continue;const deck = Math.max(0, u.n - V);V = Math.max(0, V - u.n);Q -= deck;if (c.seat) S -= deck * c.seat; }
    const a = t;t += outTime(u, u.n);pick.push({u: u.id, a, e: t}); }
@@ -39783,10 +39834,10 @@ function gunRaid(b, sd, free, busy) {
 // A craft that takes up: who is by it goes aboard in his turn; it leaves with those it has, and is let down again with them (flightTick loads whoever is aloft).
 function pickUp(b, sd, L, foot) {
  const c = sd.lift.craft[L.craft];if (L.left) return;/* it has left */
- for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u || q.up || u.lift !== L.id || !(u.n > 0) || u.pending > 0 || u.fixed) { if (u && !q.up && u.lift === L.id) u.lift = null;continue; }
-  const far = hyp(u.pos[0] - foot[0], u.pos[1] - foot[1]);if (far > 45 + (u.kind === 'veh' ? widthOf(u) : 0) && b.time < L.t3 + 60) { if (u.order.type !== 'move' || b.time % 10 < 1) goAt(u, fitTo(goer(b, u), foot, u.pos));if (b.time >= q.a) { const d = 5;for (const z of L.pick) if (!z.up && z.e >= q.e) { z.a += d;z.e += d; }L.t3 += d;L.t4 += d; }continue; }
-  if (b.time < q.e) continue;q.up = true;q.m = u.n;u.lift = null;u.kept = u.hp;u.pending = u.n;u.aboard = u.n/* of this one, till it leaves */;u.n = 0;u.landed = false;u.path = null;u.pathTo = null;u.moving = false;u.order = {type: 'hold'};if (u.line) { u.wait = u.line.splice(0);for (const z of u.wait) { z.x = null;z.l = null; } } }
- if (b.time >= L.t3) { L.left = true;c.back = L.t4 + HOP.local;for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (u && q.up) u.aboard = Math.max(0, u.aboard - q.m);else if (u && u.lift === L.id) u.lift = null; }if (L.pick.some(q => q.up)) logB(b, `${sd.name}：${c.name}が部隊を乗せて次の目標へ飛ぶ`, sd.id); }
+ for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u || q.up || u.lift !== (L.grp || L.id) || !(u.n > 0) || u.pending > 0 && !q.part || u.fixed) { if (u && !q.up && u.lift === L.id && !q.part) u.lift = null;continue; }
+  const far = hyp(u.pos[0] - foot[0], u.pos[1] - foot[1]);if (far > (q.part ? 260/* its men are spread out between the craft */ : 45) + (u.kind === 'veh' ? widthOf(u) : 0) && b.time < L.t3 + 60) { if (u.order.type !== 'move' || b.time % 10 < 1) goAt(u, fitTo(goer(b, u), foot, u.pos));if (b.time >= q.a) { const d = 5;for (const z of L.pick) if (!z.up && z.e >= q.e) { z.a += d;z.e += d; }L.t3 += d;L.t4 += d; }continue; }
+  if (b.time < q.e) continue;q.up = true;if (q.part && q.m < u.n) { u.n -= q.m;u.pending += q.m;u.aboard = (u.aboard || 0) + q.m;u.hop = true;continue; }if (q.part) { const m = u.n, was = u.pending, on = u.aboard || 0;q.m = m;u.hop = true;u.lift = null;u.kept = u.hp;u.pending = was + m;u.aboard = on + m;u.n = 0;u.landed = false;u.path = null;u.pathTo = null;u.moving = false;u.order = {type: 'hold'};if (u.lurk) u.lurk = null;continue; }q.m = u.n;u.hop = true;if (u.lurk) u.lurk = null;u.lift = null;u.kept = u.hp;u.pending = u.n;u.aboard = u.n/* of this one, till it leaves */;u.n = 0;u.landed = false;u.path = null;u.pathTo = null;u.moving = false;u.order = {type: 'hold'};if (u.line) { u.wait = u.line.splice(0);for (const z of u.wait) { z.x = null;z.l = null; } } }
+ if (b.time >= L.t3) { L.left = true;c.back = L.t4 + HOP.local;for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (u && q.up) u.aboard = Math.max(0, u.aboard - q.m);else if (u && u.lift === (L.grp || L.id) && !b.landers.some(M => M !== L && M.pick && !M.left && M.lost == null && M.grp === L.grp && L.grp)) u.lift = null; }if (L.pick.some(q => q.up) && (!L.grp || L.grp === L.id)) logB(b, `${sd.name}：${c.name}が部隊を乗せて次の目標へ飛ぶ`, sd.id); }
 }
 // Sorties of the landing craft: each brings down as many troops and vehicles (by hangar size units) as its lift
 // carries, in the order of the force list; a company or platoon appears with its first men or vehicles and grows.
@@ -40289,10 +40340,16 @@ function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set d
 // Whether those who come second still wait for the base (awaits); that it stands is said once.
 function baseWait(b, sd) { const why = baseOf(b, sd);if (!why) return true;if (sd.base || why === sd.said) return false;sd.said = why;if (why !== 'alone') sd.base = why;const o = b.map.objectives.find(o => o.owner === sd.id);logB(b, `${sd.name}：${why === 'held' ? `${o.name}を拠点にし、陸軍の降下を始める` : why === 'here' ? '降りた場所を拠点にし、陸軍の降下を始める' : '先に降りる部隊が無く、陸軍だけで降下する'}`, sd.id);return false; }
 // 2026-12-30 (docs/republic-lands-by-laat-2026-12-30.md) A company that needs several small craft (gunships) comes down in one place: of the places found for craft of a size each takes the one nearest to where the first of its men come down. Left to chance a company of 144 was on the field in five parts, each for itself (flightTick, splitUnit).
+const besideHop = (b, cargo) => { for (const u of cargo.keys()) if (u.kind === 'inf' && u.hop) { const L = b.landers.find(L => L.lost == null && !L.pick && b.time < L.t4 && L.cargo.some(c => c.u === u.id));if (L) return {at: [...L.at], lo: 0, hi: 200}; }return null; };/* the same where a company is flown on in several (share) */
 function besideMates(b, go, spots) {
  const at = new Map(), of = new Map();for (const h of go) { const s = spots.get(h.c);if (!s) continue;const k = h.c.dims.join();if (!of.has(k)) of.set(k, []);of.get(k).push(h); }
  for (const L of b.landers) if (L.lost == null && !L.pick && b.time < L.t4) for (const c of L.cargo) at.set(c.u, L.at);
  for (const hs of of.values()) { const free = hs.map(h => spots.get(h.c));for (const h of hs) { const us = [...h.cargo.keys()].filter(u => u.kind === 'inf'), p = us.map(u => at.get(u.id)).find(Boolean);let i = 0;if (p) for (let k = 1; k < free.length; k++) if (hyp(free[k].at[0] - p[0], free[k].at[1] - p[1]) < hyp(free[i].at[0] - p[0], free[i].at[1] - p[1])) i = k;const [s] = free.splice(i, 1);spots.set(h.c, s);for (const u of us) if (!at.has(u.id)) at.set(u.id, s.at); } }
+}
+// 2026-12-30 The men who came in the seats of a vehicle on the same craft stay in them (an AT-AT brings its stormtroopers down in its own hull), unless an enemy is near; who leads them lets them out (leadDeep, leadLine).
+function stayIn(b, sd, L, u) {
+ if (!b.map.land || sd.way !== 'deep' && sd.way !== 'line' || !(sd.ai || sd.assist && !u.byHand) || u.in || u.sq || u.car || u.load != null || u.pending > 0 || foesOf(b, sd).some(e => gap(u, e) < DEEP.again)) return;
+ for (const c of L.cargo) { const v = b.units.find(x => x.id === c.u);if (v?.kind === 'veh' && !v.apc && onField(v) && !v.fixed && gap(u, v) < 300 && seatsLeft(b, v) >= u.n) { board(b, u, v, true);return; } }
 }
 // Every second: the craft that are free are loaded and sent down, those on the ground let their men and vehicles out, and the enemy's anti-air has its chance at each.
 function flightTick(b, sd) {
@@ -40309,14 +40366,14 @@ function flightTick(b, sd) {
    if (!u.landed || !u.n) { u.landed = true;u.heading = out;u.path = null;if (b.map.land) u.pos = fitTo(goer(b, u), at, u.raid ? null : b.map.objectives[0].pos);else place(b, u, at);if (u.order.type !== 'hold') u.order = {type: 'hold'};
     // It makes room for those behind it: vehicles straight ahead, the companies to the two sides of the craft.
     if (b.map.land) { const s = L.exits ? [60 + (L.lane++ % 4) * 45, 0] : u.kind === 'veh' ? [45 + 1.5 * widthOf(u), (L.lane++ % 3 - 1) * 30] : [30, (L.lane++ % 2 ? 1 : -1) * (L.dims[1] / 2 + 30)], f = Math.cos(out), g = Math.sin(out);u.order = {type: 'move', to: fitTo(goer(b, u), [at[0] + s[0] * f - s[1] * g, at[1] + s[0] * g + s[1] * f], u.pos)}; } }
-   if (!u.n) { u.hp = u.kept > 0 ? u.kept : u.hpEach;u.kept = 0; }u.n += n;u.pending -= n;u.aboard -= n;c.out += n;if (u.line) { const cars = c.cars.splice(0, n);u.wait = u.wait.filter(q => !cars.includes(q));comeOut(b, u, cars, at, out, true);downWith(b, u, cars); }
+   if (!u.n) { u.hp = u.kept > 0 ? u.kept : u.hpEach;u.kept = 0; }u.n += n;u.pending -= n;u.aboard -= n;c.out += n;if (u.line) { const cars = c.cars.splice(0, n);u.wait = u.wait.filter(q => !cars.includes(q));comeOut(b, u, cars, at, out, true);downWith(b, u, cars); }else if (c.out >= c.m) stayIn(b, sd, L, u);
   }
  }
  if (b.landers.length) b.landers = b.landers.filter(L => T < (L.lost != null ? L.lost + 60 : (L.home ?? L.t4) + 5));
  const lead = c => c.down || FLIGHT.view/* 2026-12-28 from its ship to the ground (skyWays) */;if (sd.hold > T + Math.min(...sd.lift.craft.map(c => c.lost == null ? lead(c) : Infinity), 1e9)) { sd.nextSortie = sd.hold;return; }/* 2026-12-26 the guns and the aircraft first (supportTick) */
  // The next wave: whatever is free and has something to bring.
  pairBirds(b, sd);const no = c => sd.lift.craft.indexOf(c), owned = c => b.units.some(u => u.side === sd.id && u.bird === no(c) && u.n + u.pending > 0);
- const here = id => !sd.away || !sd.away.has(id)/* 2026-12-26 a siege: its ship is over the planet */, free = sd.lift.craft.filter(c => c.lost == null && !c.supply/* it brings stores (supplyTick) */ && T >= c.back - lead(c) && here(c.src?.unit) && !(c.stand && sd.shipsDown === false)), late = b.units.some(u => u.side === sd.id && u.second && aloft(u) > 0) && baseWait(b, sd), wait = b.units.filter(u => u.side === sd.id && aloft(u) > 0 && !(late && u.second) && here(u.src?.tag) && !tucked(b, u));if (free.length && b.mission && MISSIONS[b.mission].hop && sd.way === 'raid' && T % 5 < 1) { const fly = free.filter(c => !c.stand && !wait.some(u => u.bird != null && u.bird === no(c))), own = fly.filter(owned)/* 2026-12-28 those of platoons that are down take their own up again */, others = own.length ? fly.filter(c => !own.includes(c)) : fly, W = wait.filter(u => u.bird == null).length, n = W ? Math.max(0, others.length - W) : others.length;if (n || own.length) hopTick(b, sd, [...own, ...(n ? others.slice(-n) : [])], mine.filter(L => L.lost == null && T < L.t4)); }if (T % 5 < 1) gunRaid(b, sd, free.filter(c => c.back !== Infinity), mine.filter(L => L.lost == null && T < L.t4));for (let i = free.length - 1; i >= 0; i--) if (free[i].back === Infinity) free.splice(i, 1);if (!free.length || !wait.length) return;
+ const here = id => !sd.away || !sd.away.has(id)/* 2026-12-26 a siege: its ship is over the planet */, free = sd.lift.craft.filter(c => c.lost == null && !c.supply/* it brings stores (supplyTick) */ && T >= c.back - lead(c) && here(c.src?.unit) && !(c.stand && sd.shipsDown === false)), late = b.units.some(u => u.side === sd.id && u.second && aloft(u) > 0) && baseWait(b, sd), wait = b.units.filter(u => u.side === sd.id && aloft(u) > 0 && !(late && u.second) && here(u.src?.tag) && !tucked(b, u));if (free.length && ferries(b, sd) && T % 5 < 1) { const fly = free.filter(c => !c.stand && !wait.some(u => u.bird != null && u.bird === no(c))), own = fly.filter(owned)/* 2026-12-28 those of platoons that are down take their own up again */, others = own.length ? fly.filter(c => !own.includes(c)) : fly, W = wait.filter(u => u.bird == null).length, n = W ? Math.max(0, others.length - W) : others.length;if (n || own.length) hopTick(b, sd, [...own, ...(n ? others.slice(-n) : [])], mine.filter(L => L.lost == null && T < L.t4)); }if (T % 5 < 1) gunRaid(b, sd, free.filter(c => c.back !== Infinity), mine.filter(L => L.lost == null && T < L.t4));for (let i = free.length - 1; i >= 0; i--) if (free[i].back === Infinity) free.splice(i, 1);if (!free.length || !wait.length) return;
  const hold = c => ({c, S: c.size, N: c.hung || Infinity/* 2026-12-27 vehicles under its clamps */, Q: c.troops, V: 0, run: 0, men: 0, cars: 0, cargo: new Map(), lanes: c.stand ? Math.max(1, Math.floor(c.stand.ramps.reduce((n, r) => n + r.wide, 0) / SHIP_DOWN.lane)) : 1}), put = (h, u, m) => { h.cargo.set(u, (h.cargo.get(u) || 0) + m);const s = outTime(u, m) / h.lanes;if (u.kind === 'inf' && h.c.doors > 1) h.men += s / h.c.doors;else h.cars += s;h.run = Math.max(h.men, h.cars);u.aboard = (u.aboard || 0) + m; };
  // Vehicles and companies take turns, so that neither waits for all of the other, the largest vehicles first; each goes to the craft that has the least to let out so far (the tightest hold of those),
  // so the wave is down as soon as may be and one craft lost is not the whole force. Men fill the deck and the seats of the vehicles on it.
@@ -40338,14 +40395,14 @@ function flightTick(b, sd) {
  } return holds.filter(h => h.cargo.size).sort((p, q) => q.c.dims[0] * q.c.dims[1] - p.c.dims[0] * p.c.dims[1]); };
  const busy = mine.filter(L => L.lost == null && T < L.t4), wave = sd.waves && T - sd.sent < 90 ? sd.waves/* those free a little later belong to it */ : (sd.waves || 0) + 1, memo = new Map();let go = load(free.map(hold)), k = 0, spots = null;
  // 2026-12-28 (docs/lucrehulk-transport-2026-12-28.md) More craft than there are places to set down: what is to come is loaded again on those that have one. It was spread over all of them, and those that came down were nearly empty: 88 C-9979 brought less in a wave than 28.
- if (sd.way !== 'raid' && !go.some(h => h.c.stand) && !wait.some(u => u.load != null)/* platoons with a craft of their own go in that one */) {
+ if (sd.way !== 'raid' && !wait.some(u => u.hop) && !go.some(h => h.c.stand) && !wait.some(u => u.load != null)/* platoons with a craft of their own go in that one */) {
   const B = busy.slice(), full = new Set();spots = new Map();
   for (const {c} of go) { const key = c.dims.join(), s = full.has(key) ? null : landingSpot(b, sd, c.dims, B);if (s) { spots.set(c, s);B.push({at: s.at, heading: s.heading, dims: c.dims}); }else full.add(key); }
   if (spots.size && spots.size < go.length) { for (const h of go) { for (const [u, m] of h.cargo) u.aboard -= m;if (!spots.has(h.c)) h.c.back = T + FLIGHT.view + 10; }go = load([...spots.keys()].map(hold)); }
   besideMates(b, go, spots);
  }
  for (const h of go) {
-  const c = h.c, s = spots ? spots.get(c) : c.stand ? shipSpot(b, sd, c, busy) : landingSpot(b, sd, c.dims, busy, sd.way === 'raid' ? raidAt(b, h.cargo) || insertAt(b, sd) : null, memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + lead(c) + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
+  const c = h.c, M = !spots && !c.stand && besideHop(b, h.cargo), s = spots ? spots.get(c) : c.stand ? shipSpot(b, sd, c, busy) : M && landingSpot(b, sd, c.dims, busy, M) || landingSpot(b, sd, c.dims, busy, tripAt(b, h.cargo) || (sd.way === 'raid' ? raidAt(b, h.cargo) || insertAt(b, sd) : [...h.cargo.keys()].some(u => u.hop) ? insertAt(b, sd) : null), memo);if (!s) { for (const [u, m] of h.cargo) u.aboard -= m;c.back = T + lead(c) + 10;if (c.stand) shipWaits(b, sd, c, busy);continue; }
   if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const doors = c.doors > 1 ? c.doors : 0/* 2026-12-27 its men have doors of their own: they come out beside the vehicles, so many files at once */, t1 = Math.max(T + lead(c), c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2, tm = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { if (doors && u.kind === 'inf') { const a = tm;tm += outTime(u, m) / doors;return {u: u.id, m, out: 0, a, e: tm}; }const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });t = Math.max(t, tm);
@@ -40494,7 +40551,7 @@ function skyTick(b) {
 // A landing craft is lost with everybody still aboard.
 function landerLost(b, sd, L, pos, from, text) {
  L.lost = b.time;sd.lift.craft[L.craft].lost = b.time;b.falls.push({t: b.time, u: L.id, k: 'lander', n: 1, pos, from});logB(b, `${sd.name}：${text}`, sd.id);
- cargoLost(b, sd, L);if (L.pick) for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u) continue;if (u.lift === L.id) u.lift = null;if (q.up && !L.left && u.pending > 0) { const n = u.pending;u.pending = 0;u.aboard = 0;lose(sd, u, n);if (u.wait) gone(b, u, u.wait.splice(0)); } }flightLeft(b, sd);
+ cargoLost(b, sd, L);if (L.pick) for (const q of L.pick) { const u = b.units.find(x => x.id === q.u);if (!u) continue;if (u.lift === (L.grp || L.id)) u.lift = null;if (q.up && !L.left && u.pending > 0) { const n = q.part ? Math.min(q.m, u.pending) : u.pending;u.pending -= n;u.aboard = q.part ? Math.max(0, (u.aboard || 0) - n) : 0;lose(sd, u, n);if (u.wait) gone(b, u, u.wait.splice(0)); } }flightLeft(b, sd);
 }
 const lose = (sd, u, n) => { if (u.kind === 'inf') sd.lost.troops += n;else { sd.lost.vehicles[u.key] = (sd.lost.vehicles[u.key] || 0) + n;roundsLost(u, n); } };
 function cargoLost(b, sd, L) { for (const q of L.cargo) { const u = b.units.find(x => x.id === q.u), n = q.m - q.out;if (!u || n <= 0) continue;u.pending -= n;u.aboard -= n;lose(sd, u, n);for (const s of theirs(b, u, q.cars)) { const m = s.pending;s.pending = s.aboard = 0;lose(sd, s, m); }if (q.cars) gone(b, u, q.cars.splice(0)); } }
@@ -40587,7 +40644,7 @@ function reinforce(b, side, add = {}) { inField(b.map);
 }
 function splitUnit(b, u, m, cars = null) {
  u.n0 -= m;u.pending -= m;u.aboard -= m;
- const v = {...u, id: 'u' + b.nextId++, n: 0, n0: m, pending: m, aboard: m, back: 0, off: 0/* those without a seat stay with u */, hp: u.hpEach, cd: u.cd.map(() => 0), order: {type: 'hold'}, byHand: false, landed: false, ...(u.in ? {in: null} : {}), ...(u.rank ? {rank: null} : {}), ...(u.rest ? {rest: 0} : {}), path: null, goal: null, face: null, sup: 0, dig: 0, kills: 0, moving: false};if (u.ammo) { v.ammo = u.prof.weapons.map(w => magazine(w) * m);u.ammo = u.ammo.map((a, i) => Number.isFinite(a) ? Math.max(0, a - v.ammo[i]) : a); }
+ const v = {...u, id: 'u' + b.nextId++, n: 0, n0: m, pending: m, aboard: m, back: 0, off: 0/* those without a seat stay with u */, hp: u.hpEach, cd: u.cd.map(() => 0), order: {type: 'hold'}, byHand: false, landed: false, ...(u.in ? {in: null} : {}), ...(u.rank ? {rank: null} : {}), ...(u.rest ? {rest: 0} : {}), ...(u.lift ? {lift: null} : {}), path: null, goal: null, face: null, sup: 0, dig: 0, kills: 0, moving: false};if (u.ammo) { v.ammo = u.prof.weapons.map(w => magazine(w) * m);u.ammo = u.ammo.map((a, i) => Number.isFinite(a) ? Math.max(0, a - v.ammo[i]) : a); }
  if (u.line) { u.wait = u.wait.filter(q => !cars.includes(q));v.wait = [...cars];v.line = [];v.gone = [];v.worn = 0;v.form = {...newForm(), want: u.form.want, ...(u.form.hand ? {hand: true} : {})}; }
  b.units.push(v);return v;
 }

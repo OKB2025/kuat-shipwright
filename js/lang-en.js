@@ -13624,6 +13624,8 @@ Object.assign(root.KS_EN.terms,{
  "ジェダイ指揮官が{0}に斬り込んだ": "The Jedi Commander cut into {0}",
  "{0}が乗車ごと壊滅": "{0} destroyed with its vehicle",
  "乗車中": "Mounted",
+ "乗機へ集合中": "Boarding craft",
+ "乗機で移動中": "In flight",
  "戦列で前進中": "Advancing in line",
  "一斉射撃中": "Firing by volley",
  "演習の種類": "Type of Exercise",
