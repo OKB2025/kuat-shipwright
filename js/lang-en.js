@@ -16680,6 +16680,11 @@ Object.assign(root.KS_EN.messages,{
  "塗装・エンブレム": "Paint & emblems",
  "「区画」で「{0}」を選んでください": "Choose \"{0}\" under \"Zone\"",
  "艦の構造物をタップして「設定」を開き、「区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Settings\" and choose \"{0}\" under \"Zone\". For only part of the hull, place a small structure inside first and choose it there",
- "続けて部品をタップすると、まとめて選べます": "Tap more parts to choose them together"
+ "続けて部品をタップすると、まとめて選べます": "Tap more parts to choose them together",
+ "そろえ方": "Alignment",
+ "中心": "Center",
+ "整列する": "Line them up",
+ "板の厚さ": "Panel thickness",
+ "降り方": "Way down"
 });
 })(typeof window!=='undefined'?window:globalThis);

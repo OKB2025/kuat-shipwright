@@ -23,7 +23,14 @@ test('what changes the shape is under 形, never under 設定; what belongs to t
  for(const k of ['yardfaction','yarddoc','yardpaint','yardlights','yardengine'])assert.match(at[k],/^ship:/,k);for(const k of Object.keys(at))if(!/^(yard|facedit)/.test(k))assert.doesNotMatch(at[k],/^ship:/,k);
 });
 test('every group has its place in the row of names',()=>{
- const {at,sl,order}=tables(),kinds=Object.values(S);for(const [k,v] of [...Object.entries(at).map(([k,v])=>[{[k]:'1'},v]),...Object.entries(sl).map(([k,v])=>[{sl:k},v])])if(v)for(const cls of kinds){const p=place(el(k),cls);if(['set','form','ship'].includes(p[0]))assert.ok(order[p[0]].includes(p[1]),`${JSON.stringify(k)} ${p}`);else assert.ok(['turn','size'].includes(p[0]));}
+ const {at,sl,order}=tables(),kinds=Object.values(S);for(const [k,v] of [...Object.entries(at).map(([k,v])=>[{[k]:'1'},v]),...Object.entries(sl).map(([k,v])=>[{sl:k},v])])if(v)for(const cls of kinds){if(k.dsetTool)continue;const p=place(el(k),cls);if(['set','form','ship'].includes(p[0]))assert.ok(order[p[0]].includes(p[1]),`${JSON.stringify(k)} ${p}`);else assert.ok(['turn','size'].includes(p[0]));}
+});
+test('the tools with lists of their own, and choosing several, have a way in',()=>{
+ for(const [k,at] of [['shiparmor','set,装甲'],['paint','set,外板と色'],['battery','set,働き'],['carve','form,削る'],['hull','form,削る']])assert.equal(String(place(el({dsetTool:k}),S.hull)),at,k);assert.equal(String(place(el({dsetMulti:''}),S.room)),'set,付け方');
+ const open=cut('function designUIContextOpen(','\n}');for(const k of ['shiparmor','paint','battery','carve','hull'])assert.ok(open.includes(`'${k}'`),k);
+});
+test('other screens that lead to a part\'s settings open the shelf, not the long window',()=>{
+ for(const f of ['function designUIInfoEdit(','function motionOpen(','function zoneGuide(','function openLayoutTarget(','function campPick('])assert.match(cut(f,'\n}'),/dsEditShelf\(/,f);
 });
 test('names and groups are in English too',()=>{
  const {order,names}=tables(),miss=[...new Set([...Object.values(order).flat(),...Object.values(names),'設定','形','艦の設定','まとめる','見る','戻す','そろえる','操作','切替','説明と数値'])].filter(w=>!en.includes(`"${w}":`));assert.deepEqual(miss,[]);

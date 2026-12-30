@@ -848,12 +848,15 @@ html body.designer-ui.ds-on.ds-item.ds-set .main{--ds-h:284px}
 .dset-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.dset-tiles.dset-run{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.ds-on .ds-shelf .dset-tiles button{display:grid;place-items:center;align-content:center;gap:4px;min-height:58px;padding:0 2px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel-2);font-size:12px;font-weight:600;line-height:1.15}.ds-on .ds-shelf .dset-tiles.dset-run button{flex:1 0 66px;padding:0 5px;white-space:nowrap}.dset-tiles:has(>:only-child){grid-template-columns:minmax(0,1fr)}
 .dset-step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px 44px;gap:6px;align-items:center;text-align:center}.dset-step b{font-size:14px;font-variant-numeric:tabular-nums}.ds-on .ds-shelf .dset-step .ds-b{width:44px;height:44px;border-radius:12px}.dset-next svg{transform:scaleX(-1)}.dset-dot{display:inline-block;width:12px;height:12px;margin-right:5px;border-radius:50%;vertical-align:-1px}
 .dset-rows .ds-strip{flex:1 0 96px}.dset-rows .ds-card{flex:0 0 108px}.ds-on .ds-shelf .dset-rows .ds-card{border-radius:12px;padding:5px}
+.dset-pick svg{display:block;width:100%;height:112px;border:1px solid var(--line-2);border-radius:12px;background:var(--bg);touch-action:manipulation}
+.ds-set .ds-rows:not(.dset-rows){align-content:start;grid-auto-rows:max-content;overflow-y:auto;scrollbar-width:none}.ds-set .dset-chips+.ds-rows:not(.dset-rows)>*{flex:none}.dset-rows .dset-row .ds-seg:has(>:nth-child(6)){gap:3px}.dset-step b{white-space:nowrap}
 .dset-help{display:grid;gap:7px;padding:2px 2px 8px}.dset-help p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 html[lang=en] .ds-on .dset-rows .ds-seg button{font-size:12px}html[lang=en] .dset-row,html[lang=en] .dset-line:not(.dset-bare){grid-template-columns:64px minmax(0,1fr)}html[lang=en] .dset-line:not(.dset-bare){grid-template-columns:64px 38px minmax(0,1fr) 38px 84px}
 @container ks (min-width:560px) and (orientation:landscape){
  html body.designer-ui.ds-on.ds-item.ds-set .main{--ds-w:clamp(280px,35cqw,350px);--ds-h:0px}
  .ds-set .ds-tools:is(.ds-t4,.ds-t5,.ds-t6){grid-template-columns:repeat(4,minmax(0,1fr))}
  .dset-line{grid-template-columns:30px 40px minmax(0,1fr) 40px 88px;gap:4px}.dset-line.dset-bare{grid-template-columns:44px minmax(0,1fr) 44px 88px}.dset-row{grid-template-columns:40px minmax(0,1fr)}
+ .ds-on.ds-set .ds-rows .ds-seg button{min-height:40px}.dset-row:has(.ds-seg>:nth-child(6)){grid-template-columns:28px minmax(0,1fr);gap:4px}.dset-step{gap:4px}
  .ds-item .ds-body:has(.dset-rows){overflow-y:hidden}.ds-item .ds-body:has(.dset-chips){gap:6px}
  .dset-tiles:not(.dset-run){grid-template-columns:repeat(2,minmax(0,1fr))}.ds-on .ds-shelf .dset-tiles button{min-height:50px;gap:2px}
  .ds-on .dset-rows .ds-seg.dset-faces:not(.dset-run){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
