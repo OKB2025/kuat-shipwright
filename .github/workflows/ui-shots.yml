@@ -27,4 +27,4 @@ jobs:
           (python3 -m http.server --directory . 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          for P in ${PARTS:-side up en pc}; do echo $P; done | xargs -P 2 -I{} sh -c 'PART={} timeout 700 node .github/ui-shots/look.cjs http://127.0.0.1:8765/ > /tmp/{}.log 2>&1; cat /tmp/{}.log'
+          for P in ${PARTS:-side up en}; do echo $P; done | xargs -P 2 -I{} sh -c 'PART={} timeout 700 node .github/ui-shots/mend.cjs http://127.0.0.1:8765/ > /tmp/{}.log 2>&1; cat /tmp/{}.log'
