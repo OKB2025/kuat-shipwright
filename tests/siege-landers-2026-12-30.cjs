@@ -23,3 +23,9 @@ test('a Victory by itself keeps a barge for its walkers beside the men\'s craft'
  const q = JSON.parse(run(`JSON.stringify((()=>{const d=voyDesign('victory'),L=voySiegeLoad(d,'empire'),t=R.regimentTotals(L.ground[0]);return {veh:t.vehicles,men:t.troops,hung:L.landers.reduce((n,q)=>n+q.n*(C.craftLift(q.craft).hung||0),0),seats:L.landers.reduce((n,q)=>n+q.n*C.craftLift(q.craft).troops,0)};})())`));
  assert.ok(q.veh.atat > 0 && q.hung >= 1 && q.seats > 0, JSON.stringify(q));
 });
+test('a fleet made before the assault was chosen says that its craft are too few, and the button loads it again; a force chosen by hand stays', () => {
+ const q = JSON.parse(run(`JSON.stringify((()=>{const ships=voyObShips(voyAutoOrbat('empire','standard',R.rng(7),{cap:48})),f=()=>({slow:voySiegeSlow(ships).length,...voySiegeForce(ships)}),a=f();
+  const own=structuredClone(ships.find(s=>s.ground?.length));own.ground[0].battalions.pop();const had=JSON.stringify(own),kept=voySiegeRefit([own],'empire'),n=voySiegeRefit(ships,'empire');
+  return {a,n,b:f(),kept,same:JSON.stringify(own)===had,again:voySiegeRefit(ships,'empire'),short:ships.filter(s=>voyStowShort(s,voyShipDesign(s)).short).length};})())`));
+ assert.ok(q.a.slow > 0, JSON.stringify(q)); assert.equal(q.n, q.a.slow); assert.equal(q.b.slow, 0); assert.ok(q.b.landers > q.a.landers * 2 && q.b.troops > 0); assert.equal(q.again, 0); assert.deepEqual([q.kept, q.same, q.short], [0, true, 0]);
+});

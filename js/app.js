@@ -18385,8 +18385,8 @@ function voyLandCraft(d, faction, ground, craft) {
 const voyLandRows = pick => { const out = []; for (const [k, n] of pick) for (let left = n; left > 0; left -= 12) out.push({craft: k, n: Math.min(12, left), name: `第${out.length + 1}輸送中隊`, wingNo: Math.floor(out.length / 6) + 1, groupNo: 1, ...(R.CRAFT[k].snapshot ? {design: R.CRAFT[k].snapshot} : {})}); return out; };
 // 2026-12-30 The load of a ship of 「自動で選ぶ」 in a fleet that attacks a planet: its planned one where its craft have all of it down in that time (a Venator's); where not (an Imperial's seventeen battalions with four craft), the battalions and the craft of voySiegeLoad.
 function voyLandsAll(ground, air) {
- const L = voyLanderRows(air), veh = {}; let men = 0, heavy = 0; for (const r of ground) { const t = R.regimentTotals(r); men += t.troops; for (const [k, n] of Object.entries(t.vehicles)) { veh[k] = 1; men -= n * (R.VEHICLES[k].seats || 0); if (R.VEHICLES[k].size >= 1) heavy += n; } }
- for (const q of L) { const n = q.n * voyLandTrips(q.craft), c = C.craftLift(q.craft); men -= n * c.troops; heavy -= n * (c.hung || 0); } return !(men > 0) && !(heavy > 0) && Object.keys(veh).every(k => L.some(q => R.landerTakes(q.craft, k)));
+ const L = voyLanderRows(air), veh = {}; let men = 0, heavy = 0, big = 1; for (const r of ground) { const t = R.regimentTotals(r); men += t.troops; for (const [k, n] of Object.entries(t.vehicles)) { veh[k] = 1; men -= n * (R.VEHICLES[k].seats || 0); if (R.VEHICLES[k].size >= 1) { heavy += n; big = Math.max(big, R.VEHICLES[k].size); } } }
+ for (const q of L) { const n = q.n * voyLandTrips(q.craft), c = C.craftLift(q.craft); men -= n * c.troops; heavy -= n * (c.hung || Math.floor((c.size || 0) / big)/* 2026-12-30 one they roll into (a C-9979) */); } return !(men > 0) && !(heavy > 0) && Object.keys(veh).every(k => L.some(q => R.landerTakes(q.craft, k)));
 }
 function voyLandLoad(d, faction) {
  const l = voyAutoLoad(d, faction); if (!l.ground?.length || d.p?.landing?.ok || voyLandsAll(l.ground, l.air)) return l; const L = voySiegeLoad(d, faction); if (!L) return l;
@@ -18422,8 +18422,16 @@ function voySiegeSet(s, k, v) {
 // Which of a faction's ships could bring a landing force, for the hint when none of the fleet's can.
 function voySiegeShips(faction) { const n = [...new Set(voy.designs.values())].filter(d => d.info && d.faction === faction && voySiegeLoad(d, faction)).slice(0, 3).map(d => d.name); return n.length ? `${n.join('、')} など` : '格納庫の大きい艦'; }
 // The button on the card: the attacker's own fleet (or the enemy's, edited by hand) takes a landing force aboard.
+// 2026-12-30 First those that carry their design's planned force with craft for only a part of it (an Imperial's seventeen battalions with four): they take what comes down in time (voyLandLoad). A force the player has chosen himself stays as it is.
+function voySiegeRefit(ships, faction) {
+ const by = new Map(); let n = 0;
+ for (const sh of voySiegeSlow(ships)) { const d = voyShipDesign(sh); if (JSON.stringify(sh.ground) !== JSON.stringify(voyAutoGround(d, faction))) continue; if (!by.has(d.key)) by.set(d.key, voyLandLoad(d, faction)); const L = structuredClone(by.get(d.key)); if (!voyLandsAll(L.ground, L.air)) continue; sh.ground = L.ground; sh.air = L.air; n++; }
+ return n;
+}
+// The ships whose craft do not have all their men and vehicles down within VOY_LAND.by.
+const voySiegeSlow = ships => ships.filter(sh => { const d = (sh.ground || []).length ? voyShipDesign(sh) : null; return !!d?.info && !d.p?.landing?.ok && !voyLandsAll(sh.ground, sh.air || []); });
 function voySiegeLoadUp(s) {
- const i = s.siege?.attacker; if (i == null) return; const ships = i ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s), n = voySiegeFit(ships, i ? s.foe : s.own, s.siege.fort), f = voySiegeForce(ships);
+ const i = s.siege?.attacker; if (i == null) return; const ships = i ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s), side = i ? s.foe : s.own, n = voySiegeRefit(ships, side) + voySiegeFit(ships, side, s.siege.fort), f = voySiegeForce(ships);
  toast(n ? `${n} 隻に陸戦隊と揚陸艇を積みました（${num(f.troops)} 名・車両 ${num(f.vehicles)} 両・揚陸艇 ${num(f.landers)} 機）` : voySiegeForce(ships).troops ? 'これ以上積める艦がありません' : `陸戦隊と揚陸艇を積める艦がありません。${voySiegeShips(i ? s.foe : s.own)}を加えてください`); voyObChanged();
 }
 // 2026-12-27 Asteroid fields: in no system, in those whose record has one, or in every system of the area; how thick with rocks.
@@ -18439,10 +18447,10 @@ function voySiegeHTML(s) {
  const g = s.siege, opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${esc(t)}</option>`; if (!R.normalizeSiege) return '';
  const kind = `<label>戦いの形<select data-voysiege="kind">${opt('', '艦隊戦', !g)}${opt(0, '惑星攻略戦（自軍が攻撃）', g?.attacker === 0)}${opt(1, '惑星攻略戦（自軍が防御）', g?.attacker === 1)}</select></label>`;
  if (!g) return `<div class="voy-row">${kind}</div>`;
- const f = voySiegeForce(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)), none = !(f.troops + f.vehicles) || !(f.landers + f.down), hand = !g.attacker || s.foeMode === 'manual';
+ const f = voySiegeForce(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)), none = !(f.troops + f.vehicles) || !(f.landers + f.down), hand = !g.attacker || s.foeMode === 'manual', slow = !none && hand && voySiegeSlow(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)).length > 0;
  return `<div class="voy-row">${kind}<label>惑星<select data-voysiege="sys">${opt('', '自動', g.sys == null)}${voySiegePlanets(voySector(s)).map(x => opt(x.id, x.name, g.sys === x.id)).join('')}</select></label><label>守りの要塞<select data-voysiege="fort">${VOY_FORTS.map(([v, t]) => opt(v, t, g.fort === v)).join('')}</select></label><label>惑星シールド<select data-voysiege="shield">${opt('', 'なし', !g.shield)}${opt(1, '地上の発生装置', !!g.shield)}</select></label></div>
    <p class="note">艦隊戦と地上戦が同時に進みます。${g.attacker ? '敵は惑星の攻略を目指します。自軍は要塞の守備隊と艦隊で守ります。' : '敵の艦隊と戦いながら揚陸艇を降ろし、要塞を落とします。'}攻撃側は目標をすべて奪えば勝利です。防御側は、制限時間まで惑星を守り切れば勝利です。揚陸作戦中でなければ、攻撃側の艦隊が敗北条件を満たすか、攻撃側が揚陸能力を失った場合にも勝利します。上陸は、上空の艦の艦砲射撃と航空機の攻撃で守備を叩いてから始まります。敵艦が近くにいる間は艦砲射撃ができません。上空に敵戦闘機や敵艦が残っていると、揚陸艇は降下中や帰投中に撃墜されるおそれがあります。</p>${g.shield ? `<p class="note">惑星シールドがある間は、艦も揚陸艇も艦砲も地上に届きません。${g.attacker ? '敵の艦隊は、砲撃でシールドを破りに来ます。' : '艦隊の砲撃でシールドを破ってください。'}破れたシールドは約${Math.round(R.SIEGE.generator.cap / R.SIEGE.generator.feed / 60)}分で張り直されます。その間に${g.attacker ? '敵の' : ''}部隊が降りて発生装置を壊すと、シールドは戻りません。</p>${!g.attacker && voySkyShare(s) < 1 ? '<p class="note bad">この艦隊のレーザーガスでは、惑星シールドを破り切れない見込みです。主力艦を増やしてください。</p>' : ''}` : ''}
-   <p class="note${none ? ' bad' : ''}">${g.attacker ? '敵' : '自軍'}の上陸部隊：${none && !(f.troops + f.vehicles) ? '陸戦隊がいません' : `${num(f.troops)} 名 · 車両 ${num(f.vehicles)} 両`} · ${[f.landers ? `揚陸艇 ${num(f.landers)} 機` : f.down ? '' : '揚陸艇がありません', f.down ? `着陸できる艦 ${num(f.down)} 隻` : ''].filter(Boolean).join(' · ')}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">陸戦隊と揚陸艇を積む</button>` : ''}</p>`;
+   <p class="note${none ? ' bad' : ''}">${g.attacker ? '敵' : '自軍'}の上陸部隊：${none && !(f.troops + f.vehicles) ? '陸戦隊がいません' : `${num(f.troops)} 名 · 車両 ${num(f.vehicles)} 両`} · ${[f.landers ? `揚陸艇 ${num(f.landers)} 機` : f.down ? '' : '揚陸艇がありません', f.down ? `着陸できる艦 ${num(f.down)} 隻` : ''].filter(Boolean).join(' · ')}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">陸戦隊と揚陸艇を積む</button>` : ''}</p>${slow ? '<p class="note bad">揚陸艇が足りず、全部隊が降りるまで長くかかります。「陸戦隊と揚陸艇を積む」で、降りられる数に積み直せます。</p>' : ''}`;
 }
 // ---- during the battle ----
 const voySiegeInfo = w => { if (!w?.siege || !R.siegeInfo) return null; const k = `${Math.floor(w.time)}|${w.siege.state}`; if (voy.sgK !== k || voy.sgW !== w) { voy.sgK = k; voy.sgW = w; voy.sg = R.siegeInfo(w); } return voy.sg; };
