@@ -92,3 +92,6 @@ and preserving records when startup identity is unavailable.
 
 These are deterministic runtime-contract tests, not a claim of actual browser
 GPU, network-304, or FPS verification.
+
+The publishing by a workflow that leaves out what the game does not read (not
+switched on) is in `site-only-game-2026-12-31.md`. It copies the files unchanged.
