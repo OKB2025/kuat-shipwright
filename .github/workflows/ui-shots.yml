@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{g: un, ref: claude/ctg-units-2026-12-31}, {g: une, ref: claude/ctg-units-2026-12-31}]
+        j: [{g: un, ref: f079c89f630e68d454b9195b2dc907d8966e0ef0}]
     steps:
       - uses: actions/checkout@v7
         with:
