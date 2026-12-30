@@ -5279,6 +5279,7 @@ root.KS_EN={
   "第{0}警備艦隊": "Guard Fleet {0}",
   "新共和国の時代": "New Republic Era",
   "反乱同盟の時代": "Rebel Alliance Era",
+  "25 ABY以後": "25 ABY and After",
   "予備群": "Reserve Group",
   "予備群 {0}": "Reserve Group {0}",
   "護衛群": "Screen Group",

@@ -29333,7 +29333,8 @@ const FACTIONS = {
 // 2026-12-30 (user「新共和国の中型艦がネピュラだけでは時代的に厳しいのでは？」「時代で分ける」, docs/rebel-eras-2026-12-30.md) A faction may have eras: it stays one faction (its key, its saved fleets and its designs are the same), and the era chosen for it says which of its ships an automatic fleet is made of, how the fleet fights (FLEET_DOCTRINES 'faction@era') and what it is called. The first is the one used where none was chosen. doctrine: the key when it is not 'faction@era'.
 const FACTION_ERAS = Object.freeze({rebel: Object.freeze({
  newrep: Object.freeze({label: '新共和国の時代', name: '新共和国', short: '新共和国'}),
- alliance: Object.freeze({label: '反乱同盟の時代', name: '反乱同盟', short: '反乱同盟', doctrine: 'rebel'})})});
+ alliance: Object.freeze({label: '反乱同盟の時代', name: '反乱同盟', short: '反乱同盟', doctrine: 'rebel'}),
+ aby25: Object.freeze({label: '25 ABY以後', name: '新共和国', short: '新共和国', doctrine: 'rebel@newrep'})})});
 const factionEra = (f, e) => { const E = Object.hasOwn(FACTION_ERAS, f) ? FACTION_ERAS[f] : null;return !E ? null : Object.hasOwn(E, String(e)) ? e : Object.keys(E)[0]; };
 // The key of a faction's fleet doctrine in an era; with no era given (the campaign, the missions) the faction's own.
 const doctrineKey = (f, e) => !e || !Object.hasOwn(FACTION_ERAS[f] || {}, e) ? f : FACTION_ERAS[f][e].doctrine || `${f}@${e}`;
