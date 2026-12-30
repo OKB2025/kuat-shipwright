@@ -15,7 +15,7 @@ test('the second one carries the 147,000 guns on its skin as numbers',()=>{
  const n=k=>(JSON.parse(gz(`assets/source/examples/${k}.json.gz`)).districts?.counts||[]).reduce((a,q)=>a+q.count,0);assert.equal(n('deathstar'),0);assert.equal(n('deathstar_guns'),147000);
 });
 test('they are in the list of designs and in the list of ships to put out in a trial, and in no fleet',()=>{
- run('voyEnsureExamples()');const all=run('fleetOptions(true)'),fleet=run('fleetOptions(false)'),designs=run('designListHTML()');
+ run('voyEnsureExamples()');const all=run('fleetOptions(true)'),fleet=run('fleetOptions(false)'),designs=run("filesState.tab='ex';filesHTML()");
  for(const k of KEYS){assert.ok(all.includes(`"${k}"`),k);assert.ok(designs.includes(k),k);assert.equal(fleet.includes(`"${k}"`),false,k);assert.equal(run(`voyPool().some(d=>d.key==='${k}')`),false,k);}
  for(const scale of ['small','standard','large','decisive'])for(const seed of [3,7])assert.equal(run(`voyObShips(voyAutoOrbat('empire','${scale}',R.rng(${seed}))).some(s=>/^deathstar/.test(s.key))`),false,scale);
 });

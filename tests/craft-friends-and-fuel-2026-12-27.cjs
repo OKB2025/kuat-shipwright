@@ -10,7 +10,7 @@ function world(ship,air,N=1,{ctl=999,far=400000,turn=null}={}){
  const U=[...w.units.values()],us=U.filter(u=>u.side===0),t=U.find(u=>u.side===1);w.groups.get(t.group).sys=us[0].sys;t.sys=us[0].sys;t.pos=C.add(us[0].pos,C.mul([Math.cos(us[0].yaw),0,Math.sin(us[0].yaw)],far));for(const u of U)R.orderGroup(w,u.group,{type:'hold'});
  if(turn!=null)R.orderGroup(w,us[0].group,{type:'course',hdg:us[0].yaw+turn});if(ctl)for(const u of us)u.p={...u.p,airCtl:ctl};return {w,us,t,S:[...w.squads.values()].filter(s=>s.side===0)};
 }
-const go=(w,o={type:'auto'})=>{for(const g of w.wings.values())R.orderWing(w,g.id,o);},recall=w=>{for(const g of w.wings.values())g.recall=true;},flown=S=>S.reduce((n,s)=>n+s.n,0),home=S=>S.every(s=>s.state==='docked');
+const go=(w,o={type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */)=>{for(const g of w.wings.values())R.orderWing(w,g.id,o);},recall=w=>{for(const g of w.wings.values())g.recall=true;},flown=S=>S.reduce((n,s)=>n+s.n,0),home=S=>S.every(s=>s.state==='docked');
 const run=(w,T,f)=>{for(let i=0;i<T*4;i++){R.tick(w,.25);if(f?.()===true)return true;}return false;};
 const inHull=(u,p)=>{const d=C.sub(p,u.pos),c=Math.cos(u.yaw),s=Math.sin(u.yaw),l=[d[0]*c+d[2]*s,d[1],-d[0]*s+d[2]*c],tb=C.hullTB(C.hullShape(u.p),l,0);return !!tb&&l[1]<=tb[0]&&l[1]>=tb[1];};
 const fuel=s=>C.shipFuelGauge(s.drive).share;
@@ -25,8 +25,8 @@ test('a mouth that a neighbour stands before has a way out past it, clear of bot
  assert.ok(bent>=2,'the mouths that face a neighbour: '+bent);const one=world('providence',wing(VULTURE,1),1);go(one.w);run(one.w,3);for(const m of R.mouthsOf(one.us[0]))assert.equal(R.mouthWay(one.us[0],m),null);
 });
 test('called back from far out, every squadron comes aboard; on patrol it turns back by itself while it has the fuel',()=>{
- for(const craft of [VULTURE,YWING]){const {w,S}=world('invisible_hand',wing(craft,3),1,{ctl:0,far:4e6});go(w,{type:'cap'});run(w,120);recall(w);assert.ok(run(w,200,()=>home(S)),`${craft}: `+S.map(s=>s.state));assert.equal(flown(S),36);}
- const {w,S}=world('providence',wing(VULTURE,2),1,{ctl:0,far:4e6});go(w,{type:'cap'});let least=1;assert.ok(run(w,260,()=>{for(const s of S)if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));return w.time>60&&home(S);}),'home with no order');
+ for(const craft of [VULTURE,YWING]){const {w,S}=world('invisible_hand',wing(craft,3),1,{ctl:0,far:4e6});go(w);run(w,120);recall(w);assert.ok(run(w,200,()=>home(S)),`${craft}: `+S.map(s=>s.state));assert.equal(flown(S),36);}
+ const {w,S}=world('providence',wing(VULTURE,2),1,{ctl:0,far:4e6});go(w);let least=1;assert.ok(run(w,260,()=>{for(const s of S)if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));return w.time>60&&home(S);}),'home with no order');
  assert.ok(S.every(s=>s.returnReason==='fuel'));assert.ok(least>.02&&least<.3,`with some left, not half a tank: ${least}`);
 });
 test('a strike that finds nothing to let go at goes home before its tanks are dry, and goes out again',()=>{
@@ -34,7 +34,7 @@ test('a strike that finds nothing to let go at goes home before its tanks are dr
  run(w,330,()=>{t.shield=t.shieldMax;t.dead=false;for(const u of w.units.values())if(u.order){u.order.fire=false;u.order.autoPointDefense=false;}for(const s of S){if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));if(s.state==='docked'&&was.get(s.id)==='return')docks++;was.set(s.id,s.state);}});assert.ok(least>.01,`${least}`);assert.ok(docks>=2,`${docks}`);
 });
 test('a squadron with its rounds gone, or a third of its craft, flies home at top speed and still has the fuel for it; the log of the battle says why it turned back',()=>{
- const {w,S}=world('providence',wing(VULTURE,2),1,{ctl:0,far:4e6});go(w,{type:'cap'});let least=1;assert.ok(run(w,280,()=>{for(const s of S){if(s.state==='out'&&!s.ops&&s.drive)s.ammo=s.ammo.map(()=>0);if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));}return w.time>60&&home(S);}));assert.ok(least>.02,`${least}`);
+ const {w,S}=world('providence',wing(VULTURE,2),1,{ctl:0,far:4e6});go(w);let least=1;assert.ok(run(w,280,()=>{for(const s of S){if(s.state==='out'&&!s.ops&&s.drive)s.ammo=s.ammo.map(()=>0);if(s.drive&&s.state!=='docked')least=Math.min(least,fuel(s));}return w.time>60&&home(S);}));assert.ok(least>.02,`${least}`);
  assert.ok([...w.battles.values()].flatMap(b=>b.log||[]).some(e=>/：燃料が帰りの分になり帰艦$/.test(e.text)));
 });
 test('three carriers abreast at 2,600 m: every squadron is taken in, though a neighbour lies near where it waits for the beam',()=>{
@@ -43,7 +43,7 @@ test('three carriers abreast at 2,600 m: every squadron is taken in, though a ne
 test('the hangar fills the tanks: a second sortie starts on full ones',()=>{
  const {w,S}=world('providence',wing(VULTURE,1),1,{ctl:0}),s=S[0];go(w);run(w,40);recall(w);assert.ok(run(w,200,()=>home(S)));assert.ok(fuel(s)<.9);for(const g of w.wings.values())g.recall=false;assert.ok(run(w,120,()=>s.state==='out'));assert.ok(fuel(s)>.99,`${fuel(s)}`);
 });
-test('craft that their solar panels fly home stay out',()=>{const {w,S}=world('imperial',wing(TIE,1),1,{ctl:0});go(w,{type:'cap'});run(w,40);S[0].drive.fuelState.fuelEnergyJ=S[0].drive.fuelState.capacityJ;run(w,5);assert.equal(S[0].state,'out');});
+test('craft that their solar panels fly home stay out',()=>{const {w,S}=world('imperial',wing(TIE,1),1,{ctl:0});go(w);run(w,40);S[0].drive.fuelState.fuelEnergyJ=S[0].drive.fuelState.capacityJ;run(w,5);assert.equal(S[0].state,'out');});
 test('a carrier at 1.3 km/s takes all its squadrons in',()=>{
  const {w,us,S}=world('providence',wing(VULTURE,4),5,{turn:.9});go(w);run(w,45);recall(w);assert.ok(run(w,120,()=>home(S)),S.filter(s=>s.state!=='docked').map(s=>s.id+s.state+(s.ops?.k||'')).join());assert.ok(Math.hypot(...us[0].velocity)>1000);assert.equal(flown(S),240);
 });
