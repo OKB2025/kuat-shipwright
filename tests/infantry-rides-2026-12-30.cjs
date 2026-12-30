@@ -92,3 +92,12 @@ test('a platoon of vehicles flown on in parts: none is lost on the way and none 
   while(b.time<5400&&!b.result&&bad.length<3){Ground.step(b,1);if(all()!==was)bad.push([b.time,all(),was]);for(const u of V())if(u.line&&u.line.length!==u.n)bad.push([b.time,u.key,u.line.length,u.n]);for(const L of b.landers)for(const p of L.pick||[])if(p.up&&!seen.has(L.id+'/'+p.u)&&V().some(u=>u.id===p.u)){seen.add(L.id+'/'+p.u);if(p.part)split++;}}return {bad,flown:seen.size,split,odd:odd(b)};`);
  assert.deepEqual(q.bad,[]);assert.ok(q.flown>3,JSON.stringify(q));assert.deepEqual(q.odd,[]);
 });
+// 2026-12-31 Both were seen in the film of the ride.
+test('a platoon of AT-ATs that joins another keeps its riders aboard',()=>{
+ const q=js(`const b=clash('empire','cis','assault'),out=[];let was=new Map(),merged=0;while(b.time<1000&&!b.result){const ids=new Set(b.units.map(u=>u.id));Ground.step(b,1);const now=new Map(b.units.filter(u=>u.side===0&&u.kind==='inf'&&u.n>0).map(u=>[u.id,u.in||null]));for(const [id,v] of was)if(v&&!b.units.some(u=>u.id===v)){if(b.merged?.[v])merged++;if(!now.get(id))out.push([b.time,id,v]);}was=now;}return {out,merged};`);
+ assert.ok(q.merged>0,JSON.stringify(q));assert.deepEqual(q.out,[]);
+});
+test('the MTTs that were down before any droids go with the droids\' lines, not a line of their own that leads nowhere',()=>{
+ const q=js(`const b=clash('cis','republic');while(b.time<1500&&!b.result)Ground.step(b,1);const sd=b.sides[0];return {own:sd.lines.some(L=>L.k==='-'),of:b.units.filter(u=>u.side===0&&u.kind==='veh'&&u.n>0&&u.withLine!=null).map(u=>sd.lines[u.withLine].k)};`);
+ assert.equal(q.own,true,'the case is there');assert.ok(q.of.length>2&&q.of.every(k=>k!=='-'),JSON.stringify(q));
+});
