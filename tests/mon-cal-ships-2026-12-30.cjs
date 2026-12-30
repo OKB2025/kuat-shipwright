@@ -30,6 +30,12 @@ test('MC75C: its squadrons go out on both sides and come home, none lost, with t
  for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});assert.ok(until(()=>S.every(s=>s.state==='out'&&!s.ops),400),'all out: '+S.map(s=>s.state));until(()=>false,15);for(const q of w.wings.values())q.recall=true;
  assert.ok(until(()=>S.every(s=>s.state==='docked'),400),'all home: '+S.map(s=>s.state));assert.equal(S.reduce((n,s)=>n+s.n,0),all,'none lost');
 });
+test('DH-Omni: few large zones, and every hangar leads to a deck (user「DHで警告が出てる」「区画整理が複雑になってたりしない？」)',()=>{
+ const d=design('dh_omni'),L=[],walk=n=>n.a?(walk(n.a),walk(n.b)):L.push(n);walk(d.zones.root);assert.equal(L.length,23,'45 as sent');assert.equal(new Set(L.map(l=>l.id)).size,L.length);assert.equal(L.filter(l=>l.kind==='hangar').length,4);assert.equal(L.filter(l=>l.kind==='storage').length,4);
+ const t=C.deserialize(J(d));C.remount(t,{keepFitPose:true});C.syncCompartments(t);const S=C.computeStats(t);assert.equal((S.warnings||[]).filter(w=>w.lv!=='info').map(w=>w.text).join(' / '),'');
+ // as sent: 12,582 of the measure's craft, 2,898 ready on the decks, 68.8 a second from the hangars; the craft's stores in the two magazines as they were
+ assert.ok(Math.abs(S.storageCapacity/12582-1)<.02,String(S.storageCapacity));assert.equal(S.deckReady,2898);assert.ok(S.deckFeed>=68.8);assert.deepEqual(d.zoneContents,{50000127:{gas:.05,rounds:.1,supply:.5},50000128:{gas:.05,rounds:.1,supply:.5}});
+});
 test('Home One: the step along the side is one curve, and the forty doors of its shutter guns lie in it (user「丸くなってない」「主船体の形を変えずに」)',()=>{
  const t=C.deserialize(J(design('mc80home'))),G=t.fits.filter(f=>f.k==='monCal200Shutter6');for(const f of G.filter((_,i)=>i%13===0)){const S=C.setInShape(t,f);assert.ok(S.pivot,'a round door');assert.ok(S.radiusM>45&&S.radiusM<65,'radius '+S.radiusM);near(S.lengthM,35.5,1,'length');}
 });
