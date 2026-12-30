@@ -360,6 +360,12 @@ const SIZE={land:{width:874,height:402},port:{width:402,height:874},desk:{width:
  };
  Object.assign(G,require('./old.js')({open,camp,say}));
  Object.assign(G,{
+  async sy(){for(const size of ['land','port']){const q=await open(size);const P=async(sel,ms=900)=>{const ok=await q.js(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);e?.click();return !!e;},sel);say('PRESS',sel,ok);await q.wait(ms);};const S=n=>q.shot(size+'-'+n);
+   await q.step(size,async()=>{await q.js(()=>__yard.openExample('dreadnaught_vwing'));await q.until(()=>__yard.ship&&__yard.stats,240000);await q.js(()=>__yard.title.hide());await q.settle();await q.wait(1500);
+    await P('[data-ds-nav="list"]',4000);await P('[data-dsl^="k:"]',1500);await P('[data-dsl^="i:"]',900);await P('[data-dsl-do="move"]',1500);await S('1-move');await P('#dsEnds [data-ds="deselect"]',2000);await S('2-back');
+    await P('[data-ds-nav="planned"]',2500);await P('.dsm-card',900);await P('[data-dsm="swap"]',4000);await P('[data-dsm^="put:"]',9000);await S('3-load');await P('[data-dsz-end="cancel"]',3000);await S('4-cancel');
+    await P('[data-ds-nav="zones"]',2500);await P('[data-dsz-kind="storage"]',9000);await S('5-zone');await P('[data-ds-nav="parts"]',2000);await S('6-parts');});await q.context.close();}}});
+ Object.assign(G,{
   async sz(){for(const size of ['land','port']){const q=await open(size);const P=async(sel,ms=900)=>{const ok=await q.js(s=>{const e=[...document.querySelectorAll(s)].find(e=>e.getClientRects().length&&!e.disabled);e?.click();return !!e;},sel);say('PRESS',sel,ok);await q.wait(ms);};const S=n=>q.shot(size+'-'+n);
    await q.step(size,async()=>{await q.js(()=>__yard.openExample('dreadnaught_vwing'));await q.until(()=>__yard.ship&&__yard.stats,240000);await q.js(()=>__yard.title.hide());await q.settle();await q.wait(1500);
     await P('[data-ds-nav="list"]',5000);await S('1-list');await P('[data-ds-nav="performance"]',1500);await P('[data-hx-axis="defense"],[data-hex-axis="defense"]',900);await S('5-six');

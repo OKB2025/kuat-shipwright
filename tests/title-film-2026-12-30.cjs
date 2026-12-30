@@ -33,6 +33,11 @@ test('a film that is left gives everything back, and one that is seen goes on af
   F.stop(v); assert.equal(v.kids.length, 0); assert.ok(v.paused && !v.cls.has('on')); assert.equal(v.loads, 2, 'load() without a source frees the decoder'); on.visibilitychange(); assert.ok(v.paused);
 });
 
+test('one film is decoded at a time: the harbour\'s waits until the start screen\'s is given back', () => {
+  const {F} = film(), a = new Video(), b = new Video(); F.play(a, 'film'); assert.equal(F.play(b, 'ship'), true); assert.equal(b.kids.length, 0, 'nothing is loaded yet'); F.stop(a); assert.equal(a.kids.length, 0); assert.deepEqual(b.kids.map(k => k.src), ['ship.mp4']); assert.ok(!b.paused);
+  F.play(a, 'film'); F.stop(a); F.stop(b); assert.equal(a.kids.length + b.kids.length, 0, 'one that was called off while it waited does not start'); F.play(a, 'film'); a.isConnected = false; F.play(b, 'ship'); assert.equal(b.kids.length, 1, 'a film whose screen is gone holds nobody up');
+});
+
 test('the harbour waits until the start screen is left', () => {
   const {F} = film(), log = []; F.after(() => log.push('a')); assert.equal(log.length, 0); F.enter(); F.enter(); assert.deepEqual(log, ['a']); F.after(() => log.push('b')); assert.deepEqual(log, ['a', 'b']);
   assert.match(html, /Promise\.all\(pre\)\.then\(\(\) => \{ if \(!SPL\.gone && splashEl\.isConnected\) window\.KSFilm\.play\(/, 'the film is fetched after the game');
@@ -44,13 +49,13 @@ function harbour() {
 }
 
 test('the harbour shows one of the ships the user named or their like, never the same twice in a row', () => {
-  const {c, store} = harbour(), seen = new Set(); for (const k of ['imperial2', 'victory', 'venator', 'munificent', 'republic_sd', 'mc70']) assert.ok(c.list.includes(k), k);
+  const {c, store} = harbour(), seen = new Set(); for (const k of ['imperial2', 'victory', 'venator', 'munificent', 'republic_sd', 'mc80home']) assert.ok(c.list.includes(k), k);
   for (let i = 0, last = null; i < 400; i++) { const k = c.pick(); assert.notEqual(k, last); assert.equal(store['yard.holo'], k); seen.add(last = k); } assert.equal(seen.size, c.list.length);
 });
 
-test('only the chosen ship is loaded; a window over the harbour rests it, leaving frees it, coming back brings another', () => {
+test('only the chosen ship is loaded; a window over the harbour or leaving it frees the film, coming back brings another', () => {
   const {c, box, v, log} = harbour(); c.show(); const first = box.dataset.ship; assert.deepEqual(log, [`data/title/holo/${first}`]); assert.equal(box.style.backgroundImage, `url("data/title/holo/${first}.webp")`); assert.equal(box.hidden, false);
-  c.show(); assert.deepEqual(log.slice(1), ['resume'], 'the menu drawn again keeps it'); c.titleState.panel = 'load'; c.show(); assert.ok(box.hidden && v.paused); c.titleState.panel = null; c.show(); assert.equal(box.dataset.ship, first); assert.ok(!v.paused);
+  c.show(); assert.deepEqual(log.slice(1), ['resume'], 'the menu drawn again keeps it'); c.titleState.panel = 'load'; c.show(); assert.ok(box.hidden && v.paused); assert.equal(v.kids.length, 0, 'given back before a design can be opened from the window'); c.titleState.panel = null; c.show(); assert.equal(box.dataset.ship, first); assert.ok(!v.paused);
   c.seen = false; c.show(); assert.equal(log.at(-1), 'stop'); assert.ok(box.hidden); c.seen = true; c.show(); assert.notEqual(box.dataset.ship, first);
 });
 

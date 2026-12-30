@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [sz]
+        group: [sy]
     steps:
       - uses: actions/checkout@v7
         with:
