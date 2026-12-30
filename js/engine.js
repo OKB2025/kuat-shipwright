@@ -1474,9 +1474,10 @@ async function fleetJob(job) {
     // editor: repacking its native graph/catalogue would repeat expensive work.
     const shown = lastStats?.profile && lastStats.gen === shipGen ? lastStats : shippedStats?.gen === shipGen && shippedStats.f.profile ? {S: null, displayStats: shippedStats.f.displayStats, profile: shippedStats.f.profile} : null;
     // (the records of calculations that a design carries are no part of what it is: the page has the shipped ones before the Worker has made its own)
-    const bare = d => JSON.stringify({...d, doctrine: undefined, structuralMaterial: undefined, armoredMaterial: undefined});
+    const bare = d => JSON.stringify({...d, name: undefined/* 2026-12-30 the page tells the Worker of a new name with the next edit alone: the ship is the same */, doctrine: undefined, structuralMaterial: undefined, armoredMaterial: undefined});
     const here = !rec && djson && ship && shown && (job.made || bare(C.serialize(ship)) === bare(job.design));
     if (job.keptOnly && !here && !(rec?.profile && rec.displayStats && rec.serial && (job.statsOnly || (await diskGet('g|' + rec.cacheId + (job.trial ? '|t' : '|m')))?.identity === JSON.stringify(rec.serial)))) { post({type: 'fleet', id: job.id, src: 'none', ms: now() - t0}); return; }
+    if (here && !job.made && typeof job.design.name === 'string' && ship.name !== job.design.name) { const was = ship.name, name = ship.name = job.design.name, called = o => o && o.name === was ? {...o, name} : o; Object.assign(shown, {S: called(shown.S), displayStats: called(shown.displayStats), profile: called(shown.profile)}); if (shown.profile?.craft?.name === was) shown.profile = {...shown.profile, craft: {...shown.profile.craft, name}}; if (shippedStats?.f?.profile && shown !== lastStats) shippedStats = {...shippedStats, f: {...shippedStats.f, displayStats: shown.displayStats, profile: shown.profile}}; }
     if (here) {
       // 2026-12-30 lean (a phone's trial of the design on the screen): the model is made from the editor's own ship and answered, and nothing else is: no packed copy of the ship's caches, no second model, no record on the
       // device (each a copy of all of it, made while the trial loads). The next trial makes the model again, a few seconds.
@@ -1559,7 +1560,7 @@ async function fleetJob(job) {
   let radial = null; const own = geometry?.radial; if (geometry) delete geometry.radial;/* 2026-12-30 it goes beside the model */ if (geometry && gid && !job.prepareOnly && !job.picture) { radial = radialCache.get(gid); if (radial === undefined) { radial = own !== undefined ? own : await keptRadial(gid, identity, geometry, (profile || rec.profile)?.len, keep && !C.solidFault(), shape); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); } else { radialCache.delete(gid); radialCache.set(gid, radial); } }
   post({type: 'fleet', id: job.id, radial, stats: job.statsKnown ? null : inSpace?.displayStats || displayStats, profile: job.picture/* only its model is looked at */ || lite && !exampleProfile || job.profileKnown ? null : inSpace?.profile || profile, exampleProfile, geometry, design: doctrine ? {...serial, doctrine} : serial, ms: now() - t0, cached: src === 'memory', src, geoCached: !!stored, cacheSaved, profileSrc}, transfer); }
   // A trial also reuses its cached machinery graph for its turret-ray context.
-  if (job.trial && !job.statsOnly && !job.prepareOnly) { const rays = trialSurfaceShip(recShip(rec)); trialHold = {ship: rays, ctx: C.turretRayContext(rays), fits: new Map(rays.fits.map(f => [f.id, f]))}; }
+  if (job.trial && !job.statsOnly && !job.prepareOnly) { const rays = trialSurfaceShip(rec.slim && !rec.d ? JSON.parse(rec.state)/* 2026-12-30 where a gun may turn goes by the shapes alone: the rooms, which are not kept (slim), are not worked out again beside the trial that has begun */ : recShip(rec)); trialHold = {ship: rays, ctx: C.turretRayContext(rays), fits: new Map(rays.fits.map(f => [f.id, f]))}; }
   // Release the live ship graph and the full statistics (the display figures and
   // the profile answer later requests); size the kept record for the budget.
   rec.d = null;
@@ -1842,8 +1843,8 @@ function post(msg, transfer) {
 // after another (makeShip above) and one design at a time: none of them lives on, and the Worker of the design screen goes on with its own ship.
 let heavy = null, making = Promise.resolve();
 const MAKE_BOX = 'ks-handover-2';
-async function makeApart(payload, pace) {
-  const kept = await request('fleet', {...payload, slim: true, keptOnly: true}); if (kept.src !== 'none') return kept;
+async function makeApart({lean, ...payload}, pace) {
+  const kept = await request('fleet', {...payload, ...(lean ? {lean} : {slim: true})/* lean: from the ship on the design screen, and nothing is kept of it; what is made here is kept, for the Worker that stays takes it from the device */, keptOnly: true}); if (kept.src !== 'none') return kept;
   const boot = () => { const factory = globalThis.KSBoot?.createBackgroundWorker; return factory ? factory.call(globalThis.KSBoot) : bootWorker(sources); }, key = Math.random().toString(36).slice(2) + Date.now().toString(36), gen = 1;
   let w = await boot(), id = 0, lost = false;
   const say = (m, types, ms) => new Promise((resolve, reject) => {
@@ -1863,7 +1864,7 @@ async function makeApart(payload, pace) {
   } catch (e) { if (!lost) throw e; console.warn('a design could not be made by several Workers:', e.message); w.terminate(); return request('fleet', {...payload, slim: true, whole: true}); } finally { w.terminate(); }
 }
 function request(type, payload = {}, transfer) {
-  if (type === 'fleet' && heavy && payload.design && mode === 'worker' && !payload.picture && !payload.lean && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => makeApart(payload, pace)); making = r.catch(() => {}); return r; } }
+  if (type === 'fleet' && heavy && payload.design && mode === 'worker' && !payload.picture && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => makeApart(payload, pace)); making = r.catch(() => {}); return r; } }
   const id = nextId++;
   const operationKey = JSON.stringify([payload.designId, payload.operationId]), cancellation = placementCancellations.get(operationKey) || 0;
   return ready.then(async () => {
