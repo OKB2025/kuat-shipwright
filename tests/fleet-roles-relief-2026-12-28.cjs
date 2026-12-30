@@ -24,9 +24,9 @@ test('between equals the reserve comes up to just outside the guns with its shie
  for(const u of us(r))u.pos=[12000,0,u.pos[2]];tick(w);assert.equal(r.relief.go,false,'18 km off it stands');assert.equal(R.reliefOn(w,r).st,'wait');
  for(const u of front){u.shield=u.shieldMax;delete u.stowed;u.firingAt=us(G(1)[0])[0].id;}tick(w);assert.equal(R.reliefOn(w,r).st,'wait','not yet');for(const u of front)u.shield=u.shieldMax*.5;tick(w);assert.equal(R.reliefOn(w,r).st,'in');assert.ok(front.every(u=>u.raised===B.t0));
 });
-test('a ship whose shields are down falls back, its guns silent, and comes again when they are up; no more than a third of them at a time',()=>{
- const {w,G,us}=field({a:2,b:2,per:3,gap:12000});sure(w);const l=G(0).flatMap(us),a=l[0];for(const u of l){u.shield=u.shieldMax;delete u.stowed;}tick(w);assert.ok(l.every(u=>!u.drawn));for(const u of l.slice(0,4))u.shield=u.shieldMax*.05;tick(w);const back=l.filter(u=>u.drawn);assert.equal(back.length,2);
- const u=back[0],o=R.effectiveOrder(u,w);assert.equal(o.type,'move');assert.ok(o.point[0]<u.pos[0],'away from the enemy');u.shield=u.shieldMax*.9;tick(w);assert.ok(!u.drawn);void a;
+test('a ship whose shields are down falls back, its guns silent, and comes again when they are up; no more than half of them at a time (2026-12-30, the long exchange: a third before)',()=>{
+ const {w,G,us}=field({a:2,b:2,per:3,gap:12000});sure(w);const l=G(0).flatMap(us),a=l[0];for(const u of l){u.shield=u.shieldMax;delete u.stowed;}tick(w);assert.ok(l.every(u=>!u.drawn));for(const u of l.slice(0,4))u.shield=u.shieldMax*.05;tick(w);const back=l.filter(u=>u.drawn);assert.equal(back.length,3);
+ const u=back[0],o=R.effectiveOrder(u,w);assert.equal(o.type,'move');assert.ok(o.point[0]<u.pos[0],'away from the enemy');u.shield=u.shieldMax*.96;tick(w);assert.ok(!u.drawn);void a;
 });
 test('weaker: the groups that can get clear run, one covers them and goes last; one with no way out fights on',()=>{
  const {w,G,us}=field({a:2,b:4,gap:75000,roles:['line','reserve']});sure(w);brain(w);const r=G(0).find(x=>x.role==='reserve'),g=G(0).find(x=>x!==r);tick(w);assert.equal(force(w),'weak');assert.equal(R.reliefOn(w,g).st,'leave');assert.equal(R.reliefOn(w,r).st,'cover');assert.ok(w.events.some(e=>/味方の撤退を援護$/.test(e.text)));
