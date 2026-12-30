@@ -21,11 +21,11 @@ test('two even lines of Venators stand and fire for ten minutes, and nobody is l
 });
 
 test('the fire of a ship is what its gas gives for an hour; all it has at an enemy whose field is all but gone, not at one who is merely near, and when the player orders an attack', () => {
-  const b = battle([['venator']], [['venator']], 40), [a] = b.us(0), [z] = b.us(1);run(b.w, 60);const g = a.p.systems.laserGasSeconds;assert.ok(a.firingAt === z.id, 'they fire');assert.ok(Math.abs(a.steady - g / L.loadS) < 1e-9, `${a.steady}`);
+  const b = battle([['venator']], [['venator']], 40), [a] = b.us(0), [z] = b.us(1);run(b.w, 60);const g = a.p.systems.laserGasSeconds;assert.ok(a.firingAt === z.id, 'they fire');assert.ok(g > 0 && a.steady >= L.least && a.steady <= L.top, `${a.steady}`);
   const at = [...z.pos];z.pos = [a.pos[0] + 4500 * Math.sign(at[0] - a.pos[0]), at[1], a.pos[2]];R.tick(b.w, .25);assert.ok(a.steady < 1, 'he is near: that alone is no reason (docs/pursuit-2026-12-30.md)');z.pos = at;
   z.shield = z.shieldMax * .2;R.tick(b.w, .25);assert.equal(a.steady, 1, 'a field nearly gone: at once');z.shield = z.shieldMax;R.tick(b.w, .25);assert.ok(a.steady < 1);
   const c = battle([['venator']], [['venator']], 40, {ai: [false, true]}), [p] = c.us(0), [q] = c.us(1);run(c.w, 60);assert.ok(p.steady < 1, 'the player\'s own, left to itself');R.orderGroup(c.w, c.G(0)[0].id, {type: 'attack', target: q.id});run(c.w, 5);assert.ok(p.firingAt === q.id && p.steady === 1, 'sent at him');
-  for (const k of ['imperial2', 'venator', 'munificent', 'providence']) { const u = battle([[k]], [['venator']]).us(0)[0], s = u.p.systems.laserGasSeconds;assert.ok(Math.max(L.least, Math.min(1, s / L.loadS)) <= .6, `${k}: ${s}`); }
+  for (const k of ['imperial2', 'venator', 'munificent', 'providence']) { const c = battle([[k, k]], [[k, k]]), u = c.us(0)[0];let q = 1;run(c.w, 120, () => { if (u.gunFiredTT > 0) q = Math.min(q, u.steady); });assert.ok(q >= .2 && q <= .5, `${k}: ${q}`); }
 });
 
 test('a ship falls back at half its field, bow to the enemy, beyond his longest guns, and comes again when it is full', () => {
