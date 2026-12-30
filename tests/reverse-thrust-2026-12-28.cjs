@@ -26,7 +26,7 @@ test('the trial: under 0 the throttle is astern, and one touch or key press neve
  const pick=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);},cx=vm.createContext({C,trial:{keys:new Set(),tele:3,ground:false},TRIAL_TELEGRAPH:[[],[],[],['x',0]]});
  vm.runInContext(pick('function trialThrottleCommand()','// 2026-12-26 (user「地上兵器は').replace(/const /g,'var '),cx);const run=s=>vm.runInContext(s,cx);
  run('trialSetThrottle(.4);trial.keys.add("KeyS");for(let i=0;i<20;i++)trialThrottleKeys(.1)');assert.equal(run('trialThrottleCommand()'),0);
- run('trial.keys.clear();trialThrottleKeys(.1);trial.keys.add("KeyS");for(let i=0;i<10;i++)trialThrottleKeys(.1)');assert.ok(Math.abs(run('trialThrottleCommand()')+.35)<1e-9);assert.equal(run('trialThrottleText(trialThrottleCommand())'),'後退 35%');
+ run('trial.keys.clear();trialThrottleKeys(.1);trial.keys.add("KeyS");for(let i=0;i<10;i++)trialThrottleKeys(.1)');assert.ok(Math.abs(run('trialThrottleCommand()')+.35)<1e-9);assert.equal(run('trialThrottleText(trialThrottleCommand())'),'後進 35%');
  run('trial.keys.clear();trialThrottleKeys(.1);trial.keys.add("KeyW");for(let i=0;i<40;i++)trialThrottleKeys(.1)');assert.equal(run('trialThrottleCommand()'),0);
  run('trialSetThrottle(-1,.2)');assert.equal(run('trialThrottleCommand()'),0);run('trialSetThrottle(1,-.2)');assert.equal(run('trialThrottleCommand()'),0);
  assert.equal(run('trialLeverOf(1)'),100);assert.equal(run('trialLeverOf(-1)'),-50);run('trial.ground=true;trialSetThrottle(-1)');assert.equal(run('trialThrottleCommand()'),0);
