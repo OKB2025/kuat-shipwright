@@ -13043,9 +13043,9 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1,out=null){
    const state=surfaceMountState(u,m);if(!(state.operable>0))continue;
    // The turn-based model represents incoming aircraft/rounds at their source
    // ship. It already abstracts interception range, so use its bearing arcs.
-   const arc=step?.abstractPointDefense?fleetArc(u,target,m.arcs||[]):surfaceMountArc(u,target,m,distance),rate=m.gun*state.operable*reserved;if(!Number.isFinite(rate)||!(rate>0))continue;full+=rate*dt*Math.min(1,share)/* M-4: what it would ask facing the point */;if(!(arc>0))continue;
+   const own=pdStoreTT(u,m)/* its store */,arc=step?.abstractPointDefense?fleetArc(u,target,m.arcs||[]):surfaceMountArc(u,target,m,distance),rate=(own>0?Math.min(m.gun,own/PD_STORE.burstS/POINT_DEFENSE.output)/* 2026-12-30 what it is asked for goes by its pace too (pointDefenseGuns): asked by its power, the first of many rounds took every gun's volley of the step, and one ship brought down one round a step however many guns it had */:m.gun)*state.operable*reserved;if(!Number.isFinite(rate)||!(rate>0))continue;full+=rate*dt*Math.min(1,share)/* M-4: what it would ask facing the point */;if(!(arc>0))continue;
    const request=rate*dt*arc*Math.min(1,share);wanted+=request;
-   if(!budget.mounts.has(m.id)){const own=pdStoreTT(u,m);budget.mounts.set(m.id,own>0?Math.min(rate*dt,own*dt/PD_STORE.burstS*state.operable*reserved)/* its store gives a volley every volleyS */:rate*dt);}
+   if(!budget.mounts.has(m.id)){budget.mounts.set(m.id,own>0?Math.min(rate*dt,own*dt/PD_STORE.burstS*state.operable*reserved)/* its store gives a volley every volleyS */:rate*dt);}
    const bank=Math.max(state.bank,Math.min(surfaceBanks(u)[m.id]||0,u.surfaceRoom?.[m.id]||0))/* 2026-12-17 R24: a fast point-defence gun fires the step's volleys it keeps (surfacePowerStep) */,amount=Math.min(request,budget.mounts.get(m.id),bank,gasLeft-spent/* F2: no more than the gas left */);if(!(amount>0)||bank+weaponEnergyEpsilon(m.boltTT)<Math.max(0,m.boltTT||0))continue;
    const previous=u.surfaceLastFire,result=surfaceSpend(u,m.id,amount);u.surfaceLastFire=previous;if(!result.ok)continue;
    budget.mounts.set(m.id,Math.max(0,budget.mounts.get(m.id)-result.spent));spent+=result.spent;cells.push({fit:m.id,module:m.module,spentTT:result.spent});
@@ -18562,8 +18562,9 @@ function identifyCapacity(u){if(!u||u.out||u.dead)return 0;return SENS.idPerSlot
 function antiAirChannels(x){return antiAirTrack(x)>0?(craftUnit(x)?x.p.aaCh??AA_CHANNELS.base*4:shipTrackSlots(x)):0;}/* 2026-11-24 a ship's channels are its tracking slots (dynamic: lost domes take theirs) */
 // 2026-12-30 (docs/point-defence-rate-2026-12-30.md) A ship told by its modules alone (the fleet battle's; no mounts) fires no faster than PD_STORE has it either: a volley every volleyS a gun. It took POINT_DEFENSE.output of the
 // gun's power, some 2,800 times that, and one ship brought down a thousand rounds that came at once. The rate is told so that POINT_DEFENSE.output of it is the pace, as everybody takes it; weaponFeedJ / weaponPowerW: how long the gun's full power takes for a volley, shotW: its output meanwhile.
-const pdWhole=x=>x.p?.surface?.mounts?.length?1:POINT_DEFENSE.output;/* what a caller that means all of its fire asks of fundAutomaticPointDefense */
-const pdPaceBound=(x,m)=>!x.p?.surface?.mounts?.length&&m.weaponFeedJ>0&&m.shotW>0&&m.weaponPowerW>0?m.weaponFeedJ/m.weaponPowerW*m.shotW/PD_STORE.volleyS/POINT_DEFENSE.output:Infinity;
+const pdWhole=x=>x.p?.surface?.mounts?.length&&!pdStores(x)?1:POINT_DEFENSE.output;/* what a caller that means all of its fire asks of fundAutomaticPointDefense */
+const pdStores=x=>!!x.p?.surface?.mounts?.some(m=>pdStoreTT(x,m)>0);/* its mounts have the point defence's stores; an old record's have none, and fire by their power */
+const pdPaceBound=(x,m)=>(!x.p?.surface?.mounts?.length||pdStores(x))&&m.weaponFeedJ>0&&m.shotW>0&&m.weaponPowerW>0?m.weaponFeedJ/m.weaponPowerW*m.shotW/PD_STORE.volleyS/POINT_DEFENSE.output:Infinity;
 function pointDefenseGuns(x){let rate=0,energy=0,n=0;const mods=x.p?.modules||[];for(let i=0;i<mods.length;i++){const m=mods[i];if(m.k!=='weapon'||!(m.pd||m.dualPurpose)||!(m.weaponPowerW>0))continue;const h=clamp(x.mods?.[i]??1,0,1);if(!(h>0))continue;rate+=Math.min(m.weaponPowerW/TT,pdPaceBound(x,m))*h;const b=m.bolt>0?m.bolt:m.shotW>0?m.shotW:0;if(b>0){energy+=b;n++;}}return {rate,shot:n?energy/n/POINT_DEFENSE.split:0};}
 // 2026-11-30 user「射程は点防御の置かれてるその点からで。艦の中心ではなく」: point defence reaches MISSILE_FLIGHT.pdRange (and closes in at ANTI_AIR.close)
 // from its own mounts, the working point-defence and dual-purpose weapon modules (their places on the hull, modWorld), not from the ship's centre plus
@@ -33059,7 +33060,7 @@ function boardTractor(w, u, t, tr, dt) {
   if (tr.phase === 'cross') go = Math.min(tr.wait, BOARD.cross * clamp(Math.floor(Math.min(u.p.len, t.p.len) / BOARD.tubeLen) + 1, 1, BOARD.tubesMax) * dt);
   if (tr.lift > 0 && tr.phase !== 'cross') {
    const g=Math.min(tr.wait,tr.lift,tr.lift/BOARD.craftTrip*dt);let pd=t.out ? .02 : .05;
-   if(g>0&&!t.out){if(!w.battles.has(t.sys))C.fleetDefense(t,[u],RULES.pdRange);const aa=pdToward(t,u.pos,true),funded=aa>0?C.fundAutomaticPointDefense(t,u.pos,dt,pointDefenseStep(w)):0;pd=clamp(.05+aa*C.fleetSystems(t).weapon*funded/400,0,.4);}
+   if(g>0&&!t.out){if(!w.battles.has(t.sys))C.fleetDefense(t,[u],RULES.pdRange);const aa=pdToward(t,u.pos,true),funded=aa>0?C.fundAutomaticPointDefense(t,u.pos,dt,pointDefenseStep(w),C.POINT_DEFENSE.output/* 2026-12-30 of the pace */):0;pd=clamp(.05+aa*C.fleetSystems(t).weapon*funded/400,0,.4);}
    go=g;lost=g*pd;
   }
   if (go > 0) { tr.wait -= go; const nb = boardStart(w, u, t, tr); nb.aboard += go - lost; nb.lostA += lost; nb.crossed += go; }
