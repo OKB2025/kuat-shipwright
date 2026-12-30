@@ -14,7 +14,7 @@ test('only the long war has trains and command posts, of vehicles that anyone ca
 });
 test('companies fight, wait or guard: by the share of each army, or as the plan says', () => {
  const b = make('empire', 'cis'), T = [...b.sides[0].depth.teams.values()], all = T.reduce((n, t) => n + t.v0, 0), of = k => T.filter(t => (t.task || 'fight') === k).reduce((n, t) => n + t.v0, 0) / all;assert.ok(of('reserve') > .15 && of('reserve') < .55, String(of('reserve')));assert.ok(of('fight') > .4);assert.ok(of('escort') > 0);
- const c = make('empire', 'cis', 'long', c => { for (const q of c.sides[0].forces) if (q.src?.ci === 0 && q.src.bi === 0) q.task = 'escort'; }), S = [...c.sides[0].depth.teams.values()];assert.ok(S.some(t => t.task === 'escort'));assert.ok(!S.some(t => t.task === 'reserve'), 'a plan is not added to');
+ const c = make('empire', 'cis', 'long', c => { for (const q of c.sides[0].forces) if (q.src?.ci === 0 && q.src.bi === 0) q.task = 'escort'; }), S = [...c.sides[0].depth.teams.values()];assert.ok(S.some(t => t.task === 'escort'));assert.ok(!S.some(t => t.task === 'reserve' && !t.when/* the one the army itself names */), 'a plan is not added to');
  const m = l => l.reduce((n, u) => n + u.pos[1], 0) / l.length;assert.ok(m(trains(b, 1)) < m(fighters(b, 1)) - 400, 'the trains stand behind the front');
 });
 test('trains fill the charge and the rounds of those that stand by them, and mend one vehicle after another; nobody else does', () => {
@@ -35,7 +35,7 @@ test('without its command post a battle group gets no new orders: it finishes th
  }
 });
 test('a company short of charge is relieved by the reserve, is filled up behind and is the reserve then', () => {
- const b = make('empire', 'cis');alone(b);const T = b.sides[0].depth.teams, f = fighters(b, 0).find(u => u.kind === 'veh' && u.prof.speedMs > 5).team, r = [...T.values()].find(t => t.st === 'wait');for (const u of own(b, 0)) if (u.team === f && u.kind === 'veh') u.charge = .25;
+ const b = make('empire', 'cis');alone(b);const T = b.sides[0].depth.teams, f = fighters(b, 0).find(u => u.kind === 'veh' && u.prof.speedMs > 5).team, r = [...T.values()].find(t => t.st === 'wait' && !t.when/* the one its army names has another time */);for (const u of own(b, 0)) if (u.team === f && u.kind === 'veh') u.charge = .25;
  G.step(b, 6);assert.ok(['next', 'out'].includes(T.get(f).st), T.get(f).st);assert.equal(r.st, 'fight');
  const c = make('empire', 'cis');alone(c);c.sides[0].ai = false;const us = own(c, 0).filter(u => u.team === f && u.kind === 'veh');for (const u of us) u.charge = .25;assert.ok(G.depthOrder(c, 0, f, 'out'));const t = c.sides[0].depth.teams.get(f);let n = 0;while (t.st !== 'wait' && n++ < 200) G.step(c, 10);assert.equal(t.st, 'wait');assert.ok(us.reduce((n, u) => n + u.charge, 0) / us.length > .8, us.map(u => u.charge.toFixed(2)).join());
 });
@@ -46,4 +46,13 @@ test('the reserve goes in when those in front have lost, and the player\'s word 
 test('outnumbered, the computer gives the field up: one company strikes to cover the others, and what is left gets away', () => {
  const b = make('republic', 'empire'), sd = b.sides[0];for (let i = 0; i < 900 && !b.result && !sd.depth.leaving; i++) G.step(b, 1);
  assert.ok(sd.depth.leaving, 'it leaves');assert.ok(b.log.some(l => /味方の撤退を援護/.test(l.text)));const S = [...sd.depth.teams.values()].map(t => t.st);assert.ok(S.includes('leave'), S.join());for (let i = 0; i < 3000 && !b.result; i++) G.step(b, 1);assert.equal(b.result.reason, 'withdraw');assert.equal(b.result.winner, 1);
+});
+test('an army may name its reserve and when it goes in: at an objective taken, at the losses in front, at an hour; the others are as they were', () => {
+ const A = G.ARMIES.empireArmy, who = A.battalions[0][1][1][0], was = A.reserve, begin = when => { A.reserve = {who: [who], ...(when ? {when} : {})};try { return make('empire', 'cis'); } finally { if (was) A.reserve = was;else delete A.reserve; } }, of = b => [...b.sides[0].depth.teams.values()], R0 = b => of(b).filter(t => t.task === 'reserve' && t.when/* the second echelon waits too, for its turn to relieve the first */);
+ const b = begin({taken: 1});assert.ok(R0(b).length >= 1);assert.ok(R0(b).every(t => t.name.includes(who) || b.units.some(u => u.team === t.k && u.name.includes(who))), JSON.stringify(R0(b).map(t => t.name)));assert.ok(R0(b).every(t => t.st === 'wait'));
+ alone(b);G.step(b, 60);assert.ok(R0(b).every(t => t.st === 'wait'), 'it stays till then');b.map.objectives[0].owner = 0;G.step(b, 12);assert.ok(R0(b).every(t => t.st === 'fight'), 'through the gap');assert.ok(b.log.some(e => /予備を投入/.test(e.text)));
+ const c = begin({after: 90});alone(c);G.step(c, 60);assert.ok(R0(c).every(t => t.st === 'wait'));G.step(c, 45);assert.ok(R0(c).every(t => t.st === 'fight'));
+ const d = begin({fell: .6});alone(d);const hit = k => { const F = fighters(d, 0).filter(u => u.line);for (const u of F.slice(0, Math.round(F.length * k))) gone(u); };G.step(d, 30);assert.ok(R0(d).every(t => t.st === 'wait'));hit(.7);G.step(d, 12);assert.ok(R0(d).every(t => t.st === 'fight'));
+ // nobody named: not a figure changes
+ const bare = () => { delete A.reserve;try { return make('empire', 'cis'); } finally { if (was) A.reserve = was; } }, x = bare(), y = bare();assert.equal(JSON.stringify(R0(x).map(t => t.k)), JSON.stringify(R0(y).map(t => t.k)));assert.ok(of(x).every(t => !t.when));
 });
