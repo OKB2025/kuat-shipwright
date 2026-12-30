@@ -5946,7 +5946,7 @@ function designUIPanel(){
  if(designUI.source!==ship){delete st.newTechGen;delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
  const layout=designUI.layout||'new';
  document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
- dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&['edit','list','performance','zones','gunsys'].includes(layout));dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
+ dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&(['edit','list','performance','zones','gunsys'].includes(layout)||typeof dsPaged==='function'&&dsPaged()));dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
@@ -5971,6 +5971,7 @@ function designUIPanel(){
     if(st.sel?.list==='parts'&&C.isStructuralPart(selItem())&&!panel.querySelector('[data-design-here]'))panel.insertAdjacentHTML('beforeend','<div class="design-placement-actions"><button type="button" class="btn" data-design-here>ここに構造物を追加</button></div>');
     panel.insertAdjacentHTML('afterbegin',designUISymmetryHTML(true));
     if(typeof techGenHTML==='function'&&['parts','fits'].includes(st.sel?.list)&&selItem())panel.insertAdjacentHTML('afterbegin',techGenHTML(st.sel.list,selItem(),false));/* 2026-12-27 at the top, not in the closed fold below */
+    {const gun=selItem();if(st.sel?.list==='fits'&&gun&&C.mainGunEligible?.(gun))panel.insertAdjacentHTML('afterbegin',gunRoleHTML());}/* 2026-12-30 each gun's own share of システム設計 */
     {const laser=selItem();if(st.sel?.list==='fits'&&laser&&C.CRAFT_LASER_GEOMETRY?.[laser.k])panel.insertAdjacentHTML('afterbegin',craftLaserHTML(laser));}
     {const it=selItem();if(st.sel?.list==='fits'&&it&&C.FITS[it.k]?.store?.craftTube)panel.insertAdjacentHTML('afterbegin',craftMagazineHTML(it));if(st.sel?.list==='parts'&&it?.k==='bombBay')panel.insertAdjacentHTML('afterbegin',bombBayFormHTML(it));if(st.sel?.list==='parts'&&it?.k==='shellMag')panel.insertAdjacentHTML('afterbegin',shellMagHTML(it));}
     const item=selItem();if(st.sel?.list==='parts'&&C.isStructuralPart(item))panel.insertAdjacentHTML('beforeend','<div class="pgroup design-context-tools"><h4>表面・形状の編集</h4><button class="btn sm" data-design-context="armor">装甲</button><button class="btn sm" data-design-context="shiparmor">艦全体の装甲</button><button class="btn sm" data-design-context="carve">削る</button><button class="btn sm" data-design-context="paint">塗装・エンブレム</button><button class="btn sm" data-design-context="battery">砲列</button>'+(C.isHullStructure?.(item)?'<button class="btn sm" data-design-context="hull">船体の形状加工</button>':'')+'</div>');
@@ -6024,7 +6025,8 @@ function designUIRemoveType(key,token){
 }
 // 2026-12-19 #156 (user「システム設計のタブを作り、主砲や副砲を割り当てる(操作するのは主砲)」): which guns are main guns (fed from the charging
 // zones on command) and which are secondary (every other gun, as before). A gun is chosen by kind or one by one; f.gunRole is saved with the design.
-function gunSystemHTML(){
+function gunRoleHTML(){const L=ship.fits.filter(f=>st.multi.fits.has(f.id)&&C.mainGunEligible?.(f)),m=L.filter(f=>C.isMainGun(f)).length,b=(k,t,on)=>`<button type="button" data-gun-role="${k}" data-gun-fit="sel" aria-pressed="${on}">${esc(T(t))}</button>`;return L.length?`<div class="pgroup" data-gun-role-row><h4>${esc(T('砲の役割'))}</h4><div class="seg" role="group" aria-label="${esc(T('砲の役割'))}">${b('main','主砲',m===L.length)}${b('sub','副砲',!m)}</div><p class="note">${esc(T('主砲は、充電区画に蓄えた電力も使って撃ちます。'))}</p></div>`:'';}
+function gunSystemHTML(kindsOnly=false){
  const guns=(ship?.fits||[]).filter(f=>C.mainGunEligible?.(f)),kinds=new Map();for(const f of guns){if(!kinds.has(f.k))kinds.set(f.k,[]);kinds.get(f.k).push(f);}
  const mc=S?.mainCharge||{},burst=S?.mainCharge&&!S.storeRun?C.gunBurst?.(ship,S):null/* 2026-12-27 */,P=Number(S?.power)||0,n=guns.filter(f=>C.isMainGun(f)).length;
  const wait=!S||!S.mainCharge/* the figures are not computed yet (a design just loaded): not 'none' (2026-12-19 #156) */;const sum=wait?`<dl class="kv"><dt>充電区画</dt><dd>計算待ち</dd><dt>主砲の数</dt><dd>${n} 門</dd></dl>`:`<dl class="kv"><dt>充電区画</dt><dd>${mc.m3>0?`${num(mc.m3,mc.m3<100?3:0)} m³（${(mc.rooms||[]).length} 区画）`:'なし'}</dd><dt>蓄電量</dt><dd>${mc.tt>0?`${num(mc.tt,mc.tt<100?3:0)} TT（${sci(mc.J)} J${P>0?S.storeRun?`、全出力で ${fmtStoreTime(mc.J/P)}`:`、反応炉の出力 ${fmtStoreTime(mc.J/P)} ぶん`:''}）`:'0 TT'}</dd>${S.storeRun?`<dt>電源としての出力</dt><dd>${fW(S.storePower)}</dd>`:''}<dt>主砲の数</dt><dd>${n} 門</dd>${S.storeRun?'':`<dt>持続火力</dt><dd>${fTT(C.gunSustained(ship,S).tt)}/秒</dd><dt>蓄電を使う火力</dt><dd>${burst?gunBurstText(burst):'—'}</dd><dt>蓄電の再充電</dt><dd>${burst?gunRefillText(burst):'—'}</dd>`}</dl>`;
@@ -6033,7 +6035,7 @@ function gunSystemHTML(){
  if(!kinds.size)return fire+`<section class="gunsys">${sum}<p class="note">主砲にできる砲（ミサイル・点防御以外の砲）がありません。</p>${note}</section>`;
  const name=k=>C.FITS[k]?.short||C.FITS[k]?.name||k;
  const rows=[...kinds].map(([k,fs])=>{const m=fs.filter(f=>C.isMainGun(f)).length,all=m===fs.length,none=m===0;
-  return `<details class="gunsys-kind"${m&&!all?' open':''}><summary style="display:flex;flex-wrap:wrap;gap:.6em;align-items:center"><span>${esc(name(k))}</span><span>${fs.length} 門（主砲 ${m}）</span><span class="seg" role="group" aria-label="${esc(name(k))}"><button type="button" class="btn sm${all?' on':''}" data-gun-role="main" data-gun-kind="${esc(k)}" aria-pressed="${all}">主砲</button><button type="button" class="btn sm${none?' on':''}" data-gun-role="sub" data-gun-kind="${esc(k)}" aria-pressed="${none}">副砲</button></span></summary><ul class="gunsys-list">${fs.map(f=>{const on=C.isMainGun(f);return `<li style="display:flex;gap:.6em;align-items:center"><span>#${f.id}</span><span class="seg" role="group"><button type="button" class="btn sm${on?' on':''}" data-gun-role="main" data-gun-fit="${f.id}" aria-pressed="${on}">主砲</button><button type="button" class="btn sm${on?'':' on'}" data-gun-role="sub" data-gun-fit="${f.id}" aria-pressed="${!on}">副砲</button></span></li>`;}).join('')}</ul></details>`;}).join('');
+  return `<details class="gunsys-kind"${m&&!all?' open':''}><summary style="display:flex;flex-wrap:wrap;gap:.6em;align-items:center"><span>${esc(name(k))}</span><span>${fs.length} 門（主砲 ${m}）</span><span class="seg" role="group" aria-label="${esc(name(k))}"><button type="button" class="btn sm${all?' on':''}" data-gun-role="main" data-gun-kind="${esc(k)}" aria-pressed="${all}">主砲</button><button type="button" class="btn sm${none?' on':''}" data-gun-role="sub" data-gun-kind="${esc(k)}" aria-pressed="${none}">副砲</button></span></summary>${kindsOnly?'':`<ul class="gunsys-list">${fs.map(f=>{const on=C.isMainGun(f);return `<li style="display:flex;gap:.6em;align-items:center"><span>#${f.id}</span><span class="seg" role="group"><button type="button" class="btn sm${on?' on':''}" data-gun-role="main" data-gun-fit="${f.id}" aria-pressed="${on}">主砲</button><button type="button" class="btn sm${on?'':' on'}" data-gun-role="sub" data-gun-fit="${f.id}" aria-pressed="${!on}">副砲</button></span></li>`;}).join('')}</ul>`}</details>`;}).join('');
  return fire+`<section class="gunsys"><h3>主砲・副砲</h3>${rows}<h3>充電区画と給電</h3>${sum}${note}</section>`;
 }
 function designUIReadPanel(){
@@ -6511,7 +6513,7 @@ function dsFactsHTML(){
  return `<button type="button" data-ds="facts" aria-expanded="${dshelf.pop==='facts'}"${wait?' data-wait':''}><span>${esc(T('加速'))} <b>${M?fG(M.accelG):'—'}</b></span><span>${esc(T('質量'))} <b>${S?fMass(S.mass):'—'}</b></span></button>${issue?`<button type="button" class="ds-issue${n.bad?' bad':''}" data-ds="issue">${dsIcon('warn')}${esc(issue)}</button>`:''}`;
 }
 // Buttons of the old bars, gathered under one press; each presses its original, so what it does and when it is offered stay in one place.
-const DS_POPS={cam:()=>DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),more:()=>[['#designMenu [data-design-open="decks"]','甲板'],['#designMenu [data-design-open="planned"]','想定搭載'],['#designMenu [data-design-open="gunsys"]','システム設計'],['#designMenu [data-design-open="new"]','新規配置'],['#designMenu [data-design-space="exterior"]','外装'],['#designMenu [data-design-space="interior"]','内装'],['#chipVMirror','上下対称'],['#chipCode','部品色'],['#chipWalk','歩く']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
+const DS_POPS={cam:()=>DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),more:()=>[['#designMenu [data-design-open="planned"]','想定搭載'],['#designMenu [data-design-open="new"]','新規配置'],['#designMenu [data-design-space="exterior"]','外装'],['#designMenu [data-design-space="interior"]','内装'],['#chipVMirror','上下対称'],['#chipCode','部品色'],['#chipWalk','歩く']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
 function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('');}
 // 2026-12-29 (user「配置の時点から回転させられるように」) The heading of the gun or turret in the hand, set before it is put on. The preview stands where the pointer last was, or in the middle of the view.
 function dsHeadingHTML(){
@@ -6547,12 +6549,14 @@ function shelfSync(){
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-page',open&&typeof dsPaged==='function'&&dsPaged());if(!open&&!q)dshelf.back=null;B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
  if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
+ if(typeof dszDeckView==='function'){dszDeckView();if(!open||!DS_ZONED.includes(designUI.layout))dsPages.zones.mark=null;}
+ if(dshelf.peek&&!q&&!designUI.armed&&(!open||!['list','edit'].includes(designUI.layout))){dshelf.peek=false;if(designUI.space==='interior'){designUISpace('exterior');return;}}/* 2026-12-30 the list looked into the ship for one of its inside */
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
  const look=q?'item':['parts',designUI.space,designUI.category,designUI.weaponType,dshelf.find,dshelf.find?st.palQuery:'',I18N?.language||'',userParts().length,ship.id||'',ship.shipClass||'',ship.zoning||'',designUI.weaponOutput||''].join('|')+'|'+(dshelf.of===ship?dshelf.nth:(dshelf.of=ship,dshelf.nth=(dshelf.nth||0)+1));
  if(q){if(!dshelf.drag&&!(typeof shp!=='undefined'&&(shp.slide||shp.drag))&&!(document.activeElement?.closest?.('#dsBody')&&document.activeElement.matches('input[type=number]')))setHTML(body,typeof shpOn==='function'&&shpOn()?shpHTML(q):dsItemHTML(q));dshelf.look='';}
  else if(dshelf.look!==look){dshelf.look=look;body._sourceHTML=null;body.innerHTML=dsPartsHTML();const s=body.querySelector('[data-ds-strip]');if(s&&dshelf.shown===look&&dshelf.at){s.scrollLeft=dshelf.at[0];s.scrollTop=dshelf.at[1];}else if(at&&dshelf.shown==='item'&&dshelf.at&&s){s.scrollLeft=dshelf.at[0];}const c=body.querySelector('.ds-cats');if(c&&cats!=null)c.scrollLeft=cats;dshelf.shown=look;s?.addEventListener('scroll',()=>{dshelf.at=[s.scrollLeft,s.scrollTop];dsThumbs();},{passive:true});}
  if(!q){const cur=designUI.quick&&designUI.armed?dsCurrentKey():null;for(const c of body.querySelectorAll('[data-ds-pick]'))c.setAttribute('aria-pressed',String(c.dataset.dsPick===cur));dsThumbs();}
- for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&designUI.layout===k));}
+ for(const b of $$('#dsNav [data-ds-nav]')){const k=b.dataset.dsNav;b.setAttribute('aria-pressed',String(k==='parts'?!open&&!fold:k==='more'?dshelf.pop==='more':open&&(designUI.layout===k||k==='zones'&&['decks','gunsys'].includes(designUI.layout))));}
  $('#dsXray').setAttribute('aria-pressed',String(st.view==='xray'));$('#dsMirror').setAttribute('aria-pressed',String(!!st.mirror));
  setHTML($('#dsFacts'),dsFactsHTML());const hint=$('#dsHint'),h=dsHintHTML();hint.hidden=!h;if(!h||!dshelf.sliding)setHTML(hint,h);/* its slider stays the same one while a finger holds it */if(!h&&dshelf.sliding)dsHeadingEnd();
  const pop=$('#dsPop'),html=dsPopHTML();pop.hidden=!html;pop.dataset.pop=dshelf.pop||'';setHTML(pop,html);for(const b of $$('[data-ds-popper]'))b.setAttribute('aria-expanded',String(dshelf.pop===b.dataset.dsPopper));
@@ -6666,14 +6670,14 @@ function dsValue(t,done){
 }
 function bindShelf(){
  const main=document.querySelector('.main'),vp=$('#viewport'),bar=document.querySelector('.topbar');if(!main||!vp||!bar||$('#designShelf'))return;
- const nav=[['parts','parts','部品'],['list','list','設置一覧'],['zones','zones','区画割'],['performance','perf','性能'],['more','more','その他']];
+ const nav=[['parts','parts','部品'],['list','list','設置一覧'],['zones','zones','区画'],['performance','perf','性能'],['more','more','その他']];
  bar.insertAdjacentHTML('afterbegin',`<button type="button" class="ds-menu" id="dsMenu" data-ds="menu" data-ds-popper="menu" aria-label="${esc(T('メニュー'))}">${dsIcon('menu')}</button>`);
  vp.insertAdjacentHTML('beforeend',`<div class="ds-facts" id="dsFacts" role="group" aria-label="${esc(T('艦艇の主要諸元'))}"></div><div class="ds-rail" role="toolbar" aria-label="${esc(T('視点と表示'))}"><button type="button" data-ds="cam" data-ds-popper="cam">${dsIcon('cam')}<span>${esc(T('視点'))}</span></button><button type="button" id="dsXray" data-ds="xray">${dsIcon('xray')}<span>${esc(T('透視'))}</span></button><button type="button" id="dsMirror" data-ds="mirror" aria-label="${esc(T('左右対称'))}">${dsIcon('mirror')}<span>${esc(T('対称'))}</span></button></div><div class="ds-hint" id="dsHint" hidden></div><svg class="ds-gizmo" id="dsGizmo" hidden aria-hidden="true">${DS_ARROWS.map(([i,s,c])=>`<g data-ds-arrow="${i}:${s}" class="ds-a-${c}"><path d="M20 0H62"/><path class="tip" d="M60 -10L82 0L60 10z"/><circle cx="66" cy="0" r="24"/></g>`).join('')}</svg>`);
  main.insertAdjacentHTML('beforeend',`<section class="ds-shelf" id="designShelf" aria-label="${esc(T('部品の棚'))}"><div class="ds-body" id="dsBody"></div></section><nav class="ds-nav" id="dsNav" aria-label="${esc(T('艦艇設計'))}">${nav.map(([k,i,n])=>`<button type="button" data-ds-nav="${k}"${k==='more'?' data-ds-popper="more"':''}>${dsIcon(i)}<span>${esc(T(n))}</span></button>`).join('')}</nav><div class="ds-pop" id="dsPop" hidden></div>`);
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-ds],[data-ds-nav],[data-ds-cat],[data-ds-pick],[data-ds-press],[data-ds-axis]');if(!b){if(['cam','more','menu'].includes(dshelf.pop)&&!e.target.closest?.('#dsPop')){dshelf.pop=null;shelfSync();}return;}
   const d=b.dataset;if(d.dsPress){const o=$(d.dsPress);dshelf.pop=null;o?.click();shelfSync();return;}if(['cam','more','menu'].includes(dshelf.pop)&&!d.dsPopper)dshelf.pop=null;
-  if(d.dsNav){const k=d.dsNav;if(k==='more'){dsPop('more');return;}dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&designUI.layout===k)designUIClose();else designUIOpen(k);shelfSync();return;}
+  if(d.dsNav){const k=d.dsNav;if(k==='more'){dsPop('more');return;}dshelf.pop=null;if(k==='parts'){const was=!designUI.drawer&&!dsItem()&&!dshelf.fold;if(designUI.drawer)designUIClose();if(dsItem())dsDeselect();dshelf.fold=was;shelfSync();requestDraw();}else if(designUI.drawer&&(designUI.layout===k||k==='zones'&&DS_ZONED.includes(designUI.layout)))designUIClose();else designUIOpen(k);shelfSync();return;}
   if(d.dsCat){const [s,c]=d.dsCat.split(':');dsCategory(s,c);return;}
   if(d.dsPick){const i=d.dsPick.indexOf(':');if(d.dsAt){const [s,c]=d.dsAt.split(':');if(s!==designUI.space||c!==designUI.category){dsCategory(s,c);dsCurrentKey();}}dsPick(d.dsPick.slice(0,i),d.dsPick.slice(i+1));return;}
   if(d.dsAxis!=null){if(dshelf.tool==='move')dshelf.axis=+d.dsAxis;else if(dshelf.tool==='turn')st.xf.rax=+d.dsAxis;else dshelf.sizeAt=+d.dsAxis;xfReset();refreshOverlay();shelfSync();return;}
@@ -6694,10 +6698,10 @@ function bindShelf(){
 // ---------- the shelf's pages (2026-12-30, user「他の残ってるものも同様に」「全体はこれでいい」; docs/shelf-pages-2026-12-30.md) ----------
 // What was a window beside the ship is a page of the shelf, in the shelf's own place and size, one group of things at a time. The windows' frame (designUI.drawer, #panel) carries them, so what opens and
 // closes them, the undo steps and the calculation are the ones of before.
-const DS_PAGES=['list','performance'],dsPages={list:{cat:'all',path:[],find:false,q:''},perf:{tab:'six',at:null}};
+const DS_ZONED=['zones','decks','gunsys'],DS_PAGES=['list','performance',...DS_ZONED],dsPages={list:{cat:'all',path:[],find:false,q:''},perf:{tab:'six',at:null},zones:{cut:false,mark:null}};
 const dsPaged=()=>dsOn()&&designUI.drawer&&DS_PAGES.includes(designUI.layout);
 function dsPageDraw(panel){
- const key=designUI.layout,html=`<div class="ds-page-in" data-ds-page="${key}">${key==='list'?dslHTML():dspHTML()}</div>`,old=panel.firstElementChild;
+ const key=designUI.layout,html=`<div class="ds-page-in" data-ds-page="${key}">${key==='list'?dslHTML():key==='performance'?dspHTML():dszHTML(key)}</div>`,old=panel.firstElementChild;
  if(old?.dataset?.dsPage===key&&panel._pageHTML===html){if(key==='list')dsThumbs();return;}
  const at=old?.dataset?.dsPage===key?[...panel.querySelectorAll('[data-ds-keep]')].map(n=>[n.dataset.dsKeep,n.scrollTop,n.scrollLeft]):[];panel._pageHTML=html;panel.innerHTML=html;if(key==='performance')dspFold(panel);
  for(const [k,t,l] of at){const n=[...panel.querySelectorAll('[data-ds-keep]')].find(n=>n.dataset.dsKeep===k);if(n){n.scrollTop=t;n.scrollLeft=l;}}
@@ -6726,7 +6730,7 @@ function dslView(){
  const open=P.path.length?dslFindIn(all,P.path[P.path.length-1]):null,q=P.find?P.q.trim().toLowerCase():'';
  const cats=[];for(const e of all)if(!cats.some(c=>c[0]===e.cat))cats.push([e.cat,e.catName]);if(P.cat!=='all'&&P.cat!=='plates'&&!cats.some(c=>c[0]===P.cat))P.cat='all';
  const hit=e=>(e.name+' '+e.items.map(([,x])=>'#'+x.id).join(' ')).toLowerCase().includes(q);
- return {all,open,cats,rows:open?open.rows:q?all.flatMap(e=>hit(e)&&!/^#?\d+$/.test(q)?[e]:(e.rows||[]).filter(hit)):P.cat==='all'?all:all.filter(e=>e.cat===P.cat)};
+ return {all,open,cats,rows:open?open.rows:q?all.flatMap(e=>hit(e)&&!/^#?\d+$/.test(q)?[e]:(e.rows||[]).filter(hit)).filter((e,i,a)=>a.findIndex(x=>x.key===e.key)===i):P.cat==='all'?all:all.filter(e=>e.cat===P.cat)};
 }
 const dslOn=e=>e.items.length>0&&e.items.every(([l,q])=>st.multi[l].has(q.id));
 // The picture is the thing's own shape; it is drawn again once the thing has changed.
@@ -6750,7 +6754,7 @@ function dslHTML(){
  return `<div class="ds-top">${head}</div><div class="ds-strip" data-dsl-strip data-ds-keep="strip:${esc(P.path.join('/')||P.cat)}">${V.rows.map(dslCard).join('')||`<p class="ds-note">${esc(T(V.all.length?'見つかりません。':'まだ何も置いていません。「部品」から選んで置きます。'))}</p>`}</div>${n?`<div class="ds-tools ds-t4" role="group" aria-label="${esc(T('選んだ物'))}">${tool('move','move','動かす')}${tool('set','set','設定')}${tool('copy','copy','写す')}${tool('del','del','消す',' ds-danger')}</div>`:''}`;
 }
 function dslSelect(e,add){
- if(e.space!==designUI.space){if(add)toast(T('外側と内側の物は、一緒に選べません'));designUISpace(e.space);add=false;}
+ if(e.space!==designUI.space){if(add)toast(T('外側と内側の物は、一緒に選べません'));if(e.space==='interior'&&st.view==='normal')dshelf.peek=true;designUISpace(e.space);add=false;}
  const ids={parts:new Set(),fits:new Set()};for(const [l,q] of e.items)ids[l].add(q.id);const all=selExpand(ids),l=all.parts.size?'parts':'fits',off=add&&selHasAll(all);if(!all[l].size)return;st.tab='edit';
  if(!add)st.multi={parts:new Set(),fits:new Set()};for(const k of ['parts','fits'])for(const id of all[k])off?st.multi[k].delete(id):st.multi[k].add(id);
  if(!off)st.sel={list:l,id:[...all[l]][0]};else if(st.sel&&!st.multi[st.sel.list].has(st.sel.id))st.sel=null;selSync();dslShow();
@@ -6785,14 +6789,73 @@ function dspFold(panel){
  if(!at){P.at=null;box.insertAdjacentHTML('beforeend',list.map(n=>`<button type="button" class="dsp-go" data-dsp-at="${esc(n.dataset.dspSec)}"><span>${esc(n.dataset.dspSec)}</span>${dsIcon('go')}</button>`).join('')||`<p class="ds-note">${esc(T('計算中…'))}</p>`);return;}
  box.insertAdjacentHTML('beforeend',`<div class="ds-head"><button type="button" class="ds-b" data-dsp-at="" aria-label="${esc(T('一つ戻る'))}">${dsIcon('back')}</button><p class="ds-name"><b>${esc(P.at)}</b></p></div>`);box.append(at);
 }
+// ---- 区画: the ship's inside, one compartment, one partition, one deck at a time ----
+// The buttons and sliders carry the names the zone windows' own handlers know (bindZones): what they do, and the undo steps, are theirs.
+function dszMark(){// what 取消 goes back to: the design as it was when the page was opened, or at the last 決定
+ const P=dsPages.zones;if(!P.mark||P.mark.ship!==ship)P.mark={ship,n:undoStack.length,top:undoStack[undoStack.length-1]};const m=P.mark,at=m.top===undefined?(undoStack.length>=m.n?m.n:0):undoStack.lastIndexOf(m.top)+1;
+ return {at,dirty:undoStack.length>at};
+}
+function dszEnd(keep){const {at,dirty}=dszMark();dsPages.zones.mark=null;if(!keep&&dirty){if(dragSnap)endDrag();undoStack.length=at+1;undo();}renderPanel();refreshZoneOverlay(true);}
+const dszCss=k=>`rgb(${C.ZONE_KINDS[k].color.join(',')})`;
+const dszStep=(name,note,prev,next,attr)=>`<div class="ds-head dsz-step"><button type="button" class="ds-b" ${attr}="${prev??''}"${prev==null?' disabled':''} aria-label="${esc(T('前へ'))}">${dsIcon('back')}</button><p class="ds-name"><b>${esc(name)}</b><small>${note}</small></p><button type="button" class="ds-b" ${attr}="${next??''}"${next==null?' disabled':''} aria-label="${esc(T('次へ'))}">${dsIcon('go')}</button></div>`;
+function dszBar(R){const L=Object.entries(C.ZONE_KINDS).filter(([k])=>R.total[k]>0),sum=L.reduce((n,[k])=>n+R.total[k],0);return sum>0?`<div class="dsz-bar" aria-hidden="true">${L.map(([k])=>`<i style="flex:${(R.total[k]/sum).toFixed(4)};background:${dszCss(k)}"></i>`).join('')}</div><p class="dsz-key">${L.map(([k,v])=>`<span><i style="background:${dszCss(k)}"></i>${esc(T(v.name))} ${Math.round(R.total[k]/sum*100)}%</span>`).join('')}</p>`:'';}
+function dszZoneHTML(){
+ if(ship&&zoneFiguresWait())return `<p class="ds-note">${esc(T('計算を待っています。'))}</p>`;if(C.shipZoning(ship)==='parts')return `${zoningHTML()}<p class="ds-note">${esc(T('区画化しない設計には、甲板も区画もありません。'))}</p>`;
+ const R=zoneReportNow();if(!R)return '';const rows=[...R.zones.filter(z=>z.structure==null),...R.zones.filter(z=>z.structure!=null&&!emptyStructureZone(z))];if(!rows.length)return zoningHTML();
+ let at=rows.findIndex(z=>z.id===st.zone.leaf);if(at<0){at=0;st.zone.leaf=rows[0].id;st.zone.cut=null;}const z=rows[at],own=z.structure==null,kinds=Object.entries(C.ZONE_KINDS).filter(([,v])=>!v.structureOnly);
+ const leaf=own?C.zoneState(ship).leaves.find(q=>q.id===z.id):null,cut=leaf?.parent!=null?R.cuts.find(c=>c.id===leaf.parent):null,far=cut&&leaf.box[cut.axis+3]!==cut.at;
+ return dszStep(own?`${T(C.ZONE_KINDS[z.kind].name)} ${z.id}`:`${T('構造物')} ${z.structure}`,`${at+1} / ${rows.length} · ${zoneM3(z.volume)}`,rows[at-1]?.id,rows[at+1]?.id,'data-dsz-zone')
+  +(own?`<div class="ds-seg dsz-kinds" role="group" aria-label="${esc(T('区画の種類'))}">${kinds.map(([k,v])=>`<button type="button" data-dsz-kind="${k}" aria-pressed="${k===z.kind}"><i style="background:${dszCss(k)}"></i>${esc(T(v.name.replace('区画','')))}</button>`).join('')}</div>`
+    +(cut?`<label class="dsz-size"><span>${esc(T('大きさ'))}</span><input type="range" data-zone-cut="${cut.id}" data-dsz-size min="${cut.range[0]}" max="${cut.range[1]}" step="any" value="${cut.at}"${far?' style="direction:rtl"':''}${cut.range[1]>cut.range[0]?'':' disabled'} aria-label="${esc(T('大きさ'))}"></label>`:'')
+    +`<div class="ds-seg" role="group" aria-label="${esc(T('区画を割る'))}">${ZONE_AXES.map((n,a)=>`<button type="button" data-zone-split="${z.id}:${a}">${esc(T(n+'に割る'))}</button>`).join('')}</div>`
+   :`<p class="ds-note">${esc(T('{0}です。種類は構造物の設定で決まります。').replace('{0}',T(C.ZONE_KINDS[z.kind].name)))}</p><button type="button" class="ds-flag" data-dsz-struct="${z.structure}">${esc(T('この構造物を開く'))}</button>`)
+  +zoneCutNote(z)+zoneStoreHTML(z)+dszBar(R)+`<div class="dsz-way">${zoningHTML()}</div>`;
+}
+function dszCutHTML(){
+ if(ship&&zoneFiguresWait())return `<p class="ds-note">${esc(T('計算を待っています。'))}</p>`;const cuts=C.shipZoning(ship)==='parts'?[]:zoneReportNow()?.cuts||[];if(!cuts.length)return `<p class="ds-note">${esc(T('仕切りはありません。「区画」で割ると増えます。'))}</p>`;
+ let at=cuts.findIndex(c=>c.id===st.zone.cut);if(at<0){at=0;st.zone.cut=cuts[0].id;st.zone.leaf=null;}const c=cuts[at],[lo,hi]=c.range;
+ return dszStep(`${T('仕切り')} ${c.id}（${T(ZONE_AXES[c.axis])}）`,`${at+1} / ${cuts.length} · <span data-zone-cut-label="${c.id}">${zonePos(c.at)}</span>`,cuts[at-1]?.id,cuts[at+1]?.id,'data-dsz-cut')
+  +`<label class="dsz-size"><span>${esc(T('位置'))}</span><input type="range" data-zone-cut="${c.id}" min="${lo}" max="${hi}" step="any" value="${c.at}" aria-label="${esc(T('仕切りの位置'))}"${hi>lo?'':' disabled'}></label>${zoneCutArmorRow(c)}<button type="button" class="ds-flag" data-zone-merge="${c.id}">${esc(T('仕切りを外す'))}</button>`;
+}
+function dszDeckHTML(){
+ if(ship&&zoneFiguresWait())return `<p class="ds-note">${esc(T('計算を待っています。'))}</p>`;if(C.shipZoning(ship)!=='decks')return `<p class="ds-note">${esc(T('この設計は甲板で区画化していません。「区画」の「内部の扱い」で選べます。'))}</p>`;
+ const R=deckReportNow();if(!R?.n)return `<p class="ds-note">${esc(T(eng.error?'計算できませんでした。':S&&eng.statsGen>=eng.gen&&!eng.interior?.early?'船体の中に甲板を置ける高さがありません。':'計算を待っています。'))}</p>`;
+ if(st.deck.sel==null||!R.decks.some(d=>d.index===st.deck.sel))st.deck.sel=R.decks.reduce((a,d)=>d.areaM2>a.areaM2?d:a,R.decks[0]).index;
+ const L=[...R.decks].sort((a,b)=>a.number-b.number),at=L.findIndex(d=>d.index===st.deck.sel),d=L[at],row=(n,v,u)=>v>0?`<div class="hx-row one"><small>${esc(T(n))}</small><b>${ja(v)} ${u}</b></div>`:'',crew=S?.deckCrew||{};requestAnimationFrame(drawDeckCanvases);
+ return dszStep(deckRowName(d),esc(T('{0}層のうち上から{1}番目').replace('{0}',num(R.n)).replace('{1}',num(d.number))),L[at-1]?.index,L[at+1]?.index,'data-deck-pick')
+  +(R.heatShortM3>.5?`<p class="neg" data-deck-warning>${esc(T(`熱変換が ${ja(R.heatShortM3)} m³ 足りません（甲板の空きが足りません）。`))}</p>`:'')+(crew.shortM3>.5?`<p class="neg" data-deck-warning>${esc(T(`居住区画が ${ja(crew.shortM3)} m³ 足りません（甲板の空きが足りません）。`))}</p>`:'')
+  +`<div class="hx-detail">${row('床',d.areaM2,'m²')}${row('空き',d.freeAreaM2,'m²')}${row('熱変換',d.heatM3,'m³')}${row('士官の居住',d.officersM3,'m³')}${row('下士官兵の居住',d.ratingsM3,'m³')}${row('兵員の居住',d.troopsM3,'m³')}${row('残り',d.spareM3,'m³')}</div>`;
+}
+// The drawing of the picked deck stands where the ship stands; above it the ship from the side, where another deck is picked by a tap.
+function dszDeckView(){
+ const vp=$('#viewport');if(!vp)return;let n=$('#dsDeck');const on=dsPaged()&&designUI.layout==='decks'&&!!ship&&C.shipZoning(ship)==='decks'&&!!S&&!zoneFiguresWait();if(!on){n?.remove();return;}if(n)return;
+ vp.insertAdjacentHTML('beforeend',`<div class="ds-deck" id="dsDeck"><canvas class="deck-side" data-deck-side width="640" height="200" role="img" aria-label="${esc(T('横から見た甲板の断面。押した高さの甲板を選びます'))}"></canvas><canvas class="deck-plan" data-deck-plan width="640" height="200" role="img" aria-label="${esc(T('甲板の平面'))}"></canvas><div class="deck-legend">${[9,8,7,6,1,2,3,10,4].map(c=>`<span><i class="zone-dot" style="background:${DECK_COLORS[c]}"></i>${esc(T(DECK_CODE_NAMES[c].replace(/（.*/,'')))}</span>`).join('')}</div></div>`);
+ n=$('#dsDeck');for(const k of ['pointerdown','wheel','click'])n.addEventListener(k,e=>e.stopPropagation());
+ n.querySelector('[data-deck-side]').addEventListener('click',e=>{const R=deckReportNow(),G=interiorOfFigures()?.side,b=e.currentTarget.getBoundingClientRect();if(!R?.n||!G)return;const y=(1-(e.clientY-b.top)/b.height)*G.ny*G.dy,i=Math.floor((y+G.y0-G.deckY0)/G.pitch),d=R.decks.reduce((a,q)=>Math.abs(q.index-i)<Math.abs(a.index-i)?q:a,R.decks[0]);st.deck.sel=d.index;renderPanel();});
+ requestAnimationFrame(drawDeckCanvases);
+}
+function dszHTML(key){
+ const P=dsPages.zones,cut=key==='zones'&&P.cut,{dirty}=dszMark(),tabs=[['zones','区画',key==='zones'&&!cut],['cut','仕切り',cut],['decks','甲板',key==='decks'],['gunsys','動力',key==='gunsys']];
+ const ends=dirty?`<div class="dsz-ends" role="group"><button type="button" data-dsz-end="cancel" title="${esc(T('開いてからの変更を捨てて、元に戻す'))}">${esc(T('取消'))}</button><button type="button" class="ds-ok" data-dsz-end="keep" title="${esc(T('変更を残す'))}">${esc(T('決定'))}</button></div>`:'';
+ return `<div class="ds-top"><div class="ds-cats" data-ds-keep="ztabs" role="group" aria-label="${esc(T('船の中'))}">${tabs.map(([k,t,on])=>`<button type="button" data-dsz-tab="${k}" aria-pressed="${on}">${esc(T(t))}</button>`).join('')}</div>${ends}</div><div class="dsp-body dsz-body" data-ds-keep="zones:${key}:${cut}">${key==='zones'?cut?dszCutHTML():dszZoneHTML():key==='decks'?dszDeckHTML():gunSystemHTML(true)}</div>`;
+}
+function dszPress(d){
+ const P=dsPages.zones;
+ if(d.dszTab){const k=d.dszTab;P.cut=k==='cut';if(P.cut)st.zone.leaf=null;else st.zone.cut=null;designUIOpen(P.cut?'zones':k);}
+ else if(d.dszEnd)dszEnd(d.dszEnd==='keep');
+ else if('dszZone'in d&&d.dszZone!==''){st.zone.leaf=+d.dszZone;st.zone.cut=null;renderPanel();refreshZoneOverlay(true);}
+ else if('dszCut'in d&&d.dszCut!==''){st.zone.cut=+d.dszCut;st.zone.leaf=null;renderPanel();refreshZoneOverlay(true);}
+ else if(d.dszKind){const id=st.zone.leaf,kind=d.dszKind;mutate('区画の種類を変える',()=>{const r=C.zoneSetKind(ship,id,kind);if(!r.ok)return r.error;},'none');renderPanel();refreshZoneOverlay(true);}
+ else if(d.dszStruct){const part=ship.parts.find(p=>p.id===+d.dszStruct);if(!part)return;if(!designEntityEditable('parts',part))designUISpace(designUI.space==='exterior'?'interior':'exterior');designUIInspectTap({part});dshelf.back='zones';}
+}
 Object.assign(DS_ICON,{back:'<path d="M15 5l-7 7 7 7"/>',go:'<path d="M9 5l7 7-7 7"/>',multi:'<path d="M4 4h11v11H4zM9 20h11V9"/>',set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5"/>'});
 function bindPages(){
  const panel=$('#panel');if(!panel)return;
  panel.addEventListener('click',e=>{const p=e.target.closest?.('[data-design-list-pick^="plate:"]'),s=p?.closest('[data-dsl-space]')?.dataset.dslSpace;if(s&&s!==designUI.space)designUISpace(s);},true);/* a plate of the other space: that space first */
  panel.addEventListener('click',e=>{
-  const b=e.target.closest?.('[data-dsl],[data-dsl-do],[data-dsl-cat],[data-dsp-tab],[data-dsp-at]');if(!b||!dsPaged())return;const d=b.dataset,L=dsPages.list,P=dsPages.perf;
+  const b=e.target.closest?.('[data-dsl],[data-dsl-do],[data-dsl-cat],[data-dsp-tab],[data-dsp-at],[data-dsz-tab],[data-dsz-end],[data-dsz-zone],[data-dsz-cut],[data-dsz-kind],[data-dsz-struct]');if(!b||!dsPaged())return;const d=b.dataset,L=dsPages.list,P=dsPages.perf;
   if(d.dsl)dslPress(d.dsl);else if(d.dslDo)dslDo(d.dslDo);else if(d.dslCat){L.cat=d.dslCat;L.path=[];selClear();dslShow();}
-  else if(d.dspTab){P.tab=d.dspTab;P.at=null;renderPanel();}else if('dspAt'in d){P.at=d.dspAt||null;renderPanel();}
+  else if(d.dspTab){P.tab=d.dspTab;P.at=null;renderPanel();}else if('dspAt'in d){P.at=d.dspAt||null;renderPanel();}else dszPress(d);
  });
  panel.addEventListener('input',e=>{if(!('dslFind'in e.target.dataset))return;dsPages.list.q=e.target.value;const at=e.target.selectionStart;renderPanel();const n=$('[data-dsl-find]');n?.focus();n?.setSelectionRange?.(at,at);});
 }
@@ -16185,7 +16248,7 @@ function drawDeckGrid(cv,nx,ny,code,deckLines){
  if(deckLines){g.lineWidth=1;for(const L of deckLines){g.strokeStyle=L.on?'rgba(255,235,120,.95)':'rgba(255,255,255,.35)';const y=H-L.t*H;g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke();}}
 }
 function drawDeckCanvases(){
- const side=$('#panel [data-deck-side]'),plan=$('#panel [data-deck-plan]');if(!side&&!plan||!ship||!S)return;
+ const side=$('[data-deck-side]'),plan=$('[data-deck-plan]');if(!side&&!plan||!ship||!S)return;
  try{if(side){const G=interiorOfFigures()?.side||C.deckSideGrid(ship,S),h=G.ny*G.dy,lines=[];for(let i=0;i<=G.n;i++){const y=G.deckY0+i*G.pitch-G.y0,on=i===st.deck.sel||i===st.deck.sel+1;if(on||!(G.per>1)/* hundreds of layers: the picked one's lines alone */)lines.push({t:y/h,on});}drawDeckGrid(side,G.nx,G.ny,(i,j)=>G.codes[i*G.ny+j],lines);}
   if(plan&&st.deck.sel!=null){const G=interiorOfFigures()?.plans?.[st.deck.sel]||C.deckPlanGrid(ship,S,st.deck.sel);drawDeckGrid(plan,G.nx,G.nz,(i,k)=>G.codes[i*G.nz+k],null);}}catch(e){}
 }
@@ -16326,7 +16389,7 @@ function bindZones(){
 function bindLayout(){
  const click=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.techGen&&d.techGenN!=null){techGenSet(d.techGen,+d.techGenN,d.techGenRowKey);return;}/* 2026-12-27 */
-  if(d.gunRole&&(d.gunKind||d.gunFit)){const main=d.gunRole==='main',pick=f=>C.mainGunEligible?.(f)&&(d.gunFit?f.id===+d.gunFit:f.k===d.gunKind);mutate('主砲・副砲の割り当て',()=>{for(const f of ship.fits)if(pick(f)){if(main)f.gunRole='main';else delete f.gunRole;}},'none');renderPanel();return;}/* 2026-12-19 #156 システム設計 */
+  if(d.gunRole&&(d.gunKind||d.gunFit)){const main=d.gunRole==='main',pick=f=>C.mainGunEligible?.(f)&&(d.gunFit==='sel'?st.multi.fits.has(f.id):d.gunFit?f.id===+d.gunFit:f.k===d.gunKind);mutate('主砲・副砲の割り当て',()=>{for(const f of ship.fits)if(pick(f)){if(main)f.gunRole='main';else delete f.gunRole;}},'none');renderPanel();return;}/* 2026-12-19 #156 システム設計 */
   if(d.inspectTarget){try{openLayoutTarget(JSON.parse(d.inspectTarget));}catch(err){toast('編集対象が見つかりません');}return;}
   if(d.layoutPart){openLayoutTarget({list:'parts',id:+d.layoutPart});return;}
   if(d.layoutFit||d.commandView){openLayoutTarget({list:'fits',id:+(d.layoutFit||d.commandView)});return;}
