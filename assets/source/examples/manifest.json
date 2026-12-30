@@ -247,6 +247,12 @@
    "source_sha256": "f40d964002248f4539a2121b3c8d542705837a73867bd7ea9fbde2a6edeca074",
    "source_bytes": 1374001
   },
+  "chimaera": {
+   "file": "assets/source/examples/chimaera.json.gz",
+   "gzip_sha256": "e41ab270078ef759bd4c07b026d3428adb72cc8c76b39de5bf6ac08843206bc0",
+   "source_sha256": "31eb9f325b02d1ebfa3fcaa39f9b4816e0da87548616fe1f5a3eddad5ad4541f",
+   "source_bytes": 1550363
+  },
   "clone_z_95_remodel": {
    "file": "assets/source/examples/clone_z_95_remodel.json.gz",
    "gzip_sha256": "0fe88f2003aff5901cc50736796d84b0d6592dd0d7cae539c989465530d04b4b",
@@ -294,6 +300,12 @@
    "gzip_sha256": "fee8d77c099b60338b564b6b617658f971a9837d8c79a0221447f25523d4a396",
    "source_sha256": "57b0794a4fc07b4e8f42982602644e9e660a7acd7b0e9252fba59fea3f7fb01f",
    "source_bytes": 1491860
+  },
+  "defender_cruiser": {
+   "file": "assets/source/examples/defender_cruiser.json.gz",
+   "gzip_sha256": "998f7d1f0f72284b91a793523a904ea04fa7ffeca21e98b20403bf73f4058450",
+   "source_sha256": "8535b4b3c5490445c7606bc2b385e9f0019215ba1d754de76f6e3f4b29dd308a",
+   "source_bytes": 714866
   },
   "dh_omni": {
    "file": "assets/source/examples/dh_omni.json.gz",
@@ -480,6 +492,12 @@
    "gzip_sha256": "a18db3904a7bd135799ef9c908e38850f592aaea6bed6dbee34a9fedad3974e9",
    "source_sha256": "5faebc715942458ea9447eecd92187fe5cb5c6c54efd7f1734473a5070449c9d",
    "source_bytes": 696719
+  },
+  "imperial2_new_republic": {
+   "file": "assets/source/examples/imperial2_new_republic.json.gz",
+   "gzip_sha256": "d63cc4306e8272b63849d1606445ec84650cf85801cb91ff08c5fe5d1f4d059a",
+   "source_sha256": "859b25fa0212ab5ff018c6ebecd3ccbc052e8e9f50df607ca784a8ecf71b3a75",
+   "source_bytes": 657276
   },
   "interior_shuttle": {
    "file": "assets/source/examples/interior_shuttle.json.gz",
@@ -687,9 +705,9 @@
   },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
-   "gzip_sha256": "a9369bc36dee29a12afc1c458077cded537ac9f63631bbfc3a7a77db5c4098dc",
-   "source_sha256": "32243c99e9784e303065b6571cf68d39cc685fb0600d4cf0a0dcfbdd459d699c",
-   "source_bytes": 686520
+   "gzip_sha256": "9a50f7999237c1fcac9b145e86aa790bb24f1f9c7c551b02df236d879f0b48af",
+   "source_sha256": "9d4d222df6b8229b9b73ce4c78625b3d724571b4a5d324c1b662aee9bb8b9f3f",
+   "source_bytes": 575069
   },
   "mtt": {
    "file": "assets/source/examples/mtt.json.gz",
@@ -937,11 +955,29 @@
    "source_sha256": "381247159c53241ef472ea75a677ffc2dbcc910154befcc6fb2d96b524c10946",
    "source_bytes": 284983
   },
+  "tie_rc": {
+   "file": "assets/source/examples/tie_rc.json.gz",
+   "gzip_sha256": "65762705cf24474683cd32d9c8f7c25860c3272c0ab5ebdc8e290f19a220c7b2",
+   "source_sha256": "7636c6899e4dd2275ced44356c638033292c29d08d21f74b38ef205f02a9a3c9",
+   "source_bytes": 309982
+  },
+  "tie_reaper": {
+   "file": "assets/source/examples/tie_reaper.json.gz",
+   "gzip_sha256": "cf4cd3f7c4a0040a7215586bb055872090feccfaafbf14be5bd1245b42f2aca6",
+   "source_sha256": "88ef398cc1b517cae7b0ffffacfd82c9a897ec11a19412c613f8401209d461fd",
+   "source_bytes": 144099
+  },
   "tie_sa": {
    "file": "assets/source/examples/tie_sa.json.gz",
    "gzip_sha256": "6825cf8b76f988b6c365ac214c9121ebe97c1730580fe71dd9c105917dcacb8e",
    "source_sha256": "5dbe03827a18db2671726b1e2454de7c719c3be58d62e28bf95f574fcfef4eb5",
    "source_bytes": 394078
+  },
+  "tie_striker": {
+   "file": "assets/source/examples/tie_striker.json.gz",
+   "gzip_sha256": "89c6fe80f40dc403ae34eea504356f38fca006eeabf84f0c3cacd5272f51297f",
+   "source_sha256": "683e99a3eef62ce48cd26e3d162778bc355dd476f94d0ebd26881a26657768b7",
+   "source_bytes": 175573
   },
   "ton_falk": {
    "file": "assets/source/examples/ton_falk.json.gz",
@@ -1038,6 +1074,12 @@
    "gzip_sha256": "ca292e582111be6b2e0b868bb4ff02f68125be69c135b9fb0a72b7bf40c77dee",
    "source_sha256": "c885e5c5054178f8fd5ce59800367fe5429a995296dbf6421095f525e8e35d98",
    "source_bytes": 228960
+  },
+  "zeta_cargo_shuttle": {
+   "file": "assets/source/examples/zeta_cargo_shuttle.json.gz",
+   "gzip_sha256": "0373cf1ea735421d3eb78449bf5abb413faa1ba9143685d1d8f1250259fad828",
+   "source_sha256": "5a9830eee5e0f9b405437bba31d0200acd6465b3402da1de8d7659fc3ff57050",
+   "source_bytes": 274207
   },
   "zeta_carryall": {
    "file": "assets/source/examples/zeta_carryall.json.gz",

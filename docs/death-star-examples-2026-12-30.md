@@ -36,3 +36,8 @@ Linux 上の Safari 系ブラウザ（WebKitGTK）。画面と計算役を合わ
 ## 試験
 
 - tests/deathstar-example.cjs（4本）：送られた設計と同じ物か、大きさ・出力、地表の砲の数、一覧に出て艦隊に出ない事。
+- tests/known-failures.json から、設計ファイルが無くて止まっていた deathstar-example.cjs を外した。
+
+## 気を付ける所
+
+ゲームが最初に読む data/fleet.js が 2 MB 増える（2隻の艦隊戦用の数字）。

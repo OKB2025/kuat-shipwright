@@ -851,6 +851,27 @@
     "craft": false
    }
   },
+  "chimaera": {
+   "combat": {
+    "sha256": "1f233049d8233eb8854ed0c206625a22fad1c3fbd650953a0aee186f80e686c8"
+   },
+   "design": {
+    "sha256": "225b999a8d9964642e1cd29ad1880cf116f9c73035ba09401069f08fc8539e4e",
+    "jsonSha256": "5acd7aa469780583a085b5d69dc7e56d39bc7465be4ab08afc6f76382f4a8e93",
+    "blueprintSha256": "5a3b088bd589f48cebdfd94729903b5a033eb6468a4e6429d29987bc9a648b73"
+   },
+   "prepared": {
+    "sha256": "4501e39b9a83e075fe1339a47bd0a788772c1e542f39267c09eac330e51d4a5b",
+    "jsonSha256": "7f3be686f6a5d7dd677be72b8d516d57817cd12dfdd0bf27b0566b526f4b6fc8"
+   },
+   "listing": {
+    "name": "キメラ ＋ シオンの目（インペリアルI級）",
+    "faction": "empire",
+    "len": 1600,
+    "cls": "重スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "clone_z_95_remodel": {
    "design": {
     "sha256": "e288c4002d7da67eb03a79db76674422097f57460df7fbdaad0e9bfc0af59b4a",
@@ -1005,6 +1026,27 @@
     "faction": "empire",
     "len": 160254.154,
     "cls": "バトルステーション",
+    "craft": false
+   }
+  },
+  "defender_cruiser": {
+   "combat": {
+    "sha256": "c506ad6f305e724e02b76f4b59aecb5630ce1245859e78c3d30bc248ad11f8b1"
+   },
+   "design": {
+    "sha256": "cf92ffa7d02cfd9384d05f7f0d0c64a89c9f504e708f1d458687c19151ac7b50",
+    "jsonSha256": "16470426132efba76f9e616a8f80e2607072d0d9fe3c5e934e23942a2cf0d78a",
+    "blueprintSha256": "c445bf2a382032448627fefada9af4e8beb3946546e6a2c3023d10fcfd86812b"
+   },
+   "prepared": {
+    "sha256": "9c037428aa9fb8a9e90cfec35c2396589cc414865b181f0016a56e14cbdb17c7",
+    "jsonSha256": "983cd155407012b60d18f5867af0f7b78035a8f756cb0aa294442470ab04fe25"
+   },
+   "listing": {
+    "name": "Defender-class Cruiser",
+    "faction": "rebel",
+    "len": 995.714,
+    "cls": "スター・フリゲート",
     "craft": false
    }
   },
@@ -1603,6 +1645,27 @@
    "listing": {
     "name": "Imperial II-class Star Destroyer",
     "faction": "empire",
+    "len": 1600,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
+  "imperial2_new_republic": {
+   "combat": {
+    "sha256": "86e69b8f93ed7521d7e235311ef23acfcfafcc582e9fe34f449aae625748c41d"
+   },
+   "design": {
+    "sha256": "c234d2f24bb42c97dce31e4ddd23b81341d2bb69c17516a614314ae850d99293",
+    "jsonSha256": "b8ec40e8885b0df552339381d9898b25325c4e561c46130f6ac4517b07fecaf6",
+    "blueprintSha256": "2cd09f3d9c89a2f3f44fd1b8f3d1b5ba3db699bfa5283a9f278ef6f4649f505a"
+   },
+   "prepared": {
+    "sha256": "f365e23cb17858c8f946dc7952478d2978dcee3f94fd2e99532af2e2ba9c7ba5",
+    "jsonSha256": "d38c995842138ad972030d739b4f840dac2004dd6c018f17b7d047a8bf2b4925"
+   },
+   "listing": {
+    "name": "Imperial II-class Star Destroyer (New Republic)",
+    "faction": "rebel",
     "len": 1600,
     "cls": "スター・デストロイヤー",
     "craft": false
@@ -2256,16 +2319,16 @@
   },
   "mon_mothma": {
    "combat": {
-    "sha256": "b4161d8307c7264762d01d73f09b3837bcf15d1b377293a7e7f75d75822bf525"
+    "sha256": "d9569c2ef4456a4b8d6e3c64b7a63c36c7193039a08add140848434907e5853c"
    },
    "design": {
-    "sha256": "6d916129918c63de384bad8dc6f16be3dd1e1a01accc4d6e509946f2e4737f6d",
-    "jsonSha256": "adbf0f549654c1dc873d6839f39e564352622c0fc836ac1c953c5b60b5bfc7c7",
-    "blueprintSha256": "0f4dd52006b050358fcd6e03509867114f0a33cbf63898b1ba2bab8bf7034b11"
+    "sha256": "74be928ab45063be35eb57797613fe611c8073d0d89e784fe125674b13ab5456",
+    "jsonSha256": "7ae933b0d913f3706eb7622b5ba5fb49443f15676738c73968b44dd72d25eeec",
+    "blueprintSha256": "46f93e721fa5591d3d7c1843fbad88014a02bf60d79e72720c7ed05e2c000749"
    },
    "prepared": {
-    "sha256": "dc724d1ae1f1b70ab8cbf60d9c9a3a663116998da33214dafb22f6f306576ce0",
-    "jsonSha256": "ec0ac8cef7c9b18da1234c9745881296a2d261705689ac336b5849dfcb4766cd"
+    "sha256": "fa490d9e871bac16ca2ba9fb02fd2eecf994db66eb16fb2fd4ed24cb57b82078",
+    "jsonSha256": "d7ca9bca36644f82d73c812c2ced97031a165a99a789a8fa1ce96184bc39b980"
    },
    "listing": {
     "name": "モン・モスマ（インペリアルII級、重力井戸内蔵）",
@@ -3071,6 +3134,40 @@
     "sha256": "02190d512e4a33c5af291c2764c93e2f34fe17fd864c800b7d36db26325bca3d"
    }
   },
+  "tie_rc": {
+   "design": {
+    "sha256": "3adbfcf6d32a281169b0b6e417aa0c3ed9bda503c76f4897fcd2d4b779f4a9fd",
+    "jsonSha256": "65160d51dd2a4d934b5b167005dd0135d06d8c2e30fdb54efdc943c75ed62c20",
+    "blueprintSha256": "28dad75696a1eb3a4a478f5d365006cd93b8668770e46d7dbef964349e133626"
+   },
+   "listing": {
+    "name": "TIE/rc 偵察機（TIE/rc Starfighter）",
+    "faction": "empire",
+    "len": 7.24,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "689782b2fa37fd3b328ff4af627367df5490fe1e9b649c882c4d270d967e221f"
+   }
+  },
+  "tie_reaper": {
+   "design": {
+    "sha256": "bff2d6917f5c58aa356ee863ec9937796249faeed2418286061a55beb5cd1b2a",
+    "jsonSha256": "a9bfc6828745fc62f8cf282452cd308c70c782e3ea3925fa332a01a62894b39c",
+    "blueprintSha256": "6e808a9f3b4246bb319568e7a2e41197c20f80dc92f873cf29fd37d49a238285"
+   },
+   "listing": {
+    "name": "TIEリーパー（TIE/rp 強襲揚陸艇）",
+    "faction": "empire",
+    "len": 24.2,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "55cab3e436341a6561f2c6ffbce9aec7ef3d61def624bc9c3c59aa5f80ec0fe4"
+   }
+  },
   "tie_sa": {
    "design": {
     "sha256": "14335766921d7cf883bff385531a31101fea6bf169ecf61332ecd53d055b72bc",
@@ -3086,6 +3183,23 @@
    },
    "craft": {
     "sha256": "5713bcc1b72e12c64cba11b03d2220dabbf457fa48d3f991b73aaf30bb703709"
+   }
+  },
+  "tie_striker": {
+   "design": {
+    "sha256": "992531eda208325c0b2be4d762cde0d08131f2ff6dfb0e432da84d298508e3a1",
+    "jsonSha256": "0acd24198008bdb7cb9f2a6526467c3e6389f0f5d9ef28fa9788daec24d7f5b2",
+    "blueprintSha256": "8f4533b2c847e0a49320bd0b13c47b3e2b7bfb60564f6447e289f1639753010b"
+   },
+   "listing": {
+    "name": "TIEストライカー（TIE/sk x1）",
+    "faction": "empire",
+    "len": 17.18,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "6ead8b6339c352d0a560ccc84e542cadc455ea8d6415658e09306bbe5edff935"
    }
   },
   "ton_falk": {
@@ -3385,6 +3499,23 @@
     "sha256": "77a76dd87a013556755cd8a1ba45dee97a4778b00259f8430402ed3a42d3ee1b"
    }
   },
+  "zeta_cargo_shuttle": {
+   "design": {
+    "sha256": "459067754c1ecc95e9302d13f2d5de0051b1cdc31399442f81c6788347308ef1",
+    "jsonSha256": "a4766f701371e18a067a776545233a1d87ace26c714663907aa9777c0b929d1d",
+    "blueprintSha256": "c346d1fa76776d94dfd6aedccf45435cb3a1634ab59f5beb47021233e7e99b36"
+   },
+   "listing": {
+    "name": "ゼータ級重貨物シャトル（ゼータ級貨物シャトル）",
+    "faction": "empire",
+    "len": 35.68,
+    "cls": "小型艇（シャトル・揚陸艇）",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "ae45149dd5ab42bc03f9d752c57e9bdcf6d57af4a1b7b05f2d9f51f935505260"
+   }
+  },
   "zeta_carryall": {
    "design": {
     "sha256": "648d7ba276b3c6b7d1313382e510bc93697beec8ee6f09847c467fb6245f82d4",
@@ -3496,6 +3627,48 @@
      "count": 20
     }
    ]
+  },
+  "imperial2_new_republic": {
+   "livery": {
+    "color": "#2f5a94",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0,
+      "to": 0.985,
+      "at": 0,
+      "w": 0.085
+     },
+     {
+      "k": "step",
+      "from": 0,
+      "to": 0.98,
+      "at": 0,
+      "w": 0.034
+     }
+    ]
+   }
+  },
+  "mon_mothma": {
+   "livery": {
+    "color": "#2f5a94",
+    "marks": [
+     {
+      "k": "edge",
+      "from": 0,
+      "to": 0.985,
+      "at": 0,
+      "w": 0.085
+     },
+     {
+      "k": "step",
+      "from": 0,
+      "to": 0.98,
+      "at": 0,
+      "w": 0.034
+     }
+    ]
+   }
   },
   "proclamator": {
    "paint": "republic",
@@ -3629,6 +3802,7 @@
   "cargo_spaceship": "668dcdf9acb15105",
   "charger_c70": "ac9bd19cf023e19d",
   "chi_dropship": "3875195c689df070",
+  "chimaera": "98391cf20d77662b",
   "compellor": "1e3e080c0e38eedd",
   "consolidator": "4c225f3a0bc310ca",
   "consular": "78cbc7ba9d271025",
@@ -3636,12 +3810,13 @@
   "cr90": "1c8b92f836c6901a",
   "deathstar": "57df4f90025673b0",
   "deathstar_guns": "0db07a216ef993ab",
+  "defender_cruiser": "54297ad5fe1ab605",
   "dh_omni": "64eced37da8cfd66",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
   "dreadnaught_vwing": "517c8f632646b2b1",
-  "enforcer": "04c814ce00a8a2ce",
+  "enforcer": "01e6b122961860ec",
   "freighter_spacecraft": "4afd51b5454173cc",
   "gladiator": "939d5fc98bb8f045",
   "golan_m3185": "4af3c66e357ffdaf",
@@ -3654,6 +3829,7 @@
   "imperator": "3db2e3e1d564a498",
   "imperial": "cda0daaae21ac028",
   "imperial2": "b0905e93a5215fbb",
+  "imperial2_new_republic": "8b1a5fd7688e0c5d",
   "invisible_hand": "a6b9875ee5fd6699",
   "jtype327": "c3137dc19e107932",
   "kontos": "ea3ffb5fe8ff2a08",
@@ -3678,7 +3854,7 @@
   "mc80_liberty_wingless": "84a4fcef1ef377a7",
   "mc80home": "b15da9136b49a722",
   "mc90": "ef02d7806c3ea75b",
-  "mon_mothma": "a41dfe7f578ef489",
+  "mon_mothma": "c4c8f3942d6df9e8",
   "munificent": "03fca3ff609aa436",
   "munificent_container": "544f8758d785c5a7",
   "nebula": "a0091650188cc211",
