@@ -14482,7 +14482,7 @@ Object.assign(root.KS_EN.terms,{
  "艦載機と車両の燃料": "Craft and vehicle fuel",
  "地上部隊の物資と予備部品": "Ground force supplies and spare parts",
  "車両・ドロイドの予備部品 1 日分（総質量に対する割合）": "Vehicle and droid spare parts for a day (share of their total mass)",
- "車両・ドロイドの予備部品": "Vehicle and droid spare parts",
+ "車両とドロイドの予備部品": "Vehicle and droid spare parts",
  "予備として艦に積む量を、燃料とレーザーガスは満タンにできる回数、弾薬は満載にできる回数で入れます（機体や車両が最初から積んでいる分は含みません）。予備弾 1 発の容積と質量は艦載機用です。車両用の弾薬は、弾種ごとの質量と搭載数から総質量を求め、容積に換算します。空欄は標準の値です。": "Enter what the ship carries in reserve by how many times it fills them: tanks for fuel and laser gas, racks and magazines for the rounds (not counting what the craft and vehicles already hold). The volume and mass of a spare round are for the craft's rounds; for the vehicles' rounds the total mass comes from the mass and number of each kind, and the volume follows from it. An empty box keeps the standard value.",
  "地上車両の重さと補給物資": "Ground vehicle weight and supplies",
  "1 両の質量": "Mass each",
@@ -14500,7 +14500,7 @@ Object.assign(root.KS_EN.terms,{
  "想定満載には機体・地上車両・ドロイド・人（兵員・航空隊・支援要員、1 名 {0} kg）・艦載機と車両の燃料・予備部品を足します。予備弾・ガス・物資は設計の質量にすでに入っています。質量の分からない航空機の規模は数えていません。": "Planned full adds the craft, the ground vehicles, the droids, the people (troops, air wing and support crew, {0} kg each), the craft and vehicle fuel and the spare parts. Spare rounds, gas and supplies are already in the design's mass. Craft scales without a mass are not counted.",
  "想定搭載に貯蔵区画が足りません：{0} {1} m³ 不足。艦載機と車両の燃料は満タン {2} 回、レーザーガスは満タン {3} 回、爆弾は {4} 回、ミサイルは {5} 回、魚雷は {6} 回の出撃分、地上部隊の物資と予備部品は {7} 日分です。": "The store zones are too small for the planned load: {0} {1} m³ short. Craft and vehicle fuel is for {2} full loads, laser gas for {3}, bombs for {4} sorties, missiles for {5}, torpedoes for {6}, ground force supplies and spare parts for {7} days.",
  "艦載機と車両の燃料（空き容積）": "Craft and vehicle fuel (free volume)",
- "車両・ドロイドの予備部品（空き容積）": "Vehicle and droid spare parts (free volume)",
+ "車両とドロイドの予備部品（空き容積）": "Vehicle and droid spare parts (free volume)",
  "艦載歩兵大隊（推定）": "Embarked infantry battalion (estimate)",
  "空挺大隊戦闘団 9個の車両": "Vehicles of 9 Airborne Battalion Battlegroups"
  });
