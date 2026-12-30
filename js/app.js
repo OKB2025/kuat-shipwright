@@ -2148,6 +2148,9 @@ function limitPassed(load){if(!(load>0))return;const q=limitRead(),top=Math.min(
 function limitBroken(load,stage){if(!(load>0))return;const q=limitRead(),odd=load<q.ok*.95/* more than this has gone well: something else on the device may have taken the room, so the place itself says little */;q.limit=Math.round(Math.max(LIMIT_LEAST,odd?q.limit*LIMIT_BELOW:Math.min(q.limit,load)*LIMIT_FALL));if(!odd)Object.assign(q,{ok:0,bad:load,times:(q.times||0)+1});Object.assign(q,{good:0,stage,at:Date.now()});limitWrite(q);}
 function designPace(text,guns,care=0){const held=Math.round(PACE_PAGE+text/1e6*PACE_TEXT+guns*PACE_GUN),limit=limitRead().limit,within=top=>C.clamp((top-held)/PACE_WASTE,PACE_LEAST,PACE_LONGEST);
  return {held,care,ms:Math.round(care?Math.min(within(limit),within(LIMIT_START)*(care>1?.6:.8)):within(limit)),since:Date.now(),most:held,rest:care?care>1?2500:1200:held+PACE_LEAST*PACE_WASTE>limit?900/* heavier than the device bears even in the shortest stretches */:600/* ms before each change, for what the page and the Worker let go of */};}
+// 2026-12-30 (docs/fleet-own-design-2026-12-30.md) The same for a design of the player's own that is made for a battle: nothing for one that is light, or where there is room.
+const MAKE_TEXT=3e5/* ★ letters */,MAKE_GUNS=150;
+function fleetPace(ask){if(!heavyPage())return null;const guns=ask.design.fits?.length||0,text=JSON.stringify(ask.design).length;return text<MAKE_TEXT&&guns<MAKE_GUNS?null:designPace(text,guns,designCare(ask.design));}
 // How high this work has gone by that estimate: what the design takes, and what the Worker that is at it has let lie since it began (paceAnew: another one goes on). A light design that is done in a moment says nothing about the device.
 function paceLoad(){const p=typeof eng!=='undefined'&&eng.pace;if(!p?.since)return 0;return p.most=Math.max(p.most,Math.round(p.held+C.clamp(Date.now()-p.since,0,p.ms)*PACE_WASTE));}
 function paceAnew(){if(eng.pace?.since){paceLoad();eng.pace.since=Date.now();}}
@@ -2469,6 +2472,7 @@ function engineHello(mode) {
   YardEngineClient.on('worked', onEngineWorked);
   YardEngineClient.on('error', onEngineError);
   // 2026-11-28 (regression review): a restarted engine (a fresh worker, or the inline engine) holds no design; the whole design is sent again.
+  YardEngineClient.heavy?.(fleetPace);
   YardEngineClient.on('restart', () => { eng.waiting = false; eng.scheduled = false; eng.reset = true; eng.what.add('all'); eng.sentGen = eng.gen - 1; kickEngine(); engineStatus(); });
   kickEngine(); engineStatus();
 }
