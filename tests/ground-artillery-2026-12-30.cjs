@@ -52,6 +52,11 @@ test("the division's guns answer a landing, once they have been called", () => {
  const b = G.createBattle(cfg);G.start(b);let seen = null, first = null;for (let i = 0; i < 3600 && first == null && !b.result; i++) { G.step(b, 1);if (seen == null && b.sides[1].vis.size) seen = b.time;if (b.sides[1].fires.shots) first = b.time; }assert.ok(seen != null);assert.ok(first == null || first - seen >= 290, `${seen} ${first}`);
 });
 
+test('told to attack or to take an objective, the guns behind fire at the place and stay where they are', () => {
+ const b = make('empire', 'cis', 'maneuver', PLAIN, 7, ['empireArmy', 'cis']);b.sides[0].ai = false;G.start(b);const u = guns(b, 0)[1].u;assert.equal(G.order(b, [u.id], {type: 'capture', obj: 2}), 1);assert.notEqual(u.order.type, 'capture');
+ assert.ok(b.sides[0].fires.mark && far(b.sides[0].fires.mark.at, b.map.objectives[2].pos) < 1);assert.equal(G.order(b, [u.id], {type: 'move', to: [u.pos[0] + 900, u.pos[1]]}), 1);const x = u.pos[0];for (let i = 0; i < 90; i++) G.step(b, 1);assert.ok(u.pos[0] > x + 300, 'they can be moved by hand');
+});
+
 test('a battle with the guns on the ground comes out the same every time', () => {
  const run = () => { const b = make('empire', 'cis', 'maneuver', PLAIN, 3, ['empireArmy', 'cis']);G.start(b);for (let i = 0; i < 900; i++) G.step(b, 1);return JSON.stringify([b.time, b.units.map(u => [u.id, u.n, ...u.pos, u.order.type])]); };assert.equal(run(), run());
 });

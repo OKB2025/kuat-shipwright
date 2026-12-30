@@ -26187,7 +26187,7 @@ document.addEventListener('click', e => {
  if (a?.startsWith('depth:')) { for (const k of new Set([...GV.sel].map(id => b.units.find(u => u.id === id)?.team).filter(Boolean))) GD.depthOrder(b, 0, k, a.slice(6));gdHud(true);return; }
  if (a === 'landnow') { if (GD.landNow(b, 0)) toast(T('揚陸艇を降ろします')); gdHud(true); return; }
  if (a === 'lead') { GD.order(b, [...GV.sel], {type: 'auto'}); gdHud(true); return; }
- if (a === 'all') { GV.sel = new Set(b.units.filter(u => u.side === 0 && u.n > 0 && u.landed && u.kind !== 'fort' && !u.fixed).map(u => u.id)); gdHud(true); return; }
+ if (a === 'all') { GV.sel = new Set(b.units.filter(u => u.side === 0 && u.n > 0 && u.landed && u.kind !== 'fort' && !u.fixed && !u.guns_).map(u => u.id)); gdHud(true); return; }
  if (a === 'multi') { GV.multi = !GV.multi; gdHud(true); return; }
  if (a === 'auto') { if (!b.result) { GD.autoResolve(b); } gdHud(true); return; }
  if (a === 'quit') { if (GV.spectate || GV.fleet || b.result) { gdFinish(); return; } if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = T('撤退する'); toast(T('もう一度押すと撤退します（揚陸部隊は敗北扱い）')); return; } GD.withdraw(b, 0); gdHud(true); return; }
