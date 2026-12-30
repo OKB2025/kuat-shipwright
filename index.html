@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"></noscript>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="js/design-ui.css?v=993dfbc04385">
+<link rel="stylesheet" href="js/design-ui.css?v=89dfa3604b68">
 
 
 
@@ -1657,6 +1657,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
       <div class="voy-log" id="voyLog" aria-live="polite"></div>
     </div>
     <aside class="voy-side voy-fed" id="voyFed" hidden aria-label="陣形エディター"></aside>
+    <div class="varr" id="voyArr" hidden role="dialog" aria-label="リアルスペースに出る位置"></div>
     <div class="voy-sheet" id="voySheet" hidden></div>
   </section>
   <section class="opr" id="opRoom" role="dialog" aria-modal="true" aria-label="作戦図" hidden><div class="opr-in"></div></section>
@@ -1763,9 +1764,9 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 
 <style>.ks-language{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:0;color:var(--muted)}.ks-language select{min-height:44px;font:inherit;font-weight:600;color:var(--fg);background:var(--panel-2);border:1px solid var(--line-2);border-radius:11px;padding:0 10px}.brand,.brand-txt{min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html[lang=en] #tabs button{font-size:11px}.title-foot{flex-wrap:wrap}</style>
 <script>/* The English catalog (~0.9 MB) is loaded only when the page starts in English (same rule as js/i18n.js); a Japanese start goes on without it, and switching language fetches it then. */
-window.KS_EN_SRC="js/lang-en.js?v=113d80eb39";window.KS_ROOM_SRC="js/room.js?v=231cffbc99";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
+window.KS_EN_SRC="js/lang-en.js?v=83b207eebf";window.KS_ROOM_SRC="js/room.js?v=231cffbc99";(function(){var l;try{l=localStorage.getItem("yard.language")}catch(e){}if(l==="en"||l!=="ja"&&!/^ja\b/i.test(navigator.language||"ja"))document.write('<script src="'+window.KS_EN_SRC+'"><\/script>');})();</script>
 <script src="js/i18n.js?v=ad694cd90c"></script>
-<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14945204,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12598935,"js/core.js":7670077,"js/gfx.js":1317001,"js/engine.js":163846,"js/app.js":4200278},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"b56f05bf9ca23a2dcf72e232e8c2d4a018884ca0fe3cfdeb070ba2574c96e7e6","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"fd7420c86bc9dcbd873a43cb2fdd7594079f3337ad7d67a377003b01cb996388","js/core.js":"f0b01536093a2a75224b0c6c9c3db2b8cbed6ed434b516b68904844701de6e9b","js/gfx.js":"6126ce472b7906ec6ef4e45e5682c5dcf2c4f3cdd1a7382916d59ded627ca436","js/engine.js":"ca197785e780633d360361a93626ef4f0a77711fe87a6d442f00762faaec57a2","js/app.js":"a702380185ecc8cb7ed49c6e43c6eaa1d180026074620c03167fcc028f50296b"},"preload":"js/asset-cache.js"};</script>
+<script>window.KS_FILES={"data":["data/reference.js","data/textures.js","data/coruscant.js","data/imperial2.js","data/fleet.js"],"core":"js/core.js","gfx":"js/gfx.js","engine":"js/engine.js","app":"js/app.js","worker":"js/worker.js","sizes":{"js/asset-cache.js":8975,"data/reference.js":14945204,"data/textures.js":561583,"data/coruscant.js":5925015,"data/imperial2.js":265,"data/fleet.js":12598935,"js/core.js":7676578,"js/gfx.js":1317001,"js/engine.js":163846,"js/app.js":4220981},"hashes":{"js/asset-cache.js":"db352d71d1d5800a9aa8f1ca7178204c55e39f2335c7e2aed327c238c55c1edb","data/reference.js":"b56f05bf9ca23a2dcf72e232e8c2d4a018884ca0fe3cfdeb070ba2574c96e7e6","data/textures.js":"2672e1dc8b62332323e64404afbf06a7ba4cdfd8a7a79dfecc0a93141de48354","data/coruscant.js":"80d611f9bc877fa5590907e16dc25bd6f2f834007236af2f0964f3978037b767","data/imperial2.js":"7b2dea647b041d4171c7e623d9ca85b866fa222ddd5e6bad5e5410f8517f40e2","data/fleet.js":"fd7420c86bc9dcbd873a43cb2fdd7594079f3337ad7d67a377003b01cb996388","js/core.js":"6698dfd2d8134de0ed4afdb6cd8b63bc667515e89b443bab1b8c12c2c1f4c800","js/gfx.js":"6126ce472b7906ec6ef4e45e5682c5dcf2c4f3cdd1a7382916d59ded627ca436","js/engine.js":"ca197785e780633d360361a93626ef4f0a77711fe87a6d442f00762faaec57a2","js/app.js":"63ab81165861e9d016424d4b126330b3dba33050a33e00c9b3f8a38ca51a4fcb"},"preload":"js/asset-cache.js"};</script>
 <script src="js/asset-cache.js?v=db352d71d1d5"></script>
 <script>
 /* ============================================================
