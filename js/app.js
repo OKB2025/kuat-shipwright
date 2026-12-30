@@ -8230,7 +8230,7 @@ async function titleAgain() {
   done(); if (!gone) toast(stop ? '自動の出撃を止めました' : 'まだ出撃できません。艦隊と条件を確かめてください');
 }
 function titleGoLast(go) {
-  if (go === 'draft') { if (ship) { prepareDeferredDraft(); hideTitle(); } } else if (go === 'msn') $('#titleMenu [data-msn="continue"]')?.click(); else if (go.startsWith('camp:')) { camp.page = 'continue'; campTitleAct('load:' + go.slice(5)); }
+  if (go === 'draft') { if (ship) { prepareDeferredDraft(); hideTitle(); } } else if (go === 'msn') $('#titleMenu [data-msn="continue"]')?.click(); else if (go.startsWith('camp:')) { camp.page = 'list'; campTitleAct('load:' + go.slice(5)); }
 }
 function renderTitle() {
   const menu = $('#titleMenu'); if (!menu) return;
@@ -8247,7 +8247,7 @@ function renderTitle() {
   for (const b of $$('#titleMenu .tmenu')) b.setAttribute('aria-pressed', String(b.dataset.title === titleState.panel));
   const panel = $('#titlePanel');
   if (titleState.panel === 'patrol') { titleState.panel = 'missions'; mm.mode = 'patrol'; mm.view = 'map'; }
-  panel.hidden = !titleState.panel || titleState.panel === 'missions' || titleState.panel === 'msn'; missionMapRender(); msTitleRender(); campTitleRender();
+  panel.hidden = !titleState.panel || titleState.panel === 'missions' || titleState.panel === 'msn'; missionMapRender(); msTitleRender();
   const kept = panel.dataset.at === titleState.panel ? ['.tn-cards', '.tn-side', '.set-tabs', '.set-body'].map(q => [q, panel.querySelector(q)?.scrollTop || 0]) : [];
   if (titleState.panel === 'new') panel.innerHTML = titleNewHTML();
   else if (titleState.panel === 'sound') { panel.innerHTML = soundSettingsHTML(); const el = $('#soundSettings'); if (el && window.KSAudio) window.KSAudio.mountSettings(el); else if (el) el.innerHTML = '<p class="note">この端末では音を鳴らせません（Web Audio に対応していません）。</p>'; }
@@ -8487,7 +8487,7 @@ function bindFolds() {
   }, true);
 }
 // One step back: the licences lead back to the settings, a page opened from the design screen to the design, any other to the menu.
-function titleBack() { if (titleState.panel === 'credits') titleState.panel = 'sound'; else if (titleState.from) { hideTitle(); return; } else titleState.panel = null; renderTitle(); }
+function titleBack() { if (titleState.panel === 'credits') titleState.panel = 'sound'; else if (titleState.from) { hideTitle(); return; } else if (titleState.panel === 'campaign') campBack(); else titleState.panel = null; renderTitle(); }
 function bindTitle() {
   const t = $('#title'); if (!t) return;
   t.addEventListener('click', async e => {
@@ -8503,6 +8503,7 @@ function bindTitle() {
     if ('titleLast' in d) { titleGoLast(d.titleLast); return; }
     if ('titleAgain' in d) { titleAgain(); return; }
     if (d.camp) { campTitleAct(d.camp, b); return; }
+    if (d.titleMode === 'campaign') { camp.sure = null; campTitleAct('list', b); return; }/* 2026-12-30 its records are one page */
     if (d.titleMode) { titleState.mode = d.titleMode; titleState.panel = null; renderTitle(); setTimeout(() => t.querySelector(`[data-tgroup="${d.titleMode}"] .tmenu:not([disabled]):not(.tback)`)?.focus?.({preventScroll: true}), 20); return; }
     if (d.title === 'patrol' || d.title === 'mission' || d.title === 'fleetbattle') { const was = savesMark(); missionMapOpen(d.title === 'patrol' ? 'patrol' : d.title === 'fleetbattle' ? 'fleet' : null, 'voyage'); savesRead().then(() => { if (titleState.panel === 'missions' && savesMark() !== was) missionSideRender(); }); return; }
     if (d.pp) { ppDo(d.pp); ppFocus(d.pp); return; }
@@ -25486,7 +25487,7 @@ function voyCadreScale(s) { const ks = Object.keys(VOY_SCALES), t = voyShipsTota
 
 // ---- the screen ----
 const vfm = {kind: 'tg', fac: 'empire', sel: {}, use: false, sure: null, edit: null, put: null};
-const FM_ICON = {back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', copy: '<path d="M8 8h12v12H8zM4 16V4h12"/>', air: '<path d="M12 3v18M4 15l8-6 8 6M9 20l3-2 3 2"/>', ground: '<circle cx="12" cy="6" r="3"/><path d="M7 21v-7a5 5 0 0110 0v7"/>', tg: '<path d="M3 15l9-9 9 9-9 3z"/>', warn: '<path d="M12 4l9 16H3zM12 10v5M12 17.5v.5"/>', ok: '<path d="M5 13l5 5 9-11"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'};
+const FM_ICON = {edit: '<path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/>', map: '<circle cx="6" cy="7" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="13" cy="14" r="2"/><circle cx="6" cy="19" r="2"/><path d="M8 7l8-2M7 9l5 4M11 15l-4 3M14 12l3-5"/>', back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', copy: '<path d="M8 8h12v12H8zM4 16V4h12"/>', air: '<path d="M12 3v18M4 15l8-6 8 6M9 20l3-2 3 2"/>', ground: '<circle cx="12" cy="6" r="3"/><path d="M7 21v-7a5 5 0 0110 0v7"/>', tg: '<path d="M3 15l9-9 9 9-9 3z"/>', warn: '<path d="M12 4l9 16H3zM12 10v5M12 17.5v.5"/>', ok: '<path d="M5 13l5 5 9-11"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'};
 const fmIc = (k, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${FM_ICON[k]}</svg>`;
 const fmB = (act, html, o = {}) => `<button type="button" class="fm-b${o.main ? ' pr' : ''}${o.c ? ' ' + o.c : ''}" data-fm="${esc(act)}"${o.label ? ` aria-label="${esc(o.label)}"` : ''}${o.on != null ? ` aria-pressed="${!!o.on}"` : ''}${o.off ? ' disabled' : ''}>${html}</button>`;
 const cadreNameHTML = u => u.std ? esc(u.name) : cadreOwnName(u.name);
@@ -26016,37 +26017,36 @@ const campStageName = k => R.CAMPAIGN_STAGE_INFO[k]?.name || '', campReady = k =
 const campWhen = t => t ? new Date(t).toLocaleString(I18N?.locale || 'ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
 
 // ---- the title's pages ----
-function campTitleRender() {
- const menu = $('#titleMenu');if (!menu) return;const any = campSlots().some(Boolean), c = menu.querySelector('[data-camp="continue"]');
- if (c) { c.disabled = !any; const t = $('#campSaved'); if (t) t.textContent = any ? '保存したところから再開する' : '保存されたキャンペーンはありません'; }
-}
 const campReplay = k => campReady(k) && (!CAMP_DESK[k] || k === 'ground');/* a duty done at the base's desk is no mission to play again */
+// 2026-12-30 made again (docs/campaign-screens-2026-12-30.md): one page of three cards, each with a picture and how far it is; the latest is the one lit. A card's 「…」 opens what is done now and then: a duty
+// played again, the record written over or erased.
+const CAMP_PICS = {assign: ['venator', 40], helm: ['venator', 60], mock: ['broadside', 50], dock: ['broadside', 80], refit: ['venator', 20], yard: ['venator', 30], ground: ['at-te', 60], patrol: ['lucrehulk', 40], capture: ['lucrehulk', 30], newbuild: ['venator', 50], arms: ['geonosis', 75], station: ['broadside', 10], free: ['broadside', 50]};
+const campPic = k => { const [n, x] = CAMP_PICS[k] || CAMP_PICS.assign; return `<img src="data/loading/${n}.webp" alt="" decoding="async" draggable="false" style="object-position:${x}% 50%" onerror="this.remove()">`; };
+const campStep = st => Math.min(12, R.CAMPAIGN_STAGES.indexOf(st.stage) + 1);
 function campPanelHTML() {
  if (camp.page === 'hub' && camp.st) return campHubHTML();
- const cont = camp.page === 'continue', slots = campSlots(), raw = campRaw(), next = campStageName(R.CAMPAIGN_STAGES.find(k => !campReady(k)));
- const row = (st, i) => {
-  const n = `記録 ${i + 1}`, play = st && campReady(st.stage), sure = camp.sure;
-  if (!cont) return `<li><div><b>${n}</b><small>${st ? `${esc(campStageName(st.stage))} · ${campWhen(st.saved)}` : raw[i] ? '読み込めない記録' : '空き'}</small></div><button type="button" class="btn sm${raw[i] ? '' : ' primary'}" data-camp="start:${i}">${raw[i] ? sure === 'start:' + i ? 'もう一度押すと上書き' : '上書きして始める' : 'ここで始める'}</button></li>`;
-  if (!st) return '';
-  return `<li><div><b>${n}</b><small>${play ? `次は ${esc(campStageName(st.stage))}` : '用意されている段階を終えています'} · ${campWhen(st.saved)}</small></div><div class="camp-acts">${play ? `<button type="button" class="btn sm primary" data-camp="load:${i}">再開</button>` : ''}<button type="button" class="btn sm ghost" data-camp="del:${i}">${sure === 'del:' + i ? 'もう一度押すと消去' : '消去'}</button></div>
-   ${st.done.filter(campReplay).length ? `<div class="camp-again"><span>もう一度遊ぶ</span>${st.done.filter(campReplay).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${i}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}</li>`;
+ const slots = campSlots(), raw = campRaw(), sure = camp.sure, last = slots.reduce((a, st, i) => st && (a < 0 || (st.saved || 0) > (slots[a].saved || 0)) ? i : a, -1), more = camp.more != null && raw[camp.more] ? camp.more : null, sx = slots[more];
+ const card = (st, i) => {
+  const free = st?.stage === 'free', open = more === i;
+  if (!st) return `<li class="cp-card empty"><i>${raw[i] ? fmIc('warn', 30) : fmIc('plus', 34)}</i><b>${raw[i] ? '読み込めない記録' : '空いている記録'}</b><small>${raw[i] ? '新しい版か、壊れた記録です' : '12の任務を順に進めます'}</small><button type="button" class="fm-b${last < 0 && !raw[i] && i === raw.findIndex(q => !q) ? ' pr' : ''}" data-camp="start:${i}">${raw[i] ? sure === 'start:' + i ? 'もう一度押すと上書き' : '上書きして始める' : '初めから'}</button></li>`;
+  return `<li class="cp-card${i === last ? ' on' : ''}"><i>${campPic(st.stage)}</i><b>${esc(campStageName(st.stage))}</b><small>${free ? '12 / 12' : `${campStep(st)} / 12`} · ${campWhen(st.saved)}</small><em><u style="width:${((free ? 12 : campStep(st) - 1) / 12 * 100).toFixed(1)}%"></u></em><div><button type="button" class="fm-b${i === last ? ' pr' : ''}" data-camp="load:${i}"${campReady(st.stage) ? '' : ' disabled'}>続ける</button><button type="button" class="fm-b ic" data-camp="more:${i}" aria-expanded="${open}" aria-label="記録 ${i + 1}のほかの操作">…</button></div></li>`;
  };
- return `${winHead(`キャンペーン · ${cont ? '続きから' : '初めから'}`)}
- <p class="note">24 BBY。分離主義の宣言で銀河に緊張が高まるなか司法軍とクワットの共同実験任務群に着任します。進み具合は段階が始まるたびに自動で保存されます。</p>
- <ul class="camp-slots">${slots.map(row).join('')}</ul>
- <ol class="camp-plan">${R.CAMPAIGN_STAGES.slice(0, 12).map(k => `<li class="${campReady(k) ? 'on' : ''}">${esc(campStageName(k))}${campReady(k) ? '' : '<small>準備中</small>'}</li>`).join('')}</ol>
- <p class="note">12の段階を順に進めると自由任務に出られます。段階の途中で中断するとその始めから再開します。</p>`;
+ const again = sx ? sx.done.filter(campReplay) : [];
+ return `${winHead('キャンペーン')}<div class="cp-body"><ul class="cp-cards">${slots.map(card).join('')}</ul>${sx ? `<section class="cp-more"><div class="fm-sub"><b>記録 ${more + 1}</b><small>${sx.flags.mock ? esc(campRecordText(sx.flags.mock)) : ''}</small><span class="sp"></span><button type="button" class="fm-b sm" data-camp="start:${more}">${sure === 'start:' + more ? 'もう一度押すと上書き' : '初めからやり直す'}</button><button type="button" class="fm-b sm" data-camp="del:${more}">${sure === 'del:' + more ? 'もう一度押すと消去' : '消去'}</button></div>${again.length ? `<div class="cp-again"><span>もう一度遊ぶ</span>${again.map(k => `<button type="button" class="fm-b sm" data-camp="play:${more}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}</section>` : ''}</div>`;
 }
 function campTitleAct(a, b) {
  const [k, i, stage] = a.split(':'), slot = +i, st = i != null && slot >= 0 ? campSlots()[slot] : null, was = camp.sure;camp.sure = null;
- if (k === 'new' || k === 'continue') { const same = titleState.panel === 'campaign' && camp.page === k; camp.page = k; titleState.panel = same ? null : 'campaign'; renderTitle(); return; }
+ if (k === 'list') { camp.page = 'list'; titleState.panel = 'campaign'; renderTitle(); return; }
+ if (k === 'more') { camp.more = camp.more === slot ? null : slot; renderTitle(); return; }
  if ((k === 'start' && campRaw()[slot] || k === 'del') && was !== a) { camp.sure = a; renderTitle(); return; }
- if (k === 'del') { const all = campRaw(); all[slot] = null; campWrite(all); if (!campSlots().some(Boolean)) titleState.panel = null; renderTitle(); return; }
- if (k === 'start') { const s = R.campaignNew(Date.now()); s.log.push({t: Date.now(), text: 'キャンペーン開始'}); campSave(slot, s); campOpen(slot, s, s.stage); return; }
+ if (k === 'del') { const all = campRaw(); all[slot] = null; campWrite(all); camp.more = null; renderTitle(); return; }
+ if (k === 'start') { const s = R.campaignNew(Date.now()); s.log.push({t: Date.now(), text: 'キャンペーン開始'}); campSave(slot, s); camp.more = null; campOpen(slot, s, s.stage); return; }
  if (camp.page === 'hub' && ['tab', 'go', 'edit', 'pick', 'approve', 'join', 'nb'].includes(k)) { campHubAct(k, i); return; }
  if (!st) return;if (k === 'load') { if (campAtBase(st)) campHub(slot); else campOpen(slot, st, st.stage); } else if (k === 'play') { if (CAMP_DESK[stage]) { campHub(slot); CAMP_DESK[stage](); } else campOpen(slot, st, stage); }
 }
-function campTitle() { showTitle(); Object.assign(titleState, {mode: 'campaign', panel: 'campaign'}); camp.page = 'continue'; renderTitle(); }
+// Back from a page of the base to the base, from the base to the records, from them to the first screen.
+function campBack() { camp.sure = null; if (camp.page === 'hub' && camp.tab !== 'main') camp.tab = 'main'; else if (camp.page === 'hub') camp.page = 'list'; else Object.assign(titleState, {panel: null, mode: 'top'}); }
+function campTitle() { showTitle(); Object.assign(titleState, {mode: 'top', panel: 'campaign'}); camp.page = 'list'; renderTitle(); }
 
 // ---- a stage begins and ends ----
 // The ships of the fleet: the bundled Dreadnought under its class's own name (the list keeps its own row; the 3D model is the example's).
@@ -26093,36 +26093,45 @@ const campHelming = () => !!(trial.on && trial.rts && !trial.rts.spectate);
 // the galaxy (星系図). Duties done at the desk (CAMP_DESK) need no world; the others start one as before. The rules and figures are Core's (Rts.campaign…).
 const CAMP_DESK = {refit: campRefit, yard: () => { camp.tab = 'fleet'; campHubDraw(); }, ground: campGround, newbuild: campNewbuild, arms: campArms, station: campStation, free: () => { camp.tab = 'main'; campHubDraw(); }};
 const campNo = k => R.CAMPAIGN_STAGES.indexOf(k), campAtBase = st => !!st && campNo(st.stage) >= campNo('refit');
-function campHub(slot, tab = 'main') { camp.slot = slot;camp.st = campSlots()[slot];if (!camp.st) { campTitle(); return; }if (camp.st.stage === 'refit' && !camp.st.flags.special) { camp.st.budget.special = R.CAMPAIGN_REFIT.special; camp.st.flags.special = true; campSave(slot, camp.st); }if (camp.st.stage === 'free') { const d = R.campaignDeliver(camp.st); if (d) { camp.st.log.push({t: Date.now(), text: `新造艦 ${d.name} が任務群に加わった`}); campSave(slot, camp.st); toast(`新造艦 ${esc(d.name)} が完成し任務群に加わりました`); } }camp.tab = tab;camp.sent = null;showTitle();Object.assign(titleState, {mode: 'campaign', panel: 'campaign'});camp.page = 'hub';renderTitle(); }
+function campHub(slot, tab = 'main') { camp.slot = slot;camp.st = campSlots()[slot];if (!camp.st) { campTitle(); return; }if (camp.st.stage === 'refit' && !camp.st.flags.special) { camp.st.budget.special = R.CAMPAIGN_REFIT.special; camp.st.flags.special = true; campSave(slot, camp.st); }if (camp.st.stage === 'free') { const d = R.campaignDeliver(camp.st); if (d) { camp.st.log.push({t: Date.now(), text: `新造艦 ${d.name} が任務群に加わった`}); campSave(slot, camp.st); toast(`新造艦 ${esc(d.name)} が完成し任務群に加わりました`); } }camp.tab = tab;camp.sent = null;showTitle();Object.assign(titleState, {mode: 'top', panel: 'campaign'});camp.page = 'hub';renderTitle(); }
 function campHubDraw() { if (camp.page === 'hub' && titleState.panel === 'campaign') renderTitle(); }
 const campShipState = (st, sh) => st.yard.some(y => y.kind === 'spare' && y.ship.id === sh.id) ? '交代艦' : String(sh.key).startsWith('save:') ? st.designs.find(d => d.key === sh.key)?.kind === 'newbuild' ? '新造艦' : '改修済み' : '就役中';
 const campDesignRow = kind => camp.st?.designs.find(d => d.kind === kind);
+// 2026-12-30 The next duty over its picture, its start at the top right, and four things to look at beside it: the ships (with the designs made for them), the new ship, the galaxy, the duties done.
+const CAMP_TABS = {fleet: '艦隊', project: '新造艦', map: '星系図', done: '終えた任務'};
+const campHome = () => Galaxy.BY[R.CAMPAIGN_OPENING.region]?.name || 'クワット';
 function campHubHTML() {
- const st = camp.st, tab = camp.tab, ready = campReady(st.stage), last = st.log[st.log.length - 1];
- const tabs = [['main', '拠点'], ['fleet', '編成'], ['design', '設計'], ...(st.stage === 'newbuild' || campDesignRow('newbuild') ? [['project', '新造艦']] : []), ['map', '星系図']];
- return `${winHead('キャンペーン · 拠点', '<button type="button" class="btn ghost sm" data-camp="continue">記録の一覧</button>')}
- <div class="seg camp-tabs" role="group">${tabs.map(([k, n]) => `<button type="button" data-camp="tab:${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>
- ${({main: campHubMain, fleet: campHubFleet, design: campHubDesign, project: campHubProject, map: campHubMap}[tab] || campHubMain)(st, ready, last)}`;
+ const st = camp.st, tab = CAMP_TABS[camp.tab] ? camp.tab : 'main', ready = campReady(st.stage), free = st.stage === 'free';
+ if (tab !== 'main') return `${winHead(CAMP_TABS[tab])}<div class="cp-body cp-page ${tab}">${({fleet: campHubFleet, project: campHubProject, map: campHubMap, done: campHubDone})[tab](st)}</div>`;
+ const go = free ? '<button type="button" class="fm-b pr" data-camp="tab:done">任務を選ぶ</button>' : `<button type="button" class="fm-b pr" data-camp="go"${ready ? '' : ' disabled'}>任務を始める</button>`;
+ return `${winHead(`${esc(campHome())}の拠点`, `<span class="sp"></span><small class="cp-money">予算 ${fCr(st.budget.special)}</small>${go}`)}<div class="cp-body">${campHubMain(st, ready)}</div>`;
 }
-function campHubMain(st, ready, last) {
- return `<div class="camp-next"><small>次の任務</small><b>${esc(campStageName(st.stage))}</b><p class="note">${ready ? T(R.CAMPAIGN_STAGE_INFO[st.stage].note || '') : 'この段階は準備中です。'}</p>${st.stage === 'free' ? '' : ready ? `<button type="button" class="btn primary tgo" data-camp="go">始める</button>` : ''}</div>
- <dl class="camp-dl"><dt>議長特別予算</dt><dd>${fCr(st.budget.special)}</dd><dt>任務群</dt><dd>${R.campaignShips(st).length} 隻</dd><dt>工廠</dt><dd>${st.yard.filter(y => y.kind === 'refit' || y.kind === 'newbuild').length} 隻</dd></dl>
- ${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}${st.done.filter(campReady).length ? `<div class="camp-again"><span>${st.stage === 'free' ? '出られる任務' : 'もう一度遊ぶ'}</span>${st.done.filter(k => campReady(k) && (st.stage === 'free' ? ['mock', 'ground', 'patrol', 'capture'].includes(k) : !CAMP_DESK[k] || k === 'ground')).map(k => `<button type="button" class="btn sm ghost" data-camp="play:${camp.slot}:${k}">${esc(campStageName(k))}</button>`).join('')}</div>` : ''}`;
+function campHubMain(st, ready) {
+ const free = st.stage === 'free', ships = R.campaignShips(st).length, yard = st.yard.filter(y => y.kind === 'refit' || y.kind === 'newbuild').length, d = campBuildRow(), done = st.done.filter(campReplay).length, open = st.stage === 'newbuild' || !!d;
+ const tile = (k, ic, sub, off) => `<button type="button" class="cp-tile" data-camp="tab:${k}"${off ? ' disabled' : ''}>${fmIc(ic, 24)}<b>${CAMP_TABS[k]}</b><small>${sub}</small></button>`;
+ return `<div class="cp-hub"><section class="cp-next">${campPic(st.stage)}<div><small>${free ? '12の任務を終えました' : `次の任務 ${campStep(st)} / 12`}</small><b>${esc(campStageName(st.stage))}</b><p>${ready ? T(R.CAMPAIGN_STAGE_INFO[st.stage].note || '') : 'この段階は準備中です。'}</p></div></section>
+ <div class="cp-tiles">${tile('fleet', 'tg', `${num(ships)}隻${yard ? ` · 工廠に${num(yard)}隻` : ''}`)}${tile('project', 'edit', !open ? '10番目の任務から' : !d?.done ? '設計中' : d.ordered ? st.yard.some(y => y.kind === 'newbuild') ? '建造中' : '完成' : d.grant == null ? '予算の要求前' : '発注前', !open)}${tile('map', 'map', esc(Galaxy.BY[st.system]?.name || campHome()))}${tile('done', 'ok', `${num(done)}つの任務`, !done)}</div></div>`;
+}
+// The duties that can be flown again, with their pictures.
+function campHubDone(st) {
+ const list = st.done.filter(k => campReplay(k) && (st.stage !== 'free' || ['mock', 'ground', 'patrol', 'capture'].includes(k)));
+ return `${st.flags.mock ? `<p class="note">${esc(campRecordText(st.flags.mock))}</p>` : ''}<div class="cp-done">${list.map(k => `<button type="button" data-camp="play:${camp.slot}:${k}"><i>${campPic(k)}</i><b>${esc(campStageName(k))}</b></button>`).join('')}</div>`;
 }
 // 編成: the ships of the group; while the yard waits for two of them, the choice, the price and the approval, then the replacements.
+const campShipPic = sh => String(sh.key).startsWith('save:') ? shipPic(sh.key) : shipPic(R.CAMPAIGN_OPENING.design);
 function campHubFleet(st) {
  const K = R.CAMPAIGN_REFIT, d = campDesignRow('refit'), yard = st.stage === 'yard' && d?.done, sent = st.yard.filter(y => y.kind === 'refit'), choose = yard && !sent.length, pick = camp.pick || (camp.pick = new Set()), price = d?.done && R.campaignRefitPrice(d.base.build, d.build);
- const ships = R.campaignShips(st), row = sh => `<li><div><b>${esc(sh.name)}</b><small>${String(sh.key).startsWith('save:') ? `<span data-l10n-skip>${esc(st.designs.find(q => q.key === sh.key)?.name || '')}</span>` : 'ドレッドノート級重クルーザー'} · ${campShipState(st, sh)}</small></div>${choose ? `<button type="button" class="btn sm${pick.has(sh.id) ? ' primary' : ''}" data-camp="pick:${sh.id}" aria-pressed="${pick.has(sh.id)}">${pick.has(sh.id) ? '✓ 改修に出す' : '改修に出す'}</button>` : ''}</li>`;
+ const ships = R.campaignShips(st), row = sh => `<li><i class="pic">${campShipPic(sh)}</i><div><b>${esc(sh.name)}</b><small>${String(sh.key).startsWith('save:') ? `<span data-l10n-skip>${esc(st.designs.find(q => q.key === sh.key)?.name || '')}</span>` : 'ドレッドノート級重クルーザー'} · ${campShipState(st, sh)}</small></div>${choose ? `<button type="button" class="btn sm${pick.has(sh.id) ? ' primary' : ''}" data-camp="pick:${sh.id}" aria-pressed="${pick.has(sh.id)}">${pick.has(sh.id) ? '✓ 改修に出す' : '改修に出す'}</button>` : ''}</li>`;
  return `${yard ? `<p class="note">${choose ? `改修に出す艦を${K.ships}隻選び、費用を確かめて承認してください。旗艦を選んでもかまいません。` : '2隻は工廠に入りました。交代艦が到着しています。任務群に加えてください。'}</p>` : ''}
  <h3>${esc(st.fleet.ctgs[0]?.name || '任務群')}</h3><ul class="camp-slots">${ships.map(row).join('')}</ul>
  ${choose ? `<dl class="camp-dl"><dt>設計図</dt><dd data-l10n-skip>${esc(d.name)}</dd><dt>1隻の改修費</dt><dd>${fCr(price.each)}</dd><dt>${K.ships}隻分</dt><dd>${fCr(price.total)}</dd><dt>議長特別予算</dt><dd>${fCr(st.budget.special)}</dd></dl><button type="button" class="btn primary tgo" data-camp="approve"${pick.size === K.ships ? '' : ' disabled'}>${pick.size === K.ships ? '承認して工廠へ送る' : `あと ${Math.max(0, K.ships - pick.size)} 隻選んでください`}</button>` : ''}
  ${sent.length ? `<h3>工廠</h3><ul class="camp-slots">${sent.map(y => `<li><div><b>${esc(y.ship.name)}</b><small>改修中 · ${esc(campStageName(y.back))}までに戻ります</small></div><span>${fCr(y.cost)}</span></li>`).join('')}</ul>` : ''}
  ${st.yard.filter(y => y.kind === 'newbuild').map(y => `<h3>建造中</h3><ul class="camp-slots"><li><div><b data-l10n-skip>${esc(y.design.name)}</b><small>建造中 · ${esc(campStageName(y.back))}までに完成します</small></div><span>${fCr(y.cost)}</span></li></ul>`).join('')}
- ${st.yard.some(y => y.kind === 'spare' && !y.joined) ? `<h3>到着した交代艦</h3><ul class="camp-slots">${st.yard.filter(y => y.kind === 'spare' && !y.joined).map(y => `<li><div><b>${esc(y.ship.name)}</b><small>ドレッドノート級重クルーザー · Z-95 ${R.CAMPAIGN_OPENING.wing.n}機</small></div><button type="button" class="btn sm primary" data-camp="join:${y.id}">任務群に加える</button></li>`).join('')}</ul>` : ''}`;
+ ${st.yard.some(y => y.kind === 'spare' && !y.joined) ? `<h3>到着した交代艦</h3><ul class="camp-slots">${st.yard.filter(y => y.kind === 'spare' && !y.joined).map(y => `<li><div><b>${esc(y.ship.name)}</b><small>ドレッドノート級重クルーザー · Z-95 ${R.CAMPAIGN_OPENING.wing.n}機</small></div><button type="button" class="btn sm primary" data-camp="join:${y.id}">任務群に加える</button></li>`).join('')}</ul>` : ''}${campHubDesign(st)}`;
 }
 function campHubDesign(st) {
  const rows = st.designs.filter(d => d.done);
- return `<p class="note">任務で作った設計図です。設計そのものは「設計図」の一覧にも保存されます。</p>${rows.length ? `<ul class="camp-slots">${rows.map(d => `<li><div><b data-l10n-skip>${esc(d.name)}</b><small>建造費 ${fCr(d.build)}</small></div>${['refit', 'newbuild'].includes(d.kind) ? `<button type="button" class="btn sm" data-camp="edit:${d.kind}">開く</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">まだ設計図はありません。</p>'}`;
+ return rows.length ? `<h3>任務で作った設計図</h3><ul class="camp-slots">${rows.map(d => `<li><i class="pic">${shipPic(d.key)}</i><div><b data-l10n-skip>${esc(d.name)}</b><small>建造費 ${fCr(d.build)}</small></div>${['refit', 'newbuild'].includes(d.kind) ? `<button type="button" class="btn sm" data-camp="edit:${d.kind}">開く</button>` : ''}</li>`).join('')}</ul>` : '';
 }
 function campHubMap(st) { setTimeout(() => { const el = $('#titlePanel .gm[data-gm="camp"]');if (!el) return;const at = Galaxy.BY[st.system] || Galaxy.BY[R.CAMPAIGN_OPENING.region];gmBind('camp', el);[GMAP.camp.cx, GMAP.camp.cy] = gmP(at.at);GMAP.camp.z = 3;gmApply('camp'); }, 0);if (GMAP.camp) GMAP.camp.root = null;(GMAP.camp || (GMAP.camp = {cx: 90, cy: 100, z: 3})).era = 'cw';return `<p class="note">任務群は<b>${esc(Galaxy.BY[R.CAMPAIGN_OPENING.region]?.name || 'クワット')}</b>の基地にいます。</p><div class="camp-map">${galMapHTML('camp')}</div>`; }
 function campHubAct(k, v) {

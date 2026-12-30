@@ -17299,3 +17299,27 @@ Object.assign(root.KS_EN.messages,{
  "指定なし（{0}時間）": "Not set ({0} hours)"
 });
 })(typeof window!=='undefined'?window:globalThis);
+// <campaign-screens-2026-12-30> the campaign's records and its base (docs/campaign-screens-2026-12-30.md)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "空いている記録": "Empty record",
+ "12の任務を順に進めます": "Twelve missions, one after another",
+ "新しい版か、壊れた記録です": "Damaged, or from a newer version",
+ "初めからやり直す": "Start again",
+ "記録 {0}のほかの操作": "More for record {0}",
+ "{0}の拠点": "{0} base",
+ "予算 {0}": "Budget {0}",
+ "任務を始める": "Start mission",
+ "任務を選ぶ": "Choose a mission",
+ "次の任務 {0} / 12": "Next mission {0} / 12",
+ "12の任務を終えました": "All twelve missions done",
+ "終えた任務": "Missions done",
+ "{0}隻 · 工廠に{1}隻": "{0} ships \u00b7 {1} at the yard",
+ "工廠に{0}隻": "{0} at the yard",
+ "10番目の任務から": "From the tenth mission",
+ "完成": "Finished",
+ "予算の要求前": "Budget not asked yet",
+ "発注前": "Not ordered yet",
+ "{0}つの任務": "{0} missions",
+ "任務で作った設計図": "Designs made in missions"
+});
+})(typeof window!=='undefined'?window:globalThis);

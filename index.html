@@ -1147,9 +1147,8 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 .vtut{position:fixed;z-index:58;left:max(12px,var(--sa-left,0px));top:max(58px,calc(var(--sa-top,0px) + 50px));width:min(340px,calc(100% - 24px));max-height:calc(100% - 150px)}
 .vtut.min{width:auto;max-width:min(440px,52cqw);flex-wrap:nowrap}
 .camp-slots{list-style:none;margin:0;padding:0;display:grid;gap:8px}.camp-slots li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border:1px solid var(--line-2);border-radius:13px;background:var(--panel-2);padding:10px 12px}.camp-slots li>div:first-child{display:grid;gap:2px;min-width:0}.camp-slots small{color:var(--muted)}.camp-slots .note{margin:0;flex-basis:100%}
-.camp-acts,.camp-again{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.camp-again{flex-basis:100%;font-size:12px}
-body.gnd-on .vtut{z-index:69}body.gnd-on .vth{z-index:68}.camp-tabs{display:flex;margin:4px 0 10px}.camp-tabs button{flex:1}.camp-next{border:1px solid var(--line-2);border-radius:13px;background:var(--panel-2);padding:10px 14px;display:grid;gap:4px}.camp-next small{color:var(--muted)}.camp-next b{font-size:17px}.camp-next p{margin:0}.camp-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0}.camp-dl dt{color:var(--muted)}.camp-dl dd{margin:0;text-align:right;font-family:var(--font-mono)}.camp-map{height:min(420px,60cqh);border:1px solid var(--line-2);border-radius:10px;overflow:hidden}.camp-map .gm{height:100%}
-.camp-plan li{opacity:.6}.camp-plan li.on{opacity:1;font-weight:600}.camp-plan small{margin-left:8px;font-weight:400}
+.camp-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+body.gnd-on .vtut{z-index:69}body.gnd-on .vth{z-index:68}.camp-next{border:1px solid var(--line-2);border-radius:13px;background:var(--panel-2);padding:10px 14px;display:grid;gap:4px}.camp-next small{color:var(--muted)}.camp-next b{font-size:17px}.camp-next p{margin:0}.camp-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0}.camp-dl dt{color:var(--muted)}.camp-dl dd{margin:0;text-align:right;font-family:var(--font-mono)}.camp-map{height:min(420px,60cqh);border:1px solid var(--line-2);border-radius:10px;overflow:hidden}.camp-map .gm{height:100%}
 .camp-box{position:fixed;z-index:59;left:50%;bottom:max(18px,calc(var(--sa-bottom,0px) + 12px));transform:translateX(-50%);box-sizing:border-box;width:min(640px,calc(100% - 24px));background:rgba(12,19,24,.94);border:1px solid var(--line-2);border-radius:16px;padding:12px 16px;display:grid;gap:6px;color:var(--hud-fg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .camp-box[hidden],.camp-sheet[hidden]{display:none!important}.camp-who{margin:0;font:700 12.5px var(--font-ui);color:var(--accent)}.camp-line{margin:0;font-size:15px;line-height:1.7}.camp-line b{color:var(--accent)}
 .camp-foot{display:flex;gap:6px;align-items:center;justify-content:flex-end}.camp-foot span{flex:1;font:12px var(--font-mono);color:var(--hud-dim)}
@@ -1390,7 +1389,6 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 .sc-check{display:flex!important;align-items:center;gap:6px!important;font-size:12.5px!important;color:var(--fg)!important;min-height:44px}
 .sc-file{position:relative;cursor:pointer;display:inline-flex;align-items:center}
 .sc-paste summary{cursor:pointer;font-size:12.5px;font-weight:700;min-height:44px;display:flex;align-items:center}.sc-paste textarea{width:100%;box-sizing:border-box;font:12px var(--font-mono);background:var(--panel-2);color:var(--fg);border:1px solid var(--line-2);border-radius:6px;margin:4px 0}
-.camp-plan{margin:4px 0 8px 1.2em;padding:0;font-size:13px;color:var(--fg);display:grid;gap:3px}
 </style>
 <script>
 /* v15.3 Phones show fleet and flight sideways however they are held. With the page
@@ -1485,11 +1483,6 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
           <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>練習</b><span>最初の画面に戻る</span></button>
           <button type="button" class="tmenu" data-tut="start" disabled><b>設計の練習</b><span>ごく簡素なインペリアル級を順番に作って操作を覚える</span></button>
           <button type="button" class="tmenu" data-vtut="start" disabled><b>艦隊戦の練習</b><span>小さな艦隊戦で、命令・作戦図と戦術図・補給線・航行不能艦の処置を順に覚える</span></button>
-        </div>
-        <div class="tmenu-group" data-tgroup="campaign" hidden>
-          <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>キャンペーン</b><span>最初の画面に戻る</span></button>
-          <button type="button" class="tmenu" data-camp="new" disabled><b>初めから</b><span>新しいキャンペーンを始める</span></button>
-          <button type="button" class="tmenu" data-camp="continue" disabled><b>続きから</b><span id="campSaved">保存されたキャンペーンはありません</span></button>
         </div>
         <div class="tmenu-group" data-tgroup="design" hidden>
           <button type="button" class="tmenu tback" data-title-mode="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b>設計</b><span>最初の画面に戻る</span></button>
