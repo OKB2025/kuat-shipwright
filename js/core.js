@@ -524,7 +524,7 @@ const TECH_KIND=Object.freeze({gen:'reactor',aux:'reactor',engine:'drive',engine
  vls:'guns',shellMag:'guns',capacitor:'guns',sbeam:'guns',slaser:'guns',hion:'guns',bombBay:'guns',command:'control',firecontrol:'control',sensor:'control',scanner:'control',automation:'control',cockpit:'control',astromech:'control',droidbrain:'control',navComputer:'control',targetComputer:'control',gateControl:'control'});
 const techGenValid=g=>Number.isInteger(g)&&g>=1&&g<=TECH_GENS.length;
 // What may carry a generation: every part of equipment and every fit; not the structures, wings, wheels, legs and mounts, nor a retired part's stand-in.
-function techGenCarrier(list,x){return list==='fits'?!!FITS[x?.k]:list==='parts'&&!!PARTS[x?.k]&&(!isShapeKind(x.k)||x.k==='thruster')&&x.k!=='obsolete';}
+function techGenCarrier(list,x){return list==='fits'?!!FITS[x?.k]:list==='parts'&&!!PARTS[x?.k]&&(!isShapeKind(x.k)||x.k==='thruster'||x.k==='crane')&&x.k!=='obsolete';}
 function techGenKind(x){const k=x?.k,d=FITS[k];if(PARTS[k])return TECH_KIND[k]||'support';return d?.cat==='b'?'control':'guns';}
 // The generation written on x, 0 when none is: what is copied and saved. techGenOf is the one it counts as: never none; an engine with the old drive (0.7 of the thrust, as the first's) is of the first.
 function techGenGiven(x){return techGenValid(x?.techGen)?x.techGen:0;}
@@ -534,7 +534,7 @@ function techGenOwner(ship,p){return ship&&(p?._zone||p&&p.techGen===undefined&&
 // The factor of a part's or fit's hands aboard this design. A small craft or a ground vehicle (isCraft) is manned by its seats, which meet the sources as they are: no generation changes them.
 function techGenHands(x,ship){const o=techGenOwner(ship,x);return ship&&isCraft(ship)?1:techGenK(x,'crew',o);}
 // What a generation changes of a part or fit besides its price: 'crew' (it has hands of its own, and they are not automated: command and control posts are a share of the others') and 'power' (it takes energy, or a reactor fuel).
-const TECH_DRAWS=new Set(['gen','aux','engine','engineCore','shield','localShield','hyper','hdis','fuel','automation','sbeam','slaser','hion','gravityWell','gravityWellNew','gateProj','planetProj']),TECH_HANDS=new Set(['gen','aux','engine','shield','hyper','hdis','fuel','hangar','sbeam','slaser','hion','gravityWell','gravityWellNew','gateProj','planetProj','mooring']);
+const TECH_DRAWS=new Set(['gen','aux','engine','engineCore','shield','localShield','hyper','hdis','fuel','automation','sbeam','slaser','hion','gravityWell','gravityWellNew','gateProj','planetProj','crane']),TECH_HANDS=new Set(['gen','aux','engine','shield','hyper','hdis','fuel','hangar','sbeam','slaser','hion','gravityWell','gravityWellNew','gateProj','planetProj','mooring','crane']);
 function techGenUses(x,ship=null){const k=x?.k,seats=!!ship&&isCraft(ship);if(PARTS[k])return {crew:!seats&&TECH_HANDS.has(k)&&crewProfileKey(x)==='manual',power:k==='engine'&&x.machineryId!=null&&x.machineryId!==x.id?false/* its machinery, a part of its own, takes the power */:TECH_DRAWS.has(k)||PARTS[k].power>0||CRAFT_SYSTEMS.power[k]>0};const d=FITS[k]?fitSpec(x):null;return {crew:!seats&&!!d&&!FITS[k].craft&&d.cat==='w'&&(d.crew>0||k==='shipMsl')&&crewProfileKey(x)==='manual',power:!!d&&d.power>0};}
 // The factor of x's own generation (or of owner's, for a room the design makes) for 'cost', 'crew' or 'power'.
 function techGenK(x,what,owner=x){return PARTS[x?.k]&&!techGenCarrier('parts',x)/* a structure has none */||what==='crew'&&crewProfileKey(owner)!=='manual'?1:TECH_FACTORS[techGenKind(x)][what][techGenOf(owner)-1];}
@@ -567,7 +567,7 @@ function crewHousing(habV,officers,ratings){const oV=officerVolume(),rV=personVo
  return {officers:o,ratings:r,officerRooms:o,ratingRooms:Math.ceil(r/CREW_ROOM.people),officersHoused:oIn,ratingsHoused:rIn,officerShort:o-oIn,ratingShort:r-rIn,officerRoomsHeld:oIn,ratingRoomsHeld:Math.ceil(rIn/CREW_ROOM.people),capacity:oIn+rCap,aboard:oIn+rIn,freeV:Math.max(0,left-rIn*rV)};}
 function isShapeKind(k){return k==='struct'||k==='wing'||k==='solarPanel'||k==='thruster'/* 2026-12-08 #81 */||isRoundPart({k});}
 function isShapePart(p){return isShapeKind(p?.k);}
-function isRoundPart(p){return isGearPart(p)||p?.k==='traverse'||p?.k==='strut';}
+function isRoundPart(p){return isGearPart(p)||p?.k==='traverse'||p?.k==='strut'||p?.k==='crane'/* 2026-12-30 a dock crane: its own shape, seated on a face as they are */;}
 function isGearPart(p){return p?.k==='actuator'||p?.k==='wheel';}/* what a vehicle stands on; a traverse mount only turns what is set on it */
 function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse'||p?.k==='strut';}/* 2026-12-24: turns the parts that belong to it (Motion); 2026-12-27 a landing strut pushes them out along its axis */
 function isStructuralPart(p){return p?.k==='struct'||isRoundPart(p);}
@@ -977,6 +977,7 @@ const LIST_PRESETS=Object.freeze([
  {id:'cargoContainer',name:'貨物コンテナ',sub:'中が貯蔵区画の箱。大きさも中身も選べる',k:'struct',part:{zoneFill:'storage'}},
  {id:'landingPad',name:'離着陸場',sub:'上に艦や機体が降りる構造物',k:'struct',part:{pad:{mpa:100}}},
  {id:'ringCrane',name:'リング型クレーン',sub:'造船台の艦を囲む輪。内側へ腕が伸びる構造物',k:'struct',part:{form:'mesh',s:[20,120,120],mesh:RING_CRANE}},
+ {id:'dockLattice',name:'ドック用の格子',sub:'艦を囲む作業用の格子。長さ・高さ・目の細かさを選べる',k:'struct',part:{form:'box',s:[1000,20,400],truss:{pitch:100,bar:13},paint:'#8c1a0c'}},/* 2026-12-30 */
  {id:'quayCrane',name:'岸壁クレーン',sub:'造船台の上へ長い梁を伸ばす。4本脚の塔に載る構造物',k:'struct',part:{form:'mesh',s:YARD_PARTS.quayCrane.size,mesh:YARD_PARTS.quayCrane.mesh}},
  {id:'portalCrane',name:'門形クレーン',sub:'造船台をまたぐ門。2本の梁を荷の台が走る構造物',k:'struct',part:{form:'mesh',s:YARD_PARTS.portalCrane.size,mesh:YARD_PARTS.portalCrane.mesh}},
  {id:'wharf',name:'埠頭',sub:'端の丸い、水から立つ石の岸壁。上は平ら',k:'struct',part:{form:'mesh',s:YARD_PARTS.wharf.size,mesh:YARD_PARTS.wharf.mesh}},
@@ -1097,11 +1098,12 @@ const craftPartCrew=p=>partVolume(p)*(PARTS[p.k]?.crew||0)/1000;
 // converter the heat it converts (its capacity), any other part PARTS[k].power × volume. A shield generator takes its base persons only
 // (user 2026-12-11「伝達エネルギーから外す」: its refill draws the whole plant). A weapon's charge is counted by the fits (fitCrewBase).
 function partCrewBase(ship,p,engineSeen){
- const k=p?.k,d=PARTS[k],own=p?._zone||(p&&p.crewProfile===undefined&&p.windowId!=null)?ship:p/* a zone's room, and a room the design makes itself (a window's command bay: windowId), take the ship's profile — not the window fit's (physics review 2026-12-11). Any other part without a profile is manual, whatever the ship's */,prof=crewProfileOf(own),V=partVolume(p);if(!d||isShapePart(p)||p.turretRoom||!(V>0))return null;
+ const k=p?.k,d=PARTS[k],own=p?._zone||(p&&p.crewProfile===undefined&&p.windowId!=null)?ship:p/* a zone's room, and a room the design makes itself (a window's command bay: windowId), take the ship's profile — not the window fit's (physics review 2026-12-11). Any other part without a profile is manual, whatever the ship's */,prof=crewProfileOf(own),V=partVolume(p);if(!d||isShapePart(p)&&k!=='crane'||p.turretRoom||!(V>0))return null;
  let role=null,base=0,transferW=0;
  if(k==='command'){role='command';base=V*prof.commandPerM3;}
  else if(k==='firecontrol'||k==='sensor'||k==='scanner'){role='control';base=V*prof.controlPerM3;}
  else if(k==='gateControl'){role='control';base=V*prof.controlPerM3;}
+ else if(k==='crane'){role='deckCrew';base=machineryCrewBase(prof,V);transferW=craneFigures(p).powerW;}/* 2026-12-30 */
  else if(k==='gateProj'||k==='planetProj'||k==='mooring'){role='engineering';base=machineryCrewBase(prof,V);}/* 2026-12-27 as a shield generator */
  else if(isReactor(p)){role='engineering';base=machineryCrewBase(prof,V);transferW=ratedReactorPower(p);}
  else if(k==='engine'){role='engineering';base=machineryCrewBase(prof,V);const spec=resolveEngineSpec(p,ship),key=spec?.machineryId??('p'+p.id);if(spec?.valid&&!(engineSeen&&engineSeen.has(key))){engineSeen?.add(key);transferW=spec.ratedInputW||0;}}
@@ -2514,7 +2516,7 @@ function v3HatchGrid(ship, h) {
 
 // ---------- heightfield (fast occupancy for fire arcs and bridge view) ----------
 function heightfield(ship) {
-  const c = cache(ship), key = heldText(ship,'heightfield',() => JSON.stringify(ship.parts.filter(p => isShapePart(p)).map(p => [p.k,p.c,p.s,p.taper,p.form,p.angles,p.surfaceNormal,p.pitch,p.roll,p.yaw,p.offsetX,p.offsetZ,p.skinAsset,p.arcInner,p.arcStart,p.arcSweep,...(p.hoop?[p.hoop]:[])/* 2026-12-27 */,p.loft,p.outline,p.mesh,p.panelFold,p.panelKnee,p.deckSlope,p.ridge,p.foreWidth,p.aftWidth,p._apertures,p.hullProfile,p.hullData,p.hullMirrorZ])));
+  const c = cache(ship), key = heldText(ship,'heightfield',() => JSON.stringify(ship.parts.filter(p => isShapePart(p)).map(p => [p.k,p.c,p.s,p.taper,p.form,p.angles,p.surfaceNormal,p.pitch,p.roll,p.yaw,p.offsetX,p.offsetZ,p.skinAsset,p.arcInner,p.arcStart,p.arcSweep,...(p.hoop?[p.hoop]:[])/* 2026-12-27 */,...(p.arm||p.truss?[p.arm||p.truss]:[])/* 2026-12-30 */,p.loft,p.outline,p.mesh,p.panelFold,p.panelKnee,p.deckSlope,p.ridge,p.foreWidth,p.aftWidth,p._apertures,p.hullProfile,p.hullData,p.hullMirrorZ])));
   if (c.hf && c.hfKey === key) return c.hf;
   const g = hullGeo(ship), hp = ship.hull;
   let zmax = hp.W / 2, x0 = 0, x1 = hp.L,z0;
@@ -3583,7 +3585,7 @@ addComp('traverse','旋回台','box',PARTS.struct.dens,[164,156,140],'shape','�
 // 2026-12-27 (user「艦船を実際に着陸できるようにしてこのアクラメイターを使えるようにして入れ込んで」; docs/ship-landing-2026-12-27.md): the leg a ship stands on. A round column sunk in the hull, its outer end flush with the skin; it
 // slides out along its axis with what is set on its end (a foot, a door) or what its designer chose (p.motion.members), another strut among it: struts in a row are one telescopic leg. Of the structure's material as the joints above.
 addComp('strut','着陸脚','box',PARTS.struct.dens,[138,146,156],'shape','艦や機体が地面に立つための、伸び縮みする円形の脚。船体に沈めて据え、着陸する時に外へ伸びる。先に置いた足や扉も一緒に出る。支えられる重さは、柱の太さと足の広さで決まる。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
-const ROUND_PARTS=Object.freeze({actuator:Object.freeze({defaultSize:Object.freeze([1,1,.6])}),wheel:Object.freeze({defaultSize:Object.freeze([1,1,.4])}),traverse:Object.freeze({defaultSize:Object.freeze([1,1,.3])}),strut:Object.freeze({defaultSize:Object.freeze([4,4,12])})});
+const ROUND_PARTS=Object.freeze({actuator:Object.freeze({defaultSize:Object.freeze([1,1,.6])}),wheel:Object.freeze({defaultSize:Object.freeze([1,1,.4])}),traverse:Object.freeze({defaultSize:Object.freeze([1,1,.3])}),strut:Object.freeze({defaultSize:Object.freeze([4,4,12])}),crane:Object.freeze({defaultSize:Object.freeze([1,1,1])/* its own shape gives it (craneSize) */})});
 // 2026-12-27 (user「ヘイルファイアの車輪が車輪と認識されてなくて走れない。このタイプの車輪を作れるようにしてそれに直して」; docs/hoop-wheel-2026-12-27.md): a wheel without a hub. p.hoop: the inner diameter as a share of the outer one;
 // without it a wheel is the plain disc it was. Its shape is the closed solid of the rim alone, so its volume and mass, its armour, what touches it, what strikes it and what stands in its opening all go by the rim. sides: corners round it; the
 // tread's edges are cut off by chamfer of the rim's thickness toward the axle, and along the axle by lip of that, at most edge of the width.
@@ -3604,11 +3606,107 @@ function hoopMesh(p){
  for(let j=0;j<n;j++)for(let k=0;k<m;k++){const a=j*m+k,b=j*m+(k+1)%m,g=(j+1)%n*m;f.push([a,b,g+k],[b,g+(k+1)%m,g+k]);}
  p._hoopMesh={key,mesh:{v,f}};return p._hoopMesh.mesh;
 }
+// 2026-12-30 (user「赤い格子とクレーンはドック用パーツとして独立化して実装して」; docs/dock-parts-2026-12-30.md) ---------- the dock's lattice and its crane ----------
+// The lattice is a structure (p.truss): straight bars in three directions over its length and height, crossing at nodes, with a hub on each. pitch: m between nodes (what fits the length and the height best is taken), bar: a bar's width in m; the part's width is the bars' depth.
+// It is a structure like any other: its mass, its price, what touches it and what strikes it go by the bars alone, and one looks and passes between them.
+const TRUSS=Object.freeze({pitch:Object.freeze([.5,2000]),bar:Object.freeze([.02,.45])/* in shares of the pitch */,def:Object.freeze({pitch:100,bar:13}),most:600/* meshes in all: of more, all of them are larger */,hub:.23/* a hub's radius, in shares of the pitch */,bars:.84/* the bars' depth in shares of the part's: the hubs stand proud of them */,shade:.3,lines:48});
+function normalizeTruss(q){if(!q||typeof q!=='object')return null;const pitch=clamp(Number.isFinite(q.pitch)?q.pitch:TRUSS.def.pitch,...TRUSS.pitch);return {pitch,bar:clamp(Number.isFinite(q.bar)?q.bar:pitch*.13,pitch*TRUSS.bar[0],pitch*TRUSS.bar[1])};}
+function isTruss(p){return p?.k==='struct'&&p.form==='box'&&!!p.truss;}
+// How the bars lie: rows and columns of the net, the step along it and up it, half the bars' width and depth (m).
+function trussNet(p){const [L,D,H]=p.s,t=normalizeTruss(p.truss),k=Math.sqrt(3)/2,pitch=Math.max(t.pitch,Math.sqrt(L*H/k/TRUSS.most),L/TRUSS.most,H/k/TRUSS.most),rows=Math.max(1,Math.round(H/(pitch*k))),cols=Math.max(1,Math.round(L/pitch)),w=Math.min(t.bar,L/cols*.45,H/rows*.45);return {rows,cols,dx:(L-w)/cols,dy:(H-w)/rows,w,d:D,L:L-w,H:H-w};}
+const trussNodes=q=>{const out=[];for(let j=0;j<=q.rows;j++)for(let i=0;i<(j%2?q.cols:q.cols+1);i++)out.push([(i+(j%2?.5:0))*q.dx-q.L/2,j*q.dy-q.H/2,i,j]);return out;};
+// The bars from end to end: [x0, y0, x1, y1].
+function trussBars(q){
+ const at=(i,j)=>[(i+(j%2?.5:0))*q.dx-q.L/2,j*q.dy-q.H/2],n=j=>j%2?q.cols:q.cols+1,ok=(i,j)=>j>=0&&j<=q.rows&&i>=0&&i<n(j),out=[];
+ for(let j=0;j<=q.rows;j++)if(n(j)>1)out.push([...at(0,j),...at(n(j)-1,j)]);
+ for(const s of [0,1]){const up=(i,j)=>[s?(j%2?i+1:i):(j%2?i:i-1),j+1],seen=new Set();for(let j=0;j<=q.rows;j++)for(let i=0;i<n(j);i++){if(seen.has(i+','+j))continue;let e=[i,j];for(;;){const g=up(...e);if(!ok(...g))break;e=g;seen.add(g.join());}if(e[1]>j)out.push([...at(i,j),...at(...e)]);}}
+ return out;
+}
+// Its solid: a bar is a flat box; hubs apart, from .hub on in the list of faces.
+// Their outlines, within the part: four corners each.
+function trussQuads(q,[L,,H]){const h=q.w/2;return trussBars(q).map(([a,b,c,d])=>{const l=Math.hypot(c-a,d-b),n=[-(d-b)/l*h,(c-a)/l*h];return [[a-n[0],b-n[1]],[c-n[0],d-n[1]],[c+n[0],d+n[1]],[a+n[0],b+n[1]]].map(([x,y])=>[clamp(x,-L/2,L/2),clamp(y,-H/2,H/2)]);});}
+const trussHubAt=(q,i,j)=>j>0&&j<q.rows&&i>0&&i<(j%2?q.cols-1:q.cols),trussHub=(q,x,y)=>{const r=Math.min(q.dx,q.dy)*TRUSS.hub;return [0,1,2,3,4,5].map(a=>[x+Math.cos((a+.5)*Math.PI/3)*r,y+Math.sin((a+.5)*Math.PI/3)*r]);};
+function trussMesh(p){
+ const key=JSON.stringify([p.s,p.truss]),old=p._trussMesh;if(old?.key===key)return old.mesh;
+ const q=trussNet(p),[L,D,H]=p.s,v=[],f=[],put=(x,y,z)=>v.push([x/L,y/H,z/D])-1;
+ for(const P of trussQuads(q,p.s)){const i=v.length;
+  for(const z of [-D/2*TRUSS.bars,D/2*TRUSS.bars])for(const [x,y] of P)put(x,y,z);f.push([i+4,i+5,i+6,i+7],[i,i+3,i+2,i+1],[i,i+1,i+5,i+4],[i+1,i+2,i+6,i+5],[i+2,i+3,i+7,i+6],[i+3,i,i+4,i+7]);}
+ const hub=f.length;for(const [x,y,i,j] of trussNodes(q)){if(!trussHubAt(q,i,j))continue;const k=v.length;for(const z of [-D*.5,D*.5]){for(const [a,b] of trussHub(q,x,y))put(a,b,z*.95);put(x,y,z);}
+  for(let a=0;a<6;a++){const b=(a+1)%6;f.push([k+7+a,k+7+b,k+13],[k+b,k+a,k+6],[k+a,k+b,k+7+b,k+7+a]);}}
+ p._trussMesh={key,mesh:{v,f},hub};return p._trussMesh.mesh;
+}
+function trussHubFaces(p){trussMesh(p);return p._trussMesh.hub;}
+const trussTriangleCount=p=>trussMesh(p).f.reduce((n,f)=>n+f.length-2,0);
+// Whether a point is in a bar or a hub: at most one bar of each direction lies there (those through the nearest nodes), and it ends where its outline does.
+const trussLine=(q,s,x,y)=>s?Math.round((x+s*y*q.dx/2/q.dy)/q.dx):Math.round(y/q.dy);
+const inTrussOutline=(P,x,y)=>{let a=false,b=false;for(let i=0;i<P.length;i++){const u=P[i],v=P[(i+1)%P.length],c=(v[0]-u[0])*(y-u[1])-(v[1]-u[1])*(x-u[0]);if(c>1e-9)a=true;else if(c<-1e-9)b=true;}return !(a&&b);};
+function inTruss(p,at){
+ const l=localStruct(p,at);if(Math.abs(l[2])>p.s[1]/2+1e-9||Math.abs(l[0])>p.s[0]/2+1e-9||Math.abs(l[1])>p.s[2]/2+1e-9)return false;
+ trussMesh(p);const o=p._trussMesh,q=o.net||=trussNet(p),x=l[0]+q.L/2,y=l[1]+q.H/2,z=Math.abs(l[2])/q.d;if(!o.lines){const Q=trussQuads(q,p.s);o.lines=new Map(trussBars(q).map(([a,b,c,d],i)=>{const s=b===d?0:c>a?-1:1;return [s+':'+trussLine(q,s,(a+c)/2+q.L/2,(b+d)/2+q.H/2),Q[i]];}));}
+ if(z<=TRUSS.bars/2+1e-9)for(const s of [0,-1,1]){const P=o.lines.get(s+':'+trussLine(q,s,x,y));if(P&&inTrussOutline(P,l[0],l[1]))return true;}
+ const j=Math.round(y/q.dy),i=Math.round(x/q.dx-(j%2?.5:0));return z<=.475&&trussHubAt(q,i,j)&&inTrussOutline(trussHub(q,(i+(j%2?.5:0))*q.dx-q.L/2,j*q.dy-q.H/2),l[0],l[1]);
+}
+// The share of the triangles' volume that is its own: bars that cross are counted twice there, and a hub over them again. What the bars (and the bars with the hubs) cover is taken along lines through the net, .lines to a row, so that no solid of a thousand crossing bodies is made for it.
+const TRUSS_SHARES=new Map();
+function trussSolidShare(p){
+ const key=JSON.stringify([p.s,p.truss]),old=TRUSS_SHARES.get(key);if(old!=null)return old;const q=trussNet(p),bars=trussQuads(q,p.s),hubs=trussNodes(q).filter(([,,i,j])=>trussHubAt(q,i,j)).map(([x,y])=>trussHub(q,x,y)),area=P=>{let a=0;for(let i=0;i<P.length;i++){const u=P[i],v=P[(i+1)%P.length];a+=u[0]*v[1]-v[0]*u[1];}return Math.abs(a)/2;};
+ const at=[...new Set([...bars,...hubs].flatMap(P=>P.map(v=>Math.round(v[1]*1e6)/1e6)))].sort((a,b)=>a-b),fine=q.dy/TRUSS.lines,rows=[];/* a line's height, what of the net it stands for */
+ for(let i=1;i<at.length;i++){const m=Math.max(1,Math.ceil((at[i]-at[i-1])/fine)),h=(at[i]-at[i-1])/m;for(let j=0;j<m;j++)rows.push({y:at[i-1]+(j+.5)*h,h,l:[]});}const from=y=>{let a=0,b=rows.length;while(a<b){const m=a+b>>1;if(rows[m].y<y)a=m+1;else b=m;}return a;};
+ for(const P of [...bars,...hubs]){const hi=Math.max(...P.map(v=>v[1]));for(let i=from(Math.min(...P.map(v=>v[1])));i<rows.length&&rows[i].y<=hi;i++){const y=rows[i].y;let a=Infinity,b=-Infinity;for(let e=0;e<P.length;e++){const u=P[e],v=P[(e+1)%P.length];if((u[1]<=y)===(v[1]<=y))continue;const x=u[0]+(v[0]-u[0])*(y-u[1])/(v[1]-u[1]);a=Math.min(a,x);b=Math.max(b,x);}if(b>a)rows[i].l.push([a,b]);}}
+ const cover=l=>{l.sort((a,b)=>a[0]-b[0]);let n=0,at=-Infinity;for(const [a,b] of l){n+=Math.max(0,b-Math.max(a,at));at=Math.max(at,b);}return n;};let both=0;for(const w of rows)both+=cover(w.l)*w.h;
+ const k=TRUSS.bars,hub=hubs.length?area(hubs[0])*hubs.length:0,tip=.95+.05/3,own=both*k+hub*(tip-k),raw=bars.reduce((n,P)=>n+area(P),0)*k+hub*tip,share=raw>0?clamp(own/raw,.05,1):1;
+ if(TRUSS_SHARES.size>400)TRUSS_SHARES.clear();TRUSS_SHARES.set(key,share);return share;
+}
+function setPartTruss(ship,id,spec){const p=ship?.parts?.find(q=>q.id===id);if(!p||p.k!=='struct'||p.plate||p.form==='hull')return {ok:false,why:'この構造物は格子にできません'};if(spec==null)delete p.truss;else{p.truss=normalizeTruss({...(p.truss||{pitch:Math.min(TRUSS.def.pitch,Math.max(p.s[0],p.s[2])/10)}),...spec});p.form='box';p.taper=0;for(const k of ['angles','offsetX','offsetZ','mesh','outline','loft','corner','aftWidth','foreWidth','zoneFill','pad','clamp','footing','solidArmor'])delete p[k];}ship._cache=null;return {ok:true};}
+// The crane (kind 'crane', p.arm): a foot on a face, links joints from there, a hand of three claws. links: how many pieces the arm has, each on a joint of its own; bend: ° its joints are folded by, one to this side and the next to the other, so that the hand stays before the foot;
+// lean: ° it stands over from the face's normal, toward its front; slim: its thickness in shares of its length. The length is the part's own size (craneLength), so that it is scaled like any other part. The arm is drawn as it is parked; in use it reaches every point within its length.
+// ★ slim no less than .slender allows: the limit LANDING gives a column of the same metal (its length over its radius of gyration, d / 4).
+const CRANE=Object.freeze({links:Object.freeze([2,5]),bend:Object.freeze([0,150]),lean:Object.freeze([-80,80]),slim:Object.freeze([4/123,.25]),length:Object.freeze([1,4000]),def:Object.freeze({links:2,bend:70,lean:0,slim:.036}),sides:8,hand:1.13/* what the open hand holds: a block this many times the arm's thickness a side */,swing:8.5/* s for one way of its load, for each second that a weight on a line as long as the arm takes to swing through a radian: a large arm is slow as great things are */});
+function normalizeArm(q){const D=CRANE.def,n=(v,r,d)=>Number.isFinite(v)?clamp(v,...r):d;return {links:Math.round(n(q?.links,CRANE.links,D.links)),bend:n(q?.bend,CRANE.bend,D.bend),lean:n(q?.lean,CRANE.lean,D.lean),slim:n(q?.slim,CRANE.slim,D.slim)};}
+// The arm of length 1 with its foot at the origin on a face whose normal is y: its joints (the hand last), its solids, the box they fill.
+const CRANE_FORMS=new Map();
+function craneForm(arm){
+ const a=normalizeArm(arm),key=JSON.stringify(a),old=CRANE_FORMS.get(key);if(old)return old;const d=a.slim,r=d/2,v=[],f=[],N=CRANE.sides,foot=d*1.13;
+ const J=[[0,foot,0]],l=(1-foot-d*2.4)/a.links;for(let i=0;i<a.links;i++){const t=clamp(a.lean+(i%2?-1:1)*a.bend/2,-85,85)/* no piece of it goes down into the face */*Math.PI/180,p=J[i];J.push([p[0]+Math.sin(t)*l,p[1]+Math.cos(t)*l,0]);}
+ const add1=(V,F)=>{const k=v.length,m=[0,0,0];for(const p of V)for(let i=0;i<3;i++)m[i]+=p[i]/V.length;let s=0;for(const q of F)for(let i=1;i<q.length-1;i++)s+=dot(sub(V[q[0]],m),cross(sub(V[q[i]],m),sub(V[q[i+1]],m)))/6;v.push(...V);for(const q of F)f.push((s<0?q.slice().reverse():q).map(i=>i+k));};
+ const turned=(o,u,R,n=N)=>{const e=Math.abs(u[2])<.9?[0,0,1]:[1,0,0],p=norm(cross(u,e)),q=cross(u,p),V=[],F=[];for(const [h,w] of R)for(let i=0;i<n;i++){const t=(i+.5)/n*2*Math.PI;V.push(add(add(o,mul(u,h)),add(mul(p,Math.cos(t)*w),mul(q,Math.sin(t)*w))));}for(let j=0;j<R.length-1;j++)for(let i=0;i<n;i++){const k=(i+1)%n;F.push([j*n+i,j*n+k,(j+1)*n+k,(j+1)*n+i]);}F.push([...Array(n).keys()].reverse(),[...Array(n).keys()].map(i=>(R.length-1)*n+i));return [V,F];};
+ const box=(a0,b0)=>[[0,1,2,3,4,5,6,7].map(i=>[i&1?b0[0]:a0[0],i&2?b0[1]:a0[1],i&4?b0[2]:a0[2]]),[[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]],ball=(c,w)=>turned(c,[0,0,1],[[-w*.94,w*.34],[-w*.5,w*.87],[w*.5,w*.87],[w*.94,w*.34]]);
+ add1(...box([-d*1.1,0,-d*.85],[d*1.1,d*.55,d*.85]));add1(...box([-d*.68,d*.5,-d*.6],[d*.68,d*1.02,d*.6]));
+ for(let i=0;i<a.links;i++){const w=r*(1-.16*i/Math.max(1,a.links-1)),u=norm(sub(J[i+1],J[i])),x=w*.86;add1(...ball(J[i],w*1.27));add1(...turned(J[i],u,[[w*.8,w*.72],[w*1.3,w],[l*.5-w*.2,w],[l*.5,w*.8],[l*.5+w*.2,x],[l-w*1.3,x],[l-w*.8,w*.62]]));}
+ {const e=J.at(-1),u=norm(sub(e,J.at(-2))),w=r*.84;add1(...ball(e,w*1.2));add1(...turned(e,u,[[w*.6,w*.7],[w*.95,w*1.25],[w*2.6,w*1.08],[w*2.9,w*.6]]));const p=[-u[1],u[0],0],q=cross(u,p);
+  for(let k=0;k<3;k++){const t=k*2*Math.PI/3,o=add(mul(p,Math.cos(t)),mul(q,Math.sin(t))),A=add(e,mul(u,w*2.5)),B=add(add(e,mul(u,w*3.7)),mul(o,w*1.45)),Z=add(add(e,mul(u,d*2.4)),mul(o,w*.62));add1(...turned(A,norm(sub(B,A)),[[0,w*.24],[len(sub(B,A)),w*.24]],4));add1(...turned(B,norm(sub(Z,B)),[[-w*.1,w*.24],[len(sub(Z,B)),w*.12]],4));}}
+ const lo=[0,1,2].map(i=>Math.min(...v.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...v.map(p=>p[i]))),size=sub(hi,lo),mid=mul(add(lo,hi),.5),out=Object.freeze({arm:a,joints:J,size,mid,mesh:{v:v.map(p=>p.map((x,i)=>(x-mid[i])/size[i])),f}});
+ if(CRANE_FORMS.size>400)CRANE_FORMS.clear();CRANE_FORMS.set(key,out);return out;
+}
+// The mesh of an arm of one size: what is worked out of a mesh is kept with it for the size asked last, so that arms of two sizes take a mesh each.
+const CRANE_MESHES=new Map();
+function craneMesh(p){const m=craneForm(p.arm).mesh,key=JSON.stringify([normalizeArm(p.arm),p.s]);let q=CRANE_MESHES.get(key);if(q?.v!==m.v){if(CRANE_MESHES.size>200)CRANE_MESHES.clear();CRANE_MESHES.set(key,q={v:m.v,f:m.f});}return q;}
+// The length of an arm, from the foot to the hand along its pieces, by the part's size; and the size of one of a length.
+function craneLength(p){const q=craneForm(p.arm).size,s=[p.s[0],p.s[2],p.s[1]],i=q.indexOf(Math.max(...q));return s[i]/q[i];}
+function craneSize(arm,length){const q=craneForm(arm).size;return [q[0]*length,q[2]*length,q[1]*length];}
+// The point of its foot on the face, and its joints, where the part stands.
+function craneAt(p){const F=craneForm(p.arm),L=craneLength(p),at=q=>worldStruct(p,mul(sub(q,F.mid),L));return {foot:at([0,0,0]),joints:F.joints.map(at),hand:at(F.joints.at(-1)),n:structFrame(p).up.slice(),length:L,thick:F.arm.slim*L};}
+// Points all over the sole of its foot: what holds it is there (a bar of a lattice lies under a part of it).
+function craneSole(p){const F=craneForm(p.arm),L=craneLength(p),d=F.arm.slim,out=[];for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)out.push(worldStruct(p,mul(sub([i/4*d*1.08,0,j/4*d*.83],F.mid),L)));return out;}
+// Another arm (links, bend, lean, slim) or length on the same foot. thick: its thickness in m.
+function craneShape(p,q={}){
+ const o={...normalizeArm(p.arm)},L0=craneLength(p),foot=craneAt(p).foot,L=clamp(q.length??L0,...CRANE.length);for(const k of ['links','bend','lean','slim'])if(q[k]!=null)o[k]=q[k];if(q.thick!=null)o.slim=q.thick/L;else if(q.length!=null&&q.slim==null)o.slim=o.slim*L0/L;
+ p.arm=normalizeArm(o);p.s=craneSize(p.arm,L);p.c=add(p.c,sub(foot,craneAt(p).foot));return p;
+}
+// What it does, all from its own size: reach: m from its first joint; handT: t of structure the open hand holds (a block CRANE.hand times its thickness a side); forceN: what the hand can push with, where the foot of the arm is bent no harder than LANDING.stressMPa allows (a round bar of its thickness);
+// rateTps: t a second it puts on a ship, going back empty each time: supplies, not repair (Rts.supplyGive counts in tonnes; a hull is mended in days to months, not in a battle);
+// tripS: s for one way with it, from where it is taken to where it is put, no less than its force needs over the arm's length with the arm's own mass (a third of it at the hand) and MOOR.speed, nor than CRANE.swing gives an arm of its length; powerW: what that takes while it works.
+function craneFigures(p){
+ const L=craneLength(p),d=normalizeArm(p.arm).slim*L,reach=L-d*1.13,dens=PARTS.struct.dens,handT=(CRANE.hand*d)**3*dens,armT=structVolume(p)*dens,forceN=LANDING.stressMPa*1e6*Math.PI*d**3/32/L,m=(handT+armT/3)*1000,a=forceN/m,v=Math.min(MOOR.speed,Math.sqrt(a*L));const tripS=Math.max(L/v+v/a,CRANE.swing*Math.sqrt(L/9.81));return {length:L,thick:d,reach,handT,armT,forceN,tripS,rateTps:handT/(2*tripS),powerW:forceN*v*techGenK(p,'power')};
+}
 function normalizeRoundPart(p){
+ if(p?.k==='crane'){const L=Array.isArray(p.s)&&p.s.every(v=>Number.isFinite(v)&&v>0)&&(p.arm||!(p.s[0]===p.s[1]&&p.s[1]===p.s[2]))?craneLength(p):420;p.arm=normalizeArm(p.arm);p.s=craneSize(p.arm,clamp(L,...CRANE.length));p.form='box';p.taper=0;p.offsetX=0;p.offsetZ=0;p.exterior=true;for(const k of ['wing','outline','plate','plateT','light','zoneFill','angles','loft','corner','aftWidth','foreWidth','shellCurve','shellThick','shellFlip','skinAsset','equipmentId','mesh','hullData','hullProfile','sponson','motion','hoop'])delete p[k];return p;}/* 2026-12-30 */
  if(!isRoundPart(p))return p;if(p.k==='wheel'&&Number.isFinite(p.hoop)&&p.hoop>0)p.hoop=Math.round(clamp(p.hoop,HOOP.min,HOOP.max)*1e4)/1e4;else delete p.hoop;const def=ROUND_PARTS[p.k].defaultSize,side=(v,d)=>Number.isFinite(v)&&v>0?clamp(v,.02,DESIGN_LIMITS.partSize):d,s=Array.isArray(p.s)?p.s:[],d=side(s[0],def[0]);
  p.s=[d,d,side(s[2],def[2])];p.form='cylinder';p.taper=0;p.offsetX=0;p.offsetZ=0;p.exterior=true;/* neither is a room: nothing is laid inside a joint or a wheel, and what is sunk in the body is taken from it */
  for(const k of ['wing','outline','plate','plateT','light','zoneFill','angles','loft','corner','aftWidth','foreWidth','shellCurve','shellThick','shellFlip','skinAsset','equipmentId','mesh','hullData','hullProfile','sponson'])delete p[k];const m=normalizeMotion(p.k,p.motion);if(m)p.motion=m;else delete p.motion;return p;
 }
+// 2026-12-30 Dens, price and strength of the structure's metal, as the joints; its work, its crew and its generation as a machine's.
+addComp('crane','ドッククレーン','box',PARTS.struct.dens,[190,196,200],'support','艦をつかんで支え、荷を渡す腕。壁や格子の面に据え、腕の長さ、太さ、関節の数、曲げ方を選びます。届く距離、つかめる荷、使う電力は大きさから決まります。',{min:.02,max:4000,def:1,crew:PARTS.struct.crew,cost:PARTS.struct.cost,hp:PARTS.struct.hp});
 addComp('thruster','スラスター','box',.4/* = K.structDens */,[96,196,236],'support','構造物の面に、削らずに重ねて置く透明な姿勢制御スラスター。縦・横・奥行きを自由に選びます。面積×奥行き 1 m³ あたり 1,000 t の機体を旋回させます。電力を使うのは旋回しているあいだだけです。',{min:.1,max:4000,def:4,crew:0,cost:1.2,hp:.65});
 function normalizeThruster(p){
  if(p?.k!=='thruster')return p;const side=(v,d)=>Number.isFinite(v)&&v>0?clamp(v,THRUSTER.minSide,DESIGN_LIMITS.partSize):d,s=Array.isArray(p.s)?p.s:[];
@@ -4158,7 +4256,7 @@ function structVolume(pt){let v=0;const T=structTriangles(pt);for(let i=0;i<T.le
 // whatever its size, its place and what is cut out of it, and is kept with it: it is taken from the mesh alone. A Mon Cal pod has the measured share of its own (podUnionScale) in its place. 2026-12-26 #191 (Victory, structure 806: 9,055 m³, counted as 3,143).
 const MESH_SHARES=new WeakMap();
 function meshSolidShare(p){
- const own=p.form==='mesh'?p.mesh:p.form==='reference'?REFERENCE_ASSETS[p.skinAsset]:null;if(!own||typeof own!=='object'||surfaceSeatedPod(p))return 1;let k=MESH_SHARES.get(own);
+ if(isTruss(p))return trussSolidShare(p);if(p.k==='crane')p=Object.assign({form:'mesh'},{mesh:craneForm(p.arm).mesh});/* 2026-12-30 */const own=p.form==='mesh'?p.mesh:p.form==='reference'?REFERENCE_ASSETS[p.skinAsset]:null;if(!own||typeof own!=='object'||surfaceSeatedPod(p))return 1;let k=MESH_SHARES.get(own);
  if(k===undefined){const T=p.form==='mesh'?own.v?.length&&meshStructTriangles({form:'mesh',c:[0,0,0],s:[1,1,1],mesh:{...own}}):own.size&&unpiercedStructTriangles({k:p.k,form:'reference',skinAsset:p.skinAsset,c:[0,0,0],s:own.size.slice()}),counted=T?Math.abs(meshVolume(T)):0;k=counted>0?solidVolumeOf(T,counted)/counted:1;MESH_SHARES.set(own,k);}return k;
 }
 // The volume of the solid of T where it is another than the one counted from its triangles.
@@ -5276,6 +5374,7 @@ function liveUnpiercedStructTriangles(p){
   if(p.k==='wing'&&['airfoil','outline','box','trap','chamfer'].includes(p.form))return meshStructTriangles(aeroMeshPart(p,aeroWingMesh(p)));
   if(p.k==='solarPanel'&&p.form!=='mesh'&&p.form!=='reference')return meshStructTriangles(aeroMeshPart(p,aeroPanelMesh(p)));
   if(isHoopWheel(p))return meshStructTriangles(aeroMeshPart(p,hoopMesh(p)));/* 2026-12-27 */
+  if(p.k==='crane')return meshStructTriangles(aeroMeshPart(p,craneForm(p.arm).mesh));if(isTruss(p))return meshStructTriangles(aeroMeshPart(p,trussMesh(p)));/* 2026-12-30 */
   if(p.form==='arc')return arcTriangles(p);if(p.form==='dish')return dishTriangles(p);
   if(p.form==='outline')return outlineTriangles(p);
   if(p.form==='reference')return referenceTriangles(p);
@@ -5293,11 +5392,12 @@ function liveUnpiercedStructTriangles(p){
 }
 function unpiercedInStruct(p,q){
   if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);
-  if(p._placementGeometry)return placementGeometryContains(p,q);
+  if(isTruss(p))return inTruss(p,q);/* 2026-12-30 */if(p._placementGeometry)return placementGeometryContains(p,q);
   if(isHullStructure(p)){const local=hullStructureShip(p._solidCutShip,p),v=hullLocalPoint(p,q);return !solidCutsContain(local,v)&&v3InHull(local,v);}
   if(p.k==='wing'&&['airfoil','outline','box','trap','chamfer'].includes(p.form))return inMeshStruct(aeroMeshPart(p,aeroWingMesh(p)),q);
   if(p.k==='solarPanel'&&p.form!=='mesh'&&p.form!=='reference')return inMeshStruct(aeroMeshPart(p,aeroPanelMesh(p)),q);
   if(isHoopWheel(p))return inHoop(p,q);
+  if(p.k==='crane'){const m=aeroMeshPart(p,craneMesh(p));m.bodies=true;return inMeshStruct(m,q);}/* 2026-12-30 */
   if(p.form==='arc')return inArc(p,q);if(p.form==='dish')return inDish(p,q);
   if(p.form==='outline')return inOutline(p,q);
   if(p.form==='reference')return inReferenceStructure(p,q);
@@ -5390,7 +5490,7 @@ function placePart(ship,k,c,size,opt={},mirror=false){
   const made=ship.parts.filter(q=>q.id===p.id||q.id===p.tw);
   if(opt.troopSeats===true)for(const q of made)if(q.k==='hangar')q.troopSeats=true;/* 2026-12-16 #116 */
   for(const q of made){if(q.k==='cockpit'){delete opt.room;normalizeCockpitSeat(q);}if(q.k==='droidbrain'){delete opt.room;sizeDroidBrain(q,opt.brainD);}}
-  for(const q of made){for(const a of ['reactor','propulsionModelVersion','ratedInputW','driveProfileId','machineryGradeId','machineryShape','nozzleAppearance','machineryLengthM','machineryRadiusM','machineryOffsetM','machineryFeedRadiusM','machineryId','shaftCapacityW','nozzleShare','legacyCoolingInputW','feedCapacityW','exposedMachinery','casingBodyScale','busFeed','shieldDissipationW','propulsionMigration','sponson','autoFit','engineLength','equipmentId','customEquipment','arcBands','bands','bandPaint','stripes','shellCurve','shellThick','shellFlip','arcInner','arcStart','arcSweep','label','length','corner','aftWidth','foreWidth','paint','bodyLength','bodyRadius','ribSpacing','nozzleLength','throatRatio','wallInset','ridge','deckSlope','skin','skinAsset','skinAxial','skinAnchor','skinDiameter','skinSize','airRole','pitch','roll','surfaceNormal','panelFrame','panelRib','panelFold','panelKnee','panelSparX','panelBracing','wingTipSide'])if(opt[a]!=null)q[a]=opt[a];if(isShapePart(q)&&opt.plate){q.plate=true;q.plateT=plateThickness(opt);}if(isShapePart(q)&&opt.wing){const w=normalizeWing(opt.wing);if(w){if(opt.id!=null&&opt.id!==q.id)delete w.members;if(q!==p){if(w.pivot)w.pivot=mirrorP(w.pivot);if(w.members)mirrorWingMembers(w,ship,'tw');}q.wing=w;}}if(opt.hoop>0&&q.k==='wheel')q.hoop=opt.hoop;/* 2026-12-27 */if(opt.motion&&isMoverPart(q)){const m=normalizeMotion(q.k,opt.motion);if(m){if(opt.id!=null&&opt.id!==q.id)delete m.members;q.motion=m;if(q!==p)mirrorMotion(q,ship,'tw',2);}}if((q.k==='sensor'||q.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,opt.band)&&opt.band!=='multi')q.band=opt.band;if(opt.outline)q.outline=opt.outline.map(a=>[a[0],a[1]*(q===p?1:-1)]);if(opt.loft)q.loft=opt.loft.map(a=>a.length>4?[...a.slice(0,4),a[4]*(q===p?1:-1)]:a.slice());if(q!==p&&q.form==='arc')q.arcStart=((-(p.arcStart??30)-(p.arcSweep??300)+540)%360)-180;if(q!==p&&q.form==='shell')q.shellFlip=!opt.shellFlip;if(opt.surfaceNormal)q.surfaceNormal=q===p?opt.surfaceNormal.slice():mirrorP(opt.surfaceNormal);if(q!==p&&opt.roll!=null)q.roll=-opt.roll;if(q!==p&&q.k==='wing'&&(opt.wingTipSide===1||opt.wingTipSide===-1))q.wingTipSide=-opt.wingTipSide;if(opt.room)setRoomSize(q,opt.room);if(opt.yaw!=null&&!isShapePart(q))q.yaw=q===p?opt.yaw:-opt.yaw;}
+  for(const q of made){for(const a of ['reactor','propulsionModelVersion','ratedInputW','driveProfileId','machineryGradeId','machineryShape','nozzleAppearance','machineryLengthM','machineryRadiusM','machineryOffsetM','machineryFeedRadiusM','machineryId','shaftCapacityW','nozzleShare','legacyCoolingInputW','feedCapacityW','exposedMachinery','casingBodyScale','busFeed','shieldDissipationW','propulsionMigration','sponson','autoFit','engineLength','equipmentId','customEquipment','arcBands','bands','bandPaint','stripes','shellCurve','shellThick','shellFlip','arcInner','arcStart','arcSweep','label','length','corner','aftWidth','foreWidth','paint','bodyLength','bodyRadius','ribSpacing','nozzleLength','throatRatio','wallInset','ridge','deckSlope','skin','skinAsset','skinAxial','skinAnchor','skinDiameter','skinSize','airRole','pitch','roll','surfaceNormal','panelFrame','panelRib','panelFold','panelKnee','panelSparX','panelBracing','wingTipSide'])if(opt[a]!=null)q[a]=opt[a];if(isShapePart(q)&&opt.plate){q.plate=true;q.plateT=plateThickness(opt);}if(isShapePart(q)&&opt.wing){const w=normalizeWing(opt.wing);if(w){if(opt.id!=null&&opt.id!==q.id)delete w.members;if(q!==p){if(w.pivot)w.pivot=mirrorP(w.pivot);if(w.members)mirrorWingMembers(w,ship,'tw');}q.wing=w;}}if(opt.hoop>0&&q.k==='wheel')q.hoop=opt.hoop;/* 2026-12-27 */if(q.k==='crane'&&opt.arm){q.arm=normalizeArm(opt.arm);if(Array.isArray(size))q.s=size.slice();}if(opt.truss&&q.k==='struct'&&q.form==='box'){q.truss=normalizeTruss(opt.truss);q.taper=0;}/* 2026-12-30 */if(opt.motion&&isMoverPart(q)){const m=normalizeMotion(q.k,opt.motion);if(m){if(opt.id!=null&&opt.id!==q.id)delete m.members;q.motion=m;if(q!==p)mirrorMotion(q,ship,'tw',2);}}if((q.k==='sensor'||q.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,opt.band)&&opt.band!=='multi')q.band=opt.band;if(opt.outline)q.outline=opt.outline.map(a=>[a[0],a[1]*(q===p?1:-1)]);if(opt.loft)q.loft=opt.loft.map(a=>a.length>4?[...a.slice(0,4),a[4]*(q===p?1:-1)]:a.slice());if(q!==p&&q.form==='arc')q.arcStart=((-(p.arcStart??30)-(p.arcSweep??300)+540)%360)-180;if(q!==p&&q.form==='shell')q.shellFlip=!opt.shellFlip;if(opt.surfaceNormal)q.surfaceNormal=q===p?opt.surfaceNormal.slice():mirrorP(opt.surfaceNormal);if(q!==p&&opt.roll!=null)q.roll=-opt.roll;if(q!==p&&q.k==='wing'&&(opt.wingTipSide===1||opt.wingTipSide===-1))q.wingTipSide=-opt.wingTipSide;if(opt.room)setRoomSize(q,opt.room);if(opt.yaw!=null&&!isShapePart(q))q.yaw=q===p?opt.yaw:-opt.yaw;}
   for(const q of made){if(isSuperweapon(q)&&opt.weaponBody!=null){q.weaponBody=normalizeSuperweaponBody(opt.weaponBody);if(opt.weaponMuzzle!=null)q.weaponMuzzle=normalizeSuperweaponMuzzle(opt.weaponMuzzle);if(q!==p)reflectSuperweaponBody(p,q,2);}normalizeAeroPart(q);enforceEquipment(q);normalizeSuperweapon(q);if(isShapePart(q))q._solidCutShip=ship;if(q.k==='repulsor'&&opt.landingEquipment===true)q.landingEquipment=true;if(q.k==='cockpit'&&opt.canopy!=null)setCanopyShape(q,opt.canopy);if(q.k==='cockpit'){if(Number.isFinite(opt.seats))q.seats=clamp(Math.round(opt.seats),1,20);if(opt.suit===true)q.suit=true;}}
   if(made.length===2&&(equipmentSpec(p)||p.k==='engine'||p.k==='engineCore')){const q=made.find(q=>q!==p),id=q.id,tw=q.tw;Object.assign(q,mirrorPart(p,ship),{id,tw});}
   if(techGenValid(opt.techGen))for(const q of made)if(techGenCarrier('parts',q))q.techGen=opt.techGen;/* 2026-12-27 */
@@ -5708,7 +5808,7 @@ function partFaceArmorOf(ship,id){const m=/^p(\d+):([a-z]+):/.exec(id);if(!m)ret
 // deck (as an exterior structure), in battle it is one plate (combatPlates), and what goes through it meets what lies behind it (surfaceHit). A part that stands in it keeps its place and
 // opens it (#210). The hull itself is what the zones divide and cannot be one. The faces' own values (p.faceArmor) stay with the structure and count again when it is an ordinary one.
 function solidArmorOf(p){return p?.solidArmor>0&&isStructuralPart(p)&&!isRoundPart(p)&&p.form!=='hull'?clamp(p.solidArmor,ARMOR_DENSITY.min,ARMOR_DENSITY.max):0;}
-function roomless(p){return !!p.exterior||solidArmorOf(p)>0;}
+function roomless(p){return !!p.exterior||solidArmorOf(p)>0||isTruss(p)/* 2026-12-30 nothing fits in its bars */;}
 // Where such a body and another take the same room, the hull and the structures placed before it keep it (structuralMaterial): these, for a body p of the ship, as triangles.
 function solidArmorUnder(ship){
  const g=hullMaterialGeometry(ship),H=g.materialTris||g.tris,list=(ship.parts||[]).filter(q=>isShapePart(q)&&!isHullStructure(q)&&!q.surfaceUnplaced).map(q=>[q,partAABB(q)]);
@@ -5749,7 +5849,7 @@ function solidArmorDepths(p,under=[],rows=null){
 function solidArmorFace(p,faces){const D=solidArmorDepths(p),all=Object.keys(D),seen=all.filter(k=>!(faces?.[k]===0)),face=(seen.length?seen:all).sort((a,b)=>D[b].area-D[a].area)[0];return {face,t:faces?.[face]??D[face]?.t??0};}
 // dens: t/m³, null for an ordinary structure again
 function setPartSolidArmor(ship,id,dens){
- const p=(ship?.parts||[]).find(q=>q.id===id);if(!isStructuralPart(p)||isRoundPart(p)||p.form==='hull')return {ok:false,why:'船体のほかの構造物に設定できます'};if(dens!=null&&!(Number.isFinite(dens)&&dens>0))return {ok:false,why:'装甲の密度は正の数で指定してください'};
+ const p=(ship?.parts||[]).find(q=>q.id===id);if(!isStructuralPart(p)||isRoundPart(p)||p.form==='hull'||isTruss(p))return {ok:false,why:'船体のほかの構造物に設定できます'};if(dens!=null&&!(Number.isFinite(dens)&&dens>0))return {ok:false,why:'装甲の密度は正の数で指定してください'};
  if(dens==null)delete p.solidArmor;else{p.solidArmor=clamp(dens,ARMOR_DENSITY.min,ARMOR_DENSITY.max);delete p.clamp;delete p.footing;delete p.pad;/* 2026-12-26 a solid body holds no clamp (canClamp) */}surfaceArmorOnly(ship);ensureArmorSurface(ship);surfaceInvalidate(ship);return {ok:true,dens:p.solidArmor??null};
 }
 // The bodies that are armor themselves, by host: {id, dens, area: their plated faces (m²), k: m³ of the body for each m² of them, volume: what the body adds to the ship less what stands in it (m³), mass (t),
@@ -5805,10 +5905,10 @@ function surfaceEditablePatch(ship,patch){
 }
 function surfaceConfig(ship,id){const q=ship.surfaces?.patches?.find(x=>x.id===id),base=surfaceDefaultConfig(ship,id);if(!q||base.armor.solid/* #211 no strip of it has a plating of its own */)return base;for(const k of ['armor','equipment','battery','style'])base[k]={...base[k],...q[k]};if(q.armor&&q.armor.thickness!=null&&q.armor.dens==null)delete base.armor.dens/* #170 a face density goes with the part face's own thickness */;if(q.aggregate)base.aggregate=q.aggregate;base.authored=q.authored!==false;base.functionMode=['armor','equipment','legacy'].includes(q.functionMode)?q.functionMode:'legacy';base.allocation=surfaceAllocation(q.allocation);if(q.legacyAllocation){base.legacyAllocation=surfaceLegacyAllocation(q.legacyAllocation);base.battery.count=(q.aggregate?.guns?.length??ship.fits.filter(f=>f.surfacePatch===id&&FITS[f.k]?.cat==='w').length);}base.powerDomain=q.powerDomain||'main';if(q.boundArea!=null)base.boundArea=q.boundArea;base.layout={u:q.layout?.u===-1?-1:1,v:q.layout?.v===-1?-1:1};return base;}
 function surfaceTopology(ship,p){if(isHullStructure(p))return p.hullData?.surfaceToken||surfaceTopology(hullStructureShip(ship,p),null);const key=[p?p.k:'hull',p?.form||ship.hull.plan,p?.mesh?.f||null,p?.mesh?.v?.length||null,ship.cuts||[],ship.trenches||[],ship.subs||[],(ship.solidCuts||[]).filter(c=>!p||ship.hull.assembly||c.structures),p?null:(ship.hatches||[]).map(h=>[h.id,h.portal,h.bay,h.face,h.a,h.b,h.w])];if(p?.form==='wedge')key.push('outward-wedge-2');return surfaceHash(key);}
-function surfaceGeometryKey(ship){return JSON.stringify([surfaceProxyKey(ship),ship.hull,ship.cuts,ship.trenches,ship.subs,ship.solidCuts,ship.hatches,(ship.parts||[]).filter(p=>!p.surfacePatch).map(p=>[p.id,p.k,p.c,p.s,p.d,p.room,p.form,p.mesh,p.outline,...(p.hoop?[p.hoop]:[])/* 2026-12-27 */,p.yaw,p.pitch,p.roll,p.surfaceNormal,p.skinAsset,p.skinSize,p.dir,p.segments,p.boxSize,p.boxFrame,p.length,p.nozzleLength,p.weaponBody,p.weaponMuzzle,p.plate,p.hullProfile,p.hullData,p.hullMirrorZ]),(ship.fits||[]).filter(isShipLauncher).map(launcherStateKey),ship.surfaces?.partitions]);}
+function surfaceGeometryKey(ship){return JSON.stringify([surfaceProxyKey(ship),ship.hull,ship.cuts,ship.trenches,ship.subs,ship.solidCuts,ship.hatches,(ship.parts||[]).filter(p=>!p.surfacePatch).map(p=>[p.id,p.k,p.c,p.s,p.d,p.room,p.form,p.mesh,p.outline,...(p.hoop?[p.hoop]:[])/* 2026-12-27 */,...(p.arm||p.truss?[p.arm||p.truss]:[])/* 2026-12-30 */,p.yaw,p.pitch,p.roll,p.surfaceNormal,p.skinAsset,p.skinSize,p.dir,p.segments,p.boxSize,p.boxFrame,p.length,p.nozzleLength,p.weaponBody,p.weaponMuzzle,p.plate,p.hullProfile,p.hullData,p.hullMirrorZ]),(ship.fits||[]).filter(isShipLauncher).map(launcherStateKey),ship.surfaces?.partitions]);}
 function surfaceHull2(points){const a=points.map(p=>p.slice()).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cross2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(a.length<3)return a;const lo=[],hi=[];for(const p of a){while(lo.length>1&&cross2(lo.at(-2),lo.at(-1),p)<=1e-8)lo.pop();lo.push(p);}for(let i=a.length-1;i>=0;i--){const p=a[i];while(hi.length>1&&cross2(hi.at(-2),hi.at(-1),p)<=1e-8)hi.pop();hi.push(p);}lo.pop();hi.pop();return lo.concat(hi);}
 function surfaceBlocked(ship,p,n,host){const q=surfaceAdd(p,mul(n,.025));if(inHull(ship,q))return true;for(const part of ship.parts||[]){if(part===host||part.surfacePatch||part.k==='thruster'/* transparent: hides no face */||zoneBoxKind(part)/* #105 a zone box neither */)continue;const b=partAABB(part);if(q.some((v,i)=>v<b[i]-.001||v>b[i+3]+.001))continue;if(inPart(part,q))return true;}return false;}
-function surfaceHosts(ship,defaultsOnly=false,hostIds=null){const out=[];if(!defaultsOnly&&!ship.hull.assembly&&(!hostIds||hostIds.has('hull')))out.push({host:'hull',part:null,T:hullGeo(ship).tris});for(const p of ship.parts||[]){if(p.surfacePatch||defaultsOnly&&!isFaceEditablePart(p)||hostIds&&!hostIds.has('p'+p.id))continue;if(p.k==='thruster'||zoneBoxKind(p)/* #105 a zone box has no skin either */)continue;/* 2026-12-10 a see-through thruster has no skin: no exposed face, no armour, and it hides no face of the structure it is laid into (it took the armour of its faces until now) */if(isShapePart(p)){p._solidCutShip=ship;out.push({host:'p'+p.id,part:p,T:structTriangles(p)});continue;}if(p.room||PARTS[p.k]?.shape==='cube'){const q=roomShape(p);q._solidCutShip=ship;out.push({host:'p'+p.id,part:p,T:structTriangles(q)});}}return out;}
+function surfaceHosts(ship,defaultsOnly=false,hostIds=null){const out=[];if(!defaultsOnly&&!ship.hull.assembly&&(!hostIds||hostIds.has('hull')))out.push({host:'hull',part:null,T:hullGeo(ship).tris});for(const p of ship.parts||[]){if(p.surfacePatch||defaultsOnly&&!isFaceEditablePart(p)||hostIds&&!hostIds.has('p'+p.id))continue;if(p.k==='thruster'||zoneBoxKind(p)/* #105 a zone box has no skin either */||isTruss(p)/* 2026-12-30 nor has a dock lattice: bars alone, unarmoured */)continue;/* 2026-12-10 a see-through thruster has no skin: no exposed face, no armour, and it hides no face of the structure it is laid into (it took the armour of its faces until now) */if(isShapePart(p)){p._solidCutShip=ship;out.push({host:'p'+p.id,part:p,T:structTriangles(p)});continue;}if(p.room||PARTS[p.k]?.shape==='cube'){const q=roomShape(p);q._solidCutShip=ship;out.push({host:'p'+p.id,part:p,T:structTriangles(q)});}}return out;}
 function surfaceComponents(g){const n=g.triangles.length/9;if(n<2)return[g];const parent=Array.from({length:n},(_,i)=>i),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;},vertices=new Map();for(let i=0;i<n;i++)for(let j=0;j<3;j++){const p=g.triangles.slice(i*9+j*3,i*9+j*3+3),key=p.map(v=>Math.round(v*1e4)).join(','),old=vertices.get(key);if(old!=null)parent[find(i)]=find(old);else vertices.set(key,i);}const map=new Map(),from=new Map();for(let i=0;i<n;i++){const root=find(i);if(!map.has(root)){map.set(root,[]);from.set(root,[]);}map.get(root).push(...g.triangles.slice(i*9,i*9+9));if(g.of)from.get(root).push(g.of[i]);}if(map.size===1)return[g];const list=[];for(const [root,T] of map){let area=0,center=[0,0,0],normal=[0,0,0];const samples=[];for(let i=0;i<T.length;i+=9){const a=T.slice(i,i+3),b=T.slice(i+3,i+6),c=T.slice(i+6,i+9),raw=cross(sub(b,a),sub(c,a)),ar=len(raw)/2,p=mul(surfaceAdd(surfaceAdd(a,b),c),1/3);area+=ar;center=surfaceAdd(center,p,ar);normal=surfaceAdd(normal,norm(raw),ar);if(samples.length<12)samples.push({p,n:norm(raw)});}list.push({...g,triangles:T,...(g.of?{of:from.get(root)}:{}),area,center,normal,samples});}list.sort((a,b)=>a.center[0]/a.area-b.center[0]/b.area||a.center[1]/a.area-b.center[1]/b.area||a.center[2]/a.area-b.center[2]/b.area);return list.map((p,i)=>({...p,seg:g.seg*64+i}));}
 // Exterior masks are derived from the same closed solids as collision. The
 // original face mesh remains the physical skin; only its externally open
@@ -7488,7 +7588,7 @@ function deserialize(o,internalOptions=null){let meshRetoken=null,sealedMeshes=n
     // Editable meshes: cleaned on load; an unusable mesh falls back to a box of the same size.
     if(p.form==='mesh'){const r=normalizeStructMesh(q.mesh);if(r.mesh){/* not on Undo (what it restores was read once already), and not where the user set faces of this part: their ids number the pieces of each side, which joining changes (regression review) */const sealed=internalOptions?.history||surfaceRecordsOn(s,o,p.id)?null:closeBakedSeams(p,r.mesh);if(sealed){(sealedMeshes||(sealedMeshes=new Map())).set(p,JSON.stringify(r.mesh));r.mesh=sealed;}p.mesh=r.mesh;if(q.round){const c=cleanRound(q.round,r.mesh);if(c)p.round=c;}if(q.imported===true)p.imported=true;/* 2026-12-10: the faces changed on reading (repeated faces dropped): its surface records are carried over below */if(s.surfaces&&q.mesh&&(r.mesh.v.length!==q.mesh.v?.length||JSON.stringify(r.mesh.f)!==JSON.stringify(q.mesh.f)))(meshRetoken||(meshRetoken=[])).push([p,q.mesh]);}else{p.form='box';s.meshRepairs=(s.meshRepairs||0)+1;}}
     /* 2026-11-22 a hull structure's baked shape (bakeStructure): checked as a free mesh; a broken one is refused */if(q.bakedMesh!=null){if(p.k!=='struct'||p.form!=='hull')throw new Error('焼き込んだ形は船体構造物だけが持てます');const r=normalizeStructMesh(q.bakedMesh,{primitive:true});if(!r.mesh)throw new Error('船体構造物の焼き込んだ形が不正です');p.bakedMesh=r.mesh;if(q.bakedSections!=null){if(!Array.isArray(q.bakedSections)||q.bakedSections.length>4096||!q.bakedSections.every(r=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[1]>=0&&r[0]>=-1&&r[0]<=2))throw new Error('船体構造物の焼き込んだ断面が不正です');p.bakedSections=q.bakedSections.map(r=>r.slice());}}else{delete p.bakedMesh;delete p.bakedSections;}
-    if(p.k==='thruster')normalizeThruster(p);/* 2026-12-08 #81: one height, a plain box */if(isRoundPart(p)){if(q.motion)p.motion=q.motion;if(q.hoop!=null)p.hoop=q.hoop;/* 2026-12-27 */normalizeRoundPart(p);}
+    if(p.k==='thruster')normalizeThruster(p);/* 2026-12-08 #81: one height, a plain box */if(isRoundPart(p)){if(q.motion)p.motion=q.motion;if(q.hoop!=null)p.hoop=q.hoop;/* 2026-12-27 */if(p.k==='crane'){p.arm=normalizeArm(q.arm);if(Array.isArray(q.s))p.s=q.s.map(Number);}normalizeRoundPart(p);}if(p.k==='struct'&&p.form==='box'&&q.truss){const t=normalizeTruss(q.truss);if(t)p.truss=t;}/* 2026-12-30 */
     if(isShapePart(p)&&q.wing&&p.k!=='thruster'&&!isRoundPart(p)){const w=normalizeWing(q.wing);if(w)p.wing=w;}if(isAeroPart(p)){if(p.k==='wing'&&(q.wingTipSide===1||q.wingTipSide===-1))p.wingTipSide=q.wingTipSide;for(const k of ['panelFrame','panelRib','panelFold','panelKnee','panelSparX'])if(Number.isFinite(q[k]))p[k]=q[k];if(['radial','spar','none'].includes(q.panelBracing))p.panelBracing=q.panelBracing;normalizeAeroPart(p);}if((p.k==='sensor'||p.k==='scanner')&&Object.hasOwn(SENSOR_BANDS,q.band)&&q.band!=='multi')p.band=q.band;
     if(p.form==='shell'){p.shellCurve=finite(q.shellCurve,-1,1,1);p.shellThick=finite(q.shellThick,.02,60,3);if(q.shellFlip===true)p.shellFlip=true;}if(p.form==='dish')p.shellThick=finite(q.shellThick,.02,1e5,3);
     if(p.k==='repulsor'&&q.landingEquipment===true)p.landingEquipment=true;if(p.k==='droidbrain'&&q.sized===true){p.sized=true;p.d=q.d;}if(p.k==='cockpit'&&q.canopy!=null)setCanopyShape(p,q.canopy);
@@ -7650,10 +7750,10 @@ function uncutSolidStructTriangles(p){
   const key=JSON.stringify(ms);if(p._pierced?.base===base&&p._pierced.key===key)return p._pierced.t;
   const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<base.length;i++){const a=i%3;bounds[a]=Math.min(bounds[a],base[i]);bounds[a+3]=Math.max(bounds[a+3],base[i]);}
   const met=ms.filter(m=>boxesOverlap(bounds,m.b)),doors=met.map(m=>structDoorSkin(base,m));
-  const material=cutHatchMouths(base,met.map(m=>m.b),b=>['arc','dish','roundloft','outline','loft','shell','mesh'].includes(p.form)||p.bakedMesh||isHoopWheel(p)?solidCutCaps(p,b):convexCutCaps(base,b))/* where the structure has no solid */;
+  const material=cutHatchMouths(base,met.map(m=>m.b),b=>['arc','dish','roundloft','outline','loft','shell','mesh'].includes(p.form)||p.bakedMesh||isHoopWheel(p)||p.k==='crane'||isTruss(p)?solidCutCaps(p,b):convexCutCaps(base,b))/* where the structure has no solid */;
   const T=new Float32Array(material.length+doors.reduce((n,a)=>n+a.length,0));T.set(material);let off=material.length;for(const door of doors){T.set(door,off);off+=door.length;}p._pierced={base,key,t:T,material};return T;
 }
-function inStruct(p,q){if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);if(p._placementGeometry)return !solidPartCutContains(p,q)&&placementGeometryContains(p,q)&&!(p.bakedMesh&&p._solidCutShip&&bakedHullMouthOpen(p._solidCutShip,p,q))/* a baked hull's hatch mouths are open, as they were in its shape */;if(isHullStructure(p))return !solidPartCutContains(p,q)&&inHull(hullStructureShip(p._solidCutShip,p),hullLocalPoint(p,q));return !solidPartCutContains(p,q)&&unpiercedInStruct(p,q)&&!(p._apertures||[]).some(m=>inBox(q,m.b));}
+function inStruct(p,q){if((p.placement?.materializedGeometry||p.bakedMesh)&&!p._placementGeometry)placementRestoreMaterialized(p);if(p._placementGeometry&&!isTruss(p)/* 2026-12-30 its bars run into one another: unpiercedInStruct */)return !solidPartCutContains(p,q)&&placementGeometryContains(p,q)&&!(p.bakedMesh&&p._solidCutShip&&bakedHullMouthOpen(p._solidCutShip,p,q))/* a baked hull's hatch mouths are open, as they were in its shape */;if(isHullStructure(p))return !solidPartCutContains(p,q)&&inHull(hullStructureShip(p._solidCutShip,p),hullLocalPoint(p,q));return !solidPartCutContains(p,q)&&unpiercedInStruct(p,q)&&!(p._apertures||[]).some(m=>inBox(q,m.b));}
 // 2026-11-21: a rule that counted a space closed in by plates as inside the ship (a grid over the exterior, filled from outside)
 // was added and taken out again the same day. An opening narrower than about two grid cells read as closed: on the rebuilt
 // Mandator II the inside of four nozzle bells counted as inside the ship and those nozzles were reported blocked. The user's
@@ -9588,7 +9688,7 @@ function hatchMouthBody(b){
 }
 function meshCutCaps(base,b){return Float32Array.from(structuralClipBoundary(hatchMouthBody(b),Float64Array.from(base),false,false,true));}
 function solidCutCaps(p,b){
- if(p.form==='mesh'||p.bakedMesh||isHoopWheel(p)){const base=unpiercedStructTriangles(p);if(base?.length)return meshCutCaps(base,b);}
+ if(p.form==='mesh'||p.bakedMesh||isHoopWheel(p)||p.k==='crane'||isTruss(p)){const base=unpiercedStructTriangles(p);if(base?.length)return meshCutCaps(base,b);}
  const bounds=partAABB({...p,_apertures:null}),out=[],inside=q=>unpiercedInStruct(p,q);
  if(openingChamfered(b)){const base=unpiercedStructTriangles(p);if(base?.length)return meshCutCaps(base,b);}
  for(let ax=0;ax<3;ax++)for(const end of [0,1]){const plane=b[ax+end*3];if(plane<bounds[ax]||plane>bounds[ax+3])continue;const u=(ax+1)%3,v=(ax+2)%3,lo=[Math.max(b[u],bounds[u]),Math.max(b[v],bounds[v])],hi=[Math.min(b[u+3],bounds[u+3]),Math.min(b[v+3],bounds[v+3])];if(hi.some((n,i)=>n<=lo[i]))continue;const nx=Math.min(64,Math.max(2,Math.ceil((hi[0]-lo[0])/12))),ny=Math.min(64,Math.max(2,Math.ceil((hi[1]-lo[1])/12))),point=(x,y)=>{const q=[0,0,0];q[ax]=plane;q[u]=lerp(lo[0],hi[0],x/nx);q[v]=lerp(lo[1],hi[1],y/ny);return q;};
@@ -10682,7 +10782,7 @@ function loadTransports(wings,vehicles){
 // than the clamp has jaws. off: how far ahead of the clamp the middle of the box lies; a load shorter than the box hangs as near the clamp as the box allows, a longer one stands further along it. A walker as long as the box takes the whole clamp; two fighters or two scout walkers share it. No key and no name is looked at. ★ The figures are ours.
 const CLAMP=Object.freeze({version:1,jaws:8,gap:.8,tPerM2:900/* the load a square metre of the clamp's own plan holds, t */,box:Object.freeze([9,8,10]),maxBox:1000/* 2026-12-28 (docs/orbital-port-2026-12-28.md): a freighter of half a kilometre hangs under a port too; it was 200 */});
 function normalizeClamp(q){if(!q||typeof q!=='object'||Array.isArray(q))return null;const b=Array.isArray(q.box)?q.box:[],v=i=>Number.isFinite(b[i])&&b[i]>0?Math.round(clamp(b[i],.5,CLAMP.maxBox)*100)/100:CLAMP.box[i];const box=[v(0),v(1),v(2)],off=Number.isFinite(q.off)?Math.round(clamp(q.off,-box[0]/2,box[0]/2)*100)/100:0;return {jaws:Math.round(clamp(Number.isFinite(q.jaws)?q.jaws:1,1,CLAMP.jaws)),box,...(off?{off}:{})};}
-const canClamp=p=>p?.k==='struct'&&p.form!=='hull'&&!(p.solidArmor>0);
+const canClamp=p=>p?.k==='struct'&&p.form!=='hull'&&!(p.solidArmor>0)&&!isTruss(p);
 const clampOf=p=>canClamp(p)&&p.clamp?normalizeClamp(p.clamp):null;
 // Makes a structure a clamp (spec: what changes of {jaws, box, off}), or an ordinary one again (null).
 function setPartClamp(ship,id,spec){const p=ship?.parts?.find(q=>q.id===id);if(!p||!canClamp(p))return {ok:false,why:'この構造物はドッキング・クランプにできません'};if(spec==null)delete p.clamp;else{p.clamp=normalizeClamp({...(clampOf(p)||{}),...spec});delete p.footing;}ship._cache=null;return {ok:true};}
@@ -14462,8 +14562,8 @@ function coreDetonation(load){return clamp(.02+.25*Math.max(0,load-.55)**2+1.2*M
 // carries. Weight is the area a module presents (exposed ones count more,
 // critical ones less behind a citadel); hits is how many penetrating hits wreck
 // it. The hull itself takes a share of hits that only damage structure.
-const MODULE_LABEL={mooring:'係留装置',gate:'ゲート投射器',skyshield:'惑星シールド投射器',gatepost:'通行管制室',well:'重力井戸発生装置',fuelFeed:'供給路',localField:'局点シールド発生器',superweapon:'超兵器',magazine:'VLS弾庫',hull:'船体構造',reactor:'反応炉',shield:'シールド発生器',engine:'推進機関',sensor:'センサー',hyper:'ハイパードライブ',hangar:'格納庫',battery:'パワーセル',fuel:'反応物サイロ',quarters:'居住空間',bridge:'艦橋・指揮所',fire:'射撃管制',capacitor:'主砲充電装置',weapon:'砲塔',launcher:'ミサイル発射管',other:'その他区画'};
-const MODULE_PART_KIND={gateProj:'gate',planetProj:'skyshield',gateControl:'gatepost',mooring:'mooring',shellMag:'magazine',engineCore:'engine',sbeam:'superweapon',slaser:'superweapon',hion:'superweapon',automation:'automation',sensor:'sensor',scanner:'sensor',habitat:'quarters',vls:'magazine',gen:'reactor',aux:'reactor',shield:'shield',localShield:'shield',localField:'localField',gravityWell:'well',gravityWellNew:'well',engine:'engine',machinery:'engine',hyper:'hyper',hangar:'hangar',service:'hangar',battery:'battery',powerBus:'other',fuel:'fuel',command:'bridge',firecontrol:'fire',capacitor:'capacitor',gunTrunk:'capacitor',chargeStore:'capacitor'/* 2026-12-19 #156 a charging zone burns and breaks as a capacitor bank */};
+const MODULE_LABEL={mooring:'係留装置',crane:'ドッククレーン',gate:'ゲート投射器',skyshield:'惑星シールド投射器',gatepost:'通行管制室',well:'重力井戸発生装置',fuelFeed:'供給路',localField:'局点シールド発生器',superweapon:'超兵器',magazine:'VLS弾庫',hull:'船体構造',reactor:'反応炉',shield:'シールド発生器',engine:'推進機関',sensor:'センサー',hyper:'ハイパードライブ',hangar:'格納庫',battery:'パワーセル',fuel:'反応物サイロ',quarters:'居住空間',bridge:'艦橋・指揮所',fire:'射撃管制',capacitor:'主砲充電装置',weapon:'砲塔',launcher:'ミサイル発射管',other:'その他区画'};
+const MODULE_PART_KIND={gateProj:'gate',planetProj:'skyshield',gateControl:'gatepost',mooring:'mooring',crane:'crane',shellMag:'magazine',engineCore:'engine',sbeam:'superweapon',slaser:'superweapon',hion:'superweapon',automation:'automation',sensor:'sensor',scanner:'sensor',habitat:'quarters',vls:'magazine',gen:'reactor',aux:'reactor',shield:'shield',localShield:'shield',localField:'localField',gravityWell:'well',gravityWellNew:'well',engine:'engine',machinery:'engine',hyper:'hyper',hangar:'hangar',service:'hangar',battery:'battery',powerBus:'other',fuel:'fuel',command:'bridge',firecontrol:'fire',capacitor:'capacitor',gunTrunk:'capacitor',chargeStore:'capacitor'/* 2026-12-19 #156 a charging zone burns and breaks as a capacitor bank */};
 const CRIT_MODULES=new Set(['reactor','shield','hyper','fuel','battery']);
 // v21.2 Anti-craft fire control: how many targets (a flight of four craft, or a salvo of eight missiles, is one)
 // a ship's point defence and guns can engage at once, from its command posts — combat information centres count
@@ -14524,7 +14624,7 @@ function fleetModules(ship,S,opts=null){/* opts.depth (fleetProfile only): measu
   const mm=k==='launcher'?(d.assetLauncher?MISSILE_MOUNTS[assetLauncherSunk(f)?'vls':'ext']/* 2026-12-18 #150 (physics review): 58 is set into the hull (hatches only), 57 stands on it; the magazine is inside either way */:MISSILE_MOUNTS[missileMount(f)]):null,cellK=mm&&missileMount(f)==='vls'?clamp(S.vlsInfo?.[f.id]?.ratio??1,0,1):1,launcher=k==='launcher'?missileLauncherSpec(f):null;
   mods.push(place({k,fit:f.id,name:d.short||d.name,w:s.fm*s.wm*1.2*(mm?mm.expose:1)*(f.trenchOpen?f.aggregateCount:1),...(f.trenchOpen?{guns:f.aggregateCount}/* 2026-12-27 a district's group: many guns, lost one by one (combatModuleDamage) */:{}),hits:clamp(Math.round(Math.max(s.fm,s.wm)/24),1,4),crew:s.crew||0,size:k==='weapon'?(s.tt||0)+(s.ion||0)+(s.aa||0)*.5:1,...(k==='weapon'?{weaponPowerW:Math.max(0,s.power||0),...(s.gunRule&&s.gunRule.kind!=='laser'?{weaponFeedJ:Math.max(0,(s.tt||0)+(s.ion||0))*weaponChargeFactor(s)*TT/* 2026-11-29 stage 1b: the input of one volley, by which the guns share the plant */}:{}),shotW:+(Math.max(0,s.tt||0)/(s.cycle||K.cycle)).toPrecision(6),bolt:fleetBoltTT(s),...(sizedShip&&s.ion>0?{ionBolt:+(s.gunRule?.volley?s.ion:s.ion/Math.max(1,s.barrels||1)).toPrecision(6),ionW:+(s.ion/(s.cycle||K.cycle)).toPrecision(6)}:{})/* 2026-12-27 a ball gun made larger fires its barrels together (GUN_SIZE) */}:{}),stock:launcher?(isConcussionLauncher(launcher.kind)?Math.floor(launcher.ammo*cellK+1e-9):Math.round(launcher.ammo*cellK)):0,mount:launcher?.mount,...(launcher?{missileKind:launcher.kind,...(launcher.heavy?{heavy:true}:{}),...(launcher.medium?{medium:true}:{})/* 2026-12-18 #150 */,...(launcher.torp?{torp:true}:{}),launcherCells:launcher.cells||1,ammoPerCell:launcher.ammoPerCell||6,missileRange:launcher.range??(isConcussionLauncher(launcher.kind)||isCraft(ship)?10000:60000)/* the older torpedo launchers of ships keep their 60 km (physics review 2026-11-19) */,launchMuzzles:(launcher.muzzles||[launcher.origin]).map(q=>sub(q,[(X0+X1)/2,yc,zc])),launchBlocked:!!launcher.blocked||isShipLauncher(f)&&!launcherClearance(ship,f),salvo:launcher.salvo,cycle:launcher.cycle,tt:launcher.tt,ammo0:launcher.ammo0,muzzle:sub(launcher.origin,[(X0+X1)/2,yc,zc]),launchDir:launcher.axis.slice(),...(isConcussionLauncher(launcher.kind)?{launchPowerW:s.power||0}:{})}:{}),ion:k==='launcher'&&d.ionMsl?1:undefined,at:+clamp((f.p[0]-X0)/L,0,1).toFixed(3),pd:k==='weapon'&&weaponRoles(d).pointDefense,dualPurpose:k==='weapon'&&weaponRoles(d).dualPurpose,band:k==='weapon'?fitBand(d):undefined},f.p,Math.max(s.fm,s.wm)/2));}
  const crewCraft=false/* 2026-12-16 J12-c-0 第3弾 (user「艦の式で数える」, then with the true figures「機関要員を炉の大きさに比例」): a craft's crew by the ships' base quantities (partCrewBase), the machinery's persons by its size (machineryCrewBase) */;
- for(const p of [...allOccupied(ship),...zoneRooms(ship)/* phase C: a zone is hit and lost as its room part is */,...ship.parts.filter(isWing)]){
+ for(const p of [...allOccupied(ship),...zoneRooms(ship)/* phase C: a zone is hit and lost as its room part is */,...ship.parts.filter(q=>isWing(q)||q.k==='crane'&&!q.surfaceUnplaced/* 2026-12-30 */)]){
   if(p.windowId!=null||p.turretRoom||p.k===OBSOLETE_PART/* a stand-in has no mass and no work: nothing to hit or lose */||zoneBoxKind(p)/* #105 its zone makes the modules */)continue;const V=partVolume(p);if(!(V>0))continue;const k=isWing(p)?p.wing.thermal==='low'&&!p.wing.solar?'radiator':'dissipator':MODULE_PART_KIND[p.k]||'other';
   let w=Math.pow(V,2/3)*((p._packing?.retained??p._clip?.retained??1)<.97?1.5:1);if(CRIT_MODULES.has(k))w*=protect;
   // v23 External dissipators stand out of the hull: they present more to fire and are as fragile as a turret.
@@ -14661,7 +14761,7 @@ let profileModelKeyMemo=null;
 // guns built from structures (STRUCTURE_GUN_KEYS): a design holds only the guns put in it, by name, its trench rows too (trenchArmamentKinds is a list to pick from), so a gun added since changes nothing in one made without it. The names
 // after the '|' are the later fittings there were; a row or file with no '|' was made before the first of them. A gun added later goes in LATER_FIT_KINDS too.
 // 2026-12-23 #178: a row or file that names no kinds was made before the first two kinds of this list, the actuator and the wheel.
-const LATER_PART_KINDS=new Set(['actuator','wheel','traverse','strut','shellMag','gravityWell','gravityWellNew','gateProj','planetProj','gateControl','mooring']);
+const LATER_PART_KINDS=new Set(['actuator','wheel','traverse','strut','shellMag','gravityWell','gravityWellNew','gateProj','planetProj','gateControl','mooring','crane']);
 const LATER_FIT_KINDS=new Set(['monCal70',...STRUCTURE_GUN_KEYS,...SMALL_FIT_KEYS,...SINGLE_BALL_ION_KEYS,...SCALED_GUN_KEYS]);
 const modelKinds=()=>Object.keys(PARTS).join()+'|'+Object.keys(FITS).filter(k=>LATER_FIT_KINDS.has(k)).join();
 const storedKinds=m=>m?.kinds??Object.keys(PARTS).filter(k=>!LATER_PART_KINDS.has(k)).join();
@@ -19441,6 +19541,7 @@ function placementValidateSolid(part){
  // 2026-11-27 user「接触バグが再発生」: a hull-form structure's solid is made by the hull builder and closed by construction; one of more faces
  // than the exact check takes (4000; a cruiser hull section has 6 000 to 13 000) is not refused for that alone. Was: every placement of such a
  // structure, and the load of its saved state, failed with geometry-complex, and it was shown not grounded while it overlapped the hull.
+ if(part.k==='crane'||isTruss(part))return {ok:true,unverifiedFaces:true};/* 2026-12-30 made here from closed bodies that run into one another on purpose, and of any number of bars */
  const conforming=placementConformingSolid(T);
  if(!conforming.ok&&conforming.code==='geometry-complex'&&part.k==='struct'&&part.form==='hull')return {ok:true,unverifiedFaces:true};
  // 2026-12-26 A free mesh whose every edge has its partner is closed by its own numbers (round holes cut into a dome). The check above has a face limit, and it
@@ -19774,7 +19875,7 @@ function placementApplyEquipmentPose(parent,part,metadata,anchor){
 function placementEquipmentSurface(ship,parent,metadata,anchor,normal,reproject=false){
  const surfaceId=metadata.hostSurfaceId,patch=surfaceId?placementSurfacePatch(ship,parent.id,surfaceId):null;
  // A lost or ambiguous face id falls back to the whole parent (hint only).
- const T=patch?.triangles||placementTriangles(parent),epsilon=placementEpsilon(T)*4,n=norm(normal),reach=reproject?Math.max(1,len(sub(solidMeshBounds(T).slice(3),solidMeshBounds(T).slice(0,3)))*2):epsilon*8;
+ const T=patch?.triangles||placementTriangles(parent),epsilon=placementEpsilon(T)*4,n=norm(normal),reach=reproject&&isTruss(parent)?trussNet(parent).w/2/* 2026-12-30 the bar it stands on, not the first one on the way there */:reproject?Math.max(1,len(sub(solidMeshBounds(T).slice(3),solidMeshBounds(T).slice(0,3)))*2):epsilon*8;
  const hits=[1,-1].map(sign=>rayTris(T,add(anchor,mul(n,reach*sign)),mul(n,-sign))).filter(Boolean).sort((a,b)=>len(sub(a.p,anchor))-len(sub(b.p,anchor))),hit=hits[0];
  if(!hit||!reproject&&len(sub(hit.p,anchor))>epsilon*8||Math.abs(dot(hit.n,n))<.5)return placementFailure('surface-missing','指定した取付先の実形状に取付点がありません。面を選び直してください');
  return {ok:true,p:hit.p,n:dot(hit.n,n)<0?mul(hit.n,-1):hit.n};
@@ -19949,6 +20050,7 @@ function placementPendingFailure(item,result){
 function placementPendingSurface(ship,parent,point,normal,metadata){
  if(metadata.hostSurfaceId)return {ok:true,hit:{p:point,n:normal}};
  if(!parent||!point||!normal)return placementFailure('surface-required','取付先の面と接触側を選んでください');
+ if(isTruss(parent)){/* 2026-12-30 no faces of its own: the bar that was tapped */const T=structTriangles(parent),epsilon=placementEpsilon(T)*4,n=norm(normal),hit=rayTris(T,add(point,mul(n,epsilon*8)),mul(n,-1),epsilon*16);return hit&&len(sub(hit.p,point))<=epsilon&&dot(hit.n,n)>.98?{ok:true,hit}:placementFailure('surface-missing','指定した位置に取り付けられる面が見つかりません。取り付ける位置を変えてください');}
  for(const patch of hostPatches(ship,parent.id)){const epsilon=placementEpsilon(patch.triangles)*4,n=norm(normal),reach=epsilon*8,hit=rayTris(patch.triangles,add(point,mul(n,reach)),mul(n,-1),reach*2);if(hit&&len(sub(hit.p,point))<=epsilon&&dot(hit.n,n)>.98)return {ok:true,hit,hostSurfaceId:patch.id};}
  return placementFailure('surface-missing','指定した位置に取り付けられる面が見つかりません。取り付ける位置を変えてください');
 }
@@ -20583,7 +20685,7 @@ function placementSurfaceAt(ship,parent,point,normal){
 function convertStructToMesh(ship,part,mesh=null){
  const m=mesh||structToMesh(part);if(!m)return false;
  const refs=[...ship.parts,...ship.fits].filter(q=>q!==part&&q.placement?.hostSurfaceId&&(q.placement.parentStructureId===part.id||q.host===part.id)).map(q=>{const meta=q.placement,isFit=!!FITS[q.k]&&!PARTS[q.k];const point=isFit?q.p:placementAnchor(part,meta),normal=isFit?(q.n||AXES[q.a??2]):(meta.contactLocalNormal?placementWorldNormal(part,meta.contactLocalNormal):meta.contactNormal);return {q,point,normal};});
- part.mesh=m;part.form='mesh';delete part.round;for(const k of ['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset'])delete part[k];
+ part.mesh=m;part.form='mesh';delete part.round;for(const k of ['taper','angles','outline','loft','deckSlope','ridge','corner','aftWidth','foreWidth','offsetX','offsetZ','arcInner','arcStart','arcSweep','shellCurve','shellThick','shellFlip','skinAsset','truss'])delete part[k];
  for(const k of Object.keys(part))if(k.startsWith('_')&&k!=='_solidCutShip')delete part[k];
  for(const {q,point,normal} of refs){const patch=point&&normal?placementSurfaceAt(ship,part,point,normal):null;if(patch)q.placement.hostSurfaceId=patch.id;}
  return true;
@@ -20796,7 +20898,7 @@ function alignStructure(p,hit,mode='horizontal'){
  q.c=add(hit.p,mul(n,Number.isFinite(low)?-low:0));
  /* 2026-12-10 (user「削らずに重ねる」「トレンチの砲列に近い立ち位置」「表面に2次元的に配置する」): a thruster is laid into the face
     under it, its outer face flush with the skin — in the placement solve as in the editor's preview */
- if(p.k==='thruster'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(q.c,mul(n,q.s[2]));if(p.k==='actuator'&&mode==='surface')q.c=hit.p.slice();if(p.k==='strut'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(hit.p,mul(n,q.s[2]*(.5-LANDING.proud)));if(p.k==='wheel'&&mode==='surface'&&Number.isFinite(low))q.c=sub(q.c,mul(n,(rim||-low)*.4));return q;
+ if(p.k==='thruster'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(q.c,mul(n,q.s[2]));if(p.k==='actuator'&&mode==='surface')q.c=hit.p.slice();if(p.k==='crane'&&mode==='surface')q.c=sub(hit.p,craneAt({...q,c:[0,0,0]}).foot);/* 2026-12-30 its foot is where the face was tapped, wherever the arm leans */if(p.k==='strut'&&mode==='surface'&&Array.isArray(q.s))q.c=sub(hit.p,mul(n,q.s[2]*(.5-LANDING.proud)));if(p.k==='wheel'&&mode==='surface'&&Number.isFinite(low))q.c=sub(q.c,mul(n,(rim||-low)*.4));return q;
 }
 // Surface mode seats the body's contact face on the tapped skin (user report
 // 2026-11-11). A face square to the normal rests flat as before. A face tilted
@@ -20931,12 +21033,12 @@ function alignPart(ship,p,mode,mirror=true){
  return p;
 }
 function replacementShape(p){
- if(!p||['machinery','capacitor','gunTrunk','vls','engine'].includes(p.k))return null;
+ if(!p||['machinery','capacitor','gunTrunk','vls','engine'].includes(p.k)||p.k==='crane'||isTruss(p)/* 2026-12-30 */)return null;
  if(isStructuralPart(p))return p.form==='box'?'cube':p.form==='ellipsoid'&&Math.max(...p.s)-Math.min(...p.s)<.01?'sphere':null;
  if(p.skinAsset&&!(p.k==='sensor'&&(equipmentSpec(p)?.id==='isdSensor'||p.skinAsset.startsWith('isd_sensor_'))))return null;
  return ['sphere','cube','cyl'].includes(PARTS[p.k]?.shape)?PARTS[p.k].shape:null;
 }
-function replacementOptions(p){const shape=replacementShape(p);return shape?Object.keys(PARTS).filter(k=>!['machinery','capacitor','gunTrunk','vls','engine','actuator','wheel','traverse','strut'].includes(k)&&(!PARTS[k].catalogHidden||k===p.k)&&(isStructuralPart({k})?['sphere','cube'].includes(shape):PARTS[k].shape===shape)):[];}
+function replacementOptions(p){const shape=replacementShape(p);return shape?Object.keys(PARTS).filter(k=>!['machinery','capacitor','gunTrunk','vls','engine','actuator','wheel','traverse','strut','crane'].includes(k)&&(!PARTS[k].catalogHidden||k===p.k)&&(isStructuralPart({k})?['sphere','cube'].includes(shape):PARTS[k].shape===shape)):[];}
 function replacePart(ship,p,k,mirror=true){
  if(!replacementOptions(p).includes(k))throw new Error('同じ基本形状の設備を選んでください');
  if(k===p.k)return p;
@@ -23213,7 +23315,7 @@ function groundingStatsRaw(ship,S){
  const extent=raw.size?Math.max(all[3]-all[0],all[4]-all[1],all[5]-all[2]):0,tol=clamp(Math.max(ship.hull.L,extent)*.001,1.5,6);
  const box=new Map(),samples=new Map();
  for(const [id,b] of raw)box.set(id,[b[0]-tol,b[1]-tol,b[2]-tol,b[3]+tol,b[4]+tol,b[5]+tol]);
- const sm=p=>{let a=samples.get(p.id);if(!a){try{a=p.k==='engine'?engineMountSamples(ship,p):surfSamples(p,tol);}catch(e){a=[];}if(p.k!=='engine'&&a.length>180){const k=a.length/180;a=Array.from({length:180},(_,i)=>a[Math.floor(i*k)]);}samples.set(p.id,a);}return a;};
+ const sm=p=>{let a=samples.get(p.id);if(!a){try{a=p.k==='engine'?engineMountSamples(ship,p):p.k==='crane'?craneSole(p)/* 2026-12-30 */:surfSamples(p,tol);}catch(e){a=[];}if(p.k!=='engine'&&a.length>180){const k=a.length/180;a=Array.from({length:180},(_,i)=>a[Math.floor(i*k)]);}samples.set(p.id,a);}return a;};
  const safeIn=(p,q)=>{try{return inPart(p,q);}catch(e){return false;}};
  // Hull mesh corners inside a part's padded box catch contact along edges and
  // stern faces that sparse surface samples can step over.
@@ -24173,8 +24275,8 @@ function meshCellGrid(T,bounds,parity){
 function inMeshStruct(p,q){
  if(!p.mesh?.v?.length)return v3InStruct({...p,form:'box'},q);
  const c=meshLocalTris(p),l=localStruct(p,q),b=c.bounds;if(l.some((v,i)=>v<b[i]-1e-6||v>b[i+3]+1e-6))return false;
- c.bvh||=buildBVH(c.T);const d=[.937426,.202719,.283022],max=len(meshScale(p))*3,parity=start=>{let o=start.slice(),hits=0,dist=0;for(let i=0;i<64;i++){const h=rayBVH(c.bvh,o,d);if(!h||dist>max)break;hits++;dist+=h.t+1e-4;o=add(h.p,mul(d,1e-4));}return hits%2===1;};
- if(c.T.length>=9*2000||p.round/* 2026-12-28 a round part has over a thousand triangles, and its decks ask of a hundred thousand points */){c.grid||=meshCellGrid(c.T,b,parity);const v=c.grid(l);if(v)return v>0;}return parity(l);
+ c.bvh||=buildBVH(c.T);const d=[.937426,.202719,.283022],max=len(meshScale(p))*3,parity=start=>{if(p.bodies){/* 2026-12-30 closed bodies that run into one another: in any of them is inside */let n=0;rayBVHEach(c.bvh,start,d,(t,i,s)=>{if(t>0)n-=s;});return n>0;}let o=start.slice(),hits=0,dist=0;for(let i=0;i<64;i++){const h=rayBVH(c.bvh,o,d);if(!h||dist>max)break;hits++;dist+=h.t+1e-4;o=add(h.p,mul(d,1e-4));}return hits%2===1;};
+ if(c.T.length>=9*2000||p.bodies||p.round/* 2026-12-28 a round part has over a thousand triangles, and its decks ask of a hundred thousand points */){c.grid||=meshCellGrid(c.T,b,parity);const v=c.grid(l);if(v)return v>0;}return parity(l);
 }
 // Mirror across the structure's own Z (left-right): negate z, reverse winding.
 function mirrorStructMesh(m){return m?{v:m.v.map(p=>[p[0],p[1],-p[2]]),f:m.f.map(t=>[t[0],...t.slice(1).reverse()]),...meshCellSelection(m,m.f.map((_,i)=>i))}:m;}
@@ -27466,7 +27568,7 @@ return {realBolt,SKY_SHOT,skyShotScale,skyShotAim,skyShotGuns,skyShotKey,skyShot
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
  gunCanPoint, gunLine, setGunLine, pointGun, gunCanMount, gunTurntable, gunTurntableTemplate, gunSetOf,gunSetLine,turretLine, gunSetFollow,gunCarryLine, turnGunSet, GUN_SET,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, DISTRICTS, DISTRICT_KINDS, placeRand, districtDefaults, normalizeDistricts, districtShapeKey, districtSquares, districtMap, districtGun, districtPlace, districtGone, districtDraw, districtShare, districtReport, configureDistricts, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
-  newShip, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingFit, landingRecord, landingStats, HOOP, isHoopWheel, isRoundPart, isGearPart, isMoverPart, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
+  newShip, TRUSS, isTruss, normalizeTruss, setPartTruss, trussNet, trussHubFaces,trussTriangleCount, CRANE, normalizeArm, craneForm, craneLength, craneSize, craneAt, craneShape, craneFigures, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingFit, landingRecord, landingStats, HOOP, isHoopWheel, isRoundPart, isGearPart, isMoverPart, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,withHeldTexts,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,PLACEMENT_SHAPE_CODES,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,

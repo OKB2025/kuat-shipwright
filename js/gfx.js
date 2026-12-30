@@ -5239,10 +5239,15 @@ function meshOnePart(out,p,ship,opt,glow){
       if(!opt.coded&&!bad&&!hoop){const hub=Object.fromEntries(Object.entries(p).filter(([q])=>!q.startsWith('_')));hub.s=[p.s[0]*.55,p.s[1]*.55,p.s[2]*1.03];hullTriangleMesh(out.struct,C.structTriangles(hub),p.paint?hex(p.paint):WHEEL_HUB,24,251);}
       return;
     }
+    // 2026-12-30 a dock lattice, whether it is being placed, just placed or loaded: its hubs darker than its bars (whole while no cut takes some of it).
+    if(C.isTruss?.(p)&&!opt.coded){
+      const all=C.structTriangles(p),T=opt.preview?all:renderStructureTriangles(ship,equipmentSkinTriangles(ship,'p'+p.id,all)),v0=out.struct.n,tone=p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT,hub=T.length===C.trussTriangleCount(p)*9?C.trussHubFaces(p)*18:T.length,put=(q,c)=>{if(q.length)hullTriangleMesh(out.struct,q,c,opt.preview?36:64,opt.preview?251:255);};
+      put(T.subarray(0,hub),tone);put(T.subarray(hub),tone.map(v=>v*C.TRUSS.shade));bareRange(out.struct,v0);return;
+    }
     if(p._placementGeometry&&C.isShapePart(p)){
       /* 2026-12-30 a baked hull too: the cap its hatch's cut ends on stood inside the deck and hid it (hullBayCapFilter, as for a hull not baked) */
       const T0=opt.preview?C.structTriangles(p):equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p)),T=!opt.preview&&C.isHullStructure?.(p)?renderHullTriangles(ship,Float32Array.from(T0),p):T0,target=p.plate?out.plate:out.struct,tone=opt.coded?d.col:p.paint?hex(p.paint):p.plate?(ship.paint==='dark'?PLATE_DARK:ship.paint==='cis'?PLATE_CIS:PLATE_PAINT):(ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);
-      const v0=target.n;hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if(p.k==='strut'&&!opt.coded)bareRange(target,v0);if(p.bands)structureBands(p,target,T);return;
+      const v0=target.n;hullTriangleMesh(target,T,tone,opt.preview?36:64,opt.preview?251:255);if((p.k==='strut'||p.k==='crane')&&!opt.coded)bareRange(target,v0);if(p.bands)structureBands(p,target,T);return;
     }
     if(C.isHullStructure?.(p)&&p.hullData?.hullSkin?.enabled&&C.hullStructureGeometry(ship,p).referenceSkin)return;
     // Drag previews use the requested envelope only; full skin cuts and CSG
@@ -5271,7 +5276,7 @@ function meshOnePart(out,p,ship,opt,glow){
     // v24 Solids measured from the user's STL models (the CIS examples, ids from 100000) form the hull itself:
     // they take the hull structure's own plating (texture, tone and scale), without the per-plate structure detail.
     if(isStructuralPart(p)&&measuredHullSolid(ship,p)){const T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));hullTriangleMesh(out.struct,T,opt.coded?d.col:ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);return;}
-    if(isStructuralPart(p)){const v0=out.struct.n;let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);hullTriangleMesh(out.struct,T,p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT);if(k==='strut'&&!opt.coded)bareRange(out.struct,v0);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
+    if(isStructuralPart(p)){const v0=out.struct.n;let T=equipmentSkinTriangles(ship,'p'+p.id,C.structTriangles(p));T=C.isHullStructure?.(p)?renderHullTriangles(ship,T,p):renderStructureTriangles(ship,T);const tone=p.paint?hex(p.paint):ship.paint==='dark'?STRUCT_DARK:ship.paint==='cis'?STRUCT_CIS:STRUCT_PAINT;hullTriangleMesh(out.struct,T,tone);if((k==='strut'||k==='crane'/* 2026-12-30 */)&&!opt.coded)bareRange(out.struct,v0);if(p.bands)structureBands(p,out.struct,T);if(p.stripes&&p.form==='shell')shellStripes(p,out.struct);if(p.arcBands&&!ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))arcPaintBands(p,out.struct);return;}
     const weaponBody=C.superweaponBodyTriangles?.(p);if(weaponBody){triangleMesh(out.hyper,weaponBody,color,36);return;}
     if(p._packing){triangleMesh(out.interior,p._packing.tris,color,36);return;}
     if(p._clip&&k!=='hangar'){triangleMesh(out.interior,p._clip.tris,color,36);return;}
@@ -6007,7 +6012,7 @@ function thinArmorLights(ship,key){
  key=key||surfaceVisualKey(ship);const found=THIN_ARMOR_LIGHT_CACHE.get(key);if(found)return found;
  const out=[],parts=ship.parts||[],blockers=[],hostCounts=new Map(),hostFaces=new Map();
  const rounds=engineRounds(ship),bareHosts=new Map(),bare=p=>{let v=bareHosts.get(p);if(v===undefined)bareHosts.set(p,v=windowlessPart(ship,p,rounds));return v;};
- const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host)&&host.k!=='strut'/* 2026-12-27 nobody lives in a landing leg */&&!bare(host)/* nor in an engine's casing or a container */)&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
+ const patches=C.surfacePatches(ship).filter(patch=>{const host=patch._part||parts.find(p=>'p'+p.id===patch.host),config=patch.config||C.surfaceConfig(ship,patch.id),t=config.functionMode==='equipment'?0:config.armor?.thickness??baseline,visible=(patch.host==='hull'||isStructuralPart(host)&&host.k!=='strut'/* 2026-12-27 nobody lives in a landing leg */&&host.k!=='crane'&&!C.isTruss?.(host)/* 2026-12-30 */&&!bare(host)/* nor in an engine's casing or a container */)&&patch.exposed&&(patch.exposedArea??patch.area)>0&&t>=0&&t<=.3;if(visible){const id=host?.id??'hull';hostFaces.set(id,(hostFaces.get(id)||0)+1);}return visible;}).sort((a,b)=>a.id.localeCompare(b.id)),faceBudget=Math.max(1,Math.floor(640/Math.max(1,patches.length)));
  for(const p of parts)if(!C.isShapePart(p)&&!p.surfaceUnplaced&&!p.surfacePatch){const b=C.partAABB(p);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const f of surfaceRenderFits(ship))if(!f.surfaceUnplaced){const b=C.fitAABB(f);if(b?.every(Number.isFinite))blockers.push({b});}
  for(const h of ship.hatches||[]){const b=C.openingBounds(ship,h);if(b?.every(Number.isFinite))blockers.push({b});}
@@ -6106,7 +6111,7 @@ function buildSurfaceLayers(ship,ranges,opt,key){
   if(item.port)for(let i=begin;i<g.n;i++)g.col[i*4+3]=253;
  };
  const record=(id,name,g,start,metadata)=>{if((Number.isFinite(id)||id==='hull'&&metadata?.projection)&&g.ni>start)(ranges[id]||(ranges[id]=[])).push(metadata?[name,start,g.ni-start,metadata]:[name,start,g.ni-start]);};
- const struts=new Set((ship.parts||[]).filter(p=>p.k==='strut').map(p=>'p'+p.id));for(const row of plans){const begin=armor.n,start=[armor.ni,devices.ni,detail.ni],{patch,config}=row,n=C.norm(patch.normal),thickness=config.functionMode==='equipment'?0:config.armor?.thickness||0,material=config.armor?.material,paint=row.paint||surfaceHostPaint(ship,patch),col=surfacePaintTone(paint,material==='dense'?.94:material==='light'?1.02:1);
+ const struts=new Set((ship.parts||[]).filter(p=>p.k==='strut'||p.k==='crane').map(p=>'p'+p.id));for(const row of plans){const begin=armor.n,start=[armor.ni,devices.ni,detail.ni],{patch,config}=row,n=C.norm(patch.normal),thickness=config.functionMode==='equipment'?0:config.armor?.thickness||0,material=config.armor?.material,paint=row.paint||surfaceHostPaint(ship,patch),col=surfacePaintTone(paint,material==='dense'?.94:material==='light'?1.02:1);
   // Equipment is the opened structure itself: the selected outer skin is
   // replaced by an inward backing, with reveal walls under its armour caps.
   if(config.functionMode==='equipment'){
@@ -6169,7 +6174,7 @@ function structureDetails(ship,result){
     function structDetailFor(p){
       if(launcherRecessHost(ship,'p'+p.id))return;
       if(ship.solidCuts?.some(c=>ship.hull.assembly||c.structures))return;
-      if(p.form==='reference'||p.plate||measuredHullSolid(ship,p))return;
+      if(p.form==='reference'||p.plate||measuredHullSolid(ship,p)||p.k==='crane'||C.isTruss?.(p)/* 2026-12-30 */)return;
       if(p.form==='ellipsoid'){if(!ship.hullSkin?.enabled)bulbDetail(p,g);return;}
       if(p.form==='dome'||p.form==='cylinder'||p.form==='cone')return;
       structuralDetail(p,g,Math.max(1,ship.hull.L/3200),managed.filter(q=>q.host==='p'+p.id));const col=p.paint?hex(p.paint):ship.paint==='dark'?[92,103,114]:ship.paint==='cis'?DETAIL_CIS:[156,163,166];
