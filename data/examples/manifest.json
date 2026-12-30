@@ -460,6 +460,28 @@
     "jsonSha256": "f00ff0501e19eb18f8b666eba826e5466b38a6ee0863282e959d3b46fb5633e7"
    }
   },
+  "b2_heavy_gun": {
+   "design": {
+    "sha256": "663bda9c3198e76ab17d537d17f4706c6dc815ed274919e855459841960b38fa",
+    "jsonSha256": "e06e9e6da2630766db9be2f6872538a581b46ff78c0cf8240e8105c42cd3737a",
+    "blueprintSha256": "bc37d97ee00536756d70f4b7a347b5f834bcf71171fcf2277fbf0b675e05371e"
+   },
+   "listing": {
+    "name": "B2 Heavy Gun",
+    "faction": "rebel",
+    "len": 20,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "63150728dafbe7ed243c0c618620746f3d244c173461f0dddfda113753d549b8"
+   },
+   "battle": {
+    "sha256": "bff9836faaa0c30e6e2e18db4e56c6efe5d5b49e6482ec79723ccd461d4ca434",
+    "jsonSha256": "7a4992cbbdd89a6e8c22c59035c55f8a473c2ff58bc140fc730b108f468ab18f"
+   }
+  },
   "barc_speeder": {
    "design": {
     "sha256": "49fea9d0cfd8ee078094d946f6b840657260ae88ed2b02f29f7d76fa1a5d60ba",
@@ -2533,6 +2555,94 @@
    },
    "craft": {
     "sha256": "87ef7135f77f9679dc55803d33c0e24a8cbefc8b571abc284961df9612526815"
+   }
+  },
+  "t2_apc": {
+   "design": {
+    "sha256": "5083b628bd7b4dcce8f67a72b964192b39df5467baf70eaa2da55ec10a11d3fa",
+    "jsonSha256": "1e668f764185dc3a3a2d19e451c8eda298673a47e13557cb79e8fd1247bab4a9",
+    "blueprintSha256": "77bdd82c0542b7881b06604791345b768cfff1b1e40b19a5809c1fca5a8db27c"
+   },
+   "listing": {
+    "name": "T2 Armored Personnel Carrier",
+    "faction": "rebel",
+    "len": 9.418,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "071089f2a0c409b61bab6badbc8ec0ae20efaec3cfaef60c7e0c9dd007c16ac4"
+   },
+   "battle": {
+    "sha256": "89a83d176d6388521d6d6b9898ae088d44df7c92fb95c2064c8877d6f85a2d97",
+    "jsonSha256": "5e3847ea26b87a9dd959be379dd86a83dd9805ceffd94a613ff8569226aa036e"
+   }
+  },
+  "t2_b": {
+   "design": {
+    "sha256": "1a2582dad2c713638f65b220017564f7dcb6b557e42c3b7c498a25a5e5009bba",
+    "jsonSha256": "0648d78af152d628d5630afca8608f54dd317a407f04dab398fd8c02ceadc950",
+    "blueprintSha256": "d14438a2563f36d37af74388b6714ea2f49779a2d23c442a2da5284f8fc0ea0f"
+   },
+   "listing": {
+    "name": "T2-B Repulsor Tank",
+    "faction": "rebel",
+    "len": 9.08,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "067d9557a1acc17f16ccfc4ffb3b74d4488b254ea69fd7576b4dce6b1a12ca63"
+   },
+   "battle": {
+    "sha256": "9534733442b2a151274a3e3b8d0e8703bfe83273e34c076dcaeffc602f839b33",
+    "jsonSha256": "e9652cb5a39a1b34867c0d36c5332960204095f1bfe2c12354c5f70693f2b913"
+   }
+  },
+  "t2c_laser": {
+   "design": {
+    "sha256": "9307f53467ee8a5a1f8a0f697d54ef8f4859d407a6c16123f09aec92e188c09b",
+    "jsonSha256": "1c5b562dfa7975b03fb9b49d5d9cae009a7e0b1e762cfc6859cf401c32e32b5e",
+    "blueprintSha256": "33c1d56d99f2e818d8af0cec2d65538ff20c6dc0798eff1394e0b16f50306983"
+   },
+   "listing": {
+    "name": "T2C Self-propelled Gun (Laser)",
+    "faction": "rebel",
+    "len": 11.498,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "520f2fc670203c3acb0ed7f27931ec4e773fe28e0476e5c00bddf5f5aaa690c3"
+   },
+   "battle": {
+    "sha256": "9c87dcaa1274d6ca83d1984df0873576f5e678dfeca6c800aead12072366b829",
+    "jsonSha256": "84ef074204c763c2ccd0daf7e31a7f376af237359e94c3ad779316c33d6dd4e8"
+   }
+  },
+  "t2c_railgun": {
+   "design": {
+    "sha256": "a5d079aa3a1048da91e596b8560d29c26a46e6b52363efde923d1da4571ba741",
+    "jsonSha256": "bac49ca798d49f52ad87fee3c92267a334ad0a1a3cda5e45949d5490d8a430a7",
+    "blueprintSha256": "e634baba2403085b66df9e89e2f4a8ebc114aaf90493a52f78b44c58a8ca12a0"
+   },
+   "listing": {
+    "name": "T2C Self-propelled Gun (Railgun)",
+    "faction": "rebel",
+    "len": 11.745,
+    "cls": "車両",
+    "craft": true,
+    "vehicle": true
+   },
+   "ground": {
+    "sha256": "e07cafc714003743eef1a542b9cdbebcfeda97ccbca7e803bcbbc90b392026e2"
+   },
+   "battle": {
+    "sha256": "0297c991f819362e9633fcca4f5f40411f512ac56d71ea14dc1819238cf382ae",
+    "jsonSha256": "56bf2df61db2c0bb88b1b2b1f61d6367073fb1286ed42e65946aaa7f0c066f6d"
    }
   },
   "tector": {
