@@ -22395,7 +22395,7 @@ const rsPage = q => `<div class="rs" role="dialog" aria-label="${q.label}"><head
 function voyResultSide(w, i) {
  const us = [...w.units.values()].filter(u => (u.origSide ?? u.side) === i), all = [...w.squads.values()].filter(s => s.side === i), sq = all.filter(s => !R.homeOf(w, s.home)?.base), bs = all.filter(s => R.homeOf(w, s.home)?.base)/* 2026-12-28 a base's craft are no ship's */;
  const state = u => u.dead ? '撃沈' : u.captured ? '拿捕された' : u.out ? '戦闘不能' : shipNeutral(u) ? '無力化' : '', of = k => us.filter(u => state(u) === k).length, sum = l => [Math.round(l.reduce((n, s) => n + s.n, 0)), l.reduce((n, s) => n + s.n0, 0)], air = sum(sq), base = sum(bs), down = of('撃沈') + of('拿捕された');
- return {name: w.sides[i].name, sub: `${us.length}隻中${down}隻を失う${air[1] ? ` · 艦載機 ${num(air[0])} / ${num(air[1])}` : ''}`, tiles: us.map(u => rsShip({name: u.name || voyDesign(u.design)?.name || '', pic: shipPic(u.design), gone: !!(u.dead || u.captured), state: state(u)})),
+ return {name: w.sides[i].name, sub: !us.length ? '艦隊なし' : `${us.length}隻中${down}隻を失う${air[1] ? ` · 艦載機 ${num(air[0])} / ${num(air[1])}` : ''}`, tiles: us.map(u => rsShip({name: u.name || voyDesign(u.design)?.name || '', pic: shipPic(u.design), gone: !!(u.dead || u.captured), state: state(u)})),
   notes: [...['拿捕された', '戦闘不能', '無力化'].filter(of).map(k => `${k} ${of(k)}`), ...(w.sides[i].captured ? [`敵艦を拿捕 ${w.sides[i].captured}`] : []), voyCraftTally(w, i, us, sq).replace(/^（|）$/g, '').replace(/）（/g, ' · '), ...(base[1] ? [`基地航空隊 ${num(base[0])} / ${num(base[1])}`, voyCraftTally(w, i, [], bs).replace(/^（|）$/g, '').replace(/）（/g, ' · ')] : [])].filter(Boolean)};
 }
 function voyShowResult() {
@@ -25964,7 +25964,9 @@ function msTrimOb(ob, maxTgs = Infinity, maxShips = Infinity) {
 // The starting fleet: the navy's task groups as お任せ makes them up (one class each: the line, its screen, a reserve and a group to scout or raid, with
 // the class's canon air wing and troops), startTgs of them — the same size for every navy, not cut by the allowance
 // of crews and stores that balances the custom battle.
-function msStartFleet(faction) { return voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12, groups: MS_RULES.startTgs}); }
+// 2026-12-31 (docs/mission-planet-assault-2026-12-31.md): a navy whose standard ships sail with no troops at all could take no planet, so its ships are given what they land with in a siege.
+function msStartFleet(faction) { const ob = voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12, groups: MS_RULES.startTgs}), L = voyObTgs(ob);
+ if (!L.some(t => t.ships.some(x => x.ground?.length))) for (const t of L.slice(0, 2)) voySiegeFit(t.ships, faction, 2)/* ★ the two first of its groups, each with what a fortress of the middle size takes */;return ob; }
 // The mission is kept in this browser compressed (pack: 'z1:' deflate, or 'j1:' JSON where the browser cannot
 // compress): a Separatist fleet's droid regiments alone come to megabytes of JSON. Reading it back is asynchronous, so
 // the title's 続きから waits for it (msLoad returns null until then and the title is drawn again when it is in).
@@ -27146,6 +27148,8 @@ function msTagUnits(w, ob, tgs) {
  }
  return map;
 }
+// The fleet with the ships of those task groups that can sail now.
+function msSailing(st, pick) { const obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), made: R.tgMade(t), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};for (const t of voyObTgs(obF)) if (t.made) R.markMade(t, t.made);/* 2026-12-29 (a ship in dock does not make the group the player's own) */return obF; }
 async function msBattleGo() {
  const st = MS, f = st?.foes.find(x => x.id === msUI.foe);if (!f || msUI.readying) return;
  // 2026-12-30 (code audit) The designs saved again since are taken first: how far the fleet jumps and how long it takes go by them too. A second press meanwhile does nothing, nor does it stop the first.
@@ -27165,7 +27169,7 @@ async function msBattleGo() {
  hideTitle(true);
  // The ships ready now sail (one whose repair ends on the way stays behind); the clock runs on by the longest passage
  // (the enemy fleet waits for them).
- const pick = new Set(tgs.map(t => t.id)), obF = {ctgs: st.ob.ctgs.map(c => ({id: c.id, name: c.name, tgs: c.tgs.map(t => ({id: t.id, name: t.name, formation: t.formation, ...(t.role ? {role: t.role} : {}), made: R.tgMade(t), ships: pick.has(t.id) ? t.ships.filter(sh => !sh.dock && voyShipDesign(sh)) : []}))}))};for (const t of voyObTgs(obF)) if (t.made) R.markMade(t, t.made);/* 2026-12-29 (a ship in dock does not make the group the player's own) */const stance0 = voyObStance({ctgs: [{tgs: voyObTgs(obF).filter(t => t.ships.length)}]});
+ const pick = new Set(tgs.map(t => t.id)), obF = msSailing(st, pick);const stance0 = voyObStance({ctgs: [{tgs: voyObTgs(obF).filter(t => t.ships.length)}]});
  msAdvance(st, eta, f.id);for (const t of tgs){st.at[t.id] = f.sys;if(st.navigation)delete st.navigation[t.id];}
  const sortie = voyObTgs(obF).filter(t => pick.has(t.id) && t.ships.length);
  const own = voyBattleOrbat(obF, sortie, st.faction), enemy = voyBattleOrbat(foeOb, voyObTgs(foeOb), f.faction);
@@ -27175,11 +27179,17 @@ async function msBattleGo() {
  const w = R.createWorld({sector, seed, region: f.sys, era: st.era, designs, sides: [{faction: st.faction, ai: false, staff: true, fleetDoctrine: fleetDocOf(st.faction), ...(stance0 ? {stance: {kind: stance0}} : {})}, {faction: f.faction, ai: true, staff: true}], fleets: [own, enemy]});w.onHit = voyOnHit;
  msUI.battle = {foe: f.id, sys: f.sys, map: msTagUnits(w, obF, sortie), tgs: [...pick], eta, foeName: msFoeName(f)};
  st.active = {kind: 'battle', foe: f.id, tgs: [...pick], t: st.t};msSave();
+ msFightOpen(st, w);const side = msSideName(f.sys, f.faction, st.era);
+ msFightShow(w, keys, `任務：${w.sector.name}で${msFoeName(f)}と交戦。${eta ? `自軍の航行時間は${msDur(eta)}です。` : ''}敵艦隊は${side || '敵の勢力圏'}から宙域に進入したとみられます。現在位置は不明です。`);
+}
+// A battle of the mission on the fleet battle's screens: its maps, then (msFightShow) what it is about and the 3D view.
+function msFightOpen(st, w) {
  voy.w = w;voy.speed = 4;voy.seenEv = 0;voy.notes = [];voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.cmd = null;voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};voy.result = null;voy.resultDismissed = false;
  voyOpen('ops', undefined, {st, setup: msSetupFor(st), battle: true});
+}
+function msFightShow(w, keys, note) {
  const first = [...w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id;
- voyShow('ops');const side = msSideName(f.sys, f.faction, st.era);
- voyNote(`任務：${w.sector.name}で${msFoeName(f)}と交戦。${eta ? `自軍の航行時間は${msDur(eta)}です。` : ''}敵艦隊は${side || '敵の勢力圏'}から宙域に進入したとみられます。現在位置は不明です。`);
+ voyShow('ops');voyNote(note);
  const open = typeof openingArm === 'function' ? openingArm(w) : null;if (open) loadShow('艦隊戦の準備中…', '艦隊戦', 'battle');
  if (voyCan3D()) voyEnter3D().then(ok => { const say = () => { if (ok) toast('番号札か艦をタップして選びます'); };if (ok && open?.on && trial.opening === open) openingRun(null, say);else { if (open) { if (trial.opening === open) trial.opening = null;loadHideSoon(); }say(); } voyWarm(keys); });else voyWarm(keys);
 }
@@ -27188,7 +27198,7 @@ function msBattleSheet(el) {
  const acts = el.querySelector('.vs-acts'), w = voy.w;if (!acts || !msUI.battle) return;
  const done = !!w?.result, h = el.querySelector('h3'), p = el.querySelector('.note');
  if (h) h.textContent = done ? '銀河図へ戻りますか？' : '撤退しますか？';
- if (p) p.textContent = done ? '戦果を確定して銀河図に戻ります。' : '戦場を離れて銀河図に戻ります。航行不能の艦は、敵のいる星系に残っていれば放棄されます。ほかの損傷した艦は応急処置に入ります。';
+ if (p) p.textContent = done ? '戦果を確定して銀河図に戻ります。' : '戦場を離れて銀河図に戻ります。航行不能の艦は、敵のいる星系に残っていれば放棄されます。ほかの損傷した艦は応急処置に入ります。';if (p && !done && msUI.battle.landing) p.textContent = '攻略をやめて銀河図に戻ります。降りた部隊は艦に引き揚げます。損傷した艦は応急処置に入ります。';
  acts.innerHTML = `<button type="button" class="btn primary" data-msn="${done ? 'bdone' : 'bquit'}">${done ? '銀河図へ戻る' : '撤退して銀河図へ'}</button><button type="button" class="btn ghost" data-vq="no">続ける</button>`;
 }
 function msBattleExit(how) { const w = voy.w;$('#voySheet').hidden = true;voyStop3D();voy.orders = false, voyOver3D(false);msBattleDone(w, how);voy.w = null;voy.result = null;voyClose();msUI.tab = 'fleet';showTitle('msn'); }
@@ -27203,7 +27213,7 @@ function msAddPrize(st, u) {
 function msBattleDone(w, how) {
  const st = MS, b = msUI.battle;msUI.battle = null;if (!st || !b || !w) return;
  const f = st.foes.find(x => x.id === b.foe), r = w.result, win = r?.winner === 0, lose = r?.winner === 1;
- msAdvance(st, Math.round(w.time || 0), b.foe);
+ const siege = b.landing ? msAssaultEnd(st, w, b) : null;/* 2026-12-31 */msAdvance(st, Math.round(w.time || 0), b.foe);
  const enemyIn = sys => sys != null && R.systemUnits(w, sys).some(x => x.side === 1 && R.fighting(x));
  const sunk = [], taken = [], lost = [], dock = [], prizes = [];let spent = 0;
  for (const e of b.map) {
@@ -27216,7 +27226,7 @@ function msBattleDone(w, how) {
   const drop = e.carried.filter(c => { const x = w.units.get(c.uid); return !x || x.dead || x.side !== 0 || x.out && !win && enemyIn(x.sys); }).map(c => c.idx).sort((p, q) => q - p);
   for (const i of drop) { const x = sh.carried?.[i]; if (x) { sunk.push(x.name); sh.carried.splice(i, 1); } }
   // v26 troops that did not come back from a boarding (killed, taken, or left aboard a prize) leave its regiments
-  if (u?.groundOwn) sh.ground = u.ground;/* 2026-12-27 vehicles lost in its hatches (core.js hatchDrop) */
+  if (u?.groundOwn || siege && u?.ground) sh.ground = u.ground;/* 2026-12-27 vehicles lost in its hatches (core.js hatchDrop); 2026-12-31 those who fell on the planet */if (siege) msAssaultAir(w, sh, u, e);
   if (u?.troopsSpent > 0 && sh.ground?.length) { R.groundTrim(sh.ground, u.troopsSpent); spent += Math.round(u.troopsSpent); }
   const m = msMend(st, sh, u);if (m) dock.push(m);
  }
@@ -27226,6 +27236,7 @@ function msBattleDone(w, how) {
  if (f) { const s1 = w.sides[1], frac = s1.initial > 0 ? (s1.now ?? s1.initial) / s1.initial : 1;
   if (win || frac < .2) { st.foes = st.foes.filter(x => x !== f); foeLine = `${msFoeName(f)}は壊滅しました`; }
   else { f.k = Math.max(.15, f.k * frac); foeLine = `${msFoeName(f)}は戦力の約 ${Math.round(frac * 100)}% を残して${msSysName(f.sys)}にとどまっています`; } }
+ if (siege) { msAssaultReport(st, w, b, {siege, win, r, sunk, dock, how});return; }
  st.stats.battles++;if (win) st.stats.won++;else if (lose) st.stats.lost++;else st.stats.drawn++;st.stats.sunk += foeSunk;st.stats.captured += prizes.length;st.stats.shipsLost += sunk.length + taken.length + lost.length;
  const title = win ? '勝利' : lose ? '敗北' : r ? '痛み分け' : '撤退';
  const lines = [`${msSysName(b.sys)}宙域 · 戦闘 ${msDur(w.time || 0)}${b.eta ? `（進出 ${msDur(b.eta)}）` : ''} · 敵艦撃沈 ${foeSunk}${prizes.length ? ` · 拿捕 ${prizes.length}` : ''}`];
@@ -27984,7 +27995,8 @@ function gdStyle() {
 .gnd-b[aria-pressed=true],.gnd-b[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent);color:#ffc36e}.gnd-b.pri{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-size:14.5px;font-weight:800}.gnd-b:disabled{opacity:.42;cursor:default}.gnd-b.warn{border-color:#a37a2c}
 .gnd-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:grid;gap:6px;min-width:190px;padding:8px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel);box-shadow:0 12px 34px rgba(0,0,0,.5)}.gnd-menu[hidden]{display:none}.gnd-menu .gnd-b{justify-content:flex-start}.gnd-menu .gnd-b[hidden]{display:none}
 .gnd-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}.gnd-ctl{display:flex;flex-direction:column;gap:7px;min-width:0}
-.gnd-side .gnd-main{flex-direction:row}.gnd-side .gnd-ctl{width:clamp(270px,38%,330px);overflow-y:auto}.gnd-side .gnd-units{flex-direction:column;overflow-x:hidden;overflow-y:auto;flex:1}.gnd-side .gnd-u{max-width:none;width:100%}.gnd-side .gnd-top.play .gnd-t{order:0;flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gnd-side .gnd-top.play>.sp{display:none}.gnd-sky{margin:0;color:#ffd59a}
+.gnd-side .gnd-main{flex-direction:row}.gnd-side .gnd-ctl{width:clamp(270px,38%,330px);overflow-y:auto}.gnd-side .gnd-units{flex-direction:column;overflow-x:hidden;overflow-y:auto;flex:1;min-height:58px}
+.gnd-side .gnd-ctl>.gnd-sel{flex:none}/* 2026-12-31 the two texts lay over each other on a phone in English: the panel scrolls instead */.gnd-side .gnd-u{max-width:none;width:100%}.gnd-side .gnd-top.play .gnd-t{order:0;flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gnd-side .gnd-top.play>.sp{display:none}.gnd-sky{margin:0;color:#ffd59a}
 .gnd-map{position:relative;flex:1;min-height:0;min-width:0;border-radius:14px;overflow:hidden;background:#0b161d;touch-action:none}.gnd-map canvas{position:absolute;inset:0;width:100%;height:100%}
 .gnd-banner{position:absolute;left:8px;right:8px;top:8px;padding:9px 12px;border-radius:12px;background:rgba(8,14,19,.88);border:1px solid var(--line-2);font-size:13px;line-height:1.5;pointer-events:none}
 .gnd-drill{position:absolute;right:8px;top:8px;width:min(250px,56%);box-sizing:border-box;padding:9px 11px;border-radius:12px;background:rgba(8,14,19,.88);border:1px solid var(--line-2);font-size:12px;line-height:1.55;pointer-events:none}.gnd-drill.min{padding:0;background:none;border:0;width:auto;max-width:min(320px,62%)}.gnd-drill .tut-pill{pointer-events:auto}.gnd-drill ol{margin:3px 0 0;padding-left:18px}.gnd-drill li.done{color:var(--ok);text-decoration:line-through}
@@ -28597,8 +28609,8 @@ function msLandingInfo(st, sys) {
 }
 function msLandingHTML(st, sys) {
  const L = msLandingInfo(st, sys);if (!L.tgs?.length && !st.held?.[sys]) return '';
- if (st.held?.[sys] === st.faction) return `<p class="gm-mission"><b>地上</b>${esc(T('確保した惑星'))}</p>`;
- return `<p class="gm-mission"><b>地上</b>${L.can ? `陸戦兵力 ${num(L.troops)} 名 · ${esc(L.owner ? gdF(L.owner) : '独立勢力')}の守備隊` : esc(L.why || '')}</p>${L.can ? `<button type="button" class="btn sm" data-msn="land:${esc(sys)}">揚陸作戦</button> <button type="button" class="btn sm ghost" data-msn="landauto:${esc(sys)}">自動で決着</button>` : ''}`;
+ if (st.held?.[sys] === st.faction) return `<p class="gm-mission"><b>地上</b>${esc(T(st.burnt?.[sys] ? '焦土にした惑星' : '確保した惑星'))}</p>`;
+ return `<p class="gm-mission"><b>地上</b>${L.can ? `陸戦兵力 ${num(L.troops)} 名 · ${esc(L.owner ? gdF(L.owner) : '独立勢力')}の守備隊 · ${esc(msFortName(sys))}` : esc(L.why || '')}</p>${L.can ? `<button type="button" class="btn sm" data-msn="land:${esc(sys)}">揚陸作戦</button> <button type="button" class="btn sm ghost" data-msn="landauto:${esc(sys)}">自動で決着</button>` : ''}`;
 }
 function msLandingForces(st, L) {
  const forces = GD.landingForces(st.faction, L.ships), lift = {troops: 0, size: 0, boxes: []}, craft = [];let air = 0;
@@ -28613,12 +28625,55 @@ function msLandingNeeds(sys) { const L = msLandingInfo(MS, sys);return GD.record
 function msLandingStart(sys, auto) { const seen = () => [MS, titleState.panel, titleVisible(), voy.screen, voy.w]/* a fleet battle hides the title and leaves its panel as it was */, was = seen();if (MS) (typeof gdShipsReady === 'function' ? gdShipsReady : (k, f) => f())(typeof msReadyShips === 'function' ? (msLandingInfo(MS, sys).tgs || []).flatMap(t => msReadyShips(t)).map(sh => sh.key || sh.src) : [], () => gdWhenBuilt(() => msLandingGo(sys, auto), () => !GV.mode && seen().every((q, i) => q === was[i]), typeof msLandingNeeds === 'function' ? msLandingNeeds(sys) : undefined)); }
 function msLandingGo(sys, auto) {
  const st = MS;if (!st) return;const L = msLandingInfo(st, sys);if (!L.can) { toast(esc(L.why || '揚陸できません')); return; }
+ if (!auto) { msAssaultGo(st, sys, L);return; }/* 2026-12-31 (user「任務も攻略戦に」) commanded by the player it is a planet assault; what follows settles it at once */
  const F = msLandingForces(st, L), g = Galaxy.BY[sys], foe = L.owner && R.FACTIONS[L.owner] ? L.owner : 'neutral';
  if (!(F.lift.troops > 0)) { toast('揚陸艇がありません'); return; }
  const seed = 1 + (Math.random() * 1e6) | 0, P = SYSTEMS[sys]?.planet, W = P?.world != null ? World.of(P) : null, site = W && World.pick(W, Rts.rng(seed)), where = site ? GD.whereOf(P, site) : {}/* 2026-12-28 on dry land of the planet's map */, land = typeof gsLand === 'function' ? gsLand(g.v?.k ?? 2, seed, false, false, where.at || null, where.biome, where.lie) || GS_PLAIN : null;
  const cfg = {seed, planet: {kind: g.v?.k ?? 2, name: msSysName(sys), ...where}, ...(land ? {land} : {}), sides: [{faction: st.faction, name: gdF(st.faction), ai: false, role: 'attack', forces: F.forces, air: {sorties: F.air}, lift: land && F.craft.length ? {...F.lift, craft: F.craft} : F.lift}, {faction: foe, name: foe === 'neutral' ? `${msSysName(sys)}防衛軍` : gdF(foe), ai: true, role: 'defend', forces: GD.garrison(foe, g.pop || 2)}]};
  const done = b => msLandingDone(st, sys, L, b);
- const b = gdBattle(cfg, {title: `${msSysName(sys)}揚陸作戦`, done, sys: SYSTEMS[sys]});if (b?.sides[0].lift?.craft) b.support = msLandingSupport(L);/* 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」 */if (b && !auto) GD.command?.(b, 0, 'assist');if (b && auto) GD.autoResolve(b);
+ const b = gdBattle(cfg, {title: `${msSysName(sys)}揚陸作戦`, done, sys: SYSTEMS[sys]});if (b?.sides[0].lift?.craft) b.support = msLandingSupport(L);/* 2026-12-26 user「艦砲射撃と航空機の援護で上陸を始める形に」 */if (b) GD.autoResolve(b);
+}
+// ---------- a mission's planet assault (2026-12-31, user「任務も攻略戦に」; docs/mission-planet-assault-2026-12-31.md) ----------
+// 「揚陸作戦」 opens the same battle as 惑星攻略戦 in the sandbox (w.siege): the ships over the planet with the damage, the craft and the troops they have in the mission, against its fortress. No fleet defends it: the landing can only be ordered once none is there.
+// How strong the fortress is, by how many people live there (★ ours): 1 small, 2, 3 great (with the orbital gun and the air base).
+const msFort = sys => { const n = Galaxy.BY[sys]?.pop || 0;return n >= 5 ? 3 : n >= 3 ? 2 : 1; }, msFortName = sys => ['小要塞', '要塞', '大要塞'][msFort(sys) - 1];
+// Its world: obF: the fleet as it sails (its ready ships alone); groups: those of its task groups that are over the planet.
+function msAssaultWorld(st, sys, obF, groups, owner, seed) {
+ const foe = owner && R.FACTIONS[owner] ? owner : 'neutral', sector = R.makeSector(sys, seed), at = sector.systems.find(q => q.gal === sys), own = voyBattleOrbat(obF, groups, st.faction), stance = voyObStance({ctgs: [{tgs: groups}]});if (!at) return null;for (const x of own.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships))) x.ground = structuredClone(x.ground);/* each ship's own rows: what falls is taken off them (Ground.applyLosses), and the mission's stay as they were until the battle is settled */
+ const keys = [...new Set(own.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(x => [x.design, ...(x.carried || []).map(y => y.design)]))))], designs = keys.map(voyDesign).filter(Boolean).map(d => ({key: d.key, name: d.name, p: d.p, info: d.info}));
+ const w = R.createWorld({sector, seed, region: sys, era: st.era, designs, siege: {attacker: 0, sys: at.id, fort: msFort(sys)}, sides: [{faction: st.faction, ai: false, staff: true, fleetDoctrine: fleetDocOf(st.faction), ...(stance ? {stance: {kind: stance}} : {})}, {faction: foe, ai: true, ...(foe === 'neutral' ? {name: `${msSysName(sys)}防衛軍`} : {})}], fleets: [own, {ctgs: []}]});
+ return w.siege?.sys === at.id ? {w, keys} : null;
+}
+async function msAssaultGo(st, sys, L) {
+ const F = msLandingForces(st, L);if (!(F.lift.troops > 0)) { toast('揚陸艇がありません');return; }if (msUI.readying) return;const here = () => MS === st && titleState.panel === 'msn' && titleVisible() && msLandingInfo(st, sys).can;
+ msUI.readying = true;try { if (typeof voyNewestObs === 'function') { const saves = await titleSaves(voy.saves || [], here);if (!saves) return;voy.saves = saves;await voyNewestObs([st.ob]); }const need = voyProfileKeys(L.tgs.flatMap(msReadyShips));if (voyProfilesStale(need) && !await voyRequireProfiles(need) || !here()) return; } finally { msUI.readying = false; }
+ const pick = new Set(L.tgs.map(t => t.id)), obF = msSailing(st, pick), groups = voyObTgs(obF).filter(t => t.ships.length), q = msAssaultWorld(st, sys, obF, groups, L.owner, 1 + (Math.random() * 1e6 | 0));if (!q) { toast('この惑星では攻略戦を始められません');return; }
+ const {w, keys} = q;w.onHit = voyOnHit;hideTitle(true);msUI.battle = {landing: sys, sys, map: msTagUnits(w, obF, groups), tgs: [...pick], eta: 0, foeName: w.sides[1].name};
+ for (const e of msUI.battle.map) { const u = w.units.get(e.uid);e.troops = msTroops(u?.ground);e.landers = (u?.landers || []).map(c => c.n); }
+ msFightOpen(st, w);voyGroundWarm();
+ // As in the sandbox the plan is drawn first; back out of it and nothing has happened.
+ let go = true;if (typeof oprOpen === 'function') { const done = oprOpen(w);if (OPR.open && OPR.land) { OPR.tab = 'move';oprRender(); }/* no fleet is there to fight: the ground first */go = await done; }if (voy.w !== w) return;if (!go) { msUI.battle = null;voy.w = null;voyClose();showTitle('msn');return; }
+ st.active = {kind: 'battle', landing: sys, tgs: [...pick], t: st.t};msSave();msFightShow(w, keys, `任務：${msSysName(sys)}の攻略戦。上空に敵艦はいません。艦砲射撃で守備を叩き、陸戦隊を降ろして要塞を落としてください。`);
+}
+const msTroops = ground => (ground || []).reduce((n, r) => n + R.regimentTotals(r).troops, 0);
+// The battle is over or broken off: whoever still fights on the planet goes back aboard. What fell there: {ours, theirs, down: how many of ours came down}.
+function msAssaultEnd(st, w, b) {
+ if (w.landings?.some(l => !l.done)) R.groundHooks.landing?.(w, Infinity);const out = {ours: 0, theirs: 0};
+ for (const l of w.landings || []) { const q = l.b.result?.sides;if (q) { out.ours += q[l.att].troopsLost;out.theirs += q[1 - l.att].troopsLost; } }return out;
+}
+// The craft that did not come back are gone from the ship, as after a landing settled at once (msLandingDone).
+function msAssaultAir(w, sh, u, e) {
+ const gone = new Map(), add = (k, n) => { if (n > 0) gone.set(k, (gone.get(k) || 0) + n); };for (const q of w.squads.values()) if (q.home === u.id && q.side === 0) add(q.craft, q.n0 - (q.state === 'lost' ? 0 : q.n));(u.landers || []).forEach((q, i) => add(q.craft, (e.landers?.[i] ?? q.n) - q.n));
+ for (const [k, n0] of gone) for (let n = Math.round(n0); n > 0; n--) { const q = (sh.air || []).filter(q => q.craft === k && q.n > 0).sort((a, z) => z.n - a.n)[0];if (!q) break;q.n--; }
+ if (sh.air?.some(q => !(q.n > 0))) sh.air = sh.air.filter(q => q.n > 0);
+}
+function msAssaultReport(st, w, b, {siege, win, r, sunk, dock}) {
+ const name = msSysName(b.sys), burnt = r?.reason === 'burnt', title = win ? '勝利' : r ? '敗北' : '撤退';st.stats.landings = (st.stats.landings || 0) + 1;st.stats.shipsLost += sunk.length;
+ if (win) { st.stats.taken = (st.stats.taken || 0) + 1;(st.held ||= {})[b.sys] = st.faction;if (burnt) (st.burnt ||= {})[b.sys] = st.t; }
+ const lines = [r ? voySiegeSaid(w, r) : '攻略をやめて引き揚げました。', `${name} · 戦闘 ${msDur(w.time || 0)}`, `自軍の損害 ${num(siege.ours)} 名 · 敵の損害 ${num(siege.theirs)} 名`];
+ if (sunk.length) lines.push(`撃沈された艦：${sunk.join('・')}`);if (dock.length) lines.push(`傷んだ艦：${dock.join('・')}`);
+ msLog(st, `${name}の攻略戦：${win ? burnt ? '惑星は焦土になった' : '惑星を確保' : r ? '撃退された' : '撤退'}（損害 ${num(siege.ours)} 名）`);msUI.sel = b.sys;
+ msUI.report = {title: `惑星攻略戦 · ${title}`, cls: win ? 'win' : 'lose', lines, fresh: true};st.active = null;msSave();
 }
 // What the task groups over the planet give a landing: every ship's guns (nobody disturbs them there), the attack craft and fighters aboard.
 function msLandingSupport(L) {

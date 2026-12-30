@@ -16,6 +16,8 @@ return {
  get(){if(!made){compiled=compiled||new WebAssembly.Module(bytes());const m=Module({compiled});m.setup();made=m;}return made;},
  // After a failure in use (no memory left, a trap): the next get makes it anew.
  drop(){made=null;},
+ // How much room it has taken, bytes.
+ size(){return made?.HEAPU8?.length||0;},
  // A page may compile the program beforehand, off its own thread: some browsers refuse to compile a program of this size at once there.
  async prepare(){if(!compiled&&!made){const m=await WebAssembly.compile(bytes());compiled=compiled||m;}return true;}
 };})();
@@ -29,9 +31,10 @@ function block(dir){
  swap('var ENVIRONMENT_IS_NODE=globalThis.process?.versions?.node&&globalThis.process?.type!="renderer";if(ENVIRONMENT_IS_NODE){const{createRequire}=await import("node:module");var require=createRequire(import.meta.url)}','var ENVIRONMENT_IS_NODE=false;');
  swap('import.meta.url','""',2);
  swap('wasmExports=await (createWasm());','wasmExports=applySignatureConversions(new WebAssembly.Instance(Module["compiled"],getWasmImports()).exports);assignWasmExports(wasmExports);updateMemoryViews();');
+ swap('HEAPU8=new Uint8Array(b);','Module.HEAPU8=HEAPU8=new Uint8Array(b);');/* its room can be measured (size) */
  if(/[^\x00-\x7f]/.test(glue)||glue.includes('</script'))throw Error('the loader has characters that the block cannot hold');
  return `${BEGIN}. Manifold ${meta.version} (npm manifold-3d, https://github.com/elalish/manifold), Apache License 2.0: assets/licenses/manifold-LICENSE.txt. Written by scripts/embed-solid-library.cjs; not edited by hand.
-   Changed from the package: its loader manifold.js is a plain function that is ready at once (no export, no import of node:module, no import.meta, the compiled program is handed in); manifold.wasm is unchanged, as base64. */
+   Changed from the package: its loader manifold.js is a plain function that is ready at once (no export, no import of node:module, no import.meta, the compiled program is handed in, its memory can be measured); manifold.wasm is unchanged, as base64. */
 const SolidLibrary=(()=>{'use strict';
 const WASM='${wasm.toString('base64')}';
 ${glue.trim()}
