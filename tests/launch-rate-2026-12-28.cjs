@@ -7,7 +7,7 @@ const key=re=>Object.keys(R.CRAFT).find(k=>re.test(R.CRAFT[k].name)),TIE=key(/^T
 function world(ship,air,edit={}){
  const d=J(data.designs[ship]),e=J(data.designs.imperial);d.key='A';e.key='B';const w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[d,e],sides:[{faction:'empire',ai:false},{faction:'rebel',ai:false}],fleets:[[{design:'A',air}],[{design:'B',air:[]}]]});
  const u=[...w.units.values()].find(u=>u.side===0),t=[...w.units.values()].find(u=>u.side===1);w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=C.add(u.pos,C.mul([Math.cos(u.yaw),0,Math.sin(u.yaw)],400000));for(const x of [t,u])R.orderGroup(w,x.group,{type:'hold'});u.p={...u.p,airCtl:999,...edit};
- for(const g of w.wings.values())R.orderWing(w,g.id,{type:'cap'});return {w,u,S:[...w.squads.values()].filter(s=>s.home===u.id)};
+ for(const g of w.wings.values())R.orderWing(w,g.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */);return {w,u,S:[...w.squads.values()].filter(s=>s.home===u.id)};
 }
 const wing=(craft,sq,n=12)=>Array.from({length:sq},(_,i)=>({craft,n,wingNo:1+Math.floor(i/6)}));
 // Everything that goes out in `T` seconds: [{s, craft, m, T: when at the opening, a, b: where in it}], and how many stood on the decks at the start.
