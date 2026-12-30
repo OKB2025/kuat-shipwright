@@ -139,7 +139,8 @@ test('a ship with several regiments: battalion, ship and regiment each stand by 
  const s=siege({two:true,regiments:3}).open(),rows=plain(s.run('OPR.rows')),many=rows.filter(r=>r.reg);assert.ok(new Set(many.map(r=>r.reg)).size>=3);
  for(const r of many){assert.match(r.bn,/^第\d+大隊$/);assert.equal(r.name,[r.of,r.reg,r.bn].filter(Boolean).join(' '));}
  assert.equal(KSI18n.english('第2連隊'),'Regiment 2');
- s.press('tab:supply');assert.match(s.html(),/<b>第\d+大隊<small>P<\/small><small>第1連隊<\/small><\/b>/);s.press('tab:roles');assert.match(s.html(),/<b>第\d+大隊<\/b><small><span>P<\/span><span>第1連隊<\/span>/);
+ s.press('tab:supply');assert.match(s.html(),/<b>第\d+大隊<small>P<\/small><small>第1連隊<\/small><\/b>/);s.press('unit:'+many.find(r=>s.run(`!oprBack('${r.key}')`)).key);assert.match(s.html(),/<header><b><i>\d+<\/i><span>第\d+大隊<small>P<\/small><small>第\d連隊<\/small>/);assert.match(s.html(),/data-opr="by:[^"]+"[^>]*>(?:\d+|第\d+大隊<small>)/);s.press('close');
+ s.press('tab:roles');assert.match(s.html(),/<b>第\d+大隊<\/b><small><span>P<\/span><span>第1連隊<\/span>/);
 });
 test('where they land and what lies behind an objective go by the field itself, one without an edge too',()=>{
  const was=R.groundHooks.land;R.groundHooks.land=()=>({kind:2,land:{free:true,at:()=>[0,null]}});try{
