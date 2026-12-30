@@ -12,7 +12,7 @@ test('the files are the user\'s, byte for byte (the T2\'s but for its door), and
  for (const k of KEYS) { const raw = zlib.gunzipSync(fs.readFileSync(path.join(root, list[k].file)));assert.equal(crypto.createHash('sha256').update(raw).digest('hex'), list[k].source_sha256, k);
   const src = JSON.parse(raw), out = JSON.parse(gz(`data/examples/${k}/design.json.gz`));assert.equal(src.parts.length, sha[k]);assert.deepEqual(out.parts.map(p => p.id), src.parts.map(p => p.id), k);
   for (const [i, p] of src.parts.entries()) for (const [j, v] of (p.c || []).entries()) assert.ok(Math.abs(v - out.parts[i].c[j]) < 1e-6, `${k} ${p.id} stands where it stood`);
-  assert.equal(out.fits.length, src.fits.length);const b = D.blueprints[k].listing;assert.deepEqual([b.faction, b.vehicle, b.name], ['rebel', true, src.name]); }
+  assert.equal(out.fits.length, src.fits.length);const b = D.blueprints[k].listing;assert.deepEqual([b.faction, b.vehicle, b.name], ['rebel', true, src.name.replace('(Railgun)', '(Railcannon)')/* 2026-12-30 the list names it as the other railcannon vehicles (data/examples/names.json) */]); }
 });
 test('they are what the user\'s sheet says: guns, bores, ranges, seats and speed', () => {
  const kmh = k => rec(k).hover * 3.6, main = k => rec(k).guns[0];

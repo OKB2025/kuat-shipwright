@@ -11,8 +11,9 @@ const design = k => ({key: k, name: k, faction: D[k].faction, p: C.emptyDesignPr
 function force(n) { const r = R.makeRegiment('empire', '第1連隊');r.battalions = r.battalions.map(b => ({...b, companies: b.companies.filter(() => n-- > 0)})).filter(b => b.companies.length);return [r]; }
 const ship = (key, name, o = {}) => ({design: key, name, air: o.air || [], ground: o.ground || [], troops: 0, landers: []});
 // An Imperial II with troops, x m from the middle of the field, and an enemy frigate far away: the landing has just been ordered.
-function begin({x = -60000, key = 'imperial2', foe = 6e5, more = []} = {}) {
- const w = R.createWorld({region: 'kuat', seed: 7, designs: [...new Set([key, 'munificent', ...more.map(m => m.design)])].map(design), siege: {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [{ctgs: [{name: '甲', tgs: [{name: '甲群', ships: [ship(key, 'I', {ground: force(8), air: [{craft: WLC, n: 4}]}), ...more]}]}]}, {ctgs: [{name: '乙', tgs: [{name: '乙群', ships: [ship('munificent', 'M')]}]}]}]});
+// found: 2026-12-30 (docs/unseen-enemy-2026-12-28.md) the enemy ship is known from the start: a landing's ships keep clear of those they have found, and the clock here does not always run the sensors.
+function begin({x = -60000, key = 'imperial2', foe = 6e5, more = [], found = false} = {}) {
+ const w = R.createWorld({region: 'kuat', seed: 7, designs: [...new Set([key, 'munificent', ...more.map(m => m.design)])].map(design), siege: {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [{ctgs: [{name: '甲', tgs: [{name: '甲群', ships: [ship(key, 'I', {ground: force(8), air: [{craft: WLC, n: 4}]}), ...more]}]}]}, {ctgs: [{name: '乙', tgs: [{name: '乙群', ships: [ship('munificent', 'M')]}]}]}]});if (found) w.sensors = false;
  for (const u of w.units.values()) { delete u.warp;u.velocity = [0, 0, 0]; }const [u] = [...w.units.values()].filter(u => u.name === 'I'), m = [...w.units.values()].find(u => u.name === 'M');u.pos = [x, u.pos[1], 0];m.pos = [foe, m.pos[1], 0];m.order = {type: 'hold'};
  const r = G.orderLanding(w, u.group);assert.ok(r.ok, r.why);return {w, u, m, L: r.landing, b: r.landing.b};
 }
@@ -46,7 +47,7 @@ test('what stops the ship stops the fire: an enemy near, another order, its loss
  const dead = begin();place(dead);fly(dead, 6);assert.equal(dead.b.support.ships.length, 1);dead.u.dead = true;const t = dead.b.time, l = shots(dead, 20).filter(s => s.t0 > t + 2);assert.equal(l.length, 0);
 });
 test('no place is chosen near an enemy, and a friend on the line keeps the shot back', () => {
- const q = begin({x: -2e5, foe: 0});assert.ok(q.u.fireMission, 'it stands off to its own side');assert.ok(hyp(q.u.fireMission.post[0] - q.m.pos[0], q.u.fireMission.post[2] - q.m.pos[2]) > K.clearM);
+ const q = begin({x: -2e5, foe: 0, found: true});assert.ok(q.u.fireMission, 'it stands off to its own side');assert.ok(hyp(q.u.fireMission.post[0] - q.m.pos[0], q.u.fireMission.post[2] - q.m.pos[2]) > K.clearM);
  const two = begin({more: [ship('imperial2', 'J')]}), j = [...two.w.units.values()].find(x => x.name === 'J');place(two);fly(two, 3);const before = shots(two, 30).filter(s => s.ship === two.u.id).length;assert.ok(before > 5);
  R.orderUnit(two.w, j.id, {type: 'hold'});let hit = 0;const t = two.b.time;for (let i = 0; i < 40; i++) { j.pos = [two.u.pos[0], two.u.pos[1] - 3000, two.u.pos[2]];j.velocity = [0, 0, 0];R.step(two.w, .5);hit += (two.b.shells || []).filter(s => s.ship === two.u.id && s.t0 > t + 2).length; }assert.equal(hit, 0, 'nothing goes through the ship below');
 });
@@ -76,6 +77,6 @@ test('a design none of whose guns can be laid on the ground is said to be one, a
 test('found in review: engines lost on the way, a place pointed out before they are there, the AI with an enemy coming, a landing settled at once', () => {
  const q = begin(), {w, u, b} = q;fly(q, 4);assert.equal(R.missionState(u), 'way');u.p = {...u.p, maxSpeed: 0};fly(q, 4);assert.ok(hyp(u.fireMission.post[0] - u.pos[0], u.fireMission.post[2] - u.pos[2]) < 20000 && b.support.coming.every(z => z.state !== 'way'), 'it does not go on for ever');
  const p = begin();G.bombard(p.b, 0, [1500, 700]);p.b.timeLimit += 500;fly(p, 100);const l = shots(p, 40);assert.ok(l.some(s => hyp(s.at[0] - 1500, s.at[1] - 700) < 100), 'the minute runs from when they can fire');fly(p, 80);assert.equal(p.b.sides[0].mark, null);
- const a = begin();a.w.sides[0].ai = true;R.missionEnd(a.w, a.u);a.m.pos = [a.u.pos[0] + 8e4, a.u.pos[1], 0];const F = G.supportOver(a.w, a.L);assert.deepEqual([F.ships.length, F.busy], [0, 1]);
+ const a = begin({found: true});a.w.sides[0].ai = true;R.missionEnd(a.w, a.u);a.m.pos = [a.u.pos[0] + 8e4, a.u.pos[1], 0];const F = G.supportOver(a.w, a.L);assert.deepEqual([F.ships.length, F.busy], [0, 1]);
  const s = begin({x: -20000});fly(s, 4);const had = JSON.stringify([s.u.ht, s.u.fuelState, s.u.surfaceBanks]);G.autoResolve(s.b, s.b.time + 60);assert.equal(JSON.stringify([s.u.ht, s.u.fuelState, s.u.surfaceBanks]), had, 'the ship up there is as it was');
 });

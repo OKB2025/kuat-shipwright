@@ -10,7 +10,7 @@ const stats=d=>{const s=C.deserialize(plain(d));C.refreshPlacementGeometry(s);re
 const ring=tur.parts.find(p=>p.label==='砲塔・台座の環').id,mount=tur.parts.find(p=>p.label==='砲塔の旋回台'),turret=new Set([ring,mount.id,...mount.motion.members.parts]),gun=mount.motion.members.fits;
 
 test('it is bundled as the Empire\'s vehicle, of the same generation as the others',()=>{
- const b=data.blueprints[APC];assert.deepEqual(plain(b.listing),{name:'Chariot LAVr (APC)',faction:'empire',len:11.85,cls:'車両',craft:true,vehicle:true});assert.equal(apc.techGen,tur.techGen);assert.equal(data.designs[APC],undefined);
+ const b=data.blueprints[APC];assert.deepEqual(plain(b.listing),{name:'Chariot LAVr (APC)',short:'Chariot APC'/* 2026-12-30 the short name of data/examples/names.json stands beside it */,faction:'empire',len:11.85,cls:'車両',craft:true,vehicle:true});assert.equal(apc.techGen,tur.techGen);assert.equal(data.designs[APC],undefined);
  assert.equal(fs.existsSync(path.join(root,F.combatPath(APC))),false);assert.ok(fs.existsSync(path.join(root,b.battle.url)));
 });
 test('a squad of ten rides: three seats for the crew, seven or more for the men, by the game\'s own rule',()=>{

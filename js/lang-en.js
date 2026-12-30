@@ -6856,7 +6856,7 @@ root.KS_EN={
   "ナイトシスターの惑星": "Nightsister World",
   "赤い霧と岩の惑星。ナイトシスターが住む": "A rocky world shrouded in red mist, home to the Nightsisters.",
   "ボサン人の故郷": "Bothan Homeworld",
-  "ボサン・スペースの中心。ボサン人の情報網の拠点": "The center of Bothan Space and a hub of the Bothan intelligence network.",
+  "ボサン・スペースの中心のガス惑星。小惑星の環が取り巻く。ボサン人の情報網の拠点": "The gas giant at the center of Bothan Space, girdled by a ring of asteroids, and a hub of the Bothan intelligence network.",
   "森と湖の惑星": "Forests and Lakes",
   "森と湖の惑星。マズ・カナタの城がある": "A world of forests and lakes, home to Maz Kanata's castle.",
   "雪山の惑星": "Snowy Mountain World",
@@ -11886,7 +11886,7 @@ Object.assign(root.KS_EN.messages,{
  "蓄熱率が70%以上の中隊があります。熱損傷で低下した出力上限は、修理が完了するまで回復しません。": "A squadron has filled 70% or more of its heat store. An output limit lowered by heat damage does not come back until repairs are done.",
  "全艦蓄熱 {0} / {1} J（{2}%） · 出力上限 {3}%": "Whole-vessel heat {0} / {1} J ({2}%) · Output ceiling {3}%",
  "熱制御中 · 推力 {0}% · 砲の充電 {1}%": "Heat governor active · Thrust {0}% · Weapon charging {1}%",
- "パワーセル {0} 区画を熱エネルギー変換装置に置き換えました（v24 から砲の蓄電は各砲塔の充電装置が担います）": "Replaced {0} power-cell compartments with thermal energy converters (from v24, each turret's charging plant stores its own gun energy)",
+ "パワーセル {0} 区画を熱エネルギー変換装置に置き換えました（砲の蓄電は各砲塔の充電装置が担います）": "Replaced {0} power-cell compartments with thermal energy converters (each turret's charging plant stores its own gun energy)",
  "前部の脊柱へ移設したエネルギー・セル": "Energy cell moved forward along the spine",
  "反応炉・武装・推進・シールド・生活設備・超兵器は一つの給電網と熱輸送網につながります。廃熱は消費電力のうち砲弾・排気・有効出力として出ていかない分です。どの設計でも、実際に取り付けた排熱設備と熱輸送路に基づいて熱収支を計算します。設備の廃熱は、生活・電子設備の低温の熱も含めて、実際に搭載した熱エネルギー変換装置（船体内の変換装置と主翼の放出面）へ熱輸送路で運び、運びきれない分は蓄熱します。外殻からの放熱はありません。変換装置は変換した熱に比例して電力を使い、その電力も艦内の熱になります。旧設計の内蔵冷却や超兵器への散逸能力の自動割当は使用しません。蓄熱容量は全艦質量（貯蔵庫の中身を除く）に比例し、艦全体で共有します。70%から安全弁が働き、100%で全艦の電源を即時遮断します。到達した蓄熱率による出力低下は冷却後も残り、修理で回復します。再起動には蓄熱90%以下と乗員による復旧作業の完了が必要です（定員充足時300秒）。低放射持続は、散逸を止めて全廃熱を蓄熱した場合に続けられる時間です。数値はすべて仮の調整値です。": "Reactors, weapons, propulsion, shields, hotel loads and superweapons share the power and thermal networks. Actual operating waste, including low-grade hotel heat, is carried through finite installed paths to thermal energy converters (internal converters and wing discharge surfaces); the hull skin sheds no heat. Converters draw power in proportion to the heat they convert, and that power also becomes heat aboard. One heat reservoir scales with total vessel mass, less what the tanks hold. The safety valve starts at 70%; 100% immediately cuts all electrical power. Output damage persists after cooling and requires completed repairs. Restart requires heat at or below 90% and completed crew restoration work (300 seconds at full complement). Low-emission endurance assumes heat rejection is stopped. Fictional game coefficients."
 });
@@ -12987,7 +12987,7 @@ Object.assign(root.KS_EN.messages,{
  "電源に接続されていないノズルが {0} 基あります。": "{0} nozzles are not connected to a power source.",
  "電源に接続されていないエンジンが {0} 基あります（推力に寄与しません）。「接続する電源」を選び直してください。": "{0} engines are not connected to a power source and give no thrust. Choose \"Power Source\" again.",
  "充電区画（箱・構造物）が {0} 個ありますが、「区画化しない」設計では働きません。部品の「充電区画」に置き換えるか、区画割の「内部の扱い」で「甲板で区画化する」を選んでください。": "{0} charging zones (boxes or structures) do nothing in a design without zones. Replace them with the \"Charging zone\" part, or choose \"Decks and zones\" under Interior in the zone window.",
- "充電区画の部品が {0} 個ありますが、「甲板で区画化する」設計では電力を蓄えません。「充電区画（箱）」に置き換えてください。": "{0} \"Charging zone\" parts store no power in a design with decks and zones. Replace them with charging zone boxes.",
+ "充電区画の部品が {0} 個ありますが、「甲板で区画化する」設計では電力を蓄えません。構造物の「構造物の区画」で「充電区画」を選んでください。": "{0} \"Charging zone\" parts store no power in a design with decks and zones. Choose \"Charging Zone\" under \"Structure Zone\" on a structure.",
  "区画の箱が船内にかかっていません。船体か構造物の中に置いてください。": "The zone box does not reach into the ship. Place it inside the hull or a structure.",
  "主砲給電のための蓄電区画。1 m³ に 0.05 TT を蓄え、余った電力で充電されます。区画割・箱・甲板で作ります。反応炉のない設計では電源（バッテリー）になり、全出力で 1 時間分の電力を全ての設備へ送ります。": "A storage zone that feeds the main guns. It stores 0.05 TT per m³ and charges from spare power. Make it in Zones, with a box or on the decks. In a design without a reactor it is the power source (battery) and supplies everything aboard for one hour at full output.",
  "区画割の充電区画と同じ働きをする箱。置いた範囲のうち船内の部分が、1 つの充電区画になります（区画割より優先）。中に置いた部品の扱いや中身の規則は、区画割の充電区画と同じです。箱そのものには質量・費用・乗員・占有がありません。反応炉のない設計では電源（バッテリー）になります。": "A box that works as the zone editor's charging zone. The part of it inside the ship becomes one charging zone (it takes precedence over the zone partition). Parts placed in it and what it holds follow the same rules as a charging zone of the partition. The box itself has no mass, price, crew or occupied room. In a design without a reactor it is the power source (battery).",
@@ -14431,6 +14431,7 @@ Object.assign(root.KS_EN.terms,{
  "帝国陸軍リパルサー大隊": "Imperial Army Repulsor Battalion",
  "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
  "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
+ "{0}：特殊部隊が敵の砲へ飛ぶ": "{0}: special forces fly to the enemy guns",
  "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
  "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は6時間。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation. It has six hours.",
  "攻撃側が揚陸艇で降り、3つの目標を次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn. Air-mobile troops board their craft again after each one and fly on to the next."
@@ -14672,6 +14673,7 @@ Object.assign(root.KS_EN.terms,{
  "後方の砲の目標を指定しました（約1分間、ここを撃ちます）": "Target set for the rear guns (they fire here for about a minute)",
  "{0}：後方の砲の目標を指定": "{0}: target set for the rear guns",
  "{0}：{1}が支援射撃を開始": "{0}: {1} open fire in support",
+ "{0}：{1}の別の中隊が加わった": "{0}: another battery of the {1} joins in",
  "{0}：全縦深への同時射撃を開始（{1}）": "{0}: fire in depth opens, all at once ({1})",
  "後方の砲の目標をタップ（味方も巻き込みます）。残り {0}": "Tap a target for the rear guns (they hit friends too). Left: {0}",
  "連隊砲、師団砲、軍団砲": "regiment, division and corps guns",
@@ -16423,5 +16425,47 @@ Object.assign(root.KS_EN.terms,{
  "標的を前方に出しました": "Targets put out ahead",
  "標的は、ジャンプを終えた所で出します": "The targets come out where the jump ends",
  "標的を消しています。右上の「標的なし」を押すと出ます": "The targets are off. Press “Targets off” at the top right to put them out"
+ });
+// 2026-12-30 (docs/example-names-2026-12-30.md) What was said with a drawing number, a date or a file name before (js/i18n.js today()).
+Object.assign(root.KS_EN.messages,{
+ "サブジュゲイター級の舷側砲。拡大する円盤状パルスを放ち、距離と投影面積に応じた有限のエネルギーを複数艦へ分配します。シールドを漏出した分が接続された電力網へ作用し、十分な過負荷では主炉・補助炉を含む共通系統を保護遮断します。": "A Subjugator-class broadside weapon. Its expanding disc pulse distributes finite energy among multiple ships according to distance and projected area. Energy leaking through shields affects the connected power grid; a sufficient overload trips the shared system, including connected primary and auxiliary reactors.",
+ "艦の一部だけを球形のシールドで覆う発生器。主シールドを抜けた砲火のうち、球の内に当たるものを受けます。容量は固定で、戦闘中は散逸の分しか回復しません。センサードームと結んだものは、ドームが壊れると失われます。": "A generator that covers part of the ship with a spherical shield. It takes the fire that gets past the main shield and strikes inside its sphere. Its capacity is fixed and in battle it recovers only by dissipation. One tied to a sensor dome is lost when the dome is destroyed.",
+ "小型の球状砲塔に点防御の軽ターボレーザー3門を収める。1発182 kt、砲身 2.22 m（弾速 240 km/s）。円形の受けの上で球体全体が旋回・俯仰し、対艦射撃と艦載機・ミサイル迎撃を兼ねる。長円形のポッドは別部品（モン・カラマリ砲ポッド）。": "A small spherical turret holding three point-defense light turbolasers. 182 kt a shot, 2.22 m barrels (bolt 240 km/s). The whole sphere traverses and elevates on its round receiver, firing at ships and intercepting craft and missiles. The oval pod is a separate part (Mon Calamari gun pod).",
+ "レキューザント級の艦首下の固定砲架。上段2門・下段2門の砲身を持ち、艦首方向へ撃つ。4門×360 TT、一斉射1,440 TT。砲架は固定で、艦の向きで照準する。": "A fixed mount under the Recusant's bow with two barrels above and two below, firing forward. 4 × 360 TT, a 1,440 TT volley. The mount is fixed; the ship aims it.",
+ "小型機を浮かせて地上で支えるリパルサーリフト（着陸・浮上の支持装置）。容積から支えられる質量を算出し、機体の質量に足りるかを確認します。": "A repulsorlift that lifts a small craft and supports it on the ground (the landing and hover support). The mass it can support is calculated from its volume and checked against the craft's mass.",
+ "<b>トラクター・ビーム投射装置</b>を選んであります。<b>上甲板の中央付近</b>をタップしてください。動けなくなった艦を捕まえて引き寄せる装備です。あとの任務で使います。": "The <b>tractor beam projector</b> is selected. Tap <b>near the middle of the upper deck</b>. It takes hold of a ship that can no longer move and draws it in. You will use it on a later duty.",
+ "240TT 4連装ボールイオン砲と同じ球状砲室に、4門分の口面積を1本にまとめた太く長い砲身を持つ960TTの単装イオン砲。固定台座の上で球体全体が旋回・俯仰する。大きくすると惑星から軌道の艦を撃つ軌道砲になる。": "A single 960 TT ion cannon: the ball gunhouse of the 240 TT quad with one long, thick barrel whose mouth has the area of all four. The whole ball turns and elevates on a fixed base. Made larger, it is an orbital gun that fires from a planet at ships above.",
+ "175TT 2連装の砲室を大きくした超重砲塔。2門×720TT。": "A superheavy turret: the 175 TT twin gunhouse made larger, with 2 × 720 TT.",
+ "小型の旋回砲塔の左右に2門ずつ、4門の短い軽ターボレーザー。1発1 MT。": "Four short light turbolasers, two on each side of a small turning turret. 1 MT a shot.",
+ "台座の上で旋回する砲室の左右に1門ずつ。1発1 MT。": "One barrel on each side of a gunhouse turning on its base. 1 MT a shot.",
+ "上下2段・左右2列の4門。1発1 MT。": "Four barrels in two rows of two. 1 MT a shot.",
+ "小型の砲室に短い2門。1発200 MT。": "Two short barrels in a small gunhouse. 200 MT a shot.",
+ "2門×5 TT。": "2 × 5 TT.",
+ "低い砲室に2門×20 TT。": "A low gunhouse with 2 × 20 TT.",
+ "3門×25 TT。": "3 × 25 TT.",
+ "艦の縁に載せる発射装置で、蓋A・蓋Bの開口が2つ。中型ミサイル（直径5 m・長さ40 m、11.8 TT、射程60 km）を計12発積みます。開口に2発を装填し、残り10発は発射装置の下の艦内に、発射の向きに傾けて並べます。": "A launcher set on the ship's edge, with two openings under lids A and B. It carries 12 medium missiles (5 m across, 40 m long, 11.8 TT, 60 km range): 2 loaded in the openings, the other 10 in the hull below the launcher, tilted along the launch direction.",
+ "船体に埋めて付ける発射装置で、円形の蓋の開口が7個×2列。口は取り付け面に揃い、箱は船体の中に入ります。中型ミサイル（直径5 m・長さ40 m、11.8 TT、射程60 km）を計14発積みます。開口に14発を装填し、弾は発射装置の下の艦内に、発射の向きに傾けて並べます。": "A launcher set into the hull, with 7 × 2 openings under round lids. The mouths lie flush with the mounting face and the box sits inside the hull. It carries 14 medium missiles (5 m across, 40 m long, 11.8 TT, 60 km range), one loaded in each opening; the rounds reach into the hull below the launcher, tilted along the launch direction.",
+ "外装なしの40TT 単装と同じ砲を外装で覆った形。1門40 TT。": "The same gun as the unclad 40 TT single, covered by a housing. One 40 TT barrel.",
+ "4門×40 TT。": "4 × 40 TT.",
+ "2門×55 TT。": "2 × 55 TT.",
+ "1門70 TT。": "One 70 TT barrel.",
+ "旋回砲塔に4門×70 TT（舷側の4連装とは別の砲）。": "A turning turret with 4 × 70 TT (not the broadside quad).",
+ "長い砲身1門×320 TT。": "One long barrel, 320 TT.",
+ "2門×320 TT。": "2 × 320 TT.",
+ "3門×480 TT。": "3 × 480 TT.",
+ "2門×2880 TT。": "2 × 2880 TT.",
+ "3門×2880 TT。": "3 × 2880 TT.",
+ "小型トラクター・ビーム投射装置": "Small Tractor Beam Projector",
+ "小型艦の甲板に載せるトラクター・ビーム投射装置。直径1.7 m、1.3e20 W。艦艇用の投射機の 0.0065 基ぶんの力で、小型機の収容と小さな相手の拘束に使う。": "A tractor beam projector for a small ship's deck. 1.7 m across, 1.3e20 W. It pulls with 0.0065 of a ship projector's force, to take in small craft and hold small targets.",
+ "左右の大きな円形砲基部に縦2門ずつを載せる中型砲塔。4門×500 GT（0.5 TT）、一斉射2 TT。": "A medium turret with two barrels, one above the other, on the large round bearing on each side. 4 × 500 GT (0.5 TT), 2 TT a salvo.",
+ "ISD II の艦橋脇に並ぶ主砲。8門×40 TT、合計320 TT。": "The main guns beside the superstructure of the ISD II. 8 × 40 TT, 320 TT total.",
+ "ヴェネター級の主砲。2門×70 TT、合計140 TT。": "The main guns of the Venator-class. 2 × 70 TT, 140 TT total."
+});
+})(typeof window!=='undefined'?window:globalThis);
+// <zone-by-structure-2026-12-30> the zone boxes' entries in the parts list lead to the structure's own zone
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。": "A setting of the ship's structures. Opens \"Structure Zone\".",
+ "「構造物の区画」で「{0}」を選んでください": "Choose \"{0}\" under \"Structure Zone\"",
+ "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it"
  });
 })(typeof window!=='undefined'?window:globalThis);
