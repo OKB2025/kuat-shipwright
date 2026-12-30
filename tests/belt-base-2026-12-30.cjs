@@ -18,6 +18,7 @@ function run(w, s, until = () => false) { const end = w.time + s;while (w.time <
 test('a scenario keeps the base it names; one without is what it was', () => {
  const n = v => plain(R.normalizeSiege(v));
  assert.deepEqual(n({attacker: 0, sys: 0, base: BASE}), {attacker: 0, sys: 0, fort: 2, base: BASE});assert.deepEqual(n({attacker: 1}), {attacker: 1, sys: null, fort: 2});
+ assert.equal(n({attacker: 0, base: 'save:ab12-1767060000000'}).base, 'save:ab12-1767060000000', 'a station of the player\'s own');
  for (const bad of [5, {}, '', '../x', null]) assert.equal('base' in n({attacker: 0, base: bad}), false, String(bad));
  const sc = R.normalizeScenario({name: 'x', region: 'bothawui', sides: [{}, {}], siege: {attacker: 0, base: BASE}});assert.deepEqual(plain(R.scenarioFromJSON(R.scenarioJSON(sc)).siege), plain(sc.siege));
 });
@@ -44,6 +45,35 @@ test('troops fly to the hatches, fight their way in and take the base: it change
  let most = 0;const seen = new Set();run(w, 1500, () => { most = Math.max(most, (w.boats || []).length);for (const b of w.boats || []) { seen.add(b.id);assert.ok(b.men >= 0 && b.men <= 40);assert.equal(K.near(R.rocksOf(w, 0), b.pos, -1).length, 0, 'a boat inside a rock'); }return false; });
  assert.ok(most > 4 && seen.size > 20, `${most} ${seen.size}`);assert.equal(w.result?.reason, 'taken', JSON.stringify(w.result));assert.equal(w.result.winner, 0);assert.equal(t.side, 0);assert.equal(t.dead, false);assert.equal(w.siege.base.holder, 0);assert.equal(w.sector.systems[0].held, 0);
  assert.ok(men(w) + t.troops < before + 1, 'nobody is made out of nothing');assert.ok(texts(w).some(s => /占領し/.test(s)));
+});
+
+test('a fortress that was asked for is fought on land; the world of the ring is taken for it only where it is named', () => {
+ for (const seed of [1, 2, 3, 4, 5]) { const w = world([troopShip(1)], [], {seed, siege: {attacker: 0, fort: 2}});assert.equal(w.siege.base, undefined);assert.notEqual(w.sector.systems[w.siege.sys].gal, 'bothawui'); }
+ const w = world([troopShip(1)], [], {siege: {attacker: 0, sys: 0, base: 'save:gone-1'}});assert.equal(w.siege.base.design, BASE, 'the usual one in place of a design that is not here');
+});
+
+test('the ship that sent the boats is lost: they still board, and the battle goes on', () => {
+ const w = world([troopShip(1)], [ship('nebulon_b', 1)]), t = base(w), u = of(w, 0)[0], foe = of(w, 1)[0];place(w, u, [-25000, 0, 0]);place(w, foe, [44000, 0, 40000]);for (const g of w.groups.values()) g.order = {type: 'hold'};
+ t.squads.forEach(id => { const q = w.squads.get(id);q.n = 0;q.state = 'lost'; });for (const x of w.units.values()) x.order = {...x.order, type: 'hold', fire: false, pd: false};w.victory.breakAt = 0;R.orderBelt(w, 0, 'take');R.orderStorm(w, 0);
+ run(w, 200, () => (w.boats || []).length > 2);assert.ok(w.boats.length > 2);const out = w.boats.filter(b => b.leg === 'out');u.dead = true;const B = out[0];B.pos = [0, 0, 0];
+ for (const b of out) { const m = t.p.mouths[b.no % t.p.mouths.length], at = C.dockLocalToWorld(t, [0, 1, 2].map(i => m.p[i] + m.n[i] * 20));b.pos = plain(at);b.vel = [0, 0, 0]; }
+ R.stormTick(w, .25);assert.equal(t.boarding?.side, 0);assert.ok(t.boarding.aboard > 0);assert.ok(t.boarding.name === undefined);for (let i = 0; i < 40; i++) R.tick(w, .25);assert.ok(w.time > 0);
+});
+
+test('the base stays where it is: it neither jumps, joins a group, is towed, sent to the rear nor scuttled', () => {
+ const w = world([troopShip(1)], [troopShip(2)]), t = base(w), g = w.groups.get(t.group), other = [...w.groups.values()].find(h => h.side === 1 && h !== g), far = w.sector.systems.find(s => s.id).id;
+ assert.equal(R.orderJump(w, g.id, far).ok, false);assert.equal(R.mergeGroups(w, other.id, g.id), false);t.out = '電源喪失';assert.equal(R.orderRecover(w, t.id).ok, false);assert.equal(R.orderScuttle(w, t.id).ok, false);
+ R.aiDisposeDisabled(w, t);assert.equal(t.dead, false);assert.equal(t.sys, 0);t.pos = [500, 0, 0];t.velocity = [9, 0, 0];R.stormTick(w, .25);assert.deepEqual(plain(t.pos), [0, 0, 0]);
+});
+
+test('time up while the attacker has the base: it is settled by who holds it to the end; looking at it settles nothing', () => {
+ const w = world([troopShip(1)], [ship('nebulon_b', 1)]), t = base(w);t.side = 0;w.time = w.siege.timeLimit - 10;R.checkResult(w);w.time += 20;R.checkResult(w);assert.equal(w.result ?? null, null);
+ w.time += R.BELT.hold;R.checkResult(w);assert.equal(w.result?.reason, 'taken');
+ const a = world([troopShip(1)], [ship('nebulon_b', 1)]);R.siegeInfo(a);assert.deepEqual(plain(a.siege.base._aim || {}), {});
+});
+
+test('the ring lies as far out as the planet is drawn with it', () => {
+ const w = world([troopShip(1)], []), b = vm.runInContext("Galaxy.beltOf('bothawui')", context), P = R.sysPlanet(w, 0);assert.ok(b);assert.ok(Math.abs(P.center[2] - P.radius * (b[0] + b[1]) / 2) < 1);
 });
 
 test('while a side means to take it, no bolt that burns is laid on it; to raze it, all guns are', () => {

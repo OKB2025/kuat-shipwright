@@ -29520,12 +29520,12 @@ const SIEGE = Object.freeze({
 });
 const SIEGE_REASONS = Object.freeze({taken: '惑星を攻略', burnt: 'ベース・デルタ・ゼロで焦土', break: '攻略艦隊が壊滅', spent: '攻略側が揚陸能力を失った', held: '制限時間まで守り抜いた'});
 // The siege of a scenario, cleaned: {attacker, sys, fort}, or null when it is none; shield (2026-12-28): the planet has a shield generator on the ground (there only when it does).
-function normalizeSiege(v) { if (!v || typeof v !== 'object' || ![0, 1].includes(v.attacker)) return null;const f = Math.round(+v.fort);return {attacker: v.attacker, sys: Number.isInteger(v.sys) && v.sys >= 0 ? v.sys : null, fort: v.fort != null && Number.isFinite(f) ? clamp(f, 1, 3) : 2, ...(v.shield && !v.base ? {shield: true} : {}), ...(typeof v.base === 'string' && /^[\w-]{1,60}$/.test(v.base) ? {base: v.base} : {})/* 2026-12-30 the design of the base in the asteroids that is fought for in place of a fortress */}; }
+function normalizeSiege(v) { if (!v || typeof v !== 'object' || ![0, 1].includes(v.attacker)) return null;const f = Math.round(+v.fort);return {attacker: v.attacker, sys: Number.isInteger(v.sys) && v.sys >= 0 ? v.sys : null, fort: v.fort != null && Number.isFinite(f) ? clamp(f, 1, 3) : 2, ...(v.shield && !v.base ? {shield: true} : {}), ...(typeof v.base === 'string' && /^[\w-][\w:#.-]{0,99}$/.test(v.base) ? {base: v.base} : {})/* 2026-12-30 the design of the base in the asteroids that is fought for in place of a fortress */}; }
 // A planet troops can land on (as Ground.landingCheck asks): people live there, and it is no gas giant.
 const siegeWorldOk = s => !!s && s.pop > 0 && !!s.planet && s.planet.kind !== 3 && !sceneNoBody(s.gal);
 // The planet: the one asked for, else the defender's start, else the nearest to it by lane. It is the defender's start now; the attacker keeps his own as the base behind him, only not the same one.
 function siegeWorld(w, raw) {
- const v = w.sides.length === 2 ? normalizeSiege(raw) : null, S = w.sector;if (!v) return;const base = beltDesign(w, v), here = base && v.base && S.systems.some(beltWorldOk) ? beltWorldOk : s => base && beltOnly(s) || siegeWorldOk(s), ok = S.systems.filter(here);if (!ok.length) return;
+ const v = w.sides.length === 2 ? normalizeSiege(raw) : null, S = w.sector;if (!v) return;const base = beltDesign(w, v), land = base && !v.base && !beltOnly(S.systems[v.sys]) && S.systems.some(siegeWorldOk)/* 2026-12-30 a fortress was asked for: a world of the ring is taken for it only where it is named, or there is no other */, here = base && v.base && S.systems.some(beltWorldOk) ? beltWorldOk : s => !land && base && beltOnly(s) || siegeWorldOk(s), ok = S.systems.filter(here);if (!ok.length) return;
  const A = w.sides[v.attacker], D = w.sides[1 - v.attacker], far = from => S.systems.map(x => ({id: x.id, d: routeCost(S, from, x.id)})).filter(x => x.d < Infinity).sort((p, q) => q.d - p.d)[0].id;
  const sys = here(S.systems[v.sys]) ? v.sys : ok.map(x => ({id: x.id, d: routeCost(S, D.start, x.id)})).sort((p, q) => p.d - q.d)[0].id, belt = !!base && (here === beltWorldOk || beltOnly(S.systems[sys])), rear = A.start !== sys ? A.start : D.start !== sys ? D.start : far(sys);
  for (const [sd, st, not] of [[D, sys, rear], [A, rear, sys]]) { sd.start = st;sd.home = S.systems.map(x => x.id).filter(id => id !== not).sort((a, b) => routeCost(S, st, a) - routeCost(S, st, b)).slice(0, 4); }
@@ -29646,8 +29646,9 @@ const BELT = Object.freeze({design: 'golan_m3185', worlds: Object.freeze(['botha
 const beltOnly = s => !!s && BELT.worlds.includes(s.gal), beltWorldOk = s => !!s?.planet && !sceneNoBody(s.gal) && (beltOnly(s) || rockRecord(s.gal));
 // The design the base is made of: the one asked for, else the usual one; null where this battle has neither.
 function beltDesign(w, v) { for (const k of [v.base, BELT.design]) { const d = k && w.designs.get(k);if (d?.p?.cls?.station && !d.p.cls.ground) return d; }return null; }
-// How far from the planet's middle the ring's middle lies: by the planet's own figures where it has them (planet.rocks: inner and outer edge, × its radius).
-function beltFar(s) { const P = s.planet, r = P.radius || 6e6, q = P.rocks, d = Array.isArray(q) && q[0] > 1 && q[1] >= q[0] ? r * (q[0] + q[1]) / 2 : P.kind === 3 ? r * BELT.far.giant : BELT.far.other;return Math.max(r * 1.2, Math.min(d, (r > SPACE.bigBody ? r : 0) + SPACE.radius * .8)); }
+// How far from the planet's middle the ring's middle lies: by the ring the planet is drawn with where it has one (Galaxy.SKIES, belt: inner and outer edge, × its radius).
+function beltFar(s) { const P = s.planet, r = P.radius || 6e6, q = Galaxy.beltOf(s.gal), d = q?.[0] > 1 && q[1] >= q[0] ? r * (q[0] + q[1]) / 2 : P.kind === 3 ? r * BELT.far.giant : BELT.far.other;return Math.max(r * 1.2, Math.min(d, (r > SPACE.bigBody ? r : 0) + SPACE.radius * .8)); }
+const beltGroup = (w, g) => !!w.siege?.base && g.units.includes(w.siege.base.unit);
 const beltBase = w => w?.siege?.base ? w.units.get(w.siege.base.unit) || null : null;
 function beltBaseAdd(w) {
  const Z = w.siege, B = Z.base, D = w.sides[Z.defender], d = w.designs.get(B.design), g = makeGroup(w, D.id, '基地', Z.sys), u = makeUnit(w, D.id, d, null, g.id);B.unit = u.id;B.name = u.name = d.p.name || d.name;g.name = B.name;g.units.push(u.id);g.flag = u.id;g.station = true;g.deployed = true;g.order = {type: 'hold'};
@@ -29662,13 +29663,13 @@ function beltTaken(w, t, old) {
  for (const id of t.squads) { const q = w.squads.get(id);if (q && q.state === 'docked') { q.state = 'lost';q.lostN = (q.lostN || 0) + q.n;q.n = 0;if (q.slots) q.slots.length = 0; } }w.siege.base.holder = t.side;w.siege.base.since = null;stormStop(w, t.side);
 }
 // Whose the world is now: the base's holder; with no base left the side that alone has fighting ships there; null: nobody's yet.
-function beltHolder(w) { const Z = w.siege, t = beltBase(w);if (t && !t.dead) return t.side;const s = new Set(systemUnits(w, Z.sys).filter(u => fighting(u) && !u.convoy && !u.warp).map(u => u.side));return s.size === 1 ? [...s][0] : null; }
+function beltHolder(w) { const Z = w.siege, t = beltBase(w);if (t && !t.dead && t.sys === Z.sys) return t.side;const s = new Set(systemUnits(w, Z.sys).filter(u => fighting(u) && !u.convoy && !u.warp).map(u => u.side));return s.size === 1 ? [...s][0] : null; }
 function beltResult(w, broken) {
  const Z = w.siege, B = Z.base, A = w.sides[Z.attacker], D = w.sides[Z.defender], name = w.sector.systems[Z.sys].name, t = beltBase(w), gone = !t || t.dead;let reason = null;
  if (gone && !B.gone) { B.gone = true;B.holder = null;for (const sd of w.sides) stormStop(w, sd.id);event(w, `${name}：${B.name}を喪失。艦の残った側が${name}を支配する`, {sys: Z.sys, alert: true}); }
  const own = beltHolder(w), foes = systemUnits(w, Z.sys).some(u => u.side === D.id && !u.belt && fighting(u) && !u.convoy);B.holder = own;
  if (own === A.id) { B.since ??= w.time;if (!foes || w.time - B.since >= BELT.hold) reason = gone ? 'razed' : 'taken'; }else B.since = null;
- if (!reason && w.time >= Z.timeLimit) reason = 'held';
+ if (!reason && w.time >= Z.timeLimit && own !== A.id/* he has it: it is settled within BELT.hold */) reason = 'held';
  if (!reason && broken[A.id] && own !== A.id) reason = 'break';
  if (!reason) return;const win = reason === 'taken' || reason === 'razed' ? A : D, safe = `${D.name}が${name}を守り抜いた`;w.result = {winner: win.id, time: w.time, reason};Z.state = win === A ? 'taken' : 'held';w.sector.systems[Z.sys].held = win.id;
  event(w, reason === 'taken' ? `${A.name}が${B.name}を占領し、${name}を支配した` : reason === 'razed' ? `${A.name}が${B.name}を破壊し、${name}を支配した` : reason === 'held' ? `制限時間に達しました。${safe}` : `${A.name}の艦隊が壊滅。${safe}`, {result: true, sys: Z.sys});
@@ -29687,7 +29688,7 @@ const stormShips = (w, side) => { const t = beltBase(w);return !t ? [] : systemU
 const stormMen = (w, side) => [...w.units.values()].filter(u => u.side === side && !u.belt && fighting(u) && boatRows(w, u).length).reduce((n, u) => n + Math.floor(u.troops || 0), 0);
 // What a side means to do with the base: 'take' it with its troops, or 'raze' it. B.aim[side]: what the player chose; left to itself it takes it if it has the men for it (BOARD.aiOdds over its defence, the ground reckoned in) and is the stronger there by BELT.force, what it knows of the enemy with the base counted; else its guns go for the base as for any ship.
 const seenStrengthAt = (w, side, us, t) => us.reduce((n, u) => n + (u.side === side || u.warp || u.convoy || !alive(u) ? 0 : u === t ? (u.out ? 0 : unitStrength(u)) : seenForce(w, side, u)), 0);
-const beltAim = (w, side) => { const B = w.siege.base, t = beltBase(w);if (B.aim?.[side]) return B.aim[side];if (!t || t.dead) return 'raze';const m = (B._aim ||= {})[side];if (m && w.time - m.t < BELT.think && w.time >= m.t) return m.v;const l = stormShips(w, side), out = (w.boats || []).reduce((n, b) => n + (b.side === side && b.lost == null ? b.men : 0), 0), us = systemUnits(w, t.sys), own = us.reduce((n, u) => n + (u.side === side && fighting(u) && !u.warp ? unitStrength(u) : 0), 0), v = t.boarding?.side === side || l.length && (own >= BELT.force * (seenStrengthAt(w, side, us, t))) && (stormMen(w, side) + out) * boardQ(w, l[0], false) >= BOARD.aiOdds * boardDefence(w, t) ? 'take' : 'raze';B._aim[side] = {t: w.time, v};return v; };
+const beltAim = (w, side, look = false/* only to show it: nothing is settled by it */) => { const B = w.siege.base, t = beltBase(w);if (B.aim?.[side]) return B.aim[side];if (!t || t.dead) return 'raze';const m = (B._aim ||= {})[side];if (m && (look || w.time - m.t < BELT.think && w.time >= m.t)) return m.v;const l = stormShips(w, side), out = (w.boats || []).reduce((n, b) => n + (b.side === side && b.lost == null ? b.men : 0), 0), us = systemUnits(w, t.sys), own = us.reduce((n, u) => n + (u.side === side && fighting(u) && !u.warp ? unitStrength(u) : 0), 0), v = t.boarding?.side === side || l.length && (own >= BELT.force * (seenStrengthAt(w, side, us, t))) && (stormMen(w, side) + out) * boardQ(w, l[0], false) >= BOARD.aiOdds * boardDefence(w, t) ? 'take' : 'raze';if (!look) B._aim[side] = {t: w.time, v};return v; };
 // The base, if the side means to take it: no bolt that burns is laid on it, nor a missile or a wing without ion weapons; its ion guns are.
 const beltSpared = (w, side) => { const t = w.siege?.base && !w.result ? beltBase(w) : null;return t && !t.dead && t.side !== side && beltAim(w, side) === 'take' ? t : null; };
 // While ships of the enemy still fight there, theirs go for those first.
@@ -29720,7 +29721,7 @@ function stormOf(w, t, b) {
  if (S?.on) wait += Math.min(Math.max(0, S.n - S.sent), l.reduce((n, u) => n + Math.floor(u.troops || 0), 0));return {way: l.length > 0, wait, ship: l[0] || null};
 }
 function stormTick(w, dt) {
- const B = w.siege.base, t = beltBase(w);if (w.boats?.length) boatsStep(w, t, dt);
+ const B = w.siege.base, t = beltBase(w);if (t && !t.dead) { t.pos = [0, 0, 0];t.velocity = [0, 0, 0]; }/* it keeps its place in the ring, whatever engines its design has */if (w.boats?.length) boatsStep(w, t, dt);
  for (const sd of w.sides) { const S = B.storm?.[sd.id];if (!S?.on) continue;if (!t || t.dead || t.side === sd.id || w.result) { stormStop(w, sd.id);continue; }
   if (S.sent >= S.n) { if (!t.boarding && !(w.boats || []).some(b => b.side === sd.id && b.leg === 'out')) S.on = false;continue; }let any = false;
   for (const u of stormShips(w, sd.id)) {
@@ -29745,7 +29746,7 @@ function boatsStep(w, t, dt) {
   const goal = line > 0 && wide < 60 + line * .5 ? end : off, d = sub(goal, b.pos), dist = len(d), rest = goal === end ? dist : dist + 900;
   if (goal === end && dist < 70) { b.vel = [...V];
    if (b.leg === 'home') { boardReturn(to, false, b.men);b.men = 0;b.done = true;continue; }
-   const x = t.boarding && t.boarding.side === b.side ? t.boarding : t.boarding ? null : boardStart(w, u && !u.dead ? u : home, t, {goal: 'capture', crew: false, n: 0});if (x) { x.storm = true;x.sent += b.men;x.crossed += b.men;x.aboard += b.men;b.men = 0; }b.wait = BELT.turn;continue; }
+   const x = t.boarding && t.boarding.side === b.side ? t.boarding : t.boarding ? null : boardStart(w, home || {id: b.from, side: b.side, sys: b.sys, name: u?.name || w.sides[b.side].name}/* the ship that sent them is gone, or the enemy's */, t, {goal: 'capture', crew: false, n: 0});if (x) { x.storm = true;x.sent += b.men;x.crossed += b.men;x.aboard += b.men;b.men = 0; }b.wait = BELT.turn;continue; }
   // Straight to the hatch, round the rocks on the way, no faster than it can stop there or turn from a rock.
   const F = rocksOf(w, b.sys), s = {pos: b.pos, vel: sub(b.vel, V), h: b.h, turnW: .6, turnA: b.a};let way = scale(d, 1 / Math.max(1, dist)), v = Math.min(b.top, Math.sqrt(BELT.slow ** 2 + 1.2 * b.a * rest));
   if (F) { way = rockSteer(F, s, way, v, dist);v = rockPace(F, s, v); }
@@ -29768,7 +29769,7 @@ function stormLead(w, side) {
 }
 // What the page shows of it, in the form of siegeInfo.
 function beltInfo(w) {
- const Z = w.siege, B = Z.base, t = beltBase(w), b = t?.boarding, aim = [0, 1].map(i => t && !t.dead && t.side !== i ? beltAim(w, i) : null), men = side => [...w.units.values()].filter(u => u.side === side && !u.belt && fighting(u)).reduce((n, u) => n + Math.floor(u.troops || 0), 0), S = B.storm?.[Z.attacker];
+ const Z = w.siege, B = Z.base, t = beltBase(w), b = t?.boarding, aim = [0, 1].map(i => t && !t.dead && t.side !== i ? beltAim(w, i, true) : null), men = side => [...w.units.values()].filter(u => u.side === side && !u.belt && fighting(u)).reduce((n, u) => n + Math.floor(u.troops || 0), 0), S = B.storm?.[Z.attacker];
  return {sys: Z.sys, name: w.sector.systems[Z.sys].name, attacker: Z.attacker, defender: Z.defender, own: Z.attacker === 0 ? 'attack' : 'defend', state: Z.state, fort: Z.fort, landing: null, ashore: {troops: Math.round(b?.aboard || 0), vehicles: 0}, aboard: {troops: men(Z.attacker), vehicles: 0}, garrison: {troops: Math.round(t && !t.dead ? (t.troops || 0) : 0), vehicles: 0, forts: 0, keep: !!t && !t.dead}, objectives: null, contested: false, support: null, bdz: null, unfit: Z.unfit, tries: 0, timeLimit: Z.timeLimit, left: Math.max(0, Z.timeLimit - w.time),
   base: {id: B.unit, name: B.name, alive: !!t && !t.dead, out: t?.out || null, side: t && !t.dead ? t.side : null, holder: B.holder, aim, hull: t && !t.dead ? unitStruct(t) : 0, shield: t && !t.dead ? shieldFrac(t) : 0, crew: Math.round(t && !t.dead ? t.crew || 0 : 0), hold: B.since != null ? Math.max(0, BELT.hold - (w.time - B.since)) : null, boats: (w.boats || []).filter(x => x.lost == null).length, storm: S ? {...S, next: null} : null, fight: b ? {side: b.side, aboard: Math.round(b.aboard), def: Math.round(b.dT + b.dC), comp: b.comp, need: b.need, prog: b.prog, back: b.phase === 'back'} : null}};
 }
@@ -30269,7 +30270,7 @@ const inBattleGroup = (w, g) => g.units.some(id => { const u = w.units.get(id); 
 // full hyperdrive charge and the bow on the jump vector (v27, 2026-11-17): the drive itself takes the ship to 0.5c.
 const AI_SIDESTEP = Object.freeze({margin: 5000/* ★ m */, retry: 30/* ★ s */, tries: 3/* ★ then it jumps (the emergency-stop rules stand) — 2026-12-04 physics review: a fleet it sees no better than an estimate must not hold it for ever */});
 function orderJump(w, gid, dest) {
- const g = w.groups.get(gid);if (!g || g.transit || g.sys == null || dest == null || dest === g.sys || !w.sector.systems[dest]) return {ok: false, why: '移動できません'};
+ const g = w.groups.get(gid);if (!g || g.transit || g.sys == null || dest == null || dest === g.sys || !w.sector.systems[dest] || beltGroup(w, g)) return {ok: false, why: '移動できません'};
  if (w.exercise && w.battles.has(g.sys)) return {ok: false, why: '演習中は星系を離れられません'};/* PLAN-020 */
  if (g.spool?.left||g.spool?.burstStarted) return {ok: false, why: 'ハイパースペース突入中です'};
  if (g.wellTrap && w.sides[g.side].ai && w.time < g.wellTrap.until && g.units.some(id => jumpBarred(w, w.units.get(id)) === 'interdicted')) return {ok: false, why: '重力井戸の中にいます'};/* 2026-12-27 it fights its way out (wellHold) */
@@ -32582,7 +32583,7 @@ function taskForceInfo(w, gid) {
 // carries it: a friendly ship to be towed out (also through hyperspace), or an
 // enemy ship whose shields are down, which boarders take after a while.
 const tractorReach = (u, t) => 2500 + (u.p.len + t.p.len) * .5;
-function tractorOk(u, t, mode) { if (!u || !t || u === t || !alive(u) || !alive(t) || u.out || !(u.p.trac > 0)) return false; if (mode === 'tow') return t.side === u.side && !!t.out && tracMoves(u, t.p.mass); return boardOk(u, t); }
+function tractorOk(u, t, mode) { if (!u || !t || u === t || !alive(u) || !alive(t) || u.out || !(u.p.trac > 0)) return false; if (mode === 'tow') return t.side === u.side && !!t.out && !t.belt && tracMoves(u, t.p.mass); return boardOk(u, t); }
 // 2026-12-27 Less than one whole projector (small ships' S11, FITS.ssTractor) tows and hauls in only what its hold moves at ★ 1 m/s² (the 10 m/s of RECOVER.captureV in ten seconds); a whole projector as before.
 const tracMoves = (u, massT) => u.p.trac >= 1 || (u.p.trac || 0) * BOARD.projHold >= (Number.isFinite(massT) ? massT : Infinity);
 function releaseTractor(w, u, why) { const tr = u.tractor;if (!tr) return;const t = w.units.get(tr.target);if (tr.mode === 'capture') boardRelease(w, u, tr, t);if (t && t.towedBy === u.id) t.towedBy = null;u.tractor = null;if (why && u.sys != null) blog(w, u.sys, `${u.name}：トラクター・ビームを解除（${why}）`, u); }
@@ -35214,14 +35215,14 @@ function orderDetach(w, id) {
  return {ok: true, group: h.id};
 }
 function orderScuttle(w, id) {
- const u = w.units.get(id);if (!u || !alive(u) || u.sys == null || u.judged) return {ok: false, why: '自沈させられません'};
+ const u = w.units.get(id);if (!u || !alive(u) || u.sys == null || u.judged || u.belt) return {ok: false, why: '自沈させられません'};
  if (!u.out && !comeAboutStuck(w, u)) return {ok: false, why: '自沈させられるのは航行不能艦と、針路を合わせられない艦だけです'};
  const sys = u.sys;u.dead = true;u.fate = 'scuttle';u.fire = u.fire.map(() => 0);
  shipLost(w, sys, u, `${u.name}：乗員を退艦させて自沈`, `${u.name} 自沈`);
  return {ok: true};
 }
 function recoverCheck(w, u) {
- if (!u || !alive(u) || u.sys == null) return '回収できません';
+ if (!u || !alive(u) || u.sys == null || u.belt) return '回収できません';
  if (!u.out) return '回収できるのは航行不能艦だけです';
  if (trainsKeepOff(w, u)) return '戦闘中の星系からは後送できません（トラクター・ビームでの回収はできます）';
  if (!(supplyAt(w, u.side, u.sys) > 0)) return '補給線が届いていないため後送できません';
@@ -35255,7 +35256,7 @@ function rearTick(w, dt = 0) {
 }
 // The AI deals with its disabled ships: sent to the rear when a supply line
 // reaches them out of battle, otherwise scuttled once their group must move.
-function aiDisposeDisabled(w, u) { if (!u || !alive(u) || !u.out || u.towedBy || sensorsOn(w) && w.time - (w.groups.get(u.group)?.arrivedAt ?? 0) < ENGAGE.lookS/* 2026-12-28 it looks round first: nobody is found in the first moment */ || u.fuelWait > 0 || w.time - (u.fuelDryT ?? -Infinity) < SUPPLY.dryWait/* 2026-12-28 only its tanks are dry: the tankers are at it, or the battle has only just ended */) return; if (!recoverCheck(w, u)) orderRecover(w, u.id); else orderScuttle(w, u.id); }
+function aiDisposeDisabled(w, u) { if (!u || !alive(u) || !u.out || u.belt || u.towedBy || sensorsOn(w) && w.time - (w.groups.get(u.group)?.arrivedAt ?? 0) < ENGAGE.lookS/* 2026-12-28 it looks round first: nobody is found in the first moment */ || u.fuelWait > 0 || w.time - (u.fuelDryT ?? -Infinity) < SUPPLY.dryWait/* 2026-12-28 only its tanks are dry: the tankers are at it, or the battle has only just ended */) return; if (!recoverCheck(w, u)) orderRecover(w, u.id); else orderScuttle(w, u.id); }
 
 // ---------- supply (v17) ----------
 // A side's fleet train brings materiel up the lanes from its home systems.
@@ -36546,7 +36547,7 @@ function splitGroup(w, gid, ids, name) {
  const c = ctgOf(w, g);if (c) c.tgs.push(h.id);stir(w, g.sys);return h;
 }
 function mergeGroups(w, a, b) {
- const g = w.groups.get(a), h = w.groups.get(b);if (!g || !h || g === h || g.side !== h.side || g.sys == null || g.sys !== h.sys || g.transit || h.transit || g.spool || h.spool) return false;delete g.made;
+ const g = w.groups.get(a), h = w.groups.get(b);if (!g || !h || g === h || g.side !== h.side || beltGroup(w, g) || beltGroup(w, h) || g.sys == null || g.sys !== h.sys || g.transit || h.transit || g.spool || h.spool) return false;delete g.made;
  for (const id of h.units) { g.units.push(id); w.units.get(id).group = g.id; } if(h.combat){g.combatAt=Math.max(g.combat?g.combatAt??-Infinity:-Infinity,h.combatAt??-Infinity);g.combat=true;}/* 2026-12-06 joined, the later judgment stands */w.groups.delete(h.id);for (const c of w.ctgs.values()) c.tgs = c.tgs.filter(x => x !== h.id);stir(w, g.sys);return true;
 }
 
@@ -37187,7 +37188,7 @@ function scenarioWorld(raw, designs, designOf, extra = {}) {
  const fleets = sides.map(sd => battleOrbat(sd.fleet, scenarioPick(sd), of, sd.deploy)), keys = new Set(fleets.flatMap(o => o.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(x => [x.design, ...x.carried.map(y => y.design)])))));
  // v26 the supply ships and escorts the sides' convoys are made of
  for (const sd of sides) { const k = convoyKit(sd.faction); for (const x of [...k.ships, ...k.escorts, k.big]) if (x) keys.add(x); }
- if (sc.siege) keys.add(sc.siege.base || BELT.design);/* 2026-12-30 */
+ if (sc.siege) { keys.add(BELT.design);if (sc.siege.base) keys.add(sc.siege.base); }/* 2026-12-30 the usual one too, should the one named not be here */
  return createWorld({seed: sc.seed, region: sc.region, sector, formations: [...(extra.formations || []), ...sc.formations], designs: list.filter(d => keys.has(d.key)), victory: sc.victory, ...(sc.siege ? {siege: sc.siege} : {}), ...(sc.rocks ? {rocks: sc.rocks} : {}), ...(sc.field ? {field: sc.field} : {}), sides: sides.map(sd => ({faction: sd.faction, name: sd.label || undefined, ai: sd.control === 'ai', strategy: sd.strategy, air: sd.air, start: sd.start})).map((s, i) => extra.staff ? {...s, staff: true, fleetDoctrine: extra.staff[i] || null, ...(extra.stance?.[i] ? {stance: {kind: extra.stance[i]}} : {})} : s)/* 2026-12-28 */, fleets});
 }
 
@@ -37444,7 +37445,7 @@ return {troopCarrier, carrierRows, CADRE_KINDS, cadreCopy, cadreSig, normalizeCa
  GROUPING, GROUP_FORM, markScoutAir, SCOUT_AIR, groupLine, nearKind, groupOrder4, groupRow, dealGroups, tgSig, tgMade, markMade, regroup,
  stowBays, shipStow, stir, MISSION, missionGive, missionEnd, missionOn, missionState, afterStep, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, SKY_GUN, skyGunSpec, skyGunLeft, airBaseAdd, airBaseHit, airBaseOpen, AIR_BASE, homeOf, skyGunAdd, skyGunLose, skyGunMarks, skyGunInfo, skyEye, sightFree, sightBall, skyShieldInit, sysHigh, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, orderShield, skyTarget, skyShoot, skyShieldStrike, SKY_FIRE, skyGasShare, orderSky, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
   FO_MISSION, MISSIONS, MISSION_CUES, groundGuns, groundAim, groundGroups, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, STANCES, DOCTRINE_PICKS, FLEET_DOCTRINES, STAFF, ACTION_CARDS, FLOW, FLOW_WHENS, FLOW_IFS, FLOW_DOES, FLOW_PORTS, flowKeys, flowDoName, flowNum, flowLink, flowLoose, flowSample, flowOf, cleanFlow, flowTick, cleanFleetDoctrine, fleetDoctrineOf, orderStance, stances: stancesOf, setStance, stanceInfo, setAct, staffFacts, staffTick, draftMissions, cards: cardsOf, playCard, passCard, flankPlace, foeClusters,
- BELT, beltWorldOk, beltOnly, beltBase, boatRows, boatFits, stormNeed, stormCheck, orderStorm, orderBelt, beltAim, stormStop, stormMen, boatsAt, boatLost, shipDoes, fightWon, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, holdsPlace, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, missileLeft, MISSILE_WORTH, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, SPHERE, CLIMB, sphereAim, sphereRadius, courseTo, aimHeld, dirVec, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
+ BELT, beltWorldOk, beltOnly, beltBase, boatRows, boatFits, stormNeed, stormCheck, stormTick, orderStorm, orderBelt, beltAim, stormStop, stormMen, boatsAt, boatLost, shipDoes, fightWon, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, holdsPlace, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, missileLeft, MISSILE_WORTH, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, SPHERE, CLIMB, sphereAim, sphereRadius, courseTo, aimHeld, dirVec, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
  orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, LOITER, LOITER_PACE: TF.margin * SPEEDS.cruise, loiterStays, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, madeFor, armyShip, plannedGround, regimentOf, AIR_FIGHT, squadPlaces, launchRail, launchSpeed, launchTrack, trackAt, launchLead, launchCraft, joinT, LAUNCH, sameLane, laneGap, laneOut, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
