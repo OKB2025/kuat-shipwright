@@ -10,6 +10,9 @@ test('ten ships in the list with their sides, every gun a gun of the list and se
  for(const k of KEYS){const d=design(k),row=data.designs[k];assert.equal(row.faction,k==='dh_omni'?'cis':'rebel',k);const t=C.deserialize(J(d)),n={};for(const f of t.fits){assert.ok(!f.float,`${k} ${f.id}`);n[f.k]=(n[f.k]||0)+1;}for(const [g,m]of Object.entries(SHIPS[k]))assert.equal(n[g],m,`${k} ${g}`);assert.ok(row.p.gunBest>0,k+' has fire');
   for(const q of d.parts)if(!['struct','hangar'].includes(q.k)&&C.PARTS[q.k]?.power)assert.ok(q.techGen>=1,`${k} ${q.label}`);}
 });
+test('the game mounts the guns anew when it opens a ship: every one still has the face it stands on',()=>{
+ for(const k of KEYS){const t=C.deserialize(design(k));C.remount(t,{keepFitPose:true});assert.deepEqual(t.fits.filter(f=>f.float).map(f=>`${f.k} ${f.id}`),[],k);}
+});
 test('for the player\'s own fleets only for now (user「艦と兵装だけ先にマージ」): no automatic fleet and no patrol\'s enemy has one of them',()=>{
  const {run}=require(path.join(root,'tests/helpers/trial-page.cjs'))(root),app=s=>JSON.parse(run(`JSON.stringify(${s})`));run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=o;return Promise.resolve(true);};voyEnsureExamples();`);
  for(const k of KEYS)assert.ok(app(`voy.designs.has('${k}')`),k+' can be picked');const foes=app('Object.values(PATROL_FOES).flat()');for(const k of KEYS)assert.ok(!foes.includes(k),k);
