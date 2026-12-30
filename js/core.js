@@ -6186,7 +6186,7 @@ function holdFaces(ships,held){
 function shipHold(ship,held){
  if(held?.deck)DECK_CELLS.set(ship,held.deck);if(held?.solids)SOLID_SHARED.set(ship,new Map(held.solids));if(held?.surface)surfaceCache.set(ship,held.surface);if(held?.begun)surveyBegun.add(ship);
  let work=null;if(held?.work){work=surfaceWorkingShip(ship);if(work===ship)work=null;else if(!surfaceCache.has(work))surfaceCache.set(work,held.work);}
- if(held?.lines){const to=work||surfaceWorkingShip(ship);if(to!==ship)for(const k of WORK_HELD)if(held.lines[k]&&!to[k])to[k]=held.lines[k];}holdFaces([ship,work],held?.faces);
+ if(held?.lines){const to=work||surfaceWorkingShip(ship);if(to!==ship)for(const k of WORK_HELD)if(held.lines[k]){to[k]=held.lines[k];/* also over a list that the ship itself was opened with, before its faces had a record: that one is of an older ship */if(k==='_capacitors'||k==='_cells')for(const q of to[k].parts)if(isInternal(q))q._envelope=to;/* a room that the hull cuts is told from its whole body by it (inPart) */}}holdFaces([ship,work],held?.faces);
 }
 function surfaceInvalidate(ship){ship._cache=null;delete ship._feed;surfaceCache.delete(ship);surfaceStructuralCache.delete(ship);}
 // Face armor is an inward material budget; the original visible skin remains unchanged.
