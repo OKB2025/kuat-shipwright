@@ -987,6 +987,27 @@
     "craft": false
    }
   },
+  "defender_cruiser": {
+   "combat": {
+    "sha256": "c506ad6f305e724e02b76f4b59aecb5630ce1245859e78c3d30bc248ad11f8b1"
+   },
+   "design": {
+    "sha256": "cf92ffa7d02cfd9384d05f7f0d0c64a89c9f504e708f1d458687c19151ac7b50",
+    "jsonSha256": "16470426132efba76f9e616a8f80e2607072d0d9fe3c5e934e23942a2cf0d78a",
+    "blueprintSha256": "c445bf2a382032448627fefada9af4e8beb3946546e6a2c3023d10fcfd86812b"
+   },
+   "prepared": {
+    "sha256": "9c037428aa9fb8a9e90cfec35c2396589cc414865b181f0016a56e14cbdb17c7",
+    "jsonSha256": "983cd155407012b60d18f5867af0f7b78035a8f756cb0aa294442470ab04fe25"
+   },
+   "listing": {
+    "name": "Defender-class Cruiser",
+    "faction": "rebel",
+    "len": 995.714,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "dh_omni": {
    "combat": {
     "sha256": "784d27142d8d6cac8f8802b953aae83d87bad6feeb6cf8380c6b41be8680723f"
@@ -1589,16 +1610,16 @@
   },
   "imperial2_new_republic": {
    "combat": {
-    "sha256": "9626c5ad0ea7a7f7e841c4212d38e901ca24186575ba3d609613480f9a4e58f7"
+    "sha256": "86e69b8f93ed7521d7e235311ef23acfcfafcc582e9fe34f449aae625748c41d"
    },
    "design": {
-    "sha256": "978e95b6193a4ad70c26cb9319e61aa66b9d0bb247ceab707c48b416c71b24a7",
-    "jsonSha256": "66ea5df15b867605480fbc08540a353bac6b7298523f434f9f51a19f6c499834",
-    "blueprintSha256": "f19b2e4909279353445b36783982029eafd18b03f8fef8e0b91eaac2aac043ba"
+    "sha256": "c234d2f24bb42c97dce31e4ddd23b81341d2bb69c17516a614314ae850d99293",
+    "jsonSha256": "b8ec40e8885b0df552339381d9898b25325c4e561c46130f6ac4517b07fecaf6",
+    "blueprintSha256": "2cd09f3d9c89a2f3f44fd1b8f3d1b5ba3db699bfa5283a9f278ef6f4649f505a"
    },
    "prepared": {
-    "sha256": "fcda001c77b5a3254cf522c8b980f3a423974f12c82be4410b1a25cb693da50c",
-    "jsonSha256": "de6d866f15908ed2e914bccf26e89c07dcdc3ce001ebb248d6d39af5136db75e"
+    "sha256": "f365e23cb17858c8f946dc7952478d2978dcee3f94fd2e99532af2e2ba9c7ba5",
+    "jsonSha256": "d38c995842138ad972030d739b4f840dac2004dd6c018f17b7d047a8bf2b4925"
    },
    "listing": {
     "name": "Imperial II-class Star Destroyer (New Republic)",
@@ -2256,16 +2277,16 @@
   },
   "mon_mothma": {
    "combat": {
-    "sha256": "b4161d8307c7264762d01d73f09b3837bcf15d1b377293a7e7f75d75822bf525"
+    "sha256": "d9569c2ef4456a4b8d6e3c64b7a63c36c7193039a08add140848434907e5853c"
    },
    "design": {
-    "sha256": "6d916129918c63de384bad8dc6f16be3dd1e1a01accc4d6e509946f2e4737f6d",
-    "jsonSha256": "adbf0f549654c1dc873d6839f39e564352622c0fc836ac1c953c5b60b5bfc7c7",
-    "blueprintSha256": "0f4dd52006b050358fcd6e03509867114f0a33cbf63898b1ba2bab8bf7034b11"
+    "sha256": "74be928ab45063be35eb57797613fe611c8073d0d89e784fe125674b13ab5456",
+    "jsonSha256": "7ae933b0d913f3706eb7622b5ba5fb49443f15676738c73968b44dd72d25eeec",
+    "blueprintSha256": "46f93e721fa5591d3d7c1843fbad88014a02bf60d79e72720c7ed05e2c000749"
    },
    "prepared": {
-    "sha256": "dc724d1ae1f1b70ab8cbf60d9c9a3a663116998da33214dafb22f6f306576ce0",
-    "jsonSha256": "ec0ac8cef7c9b18da1234c9745881296a2d261705689ac336b5849dfcb4766cd"
+    "sha256": "fa490d9e871bac16ca2ba9fb02fd2eecf994db66eb16fb2fd4ed24cb57b82078",
+    "jsonSha256": "d7ca9bca36644f82d73c812c2ced97031a165a99a789a8fa1ce96184bc39b980"
    },
    "listing": {
     "name": "モン・モスマ（インペリアルII級、重力井戸内蔵）",
@@ -3090,9 +3111,9 @@
   },
   "tie_reaper": {
    "design": {
-    "sha256": "7aa891f4b3df7b0dcc705bb73ddd9fb008377f0ff1ffb3377ca8623ebbedac66",
-    "jsonSha256": "f0517e70ec744f1767b9577424f9c9e537a273f0cf5eea404b31f88754ff1f60",
-    "blueprintSha256": "6e5b57c8e536c3b5ab803735db1bf32b9e1f56e47c6f431241ea2c0ecd0c32f3"
+    "sha256": "bff2d6917f5c58aa356ee863ec9937796249faeed2418286061a55beb5cd1b2a",
+    "jsonSha256": "a9bfc6828745fc62f8cf282452cd308c70c782e3ea3925fa332a01a62894b39c",
+    "blueprintSha256": "6e808a9f3b4246bb319568e7a2e41197c20f80dc92f873cf29fd37d49a238285"
    },
    "listing": {
     "name": "TIEリーパー（TIE/rp 強襲揚陸艇）",
@@ -3102,7 +3123,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "71392feaa3648ee0cbb551bc8ecf23a94153b824839983c8dc0315c06b587d2c"
+    "sha256": "55cab3e436341a6561f2c6ffbce9aec7ef3d61def624bc9c3c59aa5f80ec0fe4"
    }
   },
   "tie_sa": {
@@ -3438,9 +3459,9 @@
   },
   "zeta_cargo_shuttle": {
    "design": {
-    "sha256": "ee3938e1e22aefed0884196a08337ac4d136b76ea21d9614632dac43b2d7fae2",
-    "jsonSha256": "cf3d3d9510fde08b30b56259c2f1fcd9ca23ef662e85026190a414bdc2083c71",
-    "blueprintSha256": "2e2ff2d0ea04aaccee05587f62952885c97e6b67bc895d042550ec743f73c0a4"
+    "sha256": "459067754c1ecc95e9302d13f2d5de0051b1cdc31399442f81c6788347308ef1",
+    "jsonSha256": "a4766f701371e18a067a776545233a1d87ace26c714663907aa9777c0b929d1d",
+    "blueprintSha256": "c346d1fa76776d94dfd6aedccf45435cb3a1634ab59f5beb47021233e7e99b36"
    },
    "listing": {
     "name": "ゼータ級重貨物シャトル（ゼータ級貨物シャトル）",
@@ -3450,7 +3471,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "9c9dd79d02463d5aa93e37854eaab1c802f58e2c5c36e0285ad63c0897625956"
+    "sha256": "ae45149dd5ab42bc03f9d752c57e9bdcf6d57af4a1b7b05f2d9f51f935505260"
    }
   },
   "zeta_carryall": {
@@ -3745,12 +3766,13 @@
   "consular": "78cbc7ba9d271025",
   "container_transport": "fa9ed0a055fd6e47",
   "cr90": "1c8b92f836c6901a",
+  "defender_cruiser": "54297ad5fe1ab605",
   "dh_omni": "64eced37da8cfd66",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
   "dreadnaught_vwing": "517c8f632646b2b1",
-  "enforcer": "04c814ce00a8a2ce",
+  "enforcer": "01e6b122961860ec",
   "freighter_spacecraft": "4afd51b5454173cc",
   "gladiator": "939d5fc98bb8f045",
   "golan_m3185": "4af3c66e357ffdaf",
@@ -3763,7 +3785,7 @@
   "imperator": "3db2e3e1d564a498",
   "imperial": "cda0daaae21ac028",
   "imperial2": "b0905e93a5215fbb",
-  "imperial2_new_republic": "7be66297792f921a",
+  "imperial2_new_republic": "8b1a5fd7688e0c5d",
   "invisible_hand": "a6b9875ee5fd6699",
   "jtype327": "c3137dc19e107932",
   "kontos": "ea3ffb5fe8ff2a08",
@@ -3788,7 +3810,7 @@
   "mc80_liberty_wingless": "84a4fcef1ef377a7",
   "mc80home": "b15da9136b49a722",
   "mc90": "ef02d7806c3ea75b",
-  "mon_mothma": "c178ce0656b43426",
+  "mon_mothma": "c4c8f3942d6df9e8",
   "munificent": "03fca3ff609aa436",
   "munificent_container": "544f8758d785c5a7",
   "nebula": "a0091650188cc211",

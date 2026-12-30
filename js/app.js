@@ -2772,6 +2772,7 @@ function setShip(s, opts) {
   if (s.deckMigration) { const m = s.deckMigration; delete s.deckMigration; const bits = [m.crewZones ? `乗員区画 ${m.crewZones} 区画` : '', m.heatZones ? `熱変換区画 ${m.heatZones} 区画` : '', m.crewBoxes ? `乗員区画の箱 ${m.crewBoxes} 個` : '', m.heatBoxes ? `熱変換区画の箱 ${m.heatBoxes} 個` : '', m.fills ? `構造物の乗員・熱変換の設定 ${m.fills} 件` : ''].filter(Boolean).join('・'); if (bits) setTimeout(() => toast(`区画を甲板単位の管理に切り替えました。${bits}を外し、熱変換と乗員の居住区画は甲板の空きへ自動で割り当てます${C.shipZoning(s) === 'parts' ? '（この設計は「区画化しない」になりました。区画割で甲板を選べます）' : ''}`), 500); }/* 2026-12-16 #135 */
   if (s.retiredCraftRows) { const n = s.retiredCraftRows; delete s.retiredCraftRows; setTimeout(() => toast(`廃止した組み込みの機種（戦闘機・爆撃機）に該当する${n}行を想定搭載から外しました。代わりの機体を、ゲームに同梱された作例か、自分で保存した設計から選んでください`), 440); }/* 2026-12-20 #163 C */
   if (s.retiredZoneBoxes) { const n = s.retiredZoneBoxes; delete s.retiredZoneBoxes; setTimeout(() => toast(`空き区画（箱）${n} 個を外しました（廃止：区画割の空き区画と同じで、働きがないため）`), 400); }
+  if (s.resizedGuns) { const n = s.resizedGuns; delete s.resizedGuns; setTimeout(() => toast(`25TT 3連装ターボレーザー ${n} 基を、長さ53 mの物から34 mの物へ置き換えました。場所と向きは同じです`), 420); }/* 2026-12-31 */
   if (s.retiredRooms) { const n = s.retiredRooms; delete s.retiredRooms; setTimeout(() => toast(`廃止された居住区・兵員室を ${n} 区画外しました。乗員の収容人数は、甲板の居住区画と座席の数から計算します`), 400); }
   if (s.troopBays) { const n = s.troopBays; delete s.troopBays; setTimeout(() => toast(`兵員室 ${n} 区画を「兵員を乗せる」運用甲板に変えました（兵員室は運用甲板に統合されました。兵員は船体内の容積 1.2 m³ に 1 名で、船体の外にはみ出していた分は数えません。フラップドアのハッチがある甲板から降ろせます）`), 700); }
   if (s.vehicleBays) { const n = s.vehicleBays; delete s.vehicleBays; setTimeout(() => toast(`車両格納区画 ${n} 区画を、航空機と車両で共用する格納区画に変更しました。ハッチか、ハッチにつながる格納区画に接するように配置してください`), 700); }
@@ -4882,7 +4883,7 @@ async function designRowPress(b, leave, again) {
   delConfirm = null; try { await Store.remove(d.designDel); if (typeof designPics === 'object') designPics.drop(d.designDel); toast('削除しました'); } catch (e) { toast('削除できませんでした'); } again();
 }
 const openDesign = src => src.startsWith('save:') ? loadSaved(src.slice(5)) : openExample(src);
-const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'vehicleBays', 'troopBays'];
+const SAVE_CONVERSION_FLAGS = ['consolidatedParts', 'retiredCells', 'retiredHabitats', '_plannedMigrated', 'retiredZoneBoxes', 'retiredCraftRows', 'deckMigration', 'retiredRooms', 'resizedGuns', 'vehicleBays', 'troopBays'];
 async function loadSaved(id) {
   showBusyOverlay('設計を準備中…', false, 'open');
   try {
@@ -22959,7 +22960,7 @@ function planTell(b, g, s = planState(b, g)) {
  const m = [0, 1].map(i => s.here.reduce((n, u) => n + u.pos[i], 0) / s.here.length), d = Math.hypot(at[0] - m[0], at[1] - m[1]), P = PLAN.pace?.b === b ? PLAN.pace : PLAN.pace = {b, m: new Map()}, k = `${at.map(Math.round)}`;if (d < GD.OBJ_RADIUS + 40) return null;
  let q = P.m.get(g.key);if (!q || q.k !== k) P.m.set(g.key, q = {k, l: []});const far = new Map(s.here.map(u => [u.id, Math.hypot(at[0] - u.pos[0], at[1] - u.pos[1])]));if (!q.l.length || b.time - q.l.at(-1)[0] >= 5) q.l.push([b.time, far]);while (q.l.length > 2 && b.time - q.l[1][0] >= 90) q.l.shift();
  const pace = e => { const dt = b.time - e[0], l = [...far].filter(([id]) => e[1].has(id));return dt >= 20 && l.length ? l.reduce((n, [id, x]) => n + e[1].get(id) - x, 0) / l.length / dt : null; }, v0 = pace(q.l[0]), late = q.l.filter(e => b.time - e[0] >= 25).at(-1), v1 = late ? pace(late) : v0, v = v1 != null && !(v1 > .05) ? 0 : v0, held = v != null && !(v > .12), does = s.here.map(u => GD.doing(b, u)), many = (...k) => does.filter(e => k.includes(e)).length * 2 >= does.length, fire = does.filter(e => e === 'fight').length * 4 >= does.length;
- return {to: s.at ? '指した所' : planPlace(b, b.map.objectives[+s.to.slice(1)]), d, min: v > .12 ? Math.ceil((d - GD.OBJ_RADIUS) / v / 60) : null, stuck: held, why: wait ? '全部隊が降りるのを待っています' : fire ? held ? '敵と撃ち合い、足止めされています' : '敵と撃ち合いながら進んでいます' : many('noway') ? '進める道がありません' : many('shut') ? '前がふさがれています' : many('lame') ? '損傷で動けない車両が多数あります' : many('form', 'join') ? '隊形を整えています' : many('hold') ? '前の部隊が進むのを待っています' : held ? 'ほとんど進めていません' : ''};
+ return {to: s.at ? '指した所' : planPlace(b, b.map.objectives[+s.to.slice(1)]), d, min: v > .12 ? Math.ceil((d - GD.OBJ_RADIUS) / v / 60) : null, stuck: held, why: wait ? '全部隊が降りるのを待っています' : fire ? held ? '敵と撃ち合い、足止めされています' : '敵と撃ち合いながら進んでいます' : many('noway') ? '進める道がありません' : many('shut') ? '前がふさがれています' : many('lame') ? '損傷で動けない車両が多数あります' : many('lift') ? '乗機を待っています' : many('form', 'join') ? '隊形を整えています' : many('hold') ? '前の部隊が進むのを待っています' : held ? 'ほとんど進めていません' : ''};
 }
 const planFar = m => `${Math.max(10, Math.round(m / 10) * 10)} m`;
 function planTellHTML(b) {
@@ -27546,7 +27547,7 @@ function gsRampWay(f, tx, ty) { const l = f.from.l, o = gsFromAt(f.from), h = gs
 // A light figure: it runs at its own pace and turns as fast as it may.
 function gsGo(f, tx, ty, dir, dt) {
  const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (f.rope) { gsRopeAt(f); f.v = 0; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
- const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = Math.max(g.vmax, inf ? 1.4 : .5) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
+ const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = (gsWalks(g) ? Math.min(g.vmax, 1.5)/* 2026-12-30 men who are not in a hurry (Ground's strideOf) come up at a brisk walk */ : Math.max(g.vmax, inf ? 1.4 : .5)) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
  f.v += C.clamp(v - f.v, -dt * (inf ? 6 : 2), dt * (inf ? 4 : 1.5)); const s = Math.min(f.v * dt, d); f.x += Math.cos(f.h) * s; f.y += Math.sin(f.h) * s; const st = f.man ? gsStride(f) : Gfx.figureStep?.(g.shape, g.dims[2], Math.max(.25, Math.min(1, f.v / top))) || g.dims[2] * 1.2; f.ph += 2 * Math.PI * s / st;
 }
 // ---- the designs' own legs ----
@@ -27767,7 +27768,8 @@ function gsHides(g) {
 }
 const gsBehind = (h, i) => { const q = h.l[Math.floor(i / 8)]; if (!q) return null; const k = i % 8, back = q.L + 1.6 + Math.floor(k / 4) * 1.7, side = ((k % 4) - 1.5) * Math.max(1, q.w / 4.5), c = Math.cos(h.a), s = Math.sin(h.a); return [q.x - c * back - s * side, q.y - s * back + c * side, h.a]; };
 // How a man bears himself just now. f.st: 0 stands, 1 kneels, 2 lies, and the way between; f.gait, f.v: his step.
-const gsStride = f => { const g = f.g, a = GS_ARMY[g.army], c = Gfx.soldierPoses().at; f.gait = a.march ? 'march' : g.u.sup > .22 || g.u.target && f.v < 2.6 ? 'creep' : f.v > (f.gait === 'walk' ? 1.75 : 1.5) ? 'run' : 'walk'; return c[f.gait].L * Gfx.SOLDIERS[f.man].size / 1.83; };
+const gsWalks = g => g.u.kind === 'inf' && !g.u.droid && g.u.jog === false;
+const gsStride = f => { const g = f.g, a = GS_ARMY[g.army], c = Gfx.soldierPoses().at; f.gait = a.march ? 'march' : g.u.sup > .22 || g.u.target && f.v < 2.6 ? 'creep' : gsWalks(g) ? 'walk' : f.v > (f.gait === 'walk' ? 1.75 : 1.5) ? 'run' : 'walk'; return c[f.gait].L * Gfx.SOLDIERS[f.man].size / 1.83; };
 const gsDeath = f => f.st > 1.5 ? 'face' : f.st > .5 ? 'sink' : ['back', 'side', 'face', 'sink', 'back', 'side'][Math.floor(f.seed * 997) % 6];
 const GS_KIN = {shoot: 'aim', lowShoot: 'low', lieShoot: 'lie'}, gsFlows = (a, b) => a === b || GS_KIN[b] === a || GS_KIN[a] === b || GS_BLADE.after[b] === a;// whether b goes on from a without a break
 function gsBear(f, dt) {
@@ -28282,7 +28284,7 @@ function gdWhy(ctx, q) {
 }
 // What a unit is doing (Ground.doing), in words.
 const gdCountUnits = us => us.filter(u => u.order.type !== 'join').length || us.length;/* those that catch up with their platoon are part of it */
-const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', rank: '戦列で前進中', volley: '一斉射撃中'};
+const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に合流中', fight: '交戦中', take: '目標地点に到着', land: '未着', hold: '待機中', noway: '経路なし', shut: '前がふさがれている', lame: '損傷で移動不可', ride: '乗車中', lift: '乗機へ集合中', flown: '乗機で移動中', rank: '戦列で前進中', volley: '一斉射撃中'};
 // 2026-12-28 A long battle (Ground.DEPTH): what a unit has left, what its company is at, and whether orders reach it.
 const GD_TEAM = {wait: '予備', next: '交代待ち', out: '後ろで補給', guard: '段列を護衛', post: '指揮所', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
 const gdDepth = (b, u) => { const q = GD.depthUnit?.(b, u);if (!q) return '';if (q.stock != null) return q.back ? `集積所へ（${Math.max(1, Math.ceil(q.back / 60))}分で戻る）` : `積み荷 ${gdPct(q.stock)}%`;return [q.deaf ? '命令が届かない' : GD_TEAM[q.st] || '', q.charge != null ? `蓄電 ${gdPct(q.charge)}%` : '', q.rounds != null && q.rounds < .995 ? `弾 ${gdPct(q.rounds)}%` : ''].filter(Boolean).join(' · '); };
