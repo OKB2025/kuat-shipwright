@@ -369,9 +369,9 @@
   },
   "ground_shield_gate": {
    "file": "assets/source/examples/ground_shield_gate.json.gz",
-   "gzip_sha256": "bfb02b9bc48b575ed64049752a3dc533f1713044e995638003a7aec84fda588d",
-   "source_sha256": "8e55aa42cbdd3a1c2aa19cf65b17019b7d3245b3c773fe3a00a1f758508ffc80",
-   "source_bytes": 649844
+   "gzip_sha256": "2758469d54ce111e6267215cc897c1bded91648588b1322fbf93354abbd9d9d5",
+   "source_sha256": "c093ceedf4c69508c895b6048fdb0aed317bb58f41f3d3e6e6e0a9800fd10d95",
+   "source_bytes": 625454
   },
   "ground_spaceport": {
    "file": "assets/source/examples/ground_spaceport.json.gz",
