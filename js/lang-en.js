@@ -17323,3 +17323,42 @@ Object.assign(root.KS_EN.messages,{
  "任務で作った設計図": "Designs made in missions"
 });
 })(typeof window!=='undefined'?window:globalThis);
+// <results-and-drill-2026-12-31> the page of a result and the ground exercise's (docs/results-and-drill-2026-12-31.md)
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "地上戦の演習": "Ground exercise",
+ "降下地点はおまかせ": "Any landing place",
+ "演習": "Exercise",
+ "戦闘団どうし": "Battle groups",
+ "自分の陣営": "Your side",
+ "進め方": "How to play",
+ "自分で指揮": "Command",
+ "見るだけ": "Watch",
+ "細かい設定": "Details",
+ "部隊と戦い方の説明": "About the forces",
+ "自分（攻撃側）": "You (attack)",
+ "相手（防御側）": "Opponent (defence)",
+ "命令のない部隊": "Units without orders",
+ "AIが指揮": "Led by the AI",
+ "その場で待つ": "Wait where they are",
+ "戦死 {0}名": "{0} killed",
+ "損失 {0}体": "{0} droids lost",
+ "車両 {0}両を失う": "{0} vehicles lost",
+ "設定を直す": "Change setup",
+ "最初の画面へ": "Main menu",
+ "戦果を確定して銀河図へ": "Settle and go to the galaxy map",
+ "結果へ戻る": "Back to the result",
+ "{0}隻中{1}隻が撃破認定": "{1} of {0} ships judged destroyed",
+ "{0}隻中{1}隻を失う": "{1} of {0} ships lost",
+ "拿捕された": "Captured",
+ "拿捕された {0}": "Captured {0}",
+ "戦闘不能 {0}": "Out of action {0}",
+ "無力化 {0}": "Disabled {0}",
+ "敵艦を拿捕 {0}": "Enemy ships taken {0}",
+ "基地航空隊 {0} / {1}": "Base craft {0} / {1}",
+ "撃墜 {0}": "Shot down {0}",
+ "喪失 {0}": "Lost {0}",
+ "撃墜認定 {0}": "Judged shot down {0}",
+ "撃破認定": "Judged destroyed",
+ "降ろせなかった部隊 {0}": "Units not landed {0}"
+});
+})(typeof window!=='undefined'?window:globalThis);
