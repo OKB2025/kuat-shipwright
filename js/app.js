@@ -11950,7 +11950,7 @@ function trialSetThrottle(value,from=0){if(!Number.isFinite(value))return;trial.
 function trialThrottleKeys(dt){if(!(dt>0)||!trial.keys)return;const up=trial.keys.has('KeyW')||trial.keys.has('ArrowUp'),down=trial.keys.has('KeyS')||trial.keys.has('ArrowDown'),go=up!==down?up?1:-1:0,dir=Math.sign(go);if(!dir){trial.thrHold=null;return;}if(trial.thrHold?.dir!==dir)trial.thrHold={dir,from:trialThrottleCommand()};trialSetThrottle(trialThrottleCommand()+go*.35*dt,trial.thrHold.from);}
 // The slider behind the lever, for the keyboard and for screen readers: -50 is full astern. Where the lever itself has its 0: TRIAL_LEVER_ZERO.
 const TRIAL_LEVER_ASTERN=50,trialLeverOf=t=>t<0?t*TRIAL_LEVER_ASTERN:t*100;
-const trialThrottleText=t=>`${t<0?'後退':'前進'} ${Math.round(Math.abs(t)*100)}%`;
+const trialThrottleText=t=>`${t<0?trial.ground?'後退':'後進':'前進'} ${Math.round(Math.abs(t)*100)}%`;
 // 2026-12-26 (user「地上兵器はスロットル、ブレーキ、ハンドルにした方がいいかも」「スロットルではなくアクセル」; docs/ground-controls-2026-12-26.md): a vehicle that moves on the ground is driven by an accelerator, a brake and a wheel. The pedals move
 // trial.throttle and the wheel trial.rudder, which the drives obeyed before: the pace of legs and wheels, the thrust of nozzles. trial.pedal, trial.pad: what the fingers and the gamepad hold down now (go, brake: 0 to 1, steer: -1 left to 1 right; null: not touched).
 // trial.drive is there from the first touch on: {steer, back: the brake was put down again at a stand and drives backwards, held: it is down}. ★ lock: seconds from straight on to full lock by a key. still: slower than this share of its pace (m/s with nozzles) it counts as standing.
@@ -12990,8 +12990,8 @@ function trialCourseStep(want,a,max,lg,sink=0){
 // The lever: its stops, from the bottom up. least: how far it goes below 「停止」 (0: not at all).
 const trialThrottleLeast=()=>typeof trialLeverOf==='function'&&!trial.ground?-1:0;/* with the reverse thrust (docs/reverse-thrust-2026-12-28.md): full astern */
 function trialLeverStops(){
- const low=trialThrottleLeast();if(!trial.craft)return [[1,'全速'],[.75,'3/4'],[.5,'1/2'],[.25,'1/4'],[0,'停止'],...(low<0?[[low,'後退','back']]:[])];
- const u=trialSystemsUnit(),k=trial.air0>0&&u&&!u.out&&!u.dead&&typeof C.airCruiseThrust==='function'?C.airCruiseThrust(u):0;return [[1,'全速'],...(k>.03&&k<.9?[[k,'巡航','cruise']]:[[.5,'1/2']]),[0,'0'],...(low<0?[[low,'後退','back']]:[])];
+ const low=trialThrottleLeast();if(!trial.craft)return [[1,'全速'],[.75,'3/4'],[.5,'1/2'],[.25,'1/4'],[0,'停止'],...(low<0?[[low,'後進','back']]:[])];
+ const u=trialSystemsUnit(),k=trial.air0>0&&u&&!u.out&&!u.dead&&typeof C.airCruiseThrust==='function'?C.airCruiseThrust(u):0;return [[1,'全速'],...(k>.03&&k<.9?[[k,'巡航','cruise']]:[[.5,'1/2']]),[0,'0'],...(low<0?[[low,'後進','back']]:[])];
 }
 const TRIAL_LEVER_ZERO=.25;/* ★ the part of the lever below 「停止」, where there is one */
 const trialLeverAt=v=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return v<0?low<0?z*(1-v/low):0:z+(1-z)*v;},trialLeverValue=k=>{const low=trialThrottleLeast(),z=low<0?TRIAL_LEVER_ZERO:0;return C.clamp(k<z&&z>0?low*(1-k/z):(k-z)/(1-z),low,1);};
@@ -22773,9 +22773,9 @@ function foDocPopHTML(head) { const d = foInfo().doctrine;return head('艦隊の
 function foPress(c) {
  const w = voy.w, s = voyTacSel(), g = s.kind === 'tg' ? s.g : null, done = () => { foStale();return true; };
  if (c.startsWith('card:')) { deck.card = c.slice(5);return done(); }
- if (c.startsWith('play:')) { const q = R.cards(w, 0).find(x => x.id === c.slice(5));deck.card = null;toast(q && R.playCard(w, 0, q.id) ? `${esc(q.name)}：実行します` : '状況が変わり、この手は使えなくなりました');return done(); }
+ if (c.startsWith('play:')) { const q = R.cards(w, 0).find(x => x.id === c.slice(5));deck.card = null;toast(q && R.playCard(w, 0, q.id) ? `${esc(T(q.name))}：実行します` : '状況が変わり、この手は使えなくなりました');return done(); }
  if (c.startsWith('pass:')) { R.passCard(w, 0, c.slice(5));deck.card = null;return done(); }
- if (/^cmd:st-(attack|control|defend)$/.test(c)) { const k = c.slice(7), r = R.setStance(w, 0, {kind: k});voy.cmd = null;deck.pop = null;toast(r.ok ? `艦隊：${R.STANCES[k].name}。${R.STANCES[k].line}` : esc(r.why));return done(); }
+ if (/^cmd:st-(attack|control|defend)$/.test(c)) { const k = c.slice(7), r = R.setStance(w, 0, {kind: k});voy.cmd = null;deck.pop = null;toast(r.ok ? `艦隊：${R.STANCES[k].name}。${T(R.STANCES[k].line)}` : esc(r.why));return done(); }
  if (c === 'cmd:st-to') { voy.cmd = voy.cmd?.type === 'stance' ? null : {type: 'stance'};deck.pop = null;return done(); }
  if (c === 'cmd:st-doc') { deck.pop = deck.pop === 'doc' ? null : 'doc';voy.cmd = null;return done(); }
  if (c.startsWith('fduse:')) { const d = fleetDocFind(c.slice(6));if (d) R.setStance(w, 0, {doctrine: d});return done(); }
