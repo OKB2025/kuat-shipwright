@@ -39911,7 +39911,17 @@ function shade(b, sd, K) {
 }
 // Where a craft of the raiders comes down: out of reach of the next objective, the teams that hide with the others (set down alone nearer in, they fell before the platoons came).
 const raidAt = (b, cargo) => { for (const u of cargo.keys()) { const e = u.raid && b.units.find(e => e.id === u.raid && e.n > 0);if (e) return {at: [...e.pos], lo: GUNRAID.near[0], hi: GUNRAID.near[1], on: e.id}; }return null; };
-function insertAt(b, sd) { const f = b.map.objectives[sd.focus], o = b.goal ? goalOf(b) : f && f.owner !== sd.id ? f : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? MAP.plan.R * (b.goal ? .75 : 1.05)/* 2026-12-30 ★ where one place is stormed they come down nearer: on foot they walk now, and the surprise would be over */ : RAID.insert[0], hi: MAP.free ? MAP.plan.R * (b.goal ? 1.5 : 1.9) : RAID.insert[1]} : null; }
+// 2026-12-31 (user 「なぜ降下中のシャトルが攻撃を受けても撃墜されないの？」「外して測る」; docs/republic-landing-2026-12-31.md) How an army that fights from the air (way: 'raid') comes down once its craft have no shields. off: so many times as far from the place it is after, out of the reach of those who hold it ★; it goes back
+// the way it came (craftWay); and a craft that has guns fires at what fires at it, once, between `from` and `to` s before it is down, at m: what is nearer than this and in the open before it ★. It is a fighter's low pass (strafe), by one: it seldom breaks a vehicle, but those who are under it keep their heads down.
+// fromAir: an army of that way, and the Republic's troops off its ships, who have none named (a planet's assault); there only what flew from one place to the next came low.
+const fromAir = sd => sd.way ? sd.way === 'raid' : R.factionBase(sd.faction) === 'republic';
+const AIR_WAY = Object.freeze({off: 1.3, from: 14, to: 3, m: 1500});
+function gunPass(b, sd, L) {
+ const T = b.time;if (L.fired || T < L.t1 - AIR_WAY.from || T > L.t1 - AIR_WAY.to || !(R.CRAFT[L.key]?.gun > 0)) return;const p = craftWay(L, T, heightOf(b)), P = [p.x, p.y, p.z + L.dims[2] / 2];let best = null, bs = -1;
+ for (const e of b.units) { if (e.side === sd.id || !onField(e) || e.kind === 'inf' || !e.prof?.weapons?.length || !sd.vis.has(e.id)/* as those are that have fired at it (look) */) continue;const d = hyp(e.pos[0] - p.x, e.pos[1] - p.y);if (d > AIR_WAY.m) continue;const s = (e.sup < .3 ? 1e6 : 0) + gunPower(e) / Math.max(200, d);if (s > bs && skyFree(b, [...e.pos, groundAt(b, ...e.pos) + (e.prof.dims?.[2] || 4)], P, hyp(d, P[2] - groundAt(b, ...e.pos)))) { bs = s;best = e; } }
+ if (best) { L.fired = T;strafe(b, sd, best, 1, R.CRAFT[L.key], L.id); }
+}
+function insertAt(b, sd) { const f = b.map.objectives[sd.focus], o = b.goal ? goalOf(b) : f && f.owner !== sd.id ? f : b.map.objectives.find(q => q.owner !== sd.id);return o ? {at: o.pos, lo: MAP.free ? (fromAir(sd) ? AIR_WAY.off : 1) * MAP.plan.R * (b.goal ? .75 : 1.05)/* 2026-12-30 ★ where one place is stormed they come down nearer: on foot they walk now, and the surprise would be over */ : RAID.insert[0], hi: MAP.free ? (fromAir(sd) ? AIR_WAY.off : 1) * MAP.plan.R * (b.goal ? 1.5 : 1.9) : RAID.insert[1]} : null; }
 // The Jedi goes at the head of a platoon, and leaves it for a vehicle or men close by.
 function leadJedi(b, sd, u, go, vis) {
  const men = go.filter(q => q.kind === 'inf' && !q.P.blade), t = nearest(b, u, vis, JEDI.hunt, e => e.kind !== 'inf') || nearest(b, u, vis, JEDI.foe, e => e.kind === 'inf');if (t) { setOn(u, t);return; }
@@ -40715,7 +40725,7 @@ function waveTick(b, sd) {
 // down by the next. ★ done: m from every objective still to be taken, by: m about the one that is; calm: m free of enemies; local: s the craft needs over there before it can be let down again.
 const HOP = Object.freeze({done: 600, by: 900, calm: 320, near: 320, local: 30, long: 2.2, late: 300, again: 900});/* late: s after its ramp is down a craft goes without those who have not come, and does not come for them again for so many s */
 // 2026-12-30 So does the Republic wherever there is more than one place to take (an exercise, a landing without a mission, a planet's assault), and whoever has been set down or left `long` ★ reaches of the guns from the next one is flown there too. Not under the shield of a generator (b.ward), and not where there is one place to storm: there they are down already.
-const ferries = (b, sd) => b.mission ? MISSIONS[b.mission].hop && sd.way === 'raid' : !b.ward && b.map.land && (sd.way ? sd.way === 'raid' : R.factionBase(sd.faction) === 'republic');
+const ferries = (b, sd) => b.mission ? MISSIONS[b.mission].hop && sd.way === 'raid' : !b.ward && b.map.land && fromAir(sd);
 // 2026-12-30 Men whom the player sends far (TRIP.far ★ m or more, with no enemy they see within TRIP.calm) do not walk it if something can carry them: a gunship of theirs that is free (ferries), the carrier of their squad, or a vehicle with seats that was sent to the same place. They get out TRIP.by m from there at the latest, or as soon as an
 // enemy is near, and finish the order on foot. u.trip: {order: what they were told, at, t}; v.trip: a vehicle that waits for them {order, t}, no longer than TRIP.wait s. Any new order ends it (order).
 const TRIP = Object.freeze({far: 900, calm: 700, by: 250, near: 500, wait: 240, lift: 1500, off: .6});
@@ -41182,10 +41192,10 @@ function firesTick(b, sd) {
  }
 }
 // A low pass of n fighters with their lasers over a vehicle or a position.
-function strafe(b, sd, e, n, craft) {
+function strafe(b, sd, e, n, craft, from = null/* the landing craft that fires */) {
  const shot = {pen: C.groundBolt(4.3e-8).pen/* a fighter's laser, 43 kt */, dmg: craft?.gun > 0 ? craft.gun : 10, ion: false};
  let hits = 0;for (let i = 0; i < n * 2; i++) if (b.rand() < .4) hits++;
- b.fx.push({t: b.time, at: [...e.pos], k: 's', side: sd.id, n});if (hits) { const f = MAP.free ? flyFrom(b, sd) : [sd.lz, MAP.H];hitVehicle(b, e, shot, [f[0], f[1], STRIKE.pass], hits, f); }KEEP_DOWN(b, e.pos, SUPPORT.passM, .9);
+ b.fx.push({t: b.time, at: [...e.pos], k: 's', side: sd.id, n, ...(from ? {L: from} : {})});if (hits) { const f = MAP.free ? flyFrom(b, sd) : [sd.lz, MAP.H];hitVehicle(b, e, shot, [f[0], f[1], STRIKE.pass], hits, f); }KEEP_DOWN(b, e.pos, SUPPORT.passM, .9);
 }
 // ---------- landings flown by the craft themselves (2026-12-26, user「軽く降下用の輸送艇を生成してみて、艦隊戦から地上戦まで繋げれるようにして」) ----------
 // cfg.sides[i].lift.craft: [{key, ref, name, n, troops, size, box, dims, descent, src}] — the landing craft one by one. A craft that is free takes what its deck holds, comes down on a level
@@ -41318,6 +41328,7 @@ function flightTick(b, sd) {
  for (const L of mine) {
   if (T >= L.t1 && sd.sorties < L.wave) { sd.sorties = L.wave; logB(b, `${sd.name}：揚陸艇 第${L.wave}波が着地`, sd.id); }
   if (L.exits && !L.said && T >= L.t2) { L.said = true;logB(b, `${sd.name}：${L.name}が着陸し、ランプを下ろした`, sd.id); }
+  if (L.low && fromAir(sd)) gunPass(b, sd, L);
   if (b.sky && !L.exits && skyHit(b, sd, L)) continue;/* no fleet over it: AIR.sky */
   if (L.pick) { if (T >= L.t1) pickUp(b, sd, L, foot(L));continue; }
   if (T >= L.t2) for (const c of L.cargo) {
@@ -41368,7 +41379,7 @@ function flightTick(b, sd) {
   if (s.exits) { const n = Math.max(1, Math.floor(s.exits.reduce((n, e) => n + e.wide, 0) / SHIP_DOWN.lane));h.run *= h.lanes / n;h.lanes = n; }/* only the ramps that lead somewhere there */
   const doors = c.doors > 1 ? c.doors : 0/* 2026-12-27 its men have doors of their own: they come out beside the vehicles, so many files at once */, t1 = Math.max(T + lead(c), c.trips ? c.back + h.run/* loading takes as long as letting out */ : 0) + (c.stand ? SHIP_DOWN.after : 0) + k * Math.min(4, 60 / go.length), t2 = t1 + FLIGHT.ramp * (c.stand ? 1.5 : 1);let t = t2, tm = t2;
   const cargo = [...h.cargo].sort((p, q) => (q[0].kind === 'veh') - (p[0].kind === 'veh')).map(([u, m]) => { if (doors && u.kind === 'inf') { const a = tm;tm += outTime(u, m) / doors;return {u: u.id, m, out: 0, a, e: tm}; }const a = t;t += outTime(u, m) / h.lanes;return {u: u.id, m, out: 0, a, e: t, ...(s.exits ? {x: h.x = ((h.x ?? -1) + 1) % s.exits.length} : {})}; });t = Math.max(t, tm);
-  const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, ...(c.hung ? {hung: true} : {}), at: s.at, heading: s.heading, t0: t1 - (c.stand ? SHIP_DOWN.view : FLIGHT.view), t1, t2, t3: t + (c.stand ? SHIP_DOWN.stay : 0), t4: t + (c.stand ? SHIP_DOWN.stay + SHIP_DOWN.away : FLIGHT.away), lost: null, ...(c.down ? {leave: t1 - c.down, home: t + FLIGHT.away + c.up, km: c.km, rise: c.rise} : {}), ...(s.exits ? {fit: s.fit, exits: s.exits, dims: c.dims} : {}), cargo, wave, lane: 1, craft: sd.lift.craft.indexOf(c), ...(sd.way === 'raid' && !c.stand ? {low: true} : {})};
+  const L = {id: 'l' + b.nextLander++, side: sd.id, key: c.key, ref: c.ref, name: c.name, dims: c.dims, ...(c.hung ? {hung: true} : {}), at: s.at, heading: s.heading, t0: t1 - (c.stand ? SHIP_DOWN.view : FLIGHT.view), t1, t2, t3: t + (c.stand ? SHIP_DOWN.stay : 0), t4: t + (c.stand ? SHIP_DOWN.stay + SHIP_DOWN.away : FLIGHT.away), lost: null, ...(c.down ? {leave: t1 - c.down, home: t + FLIGHT.away + c.up, km: c.km, rise: c.rise} : {}), ...(s.exits ? {fit: s.fit, exits: s.exits, dims: c.dims} : {}), cargo, wave, lane: 1, craft: sd.lift.craft.indexOf(c), ...(fromAir(sd) && !c.stand ? {low: true} : {})};
   for (const q of cargo) { const u = b.units.find(x => x.id === q.u);if (u.line) { q.cars = u.wait.filter(x => !x.l).slice(0, q.m);for (const x of q.cars) x.l = L.id;for (const s of theirs(b, u, q.cars)) s.aboard = s.pending; } }
   c.trips++;c.back = c.down ? L.home + FLIGHT.ready + c.down : t + 2 * c.descent + FLIGHT.ready;b.landers.push(L);busy.push(L);k++;
  }
@@ -41386,9 +41397,9 @@ const SKYFIRE = Object.freeze({reach: 5000, level: 1, keep: Object.freeze([2, 5,
 // Where a landing craft is, t seconds into the battle: [x, y] on the map, z over the same zero as the ground, kin 0 on the ground to 1 at the edge of sight. fly, high: m off and up there. One of an army that fights by raids (L.low) comes and goes `low` m over the ground, along its hills.
 const CRAFT_WAY = Object.freeze({fly: 9000, high: 4200, low: 40});
 function craftWay(L, t, ground) {
- const K = CRAFT_WAY, down = t < L.t1, kin = down ? clamp((L.t1 - t) / (L.t1 - L.t0), 0, 1) : t > L.t3 ? clamp((t - L.t3) / (L.t4 - L.t3), 0, 1) : 0, far = down ? K.fly * Math.pow(Math.max(0, kin - .13), 1.7) : K.fly * Math.pow(Math.max(0, kin - .2), 1.9), h = kin > 0 ? 55 * Math.pow(Math.min(1, kin / .13), 1.5) + K.high * Math.pow(Math.max(0, kin - .1), 1.45) : 0, back = down ? -1 : 1/* it leaves the way it looks */;
+ const K = CRAFT_WAY, down = t < L.t1, kin = down ? clamp((L.t1 - t) / (L.t1 - L.t0), 0, 1) : t > L.t3 ? clamp((t - L.t3) / (L.t4 - L.t3), 0, 1) : 0, far = down ? K.fly * Math.pow(Math.max(0, kin - .13), 1.7) : K.fly * Math.pow(Math.max(0, kin - .2), 1.9), h = kin > 0 ? 55 * Math.pow(Math.min(1, kin / .13), 1.5) + K.high * Math.pow(Math.max(0, kin - .1), 1.45) : 0, back = down || L.low ? -1 : 1/* it leaves the way it looks; one that comes low turns on the spot as it rises and goes back the way it came (2026-12-31), over ground it has just crossed */, turn = !down && L.low ? Math.PI * (u => u * u * (3 - 2 * u))(clamp(kin / .2, 0, 1)) : 0;
  const c = Math.cos(L.heading), s = Math.sin(L.heading), at = f => [L.at[0] + back * f * c, L.at[1] + back * f * s], p = at(far), w = L.low ? clamp((kin - .1) / .15, 0, 1) : 0;let z = ground(...L.at) + h;
- if (w > 0) z = z * (1 - w) + w * (Math.max(ground(...p), ground(...at(Math.max(0, far - 150))), ground(...at(far + 150))) + K.low);return {x: p[0], y: p[1], z, h, kin, far};
+ if (w > 0) z = z * (1 - w) + w * (Math.max(ground(...p), ground(...at(Math.max(0, far - 150))), ground(...at(far + 150))) + K.low);return {x: p[0], y: p[1], z, h, kin, far, turn};
 }
 // The field of a craft of a type (Core.CRAFT_FIELD): its design's, none when the design holds no generator (2026-12-31, user 「LAATってシールドあった？」「外して測る」), or by its mass where there are only a table's figures.
 const fieldOf = (key, dims) => { const c = R.CRAFT[key], p = c && R.craftPowerOf(c), K = C.CRAFT_FIELD;if (p && !p.estimated) return {max: Math.max(0, p.shieldBuffer || 0)};if (c && c.role !== 'transport' && !c.shield) return {max: 0};return {max: K.perT * Math.max(c?.mass || 0, Math.min(K.heftMax, K.heft * dims[0] * dims[1] * dims[2]))}; };
