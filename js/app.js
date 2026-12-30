@@ -2578,7 +2578,7 @@ const LOAD_TIPS=[
  'ターボレーザーを撃つにはレーザーガスが要ります。貯蔵区画も用意しましょう。',
  '反応炉を大きくすると出力が増えますが、費用も上がります。',
  '「透視」を押すと、船体の中の部品と区画が見えます。'
-],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',10],['地上戦','ground',6],['設計','design',5]];
+],LOAD_TIP_GROUPS=[['操縦','space',7],['照準と防御','space battle',4],['艦隊','battle',11],['地上戦','ground',6],['設計','design',5]];
 const LOAD_AT={pic:7000,plate:700,wait:1000};/* ms ★ how long a picture stays; after how long the pictures come: a shorter wait is a short dark, not a picture that flashes by; how long a wait with a small card goes on before the screen takes its place */
 const load={on:false,timer:0,late:0,wait:0,byWait:false,kind:'',pics:[],tips:[],share:null,seq:0,leave:0,leaving:false};
 // What is waited for, by the words of its title: which pictures and tips suit it.
