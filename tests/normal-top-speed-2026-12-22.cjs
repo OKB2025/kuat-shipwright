@@ -53,10 +53,10 @@ test('the trial shows the speeds of normal travel in km/s, as the design screen 
  for(const s of [html,en]){assert.ok(s.includes(rule));assert.ok(!s.includes('最高速度は推力と抵抗の釣り合いで決まる'));}
  const help=/<dt>公試<\/dt><dd>([^<]*)<\/dd>/.exec(html)[1];assert.ok(en.includes(JSON.stringify(help)),'the English text of the whole paragraph');
 });
-test('the trial: the trigger holds the force on for the stand-down time; the timer of the screen captures is another clock',()=>{
- const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),line=/^function trialShooting\(\)[^\n]*$/m.exec(app)[0],tick=app.slice(app.indexOf('function shotTick('),app.indexOf('\n}',app.indexOf('function shotTick(')));assert.doesNotMatch(line,/trial\.shotAt/);assert.match(tick,/trial\.shotAt/);assert.doesNotMatch(tick,/recoilAt/);
+test('the trial: the trigger holds the force on for the stand-down time; no other clock counts as a shot',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),line=/^function trialShooting\(\)[^\n]*$/m.exec(app)[0];assert.doesNotMatch(line,/trial\.shotAt/);/* 2026-12-30 the screen captures and their clock (shotTick) are gone: the loading screen shows the game's own pictures */
  const trial={t:5,shotAt:0,recoilAt:null,fire:false,turrets:[{fed:true}]},cx=vm.createContext({C,trial,trialRecoilGun:t=>!!t.fed,trialGunOrdered:()=>true});vm.runInContext(line+';globalThis.f=trialShooting;',cx);
- assert.equal(cx.f(),false,'a capture just taken is not a shot');trial.fire=true;assert.equal(cx.f(),true);trial.fire=false;trial.t=5+C.SHIELD_STOW.standDownS-.1;assert.equal(cx.f(),true);trial.t=5+C.SHIELD_STOW.standDownS;assert.equal(cx.f(),false);
+ assert.equal(cx.f(),false,'without the trigger there is no shot');trial.fire=true;assert.equal(cx.f(),true);trial.fire=false;trial.t=5+C.SHIELD_STOW.standDownS-.1;assert.equal(cx.f(),true);trial.t=5+C.SHIELD_STOW.standDownS;assert.equal(cx.f(),false);
 });
 test('fighters fight at the speed they had: the quicker stop does not widen their turns beyond their guns',()=>{
  /* the bundled X-wing and TIE/ln: rated acceleration in G, turn rate in rad/s, the speed they turned at before accelScale went from 1/500 to 1/100 */

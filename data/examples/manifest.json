@@ -2370,6 +2370,23 @@
     "jsonSha256": "d9c97a2b59bd06137d1d36fc6febc27eb4c57c28f690a15abda0361a5ad9d9df"
    }
   },
+  "sea_shipyard": {
+   "combat": {
+    "sha256": "fbca681660f609266cb42b32294ecd51638a1b2bb8e1c978001b3ff94ed4f515"
+   },
+   "design": {
+    "sha256": "84c79eae94d40c348edb1e11d26c058711a77c33501c7791381b7c34fdf03c1c",
+    "jsonSha256": "29d9113f6d5d307fe890a61f16e7bde9e80fb01fe3d7dbbf2e009c1c3453eee6",
+    "blueprintSha256": "b43a9618f0228c8ce6aab9fae7507446d95c3bafae6dcc078114087482c0b18c"
+   },
+   "listing": {
+    "name": "海上造船所",
+    "faction": "empire",
+    "len": 2824,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
   "secutor": {
    "combat": {
     "sha256": "7e4220c9c0dc7825857633b78791428026321a57acb021926d576aa4147d4cc5"
@@ -3357,6 +3374,7 @@
   "raider_ii": "24879f72189831c2",
   "recusant": "9b02c6e0c8ffad1b",
   "republic_sd": "edb1a762dd30879e",
+  "sea_shipyard": "36c4cf8f2da81444",
   "secutor": "259691921f714f83",
   "secutor_republic": "892ffa1327ba17d7",
   "tector": "4a601e53a4c310ec",
