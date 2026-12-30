@@ -6,7 +6,7 @@
  },
  "acclamator": {
   "sha256": "c88cd0c682157e5db9ddae15f4afad5f20ac5feed57b110fedf6a054b73d4e8d",
-  "shape": "49fa55ecb68a6532"
+  "shape": "ed3ae8f34988e1ca"
  },
  "allegiance": {
   "sha256": "bb33558aad49c56b85b7830ed18178a3c81799605abc2db8a29ac82868fc8215",
@@ -170,7 +170,7 @@
  },
  "laat_i_gunship": {
   "sha256": "3c8f5820a42692d90d09648eb16b6cddbaf2a6322363a386309d60c266a5d18c",
-  "of": "998c2e3c7cdf990893502df6eac98a269571f9d97d2596e8366109da0fed0dbd",
+  "of": "8a59d6ae28435f921b6e45aeea5004a6146d52aab69d3703eb285c9c67f740a1",
   "picture": true
  },
  "laav_i": {
@@ -251,7 +251,7 @@
  },
  "proclamator": {
   "sha256": "a5ee0f0950f6813246ea0aeaa4e5d0bfd6b41c6897f52eb89764ba4ab4ce358e",
-  "shape": "db7a651168c1f275"
+  "shape": "312653d1c776efb0"
  },
  "procursator": {
   "sha256": "1afeeb9f34357ca3e5279089c71efa366de9027b41a00fe2a525ea56b1aac576",
@@ -263,7 +263,7 @@
  },
  "provocator": {
   "sha256": "13969a88f927dbeabcb91677d5efc8087d12aa990cd8772d579fd405faa8b547",
-  "shape": "96b76fe1ca460cd6"
+  "shape": "2146521fbc30b39b"
  },
  "raider_ii": {
   "sha256": "d3bfa1cbf0bb46cb48e7829f22ffd4fce0ccd0cbb4dbe4e9723ebf8cc9f431b4",
@@ -344,7 +344,7 @@
  },
  "venator": {
   "sha256": "9b44056e6ca57f9936747ca475ee911da62a4ebcc43a5061bff0a8a2beee28fc",
-  "shape": "6c3f350c24c2d5de"
+  "shape": "daba0882b5b28a08"
  },
  "victory": {
   "sha256": "97757befd05e818b0d977ed0e02ab77d375bf2fadbaa4f00d1c5352847377082",

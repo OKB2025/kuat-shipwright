@@ -48,11 +48,8 @@ async function all(root,keys,jobs,models=null,what='--worker'){
  const left=[...keys],out={},one=key=>new Promise((resolve,reject)=>{const p=spawn(process.execPath,[__filename,what,key,...(models?['--models',models]:[])],{env:{...process.env,KS_TEST_ROOT:root}});let o='',e='';p.stdout.on('data',b=>o+=b);p.stderr.on('data',b=>e+=b);p.on('close',code=>{const m=/^print ([a-f0-9]{16})$/m.exec(o);code||!m?reject(Error(key+': '+(e||o).slice(0,600))):resolve(m[1]);});});
  await Promise.all(Array.from({length:Math.min(jobs,left.length)},async()=>{while(left.length){const k=left.shift();out[k]=await one(k);process.stderr.write(k+' '+out[k]+'\n');}}));return out;
 }
-<<<<<<< HEAD
 // The designs whose print takes minutes each: a test file each (tests/example-shapes-deathstar-2026-12-31.cjs and the like), so that the one of all the others stays within its time.
 const HEAVY=['deathstar','deathstar_guns'];
-module.exports={HEAVY,prints,shipKeys,all};
-=======
 // The ships of the automatic fleets and flotillas, by the lists of js/app.js (VOY_FLEET_DOCTRINE, VOY_ROLE_TF, VOY_FLOTILLAS, VOY_ERA_FLEET). Their models come with the game, and those of the ships that data/examples/models.json names besides;
 // any other ship's is made on the device, as all were: what is published has a limit (docs/battle-opening-memory-2026-12-31.md).
 function autoShips(root){
@@ -67,8 +64,7 @@ function storeModels(root,ships,got,file,add=false){
   if(!old||!zlib.gunzipSync(old).equals(zlib.gunzipSync(bytes))){fs.writeFileSync(to,bytes);changed.push(key);}list[key]={sha256:F.sha(fs.readFileSync(to)),shape};}
  F.writeModels(root,list);return changed.sort();
 }
-module.exports={prints,shipKeys,all,storeModels,autoShips,picture,pictureKeys,storePictures};
->>>>>>> r37
+module.exports={HEAVY,prints,shipKeys,all,storeModels,autoShips,picture,pictureKeys,storePictures};
 if(require.main===module)(async()=>{
  const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),args=process.argv.slice(2),opt=n=>{const i=args.indexOf(n);return i<0?null:args[i+1];};
  if(opt('--picture')){fs.writeFileSync(path.join(opt('--models'),opt('--picture')+'.gz'),zlib.gzipSync(picture(root,opt('--picture')),{level:9,mtime:0}));console.log('print '+'0'.repeat(16));return;}
