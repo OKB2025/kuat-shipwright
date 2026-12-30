@@ -19,12 +19,14 @@ function fixture(device){
 }
 const sig=v=>{const h=createHash('sha256');(function put(v){if(ArrayBuffer.isView(v))h.update(Buffer.from(v.buffer,v.byteOffset,v.byteLength));else if(Array.isArray(v)){h.update('[');v.forEach(put);}else if(v&&typeof v==='object'){if(v instanceof Map||Object.prototype.toString.call(v)==='[object Map]'){for(const [k,x] of v){put(k);put(x);}return;}for(const k of Object.keys(v).sort())if(!/Ms$|^ms$/.test(k)){h.update(k);put(v[k]);}}else h.update(String(v)+';');})(v);return h.digest('hex');};
 const KEY=process.env.KS_KEY||'gozanti';
-const first=(async()=>{
- const store=device(),a=fixture(store);a.send({type:'build',id:1,key:KEY});const ship=JSON.parse((await a.until(m=>m.type==='built')).state);ship.saveId='mine';ship._client=true;
+const opened=async key=>{
+ const store=device(),a=fixture(store);a.send({type:'build',id:1,key});const ship=JSON.parse((await a.until(m=>m.type==='built')).state);ship.saveId='mine';ship._client=true;
  a.send({type:'update',gen:1,designId:'mine',state:a.state(ship),what:['all'],reset:true,view:{}});const own=await a.until(m=>m.type==='stats'&&!m.early);if(own.deckHeatM3)ship.deckHeatM3=own.deckHeatM3;
  const settled=JSON.parse(a.messages.filter(m=>m.state&&m.type!=='built').at(-1).state);if(own.deckHeatM3)settled.deckHeatM3=own.deckHeatM3;
  a.send({type:'handOver',id:2,key:'k1',gen:1});const said=await a.until(m=>m.type==='handOver');return {store,a,settled,said,own};
-})();
+};
+const near=(a,b,at)=>{if(typeof a==='number'&&typeof b==='number'&&Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a)))return;if(!a||!b||typeof a!=='object'||typeof b!=='object')return assert.ok(Object.is(a,b),at);assert.equal(Object.keys(a).sort().join(),Object.keys(b).sort().join(),at);for(const k of Object.keys(a))near(a[k],b[k],at+'.'+k);};
+const first=opened(KEY),/* a craft with bodies that are no solids: what they show is found face by face (surfaceOpenTriangles) */craft=process.env.KS_KEY?first:opened('v_19_torrent_remodel');
 test('the new Worker has the ship, and the record is gone from the device',async()=>{
  const {store,said}=await first;assert.equal(said.ok,true);const b=fixture(store);b.send({type:'takeOver',id:3,key:'other',gen:1});assert.equal((await b.until(m=>m.type==='takeOver')).ok,false,'only its own record');
  assert.equal(store.dbs.get('ks-handover').get('rec').size,0);
@@ -42,4 +44,20 @@ test('a trial and an edit after the hand-over are those of the Worker that went 
 test('no hand-over while figures are owed or a trial stands, nor without a store',async()=>{
  const {a}=await first;a.send({type:'handOver',id:30,key:'k3',gen:99});assert.equal((await a.until(m=>m.type==='handOver'&&m.id===30)).ok,false,'another edit than the one on the screen');
  const c=fixture(undefined);c.send({type:'handOver',id:31,key:'k4',gen:1});assert.equal((await c.until(m=>m.type==='handOver')).ok,false);
+});
+test('a design opened by several Workers in turn, for its rooms and what of its skin is open (a stretch at a time), its shapes, its skin and its figures, is the design one Worker opens',async()=>{
+ const {settled,a}=await craft,view={wire:false,deferSurfaces:true},job=f=>({type:'update',gen:5,designId:'other',state:f.state({...JSON.parse(JSON.stringify(settled)),saveId:'other',_client:true}),what:['all'],reset:true,view}),one=fixture(device());one.send(job(one));
+ const whole=await one.until(m=>m.type==='stats'&&!m.early),skin=one.messages.find(m=>m.type==='surfaceGeometry');assert.ok(skin);assert.ok(!one.messages.some(m=>m.type==='apart'),'only where it is asked for');
+ const store=device();let f=fixture(store);f.send({...job(f),apart:true,apartMs:0,skinMs:process.env.KS_KEY?3000:0/* no more than the least that is done each time */});const said=[];
+ const turns=[];for(let i=0;turns.at(-1)!=='figures';i++){turns.push((await f.until(m=>m.type==='apart')).next);assert.ok(!f.messages.some(m=>m.type==='stats'&&!m.early));f.send({type:'handOver',id:1,key:'t'+i,gen:5});assert.equal((await f.until(m=>m.type==='handOver')).ok,true,turns.at(-1));said.push(...f.messages);f=fixture(store);f.send({type:'takeOver',id:2,key:'t'+i,gen:5});assert.equal((await f.until(m=>m.type==='takeOver')).ok,true);f.send({type:'goOn',gen:5});}
+ assert.match(turns.join(' '),/^(skin )+shapes figures$/);
+ const end=await f.until(m=>m.type==='stats'&&!m.early);assert.equal(sig(end.stats),sig(whole.stats),'figures');assert.equal(sig(end.profile),sig(whole.profile),'profile');assert.equal(sig(end.interior),sig(whole.interior),'rooms');
+ const s2=said.find(m=>m.type==='surfaceGeometry'),geo=said.find(m=>m.type==='geometry');near(s2.caches,skin.caches,'the skin')/* the plane a face is cut in goes by the first triangle that asked for it (surfaceExposurePlane), and another Worker begins with another: the last digit of a corner may differ */;assert.equal(sig(geo.geos),sig(one.messages.find(m=>m.type==='geometry').geos),'the shapes');
+ f.send({type:'goOn',gen:5});f.send({type:'handOver',id:9,key:'t9',gen:5});assert.equal((await f.until(m=>m.type==='handOver'&&m.id===9)).ok,true,'and it can be handed over again');assert.equal(f.messages.filter(m=>m.type==='stats'&&!m.early).length,1,'gone on once');
+});
+test('an edit that comes between two of them gets the shapes that were still owed',async()=>{
+ const {settled}=await first,store=device(),view={wire:false,deferSurfaces:true},f=fixture(store),st=()=>({...JSON.parse(JSON.stringify(settled)),saveId:'other',_client:true});f.send({type:'update',gen:5,designId:'other',state:f.state(st()),what:['all'],reset:true,view,apart:true,apartMs:0});
+ assert.match((await f.until(m=>m.type==='apart')).next,/^(skin|shapes)$/);f.send({type:'handOver',id:1,key:'e',gen:5});await f.until(m=>m.type==='handOver');const g=fixture(store);g.send({type:'takeOver',id:2,key:'e',gen:5});await g.until(m=>m.type==='takeOver');
+ const next=st();next.fits[0].p[0]+=.25;g.send({type:'update',gen:6,designId:'other',state:g.state(next),what:['fits'],reset:false,view});g.send({type:'goOn',gen:5});const geo=await g.until(m=>m.type==='geometry');assert.equal(geo.gen,6);assert.ok(geo.geos.hull?.n>0||geo.geos.struct?.n>0,'the hull too');
+ await g.until(m=>m.type==='stats'&&m.gen===6&&!m.early);assert.ok(!g.messages.some(m=>m.gen===5&&m.type!=='takeOver'));
 });

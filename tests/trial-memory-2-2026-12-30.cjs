@@ -27,6 +27,10 @@ test('the Worker is put away only when its answers are here and it has worked lo
  const calm=()=>({gen:4,sentGen:4,statsGen:4,adoptedGen:4,geoGen:4,work:9000});
  return Promise.all([run(calm()),run({...calm(),work:500}),run({...calm(),statsGen:3}),run({...calm(),waiting:true}),run({...calm(),uploading:1}),run(calm(),{dragSnap:{}})]).then(r=>assert.deepEqual(r,[[true,1],[false,0],[false,0],[false,0],[false,0],[false,0]]));
 });
+test('between two long pieces of work the page changes the Worker and has the new one go on; an edit made meanwhile is left alone',async()=>{
+ const code=cut('const APART_REST=','async function engineRenew()'),run=async(eng,gen,renew=async()=>true)=>{const said=[],cx={eng,pageStageNow:'open',loadShare:k=>said.push(k),setTimeout:f=>f(),YardEngineClient:{renew:async g=>{said.push('renew '+g);return renew();},post:m=>said.push(m.type+' '+m.gen)}};await vm.runInNewContext('(()=>{'+code+'return onEngineApart;})()',cx)({gen,next:'shapes'});return said.join();};
+ assert.equal(await run({gen:3,sentGen:3},3),'0.45,renew 3,goOn 3');assert.equal(await run({gen:4,sentGen:3},3),'goOn 3');assert.equal(await run({gen:3,sentGen:3},3,async()=>{throw Error('lost');}),'0.45,renew 3,goOn 3','the same Worker goes on where there is no other');
+});
 test('long lists go over by themselves, shared ones once, and come back what they were',()=>{
  const code=engine.slice(engine.indexOf('const HAND_BIG'),engine.indexOf('\n// Exact authored pick geometry')),q=vm.runInNewContext('(()=>{'+code+'return {packCaches,restoreCaches,HAND_BIG};})()',{structuredClone,C:{},SHIP_SKIP:new Set(['parts','fits','hatches'])});
  const long=Array.from({length:3000},(_,i)=>i/7),bits=new Float32Array(3000).fill(.1),part={id:7,_shape:{a:long,b:bits,again:long,small:[1,2,3]}},ship={parts:[part],fits:[],hatches:[],_info:{t:bits,p:part,m:new Map([['k',long]])}},big=[],packed=q.packCaches(ship,{runtime:true,whole:true,big});
