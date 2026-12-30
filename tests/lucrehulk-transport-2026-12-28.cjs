@@ -15,12 +15,16 @@ test('twice the MTTs, and every C-9979 aboard gets out: 88 of 88; the Battleship
 test('the same hull from outside: guns and their seats go, and the compartments are whole sections of the ring, not boxes', () => {
  const a = file('lucrehulk'), b = file('lucrehulk_transport'), A = new Map(a.parts.map(p => [p.id, p])), B = new Map(b.parts.map(p => [p.id, p])), box = p => /^zone/.test(p.k);
  assert.equal(a.name, 'Lucrehulk-class Battleship');assert.equal(b.name, 'Lucrehulk-class LH-3210 Transport');assert.equal(guns(a, 'quad1Rapid'), 42);assert.equal(guns(b, 'quad1Rapid'), 14);assert.equal(guns(a, 'pdQuad40'), guns(b, 'pdQuad40'));
- assert.equal(b.parts.filter(box).length, 0);const gone = a.parts.filter(p => !box(p) && !B.has(p.id));assert.equal(gone.length, 28);for (const p of gone) assert.match(p.label, /円形砲座/);
- const mine = b.parts.filter(p => !A.has(p.id) || box(A.get(p.id)));assert.deepEqual(mine.map(p => [p.id, p.k, p.zoneFill].join()).sort(), ['6104,struct,storage', '6109,struct,storage']);
+ assert.equal([...a.parts, ...b.parts].filter(box).length, 0);const band = new Set([104, 105, 111, 112, 6100, 6102, 6104, 6105, 6107, 6109])/* 2026-12-30 (docs/zone-by-structure-2026-12-30.md) sections 4 and 5 are parted along the ring in both, each in its own way */;
+ const gone = a.parts.filter(p => !band.has(p.id) && !B.has(p.id));assert.equal(gone.length, 28);for (const p of gone) assert.match(p.label, /円形砲座/);assert.deepEqual(b.parts.filter(p => !A.has(p.id)).map(p => p.id), []);
+ for (const p of b.parts) if (!band.has(p.id)) { const q = A.get(p.id);assert.equal(p.k, q.k);for (const f of ['c', 's']) for (let i = 0; i < 3; i++) if (p[f]) assert.ok(Math.abs(p[f][i] - q[f][i]) < .01, `${p.id} ${p.label}`); }
  for (const n of [1, 2, 3, 4, 5]) for (const side of ['左舷', '右舷']) assert.equal(b.parts.find(p => p.label === `${side}・環状船体・第${n}区`).zoneFill, 'hangar');
- // section 5 is parted along the ring: the outer band holds the stores, and the two together are the section as it was
- const box3 = l => [0, 1, 2].map(k => { const q = l.map(p => { const e = [p.s[0], p.s[2], p.s[1]][k];return [p.c[k] - e / 2, p.c[k] + e / 2]; });return [Math.min(...q.map(v => v[0])), Math.max(...q.map(v => v[1]))]; }).flat();
- for (const [sec, store] of [[105, 6104], [112, 6109]]) { const was = box3([A.get(sec)]), now = box3([B.get(sec), B.get(store)]);was.forEach((v, i) => assert.ok(Math.abs(v - now[i]) < .02, `${sec}: ${v} / ${now[i]}`)); }
+ // section 5 is parted along the ring: the outer band holds the stores, and the parts together are the section as it is on the Battleship
+ const box3 = (M, l) => [0, 1, 2].map(k => { const q = l.map(id => { const p = M.get(id), e = [p.s[0], p.s[2], p.s[1]][k];return [p.c[k] - e / 2, p.c[k] + e / 2]; });return [Math.min(...q.map(v => v[0])), Math.max(...q.map(v => v[1]))]; }).flat();
+ for (const [his, mine] of [[[104, 6102, 6104], [104]], [[111, 6107, 6109], [111]], [[105, 6100], [105, 6104]], [[112, 6105], [112, 6109]]]) { const was = box3(A, his), now = box3(B, mine);was.forEach((v, i) => assert.ok(Math.abs(v - now[i]) < .02, `${his}: ${v} / ${now[i]}`)); }
+ assert.deepEqual([6104, 6109].map(id => B.get(id).zoneFill), ['storage', 'storage']);
+ // 2026-12-30 (user「ルクレハルクの運用甲板もハッチに並行になるように作り直して」): the same twelve decks along the inner wall, each square to its hatch
+ const turned = M => [...M.values()].filter(p => p.id >= 4700 && p.id < 4712).map(p => p.yaw);assert.equal(turned(B).length, 12);assert.ok(turned(B).every(v => Math.abs(v) > 5));assert.deepEqual(turned(B), turned(A));
  const m = k => D[k].p.mouths.map(m => [m.n, m.o].join()).join(';');assert.equal(m('lucrehulk'), m('lucrehulk_transport'), 'the doors are the same');
 });
 test('the droids ride in the MTTs and ask no room of the ship; the landers weigh what they do empty', () => {

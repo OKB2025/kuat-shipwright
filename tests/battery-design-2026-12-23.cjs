@@ -46,7 +46,7 @@ test('a box in a hull lower than a deck keeps its own size; of one that sticks o
 test('a charging part without decks is a plant too; the kind of zone the design does not use is named',()=>{
  const S=C.computeStats(speeder({zoning:'parts'}));assert.equal(S.storeRun,true);near(S.power,9.6*C.MAIN_FEED.ttM3*C.TT/HOUR,1e-6);assert.ok(!codes(S).includes('charge-zoning'));
  const box=speeder({zoning:'parts',box:null});box.parts.push({id:3,k:'zoneCharge',c:[5.5,1.4,0],d:2,room:[2,2,2]});const Sb=C.computeStats(box);assert.equal(Sb.power,0);assert.match(texts(Sb),/「区画化しない」設計では働きません/);
- const part=speeder({box:null});part.parts.push({id:3,k:'chargeStore',c:[5.5,1.4,0],d:2,room:[2,2,2]});const Sp=C.computeStats(part);assert.equal(Sp.power,0);assert.match(texts(Sp),/「充電区画（箱）」に置き換えてください/);
+ const part=speeder({box:null});part.parts.push({id:3,k:'chargeStore',c:[5.5,1.4,0],d:2,room:[2,2,2]});const Sp=C.computeStats(part);assert.equal(Sp.power,0);assert.match(texts(Sp),/「構造物の区画」で「充電区画」を選//* 2026-12-30 expectation changed (user「箱は置けなくする」): it names the setting to use now, no longer the box */);
 });
 test('a design with a reactor is as before: its zones feed the main guns alone',()=>{
  const s=speeder({reactor:true}),S=C.computeStats(s);assert.ok(S.mainCharge.J>0);for(const k of ['storeRun','storePower','storePlant','powerNominal'])assert.equal(S[k],undefined,k);
