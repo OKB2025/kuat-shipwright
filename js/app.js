@@ -2518,6 +2518,7 @@ const LS_SHOTS='yard.shots1';
 const LOAD_TIPS=[
  '航行不能になった艦は、任務群のジャンプを止めます。「回収」か「自沈」を選びましょう。',
  '補給線は母港の星系から航路沿いに延びます。敵艦のいる星系は越えられません。',
+ '造船星系（切れ目のある円の印）は、自軍の艦だけが5分いると確保できます。損傷した艦がそこで自動で入渠し、失った区画まで直ります。',
  '1分間に供給できる資材の量には、艦隊全体で上限があります。複数の星系で同時に戦うと、修理や補充が追いつかなくなります。',
  '味方艦が射線上にいると主砲は撃てません。艦どうしの間隔に注意しましょう。',
  '艦どうしがぶつかると船体が損傷します。軽い艦ほど大きな傷を負います。',
@@ -19566,7 +19567,8 @@ function voyDrawOps(ctx, W, H) {
  if (sup) {
   ctx.lineWidth = 3.2;const drawn = new Set();
   for (const h of w.groups.values()) { if (h.side !== 0 || h.sys == null || !voyLive(h)) continue; let x = h.sys; while (x != null && x >= 0) { const ln = sup.lines.get(x); if (!ln || ln.prev < 0) break; const key = x * 4096 + ln.prev; if (!drawn.has(key)) { drawn.add(key); const p = P(S.systems[x].pos), q = P(S.systems[ln.prev].pos); ctx.strokeStyle = `rgba(110,225,150,${(.18 + .3 * ln.eff).toFixed(2)})`; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); } x = ln.prev; } }
-  ctx.lineWidth = 1.2;for (const hm of me.home) { const [x, y] = P(S.systems[hm].pos), ok = sup.lines.has(hm); ctx.strokeStyle = ok ? 'rgba(110,225,150,.75)' : 'rgba(255,120,100,.75)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  for (const x of R.yardWorlds(w)) { const [px, py] = P(S.systems[x].pos), own = R.yardOwner(w, x);ctx.lineWidth = 1.6;ctx.strokeStyle = own === 0 ? 'rgba(110,225,150,.8)' : own == null ? 'rgba(191,227,255,.6)' : 'rgba(255,120,100,.8)';for (let k = 0; k < 3; k++) { ctx.beginPath();ctx.arc(px, py, 14, k * 2.0944 + .25, k * 2.0944 + 1.85);ctx.stroke(); } }/* 2026-12-30 a shipyard world, in the colour of who holds it */
+ ctx.lineWidth = 1.2;for (const hm of me.home) { const [x, y] = P(S.systems[hm].pos), ok = sup.lines.has(hm); ctx.strokeStyle = ok ? 'rgba(110,225,150,.75)' : 'rgba(255,120,100,.75)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   ctx.lineWidth = 1;
  }
  if (voy.camp && w.campaign?.route && (camp.stage === 'patrol' || camp.stage === 'capture')) { const way = [w.campaign.home, ...w.campaign.route];ctx.strokeStyle = 'rgba(255,211,120,.85)';ctx.lineWidth = 4;voyPoly(ctx, P, way.map(id => S.systems[id].pos));for (const id of way.slice(1)) { const q = P(S.systems[id].pos); ctx.beginPath(); ctx.arc(q[0], q[1], 13, 0, Math.PI * 2); ctx.stroke(); }ctx.lineWidth = 1; }/* the patrol's way (campPatrol) */
@@ -19853,8 +19855,8 @@ function voyRenderHud() {
 // what the ships want, and how many of our groups are cut off from home.
 function voySupplyHud(own) {
  const sp = own.supply;if (!sp) return '';const w = voy.w, want = sp.want * 60, rate = sp.rate * 60, ratio = want > rate * .02 ? Math.min(1, sp.ratio) : 1;
- const cut = [...w.groups.values()].filter(g => g.side === 0 && g.sys != null && voyLive(g) && !sp.lines.has(g.sys)).length, rear = [...w.units.values()].filter(u => u.side === 0 && u.status === 'rear' && !u.dead).length;
- return `<div class="vh-sup${ratio < .5 ? ' bad' : ratio < .95 ? ' warn' : ''}" title="補給能力（艦隊全体で1分間に供給できる資材の量）と、修理・補充を待つ艦の需要。補給線が切れた星系の艦は、燃料も含めて補給を受けられません。"><span>補給</span><b>${want > rate * .02 ? Math.round(ratio * 100) + '%' : '充足'}</b><small>補給能力 ${num(Math.round(rate))} t/分${want > rate * .02 ? ` · 需要 ${num(Math.round(want))}` : ''}${cut ? ` · 遮断 ${cut}` : ''}${rear ? ` · 後方修理 ${rear} 隻` : ''}</small></div>`;
+ const cut = [...w.groups.values()].filter(g => g.side === 0 && g.sys != null && voyLive(g) && !sp.lines.has(g.sys)).length, rear = [...w.units.values()].filter(u => u.side === 0 && u.status === 'rear' && !u.dead).length, slip = [...w.units.values()].filter(u => u.side === 0 && u.slip).length;
+ return `<div class="vh-sup${ratio < .5 ? ' bad' : ratio < .95 ? ' warn' : ''}" title="補給能力（艦隊全体で1分間に供給できる資材の量）と、修理・補充を待つ艦の需要。補給線が切れた星系の艦は、燃料も含めて補給を受けられません。"><span>補給</span><b>${want > rate * .02 ? Math.round(ratio * 100) + '%' : '充足'}</b><small>補給能力 ${num(Math.round(rate))} t/分${want > rate * .02 ? ` · 需要 ${num(Math.round(want))}` : ''}${cut ? ` · 遮断 ${cut}` : ''}${slip ? ` · 入渠 ${slip} 隻` : ''}${rear ? ` · 後方修理 ${rear} 隻` : ''}</small></div>`;
 }
 function voyRenderLog() { const el = $('#voyLog'); if (!el) return; const html = voy.notes.slice(0, 4).map(n => `<p><span>${voyClock(n.t)}</span>${esc(n.text)}</p>`).join(''); setHTML(el,html); }
 
@@ -20000,9 +20002,15 @@ function voyStuckHTML(g) {
  const w = voy.w, list = (g.spool?.readiness?.units || []).filter(x => x.reason === 'cannot-come-about').map(x => w.units.get(x.id)).filter(R.alive);if (!list.length) return '';const armed = id => voy.scuttleArm === id && performance.now() < (voy.scuttleAt || 0);
  return `<div class="vs-dis"><p class="vs-sub bad">針路を合わせられない艦 ${list.length} 隻：分離するか自沈させるまで、この任務群はジャンプできません</p>${list.map(u => `<div class="vs-disrow"><p><b>${esc(u.name)}</b><small>機関の推力がなく、向きを変えられません</small></p><div class="vs-acts"><button type="button" class="btn sm" data-vdetach="${u.id}">分離</button><button type="button" class="btn sm ${armed(u.id) ? 'warn' : 'ghost'}" data-vscuttle="${u.id}">${armed(u.id) ? '自沈を確定' : '自沈'}</button></div><p class="note">分離すると、この艦だけの任務群として残り、ほかの艦はジャンプします。</p></div>`).join('')}</div>`;
 }
+// 2026-12-30 (docs/shipyard-slips-2026-12-30.md) A shipyard world: whose it is, and how many of its slips are in use.
+function voyYardHTML(s) {
+ const w = voy.w;if (!R.yardWorlds(w).includes(s.id)) return '';const own = R.yardOwner(w, s.id), n = [...w.units.values()].filter(u => u.slip?.sys === s.id && u.side === 0).length;
+ return own === 0 ? `<p class="vs-sub">造船所：自軍 · 入渠 ${n} / ${R.yardSlips(w, s.id)} 隻</p><p class="note">損傷した艦がここにいると、自動で入渠して元どおりに直ります。戦闘中や、星系を離れる時は中断します。</p>` : `<p class="vs-sub">造船所：${own == null ? 'どちらの軍でもない' : esc(w.sides[own].name)}</p><p class="note">この星系に自軍の艦だけが ${Math.round(R.SLIP.take / 60)} 分いると、造船所を確保できます。</p>`;
+}
 // The supply line to a system as a short phrase, and what a ship still lacks.
-function voySupplyLine(sys) { const sp = voy.w.sides[0].supply, ln = sp?.lines.get(sys); return !ln ? R.supplyFront(sp, sys) ? '敵から 50 km 以上離れた後方まで' : '遮断' : ln.home ? '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
+function voySupplyLine(sys) { const sp = voy.w.sides[0].supply, ln = sp?.lines.get(sys); return !ln ? R.supplyFront(sp, sys) ? '敵から 50 km 以上離れた後方まで' : '遮断' : ln.home ? voy.w.sides[0].yards?.has(sys) ? '造船所（入渠できます）' : '母港（工廠あり）' : `効率 ${Math.round(ln.eff * 100)}%`; }
 function voyNeedText(u) {
+ if (u.slip) return `入渠中：修理完了まで約 ${R.slipMinutes(voy.w, u)} 分`;/* 2026-12-30 docs/shipyard-slips-2026-12-30.md */
  const nd = u.supplyNeed;if (!nd?.total) return '補給・修理は不要';const parts = [];
  const mend = nd.hull + nd.mods + nd.plate + (nd.plateLost || 0)/* 2026-12-24 #205 */;if (mend > .5) parts.push(`修理 ${num(Math.round(mend))} t`);if (nd.parts > .5) parts.push(`機器交換 ${num(Math.round(nd.parts))} t`);
  if (nd.ammo > .5) parts.push(`ミサイル ${num(Math.round(nd.ammo / R.SUPPLY.missile))} 発`);if (nd.gas > 0) parts.push(`レーザーガス ${nd.gas >= 10 ? num(Math.round(nd.gas)) : nd.gas.toPrecision(2)} t`);if (nd.stores > .5) parts.push(`貯蔵物資 ${num(Math.round(nd.stores))} t`);if (nd.craft > .5) parts.push(`艦載機の補充`);if (nd.crew > .5) parts.push(`乗員 ${num(Math.round(nd.crew / R.SUPPLY.crew))} 名`);
@@ -20094,7 +20102,7 @@ function voySysCard(s) {
  const w = voy.w, mine = [...w.groups.values()].filter(h => h.side === 0 && h.sys === s.id && voyLive(h)), c = [...w.sides[0].contacts.values()].filter(x => x.sys === s.id && !x.transit), seen = w.sides[0].seen.get(s.id), lanes = s.links.map(i => w.sector.edges[i]);
  const send = [...w.groups.values()].filter(h => h.side === 0 && h.sys !== s.id && voyLive(h)), ctgs = [...w.ctgs.values()].filter(x => x.side === 0 && voyCtgGroups(x).some(h => h.sys !== s.id));
  const ctgEta = x => { const e = voyCtgGroups(x).filter(h => !h.transit && h.sys != null && h.sys !== s.id).map(h => R.etaTo(w, h.id, s.id)).filter(v => v != null); return e.length ? Math.max(...e) : null; };
- return `<div class="vs-card"><div class="vs-head"><h3>${esc(s.name)}</h3><span>${esc(R.KIND_NAME[s.kind] || '')}</span></div>${s.note ? `<p class="vs-sub">${esc(s.note)}</p>` : ''}<p class="vs-sub">補給線 ${voySupplyLine(s.id)}</p><p class="vs-sub">${esc(s.star)}${s.pop ? ' · 人口規模 ' + '●'.repeat(s.pop) : ' · 無人'}${seen != null ? ' · 最終確認 ' + voyClock(w.time - seen) + ' 前' : ' · 未確認'}</p>
+ return `<div class="vs-card"><div class="vs-head"><h3>${esc(s.name)}</h3><span>${esc(R.KIND_NAME[s.kind] || '')}</span></div>${s.note ? `<p class="vs-sub">${esc(s.note)}</p>` : ''}<p class="vs-sub">補給線 ${voySupplyLine(s.id)}</p>${voyYardHTML(s)}<p class="vs-sub">${esc(s.star)}${s.pop ? ' · 人口規模 ' + '●'.repeat(s.pop) : ' · 無人'}${seen != null ? ' · 最終確認 ' + voyClock(w.time - seen) + ' 前' : ' · 未確認'}</p>
   <p class="vs-sub">${s.trunk ? '主要幹線上の星系' : '支線の星系'} · 航路 ${lanes.length} 本${lanes.some(e => e.kind === 'trunk') ? `（幹線 ${lanes.filter(e => e.kind === 'trunk').length}）` : ''}</p>
   ${mine.length ? `<p>自軍：${mine.map(h => esc(h.name)).join('・')}</p>` : ''}${c.length ? `<p class="foe">敵：${c.map(x => `${voyCountText(x.ships, x)}（${voyClock(w.time - x.time)} 前）`).join('・')}</p>` : ''}
   <p class="vs-sub">ここへ送る部隊</p><ul class="vs-send">${ctgs.map(x => { const eta = ctgEta(x); return `<li><div><b>${esc(x.name)}</b><small>${eta == null ? 'ジャンプ不能' : '全任務群の到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsendc="${x.id}" ${eta == null ? 'disabled' : ''}>合同で送る</button></li>`; }).join('')}${send.map(h => { const eta = R.etaTo(w, h.id, s.id); return `<li><div><b>${esc(h.name)}</b><small>${eta == null ? 'ジャンプ不能' : '到着まで ' + voyClock(eta)}</small></div><button type="button" class="btn sm" data-vsend="${h.id}" ${eta == null || h.transit || h.spool ? 'disabled' : ''}>送る</button></li>`; }).join('') || '<li class="muted">送れる部隊がありません</li>'}</ul>

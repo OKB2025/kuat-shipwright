@@ -35084,20 +35084,24 @@ function orderRecover(w, id) {
  const from = u.sys, g = w.groups.get(u.group), dur = rearSeconds(u);
  if (g) { g.units = g.units.filter(x => x !== u.id); if (g.flag === u.id) g.flag = nextFlag(w, g); }
  if (u.towedBy) { const t = w.units.get(u.towedBy); if (t) releaseTractor(w, t); u.towedBy = null; }
- u.status = 'rear';u.rear = {from, at: w.time, back: w.time + dur, group: g?.name || ''};u.sys = null;u.group = null;u.velocity = [0, 0, 0];u.fall = null;u.supplyNeed = null;
+ u.status = 'rear';u.rear = {from, at: w.time, back: w.time + dur, group: g?.name || ''};u.sys = null;u.group = null;u.velocity = [0, 0, 0];u.fall = null;u.supplyNeed = null;delete u.slip;
  for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') q.sys = null; }
  blog(w, from, `${u.name}：後方へ回収（修理後に復帰）`, u);event(w, `${u.name} を後方へ回収（約 ${Math.round(dur / 60)} 分で修理を終えて復帰）`, {side: u.side, sys: from});
  return {ok: true, eta: dur};
 }
-// Back from the yards: hull, systems, plating, crew and magazines restored.
+// Out of a yard, in the rear or where it lies: hull, systems, plating, crew, magazines and tanks as new.
+function yardRestore(w, u) {
+ const p = u.p;C.combatInit(u);
+ u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.supplyS;delete u.spare;delete u.supplyOut;/* 2026-12-08 #82 the yard fills the stores */delete u.surfaceShells;delete u.laserGas;C.shipFuelFill(u);/* 2026-12-28 and its tanks */delete u.gasOutPending/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot), and a point defence gas-out mark left from before goes (physics re-review round 3) */;
+ u.shield = u.shieldMax = Math.max(0, p.shieldBuffer ?? p.D * C.K.bufferS);u.bank = u.bankMax = Math.max(0, p.reserve || 0);C.shipHeatRepairComplete(u);
+}
+// Back from the yards.
 function rearTick(w, dt = 0) {
  for (const u of w.units.values()) {
   // v26 Yards fed through harassed depots work slower (SUPPLY.rearSlow): the ship's return slips.
   if (u.status === 'rear' && !u.dead && dt > 0) { const dp = w.sides[u.side]?.supply?.depot || 0; if (dp > 0) u.rear.back += dt * SUPPLY.rearSlow * dp; }
   if (u.status !== 'rear' || u.dead || w.time < u.rear.back) continue;
-  const p = u.p, sd = w.sides[u.side], home = sd.start;C.combatInit(u);
-  u.mods = u.mods.map(() => 1);u.ammo = (p.modules || []).map(m => m.stock || 0);u.crew = p.crewMax ?? p.crewNeed ?? 0;delete u.crewIn;u.out = null;delete u.powerLossDisabled;u.fate = null;u.fateHint = null;u.fall = null;u.load = 0;u.energy = p.wCap || 0;delete u.supplyS;delete u.spare;delete u.supplyOut;/* 2026-12-08 #82 the yard fills the stores */delete u.surfaceShells;delete u.laserGas;C.shipFuelFill(u);/* 2026-12-28 and its tanks */delete u.gasOutPending/* 2026-12-05 parts consolidation: the yard fills the laser gas too (laserGasStart refills it at the next shot), and a point defence gas-out mark left from before goes (physics re-review round 3) */;
-  u.shield = u.shieldMax = Math.max(0, p.shieldBuffer ?? p.D * C.K.bufferS);u.bank = u.bankMax = Math.max(0, p.reserve || 0);u.status = 'ready';C.shipHeatRepairComplete(u);
+  const sd = w.sides[u.side], home = sd.start;yardRestore(w, u);u.status = 'ready';
   const g = makeGroup(w, u.side, `${u.name}（修理完了）`, home);g.units = [u.id];g.flag = u.id;u.group = g.id;u.sys = home;u.order = {type: 'group', fire: true, power: 'auto', aim: 'auto', autoPointDefense:C.automaticPointDefenseEnabled(u)};deployGroup(w, g, null);
   for (const sid of u.squads) { const q = w.squads.get(sid); if (q && q.state === 'docked') { q.sys = home; q.pos = [...u.pos]; } }
   if (sd.brain) sd.brain.det.push(g.id);
@@ -35131,6 +35135,53 @@ const SUPPLY = {rate: .02 / 60, step: 1, lines: 5, missile: C.SPARE_ROUND.massT/
  // output, so one that a line reaches does not run dry, as long as the enemy does not harass the line. fuelStart: what a ship whose tanks ran dry takes in before its reactor runs again. low, ok: the shares at which a ship is told of as short, and no longer. All ★.
  fuelS: 1200, fuelLow: .2, fuelOk: .4, fuelStart: .05, dryWait: 15/* s after a battle before the computer gives up a ship whose tanks ran dry in it */, fuelNote: 600/* s: a group says it is low on fuel no oftener */,
  missS: 120, goneS: 1800/* s ★ 2026-12-28: supplyLines */};
+// ---------- shipyard worlds (2026-12-30, docs/shipyard-slips-2026-12-30.md) ----------
+// A system of the kind 'shipyard' (Kuat's ring, Fondor's docks …) works for the side that holds it: a base of its supply line, as a home system is, and a place for so many damaged ships at a time in its slips. It belongs at first
+// to the power it belongs to in that era (Galaxy.allegiance), if that is one of the two; whoever has ships there, and the other none, for take seconds, has it from then on. per: slips for each step of its size (pop). A ship in a slip
+// is made whole, lost sections too, which no train can do where it is: base s at least and span more for a wreck, the time in the yards in the rear (rearSeconds) without the way there and back. Harassment of the system slows it (SUPPLY.rearSlow). All ★.
+const SLIP = Object.freeze({per: 2, take: 300, base: 300, span: 2700, least: .03/* of its structure gone: less is the train's work */});
+const yardWorlds = w => w.siege || w.field || w.campaign ? [] : w._yardWorlds || (w._yardWorlds = w.sector.systems.filter(s => s.kind === 'shipyard' && s.inhabited).map(s => s.id));
+const yardSlips = (w, sys) => SLIP.per * Math.max(1, w.sector.systems[sys]?.pop || 1);
+const yardOwner = (w, sys) => w.sides.find(sd => sd.yards?.has(sys))?.id ?? null;
+const baseOf = (sd, sys) => sd.home.includes(sys) || !!sd.yards?.has(sys);
+function yardsStart(w) {
+ for (const sd of w.sides) sd.yards = new Set();
+ for (const x of yardWorlds(w)) { const s = w.sector.systems[x], al = Galaxy.allegiance(w.era, s.gal || w.sector.gal), l = w.sides.filter(sd => al && (sd.faction === al || factionBase(sd.faction) === al));if (l.length === 1) l[0].yards.add(x); }
+}
+// Who holds the yards. Both sides hear of a change: the people there say so.
+function yardsTick(w, dt) {
+ for (const x of yardWorlds(w)) {
+  const here = new Set();for (const u of w.units.values()) if (u.sys === x && fighting(u) && !u.out && !u.convoy && !pendingWarp(u)) here.add(u.side);
+  const own = yardOwner(w, x), T = w.yardTake || (w.yardTake = new Map()), side = here.size === 1 ? [...here][0] : null;if (side == null || side === own) { T.delete(x);continue; }
+  const t = T.get(x), v = t?.side === side ? t.t + dt : dt;if (v < SLIP.take) { T.set(x, {side, t: v});continue; }
+  T.delete(x);if (own != null) w.sides[own].yards.delete(x);w.sides[side].yards.add(x);
+  for (const sd of w.sides) if (sd.id === side) event(w, `${w.sector.systems[x].name}の造船所を確保。損傷した艦が入渠できます`, {side, sys: x});else if (sd.id === own) event(w, `${w.sector.systems[x].name}の造船所を敵に奪われた`, {side: own, sys: x});
+ }
+}
+const slipDamage = u => clamp(1 - unitStruct(u) + (u.secLost?.length || 0) * .15, 0, 1);
+const slipWants = u => !!u.out || u.secLost?.length > 0 || 1 - unitStruct(u) > SLIP.least || (u.p.modules || []).some((m, i) => m.k !== 'hull' && u.mods[i] <= 0);
+// Where a ship can be worked on: at the berth of a unit whose cranes mend ships (its profile's slipRate: how many of these slips its cranes make up, 1 = one slip of a shipyard world; shared by the ships that lie there), or in a slip of a yard its side holds.
+const slipHost = (w, u) => { const h = u.moored?.phase === 'held' ? w.units.get(u.moored.host) : null;return h && alive(h) && !h.out && h.side === u.side && h.p.slipRate > 0 ? h : null; };
+const slipReady = (w, u) => alive(u) && u.sys != null && !u.jump && !u.warp && !u.towedBy && !u.convoy && u.status !== 'carried' && !w.groups.get(u.group)?.spool && !trainsKeepOff(w, u);
+const slipYard = (sd, u) => !!sd.yards?.has(u.sys) && !!sd.supply.lines.get(u.sys);
+const slipSeconds = u => SLIP.base + SLIP.span * slipDamage(u);
+function slipTick(w, sd, st) {
+ const busy = new Map(), wait = [], add = k => busy.set(k, (busy.get(k) || 0) + 1);
+ for (const u of w.units.values()) { if (u.side !== sd.id || !u.slip && !(u.moored || u.sys != null && sd.yards?.has(u.sys))) continue;
+  const h = slipHost(w, u), q = u.slip, ok = slipReady(w, u) && (h || slipYard(sd, u));if (!ok || q && (q.sys !== u.sys || q.host != null && q.host !== h?.id)) { if (q) { const cut = alive(u) && u.sys === q.sys && trainsKeepOff(w, u);delete u.slip;if (cut) event(w, `${u.name}：敵の接近で修理を中断し、ドックを出た`, {side: sd.id, sys: u.sys}); }continue; }
+  if (q) add(q.host != null ? 'u' + q.host : u.sys);else if (slipWants(u)) wait.push({u, h, v: (u.out ? 2 : 0) + slipDamage(u)}); }
+ // Those that cannot fight first, then the worst hurt.
+ for (const {u, h} of wait.sort((a, b) => b.v - a.v || a.u.id - b.u.id)) { if (!h && (busy.get(u.sys) || 0) >= yardSlips(w, u.sys)) continue;add(h ? 'u' + h.id : u.sys);const dur = Math.round(slipSeconds(u));u.slip = {sys: u.sys, left: dur, ...(h ? {host: h.id} : {})};
+  event(w, h ? `${u.name} が${h.name}に入渠（修理完了まで約 ${slipMinutes(w, u)} 分）` : `${u.name} が${w.sector.systems[u.sys].name}の造船所に入渠（修理完了まで約 ${slipMinutes(w, u)} 分）`, {side: sd.id, sys: u.sys}); }
+ for (const u of w.units.values()) { const q = u.slip;if (!q || u.side !== sd.id) continue;const h = q.host != null ? w.units.get(q.host) : null, go = st * (h ? h.p.slipRate / Math.max(1, busy.get('u' + h.id) || 1) : 1) * (1 - SUPPLY.rearSlow * (sd.supply?.harass.get(q.sys) || 0));if (!(go > 0)) continue;
+  if (go < q.left && slipWants(u)) { const nd = slipNeeds(w, u);supplyGive(w, u, nd, nd.total * go / q.left);q.left -= go;continue; }/* the train may be done with it before the slip is */
+  delete u.slip;const sh = u.shield;yardRestore(w, u);u.shield = Math.min(u.shieldMax, sh)/* down or up as it was: a ship out of battle has none raised */;for (const sid of u.squads) { const k = w.squads.get(sid);if (k && k.state === 'docked') k.sys = u.sys; }
+  event(w, h ? `${u.name} が修理を終えて${h.name}を離れられる` : `${u.name} が修理を終えて${w.sector.systems[u.sys].name}のドックを出た`, {side: sd.id, sys: u.sys}); }
+}
+function slipMinutes(w, u) { const q = u.slip;if (!q) return 0;const h = q.host != null ? w.units.get(q.host) : null, n = h ? [...w.units.values()].filter(x => x.slip?.host === h.id).length : 1;return Math.max(1, Math.ceil(q.left / (h ? h.p.slipRate / Math.max(1, n) : 1) / 60)); }
+// What the slip mends, beside what the train brings: the ship's own damage.
+const SLIP_WORK = ['hull', 'mods', 'parts', 'plate', 'plateLost', 'thermal', 'crew'];
+function slipNeeds(w, u) { const nd = supplyNeeds(w, u, {home: true}), out = {};for (const k in nd) out[k] = SLIP_WORK.includes(k) ? nd[k] : 0;out.total = SLIP_WORK.reduce((n, k) => n + nd[k], 0);return out; }
 const unitSupplyOf = u => u.supplyBase ?? (u.supplyBase = Math.max(50, unitDemand(u.info || {}, 0, 0).supply));
 const modWeight = new WeakMap();
 function modTotal(p) { let t = modWeight.get(p); if (t == null) { t = 0; for (const m of p.modules || []) if (m.k !== 'hull') t += m.w || 0; t = Math.max(1e-9, t); modWeight.set(p, t); } return t; }
@@ -35141,7 +35192,7 @@ function supplyInit(w) {
   // v26 convoys (CONVOY): the depot store (an hour of the train's capacity, half full at the start) and the dumps.
   const sp = sd.supply;sp.convoy = w.convoyMode !== false && !!convoyKitOf(w, sd.id);sp.storeMax = sp.rate * 3600 * CONVOY.storeHours;sp.store = sp.storeMax * .5;sp.dump = new Map();
  }
- supplyLines(w);
+ yardsStart(w);supplyLines(w);
 }
 // The lines: from each home system not held by the enemy, along the lanes, but
 // never through a system where enemy ships are. Efficiency falls with distance.
@@ -35156,13 +35207,13 @@ function supplyLines(w) {
    for (const [x, t] of gone) if (w.time - t > SUPPLY.goneS || (sd.seen.get(x) ?? -1) > t && !foe.has(x)) gone.delete(x);else foe.add(x); } else for (const x of bar) foe.add(x);
   sp.bar = bar;
   const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
-  for (const h of sd.home) if (!foe.has(h)) dist[h] = 0;
+  for (const h of sd.home) if (!foe.has(h)) dist[h] = 0;for (const h of sd.yards || []) if (!foe.has(h)) dist[h] = 0;
   for (;;) { let x = -1, dx = Infinity; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < dx) { dx = dist[i]; x = i; } if (x < 0) break; done[x] = 1; if (foe.has(x)) continue;
    for (const ei of S.systems[x].links) { const e = S.edges[ei], y = e.a === x ? e.b : e.a, c = dx + e.len / LANE[e.kind].f + 6; if (c < dist[y]) { dist[y] = c; prev[y] = x; } } }
   const lines = new Map();for (let i = 0; i < n; i++) if (dist[i] < Infinity && !foe.has(i)) lines.set(i, {eff: dist[i] === 0 ? 1 : clamp(1.05 - dist[i] / SUPPLY.lineCost, .35, 1), prev: prev[i], cost: dist[i], home: dist[i] === 0});
   // 2026-12-28 The systems where a line would go on if no enemy were there, and ships of ours are: the tankers come as far as the rear of them (supplyFront, rearSafe), and no farther.
   const front = new Map(), ours = new Set();for (const u of w.units.values()) if (u.side === sd.id && fighting(u) && u.sys != null) ours.add(u.sys);
-  for (const x of ours) if (foe.has(x)) { if (dist[x] < Infinity) front.set(x, {eff: clamp(1.05 - dist[x] / SUPPLY.lineCost, .35, 1), prev: prev[x], cost: dist[x], front: true});else if (sd.home.includes(x)) front.set(x, {eff: 1, prev: -1, cost: 0, front: true}); }
+  for (const x of ours) if (foe.has(x)) { if (dist[x] < Infinity) front.set(x, {eff: clamp(1.05 - dist[x] / SUPPLY.lineCost, .35, 1), prev: prev[x], cost: dist[x], front: true});else if (baseOf(sd, x)) front.set(x, {eff: 1, prev: -1, cost: 0, front: true}); }
   sp.lines = lines;sp.front = front;sp.foe = foe;if (!sensorsOn(w)) continue;
   const cut = new Set(), at = new Set();for (const u of w.units.values()) if (u.side === sd.id && u.sys != null && alive(u)) at.add(u.sys);
   for (const from of at) for (let x = lines.get(from)?.prev ?? -1, k = 0; x >= 0 && k < 64; x = lines.get(x)?.prev ?? -1, k++) if (bar.has(x)) cut.add(x);
@@ -35242,7 +35293,7 @@ function supplyHarass(w, sd, st) {
  // 2026-12-28 Where a group with the role 'escort' stands on the line, nothing comes at the tankers from the next system, as long as it is not outmatched by what is there.
  for (const [x, t] of threat) if (t < 1) { const own = guardAt(w, sd.id, x);if (own > 0) { let there = 0;for (const y of lanesOf(S, x)) for (const u of w.units.values()) if (u.side !== sd.id && u.sys === y && fighting(u) && !pendingWarp(u)) there += unitStrength(u);if (own >= there) threat.delete(x); } }
  const up = Math.min(1, st / SUPPLY.harassUp), down = Math.min(1, st / SUPPLY.harassDown);
- for (const [x, t] of threat) { if (!sp.lines.has(x) && !sd.home.includes(x)) continue; const v = h.get(x) || 0; if (t > v) h.set(x, v + (t - v) * up); }
+ for (const [x, t] of threat) { if (!sp.lines.has(x) && !baseOf(sd, x)) continue; const v = h.get(x) || 0; if (t > v) h.set(x, v + (t - v) * up); }
  for (const [x, v] of h) { const t = threat.get(x) || 0; if (t < v) { const n = v - (v - t) * down; if (n < .01) h.delete(x); else h.set(x, n); } }
  // The depots: the home systems' mean harassment, one held by the enemy counting in full.
  sp.depot = sd.home.length ? sd.home.reduce((n, x) => n + ((sp.bar || sp.foe).has(x) ? 1 : h.get(x) || 0), 0) / sd.home.length : 0;
@@ -35294,10 +35345,10 @@ function fuelTick(w, sd, st, memo) {
  for (const [gid, l] of short) { const u = l[0], G = w.groups.get(gid), why = u.fuelling > 0 ? '給油中' : engaged(w, u.side, u.sys) && (sp.front?.has(u.sys) || sp.lines.has(u.sys)) ? '敵から 50 km 以上離れると給油を受けます' : w.campaign?.stage === 'dock' ? '基地に着くと給油を受けます' : '補給線が届いていません';if (G) { if (G.fuelNote?.why === why && w.time - G.fuelNote.t < SUPPLY.fuelNote) continue;G.fuelNote = {t: w.time, why}; }event(w, `${G?.name || u.name}：${l.length > 1 ? `${l.length} 隻の` : `${u.name}の`}燃料が残りわずか（${why}）`, {side: sd.id, sys: u.sys}); }
 }
 function supplyTick(w, dt) {
- if ((w.timers.sup = (w.timers.sup ?? 0) - dt) <= 0) { w.timers.sup = SUPPLY.lines; supplyLines(w); }
+ if ((w.timers.sup = (w.timers.sup ?? 0) - dt) <= 0) { w.timers.sup = SUPPLY.lines; yardsTick(w, SUPPLY.lines); supplyLines(w); }
  for (const sd of w.sides) {
   const sp = sd.supply;if (!sp) continue;sp.acc += dt;if (sp.acc < SUPPLY.step) continue;const st = sp.acc;sp.acc = 0;
-  supplyHarass(w, sd, st);const memo = new Map();fuelTick(w, sd, st, memo);
+  supplyHarass(w, sd, st);slipTick(w, sd, st);const memo = new Map();fuelTick(w, sd, st, memo);
   const asks = [];let want = 0, need = 0, got = 0, lost = 0;
   for (const u of w.units.values()) {
    if (u.side !== sd.id) continue;if (!alive(u) || u.sys == null || u.jump || w.campaign?.stage === 'dock' && !u.moored/* the campaign's return: what the exercise used up is taken in at the base's berth */) { u.supplyNeed = null; continue; }
@@ -35359,7 +35410,7 @@ function convoyPlan(w, gid) {
  const g = w.groups.get(gid);if (!g) return {ok: false, why: '任務群がありません'};const sd = w.sides[g.side], sp = sd.supply, kit = convoyKitOf(w, g.side);
  if (!sp?.convoy || !kit) return {ok: false, why: 'この戦闘では補給船団を使えません'};
  const sys = g.sys ?? g.transit?.to;if (sys == null) return {ok: false, why: '任務群の位置が定まりません'};
- if (sd.home.includes(sys)) return {ok: false, why: '母港では工廠から直接補給を受けます'};
+ if (sd.home.includes(sys)) return {ok: false, why: '母港では工廠から直接補給を受けます'};if (baseOf(sd, sys)) return {ok: false, why: '造船所では直接補給を受けます'};
  if (!sp.lines.has(sys)) return {ok: false, why: '補給線が届いていません（敵のいる星系を越えられません）'};
  const out = [...(w.convoys?.values() || [])].filter(c => c.side === g.side && c.phase !== 'back');if (out.length >= CONVOY.maxOut) return {ok: false, why: `補給船団がすべて出払っています（${CONVOY.maxOut} 個）`};
  const need = convoyNeed(w, g.side, sys);if (need < 1) return {ok: false, why: '補給の必要がありません'};
@@ -35411,7 +35462,7 @@ function convoyTick(w, dt) {
   if (cv.phase === 'back') { if (here === cv.home) { sp.store += cv.cargo; w.convoys.delete(cv.id); disbandConvoy(w, g); } else if (w.time - (g.arrivedAt ?? -1e9) >= RULES.aiLaneWait) orderJump(w, g.id, cv.home); continue; }
   if (cv.phase === 'unload') { if (w.time >= cv.t) { for (const u of us) { if (u.cargo > 0) { sp.dump.set(here, (sp.dump.get(here) || 0) + u.cargo); u.cargo = 0; } } event(w, `${g.name} が ${S.systems[here].name}で資材 ${Math.round(cv.cargo)} t を引き渡し`, {side: cv.side, sys: here}); cv.phase = 'back'; orderJump(w, g.id, cv.home); } continue; }
   // Out: follow the group it serves if it has moved on (along our lines).
-  const tg = w.groups.get(cv.to), want = tg && (tg.sys ?? tg.transit?.to);if (want != null && want !== cv.sys && sp.lines.has(want) && !sd.home.includes(want)) cv.sys = want;
+  const tg = w.groups.get(cv.to), want = tg && (tg.sys ?? tg.transit?.to);if (want != null && want !== cv.sys && sp.lines.has(want) && !baseOf(sd, want)) cv.sys = want;
   if (here === cv.sys) { cv.phase = 'unload'; cv.t = w.time + CONVOY.unload; continue; }
   // The next jump: held short while a stronger enemy is known at its stop or the destination is cut off.
   const route = routePath(S, here, cv.sys), hop = route ? routeItinerary(S, here, cv.sys)?.next ?? null : null, es = us.filter(u => u.cargo == null/* 2026-12-03 a supply ship that has unloaded is still no escort (C.transportUnit) */).reduce((n, u) => n + unitStrength(u), 0);
@@ -35422,7 +35473,7 @@ function convoyTick(w, dt) {
  // Automatic requests: each side's groups (not convoys) whose system lacks more than CONVOY.autoNeed.
  if ((w.timers.cva = (w.timers.cva ?? 0) - CONVOY.step) > 0) return;w.timers.cva = CONVOY.autoEvery;
  for (const sd of w.sides) { if (!sd.supply?.convoy || sd.autoConvoy === false) continue; const done = new Set();
-  for (const g of w.groups.values()) { if (g.side !== sd.id || g.convoy || g.noAutoConvoy || g.sys == null || g.transit || done.has(g.sys) || sd.home.includes(g.sys) || engaged(w, g.side, g.sys)) continue; if (!g.units.some(id => fighting(w.units.get(id)))) continue;
+  for (const g of w.groups.values()) { if (g.side !== sd.id || g.convoy || g.noAutoConvoy || g.sys == null || g.transit || done.has(g.sys) || baseOf(sd, g.sys) || engaged(w, g.side, g.sys)) continue; if (!g.units.some(id => fighting(w.units.get(id)))) continue;
    done.add(g.sys);if (convoyNeed(w, sd.id, g.sys) >= CONVOY.autoNeed) requestConvoy(w, g.id, true); } }
 }
 // Home again (or with nothing left to do), a convoy's ships stand down: they leave the battle area.
@@ -35495,12 +35546,26 @@ const lanesOf = (S, x) => S.systems[x].links.map(ei => { const e = S.edges[ei]; 
 function aiWithdrawUnit(w, u) {
  const g = w.groups.get(u.group);if (!g) return;const safe = safeSystem(w, u.side, u.sys);if (safe == null) return;
  // A lone damaged ship leaves in a group of its own.
- const h = makeGroup(w, u.side, `${u.name}（撤退）`, u.sys);g.units = g.units.filter(id => id !== u.id);h.units = [u.id];u.group = h.id;orderJump(w, h.id, safe);
+ const h = makeGroup(w, u.side, `${u.name}（撤退）`, u.sys);g.units = g.units.filter(id => id !== u.id);h.units = [u.id];u.group = h.id;orderJump(w, h.id, safe);if (w.sides[u.side].yards?.has(safe)) (w.sides[u.side].brain.yard ||= new Map()).set(h.id, safe);
+}
+// 2026-12-30 (docs/shipyard-slips-2026-12-30.md) The computer's own use of its yards: out of battle, a ship that no train can make whole (a section lost), or half gone, goes there by itself when a slip is free and the way is short, and back to the
+// detachment once it is whole, or the yard is lost. ★ way: s; most: of its ships at a time.
+const AI_YARD = Object.freeze({struct: .5, way: 1800, most: .34});
+function aiYards(w, side, A) {
+ const sd = w.sides[side], Y = A.yard || (A.yard = new Map());
+ for (const [id, x] of Y) { const g = w.groups.get(id), us = (g?.units || []).map(i => w.units.get(i)).filter(alive);if (!us.length) { Y.delete(id);continue; }if (g.transit || g.spool || g.waitJump || onTheWay(g)) continue;if (sd.yards?.has(x) && g.sys === x && us.some(u => u.slip || slipWants(u))) continue;Y.delete(id);for (const u of us) delete u.leaving;if (!A.det.includes(id) && !A.main.includes(id)) A.det.push(id); }
+ if (!sd.yards?.size || sd.allIn || w.exercise) return;const all = [...w.units.values()].filter(u => u.side === side && fighting(u) && !u.convoy);let room = Math.floor(all.length * AI_YARD.most) - Y.size;if (room <= 0) return;
+ const danger = new Set([...sd.contacts.values()].map(c => c.sys)), hurt = all.filter(u => u.sys != null && !u.jump && !u.moored && !u.towedBy && (u.secLost.length > 0 || unitStruct(u) < AI_YARD.struct) && unitHyper(u) != null && !Y.has(u.group) && !engaged(w, side, u.sys) && !sd.yards.has(u.sys)).sort((a, b) => slipDamage(b) - slipDamage(a) || a.id - b.id);
+ for (const u of hurt) { if (room <= 0) break;const g = w.groups.get(u.group);if (!g || g.transit || g.spool || g.waitJump || onTheWay(g)) continue;
+  const x = [...sd.yards].filter(x => !danger.has(x) && sd.supply?.lines.get(x) && all.filter(v => v.slip?.sys === x && v.slip.host == null).length + [...Y.values()].filter(v => v === x).length < yardSlips(w, x)).sort((a, b) => routeCost(w.sector, u.sys, a) - routeCost(w.sector, u.sys, b))[0];if (x == null) return;
+  const h = g.units.length === 1 ? g : makeGroup(w, side, `${u.name}（修理へ）`, u.sys);if (h !== g) { g.units = g.units.filter(i => i !== u.id);if (g.flag === u.id) g.flag = nextFlag(w, g);h.units = [u.id];h.flag = u.id;u.group = h.id; }
+  const eta = etaAll(w, h.id, x);if (eta == null || eta > AI_YARD.way || !orderJump(w, h.id, x).ok) { if (h !== g) { w.groups.delete(h.id);g.units.push(u.id);u.group = g.id;g.flag ??= u.id; }continue; }
+  for (const k of ['main', 'det', 'raiders']) if (Array.isArray(A[k])) A[k] = A[k].filter(i => i !== h.id);Y.set(h.id, x);room--;event(w, `${u.name} が修理のため${w.sector.systems[x].name}の造船所へ向かう`, {side, sys: u.sys, ai: true}); }
 }
 function safeSystem(w, side, from) {
  const sd = w.sides[side], danger = new Set([...sd.contacts.values()].map(c => c.sys));
  const cands = w.sector.systems.filter(s => s.id !== from && !danger.has(s.id) && routeCost(w.sector, from, s.id) < Infinity).sort((a, b) => routeCost(w.sector, from, a.id) - routeCost(w.sector, from, b.id));
- const homeFirst = cands.filter(s => sd.home.includes(s.id));return (homeFirst[0] || cands[0])?.id ?? null;
+ const homeFirst = cands.filter(s => baseOf(sd, s.id));return (homeFirst[0] || cands[0])?.id ?? null;
 }
 // 2026-12-28 A fleet that comes without a reserve is divided as its faction does it (DIVIDE): the share of its strength that is held back, and that goes to the supply line; of three groups or more, and the escort only of four or more. The groups chosen are those that come nearest to the share. ★
 const DIVIDE = Object.freeze({empire: Object.freeze({reserve: .3, escort: .1}), republic: Object.freeze({reserve: .2, escort: .1}), cis: Object.freeze({reserve: .4, escort: .1}), rebel: Object.freeze({reserve: .2, escort: .15}), any: Object.freeze({reserve: .3, escort: .1})});
@@ -35668,7 +35733,7 @@ function aiStrategic(w, side) {
  if (looks) reconTick(w, side, A);
  // Scouts: the nearest system (by lane) not seen for the longest.
  else for (const id of A.scouts || []) { const g = live(id); if (!g || g.transit || g.spool || onTheWay(g) || engaged(w, side, g.sys) || w.time - (g.arrivedAt ?? -1e9) < RULES.dwell * .6) continue; const stale = S.systems.filter(s => s.id !== g.sys).map(s => ({s, age: w.time - (sd.seen.get(s.id) ?? -1e9), d: routeCost(S, g.sys, s.id)})).filter(x => x.d < Infinity).sort((a, b) => (b.age > 600) - (a.age > 600) || a.d - b.d)[0]; if (stale) orderJump(w, g.id, stale.s.id); }
- const P = aiPlan(w, side), own = !!A.own;if (own) { aiContinue(w, side);aiGuards(w, side, A); }
+ const P = aiPlan(w, side), own = !!A.own;if (own) { aiContinue(w, side);aiGuards(w, side, A);aiYards(w, side, A); }
  if (own) { A.raiders = (A.raiders || []).filter(id => live(id)); for (const [id] of A.raid) if (!live(id)) A.raid.delete(id); }
  let main = body(A.main), det = body(A.det);const raiders = own ? body(A.raiders) : [];let mine = main.concat(det);
  // v26 The correlation of forces, from what this side knows.
@@ -37295,7 +37360,7 @@ return {troopCarrier, carrierRows, CADRE_KINDS, cadreCopy, cadreSig, normalizeCa
  stowBays, shipStow, stir, MISSION, missionGive, missionEnd, missionOn, missionState, afterStep, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, SKY_GUN, skyGunSpec, skyGunLeft, airBaseAdd, airBaseHit, airBaseOpen, AIR_BASE, homeOf, skyGunAdd, skyGunLose, skyGunMarks, skyGunInfo, skyEye, sightFree, sightBall, skyShieldInit, sysHigh, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, orderShield, skyTarget, skyShoot, skyShieldStrike, SKY_FIRE, skyGasShare, orderSky, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
   FO_MISSION, MISSIONS, MISSION_CUES, groundGuns, groundAim, groundGroups, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, STANCES, DOCTRINE_PICKS, FLEET_DOCTRINES, STAFF, ACTION_CARDS, FLOW, FLOW_WHENS, FLOW_IFS, FLOW_DOES, FLOW_PORTS, flowKeys, flowDoName, flowNum, flowLink, flowLoose, flowSample, flowOf, cleanFlow, flowTick, cleanFleetDoctrine, fleetDoctrineOf, orderStance, stances: stancesOf, setStance, stanceInfo, setAct, staffFacts, staffTick, draftMissions, cards: cardsOf, playCard, passCard, flankPlace, foeClusters,
  shipDoes, fightWon, DIVIDE, divideFleet, aiGuards, supplyHarass, RELIEF, reliefTick, reliefOn, holdsPlace, orderRelief, guards, advise, takeAdvice, forceOf, runWay, withdraw, groupStores, missileLeft, MISSILE_WORTH, shipSpent, gasShare, jumpShare, rearSafe, supplyFront, guardAt, detect, SPHERE, CLIMB, sphereAim, sphereRadius, courseTo, aimHeld, dirVec, pilotMissileFire, orderJump, cancelJump, etaTo, groupMapPos, WELL, LANE_WAY, systemLanes, systemLane, lanePoint, lanePath, laneOff, pathEnters, wellWanted, wellAimOf, jumpOffLane, wellStation, wellCastLane, departureWell, departureWellWarning, wellTick, wellOnLine, wellWayOut, wellTorpedoAim, orderUnit, orderDock, dockCheck, stowRoom, stowUsed, recallCarried, orderGroup, orderCtg, orderCtgJump, orderTractor, BOARD, BOARD_PHASE, BOARD_GOAL, boardOk, boardOdds, boardDefault, boardParty, boardStrain, boardInfo, orderBoard, orderBoardRecall, groundTrim, orderWing, splitGroup, mergeGroups, systemUnits, unitStruct, unitStrength, unitHyper, carriedOf, launchCarried, recoverCarried, orderCarried, groupHyper, groupHyperspaceReadiness, groupDisabled, groupStay, requestConvoy, convoyPlan, convoysFor, CONVOY, CONVOY_KIT, TF_ROLES, AI_PLAN, AI_FACTION,
- orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, LOITER, LOITER_PACE: TF.margin * SPEEDS.cruise, loiterStays, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
+ orderScuttle, orderDetach, comeAboutStuck, orderRecover, recoverCheck, rearSeconds, SLIP, yardWorlds, yardOwner, yardSlips, yardsTick, slipTick, slipMinutes, aiYards, AI_YARD, SUPPLY, supplyAt, supplyLines, supplyNeeds, supplyGive, rearTick, unitSupplyOf, alive, fighting, pdToward, effectiveOrder, groupOrder, LOITER, LOITER_PACE: TF.margin * SPEEDS.cruise, loiterStays, tractorReach, tractorOk, registerDesignCraft, registerPlannedCraft, craftStores, squadStores, squadRelease, rearmSquad, squadSystemsTick, shipStoresStart, shipStoresTick, shipStoresNeed, shipStoresRefill, STORE_STARVE_S, squadMassK, squadLaserK, squadArmed, squadSlots, craftDown,
  squadFireArc,sceneOf,squadLaserEnergy,squadWeaponEnergy,strafeLand,STRAFE_LAND,strafeGasShare,runAim,craftLaserArcs,ctgFormationInfo,steer,squadPropulsion,craftPowerOf,
  craftFormation, madeFor, armyShip, plannedGround, regimentOf, AIR_FIGHT, squadPlaces, launchRail, launchSpeed, launchTrack, trackAt, launchLead, launchCraft, joinT, LAUNCH, sameLane, laneGap, laneOut, mouthWay, wayAt, gateDist, defaultAir, troopRoom, defaultGround, makeRegiment, regimentTotals, fleetGroundRows, airTotals, airWingPeople, battleTick, sectorGal, sideBearing, sideStarts,
  squadShown, fuelTick, aiDisposeDisabled, squadPlaces, JOIN, sysPlanet, wingHyper, raidCheck, orderRaid, recallRaid, raidMapPos, followMapPos, wingOrder, airCtlOf, airCtlCap, airCtlUsed, deckStand, standDims, foldShare, foldLeft, launchSquad, launchMinute, launchMinuteSteps, deckBoard, deckBaysOf, deckCount, deckParked, lifting, builtMouths, hatchKinds, hatchOpenings, gunPlaces, hatchHolds, hatchInfo, hatchDesign, orderHatch, orderHatchFire, hatchCharge, hatchHelm, hatchOut, fedGuns, FED, hatchTime, hatchMoves, hatchGunTick, hatchStruck, hatchBefore, hatchFaces, hatchDrop, aiHatch, HATCH_WHY, squadHome, shipToWorld, mouthOpen, opsDone, mouthsOf, opsDone, runGoal, groundHooks, logEvent: event, adoptWorld, FIELD, FIELD_FORMS, normalizeField, fieldPlan, fieldPlaces, fieldPoint, fieldFrame, setField, fieldState, SIEGE, SIEGE_REASONS, normalizeSiege, siegeInfo, seenStrength, seenForce, seenAt, seenDown, seenShield, asSeen, squadSeen, wakeMarks, gravitySource, noteContact, departureFoe, GUESS};
