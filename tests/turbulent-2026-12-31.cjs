@@ -24,6 +24,6 @@ test('no small trim, and a file no larger than the Imperial II\'s by more than a
  const size=q=>fs.statSync(path.join(root,'data/examples',q,'design.json.gz')).size;assert.ok(size(K)<1.2*size('imperial2'),size(K)+' '+size('imperial2'));
 });
 test('the stored figures carry no warning, all craft are aboard and nothing floats',()=>{
- const P=unzip(`data/examples/${K}/prepared.json.gz`),S=P.displayStats;assert.deepEqual(S.warnings.filter(w=>w.lv==='bad'||w.lv==='warn'),[]);near(S.accelG,3200,160,'acceleration');assert.equal(S.plannedAviation.embarkedCount,S.plannedAviation.requestedCount);
+ const P=unzip(`data/examples/${K}/prepared.json.gz`),S=P.displayStats;assert.deepEqual(S.warnings.filter(w=>w.lv==='bad'||w.lv==='warn'),[]);near(S.accelG,2900,150,'acceleration');assert.equal(S.plannedAviation.embarkedCount,S.plannedAviation.requestedCount);
  const row=F.designs[K];assert.equal(row.model.modelKey,C.profileModelKey(C.storedKinds(row.model)));const q=unzip(`data/examples/${K}/design.json.gz`);assert.deepEqual((q.fits||q.design.fits).filter(f=>f.float).map(f=>f.id),[]);
 });
