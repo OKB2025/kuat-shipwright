@@ -478,8 +478,8 @@
     "sha256": "83b0473a3e8928a8c40fc0c007f8b420d61570229dfb46e0a83245b855dca506"
    },
    "battle": {
-    "sha256": "46fdb16207db6db0d6cd722cd0d9c6670bb2a13458e9bde5714ceadaccee8bb6",
-    "jsonSha256": "9e3d3d98af6a48d6a4d177cfc1764c2069559712245fbf9fa12db759ca5177b8"
+    "sha256": "c13cab88af213ba9bf4db03ce5eba65c175d0b15daaeb8f70caa696a0b0ce2e1",
+    "jsonSha256": "1cf769d9ce2d2a301c3bc7892a0f4369d8cd5d318dc4f796ef0f5c5609b8fb86"
    }
   },
   "barc_speeder": {
@@ -600,8 +600,8 @@
     "sha256": "9ef546a683fde52a3107852c780023f03c6f16ef6004de3607881b7faf1d8d8d"
    },
    "battle": {
-    "sha256": "d75b11e698ae8467f2a043167b710c7a74de224aa17f449df9d56f8f9a8d9c73",
-    "jsonSha256": "d2fa879a6f3f69cac60b65563282930bc546e92da5ebc8d3cd2f9925de03061f"
+    "sha256": "2f2bb22347f7c5d2d62beb8c35c856ea799363dbbd8429e02f4f9ebee025c6a3",
+    "jsonSha256": "cad2489957351e57209de47bb62e6d8f0a24c748fca6634f2ebe95214e7d7e4f"
    }
   },
   "broadsword_mavr_missile": {
@@ -1253,9 +1253,9 @@
   },
   "ground_shield_gate": {
    "design": {
-    "sha256": "a18ba75bc04ee5bcc8ef48a5aa54b42cf56e35920fedc348d65b9c059388b155",
-    "jsonSha256": "3ea515d0472c1e39c1fbc7cbea96e87aeaf6467f05ee61eca829cac2e9ccab44",
-    "blueprintSha256": "39dee2253c65979bfa45b7e12499da2daef16078e3b777558cdaf69e17e26112"
+    "sha256": "ad1ca9125269bc3439f4a09fc44fe4c98fe4fb64666a907f8e20f7a84b87aabf",
+    "jsonSha256": "002de4171039a5dddc9d7a980f86c8b2ae22eae2ac4b83ee7e0090736f3d07b0",
+    "blueprintSha256": "332a99f439c2c07924cf6bade2143e24b4600960910d435a912336e5483de59f"
    },
    "listing": {
     "name": "地上シールド装置",
@@ -1301,8 +1301,8 @@
     "sha256": "f23fae9f067e107a188c4300d266812b83ddfaa8f31a4b10807c7cfcb3b5cf22"
    },
    "battle": {
-    "sha256": "fde575aa08f563da67f54a582a3d159ea9203aa12ea80a64a38f0cf546184595",
-    "jsonSha256": "390ab5cfc326ef69fee14a2ea286b841187cad43dfb7af9c5d6a4edd6910e79d"
+    "sha256": "d0e4de72ef84d79fef412fcf41951b42aa166b3c571aea88ed53a00b53d8d0f0",
+    "jsonSha256": "43d83b962491aa659ca56e19d100c00afee39422c4a273a623cccec2b6f4b8f9"
    }
   },
   "hag_m": {
@@ -1323,8 +1323,8 @@
     "sha256": "91f46fcc67f1bab85c60fec05ef769ec0a8db01bff1f0322587a919ba1160680"
    },
    "battle": {
-    "sha256": "6ed61ae2fc8f42831025566f788557d3a1b0d3f8ac1518d2346608aedccd5fbf",
-    "jsonSha256": "4d05bd3adb8010ad8ff53fffdd6599cbb3a376a3f95f7d4f4cfee7c8f0130943"
+    "sha256": "9c641cf38afb3d3836274f1634ba2db319ac2ea4f73983a61df72fc2e52b6880",
+    "jsonSha256": "a6a3c909bf4d10438bfa1ce1c804df6fe547711b532d013dd6b579a0c2dcb12b"
    }
   },
   "hammerhead": {
@@ -1869,12 +1869,12 @@
   },
   "lucrehulk": {
    "combat": {
-    "sha256": "8403d8a15f5bddaea4138e0db04b177601f656d4efb7b730dce4b31f0b26d104"
+    "sha256": "a62381443f822f8321605a5b1cc6ebbdb4c51f7f0bc9b28c446505f500c43816"
    },
    "design": {
-    "sha256": "cecde37b518bc570cdbc4bcbb2b9755dc98826da2a1bbd0040edacd45e4099fa",
-    "jsonSha256": "eca49d9fb02fa2b888bbc865e8eededde3a3923c602cd4ff9f58182a2e1fcffb",
-    "blueprintSha256": "9db16ae156edd860a5efdc78c8dc98b4031047911bb616a8f3f051e0a4d67c65"
+    "sha256": "0a6cb82a734c95c1fb95dda98c308a9d051905f27d87fc256a4e95704ec2cd23",
+    "jsonSha256": "7c64065290441e5c5257dc6bd8e0f28033043539f99e456398f52bf229dc53b2",
+    "blueprintSha256": "d79e852e35eef3c2c1b10f2adbf6eaa344bffdc02a3e823884b0d746122c3f16"
    },
    "listing": {
     "name": "Lucrehulk-class Battleship",
@@ -1884,22 +1884,22 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "5f2996af30b7ef1b8840680d2e90b2729ee0a789d0e718fb93e541c4923e7048",
-    "jsonSha256": "71cdff01e1d5ca2143736cd06a7f4945a77723e42f5f56c9ddfe1e568496c01a"
+    "sha256": "ba8159dc068b76b1d052fa5c831593395440500e36c9afb055fc7e0071fe02b0",
+    "jsonSha256": "5be05f766a7d0a3030e59ba18d6d154071533db9b821f84acab47fe033522aa7"
    }
   },
   "lucrehulk_transport": {
    "combat": {
-    "sha256": "d1650ab57f2edc312d2269af76be3da6e3b5cfd234378a821b84b25412ee7911"
+    "sha256": "6820243c41ddd3f013004bced515afeb861448632760640ce905b6fc929d3ddc"
    },
    "design": {
-    "sha256": "b76b7b8aa7fc34714de03691ffe8657307e61b26d295994f3e537a4b9e2747b4",
-    "jsonSha256": "815a3782a891930d97d7d82f7487dd7f6882991bbb46e8c2883e25fc47ad960d",
-    "blueprintSha256": "9019f25f3d0d5fe760aa513af9db63a9f1f8f2c9c9fd4d58607f3021cb5d7104"
+    "sha256": "4c8e57788af4512184acd26f57a85051e793df6908b27f62be4df347b80eb45a",
+    "jsonSha256": "6dc7a846ccfca68f3e7f0f666b798166e206ae5da8a9e5664d7fad2a4cac42a6",
+    "blueprintSha256": "5de4055a10375e4a23d74f63ece6f571cebd651ea6b77c99dddb563f03976efd"
    },
    "prepared": {
-    "sha256": "ced1444175a35a4c5329f54497dc8b08208fc6da0cf974d7d28a1da772103a94",
-    "jsonSha256": "24fc0f2af98a8f2e32bbea5637d1aeb5c47a5b94f28dce857c8bf122a7943906"
+    "sha256": "398c1731b2f0b904913c7f9e7a561f4c47b30cf509cfc97d8b4f3fc783d20687",
+    "jsonSha256": "53f034febda13c8bb68cbe5f2e971cc4b26d477572445046c9d35b2f04cfa178"
    },
    "listing": {
     "name": "Lucrehulk-class LH-3210 Transport",
@@ -2478,8 +2478,8 @@
     "sha256": "1abe28177bea1dad5b87170a18d828ab6cef4b40f7d3235058a6ce36570f1bca"
    },
    "battle": {
-    "sha256": "f884e77412c1b373a9d04f521627cf9c69b7dd8b46a2b8d4097cd569dc130381",
-    "jsonSha256": "91302cff03413278668faa8b04b9905be942cd7ccac721946cb1a4ca935e00c2"
+    "sha256": "096b301f22bae686d81acfa7cdd37ea16cf5d1e52af257c9fd15ddff9d15c309",
+    "jsonSha256": "f54bfb4eee95d5ea17c9536d19ba5faf1a77356ae10e7f805a22588591cff2f0"
    }
   },
   "spha_t": {
@@ -2597,8 +2597,8 @@
     "sha256": "067d9557a1acc17f16ccfc4ffb3b74d4488b254ea69fd7576b4dce6b1a12ca63"
    },
    "battle": {
-    "sha256": "bde6c14fa4a5849a7cd18365e30c49ff8847d2ab729623b33462415a456c7645",
-    "jsonSha256": "b9e4252b688e41362d4347edd8c772523fe17065249b05a986cbcfe4c0835abd"
+    "sha256": "cf347f8785e7ff6004b4a9336302cb0fed3efd82a7725500075dbae1335bf5f4",
+    "jsonSha256": "a39fed52b8da8b53829d296a48239c6b39f8d61df26f8dca97110185d028c502"
    }
   },
   "t2c_laser": {
@@ -2619,8 +2619,8 @@
     "sha256": "520f2fc670203c3acb0ed7f27931ec4e773fe28e0476e5c00bddf5f5aaa690c3"
    },
    "battle": {
-    "sha256": "91299756b5db28a19dbc17a6f633bda11efd665bd910cd6dfcfbeb7ab40e5ae8",
-    "jsonSha256": "e14fc590a509ba944663ce86b162cc4c8cf44be0ac51fce1b80141acac1c1920"
+    "sha256": "5cb07260dd9790937b58d816ed4cb799553f872b975514064761b831eab08ab4",
+    "jsonSha256": "5bcc51cfbf32053491c2ed9ea5ccbb2314f178f36e37fbbdc92f4d8e80e5cd58"
    }
   },
   "t2c_railgun": {
@@ -2641,8 +2641,8 @@
     "sha256": "c6dad557fe3b47c7431942fd816cdb30e15a89d4372639bf9778d841b0f3e17a"
    },
    "battle": {
-    "sha256": "02d9d220a40522c0b82489cc0fb5870d00d077793531c5ec6cb18e3ce32e6745",
-    "jsonSha256": "2a9e20287ac3afd2a7809f4521303127502da2c3230529f79ddee53fc4f13e5f"
+    "sha256": "1c04f7debd439de506b6e34d911d33fe6aa691fe4b487397a9a969c8c9ad2fd9",
+    "jsonSha256": "cb8e7dab24fc6ebf0d852ba7ae87044205dfb44a63b6bf5ffb5e763946ba6e65"
    }
   },
   "tector": {
