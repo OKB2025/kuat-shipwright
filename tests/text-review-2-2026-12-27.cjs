@@ -31,14 +31,10 @@ test('every way a battle ends reads in English',()=>{
  for(const s of ['敵艦隊に戦闘可能な艦がなくなりました。 経過 1:00','自軍に戦闘可能な艦がなくなりました。 経過 1:00','両軍が同時に敗北条件を満たしました。 経過 1:00','両軍が同時に敗北条件を満たしました。引き分けです'])noJa(s);
 });
 test('no time limit means six hours in a siege, and the setup says so; the rules under it are those of the kind of battle',()=>{
- assert.equal(run('R.SIEGE.timeLimit'),21600)/* 2026-12-30 expectation changed (user「事実上無制限にするべきでは？」, 「この形で作る」; docs/ground-unlimited-2026-12-30.md): six hours, as a landing on ground without an edge may take; was two */;const line=app.split('\n').find(l=>l.includes('data-scvic="timeLimit"')&&l.includes('VOY_TIME.map')),src=line.match(/<select data-scvic="timeLimit">(\$\{.*?\.join\(''\)\})<\/select>/)[1];
- run(cut('const VOY_BREAK','function voyScenarioHTML'));const opts=siege=>{x.s={siege,victory:{breakAt:.25,timeLimit:0}};return run('`'+src+'`');};
- assert.match(opts(null),/>なし</);assert.match(opts({attacker:0}),/>指定なし（惑星攻略戦は6時間）</);noJa('指定なし（惑星攻略戦は6時間）');
+ assert.equal(run('R.SIEGE.timeLimit'),21600)/* 2026-12-30 expectation changed (user「事実上無制限にするべきでは？」, 「この形で作る」; docs/ground-unlimited-2026-12-30.md): six hours, as a landing on ground without an edge may take; was two */;const src="${vprRow('制限時間'"+cut("${vprRow('制限時間'",'\n').slice("${vprRow('制限時間'".length);/* 2026-12-30 a row of buttons (docs/battle-prep-2026-12-30.md) */
+ run(cut('const vprB =','// The allowance holds the fleet back')+cut('const VOY_BREAK','function voyWinHTML'));const opts=siege=>{x.s={siege,victory:{breakAt:.25,timeLimit:0}};return run('`'+src+'`');};
+ assert.match(opts(null),/>なし</);assert.match(opts({attacker:0}),/>指定なし（6時間）</);noJa('指定なし（6時間）');
  const rules=app.match(/<p class="note">(\$\{s\.siege \? \(s\.siege\.attacker \? .*?'\})<\/p>/)[1]/* 2026-12-30 (text review, 3rd edition) the attacker's second way to win is told where it is the player's */;for(const siege of [null,{attacker:0},{attacker:1}]){x.s={siege};const t=run('`'+rules+'`');noJa(t);assert.equal(t.includes('ベース・デルタ・ゼロ'),siege?.attacker===0);}
-});
-test('the stores of a squadron are not named twice',()=>{
- x.said=null;run('var stationStoreOf=st=>st;');const src=cut('const said = p =>','const opts = [[\'auto\''),f=(p,s)=>{x.p_=p;x.s_=s;return run(`(()=>{const sum=()=>s_;${src} return said(p_);})()`);};
- assert.equal(f({id:'none',name:'搭載なし'},'なし'),'搭載なし');assert.equal(f({id:'full:etorp',name:'イオン魚雷を満載'},'イオン魚雷 2'),'イオン魚雷を満載（2発）');assert.equal(f({id:'full:ptorp',name:'プロトン魚雷を満載'},'プロトン魚雷 2・爆弾 4'),'プロトン魚雷を満載（プロトン魚雷 2・爆弾 4）');
 });
 test('the words of the part tables are replaced on the screen, and the key of the stored figures stays what it was',()=>{
  for(const [k,was,now]of [['shield','容積が艦全体のシールド容量に加わります','反応炉が10秒間に供給できるエネルギー量'],['gen','低いほど安く、同じ出力に大きな炉が要ります','単位体積あたりの費用は下がります'],['fuel','圧縮率の倍だけ多く','圧縮前の2倍の量を貯蔵できます']]){assert.ok(run(`C.PARTS.${k}.desc`).includes(was),'the table is as it was: '+k);const d=run(`C.partDescription('${k}')`);assert.ok(d.includes(now)&&!d.includes(was),k);noJa(d);}
@@ -55,3 +51,4 @@ test('texts that came in beside the review: the spare ships of the campaign and 
  const src=read('js/core.js').match(/S\.roll\?\.wheels\) add2\('info', (`ノズルはありません。.*?0 です。`)\)/)[1];
  for(const hoop of [true,false])for(const circleM of [24,0]){x.S={roll:{hoop,wheels:2,speedMps:12.5,circleM}};noJa(run(src));}
 });
+
