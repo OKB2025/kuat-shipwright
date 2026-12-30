@@ -2553,7 +2553,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "f4a42921732f83e7b84a3ed41bde90664bd23f55879fc3a078d92cea68ee021d"
+    "sha256": "d1d20af644ab057d5105f3d242be768426fa1ba3261878aca51094023c1dda37"
    }
   },
   "starspeeder_3000": {
@@ -2571,7 +2571,7 @@
     "civil": "shuttle"
    },
    "craft": {
-    "sha256": "2a5837eb0de9c88439fef285cd36691f846036d2b37030218990a6c775a750a4"
+    "sha256": "70bbaefc9881f0535faa277edbe77ff9d1bc1753b9c75d59db78886f67a6b2c1"
    }
   },
   "t2_apc": {
