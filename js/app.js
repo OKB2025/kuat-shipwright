@@ -13963,7 +13963,7 @@ function trialDust(){const L=trial.p.len,H=C.clamp(L*2,1400,30000),n=280,pos=new
 // the planet and the ships there rushing in and halting. Another ship
 // dropping out is seen from outside as a long streak that snaps back to the
 // ship's true length.
-const JUMP={spool:1.8,accel:1.4,enter:C.HYPERSPACE_BURST_SECONDS,close:.45,exit:1.1,brake:1.3,arrive:.4},SUBLIGHT=C.HYPERSPACE_BURST_SPEED_MPS,LIGHT=299792458,STREAK=1.9,HALT_RUN=2.6;/* the last: how much faster the view comes out with a ship halted at her exit. She lies there after 1 s, and the fight is on; the view took 2.9 s and showed him only after the first salvoes (2026-12-30) */
+const JUMP={spool:1.8,accel:1.4,enter:C.HYPERSPACE_BURST_SECONDS,close:.45,exit:1.1,brake:1.3,arrive:.4},SUBLIGHT=C.HYPERSPACE_BURST_SPEED_MPS,LIGHT=299792458,STREAK=1.9;
 // v22 Along the lanes of the galaxy map: the quickest way's cost (a grid square on a major route counts 1, on a
 // hyperlane 2), so neighbouring systems are a few seconds apart and the far side of the galaxy under half a minute.
 const jumpSeconds=(hc,from,to)=>{const p=Galaxy.path(from,to),d=p?p.cost:3;return C.clamp((3+2.2*hc)*(.45+.2*Math.pow(d,.8)),3.5,40);};
@@ -14202,7 +14202,7 @@ function trialJumpStep(dt){
   j.dir=trialCol(trial.R,0);j.readiness=trialHyperspaceReadiness();
   if(j.readiness.reason==='hyper-unpowered')return;
  }
- if(j.halted)dt*=HALT_RUN;/* 2026-12-30 stopped short by an enemy in her way (voyFollowStep) */
+ if(j.halted)dt*=j.halted;/* 2026-12-30 stopped short by an enemy in her way (voyFollowStep) */
  j.t+=dt;j.age=(j.age||0)+dt;const next=p=>{j.phase=p;j.t=0;if(p==='exit')j.exit0=j.age;};
  if(j.phase==='spool'){if(!j.follow&&j.t>=JUMP.spool&&j.readiness?.ready){next('enter');j.burst=C.hyperspaceBurstStart(trial.V,j.dir,C.motionMassKg(unit?.p));j.burstFrom=trial.P.slice();if(unit){unit.hyperBurst=j.burst;C.shieldStowUpdate(unit,false)/* 2026-12-10 #97 (user「ハイパードライブを起動した時にシールドを切る」) */;}for(const e of trial.escorts||[]){e.burst=C.hyperspaceBurstStart(e.V,j.dir,C.motionMassKg(e.p));{const eu=escortSystemsUnit(e);if(eu){C.shieldStowSet(eu,true);C.cruiseSet(eu,true);}}e.burstFrom=Array.isArray(e.pos)?e.pos.slice():null;}trial.w=[0,0,0];j.block=trialDepartureBlock(j.dir)/* X-3 */;if(trial.battle&&!trial.battle.result)j.departed=spaceDepartEscorts()/* X-3: they go as the burst begins */;}}
  else if(j.phase==='accel'){if(j.follow&&j.t>=JUMP.accel)next('enter');}
@@ -24271,7 +24271,7 @@ function voyFollowStep(j, dt) {
  else if (j.phase === 'tunnel' && !j.arrived && f.sys != null && !R.pendingWarp(f)) {
   // Out with it come only the ships of its turn; the rest of the group stream in after, seen from outside.
   const t0 = f.warp?.t ?? 1;j.with = new Set(R.systemUnits(w, f.sys).filter(u => u === f || u.group === j.gid && u.warp && Math.abs(u.warp.t - t0) < 1e-3).map(u => u.id));
-  j.arrived = true;j.halted = f.emergencyStop != null && w.time - f.emergencyStop < 8;voySpectateRebase(f);const B = trial.battle;
+  j.arrived = true;j.halted = f.emergencyStop != null && w.time - f.emergencyStop < 8 ? 2.6 : 0;/* how much faster the view comes out with a ship halted at her exit: she lies there after 1 s and the fight is on, while the view took 2.9 s and showed the enemy only after his first salvoes (2026-12-30) */voySpectateRebase(f);const B = trial.battle;
   j.dir = trialApply(B.E, [Math.cos(f.yaw), 0, Math.sin(f.yaw)]);j.v1 = Math.max(150, (f.p.maxSpeed || 0) * .3);j.end = Math.max(j.t, 1.2) + JUMP.close;j.mates = [];
   trial.R = trialFrame(j.dir, tv.norm(spaceWorld(f)));trial.camF = trialFrame(j.dir, tv.norm(spaceWorld(f)));
  }
