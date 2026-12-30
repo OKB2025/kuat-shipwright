@@ -5953,7 +5953,7 @@ function designUIPanel(){
  if(designUI.source!==ship){delete st.newTechGen;delete st.newEngineCoreId;delete st.lastEngineCore;designUI.source=ship;designUICancel();designUI.parentId=null;designUI.hostId=null;designUI.mode=null;designUI.continuous=false;designUI.drawer=false;designUI.info=null;designUI.layout=null;}
  const layout=designUI.layout||'new';
  document.body.classList.toggle('designer-ui',active);document.body.classList.toggle('design-sheet-open',false);document.body.classList.toggle('design-new-open',active&&designUI.drawer&&layout==='new');document.body.classList.toggle('design-editor-open',active&&designUI.drawer&&['edit','list','performance','zones','decks','planned','gunsys'].includes(layout));
- dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&(['edit','list','performance','zones','gunsys'].includes(layout)||typeof dsPaged==='function'&&dsPaged()));dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
+ dock.dataset.designLayout=layout;document.body.classList.toggle('design-side',active&&designUI.drawer&&['edit','list','performance','zones','gunsys'].includes(layout));if(typeof dsPaged==='function'&&dsPaged())document.body.classList.add('design-side');dock.classList.toggle('design-open',active&&designUI.drawer);dock.classList.toggle('design-details',false);dock.classList.toggle('design-editing',active&&layout==='edit');
  const footer=$('[data-design-modal-actions]');if(footer)footer.hidden=!(active&&designUI.drawer&&layout==='new');
  if(!active&&typeof motionPanelSync==='function')motionPanelSync(false);/* 2026-12-24 */
  if(!active){designUIEditFooter(false);designUIInfoPanel();return;}
@@ -6555,7 +6555,7 @@ function shelfSync(){
  const q=dsItem(),open=designUI.drawer,fold=dshelf.fold&&!q;if(!q&&dshelf.pop==='info')dshelf.pop=null;
  B.toggle('ds-fold',fold);B.toggle('ds-item',!!q);B.toggle('ds-drawer',open);B.toggle('ds-page',open&&typeof dsPaged==='function'&&dsPaged());if(!open&&!q)dshelf.back=null;B.toggle('ds-quick',!!designUI.quick&&designUI.armed);for(const k of ['facts','info'])B.toggle('ds-pop-'+k,dshelf.pop===k||k==='facts'&&dshelf.pop==='issue');B.toggle('ds-pop-issue',dshelf.pop==='issue');
  // the window 区画割 looks through the ship; the look from before comes back with the shelf
- if(!open&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=open&&(designUI.layout==='zones'||!!dshelf.zones);dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
+ const zoned=open&&['zones','decks','gunsys'].includes(designUI.layout);if(!zoned&&dshelf.window&&dshelf.zones&&dshelf.view==='normal'&&st.view==='xray'&&designUI.space==='exterior'&&!q){dshelf.window=null;st.view='normal';syncHud();requestDraw();}dshelf.zones=zoned;dshelf.window=open?designUI.layout:null;if(!open)dshelf.view=st.view;
  if(typeof dszDeckView==='function'){dszDeckView();if(!open||!DS_ZONED.includes(designUI.layout))dsPages.zones.mark=null;if(!open||designUI.layout!=='planned')Object.assign(dsPages.load,{mark:null,view:'main',sel:null});}
  if(dshelf.peek&&!q&&!designUI.armed&&(!open||!['list','edit'].includes(designUI.layout))){dshelf.peek=false;if(designUI.space==='interior'){designUISpace('exterior');return;}}/* 2026-12-30 the list looked into the ship for one of its inside */
  const body=$('#dsBody'),strip=body.querySelector('[data-ds-strip]'),at=strip&&[strip.scrollLeft,strip.scrollTop],cats=body.querySelector('.ds-cats')?.scrollLeft;
@@ -18255,17 +18255,17 @@ function voyAutoGround(d, faction) { return R.canonGround(d.loadPreset?.ground, 
 function voyAutoLoad(d, faction) { const ground = voyAutoGround(d, faction);return {air: R.defaultAir(d.info, faction, d.loadPreset?.air, ground)/* 2026-12-26 with what lands that ground force */, carried: voyDefaultCarried(d), ground}; }
 // 2026-12-11 #112 §4 (user「既定値は設計の想定搭載」): a ship added to the ORBAT starts with its design's planned load (its craft in squadrons,
 // the ships it carries, its troops and vehicles); a design with none starts empty. The rows may then be changed freely.
+function voyPlannedLoad(d, faction) {
+ const P = d?.planned;if (!P) return {air: [], carried: [], ground: []};
+ const typed = (P.air || []).some(r => r.kind !== 'ship' && (R.CRAFT[r.type] || r.design?.craft));
+ return {air: typed ? R.defaultAir(d.info, faction, P.air) : [], carried: voyDefaultCarried({...d, loadPreset: {air: P.air}}), ground: P.ground?.length ? voyPlannedUnits(P.ground, R.troopRoom(d.info, faction)) || R.canonGround(P.ground, faction, R.troopRoom(d.info, faction)) : []};
+}
 // 2026-12-30 A design whose ground forces are units of the 編成 menu starts with those units themselves, company by company, not with regiments made up again from their numbers
 // (which leaves out the vehicles another navy made). null: numbers, a unit that is gone or was changed since, or more men than the ship has room for.
 function voyPlannedUnits(rows, room) {
  const by = new Map();for (const r of rows || []) { const slot = r.kind === 'vehicle' ? [...by.keys()].find(k => by.get(k).ids.has(r.unit)) : r.cadre?.slot;if (slot == null) return null;if (!by.has(slot)) by.set(slot, {id: r.cadre.id, slot, ids: new Set(), rows: []});const q = by.get(slot);q.ids.add(r.id);q.rows.push([r.name, r.count]); }
  const out = [];for (const q of by.values()) { const u = voyCadreGet(q.id);if (u?.kind !== 'ground' || JSON.stringify(C.expandGroundForces(dsmRowsOf(u, q.slot)).map(r => [r.name, r.count])) !== JSON.stringify(q.rows)) return null;out.push(...R.cadreCopy(u.body)); }
  const t = out.map(R.regimentTotals);return out.length && t.reduce((n, x) => n + x.troops, 0) <= Math.floor(room) + t.reduce((n, x) => n + Object.entries(x.vehicles).reduce((a, [k, c]) => a + c * (R.VEHICLES[k]?.seats || 0), 0), 0) ? out : null;
-}
-function voyPlannedLoad(d, faction) {
- const P = d?.planned;if (!P) return {air: [], carried: [], ground: []};
- const typed = (P.air || []).some(r => r.kind !== 'ship' && (R.CRAFT[r.type] || r.design?.craft));
- return {air: typed ? R.defaultAir(d.info, faction, P.air) : [], carried: voyDefaultCarried({...d, loadPreset: {air: P.air}}), ground: P.ground?.length ? voyPlannedUnits(P.ground, R.troopRoom(d.info, faction)) || R.canonGround(P.ground, faction, R.troopRoom(d.info, faction)) : []};
 }
 function voyDefaultCarried(d) { const out = []; for (const r of d.loadPreset?.air || []) { if (r.kind !== 'ship') continue; const d2 = voyDesign(r.ref); if (!d2 || !voyCarryFit(d, d2).ok) continue; for (let i = 0; i < Math.min(12, r.count || 0); i++) out.push({src: d2.key, key: d2.key, name: `${voyShort(d2.name)} ${out.length + 1}`}); } return out; }
 async function voyEnsureDesigns(ob) {
