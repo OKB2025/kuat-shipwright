@@ -59,7 +59,7 @@ const li = vm.runInContext("Object.keys(Rts.CRAFT).find(k=>Rts.CRAFT[k].example=
 const paired = b => { const n = new Map();for (const us of loadsOf(b)) if (us[0].bird != null && heads(us) > 0) n.set(us[0].bird, (n.get(us[0].bird) || 0) + 1);return [...n.values()]; }, aboard = b => men(b).reduce((n, u) => n + u.pending, 0);
 
 test('with fewer gunships than platoons they fly by turns, one load at a time', () => {
- const b = clash('empire', 'assault', 15, 2, {guard: .1, craft: [[li, 6], [lc, 4]]});assert.deepEqual(paired(b).join(), '1,1,1,1,1,1');G.start(b);const came = new Set();
+ const b = clash('empire', 'assault', 16/* 2026-12-30 (docs/ground-fire-order-2026-12-30.md, with the vehicles that have doors) with 15 the first six platoons win before the gunships are back */, 2, {guard: .1, craft: [[li, 6], [lc, 4]]});assert.deepEqual(paired(b).join(), '1,1,1,1,1,1');G.start(b);const came = new Set();
  while (!b.result && b.time < 1500) { G.step(b, 1);for (const q of b.landers) if (q.side === 0 && b.sides[0].lift.craft[q.craft].key === li) { const us = each(b, q);if (us.length) { came.add(us[0].load);assert.equal(new Set(us.map(u => u.load)).size, 1);assert.equal(q.cargo.length, us.length); } } }assert.ok(came.size > 6, `${came.size} loads`);
 });
 

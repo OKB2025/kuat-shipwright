@@ -26,11 +26,13 @@ function distance(skins,q){
 // The parts of a ship that come out of it, with how far.
 function standsOut(s,parts){
  const outer=s.parts.filter(p=>p.exterior&&C.isShapePart(p)),inside=q=>C.insideOriginalEnvelope(s,q)||outer.some(p=>C.inStruct(p,q));let skins=null;const found=[];
- for(const p of parts){const pts=Array.isArray(p.room)?spread(C.structTriangles(C.roomShape(p)),p.c,400):C.capsulePart(p)?spread(C.capsuleTriangles(p),p.c,300):ball(p.c,p.d/2*.9999,200),out=pts.filter(q=>!inside(q));if(!out.length)continue;
+ for(const p of parts){const pts=p.k==='struct'?spread(C.structTriangles(p),p.c,400):Array.isArray(p.room)?spread(C.structTriangles(C.roomShape(p)),p.c,400):C.capsulePart(p)?spread(C.capsuleTriangles(p),p.c,300):ball(p.c,p.d/2*.9999,200),out=pts.filter(q=>!inside(q));if(!out.length)continue;
   if(!skins){skins=[];const add=T=>{if(!T?.length)return;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<T.length;i++){const a=i%3;if(T[i]<b[a])b[a]=T[i];if(T[i]>b[a+3])b[a+3]=T[i];}skins.push({T,b});};for(const q of s.parts)if(C.isShapePart(q)&&!q.exterior)add(C.structTriangles(q));if(!s.hull.assembly)add(C.hullGeo(s).tris);}
   found.push({id:p.id,label:p.label||p.k,far:Math.max(...out.map(q=>distance(skins,q)))});}
  return found;
 }
+// 2026-12-30 (docs/zone-by-structure-2026-12-30.md) the bundled designs have no boxes: the structures made of them, by the boxes' ids, are measured against the ship without them.
+const MOVED=require('../scripts/zone-boxes-2026-12-30.json');
 const boxes=s=>s.parts.filter(p=>C.zoneBoxKind(p)&&!p.surfaceUnplaced&&Array.isArray(p.room)),plant=s=>s.parts.filter(p=>(p.k==='gen'||p.k==='shield')&&!p.surfacePatch&&!p.surfaceUnplaced);
 
 test('a box in a narrow part of a large ship is judged by the ship itself, and one that stands out is told',()=>{
@@ -43,14 +45,15 @@ test('a box in a narrow part of a large ship is judged by the ship itself, and o
 // Every bundled design is read once for both tests below: reading them is most of the time.
 let seen=null;
 function bundled(){
- if(seen)return seen;seen={boxes:0,plant:0,box:[],machine:[]};
- for(const key of fs.readdirSync(dir)){if(!fs.existsSync(path.join(dir,key,'design.json.gz')))continue;const s=C.deserialize(read(key)),rooms=boxes(s),machines=plant(s),line=o=>`${key} ${o.id} ${o.label} ${o.far.toFixed(2)} m`;seen.boxes+=rooms.length;seen.plant+=machines.length;
+ if(seen)return seen;seen={boxes:0,holds:0,plant:0,box:[],machine:[]};
+ for(const key of fs.readdirSync(dir)){if(!fs.existsSync(path.join(dir,key,'design.json.gz')))continue;const d=read(key),s=C.deserialize(plain(d)),ids=MOVED[key]||[],kept=s.parts.filter(p=>ids.includes(p.id)),rooms=boxes(s),machines=plant(s),line=o=>`${key} ${o.id} ${o.label} ${o.far.toFixed(2)} m`;seen.boxes+=rooms.length;seen.plant+=machines.length;
   for(const o of standsOut(s,rooms))if(o.far>LIMIT)seen.box.push(line(o));
+  seen.holds+=kept.length;if(kept.length){const t=C.deserialize({...d,parts:d.parts.filter(p=>!ids.includes(p.id))});for(const o of standsOut(t,kept))if(o.far>LIMIT)seen.box.push(line(o));}
   for(const p of rooms){const v=C.boxOutsideBodies(s,p);if(v>.05)seen.box.push(`${key} ${p.id} ${(v*100).toFixed(0)} %`);}
   for(const o of standsOut(s,machines))if(o.far>(KNOWN[key+' '+o.id]??LIMIT))seen.machine.push(line(o));}
  return seen;
 }
-test('no hangar, storage or charging box of a bundled design comes out of its hull',()=>{const {boxes:n,box}=bundled();assert.ok(n>=70,String(n));assert.deepEqual(box,[]);});
+test('no hangar, storage or charging room set in the hull of a bundled design comes out of it',()=>{const {boxes:n,holds,box}=bundled();assert.equal(n,0,'boxes: 70 and more before 2026-12-30');assert.equal(holds,Object.values(MOVED).flat().length);assert.deepEqual(box,[]);});
 test('no reactor and no shield generator of a bundled design comes out of its hull',()=>{const {plant:n,machine}=bundled();assert.ok(n>=200,String(n));assert.deepEqual(machine,[]);});
 
 test('the Lucrehulk keeps its hangar room, all of it in reach of a hatch',()=>{
