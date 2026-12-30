@@ -103,7 +103,7 @@ const line=(n,field={dist:80000,sides:[{form:'crane'},{form:'staff'}]})=>{const 
 const middles=w=>Object.fromEntries([...w.groups.values()].filter(g=>g.side===0).map(g=>{const u=g.units.map(i=>w.units.get(i)).filter(R.alive);return [g.id,[0,2].map(j=>u.reduce((n,x)=>n+x.pos[j],0)/u.length)];}));
 const breadth=c=>{const v=Object.values(c),m=[0,1].map(j=>v.reduce((n,x)=>n+x[j],0)/v.length);return Math.sqrt(v.reduce((n,x)=>n+(x[0]-m[0])**2+(x[1]-m[1])**2,0)/v.length);};
 test('the fleet keeps its form into the gun fight: the groups do not run together round one enemy',()=>{
- const w=line(8),b0=breadth(middles(w));let fired=false,near=Infinity;while(w.time<60&&!w.result){R.step(w,.5);near=Math.min(near,least(w));if(ships(w,0).some(u=>u.firingAt))fired=true;const b=breadth(middles(w))/b0;assert.ok(b>.85&&b<1.4,`${w.time} s: ${b.toFixed(2)} of the breadth it began with`);}
+ const w=line(8),b0=breadth(middles(w));let fired=false,near=Infinity;while(w.time<80/* 2026-12-30 60 before: the one ship no longer comes to meet them, it stands off (docs/long-battles-2026-12-30.md) */&&!w.result){R.step(w,.5);near=Math.min(near,least(w));if(ships(w,0).some(u=>u.firingAt))fired=true;const b=breadth(middles(w))/b0;assert.ok(b>.85&&b<1.4,`${w.time} s: ${b.toFixed(2)} of the breadth it began with`);}
  assert.ok(fired&&near<20000,'and it did close and fire');const was=w.sides[0].line.was;assert.ok(Object.keys(was).length>=5);
  for(const g of w.groups.values())if(was[g.id]){const u=g.tf.ref,p=was[g.id];assert.ok(Math.hypot(u[0]-p[0],u[2]-p[2])<4000,`${g.name} is in its place`);}
 });
