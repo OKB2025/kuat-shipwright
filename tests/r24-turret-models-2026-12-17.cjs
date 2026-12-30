@@ -49,8 +49,8 @@ test('R24 bolts: v = 180 (ion 144) km/s × (1 + √(L/20)), R = 5 v (ion 4 v), t
   assert.equal(g.kind==='ion',kind==='ion',no);}
 });
 
-test('what is left of a bolt: 2^(−d/R) for turbolasers and point defence, 1/[1+(d/R)²] for ion, nothing past R',()=>{
- for(const k of ['stl','pd','munTwin']){const g=C.FITS[k].gunRule,R=g.halfM;near(C.gunShotShare(g,0),1);near(C.gunShotShare(g,R/2),2**-.5,1e-9);near(C.gunShotShare(g,R*.999),2**-.999,1e-9);assert.equal(C.gunShotShare(g,R*1.01),0);}
+test('what is left of a bolt: 2^(−d/R) for turbolasers and point defence, 1/[1+(d/R)²] for ion, nothing past the end of its fire',()=>{
+ for(const k of ['stl','pd','munTwin']){const g=C.FITS[k].gunRule,R=g.halfM;near(C.gunShotShare(g,0),1);near(C.gunShotShare(g,R/2),2**-.5,1e-9);near(C.gunShotShare(g,R*.999),2**-.999,1e-9);/* 2026-12-29 (expectation changed; user「ターボレーザーが実際に届いてる距離まで射程を広げて」, docs/turbolaser-reach-2026-12-29.md): nothing was left past R; now the bolt goes on fading to a tenth */near(C.gunShotShare(g,R*1.01),2**-1.01,1e-9);assert.equal(C.gunShotShare(g,C.gunReachM(g)*1.001),0);}
  for(const k of ['ion','ball175QuadIon']){const g=C.FITS[k].gunRule,R=g.halfM;near(C.gunShotShare(g,R/2),1/(1+.25),1e-9);near(C.gunShotShare(g,R*.999),1/(1+.999**2),1e-9);assert.equal(C.gunShotShare(g,R*1.01),0);}
  /* 2026-12-17 (user「最低口径と最低コイル長もなくして、PDFの式のみで」): old a gun not from the sheet kept its rule (no boltMps); now every turbolaser, ion gun and point defence takes the PDF formula from its model's longest barrel */
  const sd=C.FITS.monCal200?.gunRule;if(sd){assert.ok(sd.boltMps>0);near(sd.halfM,5*sd.boltMps);}
