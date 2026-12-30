@@ -132,7 +132,7 @@ test('every word of the supply page has an English form; the figures of the flee
 });
 test('battalions from two ships: the ship stands apart from the battalion, and neither the roles nor the turns lose its number',()=>{
  const s=siege({two:true}).open(),rows=plain(s.run('OPR.rows')),of=new Set(rows.map(r=>r.of));assert.ok(of.has('P')&&of.has('R'));for(const r of rows){assert.equal(r.name,`${r.of} ${r.bn}`);assert.match(r.bn,/第\d大隊|大隊/);}
- s.press('tab:roles');assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>P<\/span>/);assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>R<\/span>/);s.press('tab:supply');assert.match(s.html(),/大隊[^<]*<small>R<\/small><\/b>/);
+ s.press('tab:roles');assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>P<\/span>/);assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>R<\/span>/);s.press('tab:supply');const turn=(s.html().match(/<button[^>]*opr-turn.*?<\/button>/g)||[]),R=rows.filter(r=>r.of==='R'&&turn.some(t=>t.includes(`unit:${r.key}"`)));assert.ok(R.length);for(const r of R)assert.ok(turn.some(t=>t.includes(`<b><i>${r.no}</i><span>${r.bn}</span></b><small>R</small>`)),'the number, the whole name and the ship, each apart');
  const one=siege().open();assert.ok(plain(one.run('OPR.rows')).every(r=>r.of===''&&r.bn===r.name));
 });
 test('where they land and what lies behind an objective go by the field itself, one without an edge too',()=>{
