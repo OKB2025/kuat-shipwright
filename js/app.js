@@ -13603,9 +13603,11 @@ const gmStarDefs=ctx=>`<defs>${GM_STARS.map((c,i)=>`<radialGradient id="gml-${ct
 function gmStarSVG(ctx,region,t){const r=t===1?11:t===2?8.4:7,a=t===1?13:0,c=GM_REG_COL[region]||'#cfd8e0';return `<circle class="gs-dk" r="${t===1?7.4:6.2}"/>${a?`<path class="gs-ray" d="M0 ${-a}L.7 -.7L${a} 0L.7 .7L0 ${a}L-.7 .7L${-a} 0L-.7 -.7Z"/>`:''}<circle class="gs-dot" r="${r}" fill="url(#${gmStarId(ctx,region)})"/><circle class="gs-ring" r="${t===1?6.4:5.4}" stroke="${c}"/>`;}
 function galMapHTML(ctx){
  const st=GMAP[ctx]||(GMAP[ctx]={cx:90,cy:100,z:1}),bt=Galaxy.BATTLES,era=Galaxy.ERAS[st.era]?st.era:(st.era='gcw');
- const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="12"/><circle class="gs-here" r="9.5"/>${gmStarSVG(ctx,s.region,t)}${ac?`<circle class="gs-al" r="${t===1?6.4:5.4}" stroke="${ac}"/>`:''}<text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
+ const sys=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at),t=s.tier||3,al=Galaxy.allegiance('cw',s.key),ac=al&&al!=='neutral'?Galaxy.POWERS[al]?.col:null;return `<g class="gm-k gs t${t}${s.approx?' approx':''}" data-k="${s.key}" data-x="${x}" data-y="${y}">${bt[s.key]?`<path class="gs-bt e-${bt[s.key].ek}" d="M6.5 -11.5l3.6 3.6-3.6 3.6-3.6-3.6z"/>`:''}<circle class="gs-sel" r="12"/><circle class="gs-here" r="9.5"/>${gmStarSVG(ctx,s.region,t)}${ac?`<circle class="gs-al" r="${t===1?6.4:5.4}" stroke="${ac}"/>`:''}</g>`;}).join('');
+ // the names lie over every star, so that none is cut by a neighbour
+ const names=Galaxy.SYSTEMS.map(s=>{const [x,y]=gmP(s.at);return `<g class="gm-k gn t${s.tier||3}" data-k="${s.key}" data-x="${x}" data-y="${y}"><text class="gs-n">${esc(s.name)}</text><text class="gs-sub"></text></g>`;}).join('');
  const cf=gmFactionMarks();
- return `<div class="gm" data-gm="${ctx}" data-era="${era}"><canvas class="gm-cv" width="1" height="1" aria-hidden="true"></canvas><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択">${gmStarDefs(ctx)}<g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-cfs">${cf.marks}</g></svg>
+ return `<div class="gm" data-gm="${ctx}" data-era="${era}"><canvas class="gm-cv" width="1" height="1" aria-hidden="true"></canvas><svg class="gm-svg" viewBox="${GM_BOX[0]} ${GM_BOX[1]} ${GM_BOX[2]-GM_BOX[0]} ${GM_BOX[3]-GM_BOX[1]}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="銀河図。地域の帯、五つの主要交易路と支線、主要な星系。ドラッグで移動、ピンチやボタンで拡大縮小、星系をタップで選択">${gmStarDefs(ctx)}<g class="gm-static">${gmStatic()}</g><g class="gm-cfts">${cf.terr}</g><path class="gm-path" d=""/><g class="gm-sys">${sys}</g><g class="gm-names">${names}</g><g class="gm-cfs">${cf.marks}</g></svg>
  <div class="gm-ctl"><button type="button" data-gm-zoom="in" aria-label="拡大">＋</button><button type="button" data-gm-zoom="out" aria-label="縮小">－</button><button type="button" data-gm-zoom="fit" aria-label="銀河全体">全体</button><button type="button" data-gm-zoom="sel" aria-label="選んだ星系へ">◎</button></div><button type="button" class="gm-era-btn" data-gm-era aria-label="時代：${Galaxy.ERAS[era].name}（切り替え）">${Galaxy.ERAS[era].name}</button>${GM_ERA_LEGEND()}${gmFactionLegend()}</div>`;}
 // The view: centre (map units) and zoom (1 = the whole galaxy); s map units per screen pixel.
 function gmApply(ctx){
@@ -13621,7 +13623,10 @@ function gmLayout(ctx){
  // How far in: the whole galaxy shows the best known names only, a region the better known, a sector all.
  const st=GMAP[ctx],svg=st.root.querySelector('.gm-svg'),[x0,y0]=st.vb,s=st.s,W=st.cw,H=st.ch,ppu=GM_U/s,maxTier=ppu<24?1:ppu<42?2:3,fs=ppu<24?10:11,boxes=[],labels=[],over=(b,list)=>list.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]),out=b=>b[0]<2||b[1]<2||b[2]>W-2||b[3]>H-2;
  window.KSI18n?.localize(svg);
- const items=[];for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k];items.push({g,s0,sx,sy});boxes.push([sx-4.5,sy-4.5,sx+4.5,sy+4.5]);}
+ // From afar the stars and the routes are drawn finer (the style sheet's data-far), the lesser worlds as mere points.
+ const far=ppu<24?'2':ppu<42?'1':'0';if(st.root.dataset.far!==far)st.root.dataset.far=far;
+ const names=new Map([...svg.querySelectorAll('.gn')].map(g=>[g.dataset.k,g])),dot=t=>far==='2'&&t!==1?2.6:4.5;
+ const items=[];for(const g of svg.querySelectorAll('.gs')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,s0=Galaxy.BY[g.dataset.k],e=dot(s0.tier||3);items.push({g:names.get(g.dataset.k),s0,sx,sy,e});boxes.push([sx-e,sy-e,sx+e,sy+e]);}
  for(const g of svg.querySelectorAll('.gm-badge')){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s;boxes.push([sx-8,sy-8,sx+8,sy+8]);}
  // (and clear of the zoom buttons)
  const ctl=st.root.querySelector('.gm-ctl')?.getBoundingClientRect(),sr=svg.getBoundingClientRect();if(ctl&&ctl.width)labels.push([ctl.left-sr.left-4,ctl.top-sr.top-4,ctl.right-sr.left+4,ctl.bottom-sr.top+4]);for(const q of [st.era==='cw'&&st.root.querySelector('.gm-era-key'),st.root.querySelector('.gm-era-btn')]){const ek=q&&q.getBoundingClientRect();if(ek&&ek.width)labels.push([ek.left-sr.left-2,ek.top-sr.top-2,ek.right-sr.left+2,ek.bottom-sr.top+2]);}
@@ -13637,7 +13642,7 @@ function gmLayout(ctx){
   let placed=false;const sides=[it.s0.lab||'r',...order.filter(o=>o!==(it.s0.lab||'r'))];
   // A name goes clear of every dot and name (the selected and current systems' first, wherever is clearest).
   const box=side=>{const [dx,dy,anc]=GM_SIDES[side],w=labelWidth+2,x=anc==='start'?it.sx+dx:anc==='end'?it.sx+dx-w:it.sx-w/2;return [x-3,it.sy+dy-f-1,x+w+3,it.sy+dy+3+(subTxt?11:0)];};
-  const own=[it.sx-4.5,it.sy-4.5,it.sx+4.5,it.sy+4.5],dots=b=>boxes.filter(q=>q[0]!==own[0]||q[1]!==own[1]).filter(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]).length;
+  const own=[it.sx-it.e,it.sy-it.e],dots=b=>boxes.filter(q=>q[0]!==own[0]||q[1]!==own[1]).filter(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]).length;
   let pick=null;
   if(on&&big)pick=sides.map(sd=>({sd,b:box(sd)})).sort((p,q)=>(over(p.b,labels)-over(q.b,labels))||(dots(p.b)-dots(q.b)))[0];
   else if(on){for(const sd of sides){const b=box(sd);if(!out(b)&&!over(b,labels)&&!dots(b)){pick={sd,b};break;}}
@@ -13649,11 +13654,12 @@ function gmLayout(ctx){
  for(const g of svg.querySelectorAll('.gm-thl.e-'+(st.era||'gcw'))){
   const t=Galaxy.THEATER_BY[g.dataset.th],e=g.querySelector('text');g.style.display='';e.style.display='';if(!t){continue;}const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,side=Galaxy.theaterBox(t).span*GM_U/s,w=width(g,t.name),at=ppu<24?null:[[4,-4],[4,side+12],[side-w-4,-4],[side-w-4,side+12],[4,14]].find(([dx,dy])=>fits([sx+dx-2,sy+dy-11,sx+dx+w+2,sy+dy+3]));
   if(at){e.setAttribute('x',at[0].toFixed(1));e.setAttribute('y',at[1].toFixed(1));labels.push([sx+at[0]-2,sy+at[1]-11,sx+at[0]+w+2,sy+at[1]+3]);}else e.style.display='none';}
- for(const g of [...svg.querySelectorAll('.gm-rl')].sort((a,b)=>(a.dataset.o||9)-(b.dataset.o||9))){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,e=g.querySelector('text'),w=width(g,e.textContent),b=[sx-w/2-3,sy-9,sx+w/2+3,sy+4];e.style.display='';if(b[2]<0||b[0]>W||b[3]<0||b[1]>H)continue;const ok=!over(b,labels)&&!over(b,boxes);e.style.display=ok?'':'none';if(ok)labels.push(b);}
+ for(const g of [...svg.querySelectorAll('.gm-rl')].sort((a,b)=>(a.dataset.o||9)-(b.dataset.o||9))){const sx=(+g.dataset.x-x0)/s,sy=(+g.dataset.y-y0)/s,e=g.querySelector('text'),w=width(g,e.textContent),b=[sx-w/2-3,sy-9,sx+w/2+3,sy+4];e.style.display='';const ok=!out(b)&&!over(b,labels)&&!over(b,boxes);e.style.display=ok?'':'none';if(ok)labels.push(b);}
 }
 function gmMark(ctx){
  const st=GMAP[ctx],svg=st?.root?.querySelector('.gm-svg');if(!svg)return;
  const p=st.cur&&st.sel&&st.cur!==st.sel?Galaxy.path(st.cur,st.sel):null,stops=new Set(C.navigationItinerary(p)?.stops.slice(0,-1)||[]);
+ for(const g of svg.querySelectorAll('.gn')){g.classList.toggle('sel',g.dataset.k===st.sel);g.classList.toggle('here',g.dataset.k===st.cur);}
  for(const g of svg.querySelectorAll('.gs')){g.classList.toggle('sel',g.dataset.k===st.sel);g.classList.toggle('here',g.dataset.k===st.cur);let marker=g.querySelector('.gs-stop');if(!marker){marker=document.createElementNS('http://www.w3.org/2000/svg','circle');marker.setAttribute('class','gs-stop');marker.setAttribute('r','9.5');marker.setAttribute('fill','none');marker.setAttribute('stroke','#ffd391');marker.setAttribute('stroke-width','2');g.insertBefore(marker,g.firstChild);}marker.style.display=stops.has(g.dataset.k)?'':'none';g.dataset.mandatoryStop=String(stops.has(g.dataset.k));}
  svg.querySelector('.gm-path').setAttribute('d',p?'M'+gmWayPts(p).map(q=>gmP(q).map(v=>v.toFixed(2)).join(' ')).join('L'):'');}
 function gmCenter(ctx,key,z){const st=GMAP[ctx],s=Galaxy.BY[key];if(!st||!s)return;[st.cx,st.cy]=gmP(s.at);if(z)st.z=Math.max(st.z,z);gmApply(ctx);}
