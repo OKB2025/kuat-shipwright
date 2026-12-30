@@ -14242,7 +14242,7 @@ const RIDE={out:1.25/* s, not ★: the step in which the calculation has done wi
 function rideCurve(L,glide=RIDE.glide,run=C.clamp((L||0)*RIDE.run,RIDE.least,RIDE.most)){const v=RIDE.p*run/glide;return {glide,run,v,T:glide+RIDE.tau*Math.log(SUBLIGHT/v)};}
 function rideD(c,s){if(!(s>0))return 0;if(s<=c.glide)return c.run*(s/c.glide)**RIDE.p;const x=Math.min(s,c.T)-c.glide;return c.run+c.v*RIDE.tau*(Math.exp(x/RIDE.tau)-1)+SUBLIGHT*Math.max(0,s-c.T);}
 function rideV(c,s){return !(s>0)?0:s<=c.glide?c.v*(s/c.glide)**(RIDE.p-1):c.v*Math.exp((Math.min(s,c.T)-c.glide)/RIDE.tau);}
-function rideAt(c,D){let lo=0,hi=c.T;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(rideD(c,m)<D)lo=m;else hi=m;}return hi;}/* the s at which it is D away */
+function rideAt(c,D){let lo=0,hi=c.T+D/SUBLIGHT;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(rideD(c,m)<D)lo=m;else hi=m;}return hi;}/* the s at which it is D away */
 // The jump of the ship flown: it slows so to the speed it goes on with (v1), and the eye rides with it.
 function trialBrakeSecs(j){return j.follow?j.S-RIDE.quiet:(j.curve||=rideCurve(trial.p?.len)).T;}
 function trialExitSecs(j){return j.follow?RIDE.quiet:JUMP.exit;}
