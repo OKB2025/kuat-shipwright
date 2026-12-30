@@ -41,3 +41,12 @@ test('a mission kept before is taken up as it was, and one kept with a new world
  // the 84 there were are all there still, under their keys
  for(const k of ['coruscant','kuat','saleucami','yavin','rishi','kaliida','kamino','terminus','csilla'])assert.ok(G.BY[k],k);assert.equal(G.SYSTEMS.length-KEYS.length,84);
 });
+test('the areas that were there keep every system under its number, and the new worlds stand after them in a theatre',()=>{
+ // a scenario kept before names systems by number (start, deploy.sys, siege.sys); the numbers are those of main before the change (faa3af90)
+ const crypto=require('node:crypto'),h=crypto.createHash('sha256');
+ for(const k of Object.keys(R.REGIONS).filter(k=>!WANT[k]).sort())for(const seed of [13,4242]){const S=R.makeSector(k,seed),n=S.systems.findIndex(s=>WANT[s.gal]),m=n<0?S.systems.length:n;
+  if(n>=0){assert.ok(k.startsWith('th_'),k);for(const s of S.systems.slice(n)){assert.ok(WANT[s.gal],`${k} ${s.name}`);assert.ok(s.links.length>0,s.name);for(const q of S.systems)if(q!==s)assert.ok(Math.hypot(q.pos[0]-s.pos[0],q.pos[1]-s.pos[1])>20,`${s.name} ${q.name}`);}}
+  h.update(JSON.stringify([k,S.systems.slice(0,m).map(s=>[s.id,s.name,s.pos.map(x=>+x.toFixed(3)),s.pop,s.star,s.planet.kind]),S.edges.filter(e=>e.a<m&&e.b<m).map(e=>[e.id,e.a,e.b,e.kind]),S.starts]));}
+ assert.equal(h.digest('hex').slice(0,16),'2e7274f8734bb30b');
+ const late=k=>plain(G.theaterBox(G.THEATER_BY[k]).late);assert.deepEqual(late('th_outerrim').sort(),['agomar','clakdor','sluisvan','tibrin']);assert.equal(late('th_kaliida').length,5);
+});

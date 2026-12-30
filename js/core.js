@@ -27540,6 +27540,8 @@ const SYS = [
  {key: 'sluisvan', name: 'スルイス・ヴァン', at: [10.585, 18.15], region: 'outer', short: '造船所', note: 'アウター・リム南部で最大の軌道造船所がある星系。スルイシの故郷。リマ交易ルート沿い', sk: 'shipyard', pop: 4, tier: 2, lab: 'r', v: {k: 2, r: 6.2e6, look: [96.7, -.04, 1.2, 1]}},
  {key: 'ortoplutonia', name: 'オルト・プルトニア', at: [13.28, 18.35], region: 'outer', short: '氷の惑星', note: '氷原と雪の峡谷が続く惑星。タルズが氷の谷に隠れ住む。衛星パントラを従える', sk: 'ice', pop: 1, tier: 3, lab: 'r', v: {k: 4, r: 5.6e6, look: [97.8, 0, 0, 1], star: {name: 'パントラの恒星', kind: '白色星', ang: .0070, color: [.90, .95, 1]}}}];
 const BY = {};for (const s of SYS) BY[s.key] = s;
+// 2026-12-30 The worlds that came after the areas were laid out: a scenario kept before, its file and a room under way name the systems of an area by number, so every area that was there keeps its layout and its numbers (`was`, below), and in a theatre these worlds stand after all the others.
+const LATE = new Set(SYS.slice(SYS.findIndex(s => s.key === 'gwori')).map(s => s.key)), LATE_AT = {bestine: [10.06, 13.13], sluisvan: [10.59, 18.16]};   // LATE_AT: the bend of the route where the world stands now
 // 2026-12-30 (user「各星の地形や惑星、衛星など確認して入れ込んで」, 「ボウサイはガス惑星にして」; docs/world-looks-2026-12-30.md, where each line has its source) What stands in the sky of a system beside what the table of the scenes places there (Core SYSTEM_SCENES):
 // look: how those moons look (by their id); more: moons that are only looked at, far off, [look, size]; near: other worlds close by, [look, size] (size: the radius in the sky, rad ★; none: by its name's hash); parent: how the body the moon goes round looks;
 // belt: a ring of rock, [inner, outer edge (planet radii), how dense it looks, its colour, dust: how much of it is finer than rocks]. A belt is nothing but rock: a shipyard's ring is v.ring. Looks: Gfx MOONS; a gas giant's 'gas0' … 'gas3' (Gfx gasGiant).
@@ -27625,7 +27627,8 @@ const BATTLES = {
  endor: {name: 'エンドアの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'}, jakku: {name: 'ジャクーの戦い', era: '銀河内戦', own: 'rebel', foe: 'empire'}};
 
 // ---- the network ----
-for (const r of ROUTES) { r.pts = r.path.map(p => typeof p === 'string' ? BY[p].at : p); r.stops = []; r.idx = {}; r.path.forEach((p, i) => { if (typeof p === 'string') { r.stops.push(p); r.idx[p] = i; } }); }
+const routeRead = r => { r.pts = r.path.map(p => typeof p === 'string' ? BY[p].at : p); r.stops = []; r.idx = {}; r.path.forEach((p, i) => { if (typeof p === 'string') { r.stops.push(p); r.idx[p] = i; } }); return r; };
+for (const r of ROUTES) { routeRead(r); r.was = routeRead({key: r.key, name: r.name, path: r.path.flatMap(p => LATE.has(p) ? LATE_AT[p] ? [LATE_AT[p]] : [] : [p])}); }
 const along = (r, i, j) => { let L = 0; for (let k = Math.min(i, j); k < Math.max(i, j); k++) L += dist(r.pts[k], r.pts[k + 1]); return L; };
 const EDGES = [], ADJ = {};for (const s of SYS) { ADJ[s.key] = []; s.routes = []; s.links = []; }
 const addEdge = e => { e.id = EDGES.length; EDGES.push(e); ADJ[e.a].push(e); ADJ[e.b].push(e); };
@@ -27809,10 +27812,10 @@ function sectorDef(key) {
  const h = hash(key), c = [.5 + ((h % 97) / 97 - .5) * .08, .5 + (((h >>> 8) % 89) / 89 - .5) * .08], sg = (h >>> 16) & 1 ? 1 : -1;
  const local = (dir, L, bend) => [c[0] + dir[0] * L - dir[1] * bend, c[1] + dir[1] * L + dir[0] * bend];
  const leg = dir => [local(dir, .82, 0), local(dir, .4, .03 * sg)];
- const recs = [];
- for (const r of ROUTES) { const i = r.idx[key];if (i == null) continue; const a = towards(r, i, -1), b = towards(r, i, 1); recs.push({name: r.name, a, b}); }
+ const recs = [], late = LATE.has(key), near = late ? s.links : s.links.filter(k => !LATE.has(k));
+ for (const R of ROUTES) { const r = late ? R : R.was, i = r.idx[key];if (i == null) continue; const a = towards(r, i, -1), b = towards(r, i, 1); recs.push({name: r.name, a, b}); }
  const through = recs.filter(x => x.a && x.b), ones = recs.filter(x => !(x.a && x.b)).map(x => ({name: x.name, side: x.a || x.b}));
- const linkSides = s.links.map(k => { const q = BY[k].at, l = dist(s.at, q) || 1; return {dir: [(q[0] - s.at[0]) / l, (q[1] - s.at[1]) / l], next: k, end: q}; });
+ const linkSides = near.map(k => { const q = BY[k].at, l = dist(s.at, q) || 1; return {dir: [(q[0] - s.at[0]) / l, (q[1] - s.at[1]) / l], next: k, end: q}; });
  const opposite = (d, list) => list.slice().sort((x, y) => (x.dir[0] * d[0] + x.dir[1] * d[1]) - (y.dir[0] * d[0] + y.dir[1] * d[1]))[0];
  const frontier = d => ({dir: [-d[0], -d[1]], next: null, end: [s.at[0] - d[0] * 3, s.at[1] - d[1] * 3], frontier: true});
  const routes = [], mk = (name, A, B) => { const pts = [...(A ? leg(A.dir) : []), c, ...(B ? leg(B.dir).reverse() : [])]; routes.push({name, pts, ends: [A ? (A.frontier ? '辺境方面' : sideName(A)) : '', B ? (B.frontier ? '辺境方面' : sideName(B)) : '']}); };
@@ -27825,7 +27828,7 @@ function sectorDef(key) {
   else mk('辺境航路', {dir: [-1, 0], next: null, end: [s.at[0] - 3, s.at[1]], frontier: true}, {dir: [1, 0], next: null, end: [s.at[0] + 3, s.at[1]], frontier: true});
  }
  for (const o of ones) mk(o.name, null, o.side);
- const via = recs.length ? recs.map(x => x.name).join('と') + '沿い' : `${s.links.map(k => BY[k].name).slice(0, 3).join('、')}と結ばれた航路沿い`;
+ const via = recs.length ? recs.map(x => x.name).join('と') + '沿い' : `${near.map(k => BY[k].name).slice(0, 3).join('、')}と結ばれた航路沿い`;
  return {name: `${s.name}宙域`, grid: grid(s.at), note: `${via}、${s.name}星系を中心とする一辺500光年の宙域`, gal: key,
   gat: s.at, gc: c, span: .08, routes, named: [{name: s.name, at: c, kind: s.sk || 'habitable', pop: s.pop ?? 2, note: s.note, gal: key, planet: {kind: s.v.k, ring: s.v.ring || null, radius: s.v.r, look: s.v.look || null, gal: key}}]};
 }
@@ -27872,14 +27875,15 @@ function theaterBox(t) {
  const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], span = Math.max(THEATER_MIN, Math.max(...xs) - Math.min(...xs) + 2 * THEATER_PAD, Math.max(...ys) - Math.min(...ys) + 2 * THEATER_PAD);
  const size = t.size || 800, inside = p => Math.abs(p[0] - c[0]) <= span / 2 && Math.abs(p[1] - c[1]) <= span / 2;
  // the theatre's own systems first, then the others inside, the better known first; none closer than 30 ly to one already in
- const order = [...t.sys, ...SYS.filter(s => !t.sys.includes(s.key) && inside(s.at)).sort((a, b) => (a.tier || 3) - (b.tier || 3)).map(s => s.key)], keys = [];
- for (const k of order) { const p = BY[k].at; if (keys.every(q => dist(BY[q].at, p) / span * size >= 30)) keys.push(k); }
- return t.box = {c, span, size, keys, x0: c[0] - span / 2, y0: c[1] - span / 2};
+ const order = [...t.sys, ...SYS.filter(s => !t.sys.includes(s.key) && inside(s.at)).sort((a, b) => (a.tier || 3) - (b.tier || 3)).map(s => s.key)], keys = [], late = [];
+ const take = list => { for (const k of list) { const p = BY[k].at; if ([...keys, ...late].every(q => dist(BY[q].at, p) / span * size >= 30)) (LATE.has(k) ? late : keys).push(k); } };
+ take(order.filter(k => !LATE.has(k)));take(order.filter(k => LATE.has(k)));
+ return t.box = {c, span, size, keys: [...keys, ...late], first: keys, late, x0: c[0] - span / 2, y0: c[1] - span / 2};
 }
 function theaterDef(key) {
  const t = THEATER_BY[key];if (!t) return null;
  const B = theaterBox(t), loc = p => [.5 + (p[0] - B.c[0]) / B.span, .5 + (p[1] - B.c[1]) / B.span], inSq = q => q[0] > -.01 && q[0] < 1.01 && q[1] > -.01 && q[1] < 1.01;
- const set = new Set(B.keys), endName = k => k ? `${BY[k].name}方面` : '';
+ const set = new Set(B.first), endName = k => k ? `${BY[k].name}方面` : '';
  // a line leaving the square ends a little past its edge, on the way to its next point
  const clipOut = (a, b) => { let s = 1;for (const i of [0, 1]) { const d = b[i] - a[i]; if (b[i] > 1.04) s = Math.min(s, (1.04 - a[i]) / d); if (b[i] < -.04) s = Math.min(s, (-.04 - a[i]) / d); } return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; };
  const routes = [];
@@ -27893,16 +27897,16 @@ function theaterDef(key) {
  };
  if (t.chain) fromPath(t.chain.name, t.chain.path, t.chain.path.map(k => BY[k].at));
  // the major routes through the square, those through more of its systems first
- const rs = ROUTES.map(r => ({r, n: r.stops.filter(k => set.has(k)).length, m: r.pts.filter(p => inSq(loc(p))).length})).filter(x => x.m >= 1 && (x.n || x.m >= 2)).sort((a, b) => b.n - a.n || b.m - a.m);
+ const rs = ROUTES.map(R => R.was).map(r => ({r, n: r.stops.filter(k => set.has(k)).length, m: r.pts.filter(p => inSq(loc(p))).length})).filter(x => x.m >= 1 && (x.n || x.m >= 2)).sort((a, b) => b.n - a.n || b.m - a.m);
  for (const {r} of rs) fromPath(r.name, r.path, r.pts);
- const onTrunk = new Set(routes.flatMap(r => r.keys)), named = B.keys.map(k => { const s = BY[k]; return {name: s.name, at: loc(s.at).map(v => Math.round(v * 1000) / 1000), kind: s.sk || 'habitable', pop: s.pop ?? 2, note: s.note, trunk: onTrunk.has(k), gal: k, planet: {kind: s.v.k, ring: s.v.ring || null, radius: s.v.r, look: s.v.look || null, gal: k}}; });
+ const onTrunk = new Set(routes.flatMap(r => r.keys)), world = k => { const s = BY[k]; return {name: s.name, at: loc(s.at).map(v => Math.round(v * 1000) / 1000), kind: s.sk || 'habitable', pop: s.pop ?? 2, note: s.note, trunk: onTrunk.has(k), gal: k, planet: {kind: s.v.k, ring: s.v.ring || null, radius: s.v.r, look: s.v.look || null, gal: k}}; }, named = B.first.map(world), later = B.late.map(k => ({...world(k), to: [...new Set((ADJ[k] || []).map(e => e.a === k ? e.b : e.a))].filter(q => set.has(q) || B.late.includes(q)).map(q => BY[q].name)}));
  // hyperlanes between its systems (not already joined along a trunk line)
  const links = LINKS.filter(([a, b]) => set.has(a) && set.has(b) && !routes.some(r => { const i = r.keys.indexOf(a), j = r.keys.indexOf(b); return i >= 0 && j >= 0 && Math.abs(i - j) === 1; })).map(([a, b]) => [BY[a].name, BY[b].name]);
  const g0 = grid([B.x0 + .01, B.y0 + .01]), g1 = grid([B.x0 + B.span - .01, B.y0 + B.span - .01]);
  const starts = {};for (const [f, v] of Object.entries(t.starts || {})) starts[f] = v[0] === '>' ? {toward: loc(BY[v.slice(1)].at)} : {name: BY[v].name};
  return {name: t.name, grid: grid(B.c), gridSpan: g0 === g1 ? g0 : `${g0}〜${g1}`, theater: key, era: t.era, own: t.own, foe: t.foe, battle: t.battle || null, gal: t.sys[0],
   note: `${t.note}。${B.keys.map(k => BY[k].name).join('・')}を含む、一辺${B.size}光年の戦域`,
-  size: B.size, extra: t.extra || 44, gat: B.c, gc: [.5, .5], span: B.span, routes: routes.map(({name, pts, ends}) => ({name, pts, ends})), named, links, starts};
+  size: B.size, extra: t.extra || 44, gat: B.c, gc: [.5, .5], span: B.span, routes: routes.map(({name, pts, ends}) => ({name, pts, ends})), named, links, starts, ...(later.length ? {later} : {})};
 }
 for (const b of Object.values(BATTLES)) b.ek = b.era === ERAS.cw.name ? 'cw' : 'gcw';
 return {COLS, ROWS, REGIONS, BANDS, ZONES, REGION_LABELS, SYSTEMS: SYS, BY, ROUTES, ROUTE_BY, LINKS, EDGES, ADJ, BATTLES, LINK_SLOW, grid, hash, path, itinerary:(a,b)=>Core.navigationItinerary(path(a,b)), legPts, pathPts, bandAt, sectorDef,
@@ -29051,8 +29055,19 @@ function makeSector(key = 'kuat', seed = 13) {
  }
  const order = all.filter(e => e.kind === 'branch' && !e.fixed).map(e => [e, R()]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
  for (const e of order) { if (R() > .34) continue; const rest = all.filter(x => x !== e); const deg = id => rest.filter(x => x.a === id || x.b === id).length; if (deg(e.a) && deg(e.b) && conn(rest)) all.splice(all.indexOf(e), 1); }
+ const pick = s => { s.star = s.star || ['黄色矮星', '橙色矮星', '赤色矮星', '白色星', '青色巨星'][Math.floor(R() * 5)]; };systems.forEach(pick);
+ // 2026-12-30 The worlds added to the map later (Galaxy LATE), after everything else, so that no number, place or chance of the area is another than before: each a little off whatever stands where it lies, on lanes to the worlds of the map it is joined with, else to its nearest neighbours.
+ for (const m of def.later || []) {
+  const pos = [m.at[0] * size, m.at[1] * size];for (let k = 0; k < 24; k++) { let b = null;for (const s of systems) { const d = hyp(s.pos[0] - pos[0], s.pos[1] - pos[1]); if (d < 24 && (!b || d < b.d)) b = {s, d}; } if (!b) break;const u = b.d > .01 ? [(pos[0] - b.s.pos[0]) / b.d, (pos[1] - b.s.pos[1]) / b.d] : [1, 0], a = k * .4;pos[0] = clamp(b.s.pos[0] + (u[0] * Math.cos(a) - u[1] * Math.sin(a)) * 24.5, 6, size - 6);pos[1] = clamp(b.s.pos[1] + (u[0] * Math.sin(a) + u[1] * Math.cos(a)) * 24.5, 6, size - 6); }
+  const s = add(pos, {name: m.name, kind: m.kind, pop: m.pop, major: true, trunk: false, note: m.note, planet: m.planet, gal: m.gal});pick(s);s.to = m.to;
+ }
+ for (const s of systems.slice(n)) {
+  const by = systems.filter(q => q !== s).map(q => ({q, d: D(s.id, q.id)})).sort((a, b) => a.d - b.d), to = by.filter(x => x.d <= 160 && (s.to.includes(x.q.name) || x.q.to?.includes(s.name)));delete s.to;
+  for (const {q} of to.length ? to : by.slice(0, 2)) if (!all.some(e => e.a === s.id && e.b === q.id || e.a === q.id && e.b === s.id)) all.push({a: s.id, b: q.id, kind: 'branch', fixed: true});
+  if (!to.length || to.every(x => x.q.id >= n)) { const q = by.find(x => x.q.id < n).q;if (!all.some(e => e.a === s.id && e.b === q.id || e.a === q.id && e.b === s.id)) all.push({a: s.id, b: q.id, kind: 'branch', fixed: true}); }
+ }
  for (const e of all) e.len = D(e.a, e.b);
- for (const s of systems) { s.star = s.star || ['黄色矮星', '橙色矮星', '赤色矮星', '白色星', '青色巨星'][Math.floor(R() * 5)]; s.inhabited = s.pop > 0; s.links = []; }
+ for (const s of systems) { s.inhabited = s.pop > 0; s.links = []; }
  all.forEach((e, i) => { e.id = i; systems[e.a].links.push(i); systems[e.b].links.push(i); });
  // v23 Where the area lies on the galaxy map (for the sides' bearings) and, for a theatre, its era, sides and starts.
  const gal0 = Galaxy.BY[def.gal], gmap = def.gat ? {at: def.gat, c: def.gc || [.5, .5], span: def.span || .08} : gal0 ? {at: gal0.at, c: def.gc || def.named[0]?.at || [.5, .5], span: .08} : null;
