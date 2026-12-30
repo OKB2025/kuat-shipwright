@@ -3216,7 +3216,7 @@ function unalignedPartPreview(hit) {
     const ext = [l / 2, hh / 2, w / 2][ax], c = hit.p.slice();
     if (hit.kind !== 'section') c[ax] += Math.sign(n[ax] || 1) * ext * 0.6;
     const part={id:-1,k,c,s:[l,w,hh],pitch:st.structPitch||0,roll:st.structRoll||0,taper:st.structTaper,form:st.structForm,skinAsset:st.structForm==='reference'?st.skinAsset:undefined,angles:st.structAngles.slice(),yaw:st.structYaw,offsetX:st.structOffsetX,offsetZ:st.structOffsetZ,...(isAeroKind(k)?{wing:C.normalizeWing({...st.structWing,...(k==='solarPanel'?{solar:true}:{})}),outline:(st.structOutline||aeroOutline(k)).map(q=>q.slice()),...(k==='solarPanel'?{panelFrame:st.panelFrame,panelRib:st.panelRib,panelFold:st.panelFold,panelKnee:st.panelKnee,panelBracing:st.panelBracing,panelSparX:st.panelSparX}:{wingTipSide:st.wingTipSide??1})}:{}),...(st.structForm==='dish'?{shellThick:st.shellThick??3}:{}),...(st.structForm==='shell'?{shellCurve:st.shellCurve??1,shellThick:st.shellThick??3,shellFlip:!!st.shellFlip}:{})};
-    if(C.isRoundPart?.(part)){Object.assign(part,{pitch:0,roll:0,yaw:0},k==='wheel'&&st.wheelHoop?{hoop:st.wheelHoop}:{});return C.alignStructure(C.normalizeRoundPart(part),hit,'surface');}/* 2026-12-22 #178 an actuator or a wheel: a plain cylinder on the tapped face (turned with the rotate tool afterwards) */
+    if(k==='crane'){const q=newCrane();part.arm=q.arm;part.s=q.s;}if(C.isRoundPart?.(part)){Object.assign(part,{pitch:0,roll:0,yaw:0},k==='wheel'&&st.wheelHoop?{hoop:st.wheelHoop}:{});return C.alignStructure(C.normalizeRoundPart(part),hit,'surface');}/* 2026-12-22 #178 an actuator or a wheel: a plain cylinder on the tapped face (turned with the rotate tool afterwards) */
     if(k==='thruster'){Object.assign(part,{pitch:0,roll:0,taper:0,form:'box',offsetX:0,offsetZ:0});delete part.angles;delete part.skinAsset;return C.alignStructure(part,hit,'surface');/* 2026-12-10 (user「削らずに重ねる」「トレンチの砲列に近い立ち位置」): Core lays it into the face under it, its outer face flush with the skin, cutting nothing (2026-12-08 #81: set on top of the face) */}
     const cap=typeof designPlacementActive==='function'&&designPlacementActive()?designCapability(part):null,mode=cap?.kind==='structure'?(cap.allowedModes.includes(designUI.mode)?designUI.mode:cap.allowedModes[0]):st.surfaceMode;
     if(cap?.kind==='structure'&&['horizontal','vertical'].includes(mode)&&!hit.rootPlane)return designStructureCutPreview(part,hit,mode,designUI.contactSide);
@@ -4114,6 +4114,21 @@ function autosaveShipLength(){
 // 2026-12-08 #81: the size a new shape part is placed with; the thruster keeps its own (two sides and the fixed height).
 // 2026-12-27 (user「このタイプの車輪を作れるようにして」): a wheel with an axle in its middle, or a hoop without one (C.HOOP, part.hoop: its inner diameter as a share of the outer one). sel: of the chosen wheel, else of the next one placed.
 function wheelFormHTML(hoop,d,sel){const p=sel?'e':'s',v=Math.round((hoop||C.HOOP.def)*100);return `<div class="pgroup"><h4>車輪の形</h4>${seg('wheelform',[[p+'axle','車軸のある車輪'],[p+'hoop','フープ・ホイール']],p+(hoop?'hoop':'axle'))}${hoop?`<div class="sliders">${slider(p+'hoop','内径（直径比）',v,C.HOOP.min*100,C.HOOP.max*100,1,hoopOut(hoop,d))}</div><p class="note">中心に車軸の無い輪です。重さと当たり判定は輪の部分だけで、中の空いた所に駆動部や腕を通せます。車体の側面をタップすると、そこで輪の下側を抱える向きに置きます。輪の内側に触れる車輪は、一緒に回る駆動輪になります。</p>`:''}</div>`;}
+// 2026-12-30 (user「赤い格子とクレーンはドック用パーツとして独立化して実装して」; docs/dock-parts-2026-12-30.md) The dock crane's arm (C.CRANE, part.arm). sel: of the chosen crane, else of the next one placed (st.crane).
+const CRANE_KEYS={Len:'length',Thick:'thick',Links:'links',Bend:'bend',Lean:'lean'};
+function newCrane(){if(!st.crane){const p={k:'crane',c:[0,0,0],surfaceNormal:[0,1,0],s:[1,1,1]};C.normalizeRoundPart(p);st.crane={arm:p.arm,s:p.s};}return {k:'crane',c:[0,0,0],surfaceNormal:[0,1,0],...JSON.parse(JSON.stringify(st.crane))};}
+function craneOut(k,v){return k==='Links'?`${Math.round(v)} か所`:k==='Bend'||k==='Lean'?deg(v):fmtM(v);}
+function craneFiguresHTML(p){const q=C.craneFigures(p);return `届く距離 ${fmtM(q.reach)}・つかめる荷 ${num(q.handT)} t・運ぶ量 毎秒 ${num(q.rateTps,1)} t・働く時の電力 ${fW(q.powerW)}`;}
+function craneFormHTML(p,sel){const w=sel?'e':'s',a=C.normalizeArm(p.arm),L=C.craneLength(p),K=C.CRANE,most=Math.max(L,Math.min(K.length[1],(ship?C.designEnvelope(ship).L:600)*.6)),row=(k,label,v,lo,hi,step,top)=>slider(`${w}cr${k}`,label,+v.toFixed(4),lo,hi,step,craneOut(k,v),step===1?1:'any',top??hi);
+ return `<div class="pgroup" data-crane-editor><h4>クレーンの腕</h4><div class="sliders">${row('Len','腕の長さ',L,K.length[0],most,.01,K.length[1])}${row('Thick','腕の太さ',a.slim*L,K.slim[0]*L,K.slim[1]*L,.01)}${row('Links','関節の数',a.links,...K.links,1)}${row('Bend','関節の曲げ',a.bend,...K.bend,1)}${row('Lean','腕の傾き',a.lean,...K.lean,1)}</div><p class="note" data-crane-figures>${craneFiguresHTML(p)}</p><p class="note">絵は止めている時の姿です。つかめる荷と運ぶ量は、腕の太さと長さで決まります。</p></div>`;}
+function craneSet(id,v){const k=id.slice(3),spec={[CRANE_KEYS[k]]:v};if(id[0]==='s'){const p=newCrane();C.craneShape(p,spec);st.crane={arm:p.arm,s:p.s};return p;}editSel(it=>{if(it.k==='crane')C.craneShape(it,spec);});return selItem();}
+function craneSync(p,id){const box=document.querySelector('[data-crane-editor]');if(!box||p?.k!=='crane')return;const L=C.craneLength(p),K=C.CRANE,i=box.querySelector(`[data-sl="${id[0]}crThick"]`),o=$(`#out-${id[0]}crThick`),t=C.normalizeArm(p.arm).slim*L;if(!id.endsWith('Thick')){for(const e of box.querySelectorAll(`[data-sl="${id[0]}crThick"]`)){e.min=K.slim[0]*L;e.max=K.slim[1]*L;e.value=t;}if(o)o.textContent=fmtM(t);}const n=box.querySelector('[data-crane-figures]');if(n)n.textContent=T(craneFiguresHTML(p));}
+// The lattice of a structure (C.TRUSS, part.truss).
+function trussControls(p){
+ if(p.k!=='struct'||p.plate||p.form!=='box'||C.isRoundPart?.(p))return '';const t=C.isTruss(p)?C.normalizeTruss(p.truss):null,q=t&&C.trussNet(p),f=(k,name,v,lo,hi)=>`<label>${name}<input type="number" inputmode="decimal" data-truss-set="${k}" data-truss-host="${p.id}" value="${+v.toFixed(3)}" min="${lo}" max="${hi}" step="any"></label>`;
+ return `<div class="pgroup" data-truss-editor><h4>ドック用の格子</h4><label class="check"><input type="checkbox" data-truss-on="${p.id}"${t?' checked':''}> <span>この構造物を格子にする</span></label>${t?`<p class="note">長さと高さに骨組みを張ります。幅は骨の奥行きです。重さと当たり判定は骨だけで、間は通り抜けられます。</p><div class="plate-fields">${f('pitch','目の大きさ（m）',t.pitch,C.TRUSS.pitch[0],C.TRUSS.pitch[1])}${f('bar','骨の太さ（m）',t.bar,t.pitch*C.TRUSS.bar[0],t.pitch*C.TRUSS.bar[1])}</div><p class="note">縦 ${q.rows} 段・横 ${q.cols} 目</p>`:''}</div>`;
+}
+function setTruss(p,spec){return mutate('ドック用の格子',()=>{for(const [q] of facePlatingLinks(p,'top')){const r=C.setPartTruss(ship,q.id,spec);if(!r.ok)throw Error(r.why);}},'parts');}
 function hoopOut(h,d){return `${Math.round(h*100)}%（リムの厚さ ${fmtM(d*(1-h)/2)}）`;}
 function newShapeSize(){if(st.part==='thruster'){if(!Array.isArray(st.thrusterSize))st.thrusterSize=[...C.THRUSTER.defaultSize];return st.thrusterSize;}/* 2026-12-10 three free sides (2026-12-08 #81: the height was fixed) */if(typeof C!=='undefined'&&C.isRoundPart?.({k:st.part})){st.roundSize??={};return st.roundSize[st.part]??=[...C.ROUND_PARTS[st.part].defaultSize];}/* #178 each round part keeps its own size */return st.structSize;}
 // 2026-12-08 #81: the selected thruster's open face, from the design figures the Worker worked out (S.thrusters; regression review: not sampled
@@ -4187,6 +4202,8 @@ function basePartEditor() {
   let size = '';
   if (C.isShapePart(it) && it.form === 'reference' && C.equipmentSpec(it)) {
     size = `<p class="note tight">${esc(C.equipmentSpec(it).name)}は実寸の機器で、大きさは変えられません（${fmtM(it.s[0])} × ${fmtM(it.s[1])} × ${fmtM(it.s[2])}）。</p>`;
+  } else if (it.k === 'crane') {
+    size = craneFormHTML(it, true);/* 2026-12-30 */
   } else if (C.isRoundPart?.(it)) {
     size = '<div class="sliders">' + shapeDimensionSlider('el','直径',it.s[0],0) + shapeDimensionSlider('eh',it.k==='wheel'?'幅':it.k==='strut'?'長さ':'厚さ',it.s[2],2) + '</div>' + (it.k==='wheel'?wheelFormHTML(it.hoop,it.s[0],true):'');
   } else if (C.isShapePart(it)) {
@@ -4266,7 +4283,7 @@ function baseRenderPanel() {
         h += `<div class="parts">${paletteParts(st.group).map(t => partCard(t, k === t&&!activeEquipment())).join('')}${Object.values(C.EQUIPMENT).filter(d=>d.group===st.group&&!d.catalogHidden).map(d=>equipmentCard(d.id)).join('')}</div>`;
         if (C.isShapeKind(k)) {
           if(k==='struct')h+=sponsonPlacementControls();
-          if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)||k==='thruster'||C.isRoundPart?.({k})?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
+          if(k==='struct'&&isSponsonPlacement())h+=sponsonControls();else if(k==='crane')h+=craneFormHTML(newCrane(),false)+'<p class="note">タップした面に足を据えます。壁、天井、ドック用の格子の面に置けます。向きは置いた後に回転で変えます。</p>';/* 2026-12-30 */else h += `<div class="pgroup sliders"><h4>${isAeroKind(k)||k==='thruster'||C.isRoundPart?.({k})?C.PARTS[k].name+'の大きさ':'構造物の大きさ'}</h4>
             ${(k==='thruster'?[['sl','縦',0],['sw','横',1],['sh','奥行き',2]]:C.isRoundPart?.({k})?[['sl','直径',0],['sh',k==='wheel'?'幅':k==='strut'?'長さ':'厚さ',2]]:[['sl',isAeroKind(k)?'翼弦・前後長':'長さ',0],['sw',isAeroKind(k)?'翼幅・パネル幅':'幅',1],['sh',isAeroKind(k)?'厚さ':'高さ',2]]).map(([id,label,a])=>shapeDimensionSlider(id,label,newShapeSize()[a],a,k==='thruster'?C.THRUSTER.minSide:.02)).join('')}
             ${k==='thruster'||C.isRoundPart?.({k})||['loft', 'roundloft', 'shell', 'arc', 'dish', 'ellipsoid', 'outline', 'airfoil', 'reference'].includes(st.structForm) ? '' : slider('st', '上すぼまり', Math.round(st.structTaper * 100), 0, 80, 1, Math.round(st.structTaper * 100) + '%')}</div>${k==='wheel'?wheelFormHTML(st.wheelHoop,newShapeSize()[0],false):''}
             ${k==='thruster'?`<p class="note">透明な箱を、タップした面から奥行きの分だけ構造物に重ねて置きます（構造物は削りません）。面積×奥行き 1 m³ あたり ${num(C.THRUSTER.supportTPerM3)} t の機体を旋回させます。</p>`:k==='actuator'?'<p class="note">タップした面に半分沈めて据える円形の関節です。外側の面に置いた構造物が、この関節と一緒に動きます。その先にまた関節と構造物を置いて、地面まで届く脚を 2 本以上組むと、地上の公試で歩きます。向きは置いた後に回転で変えます。支えられる重さ・使う電力はまだ計算しません。</p>':k==='strut'?'<p class="note">タップした面から船体の中へ沈めて据える、伸び縮みする円い脚です。着陸する時に外へ伸びて、艦や機体が地面に立ちます。先に置いた足や扉も一緒に出ます。柱を縦につなぐと、入れ子の長い脚になります。重心を囲むように 3 本以上付けてください。支えられる重さは、柱の太さと足の広さで決まります。</p>':k==='traverse'?'<p class="note">タップした面に据える円い台です。上に置いた部品や砲が、左右と上下に一緒に向きます。砲を 1 門ずつ動かす台にも、首にも使えます。動く範囲は、置いた後に「旋回台の動き」で決めます。支えられる重さ・使う電力はまだ計算しません。</p>':k==='wheel'?'<p class="note">タップした面に据える車輪です。車軸は常に車体の左右方向になります。地面に届く車輪が 3 つ以上か、左右に 1 つずつある車両は、地上の公試で走ります（ノズルがある時と、脚で歩ける時を除く）。車輪が大きいほど速くなります。同じグループの部品のうち、車軸を中心に置いたものは一緒に回ります。支えられる重さと使う電力はまだ計算しません。</p>':isAeroKind(k)?'<p class="note">専用パーツを面に据えます。座標指定で翼の付け根やパネルの位置を正確に合わせられます。</p>':'<p class="note">構造物は面の上に3割ほど沈めて据えます。船台構造物で反応炉の張り出しを覆うと露出が減り、縦強度も上がります。</p>'}`;
@@ -5265,7 +5282,8 @@ function carryToPlace() {
     if (spec) { st.group = spec.group; st.part = it.k; st.equipmentId = spec.id; if (it.k === 'engine') st.engineSizes[spec.id] = {d: it.d, engineLength: it.engineLength}; }
     else {
       st.equipmentId = null; st.part = it.k; if (st.tab === 'mod') st.group = C.PARTS[it.k].group;
-      if (C.isRoundPart?.(it)) {(st.roundSize??={})[it.k]=it.s.slice();if(it.k==='wheel')st.wheelHoop=it.hoop||0;}
+      if (it.k==='crane') st.crane={arm:C.normalizeArm(it.arm),s:it.s.slice()};/* 2026-12-30 */
+      else if (C.isRoundPart?.(it)) {(st.roundSize??={})[it.k]=it.s.slice();if(it.k==='wheel')st.wheelHoop=it.hoop||0;}
       else if (C.isShapePart(it)) { st.structWing=it.wing?C.normalizeWing(it.wing):null;st.structOutline=it.outline?.map(q=>q.slice());if(it.k==='wing')st.wingTipSide=C.wingTipSide(it);for(const key of ['panelFrame','panelRib','panelFold','panelKnee','panelBracing','panelSparX'])st[key]=it[key];st.structSize = it.s.slice(); st.structForm = it.form || 'box'; st.structTaper = it.taper || 0; st.structAngles = (it.angles || [0, 0, 0, 0]).slice(); st.structYaw = it.yaw || 0; st.structOffsetX = it.offsetX || 0; st.structOffsetZ = it.offsetZ || 0; if (it.form === 'reference') st.skinAsset = it.skinAsset; }
       else if (it.room && !C.CAPSULE_KINDS.has(it.k)/* 2026-12-06 a reactor room gives its diameter to a new capsule (templateFor) */) st.roomSize = it.room.slice(); else if (it.d) setPSize(it.k, it.d);
       if (['engine','engineCore'].includes(it.k) && it.dir) st.engineDir = it.dir.slice();
@@ -5521,6 +5539,8 @@ function bind() {
         updateHint(); break;
       case 'pcaplen': { const d = pSize(st.part); st.capsuleRatio = d > 0 ? Math.max(1, v / d) : C.CAPSULE_DEFAULT_RATIO; if (out) out.textContent = fmtM(Math.max(d, v)); updateHint(); break; }
       case 'sl': newShapeSize()[0] = v; if (C.isRoundPart?.({k:st.part})) newShapeSize()[1] = v; if (out) out.textContent = fmtM(v); if(st.part==='wheel'&&st.wheelHoop&&$('#out-shoop'))$('#out-shoop').textContent=hoopOut(st.wheelHoop,v); updateHint(); break;
+      case 'scrLen': case 'scrThick': case 'scrLinks': case 'scrBend': case 'scrLean': { const p = craneSet(k, v); if (out) out.textContent = craneOut(k.slice(3), v); craneSync(p, k); updateHint(); break; }/* 2026-12-30 */
+      case 'ecrLen': case 'ecrThick': case 'ecrLinks': case 'ecrBend': case 'ecrLean': live('クレーンの腕', 'parts', () => craneSet(k, v), craneOut(k.slice(3), v)); craneSync(selItem(), k); break;
       case 'shoop': st.wheelHoop = v / 100; if (out) out.textContent = hoopOut(st.wheelHoop, newShapeSize()[0]); break;/* 2026-12-27 */
       case 'ehoop': live('車輪の形', 'parts', () => editSel(it => { if (it.k === 'wheel') it.hoop = C.clamp(v / 100, C.HOOP.min, C.HOOP.max); }), hoopOut(v / 100, selItem()?.s?.[0] || 0)); break;
       case 'sw': newShapeSize()[1] = v; if (out) out.textContent = fmtM(v); updateHint(); break;
@@ -5839,7 +5859,7 @@ function designUIInfoDelete(){
  editDelete();designUI.info=null;designUIPanel();syncHud();refreshOverlay();requestDraw();
 }
 // v24 新規配置 remembers what was last set up for placement in each space and offers it again.
-const DESIGN_NEW_KEYS=['tab','group','part','fit','equipmentId','weaponEntity','weaponMount','userPart','template','structSize','structForm','structPlate','structPlateT','structWing','structYaw','structLight','structTaper','structOutline','structAngles','structOffsetX','structOffsetZ','wheelHoop','skinAsset','roomSize','ped','pedShape','pedSize','gunYaw','gunPitch','lineYaw','linePitch','gunMount','gunSize','launchPitch','engineDir','partTool','fitTool','listPreset','gunPlain','craftLaser'];
+const DESIGN_NEW_KEYS=['tab','group','part','fit','equipmentId','weaponEntity','weaponMount','userPart','template','structSize','structForm','structPlate','structPlateT','structWing','structYaw','structLight','structTaper','structOutline','structAngles','structOffsetX','structOffsetZ','wheelHoop','crane','skinAsset','roomSize','ped','pedShape','pedSize','gunYaw','gunPitch','lineYaw','linePitch','gunMount','gunSize','launchPitch','engineDir','partTool','fitTool','listPreset','gunPlain','craftLaser'];
 function designNewRemember(){if(st.tab==='edit')return;const snap={category:designUI.category,weaponType:designUI.weaponType,weaponOutput:designUI.weaponOutput,st:{}};for(const k of DESIGN_NEW_KEYS)if(st[k]!==undefined)snap.st[k]=structuredClone(st[k]);(designUI.lastNew||(designUI.lastNew={}))[designUI.space]=snap;}
 function designNewRestore(){const snap=designUI.lastNew?.[designUI.space];if(!snap)return false;for(const k of DESIGN_NEW_KEYS){if(k in snap.st)st[k]=structuredClone(snap.st[k]);}designUI.category=snap.category;designUI.weaponType=snap.weaponType;designUI.weaponOutput=snap.weaponOutput;if(st.tab==='mod'&&st.group==='user'&&!userPartFind(st.userPart)){st.group=designUI.space==='exterior'?'shape':'support';designUI.category=designUI.space==='exterior'?'structure':'support';}return true;}
 // The catalogue entry a selected fitting or part is placed again from.
@@ -6484,13 +6504,14 @@ function dsSizes(q){
  const it=q.it;if(selN()>1&&!selSingle())return [];
  if(q.list==='fits')return C.gunSizable?.(it.k)?[{key:'gun',name:'倍率',v:C.gunSizeOf(it),min:1,max:C.GUN_SIZE?.max||8,step:.1}]:[];
  if(C.isHullStructure?.(it)||C.PARTS[it.k]?.fixed)return [];
+ if(it.k==='crane')return [{key:'ecrLen',name:'腕の長さ',v:C.craneLength(it),max:C.CRANE.length[1]},{key:'ecrThick',name:'太さ',v:C.normalizeArm(it.arm).slim*C.craneLength(it)}];/* 2026-12-30 */
  if(Array.isArray(it.s)&&C.isShapePart(it)&&!(it.form==='reference'&&C.equipmentSpec(it))){const name=['長さ','幅','高さ'],round=C.isRoundPart?.(it);return it.s.map((v,i)=>({key:i,name:round?['直径','','厚み'][i]:name[i],v})).filter(r=>r.name);}
  if(Number.isFinite(it.d)&&!it.room&&!(C.equipmentSpec(it)&&it.k!=='engine'))return [{key:'d',name:'直径',v:it.d}];
  return [];
 }
 // The size goes through the edit window's own slider (a control of that name, held up to the panel for a moment), so limits, twins and what hangs on the part follow the same rules.
 function dsSetSize(row,v){
- if(!(v>0)||!dsItem())return;const panel=$('#panel'),i=document.createElement('input');i.type='number';i.step='any';i.min=String(row.min??.02);i.max=String(row.max||C.DESIGN_LIMITS.partSize);i.dataset.sl=row.key==='gun'?'gunSize':row.key==='d'?'ed':['el','ew','eh'][row.key];i.value=String(v);i.hidden=true;
+ if(!(v>0)||!dsItem())return;const panel=$('#panel'),i=document.createElement('input');i.type='number';i.step='any';i.min=String(row.min??.02);i.max=String(row.max||C.DESIGN_LIMITS.partSize);i.dataset.sl=String(row.key).startsWith('ecr')?row.key:row.key==='gun'?'gunSize':row.key==='d'?'ed':['el','ew','eh'][row.key];i.value=String(v);i.hidden=true;
  panel.append(i);i.dispatchEvent(new Event('input',{bubbles:true}));i.remove();
 }
 function dsMoveBy(axis,by){if(!dsItem()||!by)return;st.xf.d=[0,0,0];st.xf.d[axis]=by;xfCommit('move');xfReset();refreshOverlay();}
@@ -8160,7 +8181,7 @@ function engineCoreControls(p,selected,multiple=false){
 }
 function v3PartEditor(){
   let h=basePartEditor(),p=selItem();if(!p||st.sel.list!=='parts')return h;
-  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p)+(typeof clampControls==='function'?clampControls(p):'')+(typeof footingControls==='function'?footingControls(p):'')+(typeof padControls==='function'?padControls(p):''):['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
+  let extra=isAeroKind(p.k)?aeroShapeControls(p,true)+wingControls(p):C.isRoundPart?.(p)?(typeof motionEditorHTML==='function'?motionEditorHTML(p):'')/* 2026-12-24 */+structureFaceArmorControls(p):C.isStructuralPart(p)?structureControls(p,true)+structureZoneFillHTML(p)+structureFaceArmorControls(p)+(typeof clampControls==='function'?clampControls(p):'')+(typeof footingControls==='function'?footingControls(p):'')+(typeof padControls==='function'?padControls(p):'')+(typeof trussControls==='function'?trussControls(p):'')/* 2026-12-30 */:['engine','engineCore'].includes(p.k)?engineControls(p,true):sensorBandControls(p);
   if(C.isSuperweapon(p))extra+=superweaponControls(p);
   else if(C.CAPSULE_KINDS.has(p.k)&&!p.room)extra+=`<div class="pgroup"><h4>カプセルの向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
   else if(C.PARTS[p.k].shape==='cyl')extra+=`<div class="pgroup"><h4>円筒の向き</h4>${seg('partaxis',[['x','前後'],['y','上下'],['z','左右']],Math.abs(p.dir?.[1]||0)>.9?'y':Math.abs(p.dir?.[2]||0)>.9?'z':'x')}</div>`;
@@ -9614,6 +9635,7 @@ function bindStructureFaceArmor(){
  const panel=$('#panel');
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.footingOn,key=t.dataset.footingSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.footingHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
   if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}const c=C.footingOf(p);setFooting(p,on?t.checked?{}:null:key==='off'?{off:v}:{box:c.box.map((x,i)=>i===+key?v:x)});renderPanel();});
+ panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.trussOn,key=t.dataset.trussSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.trussHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v)||!(v>0))){t.reportValidity?.();return;}if(on)setTruss(p,t.checked?{}:null);else setTruss(p,{[key]:v});renderPanel();});/* 2026-12-30 */
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.padOn,key=t.dataset.padSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.padHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
   if(typeof designEntityEditable==='function'&&!designEntityEditable('parts',p)){renderPanel();return;}setPad(p,on?t.checked?{}:null:{[key]:v});renderPanel();});
  panel.addEventListener('change',e=>{const t=e.target,on=t.dataset.clampOn,key=t.dataset.clampSet;if(!on&&!key)return;const p=ship.parts.find(p=>p.id===+(on||t.dataset.clampHost)),v=Number(t.value);if(!p)return;if(key&&(t.value===''||!Number.isFinite(v))){t.reportValidity?.();return;}
