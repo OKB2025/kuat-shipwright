@@ -65,3 +65,8 @@ test('ships that come out one behind the other on one line do not halt in the sa
  const {w,us,e,g,h,home,other,v,right}=world(3,false);for(const u of us)put(g,u,other,[0,0,0]);g.formation='column';put(h,e,home,at(v,4e5,right,0));R.setArrival(w,g.id,{through:true,dest:home});g.sys=null;g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
  assert.ok(us.every(u=>u.emergencyStop!=null),'all are stopped');for(let i=0;i<3;i++)for(let k=0;k<i;k++){const d=C.sub(us[i].pos,us[k].pos),p=us[0].p;assert.ok(Math.abs(C.dot(d,v))>=p.len||Math.abs(C.dot(d,right))>=p.width||Math.abs(d[1])>=p.height,`${i} ${k}: ${d.map(Math.round)}`);}
 });
+test('a ship that has not come out yet is not there to be hit',()=>{
+ const {w,us,u,e,g,h,home,other,v,right}=world(2);for(const x of us)put(g,x,other,[0,0,0]);put(h,e,home,at(v,4e5,right,5000));g.sys=null;g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);
+ const late=us.find(x=>x.warp?.t<0);assert.ok(late,'one is still to come');const before=JSON.stringify([late.sec,late.zi]);const hit=()=>{for(const x of us)x.extra=Object.assign(C.combatIncoming(),{});C.combatAdd(late.extra,late,late.pos,{direct:1e9,shot:1e9});};
+ hit();R.tick(w,.05);assert.ok(late.warp?.t<0);assert.equal(JSON.stringify([late.sec,late.zi]),before,'unhurt');
+});

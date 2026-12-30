@@ -36010,7 +36010,7 @@ function driftTick(w, dt) {
 function applyDamage(w, sys, u, o, dt, s, ctx) {
  // Damage dealt outside the battle model (the bolts of a piloted ship) arrives here.
  if (u.extra) { C.combatMerge(o, u, u.extra); u.extra = null; }
- if (u.judged) o = C.combatIncoming();/* PLAN-020 */
+ if (u.judged || pendingWarp(u) || u.warp && u.hyperImpact) o = C.combatIncoming();/* PLAN-020; 2026-12-31 a ship that has not come out yet is not there to be hit, by a stray shot or a blast either, nor is one that is to run into what stands there before it does */
  C.combatResolve(ctx || combatCtx(w, sys), u, o, dt, s);
 }
 // ---------- disabled ships: scuttle or recover (v17) ----------
