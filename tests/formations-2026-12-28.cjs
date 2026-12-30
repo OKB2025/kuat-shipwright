@@ -101,9 +101,9 @@ test('what fits is counted again only when the ship is known', () => {
  fresh(); run(`voyCadreSave({...cadreCopyOf(voyCadreGet('std:empire:air:mixed')), id: 'w1'}); globalThis.sh = {src: 'save:nowhere', key: 'save:nowhere', air: [], ground: [], carried: []}; R.putShipCadre(sh, voyCadreGet('w1'), {cut: true, fit: (x, k, r) => r.slice(0, 2)}); globalThis.w = R.cadreCopy(voyCadreGet('w1')); w.body.pop(); voyCadreSave(w); R.syncShipCadres([sh], voyCadreGet, voyCadreFit); 1`); assert.equal(J('sh.air.length'), 2); assert.equal(J('sh.cadres.length'), 1);
 });
 
-test('every ship, craft and vehicle of the four navies has a name in katakana or its number', () => {
+test('every ship, craft and vehicle of the four navies has a short name in English', () => {
  for (const f of NAVIES) {
-  for (const n of J(`[...voyStockDesigns().filter(d => voyServes(d, '${f}')).map(d => cadreShipName(d)), ...Object.entries(R.CRAFT).filter(([, c]) => c.example && c.faction === '${f}').map(([k]) => cadreCraftName({craft: k})), ...Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, '${f}')).map(cadreVehName)]`).map(x => x.replace(/<[^>]*>/g, ''))) { assert.doesNotMatch(n, /[a-z]{3}|class/, n); assert.ok(n.length <= 15, 'short enough to stand whole: ' + n); }
+  for (const n of J(`[...voyStockDesigns().filter(d => voyServes(d, '${f}')).map(d => cadreShipName(d)), ...Object.entries(R.CRAFT).filter(([, c]) => c.example && c.faction === '${f}').map(([k]) => cadreCraftName({craft: k})), ...Object.keys(R.VEHICLES).filter(k => R.vehicleServes(k, '${f}')).map(cadreVehName)]`).map(x => x.replace(/<[^>]*>/g, ''))) { assert.doesNotMatch(n, /[\u3040-\u30ff\u3400-\u9fff]|class/, n); assert.ok(n.length <= 24, 'short enough to stand whole: ' + n);/* 2026-12-30 (user「英語で揃えて」) was katakana of 15 letters or fewer; a letter of the alphabet is about half as wide */ }
  }
 });
 
