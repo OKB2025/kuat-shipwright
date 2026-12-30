@@ -922,6 +922,13 @@ const RING_CRANE=(()=>{const v=[],f=[],add=(w,q)=>{const n=v.length;v.push(...w.
  hoop(-1,-.55,.92,1,32);hoop(.55,1,.92,1,32);for(let i=0;i<12;i++)box(-.54,.54,.945,.975,-.03,.03,turn((i+.5)*Math.PI/6));for(let i=0;i<4;i++)box(-1.25,1.25,.985,1.05,-.055,.055,turn((i+.5)*Math.PI/2));box(-1.1,1.1,1.002,1.045,-.12,.12);
  for(const [a,r,u] of [[.4,.46,.45],[1.9,.3,-.4],[3.2,.18,.3],[5,.4,.45]]){const t=turn(a);box(-.2,.2,1-r-.06,.94,-.028,.028,t);box(Math.min(u,u*.3),Math.max(u,u*.3),1-r-.2,1-r-.062,-.018,.018,t);box(u*.6-.18,u*.6+.18,1-r-.24,1-r-.202,-.05,.05,t);}
  return Object.freeze({v,f});})();
+// 2026-12-30 (user「造船のリング型ドックをそのまま複数宇宙に並べる」; docs/fondor-docks-2026-12-30.md) What Fondor's docks are built of (Gfx.yardDock), for any design: the arm that reaches over the ship on a slip (its foot at −x), and a piece of a dock's round body, 22.5 degrees of it: sixteen of them, each turned by as much, close into a ring.
+// Meshes in the frame of their part, as the ring crane.
+const dockMesh=(boxes,sx,sy,sz,cx=0,cy=0)=>{const v=[],f=[];for(const w of boxes){const n=v.length,m=w.length/2;v.push(...w.map(([x,y,z])=>[(x-cx)/sx,(y-cy)/sy,z/sz].map(a=>+a.toFixed(5))));for(let i=0;i<m;i++){const j=(i+1)%m;f.push([n+i,n+j,n+m+j,n+m+i]);}f.push(Array.from({length:m},(_,i)=>n+m-1-i),Array.from({length:m},(_,i)=>n+m+i));}return Object.freeze({v,f});};
+const DOCK_ARM=(()=>{const box=(x0,x1,y0,y1,z0,z1)=>[y0,y1].flatMap(y=>[[x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0]]);
+ return dockMesh([box(-500,480,30,60,-15,15),box(-500,120,-2,26,-24,24),...Array.from({length:7},(_,i)=>box(-400+i*130,-386+i*130,-6,64,-27,27)),box(-500,-420,-40,44,-34,34),box(430,500,20,96,-34,34),box(458,472,-100,20,-4,4),box(446,484,-108,-96,-14,14)],1000,204,68,0,-6);})();
+const DOCK_ARC=(()=>{const N=4,A=Math.PI/16,sector=(r0,r1,y0,y1)=>[y0,y1].flatMap(y=>[...Array.from({length:N+1},(_,i)=>{const a=-A+i*2*A/N;return [Math.cos(a)*r0,y,Math.sin(a)*r0];}),...Array.from({length:N+1},(_,i)=>{const a=A-i*2*A/N;return [Math.cos(a)*r1,y,Math.sin(a)*r1];})]);
+ const x0=1500*Math.cos(A),x1=2640,mid=(x0+x1)/2,L=x1-x0,W=2*2640*Math.sin(A);return {mesh:dockMesh([sector(1500,1730,-150,40),sector(1700,2120,-190,96),sector(2080,2580,-230,150),sector(2520,2640,-160,80),sector(2310,2450,140,212),sector(1830,1880,-280,-180)],L,492,W,mid,-34),ratio:[1,492/L,W/L]};})();
 const LIST_PRESETS=Object.freeze([
  {id:'gunTrack',name:'追尾レーザー砲',sub:'標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m',k:'claser',type:'laser',fit:{boreM:.12,barrelM:3.5,nozzle:'track'}},
  {id:'gunMerge',name:'合成レーザー砲',sub:'2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m',k:'claser',type:'laser',craft:true,fit:{boreM:.12,barrelM:1.9,fire:{hz:1,recoil:true,merge:true}}},
@@ -943,6 +950,8 @@ const LIST_PRESETS=Object.freeze([
  {id:'cargoContainer',name:'貨物コンテナ',sub:'中が貯蔵区画の箱。大きさも中身も選べる',k:'struct',part:{zoneFill:'storage'}},
  {id:'landingPad',name:'離着陸場',sub:'上に艦や機体が降りる構造物',k:'struct',part:{pad:{mpa:100}}},
  {id:'ringCrane',name:'リング型クレーン',sub:'造船台の艦を囲む輪。内側へ腕が伸びる構造物',k:'struct',part:{form:'mesh',s:[20,120,120],mesh:RING_CRANE}},
+ {id:'dockArm',name:'造船台の腕',sub:'岸壁から艦の上へ伸びる起重機の腕。先に操作室と吊り具',k:'struct',part:{form:'mesh',s:[200,41,14],mesh:DOCK_ARM}},
+ {id:'dockArc',name:'弧のドック本体',sub:'輪の16分の1。16個並べるとリング型ドックになる構造物',k:'struct',part:{form:'mesh',s:[400,+(400*DOCK_ARC.ratio[1]).toFixed(1),+(400*DOCK_ARC.ratio[2]).toFixed(1)],mesh:DOCK_ARC.mesh}},
  {id:'ringBombBay',name:'円筒型爆弾倉',sub:'外壁の爆弾投下装置から落とし続ける',k:'bombBay',part:{bayRing:true}},
 ].map(q=>{for(const n of ['fit','part'])if(q[n]){for(const v of Object.values(q[n]))if(v&&typeof v==='object')Object.freeze(v);Object.freeze(q[n]);}return Object.freeze(q);}));
 const listPreset=id=>LIST_PRESETS.find(q=>q.id===id)||null;
@@ -27887,7 +27896,13 @@ function option(raw){if(!raw||typeof raw!=='object'||!WHERE.includes(raw.where))
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;}
 function rng(a){a>>>=0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 // free: [{pos, r}] balls kept free of rocks (the ships already here). rocks: these rocks ([{pos, r}]) and no others.
-function field({seed=1,key='',density='standard',center=[0,0,0],free=[],rocks=null}={}){
+// fixed (2026-12-30, docs/fondor-docks-2026-12-30.md): balls of what is built there ([{pos, r, dock}], Yards.field), in the way as the rocks are, but nothing shoves them or takes anything from them.
+function field({fixed=[],...o}={}){
+ const F=drift(fixed.length?{...o,free:[...(o.free||[]),...fixed.map(q=>({pos:q.pos,r:q.r+400}))]}:o);if(!fixed.length)return F;
+ for(const [i,q] of fixed.entries()){put(F,{id:'dock'+i,pos:q.pos.slice(),r:q.r,dock:q.dock,fixed:true,hurt:0,gone:false});F.R=Math.max(F.R,Math.hypot(q.pos[0]-F.center[0],q.pos[2]-F.center[2]));F.half=Math.max(F.half,Math.abs(q.pos[1]-F.center[1]));}
+ F.fixed=fixed.length;F.left=F.list.length;return F;
+}
+function drift({seed=1,key='',density='standard',center=[0,0,0],free=[],rocks=null}={}){
  const rand=rng(hash('rocks|'+seed+'|'+key)),n=RULES.count[density]||RULES.count.standard,F={center:center.slice(),R:RULES.R,half:RULES.half,density,list:[],grid:new Map(),maxR:0,left:0,events:[],stamp:0};
  if(rocks){rocks.forEach((q,i)=>put(F,{id:'rock'+i,pos:q.pos.slice(),r:q.r,hurt:0,gone:false,shape:i%4,axis:[0,1,0],spin:0,phase:0,tone:.5}));F.left=F.list.length;return F;}
  const gauss=()=>Math.sqrt(-2*Math.log(Math.max(1e-9,rand())))*Math.cos(2*Math.PI*rand()),disc=k=>{const a=rand()*2*Math.PI,d=Math.sqrt(rand())*RULES.R*k;return [Math.cos(a)*d,Math.sin(a)*d];};
@@ -27912,8 +27927,8 @@ function near(F,p,reach){
  return out;
 }
 // The first rock (grown by pad) that the straight way from a towards b meets: {rock, at: metres from a}, or null. A way that starts inside a
-// grown rock is held by it only as it goes further in (it may leave).
-function first(F,a,b,pad=0){
+// grown rock is held by it only as it goes further in (it may leave). loose: what is built there is not looked at.
+function first(F,a,b,pad=0,loose=false){
  if(!F||!F.left)return null;const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],L=Math.hypot(d[0],d[1],d[2]);if(!(L>1e-6))return null;d[0]/=L;d[1]/=L;d[2]/=L;
  // only the piece of the way inside the slab and the ring the rocks lie in
  let t0=0,t1=L;const m=F.maxR+pad,h=F.half+m,y=a[1]-F.center[1];if(Math.abs(d[1])<1e-9){if(Math.abs(y)>h)return null;}else{const p=(-h-y)/d[1],q=(h-y)/d[1];t0=Math.max(t0,Math.min(p,q));t1=Math.min(t1,Math.max(p,q));}
@@ -27921,7 +27936,7 @@ function first(F,a,b,pad=0){
  if(!(t0<t1))return null;const c=RULES.cell,stamp=++F.stamp,n=Math.ceil((t1-t0)/c);let best=null,at=Infinity;
  for(let i=0;i<=n;i++){const t=Math.min(t1,t0+i*c),x=a[0]+d[0]*t,z=a[2]+d[2]*t;if(best&&t-c-m>at)break;
   for(let gx=Math.floor((x-m-c*.5)/c),ex=Math.floor((x+m+c*.5)/c);gx<=ex;gx++)for(let gz=Math.floor((z-m-c*.5)/c),ez=Math.floor((z+m+c*.5)/c);gz<=ez;gz++){const q=F.grid.get(cellKey(gx,gz));if(!q)continue;
-   for(const k of q){if(k.stamp===stamp)continue;k.stamp=stamp;const rx=k.pos[0]-a[0],ry=k.pos[1]-a[1],rz=k.pos[2]-a[2],r=k.r+pad,s=rx*d[0]+ry*d[1]+rz*d[2],e=rx*rx+ry*ry+rz*rz;if(e<=r*r){if(s>0&&at>0){best=k;at=0;}continue;}if(s<=0||s-r>L)continue;const w=e-s*s;if(w>=r*r)continue;const u=s-Math.sqrt(r*r-w);if(u<=L&&u<at){best=k;at=u;}}}}
+   for(const k of q){if(k.stamp===stamp||loose&&k.fixed)continue;k.stamp=stamp;const rx=k.pos[0]-a[0],ry=k.pos[1]-a[1],rz=k.pos[2]-a[2],r=k.r+pad,s=rx*d[0]+ry*d[1]+rz*d[2],e=rx*rx+ry*ry+rz*rz;if(e<=r*r){if(s>0&&at>0){best=k;at=0;}continue;}if(s<=0||s-r>L)continue;const w=e-s*s;if(w>=r*r)continue;const u=s-Math.sqrt(r*r-w);if(u<=L&&u<at){best=k;at=u;}}}}
  return best?{rock:best,at}:null;
 }
 // How far the way from p along the unit direction d is clear of rocks grown by pad, up to max metres.
@@ -27930,11 +27945,106 @@ function mass(k){return 4/3*Math.PI*Math.pow(k.r,3)*RULES.dens;}/* t */
 // The share of a rock that one shot of so many TT removes: all of it from 1 TT on (user「基本TTクラスなら一撃で消える」) and wherever the shot could boil it off.
 function shotShare(k,tt){return tt>=1?1:tt>0?Math.min(1,tt*TT/(mass(k)*1000*RULES.vapour)):0;}
 // A rock takes a share of what it can bear; at 1 it is gone. why: 'gun' | 'missile' | 'beam' | 'ship'.
-function hurt(F,k,share,info={}){if(k.gone||!(share>0))return false;k.hurt+=share;if(k.hurt<1-1e-9)return false;k.gone=true;drop(F,k);F.left--;F.events.push({n:F.evN=(F.evN||0)+1,rock:k,t:info.t??0,why:info.why||'gun',by:info.by??null,from:info.from?info.from.slice():null});if(F.events.length>600)F.events.splice(0,F.events.length-600);return true;}
+function hurt(F,k,share,info={}){if(k.gone||k.fixed||!(share>0))return false;k.hurt+=share;if(k.hurt<1-1e-9)return false;k.gone=true;drop(F,k);F.left--;F.events.push({n:F.evN=(F.evN||0)+1,rock:k,t:info.t??0,why:info.why||'gun',by:info.by??null,from:info.from?info.from.slice():null});if(F.events.length>600)F.events.splice(0,F.events.length-600);return true;}
 // A rock as the collision model sees a hull (Core.hullCollide, hullImpact): a cube of the ball's volume, stone right through.
 function unit(k){if(k.unit)return k.unit;const e=k.r*1.612,m=mass(k);return k.unit={id:k.id,name:'小惑星',rock:k,pos:k.pos,yaw:0,velocity:[0,0,0],info:{mass:m},sec:[1,1,1,1,1],p:{len:e,width:e,height:e,hp:1,modules:[],secMass:[m/5,m/5,m/5,m/5,m/5],maxSpeed:0,turnRate:0}};}
-function move(F,k,pos){drop(F,k);k.pos=pos.slice();enter(F,k);if(k.unit)k.unit.pos=k.pos;}
-return {RULES,DENSITY,WHERE,option,field,near,first,clear,mass,shotShare,hurt,unit,move};
+function move(F,k,pos){if(k.fixed)return;drop(F,k);k.pos=pos.slice();enter(F,k);if(k.unit)k.unit.pos=k.pos;}
+return {RULES,DENSITY,WHERE,option,field,near,first,clear,mass,shotShare,hurt,unit,move,hash,rng};
+})();
+
+// ============================================================
+// Yards: shipyards that stand by themselves about a planet (2026-12-30, user「フォンドアも軌道上の複数の宇宙港…造船のリング型ドックをそのまま複数宇宙に並べる」「もっとまばらに並べて、上下も左右も」「自動生成で点在させる形で」; docs/fondor-docks-2026-12-30.md)
+// They are not listed anywhere: as the rocks of an asteroid field (Rocks: its hash and its rng), where they stand follows from a seed. About the orbit lie `sites` places, each with an arrangement of its own; a battle or a flight is at one of them, which lies over +y. The same place is the same on every machine and every time;
+// at which place a battle is follows from the battle's own seed (site). Any planet gets them by a row in TABLE. What a dock is built of is Gfx's (yardDock); here is what a battle has to know of it: the balls (solids) that fire, sensors and ships meet in Rocks.field, where they neither move nor break.
+// A dock's own frame: x and z in its plane, y away from the planet, or leaning from it; a slip at the bearing a (from +z towards +x) holds a ship with its bow to the middle.
+// ============================================================
+const Yards = (() => {
+'use strict';
+const {Number,Object,Array,Map,String}=globalThis,Infinity=globalThis.Infinity;
+// ★ all of it: no source gives the number or the size of the docks, only that they are dozens that stand apart (the galaxy guide's Fondor). All lengths in km; [least, most]: each place draws its own.
+const RULES = Object.freeze({
+ sites: 12, apart: .42/* rad between two places */, belt: .38/* rad: as far as a place lies off the great circle they follow */, stray: 130/* docks by themselves all about the orbit, between the places */,
+ long: Object.freeze([280, 420]), wide: Object.freeze([110, 180]), tall: Object.freeze([18, 30])/* half of it: over and under the plane the fleets fight on */,
+ groups: Object.freeze([3, 6])/* loose groups, each about a port */, many: Object.freeze([2, 4])/* docks in a group */, flank: Object.freeze([2, 4])/* docks at the fleets' own height to the sides of the battle, to hide and fight behind */, alone: Object.freeze([8, 14])/* docks by themselves */,
+ gap: Object.freeze([15.5, 23])/* the least way between the middles of two of a group, and of any other two */, tilt: .42/* rad: the most they lean */, by: 80/* those within so much can be met in battles */,
+ // what is kept clear for fleets, landings and those that come out of hyperspace: open: nothing at any height nearer than this (sideways) to the middle; ways: the bearings (rad from +z towards +x) of the lines on which fleets stand at first, arrive and meet; lane: nothing nearer than this to them within `reach`, unless it lies over or under them by more than `over`
+ open: 20, ways: Object.freeze([0, .57]), lane: 15, reach: 90, over: 7,
+ kinds: Object.freeze([['pier', .15], ['arc', .27], ['bay', .14], ['half', .12], ['ring', .22], ['great', .10]].map(Object.freeze)),
+});
+// high: m over the ground: the plane the fleets of such a system fight on (Rts.sysHigh), and where a flight about it begins. seed: the planet's own. Every figure of RULES can be set anew here.
+const TABLE = Object.freeze({fondor: Object.freeze({high: 228000, seed: 41})});
+// rim: the inner edge of a dock's body, its outer edge, where the quays end (m). arms: the bearings (degrees) its body covers; slips: the bearings of its slipways; r: a ball about its middle holds all of it.
+const kind = (name, r, rim, arms, slips) => Object.freeze({name, r, rim: Object.freeze(rim), arms: Object.freeze(arms.map(Object.freeze)), slips: Object.freeze(slips), bow: rim[1] + 120}), MID = [1500, 2640, 3900];
+const KINDS = Object.freeze({
+ pier: kind('造船ドック（1基）', 4350, [900, 2040, 3200], [[-38, 38]], [0]),
+ arc: kind('造船ドック', 5200, MID, [[-56, 56]], [-30, 3]),
+ bay: kind('大型造船ドック', 5200, MID, [[-84, 84]], [-60, -20, 20, 60]),
+ half: kind('二連造船ドック', 5200, MID, [[-78, 78], [102, 258]], [-34, 34, 146, 214]),
+ ring: kind('リング型造船ドック', 5200, MID, [[-52, 52], [68, 172], [188, 292]], [-19, 19, 101, 139, 221, 259]),
+ great: kind('大型リング造船ドック', 5700, [2360, 3500, 4760], [[5, 85], [95, 175], [185, 265], [275, 355]], [24, 66, 114, 156, 204, 246, 294, 336]),
+ port: kind('軌道宇宙港', 7100, MID, [], []),
+});
+const D = Math.PI / 180, all = new Map(), rowOf = key => { const k = String(key ?? '').split('#')[0];return Object.hasOwn(TABLE, k) ? TABLE[k] : null; }, setOf = row => row && {...RULES, seed: 1, high: 2e5, ...row};
+// key: a system's, or with the number of a place ('fondor#3'; without one: the first).
+const of = key => rowOf(key), siteOf = key => { const n = parseInt(String(key ?? '').split('#')[1], 10);return n >= 0 ? n : 0; };
+// At which place a battle with that seed is: the key with its number.
+const site = (key, seed) => { const T = setOf(rowOf(key));return T ? String(key).split('#')[0] + '#' + Rocks.hash('yards|' + seed + '|' + key) % T.sites : null; };
+const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], one = q => { const m = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]) || 1;return q.map(k => k / m); };
+// The docks of one place about its own middle, which lies over +y: [{kind, seed, p: middle about the planet's centre (m), F: [x, y, z] its ways there, r, by: whether it can be met in a battle}]. row: as in TABLE.
+function place(row, radius, j) {
+ const T = setOf(row), R = radius + T.high, r = Rocks.rng(Rocks.hash('yards|' + T.seed + '|' + j)), draw = ([a, b]) => a + (b - a) * r(), count = ([a, b]) => a + Math.floor(r() * (b - a + 1)), out = [], set = [];
+ const way = q => { const l = Math.sqrt(q[0] * q[0] + q[2] * q[2]), a = l * 1e3 / R, h = R / 1e3 + q[1], s = l > 0 ? Math.sin(a) / l * h : 0;return [q[0] * s, Math.cos(a) * h, q[2] * s]; }, away = (q, gap) => { const p = way(q);return set.every(o => { const x = o[0] - p[0], y = o[1] - p[1], z = o[2] - p[2];return x * x + y * y + z * z >= gap * gap; }); };
+ const add = (kind, q) => { const p = way(q);set.push(p);out.push(stand(kind, r, p, T));const l = Math.sqrt(q[0] * q[0] + q[2] * q[2]);out[out.length - 1].by = l <= T.by && Math.abs(q[1]) <= 40; };
+ const some = (make, ok) => { for (let k = 0; k < 160; k++) { const q = make();if (ok(q)) return q; } return null; };
+ const long = draw(T.long), wide = draw(T.wide), tall = draw(T.tall), turn = r() * 6.283, c = Math.cos(turn), s = Math.sin(turn), at = (u, y, v) => [u * c + v * s, y, v * c - u * s], off = (r() - .5) * .3 * long;
+ const inside = q => { const u = q[0] * c - q[2] * s, v = q[2] * c + q[0] * s;return Math.abs(u) <= wide / 2 && Math.abs(q[1]) <= tall && Math.abs(v - off) <= long / 2; };
+ const big = 7.1, free = q => { const d = Math.sqrt(q[0] * q[0] + q[2] * q[2]);if (d < T.open + big) return false;return d > T.reach || Math.abs(q[1]) > T.over || T.ways.every(a => Math.abs(q[0] * Math.cos(a) - q[2] * Math.sin(a)) > T.lane + big); };
+ // the groups: the ports first, each in its own part of the length, then what lies about them; then those at the fleets' height; then those that stand alone
+ const n = count(T.groups), heart = [];for (let g = 0; g < n; g++) { const q = some(() => at((r() - .5) * wide * .85, (r() - .5) * 2 * tall * .7, off + long * ((g + r()) / n - .5)), q => free(q) && away(q, 40));if (q) { add('port', q);heart.push(q); } }
+ for (const h of heart) for (let k = count(T.many); k > 0; k--) { const q = some(() => { const a = r() * 6.283, d = T.gap[0] + r() * 15;return [h[0] + Math.cos(a) * d, h[1] + (r() - .5) * tall, h[2] + Math.sin(a) * d]; }, q => inside(q) && free(q) && away(q, T.gap[0]));if (q) add(drawn(r, T), q); }
+ for (let k = count(T.flank); k > 0; k--) { const q = some(() => { const a = r() * 6.283, d = 32 + r() * 28;return [Math.cos(a) * d, (r() - .5) * 5, Math.sin(a) * d]; }, q => free(q) && away(q, T.gap[0]));if (q) add(drawn(r, T), q); }
+ for (let k = count(T.alone); k > 0; k--) { const q = some(() => at((r() - .5) * wide, (r() - .5) * 2 * tall, off + (r() - .5) * long), q => free(q) && away(q, T.gap[1]));if (q) add(drawn(r, T), q); }
+ return out;
+}
+const drawn = (r, T) => { let t = r() * T.kinds.reduce((a, k) => a + k[1], 0);for (const [k, w] of T.kinds) if ((t -= w) < 0) return k;return T.kinds[0][0]; };
+// A dock at p (km about the planet's centre), turned and leaning as the numbers say.
+function stand(kind, r, p, T) { const up = one(p), f = one(Math.abs(up[2]) < .99 ? [up[1], -up[0], 0] : [0, up[2], -up[1]]), g = X(f, up), lean = T.tilt * r(), to = r() * 6.283, turn = r() * 6.283, t = Math.sin(lean), w = up.map((k, i) => k * Math.cos(lean) + (f[i] * Math.cos(to) + g[i] * Math.sin(to)) * t), e = one(X(X(w, f), w)), o = X(e, w), fz = e.map((k, i) => k * Math.cos(turn) + o[i] * Math.sin(turn));
+ return {kind, seed: Math.floor(r() * 1024), p: p.map(k => k * 1e3), F: [X(w, fz), w, fz], r: KINDS[kind].r, by: false}; }
+// The ways of place j about the planet: [x, y (over it), z]; they lie along a great circle, some to one side of it, some to the other.
+function wayOf(T, j) { const r = Rocks.rng(Rocks.hash('yards|' + T.seed + '|way|' + j)), step = 2 * Math.PI / T.sites, room = Math.max(0, step - T.apart), a = j * step + (r() - .5) * room, b = (r() - .5) * 2 * T.belt, u = r() * 6.283, y = [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)], e = one([y[1], -y[0], 0]), o = X(e, y), z = e.map((k, i) => k * Math.cos(u) + o[i] * Math.sin(u));return [X(y, z), y, z]; }
+// All the docks of a planet of that radius as they lie when the key's place is over +y, those of that place first (own: how many): [{i, …}]; null where there are none.
+function list(key, radius) {
+ if (last && last.key === key && last.radius === radius) return last.l;/* asked for every round on its way */const l = made(key, radius);last = {key, radius, l};return l;
+}
+let last = null;
+function made(key, radius) {
+ const row = rowOf(key);if (!row || !(radius > 0)) return null;const T = setOf(row), at = siteOf(key) % T.sites, id = String(key).split('#')[0] + '#' + at + ':' + radius;if (all.has(id)) return all.get(id);
+ const own = place(row, radius, at), A = wayOf(T, at), into = v => A.map(a => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]), out = own.slice();
+ for (let k = 1; k < T.sites; k++) { const j = (at + k) % T.sites, B = wayOf(T, j), go = v => into([0, 1, 2].map(i => B[0][i] * v[0] + B[1][i] * v[1] + B[2][i] * v[2]));for (const d of place(row, radius, j)) out.push({...d, p: go(d.p), F: d.F.map(go), by: false}); }
+ { const r = Rocks.rng(Rocks.hash('yards|' + T.seed + '|stray')), lie = [];for (let k = 0; k < T.stray; k++) { const a = r() * 6.283, b = (r() + r() - 1) * 2.6 * T.belt, h = (radius + T.high) / 1e3 + (r() - .5) * 2 * T.tall[1], d = stand(drawn(r, T), r, [Math.cos(a) * Math.cos(b) * h, Math.sin(b) * h, Math.sin(a) * Math.cos(b) * h], T), n = one(d.p);
+  let ok = lie.every(q => n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < 1 - 5e-5);for (let j = 0; j < T.sites && ok; j++) { const y = wayOf(T, j)[1];ok = n[0] * y[0] + n[1] * y[1] + n[2] * y[2] < 1 - .004; } if (!ok) continue;lie.push(n);out.push({...d, p: into(d.p), F: d.F.map(into)}); } }
+ out.forEach((d, i) => { d.i = i; });out.own = own.length;while (all.size >= 3) all.delete(all.keys().next().value);all.set(id, out);return out;
+}
+// The balls of a dock in its own frame: [x, y, z, r].
+const balls = {};
+function solids(kind) {
+ if (balls[kind]) return balls[kind];const out = [], K = KINDS[kind], r1 = K.rim[1], at = (a, r, y, b) => out.push([Math.sin(a * D) * r, y, Math.cos(a * D) * r, b]);
+ if (kind === 'port') { for (let k = 0; k < 24; k++) at(k * 15 + 7.5, 2380, 0, 330);for (let k = -10; k <= 10; k++) out.push([k * 640, 0, 0, k ? 330 : 640]);for (const s of [1, -1]) for (let k = 0; k < 8; k++) { const a = (k + .5) * 45;out.push([s * 5600 + Math.sin(a * D) * 570, 0, Math.cos(a * D) * 570, 230]); } }
+ else { for (const [a, b] of K.arms) { const n = Math.round((b - a) * D * (r1 - 560) / 508);for (let k = 0; k <= n; k++) at(a + (b - a) * k / n, r1 - 560, -10, 560); }
+  for (const [a, b] of quays(kind)) for (const r of [r1 + 310, r1 + 860]) { const w = (b - a) * D * r, n = Math.max(1, Math.round(w / 760));for (let k = 0; k < n; k++) at(a + (b - a) * (k + .5) / n, r, -70, 430); }
+  for (const a of K.slips) for (const [r, b] of [[K.bow + 480, 230], [K.bow + 1000, 330], [K.bow + 1400, 420]]) at(a, r, 40, b); }
+ return balls[kind] = out;
+}
+// The quays between the slips: [from, to] in degrees. A slip leaves 593 m to each side of the ship's bow.
+function quays(kind) { const K = KINDS[kind], half = Math.asin(593 / K.bow) / D, out = [];for (const [a, b] of K.arms) { let from = a;for (const s of K.slips) { if (s < a || s > b) continue;if (s - half - from > 1.5) out.push([from, s - half]);from = s + half; }if (b - from > 1.5) out.push([from, b]); }return out; }
+// The balls about a battle whose middle lies `up` m over the ground, in its axes (x, y up, z): [{pos, r, dock}].
+function field(key, radius, up, reach) {
+ const l = list(key, radius);if (!l) return [];const C0 = radius + up, out = [];
+ for (const d of l) { if (!d.by || Math.sqrt(d.p[0] * d.p[0] + d.p[2] * d.p[2]) > reach || Math.abs(d.p[1] - C0) > 4e4) continue;
+  for (const [x, y, z, r] of solids(d.kind)) out.push({pos: [0, 1, 2].map(k => d.p[k] + d.F[0][k] * x + d.F[1][k] * y + d.F[2][k] * z - (k === 1 ? C0 : 0)), r, dock: d.i}); }
+ return out;
+}
+return {TABLE, RULES, KINDS, of, site, siteOf, place, list, solids, quays, field};
 })();
 
 // ============================================================
@@ -32725,11 +32835,16 @@ function aiBoarding(w, sys, us) {
 const ROCK = {shot: .35, lookMin: 3500, lookMax: 16000, route: 1.5, slip: 260, log: 20, craftLook: 4, craftMost: 10/* s of its way a craft looks ahead, least and most */, craftTurn: 1/* rad: between them, as long as it takes to turn so far */, craftPad: 150/* m */, craftSpare: 1.4/* times the time it needs to move aside */};
 const rockRecord = key => !!key && Object.hasOwn(SYSTEM_SCENES, key) && (SYSTEM_SCENES[key].asteroids || []).some(a => a.type === 'asteroid_field');
 const rockSystems = sector => sector.systems.filter(x => rockRecord(x.gal));
+// 2026-12-30 (docs/fondor-docks-2026-12-30.md) The shipyards that stand by themselves about a system's planet (Yards), as balls in the battle's frame: ships go round them, fire and sensors end on them, nothing takes them away.
+function docksIn(w, sys) { const s = w.sector?.systems?.[sys];return s?.gal && !s.berth && Yards.of(s.gal) ? Yards.field(dockKey(w, sys), s.planet?.radius || 0, sysHigh(w, sys), DOCKS_REACH) : []; }
+// Among which docks a battle there is: the place follows from the battle's own seed, as its rocks do.
+function dockKey(w, sys) { const g = w.sector?.systems?.[sys]?.gal;return g && !w.sector.systems[sys].berth ? Yards.site(g, w.seed) : null; }
+const DOCKS_REACH = 75000/* m from the middle: a little farther than arrivals stand */;
 function rocksOf(w, sys) {
- if (!w.rockOpt || sys == null) return null;const all = w._rocks || (w._rocks = new Map());if (all.has(sys)) return all.get(sys);
- const scene = systemScene(w, sys), on = w.rockOpt.where === 'all' || rockRecord(scene.key);
+ if (sys == null || !w.rockOpt && !Yards.of(w.sector?.systems?.[sys]?.gal)) return null;const all = w._rocks || (w._rocks = new Map());if (all.has(sys)) return all.get(sys);
+ const scene = systemScene(w, sys), on = !!w.rockOpt && (w.rockOpt.where === 'all' || rockRecord(scene.key)), fixed = docksIn(w, sys);
  const free = on ? systemUnits(w, sys).map(u => ({pos: u.pos.slice(), r: Math.max(...C.hullHalf(u.p)) * Rocks.RULES.clear + 400})) : [];
- const F = on ? Rocks.field({seed: w.seed, key: String(scene.key ?? sys), density: w.rockOpt.density, free}) : null;all.set(sys, F);skyShieldRocks(w, sys);/* 2026-12-27 */return F;
+ const F = on ? Rocks.field({seed: w.seed, key: String(scene.key ?? sys), density: w.rockOpt.density, free, fixed}) : fixed.length ? Rocks.field({rocks: [], fixed}) : null;all.set(sys, F);if (F?.fixed) for (const u of systemUnits(w, sys)) if (Array.isArray(u.pos)) rockArrive(F, u);/* none begins in a dock */skyShieldRocks(w, sys);/* 2026-12-27 */return F;
 }
 // The room a hull needs beside a rock's own radius, moving along dir (unit; none: along its bow): its beam and height, and of its length what lies across the way.
 function rockPad(u, dir = null) { const h = C.hullHalf(u.p), along = dir ? dot(dir, C.bowOf(u)) : 1;return Math.max(h[1], h[2]) * 1.15 + h[0] * (.15 + .9 * Math.sqrt(Math.max(0, 1 - along * along))) + 60; }
@@ -32851,10 +32966,10 @@ function rockCollide(w, sys, F, us, start, inc, dt) {
   // nearest along the way first; a ship thrown back by one rock goes on from there to the next (a flown one is told all of it at once: its bump)
   let P = u.pos, V = u.velocity || [0, 0, 0], met = false;const from = p0;near.sort((x, y) => len(sub(x.pos, from)) - x.r - len(sub(y.pos, from)) + y.r);
   const touch = u.rockAt || {};for (const id of Object.keys(touch)) if (w.time - touch[id] > .6) delete touch[id];/* the rocks it lies against: when last */
-  for (const k of near) { if (k.gone) continue;const c = rockContact(u, p0, P, k);if (!c) continue;met = true;u.rockAt = touch;
-   const rock = Rocks.unit(k), ma = C.hullMass(u), mz = rock.info.mass, ia = 1 / ma, iz = 1 / mz, sum = ia + iz, vn = dot(V, c.n), same = w.time - (touch[k.id] ?? -99) <= .6;touch[k.id] = w.time;
+  for (const k of near) { if (k.gone || k.fixed && u.manual/* the flown one feels the walls themselves (app trialYardHold) */) continue;const c = rockContact(u, p0, P, k);if (!c) continue;met = true;u.rockAt = touch;
+   const rock = Rocks.unit(k), ma = C.hullMass(u), mz = rock.info.mass, ia = 1 / ma, iz = k.fixed ? 0 : 1 / mz, sum = ia + iz, vn = dot(V, c.n), same = w.time - (touch[k.id] ?? -99) <= .6;touch[k.id] = w.time;
    P = add(c.at, c.n, -c.depth * ia / sum);if (vn > 0) V = add(V, c.n, -(1 + C.HULL_HIT.restitution) * vn / sum * ia);if (u.manual && vn > 0) { const b = u.bump || (u.bump = {dp: [0, 0, 0], dv: [0, 0, 0], vn: 0});b.vn = Math.max(b.vn, vn); }
-   if (c.depth * iz / sum > .5) Rocks.move(F, k, add(k.pos, c.n, c.depth * iz / sum));hit.add(u);if (same) continue;/* one blow until they have come apart (a towed ship is drawn on into it, a light rock is pushed along) */
+   if (c.depth * iz / sum > .5) Rocks.move(F, k, add(k.pos, c.n, c.depth * iz / sum));hit.add(u);if (k.fixed || same) continue;/* a dock only stops it: the ball is wider than the walls it stands for *//* one blow until they have come apart (a towed ship is drawn on into it, a light rock is pushed along) */
    rock.yaw = Math.atan2(c.n[2], c.n[0]);const e = {a: u, z: rock, point: c.point, n: c.n, vn: Math.max(0, vn), ma, mz};if (inc.get(u.id)) C.hullImpact(inc.get(u.id), u, rock, e);
    if (e.vn > C.HULL_HIT.min) { u.lastBump = {t: w.time, point: c.point, vn: e.vn, a: u.id, z: k.id, rock: true};if (e.vn > 5 && w.time - (u.rockLog ?? -99) > ROCK.log) { u.rockLog = w.time;blog(w, sys, `${u.name}が小惑星に衝突（相対速度 ${Math.round(e.vn)} m/s）`, u); } }
    if (.5 * ma / (ma + mz) * e.vn * e.vn > Rocks.RULES.shatter) Rocks.hurt(F, k, 1, {t: w.time, why: 'ship', by: u.id, from: u.pos}); }
@@ -37299,7 +37414,7 @@ function campaignRecord(w) {
 }
 
 return {troopCarrier, carrierRows, CADRE_KINDS, cadreCopy, cadreSig, normalizeCadre, putShipCadre, dropShipCadre, cadreRows, cadreShips, putCadreTg, syncShipCadres, syncCadres, freeCadres, BDZ, BDZ_WHY, skyFriend, bdzNeed, bdzCheck, orderBdz, bdzTick, CHALLENGE_FORMAT, CHALLENGE_VERSION, CHALLENGE_MAX, challengeOf, challengeHead, challengeDesigns, challengeIn, guestGround, groundKeysNow, tracMoves, huntTarget, dutyPosts, exampleCraftKeys, setVehicleDuty, rolesOf, DUTY, setCraftDuty, shipConduct, withDoctrine, shipDuty, servesCapital, registerDesignVehicle, landingCraftFor, landerTakes, landersNow, landersGone, craftKeyNow, storedDesignsOut, storedDesignsIn, vehicleKeyNow, factionCraftMix, LOCK_ANSWER, lockResponse, lockMission, identifyCap, SPACE, HYPER_SPACE, AI_SIDESTEP, sceneNoBody, sysNoBody, departureWarning, abortGroupHyperspaceBurst, jumpBarred, sceneInZone, sceneJumpBarred, arriveGroup, groupHyperspaceReadiness, arrivalLine, arrivalOptions, setArrival, systemScene, sceneForKey, sceneParent, spaceAltitude, spaceLayer, spaceInside, spaceClamp, routeItinerary, jumpEstimate, normalizeJumpNavigation, convoyKit, aiPlan, FACTION_FORMAT, FACTION_VERSION, FACTION_ID, BUILTIN_FACTIONS, FACTION_REL, FACTION_PAINTS, FACTION_NAMES, FACTION_EMBLEMS, FACTION_HOME, isCustomFaction, factionBase, normalizeFactionDef, factionDef, registerFaction, unregisterFaction, customFactions, factionOr, factionRelation, rivalOf, factionsJSON, factionsFromJSON, vehicleServes, CAMPAIGN_FORMAT, CAMPAIGN_VERSION, CAMPAIGN_SLOTS, CAMPAIGN_STAGES, CAMPAIGN_STAGE_INFO, CAMPAIGN_OPENING, campaignMap, campaignNew, normalizeCampaign, campaignAdvance, campaignWorld, campaignReported, campaignStand, campaignCharge, campaignBegin, campaignRecord, CAMPAIGN_BUILD, campaignOdds, campaignAssess, campaignBreaks, CAMPAIGN_DOCK, campaignBase, campaignSupplied, campaignOrderBuild, campaignDeliver, CAMPAIGN_PATROL, campaignRoute, campaignUnknown, campaignMeet, campaignHail, campaignAnswer, campaignWatch, CAMPAIGN_REFIT, campaignShips, campaignRefitPrice, campaignSendRefit, campaignJoin, campaignYardDone, campaignYardReturn, campaignRootMark, campaignRootChange, AI_STRATEGY, AIR_DOCTRINES, VICTORY_DEFAULT, normalizeVictory, normalizeDeploy, CRAFT_COST, craftPrice, craftCost, shipCost, fleetCost, SCENARIO_FORMAT, SCENARIO_VERSION, SCENARIO_SIDES, SIDE_CONTROL, normalizeFleet, normalizeSide, normalizeScenario, scenarioJSON, scenarioFromJSON, battleOrbat, scenarioPick, scenarioCosts, scenarioWorld, checkResult, canonGround, DOCTRINE, doctrineOf, shieldFrac, doctrineTarget, aiWing, RULES, TICK, CRAFT, CRAFT_MIX, ROLE_NAME, FACTIONS, SIDE_OF, VEHICLES, COMPANY_TYPES, STORM_REGIMENT, REGIMENT_TEMPLATES, COMPANY_TROOPS, CAPITAL_LENGTH, MAP_LY, GRID_COLS, SECTOR_DEFS, REGIONS, LANE, KIND_NAME, APPROACH, APPROACH_NAME, FORMATIONS, formationKnown, formationName, SLOT_ROLES, SLOT_SIZES, normalizeFormation, groupSlots, formationCheck, formationTemplate, TF, TURN_MODES, SPEEDS, taskForceInfo, slotError, sustainSpeed, deployGroup, groupStations, WING_PHASE, sensorTick, contactOf, gunLockMark, perceivedOrder, sideSeenSystems, contactStage, searchOrder, foilTick, unitSig, unitSens, unitSigma, EMIT_MODES, FOIL_MODES, campaignMoor, RING, ringRadius, ringBerth, ringHold, ringInside, ringIn, ringDepth, ringMouth, ringRoomOff, ringWay, ringKeep, RING_PORT, RING_UNITS, RING_SCENE, RING_HULLS, DOOR, doorOf, doorOpen, doorsIn, doorCut, doorHold, doorKeep, doorReach, doorTick, SCOUT, maySearch, orderRecon, reconTick, reconNext, reconAble, stagingFor, hopS, scoutToSpare, engaged, sensorsOn, foundShip, ownWorld, ENGAGE, contested, engageTick, detect, supplyReach, raidFound, craftThere, shipLost,
-  rocksOf, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
+  rocksOf, dockKey, rockCover, rockSystems, rockClear, rockCollide, rockSteer, craftSteer,
  GROUPING, GROUP_FORM, markScoutAir, SCOUT_AIR, groupLine, nearKind, groupOrder4, groupRow, dealGroups, tgSig, tgMade, markMade, regroup,
  stowBays, shipStow, stir, MISSION, missionGive, missionEnd, missionOn, missionState, afterStep, peaceTick, formationOffsets, formationGaps, assignSlots, pendingWarp, jumpSequence, JUMP_STAGGER, rng, makeSector, sysDistance, routePath, routeCost, pathSeconds, tripSeconds, designInfo, unitDemand, createWorld, isGateStation, gateGroups, gateRole, SKY_GUN, skyGunSpec, skyGunLeft, airBaseAdd, airBaseHit, airBaseOpen, AIR_BASE, homeOf, skyGunAdd, skyGunLose, skyGunMarks, skyGunInfo, skyEye, sightFree, sightBall, skyShieldInit, sysHigh, skyShieldGround, skyShieldLose, skyShieldTick, skyShieldPasses, skyShieldWall, skyShieldHold, skyShieldInfo, skyShieldY, orderGate, orderShield, skyTarget, skyShoot, skyShieldStrike, SKY_FIRE, skyGasShare, orderSky, mooringFor, mooringTaken, mooringStep, mooringTick, depotStart, normalizeOrbat, makeUnit, makeGroup, makeCtg, ctgOf, addSquad, step, tick,
   FO_MISSION, MISSIONS, MISSION_CUES, groundGuns, groundAim, groundGroups, missionNow, missionBar, cleanMission, orderMission, cueMission, missionStep, groupLeft, foundFoes, STANCES, DOCTRINE_PICKS, FLEET_DOCTRINES, STAFF, ACTION_CARDS, FLOW, FLOW_WHENS, FLOW_IFS, FLOW_DOES, FLOW_PORTS, flowKeys, flowDoName, flowNum, flowLink, flowLoose, flowSample, flowOf, cleanFlow, flowTick, cleanFleetDoctrine, fleetDoctrineOf, orderStance, stances: stancesOf, setStance, stanceInfo, setAct, staffFacts, staffTick, draftMissions, cards: cardsOf, playCard, passCard, flankPlace, foeClusters,
