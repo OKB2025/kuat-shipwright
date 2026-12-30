@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),{test}=require('node:test'),fs=require('node:fs'),path=require('node:path');
 const {setup,C,fn,plain}=require('./helpers/immediate-design-ui.cjs');
 const root=path.join(__dirname,'..'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),css=fs.readFileSync(path.join(root,'js/design-ui.css'),'utf8');
-const block=app.slice(app.indexOf('const DS_PAGES='),app.indexOf('// ---- 性能: the hexagon'));
+const block=app.slice(app.indexOf('const DS_ZONED='),app.indexOf('// ---- 性能: the hexagon'));
 function stage(){
  const r=setup();r.context.StrictCore=C;for(const [n,v] of Object.entries({esc:"x=>String(x)",num:"v=>String(v)",CMD_LABEL:"'指揮'",dsOn:'()=>true',dsIcon:"()=>'<svg></svg>'",palIcon:"()=>'<i></i>'",log:'[]',toast:'t=>log.push(t)',armorListHTML:`()=>designUI.space==='exterior'?'<div class="pgroup" id="armor-list">外</div>':''`,syncHud:'()=>{}',refreshOverlay:'()=>{}',requestDraw:'()=>{}',renderPanel:'()=>{}',edName:'g=>g.name',xfCache:'null',voy:'{open:false}',T:'x=>x',xfReset:'()=>{}'}))if(r.run(`typeof ${n}`)==='undefined')r.run(`var ${n}=${v};`);r.run(`
  st.xf={preview:null,d:[0,0,0]};Object.assign(designUI,{layout:'list',drawer:true,armed:false,space:'exterior'});
