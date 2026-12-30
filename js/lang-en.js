@@ -4570,6 +4570,9 @@ root.KS_EN={
  "未着 {0}": "{0} not landed",
  "{0} 部隊を選択中": "{0} units selected",
  "部隊をタップして選び、地図をタップして移動。敵をタップで攻撃。": "Tap a unit to select it, tap the map to move, tap an enemy to attack.",
+ "降下地点：地図のどこでもタップして位置を決め、「作戦開始」を押します。": "Landing zone: tap anywhere on the map to place it, then press Begin Operation.",
+ "そこは遠すぎます": "That is too far away",
+ "そこには降りられません": "No landing is possible there",
  "降下地点：破線の帯（揚陸帯）沿いをタップして位置を決め、「作戦開始」を押します。": "Landing zone: tap along the dashed band (the landing strip) to place it, then press Begin Operation.",
  "航空攻撃の地点をタップ（味方も巻き込みます）": "Tap the air strike point (friendly units are hit too)",
  "攻撃する敵部隊をタップ": "Tap the enemy unit to attack",
@@ -13525,7 +13528,7 @@ Object.assign(root.KS_EN.terms,{
  "平地の押し込み": "Push on the Plain",
  "機動戦": "War of Maneuver",
  "長期戦": "Long War",
- "連隊どうしが6×4 kmの平地で、最長3時間戦う。中隊は、戦う隊、予備、段列の護衛に分かれ、弾と蓄電が減ると交代する。補給、修理、回収をするのは段列の車両だけ。指揮所を失った戦闘団には、新しい命令が届かない。": "Regiments fight on a plain of 6 × 4 km for up to three hours. Companies fight, wait in reserve or guard the trains, and change places when their rounds and charge run low. Only the trains resupply, repair and recover. A battle group without its command post gets no new orders.",
+ "連隊どうしが、端のない平地で最長6時間戦う。中隊は、戦う隊、予備、段列の護衛に分かれ、弾と蓄電が減ると交代する。補給、修理、回収をするのは段列の車両だけ。指揮所を失った戦闘団には、新しい命令が届かない。": "Regiments fight on a plain without an edge for up to six hours. Companies fight, wait in reserve or guard the trains, and change places when their rounds and charge run low. Only the trains resupply, repair and recover. A battle group without its command post gets no new orders.",
  "交代を待つ": "Waiting for Relief",
  "後ろで補給": "Resupplying in the Rear",
  "段列を護衛": "Guarding the Trains",
@@ -13561,13 +13564,13 @@ Object.assign(root.KS_EN.terms,{
  "{0}：{1}と交代するため前へ": "{0}: goes forward to relieve {1}",
  "{0}：補給のため後ろへ下がる": "{0}: goes back to resupply",
  "{0}：補給を終え、予備として待機": "{0}: resupplied, waits as the reserve",
- "6×4 kmの広い平地で、脚のない車両と、それに乗る兵だけで戦う。速い車両は回り込み、離れ、別の敵へ移る。ウォーカーは出ない。": "Vehicles without legs, and the men who ride in them, fight on a wide plain of 6 × 4 km. The fast ones go round the enemy, break off and turn on another. No walkers come.",
+ "開けた平地で、脚のない車両と、それに乗る兵だけで戦う。始まる時、両軍は12 kmほど離れている。速い車両は回り込み、離れ、別の敵へ移る。ウォーカーは出ない。": "Vehicles without legs, and the men who ride in them, fight on an open plain. At the start the two sides are some 12 km apart. The fast ones go round the enemy, break off and turn on another. No walkers come.",
  "強襲": "Assault",
  "斬首作戦": "Decapitation",
- "両軍が全力で地上に並び、正面からぶつかる。隠れて近づくことはできない。": "Both armies stand on the ground at full strength and meet head on. Nobody can approach unseen.",
+ "両軍が全力で地上に並び、正面からぶつかる。始まる時の間は、砲の射程と攻撃側の速さで決まり、5〜12 km。隠れて近づくことはできない。": "Both armies stand on the ground at full strength and meet head on. How far apart they begin, 5 to 12 km, follows from the reach of the guns and the pace of the attacker. Nobody can approach unseen.",
  "両軍が平地で全力を挙げて戦う。バトル・ドロイド戦列連隊を選ぶと、通常より多くの兵力を投入できる。": "Both sides fight with all they have on open, level ground. The Battle Droid Line Regiment can bring more troops than usual.",
- "攻撃側は揚陸艇で降下し、敵陣最奥の目標を奪取する。制限時間の25分以内に、奪取した目標を60秒間連続で保持する。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。帝国は、インペリアル級のストームトルーパー兵団が降りる。": "The attacker lands from its craft and takes the farthest objective. Within the 25 minutes allowed it must hold it for 60 seconds without a break. No more than 900 men, or 2,160 folding droids, can be set down. For a while the garrisons elsewhere do not come. For the Empire the stormtroopers of an Imperial-class ship come down.",
- "攻撃側は揚陸艇で降下し、25分以内に敵陣最奥の司令部を撃破する。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。帝国は、インペリアル級のストームトルーパー兵団が降りる。": "The attacker lands from its craft and has 25 minutes to destroy the enemy headquarters at the farthest place. No more than 900 men, or 2,160 folding droids, can be set down. For a while the garrisons elsewhere do not come. For the Empire the stormtroopers of an Imperial-class ship come down.",
+ "攻撃側は揚陸艇で降下し、敵陣最奥の目標を奪い、60秒間連続で保持する。制限時間は6時間。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。帝国は、インペリアル級のストームトルーパー兵団が降りる。": "The attacker lands from its craft and takes the farthest objective, which it must hold for 60 seconds without a break. It has six hours. No more than 900 men, or 2,160 folding droids, can be set down. For a while the garrisons elsewhere do not come. For the Empire the stormtroopers of an Imperial-class ship come down.",
+ "攻撃側は揚陸艇で降下し、敵陣最奥の司令部を撃破する。制限時間は6時間。一度に降ろせる兵は900名まで（折りたためるドロイドは2160体まで）。ほかの場所の守備隊は、しばらく駆けつけない。帝国は、インペリアル級のストームトルーパー兵団が降りる。": "The attacker lands from its craft and must destroy the enemy headquarters at the farthest place. It has six hours. No more than 900 men, or 2,160 folding droids, can be set down. For a while the garrisons elsewhere do not come. For the Empire the stormtroopers of an Imperial-class ship come down.",
  "部隊は地上に並んでいます。「作戦開始」を押します。": "Your units are drawn up on the ground. Press Begin Operation.",
  "目標を奪取": "Objective seized",
  "敵の司令部を撃破": "Enemy headquarters destroyed",
@@ -14390,8 +14393,8 @@ Object.assign(root.KS_EN.terms,{
  "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
  "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
  "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
- "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は45分。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation within 45 minutes.",
- "攻撃側が揚陸艇で降り、3つの目標を40分以内に次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn within 40 minutes. Air-mobile troops board their craft again after each one and fly on to the next."
+ "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は6時間。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation. It has six hours.",
+ "攻撃側が揚陸艇で降り、3つの目標を次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn. Air-mobile troops board their craft again after each one and fly on to the next."
  });
 })(typeof window==="undefined"?globalThis:window);
 // <ball-gun-size-2026-12-27> A ball gun's size and the single ball ion cannon (docs/ball-gun-size-2026-12-27.md).
