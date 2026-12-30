@@ -25,18 +25,18 @@ const world=(ship,ref,sq,n)=>{const a=plain(data.designs[ship]),b=plain(data.des
  const U=[...w.units.values()],u=U.find(x=>x.side===0),t=U.find(x=>x.side===1);w.groups.get(t.group).sys=u.sys;t.sys=u.sys;t.pos=[u.pos[0]+400000,u.pos[1],u.pos[2]];for(const x of [u,t])R.orderGroup(w,x.group,{type:'hold'});u.p={...u.p,airCtl:999};return {w,u,S:[...w.squads.values()].filter(s=>s.home===u.id)};};
 for(const [ship,ref,sq,n] of [['imperial','lambda_shuttle',2,4],['venator','v_wing_remodel',2,12]])test(`${ref} from ${ship}: folded through the hatch both ways, open in between`,()=>{
  const {w,u,S}=world(ship,ref,sq,n),V=R.RULES.hatchV,share=s=>{const f=R.foldShare(w,s,0);return craft(ref).foldT>0?f.land:f.foil;};let opened=0,shut=0;
- for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});for(let k=0;k<1200&&!S.every(s=>s.state==='out'&&!s.ops);k++){R.tick(w,.25);for(const s of S)if(s.ops?.k==='launch'&&w.time<=s.ops.t0+Math.hypot(s.ops.exit,s.ops.off)/R.launchSpeed(u,R.mouthsOf(u)[s.ops.m])/* 2026-12-28 out at the launch speed */){assert.equal(share(s),0,'folded on the way out');opened++;}}
+ for(const q of w.wings.values())R.orderWing(w,q.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id}/* 2026-12-30 (fixture changed, docs/field-distance-2026-12-30.md): was {type:'auto'}; left to itself a strike waits aboard now while its target is further off than its craft reach, and the enemy here stands 400 km away to be out of the way */);for(let k=0;k<1200&&!S.every(s=>s.state==='out'&&!s.ops);k++){R.tick(w,.25);for(const s of S)if(s.ops?.k==='launch'&&w.time<=s.ops.t0+Math.hypot(s.ops.exit,s.ops.off)/R.launchSpeed(u,R.mouthsOf(u)[s.ops.m])/* 2026-12-28 out at the launch speed */){assert.equal(share(s),0,'folded on the way out');opened++;}}
  assert.ok(opened>0&&S.every(s=>s.state==='out'));for(let k=0;k<80;k++)R.tick(w,.25);if(craft(ref).foldT>0)assert.ok(S.every(s=>share(s)===1),'open once clear');
  else for(const s of S)s.foil=1;/* its S-foils open in a fight */
  for(const q of w.wings.values())q.recall=true;for(let k=0;k<1600&&!S.every(s=>s.state==='docked');k++){R.tick(w,.25);for(const s of S)if(s.ops?.k==='land'){const m=R.mouthsOf(u)[s.ops.m],r=R.launchRail(u,m);if(w.time>=s.ops.t0-Math.hypot(r.exit,r.off)/V+1e-6){assert.ok(share(s)<=1e-6,`folded before the hatch: ${share(s)}`);shut++;}}}
  assert.ok(shut>0&&S.every(s=>s.state==='docked'&&s.n===n),'all are home');
 });
 test('one still opening its wings waits at the gate; one sent out again opens them',()=>{
- const {w,S}=world('imperial','lambda_shuttle',1,2),[s]=S;for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});for(let k=0;k<1200&&!(s.state==='out'&&!s.ops);k++)R.tick(w,.25);for(let k=0;k<80;k++)R.tick(w,.25);
+ const {w,S}=world('imperial','lambda_shuttle',1,2),[s]=S;for(const q of w.wings.values())R.orderWing(w,q.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id});for(let k=0;k<1200&&!(s.state==='out'&&!s.ops);k++)R.tick(w,.25);for(let k=0;k<80;k++)R.tick(w,.25);
  assert.equal(R.foldLeft(w,s),6);s.wf=w.time;s.state='return';assert.ok(R.foldLeft(w,s)<=6);R.tick(w,.25);const f=R.foldShare(w,s,0).land;assert.ok(f<1&&f>.9);s.state='out';R.tick(w,.25);assert.equal(s.wf,null);assert.ok(s.wo);
 });
 test('the battle ends while its S-foils are open: they close on the way home and the squadron lands',()=>{
- for(const ref of ['u_wing','v_19_torrent_remodel']){const {w,S}=world('venator',ref,1,6),[s]=S;assert.ok(craft(ref).heat.T>(R.RULES.gateD-R.RULES.exitD)/R.RULES.hatchV,'slower than the way in');for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});for(let k=0;k<1200&&!(s.state==='out'&&!s.ops);k++)R.tick(w,.25);
+ for(const ref of ['u_wing','v_19_torrent_remodel']){const {w,S}=world('venator',ref,1,6),[s]=S;assert.ok(craft(ref).heat.T>(R.RULES.gateD-R.RULES.exitD)/R.RULES.hatchV,'slower than the way in');for(const q of w.wings.values())R.orderWing(w,q.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id});for(let k=0;k<1200&&!(s.state==='out'&&!s.ops);k++)R.tick(w,.25);
   s.foil=1;const foe=[...w.units.values()].find(x=>x.side===1);foe.sys=null;foe.dead=true;for(let k=0;k<1600&&s.state!=='docked';k++)R.tick(w,.25);assert.equal(s.state,'docked',ref);assert.equal(s.n,6);}
 });
 test('the ships whose planned load was rows of figures hold and launch the designed craft',()=>{
@@ -45,7 +45,7 @@ test('the ships whose planned load was rows of figures hold and launch the desig
   const air=d.plannedAir.filter(r=>r.kind!=='ship').map(r=>({craft:r.design?R.registerDesignCraft(r.design):r.type,n:r.count})),st=R.shipStow(data.designs[k].info,air);assert.ok(st.wings.every(q=>q.unembarked===0&&q.undeployable===0),`${k} ${JSON.stringify(plain(st.wings.map(q=>[q.name,q.count,q.embarked,q.deployable])))}`);}
 });
 test('called back while its wings are opening, they turn back from where they are',()=>{
- const {w,S}=world('imperial','lambda_shuttle',1,1),[s]=S;for(const q of w.wings.values())R.orderWing(w,q.id,{type:'auto'});for(let k=0;k<1200&&!(s.wo&&w.time>s.wo.t0+2);k++)R.tick(w,.25);const was=R.foldShare(w,s,0).land;assert.ok(was>.2&&was<.8);s.state='return';s.ops=null;R.tick(w,.25);assert.ok(s.wf!=null);assert.ok(Math.abs(R.foldShare(w,s,0).land-was)<.15,`${was} ${R.foldShare(w,s,0).land}`);
+ const {w,S}=world('imperial','lambda_shuttle',1,1),[s]=S;for(const q of w.wings.values())R.orderWing(w,q.id,{type:'strike',target:[...w.units.values()].find(x=>x.side===1).id});for(let k=0;k<1200&&!(s.wo&&w.time>s.wo.t0+2);k++)R.tick(w,.25);const was=R.foldShare(w,s,0).land;assert.ok(was>.2&&was<.8);s.state='return';s.ops=null;R.tick(w,.25);assert.ok(s.wf!=null);assert.ok(Math.abs(R.foldShare(w,s,0).land-was)<.15,`${was} ${R.foldShare(w,s,0).land}`);
 });
 test('the battle that counts craft by their profile takes the same box',()=>{
  const s=live('v_wing_remodel'),p=C.fleetProfile(C.computeStats(s),'V',s);assert.deepEqual(plain(p.folded),plain(craft('v_wing_remodel').fold));const plainOne=live('tie_ln_remodel');assert.equal(C.fleetProfile(C.computeStats(plainOne),'T',plainOne).folded,undefined);
