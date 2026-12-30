@@ -1088,6 +1088,27 @@
     "jsonSha256": "03cc0dbcc51b8fc89398ccf86efbe48687ccf5ae24e5491e66bd0d0970364b88"
    }
   },
+  "dreadnaught_katana": {
+   "combat": {
+    "sha256": "57fbe266af2ec3436ddce281401b467dea63361c5d26b58ffa52d9b3c2204f45"
+   },
+   "design": {
+    "sha256": "a080934eec36042dd470776dfc621e95a818ff7c2d2b116410301947bc343b1b",
+    "jsonSha256": "afadd18a6f01b789581d8fededdf6bcba2d14d4b973bbfdd224a467482806dec",
+    "blueprintSha256": "0ebb5304a82c6bf4930bdfc4ac82fa86afedeb739214c112e36414248a6cfa8e"
+   },
+   "prepared": {
+    "sha256": "b09068979f168eb7be0cbefb3bd718057d87b2fb3e9e09b20ca90de883a7c521",
+    "jsonSha256": "da27dac8dd9a32837c492c882801f498372ee4f1de61c8e4066e967e06ee0ddd"
+   },
+   "listing": {
+    "name": "Dreadnought-class Heavy Cruiser (Katana Fleet)",
+    "faction": "republic",
+    "len": 600,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "dreadnaught_vwing": {
    "combat": {
     "sha256": "0e0cee11413b4ed388fa99cf68ae4f74933d7240bd3372169422018802fb16a7"
@@ -1757,6 +1778,27 @@
    },
    "craft": {
     "sha256": "0233cf2ff56e4a36e41a6bcb2f76f6104647f730753a74ae9de4fa60b352429e"
+   }
+  },
+  "katana": {
+   "combat": {
+    "sha256": "9b53ab0c9818bcee397d522f755b34b68ce9bb1524e79e572c1eb9ec5bde37d6"
+   },
+   "design": {
+    "sha256": "20e441435c0ccf47a2acf0e1095ab708ea03119ca7780f1047bddd53ccb6d235",
+    "jsonSha256": "6465f5886674f8209947767320489a85c5cae831be27cca268d54f9a5087197f",
+    "blueprintSha256": "2a748e87966d117091a00458a7b4787aca9b07afc3955ef467048ac5bf60c835"
+   },
+   "prepared": {
+    "sha256": "c00c20c48c22c199c2f02d920f76885f54b92774b77a0ce8a26b9eb239c3d301",
+    "jsonSha256": "61650acd3aeb16c8f5916f9b9ffb80031600babe06645867b4659d6ce0b67c6c"
+   },
+   "listing": {
+    "name": "Katana (Dreadnought-class, Katana Fleet Flagship)",
+    "faction": "republic",
+    "len": 600,
+    "cls": "スター・フリゲート",
+    "craft": false
    }
   },
   "kontos": {

@@ -319,6 +319,12 @@
    "source_sha256": "64b171dd95f60ec6ec37657cc48fb8d64cb75c3b26c13477585fc5e4b28c2cca",
    "source_bytes": 347865
   },
+  "dreadnaught_katana": {
+   "file": "assets/source/examples/dreadnaught_katana.json.gz",
+   "gzip_sha256": "b458932f02921ace227e291261692d71a88143c8020e99a592b6b36b1aa66f03",
+   "source_sha256": "9142b0a8518121a6721858c51f7f1f73ae661a180efecde9ef3e70d7188f9697",
+   "source_bytes": 380264
+  },
   "dreadnaught_vwing": {
    "file": "assets/source/examples/dreadnaught_vwing.json.gz",
    "gzip_sha256": "9f497e2d6bf251a3aef2e6110113a60ac256c9f1ca5c955792eea1afa3c0547e",
@@ -528,6 +534,12 @@
    "gzip_sha256": "d622008d0ab0dd88de7ed81e29f29a78b5bed0d05081cd2fe04acb97e50078d7",
    "source_sha256": "ec94e0e0033ee0b089228c6db4e816fa1d4a265e6aeee1858760f983df1a3a83",
    "source_bytes": 664359
+  },
+  "katana": {
+   "file": "assets/source/examples/katana.json.gz",
+   "gzip_sha256": "d4c83737b38dfdf3f30995ffdf38174fb8e69d3a01b90f9168bcb94df30b3513",
+   "source_sha256": "248532ab627e5925fb9082a9bc63fc8ae54cad21eeb4ba4f9ee12f178453f533",
+   "source_bytes": 380283
   },
   "kontos": {
    "file": "assets/source/examples/kontos.json.gz",
