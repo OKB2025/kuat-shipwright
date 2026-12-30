@@ -21,11 +21,11 @@ test('two even lines of Venators stand and fire for ten minutes, and nobody is l
 });
 
 test('the fire of a ship is what its gas gives for an hour; all it has at an enemy whose field gives way or who is near, and when the player orders an attack', () => {
-  const b = battle([['venator']], [['venator']], 40), [a] = b.us(0), [z] = b.us(1);run(b.w, 60);const g = a.p.systems.laserGasSeconds;assert.ok(a.firingAt === z.id, 'they fire');assert.ok(Math.abs(a.steady - g / L.loadS) < 1e-9, `${a.steady}`);
+  const b = battle([['venator']], [['venator']], 40), [a] = b.us(0), [z] = b.us(1);run(b.w, 60);const g = a.p.systems.laserGasSeconds;assert.ok(a.firingAt === z.id, 'they fire');assert.ok(g > 0 && a.steady >= L.least && a.steady <= L.top, `${a.steady}`);
   z.shield = z.shieldMax * .5;R.tick(b.w, .25);assert.equal(a.steady, 1, 'its field is half gone');z.shield = z.shieldMax;R.tick(b.w, .25);assert.ok(a.steady < 1);
   const at = [...z.pos];z.pos = [a.pos[0] + 4500 * Math.sign(at[0] - a.pos[0]), at[1], a.pos[2]];R.tick(b.w, .25);assert.equal(a.steady, 1, 'he is near');
   const c = battle([['venator']], [['venator']], 40, {ai: [false, true]}), [p] = c.us(0), [q] = c.us(1);run(c.w, 60);assert.ok(p.steady < 1, 'the player\'s own, left to itself');R.orderGroup(c.w, c.G(0)[0].id, {type: 'attack', target: q.id});run(c.w, 5);assert.ok(p.firingAt === q.id && p.steady === 1, 'sent at him');
-  for (const k of ['imperial2', 'venator', 'munificent', 'providence']) { const u = battle([[k]], [['venator']]).us(0)[0], s = u.p.systems.laserGasSeconds;assert.ok(Math.max(L.least, Math.min(1, s / L.loadS)) <= .6, `${k}: ${s}`); }
+  for (const k of ['imperial2', 'venator', 'victory', 'providence']) { const c = battle([[k, k]], [[k, k]]), u = c.us(0)[0];let q = 1;run(c.w, 120, () => { if (u.gunFiredTT > 0) q = Math.min(q, u.steady); });assert.ok(q >= .2 && q <= .5, `${k}: ${q}`); }
 });
 
 test('a ship falls back at half its field, bow to the enemy, beyond his longest guns, and comes again when it is full', () => {
@@ -64,4 +64,18 @@ test('an order of the player\'s is carried out: a group sent at the enemy closes
 test('spent on both sides, or with no field at all, they do not stand out of reach of each other for ever', () => {
   const b = battle([Array(2).fill('venator')], [Array(2).fill('venator')], 22);for (const u of b.w.units.values()) u.laserGas = u.p.systems.laserGasSeconds * .55;let fired = 0;run(b.w, 600, () => { if (b.us(0).some(u => u.firingAt)) fired += .25; });assert.ok(fired > 150 || b.w.events.some(e => /給油/.test(e.text)), `${fired} s of fire`);
   const c = battle([['venator']], [['venator']], 40, {ai: [false, false]});R.orderGroup(c.w, c.G(1)[0].id, {type: 'hold'});for (const u of c.us(0)) { u.shieldMax = 0;u.shield = 0; }run(c.w, 60);assert.ok(c.least() < 15000, `${c.least() | 0} m`);
+});
+
+// The figures above are the short ones of the list (data/fleet.js), without the guns' mounts. The menu's battles load the prepared ones, whose guns are fired one by one: the pace did not reach them, and no test saw it (2026-12-30).
+test('the game\'s own ships, as the menu\'s battles load them, keep the pace too: two to five tenths of all they can fire', () => {
+  const zlib = require('node:zlib');x.READ = u => zlib.gunzipSync(fs.readFileSync(path.join(root, u))).toString();
+  const own = k => { x.K = k;return vm.runInContext(`(() => { const back = (k, v) => v && typeof v === 'object' && !Array.isArray(v) && typeof v.$num === 'string' ? ({NaN, Infinity, '-Infinity': -Infinity})[v.$num] : v, row = YardFleetData.designs[K], f = JSON.parse(READ(row.model.preparedFigures.url), back), p = Core.emptyDesignProfile(f.profile);return {...JSON.parse(JSON.stringify(row)), key: K, p, info: Rts.withDoctrine(Rts.designInfo(f.displayStats, p), row.info?.doctrine)}; })()`, x); };
+  // What two of a kind fire at two others 9 km off from the 20th to the 80th second, in all; `free`: each told to stand and fight where it is, which holds nothing back. The main guns' store, which is gone in a minute or two, is left out.
+  const fired = (k, free) => { const d = own(k);assert.ok(d.p.surface?.mounts?.length > 0, `${k} has its guns' mounts`);
+    const w = R.createWorld({region: 'kuat', sensors: false, seed: 7, designs: [d], sides: [0, 1].map(() => ({faction: 'republic', ai: true})), fleets: [0, 1].map(() => ({ctgs: [{name: 'c', tgs: [{name: 'g', role: 'line', deploy: {sys: 8}, ships: [{design: k}, {design: k}]}]}]}))});
+    const S = [0, 1].map(s => [...w.units.values()].filter(u => u.side === s)), at = [];S.forEach((l, s) => l.forEach((u, i) => { u.pos = [(s ? 1 : -1) * 4500, 0, (i - .5) * 3000];u.yaw = s ? Math.PI : 0;u.velocity = [0, 0, 0];u.order = {...u.order, stow: 'deploy', ...(free ? {type: 'hold'} : {})};delete u.stowed;u.shieldRefill = null;at.push([u, [...u.pos], u.yaw]); }));
+    let n = 0, slow = 0, t = 0;
+    for (let i = 0; i < 320; i++) { for (const [u, p, y] of at) { u.pos = [...p];u.yaw = y;u.velocity = [0, 0, 0];u.shield = u.shieldMax;if (u.mainStore) u.mainStore = 0; }R.tick(w, .25);if (i >= 80) for (const u of S[0]) { n += u.gunFiredTT || 0;t++;slow += u.steady < 1 ? 1 : 0; } }
+    return {n, slow: slow / t}; };
+  for (const k of ['imperial2', 'venator', 'victory']) { const all = fired(k, true), pace = fired(k, false), q = pace.n / all.n;assert.ok(all.n > 0 && all.slow === 0, `${k} without it: ${JSON.stringify(all)}`);assert.ok(pace.slow === 1 && q > .15 && q < .55, `${k} fires ${(q * 100).toFixed(0)} % of all it can`); }
 });
