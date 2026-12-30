@@ -952,13 +952,20 @@ html[lang="en"] .th-sw{font-size:9px;letter-spacing:-.04em}
 /* 2026-12-30 the lanes as light: a dark edge (c), a glow (g, h), the bright thread (l) and streaks running along it (s) */
 .gm-lanes path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.gm-lane.h{stroke:rgba(110,165,255,.22);stroke-width:4}.gm-lane.l{stroke:rgba(172,210,255,.66);stroke-width:1}
 .gm-route.c{stroke:rgba(4,8,20,.36);stroke-width:9}.gm-route.g{stroke:rgba(82,146,255,.24);stroke-width:11}.gm-route.h{stroke:rgba(116,178,255,.5);stroke-width:4.6}.gm-route.l{stroke:rgba(238,247,255,.96);stroke-width:1.5}.gm-route.s{stroke:rgba(255,255,255,.95);stroke-width:2.7;stroke-dasharray:13 9 4 21 20 34 6 15}
+.gm-names{pointer-events:none}
+.gm[data-far="2"] .gs:not(.t1):not(.sel):not(.here) :is(.gs-dk,.gs-dot,.gs-ring,.gs-al){transform:scale(.56)}
+.gm[data-far="2"] .gs:not(.t1):not(.sel):not(.here) .gs-ring{display:none}
+.gm[data-far="2"] .gs.t1:not(.sel):not(.here) :is(.gs-dk,.gs-dot,.gs-ring,.gs-al,.gs-ray){transform:scale(.8)}
+.gm[data-far="2"] .gs-bt{transform:translate(1px,2px) scale(.7)}
+.gm[data-far="2"] .gm-route.c{stroke-width:6}.gm[data-far="2"] .gm-route.g{stroke-width:7}.gm[data-far="2"] .gm-route.h{stroke-width:3}.gm[data-far="2"] .gm-route.l{stroke-width:1.1}.gm[data-far="2"] .gm-route.s{stroke-width:1.8;stroke-dasharray:9 7 3 15 14 24 4 11}.gm[data-far="2"] .gm-lane.h{stroke-width:3}.gm[data-far="2"] .gm-lane.l{stroke-width:.8}
+.gm[data-far="2"] .gm-badge :is(circle,text){transform:scale(.8)}
 .gm-badge circle{fill:#0b1220;stroke:rgba(236,244,255,.92);stroke-width:1.4}.gm-badge text{fill:#eef4ff;font:700 10px var(--font-mono);text-anchor:middle}
 .gm-path{fill:none;stroke:#62d6ff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.92}
 .gs-dk{fill:rgba(4,7,15,.52)}.gs-ray{fill:#fff;fill-opacity:.82}.gs-ring{fill:none;stroke-width:1;stroke-opacity:.72}.gs.approx .gs-ring{stroke-dasharray:2 2.4}
-.gs-n{fill:#e9f0f6;font:600 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.gs.t1 .gs-n{font-weight:700}
+.gs-n{fill:#e9f0f6;font:600 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}.gn.t1 .gs-n{font-weight:700}
 .gs-sub{fill:#ffd391;font:700 12px var(--font-ui);paint-order:stroke;stroke:#05070c;stroke-width:3px;stroke-linejoin:round}
 .gs-sel,.gs-here{fill:none;display:none}.gs.sel .gs-sel{display:inline;stroke:#62d6ff;stroke-width:1.8;stroke-dasharray:3 2.5}.gs.here .gs-here{display:inline;stroke:#ffd391;stroke-width:1.8}
-.gs.sel .gs-n{fill:#c4f1ff;font-size:12px;font-weight:700}.gs.sel .gs-sub{fill:#8fe3ff}.gs.here .gs-n{fill:#ffe2b0;font-size:12px;font-weight:700}
+.gn.sel .gs-n{fill:#c4f1ff;font-size:12px;font-weight:700}.gn.sel .gs-sub{fill:#8fe3ff}.gn.here .gs-n{fill:#ffe2b0;font-size:12px;font-weight:700}
 .gs-bt{fill:#f0a03a;stroke:#05070c;stroke-width:1}.gm[data-gm="trial"] .gs-bt{display:none}
 .gm-era-cw,.gm-th,.gm-thl,.gs-al,.gm-era-key{display:none}.gm[data-era="cw"] .gm-era-cw,.gm[data-era="cw"] .gs-al{display:inline}.gm[data-era="cw"] .gm-era-key{display:flex}
 .gm[data-era="cw"] .gm-th.e-cw,.gm[data-era="cw"] .gm-thl.e-cw,.gm:not([data-era="cw"]) .gm-th.e-gcw,.gm:not([data-era="cw"]) .gm-thl.e-gcw{display:inline}
