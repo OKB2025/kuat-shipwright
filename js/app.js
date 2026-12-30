@@ -10736,7 +10736,7 @@ function trialGroundCut(b){
  b.gnd=t!=null;if(b.gnd)b.pos=tv.add(b.prev,s,t/l);
  if(typeof trialCityOn==='function'&&trialCityOn())trialCityCut(b);
 }
-function trialGroundStrike(b){if(!b.gnd||!(b.life>0))return;b.life=0;if(b.yard)return trialYardStrike(b);if(typeof trialCityStrike==='function'&&(b.bld||trialCityOn()/* 2026-12-25 a great shot into the street clears the houses beside it */))trialCityStrike(b);spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:typeof trialLandUp==='function'?trialLandUp(b.pos,6):tv.norm(b.pos),look:'ground',col:typeof trialLandDust==='function'?trialLandDust(b.pos):null,war:b.kind==='missile'||!!b.msl||!!b.slug}:undefined);}
+function trialGroundStrike(b){if(!b.gnd||!(b.life>0))return;b.life=0;if(b.yard){if(b.lift)b.field=liftStrike(b);/* 2026-12-30 */return trialYardStrike(b);}if(typeof trialCityStrike==='function'&&(b.bld||trialCityOn()/* 2026-12-25 a great shot into the street clears the houses beside it */))trialCityStrike(b);spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:typeof trialLandUp==='function'?trialLandUp(b.pos,6):tv.norm(b.pos),look:'ground',col:typeof trialLandDust==='function'?trialLandDust(b.pos):null,war:b.kind==='missile'||!!b.msl||!!b.slug}:undefined);}
 // The marks stand within the reach of the vehicle's guns (of its missiles, when it has no gun; of a fighter's laser, when it has neither),
 // at the shares of the reach the ships' trial has (9, 14, 20 and 27 km of 40 km), the first straight ahead. A vehicle that drives has the way straight ahead
 // free (2026-12-23: at full throttle it ran into the first one within three seconds): there the first stands beside it, and no other on it.
@@ -11727,7 +11727,7 @@ function trialGunnery(dt){
   if(!b.esc&&liveDt>0&&pq.length&&trialPilotHit(b.prev,liveDt<dt?tv.add(b.prev,b.vel,liveDt):b.pos,pq,b.weight,1,b.hitScale)){b.life=0;continue;}
   if(!b.esc&&trial.escorts?.length){let hitE=null;for(const e of trial.escorts){const sd=tv.sub(b.pos,b.prev),l=tv.len(sd);if(l>0&&trialBoxOnLine({pos:e.pos,rot:e.R,radius:e.p.len*.5,semi:[e.p.len*.5,(e.p.height||e.p.len*.2)*.5,(e.p.width||e.p.len*.5)*.5]},b.prev,tv.scale(sd,1/l),l,1)){hitE=e;break;}}if(hitE){b.life=0;spaceImpact(b.pos,hitE.V,{shield:1},10,{E:b.tt||0,way:tv.norm(b.vel),n:tv.norm(tv.scale(b.vel,-1)),L:hitE.p.len,look:'shield',ion:!!b.ion});if(performance.now()-(trial.ffToast||0)>4000){trial.ffToast=performance.now();toast(`誤射：随伴艦 ${esc(hitE.name)} に命中`);}continue;}}
   for(const t of trial.targets){if(!t.alive||b.life<=0)continue;if(t.ship){const u=t.unit,qs=!b.slug/* solid rounds pass the shields, as missiles do */&&u?.shield>0&&!(trial.craft&&spaceInShell(u,trial.P))&&C.shieldFieldMeets(u,trial.battle?.me?.pos)/* the hemisphere faces the flown ship */;if(qs){const h=shellHitPoint(u,t.pos,t.rot,C.shieldShellSemi(u.p),...wayPast(t,b.prev,b.pos,!!b.beam));if(h&&b.pierce){/* a composite beam: a share of it goes through the field */b.life=0;b.end=nowAt(t,h.shell);const e=boltTT(b,b.end),at=h.hull,way=tv.sub(b.vel,t.vel||[0,0,0]);shipHit(t,at,e*(1-b.pierce),'bolt',b.weight,h.shell,undefined,way,b.wholeTT);shipHit(t,at,e*b.pierce,'missile',0,undefined,undefined,way,b.wholeTT);continue;}if(h){b.life=0;b.end=nowAt(t,h.shell);shipHit(t,h.hull,boltTT(b,b.end),b.ion?'ion':'bolt',b.weight,h.shell,undefined,tv.sub(b.vel,t.vel||[0,0,0]));continue;}}const q=segShip(t,b.prev,b.pos,!!b.beam);if(q&&b.slug&&trialShellDowned(b,u,q,dt)){b.life=0;trialShellBurst(q,b,t.vel);continue;}if(q){b.life=0;b.end=nowAt(t,q);shipHit(t,q,boltTT(b,b.end),b.slug?'missile':b.ion?'ion':'bolt',b.weight,undefined,undefined,tv.sub(b.vel,t.vel||[0,0,0]),b.shotMultiplicity>1&&!b.pd?boltTT(b,b.end)/b.shotMultiplicity/* the plating is met by each of its shots */:b.wholeTT);}continue;}const q=segHit(t,b.prev,b.pos);if(q){b.life=0;b.end=q;hitTarget(t,q,b.weight,b.esc);}}}
- if(trial.ground||trial.low||trial.pat?.port||typeof trialYardOf==='function'&&trialYardOf())for(const b of trial.bolts)trialGroundStrike(b);
+ if(trial.ground||trial.low||trial.pat?.port||typeof trialYardOf==='function'&&trialYardOf()||typeof seaYardOn==='function'&&seaYardOn()/* 2026-12-30 */)for(const b of trial.bolts)trialGroundStrike(b);
  // (a missile homing on a small craft bursts on it)
  for(const m of trial.missiles){const q=m.target;if(pq&&q?.kind&&q.alive&&m.life>0&&trialPilotHit(m.prev,m.pos,[q],1,1.5,1,{tt:m.tt??10,kind:m.ion?'iontorp':'missile'}))m.life=0;}
  if(trial.missiles.length&&typeof rockField==='function'&&rockField())for(const m of trial.missiles)if(m.life>0&&m.prev&&rockShot(m.prev,m.pos,{vel:m.vel||tv.sub(m.pos,m.prev),tt:m.tt??10,ion:!!m.ion}))m.life=0;/* 2026-12-27 */
@@ -11814,7 +11814,7 @@ function trialMissiles(dt,lock){
   let want=m.dir;if(m.target&&m.target.alive&&m.boost<=0){const t=m.target,aimAt=m.aimLocal&&t.rot?tv.add(t.pos,trialApply(t.rot,m.aimLocal)):trialAimAt(t,m.pos)/* #231 a ship: the place the guns are laid on */,rel=tv.sub(aimAt,m.pos),vrel=tv.sub(t.vel,m.base),tgo=tv.len(rel)/Math.max(300,m.s);want=tv.norm(tv.add(rel,vrel,tgo));}
   if(m.boost<=0){const c=C.clamp(tv.dot(m.h,want),-1,1),ang=Math.acos(c),maxA=TRIAL_MSL.turn*step;if(ang>1e-5){const ax=tv.cross(m.h,want),l=tv.len(ax);if(l>1e-9)m.h=tv.norm(trialRot(m.h,tv.scale(ax,1/l),Math.min(ang,maxA)));}}
   m.s=Math.min(TRIAL_MSL.speed,m.s+TRIAL_MSL.accel*step);const velocity=tv.add(m.base,m.h,m.s),distance=tv.len(velocity)*step,travel=Math.min(distance,Math.max(0,m.range-m.traveled));
-  if(distance>0)m.pos=tv.add(m.pos,velocity,step*travel/distance);m.traveled=Math.min(m.range,m.traveled+travel);m.life-=dt;if(m.traveled>=m.range)m.life=0;if(trial.ground||trial.low){trialGroundCut(m);trialGroundStrike(m);}/* #181 */if(typeof trialYardOf==='function'&&trialYardOf()){trialYardCut(m);trialGroundStrike(m);}if(typeof trialSkyCut==='function'&&trialSky()){trialSkyCut(m);trialGroundStrike(m);}if(trial.pat?.port){trialPortCut(m);trialGroundStrike(m);}
+  if(distance>0)m.pos=tv.add(m.pos,velocity,step*travel/distance);m.traveled=Math.min(m.range,m.traveled+travel);m.life-=dt;if(m.traveled>=m.range)m.life=0;if(trial.ground||trial.low){trialGroundCut(m);trialGroundStrike(m);}/* #181 */if(typeof trialYardOf==='function'&&trialYardOf()){trialYardCut(m);trialGroundStrike(m);}if(typeof trialSkyCut==='function'&&trialSky()){trialSkyCut(m);trialGroundStrike(m);}if(trial.pat?.port||typeof seaYardOn==='function'&&seaYardOn()/* 2026-12-30 */){trialPortCut(m);trialGroundStrike(m);}
   if((m.trail-=step)<=0&&m.life>0){m.trail=.05;trial.fx.push({pos:m.pos,vel:m.base,life:.9,max:.9,size:9,col:m.ion?[150,185,235]:[150,160,175]});}
  }
  trial.missiles=trial.missiles.filter(m=>m.life>0);
@@ -11996,7 +11996,7 @@ function trialLoop(now){
  if(dt>0&&typeof fxGreatStep==='function'){fxGreatStep(dt);fxHitStep(dt);fxWoundsQ(dt);hurtStep(dt);wreckReady();}
  if(trial.battle&&!tunnel){spaceAttStep(dt);spaceDeaths();trialSwBeamCheck();}
  trialJumpStep(dt);tunnel=trial.jump?.phase==='tunnel';ph=trial.jump?.phase;
- if(trial.pat)patrolStep(dt,tunnel);if(typeof seaYardStep==='function'){seaYardStep(dt);seaYardServe(dt);}
+ if(trial.pat)patrolStep(dt,tunnel);if(typeof seaYardStep==='function'){seaYardStep(dt);liftStep(dt);seaYardServe(dt);}
  trial.flash=Math.max(0,(trial.flash||0)-dt*2.2);trial.hitFlash=Math.max(0,(trial.hitFlash||0)-dt*1.6);
  trialPoseFoilMounts();
  const d=trial.dust;view.setPoints('trialDust',d.pos,d.col,d.size);trialRenderSets();
@@ -12777,7 +12777,7 @@ function trialGroundHoldBattle(){const B=trial.battle;if(trial.rts||!B?.b||trial
 function spacePlanet(B){if(trialSys().noBody)return null;const low=trial.low&&!trial.rts&&typeof trialOver==='function'&&(trialLandOn()||trialCityOn());return {center:trialApplyT(B.E,tv.scale(B.O,-1)),radius:trialSys().planet.radius,air:typeof trialBodyGone!=='function'||!trialBodyGone(),...(low?{ground:p=>{const w=tv.add(B.O,trialApply(B.E,p));return tv.len(w)-trialSys().planet.radius-trialOver(w);}}:{})};}
 // The battle's missiles end at the ground and at a wall, as the flown ship's do, whoever they are for (they fly through the battle as things of their own; a bolt's hit is decided when it is fired). at: where each was before the step.
 function trialGroundRounds(at){
- const ring=at&&typeof trialYardOf==='function'?trialYardOf():null,port=trial.pat?.port;if(!trial.low&&!ring&&!port||!at)return;const B=trial.battle,w=p=>tv.add(B.O,trialApply(B.E,p));for(const [m,p]of at){if(!(m.n>0)||!(m.life>0)||m.hit>0||!Array.isArray(m.pos))continue;const b={prev:w(p),pos:w(m.pos),life:1,kind:'missile',tt:(m.tt||0)*m.n/* all that are left of the salvo */};if(trial.low)trialGroundCut(b);if(ring)trialYardCut(b,ring);if(port)trialPortCut(b);if(!b.gnd)continue;b.vel=tv.sub(b.pos,b.prev);trialGroundStrike(b);m.life=0;m.n=0;m.lost='spent';}
+ const ring=at&&typeof trialYardOf==='function'?trialYardOf():null,port=trial.pat?.port||typeof seaYardOn==='function'&&seaYardOn();if(!trial.low&&!ring&&!port||!at)return;const B=trial.battle,w=p=>tv.add(B.O,trialApply(B.E,p));for(const [m,p]of at){if(!(m.n>0)||!(m.life>0)||m.hit>0||!Array.isArray(m.pos))continue;const b={prev:w(p),pos:w(m.pos),life:1,kind:'missile',tt:(m.tt||0)*m.n/* all that are left of the salvo */};if(trial.low)trialGroundCut(b);if(ring)trialYardCut(b,ring);if(port)trialPortCut(b);if(!b.gnd)continue;b.vel=tv.sub(b.pos,b.prev);trialGroundStrike(b);m.life=0;m.n=0;m.lost='spent';}
 }
 function trialGroundHoldEscorts(){if(trial.rts||trial.ground||trialSys().noBody)return;for(const e of trial.escorts||[]){if(!Array.isArray(e.pos)||!e.p)continue;const q=trialKeepClear(e.pos,e.V,e.p,e.R||trial.R,e);if(q){e.pos=q.pos;if(q.vel)e.V=q.vel;}}}
 // The air a bolt has come through (t/m²), step by step.
@@ -13147,7 +13147,7 @@ function trialYardDoors(){const Y=trialPort()?trialYardOf():null;if(!Y)return []
 function trialYardKeep(pos,vel,p,R){const Y=trialYardOf();if(!Y)return null;const by=trialYardPush(Y,pos,R||[1,0,0,0,1,0,0,0,1],trialCityBox(p));return by?{pos:tv.add(pos,by),vel:trialYardFree(vel,by)}:null;}
 // A round ends on the first face in its way, the aim is taken at it.
 function trialYardCut(b,Y=trialYardOf()){if(!Y||!(b.life>0)||b.gnd)return;const q=Gfx.yardStruck(Y,b.prev,b.pos,tv.len(tv.sub(b.pos,trial.P))<6000);if(!q)return;b.gnd=b.yard=true;b.yardN=q.n;b.pos=tv.add(b.prev,tv.sub(b.pos,b.prev),q.t);}
-function trialYardStrike(b){spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:b.yardN||tv.scale(tv.norm(b.vel),-1),look:'hull',war:b.kind==='missile'||!!b.msl}:undefined);}
+function trialYardStrike(b){spaceImpact(b.pos,[0,0,0],null,C.clamp(trial.p.len*.08,.6,8),b.vel&&b.tt>0?{E:b.tt,way:tv.norm(b.vel),n:b.yardN||tv.scale(tv.norm(b.vel),-1),look:b.field?'shield':'hull',ion:!!b.ion,war:b.kind==='missile'||!!b.msl}:undefined);}
 function trialYardAhead(at,dir,dist){const Y=trialYardOf(),d=Math.min(dist,2e5);if(!Y||Gfx.yardOff(Y,at)>d)return dist;const q=Gfx.yardStruck(Y,at,tv.add(at,dir,d));return q?q.t*d:dist;}
 // The start over the docks: on the sunlit side, the planet's own light under the ring, looking along it.
 function trialYardStart(s){
@@ -14186,17 +14186,17 @@ function spaceOrders(b){const me=trial.battle?.me;for(const u of b.units){if(u.m
   u.order=foes.length?{...u.order,type:'attack',target:foes[0].id,fire:true,launch:false}:home?{...u.order,type:'escort',target:home.id,fire:true,launch:false}:{...u.order,type:'hold',target:null,fire:true,launch:false};continue;}
  if(u.out)continue;if(me&&!me.dead&&u.team===me.team&&!trial.escortFree&&!trial.rts){u.order={...u.order,type:'escort',target:me.id,fire:true,launch:true};continue;}const foes=b.units.filter(t=>t.team!==u.team&&!t.sortie/* 2026-12-18 #127 (regression review 3): a ship's order is a ship; the battle's craft are met by point defence and the fleet's own craft (Core fleetAirStep) */&&!t.dead&&!t.absent).sort((a,z)=>(!!a.out-!!z.out)||C.len(C.sub(a.pos,u.pos))-C.len(C.sub(z.pos,u.pos)));u.order={...u.order,type:foes.length?'attack':'hold',target:foes[0]?.id,fire:true,launch:true};}}
 // A bolt of the piloted ship lands on the zone (section and face) it struck.
-function spaceDamage(u,tt,kind,q,t,aimK,shotTT,way){const B=trial.battle;if(!B||B.result)return;const shot=shotTT>0?shotTT:tt;/* 2026-12-18 #128 shotTT: the size of one real shot when this call carries several (a point-defence bolt standing for a trench battery's bolts) */tt*=SPACE_RULES.damage;const x=B.extra.get(u.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:B.me?.id};/* v29 a bolt on a craft flying as a ship: Core's craft-scale rule decides whether it goes down */
+function spaceDamage(u,tt,kind,q,t,aimK,shotTT,way,B=trial.battle/* {extra, me}: 2026-12-30 also what is not of the battle (liftStrike) */){if(!B||B.result)return;const own=B===trial.battle;const shot=shotTT>0?shotTT:tt;/* 2026-12-18 #128 shotTT: the size of one real shot when this call carries several (a point-defence bolt standing for a trench battery's bolts) */tt*=SPACE_RULES.damage;const x=B.extra.get(u.id)||{sf:0,hull:0,direct:0,ion:0,ionDirect:0,aim:{},from:null,src:B.me?.id};/* v29 a bolt on a craft flying as a ship: Core's craft-scale rule decides whether it goes down */
  // h: what this hit brings to the armour (hull share plus the part that bypasses shields).
  // v24 Missiles, and a craft's bolts fired from inside the target's shield shell (spaceInShell), strike the hull directly; ion torpedoes are physical
  // rounds that work on the ship itself without the field (docs/shield-deflection-v24.md).
  // 2026-12-04 (physics review; Core combatAddWeapons judges every mount so) a flown ship's guns inside the target's field strike the ship as a
  // craft's do; they met the field from inside it.
- const kind0=kind,inField=!trial.craft&&u.shield>0&&spaceInShell(u,trial.P);if(kind==='bolt'&&(trial.craft||inField))kind='direct';
+ const kind0=kind,inField=own&&!trial.craft&&u.shield>0&&spaceInShell(u,trial.P);if(kind==='bolt'&&(trial.craft||inField))kind='direct';
  // User decision 2026-11-16「シールドは艦の周囲に展開される形で、小型機はその中に入り込んで攻撃できる」: a craft inside the target's
  // shield shell strikes the ship itself with every weapon, its ion guns included (on the ship, as ion torpedoes do);
  // from outside the shell its fire meets the shield like any other.
- if(kind==='ion'&&(trial.craft||inField))kind='iontorp';if(kind!==kind0&&u.shield>0&&!spaceInShell(u,trial.P))kind=kind0;/* no field up: the craft's fire reaches the ship from anywhere, as before (regression review 2026-11-16) */
+ if(kind==='ion'&&(trial.craft||inField))kind='iontorp';if(kind!==kind0&&u.shield>0&&!(own&&spaceInShell(u,trial.P)))kind=kind0;/* no field up: the craft's fire reaches the ship from anywhere, as before (regression review 2026-11-16) */
  let h;if(kind==='ion'){x.sf+=tt;x.hull+=C.COMBAT.ionHull*tt;x.ion+=tt;h=C.COMBAT.ionHull*tt;}else if(kind==='iontorp'){x.ionDirect=(x.ionDirect||0)+tt;h=0;}else if(kind==='missile'||kind==='direct'){x.direct+=tt;h=tt;}else{x.sf+=tt;x.hull+=tt;h=tt;}
  // Each call is one shot of `shot` TT (user decision 2026-11-15「1発ごとに各区画で判断」); combatMerge carries the count.
  if(h>0&&shot>0){x.shotE=(x.shotE||0)+h;x.shotN=(x.shotN||0)+h/shot;}
@@ -23575,20 +23575,68 @@ function seaYardStep() {
 }
 function seaYardDraw() { const Q = trial.seaPort;return Q?.port ? [{key: Q.key, pos: tv.sub(Q.portAt.O, trial.P), rot: Q.portAt.R, glow: 0, hatchOpen: 0, dead: false}] : []; }
 // ---- what a ship is given that lies there ----
+// ---- the elevator under fire (user, 2026-12-30「輸送が止まる」; Core.SkyLift; docs/orbital-elevator-2026-12-30.md) ----
+// Its parts are designs, and what strikes one is reckoned by the battle's own step on a unit of it (spaceDamage, C.fleetTick), in the design's frame, whether the flight is a battle or not. trial.sky2: {gen, sys, night, L, rec: SkyLift's record, units: part -> {b, u, extra, acc, at, ...}, run: [each rail's own time], pace: [0 to 1], cuts, ends}.
+const LIFT_FIRE = Object.freeze({step: .1, brake: 25/* s: how long the cars of a stopped rail take to stand */, calm: 90/* s without a hit after which a whole part is no longer reckoned */});
+function seaYardLift(s = trialSys(), F = seaYardNow(s)) {
+ if (!(SEA_YARD.lift > 0) || !F) return null;let q = trial.sky2;if (q && q.gen === (trial.resetGen || 0) && q.sys === s.key && q.night === F.night) return q;
+ const H = Gfx.harborOf(Galaxy.hash(s.key) % 9973).lift, t = trial.t || 0;return trial.sky2 = {gen: trial.resetGen || 0, sys: s.key, night: F.night, H, L: Gfx.liftOf(SEA_YARD.lift, H.foot), rec: C.SkyLift.fresh(), units: new Map(), run: [t, t, t], pace: [1, 1, 1], was: t, cuts: [], ends: [], gone: new Set()};
+}
+const liftState = () => { const s = trialSys(), q = trial.sky2;return q && q.gen === (trial.resetGen || 0) && q.sys === s.key ? C.SkyLift.state(q.rec) : null; };
+// Which part a place of the harbour's frame (its height over the water) belongs to, and that part's frame: {id, c: its middle, R: its design's axes there}.
+function liftPart(q, p) {
+ const L = q.L, x = p[0] - q.H.at[0], z = p[2] - q.H.at[1], up = [1, 0, 0, 0, 1, 0, 0, 0, 1], along = [0, 1, 0, 0, 0, 1, 1, 0, 0]/* the design's length runs up the column */, mid = h => [q.H.at[0], h, q.H.at[1]];
+ if (p[1] < L.foot + 900) return {id: 'foot', c: mid(L.foot + 450), R: up};if (p[1] > L.top - 840) return {id: 'head', c: mid(L.top - 440), R: [1, 0, 0, 0, -1, 0, 0, 0, -1]};
+ const T = Gfx.LIFT, k = T.r + T.rail + T.car[0], car = Gfx.liftCars(L, q.run).find(c => { if (q.gone.has(c.id) || Math.abs(c.y - p[1]) > T.car[1] + 4) return false;const w = c.a * 2 * Math.PI / 3;return Math.hypot(Math.cos(w) * k - x, Math.sin(w) * k - z) < 42; });
+ if (car) { const w = car.a * 2 * Math.PI / 3;return {id: 'car' + car.id, c: [q.H.at[0] + Math.cos(w) * k, car.y, q.H.at[1] + Math.sin(w) * k], R: along}; }
+ const n = Math.ceil((L.top - L.foot) / T.tie), S = (L.top - L.foot) / n, i = C.clamp(Math.floor((p[1] - L.foot) / S), 0, n - 1);return {id: 'span' + i, c: mid(L.foot + (i + .5) * S), R: along};
+}
+function liftUnit(q, part) {
+ let w = q.units.get(part.id);if (w) { w.c = part.c;return w; }const key = C.SkyLift.DESIGN[C.SkyLift.kindOf(part.id)], p = YardFleetData?.designs?.[key]?.p;if (!p?.modules) return null;
+ const u = C.fleetUnit('lift_' + part.id, key, p, 1);u.name = '軌道エレベータ';u.pos = [0, 0, 0];u.velocity = [0, 0, 0];u.yaw = 0;const b = C.fleetBattle([u], true);b.seed = (Galaxy.hash(part.id) % 9973) + 1;
+ w = {id: part.id, b, u, extra: new Map(), acc: 0, seen: 0, calm: 0, R: part.R, c: part.c, me: {id: 'me', pos: [0, 0, 1e4]}, semi: [p.len / 2, (p.height || p.len) / 2, (p.width || p.len) / 2]};q.units.set(part.id, w);return w;
+}
+// What is left of a round where it lands, as for a ship (trialShots' boltTT).
+const liftShotTT = b => (b.tt || 0) * (b.rule && b.age != null && !b.beam ? C.gunShotShare(b.rule, b.age * b.spd) : 1) * (b.airT > 0 ? C.airShotShare(b.rule?.shotKt || (b.tt || 0) * C.KT_PER_TT, b.airT) : 1);
+// A round that ended at the elevator (trialPortCut) → whether the field of that part stopped it.
+function liftStrike(b) {
+ const s = trialSys(), F = seaYardNow(s), q = seaYardLift(s, F);if (!q) return false;const W = {O: F.O, R: [...F.X, ...F.Y, ...F.Z]}, low = v => [v[0], v[1] + (v[0] * v[0] + v[2] * v[2]) / (2 * s.planet.radius), v[2]], at = low(portIn(W, b.pos)), part = liftPart(q, at), tt = liftShotTT(b);
+ const missile = b.kind === 'missile' || !!b.msl || !!b.slug, kind = missile ? b.ion ? 'iontorp' : 'missile' : b.ion ? 'ion' : 'bolt';if (trial.pat && !b.esc) liftWarn();if (!(tt > 0) || q.rec.down[part.id]) return false;
+ const w = liftUnit(q, part);if (!w) return false;const into = v => trialApplyT(part.R, v), here = into(tv.sub(at, part.c)), way = b.vel && tv.len(b.vel) > 0 ? into(trialApplyT(W.R, tv.norm(b.vel))) : null;
+ w.me.pos = way ? tv.add(here, way, -1e4)/* the field is met where the shot comes from, whoever fired it */ : into(tv.sub(low(portIn(W, trial.P)), part.c));if (!w.u.shieldFace) w.u.shieldFace = tv.norm(tv.sub(w.me.pos, w.u.pos))/* its field stands towards whoever comes near, and turns with them as a ship's does (liftStep) */;w.from = Math.atan2(at[2] - q.H.at[1], at[0] - q.H.at[0]);w.hit = here;w.calm = 0;const field = w.u.shield > 0 && !missile;
+ spaceDamage(w.u, tt, kind, here, {pos: [0, 0, 0], rot: [1, 0, 0, 0, 1, 0, 0, 0, 1], semi: w.semi}, undefined, b.wholeTT > 0 ? Math.min(tt, b.wholeTT) : tt, way, w);return field;
+}
+function liftWarn() { const P = trial.pat;if (P.liftWarned) return;P.liftWarned = true;P.alert = 5;P.alertText = '警告：軌道エレベータに射撃が命中 — 民間の施設は攻撃対象ではありません';toast(P.alertText); }
+function liftBroke(q, w, why) {
+ const had = C.SkyLift.state(q.rec);if (!C.SkyLift.lose(q.rec, w.id, why)) return;const s = trialSys(), F = seaYardNow(s), kind = C.SkyLift.kindOf(w.id), st = C.SkyLift.state(q.rec), h = tv.add(w.c, trialApply(w.R, w.hit)), at = seaYardPlace(F, h, s.planet.radius);
+ if (kind === 'span') q.cuts.push([Math.round(h[1]), +w.from.toFixed(2)]);else if (kind === 'car') q.gone.add(+w.id.slice(3));else q.ends.push(kind);
+ trialExplosion(at, [0, 0, 0], kind === 'car' ? 70 : kind === 'span' ? 260 : 420, false);const text = `軌道エレベータ：${why}。${st.stopped ? '輸送が止まりました' : `輸送は ${Math.round(st.share * 100)}%`}`;if (trial.battle) spaceLog(text);if (st.share < had.share) toast(text);
+}
+function liftStep(dt) {
+ const q = trial.sky2;if (!q || !(dt > 0) || q.gen !== (trial.resetGen || 0) || q.sys !== trialSys().key) return;const st = C.SkyLift.state(q.rec);
+ for (let a = 0; a < 3; a++) { q.pace[a] = C.clamp(q.pace[a] + (st.rails[a] ? 1 : -1) * dt / LIFT_FIRE.brake, 0, 1);q.run[a] += dt * q.pace[a]; }
+ for (const [id, w] of q.units) {
+  if (q.rec.down[id]) { q.units.delete(id);continue; }w.acc += dt;w.calm += dt;
+  while (w.acc >= LIFT_FIRE.step && !q.rec.down[id]) { w.acc -= LIFT_FIRE.step;C.shieldFaceStep(w.b, w.u, LIFT_FIRE.step, w.me.pos);C.fleetTick(w.b, LIFT_FIRE.step, {rules: {...SPACE_RULES, step: LIFT_FIRE.step}, extra: w.extra, boltGuns: null, gravity: false, planet: null, radial: true});w.extra = new Map();const why = C.SkyLift.brokenBy(C.SkyLift.kindOf(id), w.u);if (why) liftBroke(q, w, why); }
+  if (w.calm > LIFT_FIRE.calm && w.u.shield >= (w.u.shieldMax || 0) && !(w.u.fire || []).some(f => f > 0) && w.u.mods.every(m => m >= 1)) q.units.delete(id);
+ }
+}
 // How much the lift brings (t/s): what its cars hold (Gfx.LIFT.car, a load of LOAD t/m³ over the share ROOM of the room in them) over the time one takes up and down. The cranes of the wharf hand on as much.
 const SEA_GIVE = Object.freeze({load: .3, room: .6, speed: 15/* m/s, no faster to be handed anything */, near: 1500/* m from the port */, cranes: 120/* t/s handed over where no lift stands */, foe: 6e4/* m: with an enemy as near nothing is handed over, as in the fleet game */});
-function seaYardRate() { const L = Gfx.LIFT, s = SEA_YARD.lift;if (!(s > 0)) return SEA_GIVE.cranes;const ramp = L.speed / L.acc, turn = 2 * (s / L.speed + ramp + L.stop);return 3 * L.cars * 8 * L.car[0] * L.car[1] * L.car[2] * SEA_GIVE.load * SEA_GIVE.room / turn; }
+function seaYardRate(port = null/* which port: the one at the head of the lift gets only what the lift still brings; the one in the sea has its stores ashore */) { if (!port?.sea && port) { const q = liftState();if (q) return seaYardRate() * q.share; } const L = Gfx.LIFT, s = SEA_YARD.lift;if (!(s > 0)) return SEA_GIVE.cranes;const ramp = L.speed / L.acc, turn = 2 * (s / L.speed + ramp + L.stop);return 3 * L.cars * 8 * L.car[0] * L.car[1] * L.car[2] * SEA_GIVE.load * SEA_GIVE.room / turn; }
 function seaYardServe(dt) {
  const P = trialPortOf(), u = trialSystemsUnit(), S = trial.yardServe, stop = () => { trial.yardServe = null; };if (!(P?.sea || P?.lift || P?.portAt?.lift) || !u || u.dead || !(dt > 0) || typeof R.yardSupply !== 'function') return stop();
  const pad = trial.land?.phase === 'stand' && trial.land.site?.pad != null, near = tv.len(tv.sub(trial.P, P.portAt.O)) < P.port.s.R + SEA_GIVE.near + (trial.p.len || 0) * .5 && tv.len(trial.V) < SEA_GIVE.speed;
  const foe = (pad || near) && trial.battle?.b && !trial.battle.result && trial.battle.b.units.some(x => x.team === 1 && !x.dead && !x.absent && !x.out && !x.trialStatic && tv.len(tv.sub(spaceWorld(x), trial.P)) < SEA_GIVE.foe);if (!(pad || near) || foe) return stop();
- if (!S) { const all = R.yardSupply(u, 0).left;trial.yardServe = {all, left: all, wait: 0, done: !(all > 0)};if (all > 0) toast('修理と補給を始めます。動かずにお待ちください');return; }
- if (S.done || (S.wait += dt) < 1) return;S.left = R.yardSupply(u, seaYardRate() * S.wait).left;S.wait = 0;if (!(S.left > 0)) { S.done = true;toast('修理と補給が終わりました'); }
+ if (!S) { const all = R.yardSupply(u, 0).left;trial.yardServe = {all, left: all, wait: 0, done: !(all > 0)};if (all > 0) toast(seaYardRate(P) > 0 ? '補給を始めます。動かずにお待ちください' : '軌道エレベータが止まっているため、補給できません');return; }
+ if (S.done || (S.wait += dt) < 1) return;const rate = seaYardRate(P);if (!(rate > 0)) { S.wait = 0;return; }S.left = R.yardSupply(u, rate * S.wait).left;S.wait = 0;if (!(S.left > 0)) { S.done = true;toast('補給が終わりました'); }
 }
 // The shipyard has few pads: one that is the only one large enough for the flown ship is kept free for it.
 function seaYardKept(X) { if (!trialLandGear()?.ok) return [];const fit = X.berths.filter(({m}) => trial.p.len <= m.box[0] && (trial.p.width || 0) <= m.box[1]);return fit.length === 1 ? [fit[0].id] : []; }
-const seaYardServeText = () => { const S = trial.yardServe;return S && !S.done && S.all > 0 ? ` · 修理と補給 ${Math.floor(100 * C.clamp(1 - S.left / S.all, 0, 1))}%` : ''; };
-function seaYardMark(items) { const Q = trial.seaPort;if (Q?.port) items.push({id: 'port', pos: tv.add(Q.portAt.O, trialCol(Q.portAt.R, 1), Q.port.s.hy), cls: 'civ', lab: d => `${portWord(Q)} · ${d} km${seaYardServeText()}`}); }
+const seaYardServeText = () => { const S = trial.yardServe;return S && !S.done && S.all > 0 ? ` · 補給 ${Math.floor(100 * C.clamp(1 - S.left / S.all, 0, 1))}%` : ''; };
+// Once it is hurt the elevator has a mark of its own, at the place of the column nearest to the flight.
+function liftMark(items) { const q = trial.sky2, st = q && liftState();if (!st || !(st.share < 1)) return;const s = trialSys(), F = seaYardNow(s), h = C.clamp(tv.dot(tv.sub(trial.P, F.O), F.Y), q.L.foot + 1500, q.L.top - 1500);items.push({id: 'lift', pos: seaYardPlace(F, [q.H.at[0], h, q.H.at[1]], s.planet.radius), cls: 'civ', lab: () => st.stopped ? '軌道エレベータ：輸送停止' : `軌道エレベータ：輸送 ${Math.round(st.share * 100)}%`}); }
+function seaYardMark(items) { liftMark(items);const Q = trial.seaPort;if (Q?.port) items.push({id: 'port', pos: tv.add(Q.portAt.O, trialCol(Q.portAt.R, 1), Q.port.s.hy), cls: 'civ', lab: d => `${portWord(Q)} · ${d} km${seaYardServeText()}`}); }
 // The harbour and the lift as solid things (Gfx.harborStruck, harborPush): {H, O, R} when the line from a to b, or a hull of r m about a, may touch them, or null.
 let seaYardFast = null;
 function seaYardSolid(a, b, r = 0) {
@@ -23599,8 +23647,8 @@ function seaYardSolid(a, b, r = 0) {
 }
 // What the picture needs of the harbour and the lift (Renderer.drawHarbor), about the view's origin.
 function seaYardView() {
- if (!seaYardOn() || typeof Gfx.harborOf !== 'function') return null;const s = trialSys(), F = seaYardNow(s);if (!F || tv.len(tv.sub(trial.P, F.O)) > Gfx.HARBOR.far) return null;const H = Gfx.harborOf(Galaxy.hash(s.key) % 9973), q = H.lift, L = q && SEA_YARD.lift > 0 ? Gfx.liftOf(SEA_YARD.lift, q.foot) : null;
- return {key: s.key + H.key, list: H.list, share: heavyPage() ? .55 : 1, O: tv.sub(F.O, trial.P), X: F.X, Y: F.Y, Z: F.Z, R: s.planet.radius, P: trial.P, kind: s.planet.kind, sun: s.sun, star: s.star ? {dir: s.sun, ang: s.star.ang, color: s.star.color} : null, t: trial.t || 0, lift: L ? {key: L.key, list: L.list, x: q.at[0], z: q.at[1], top: L.top, cars: Gfx.liftCars(L, trial.t || 0)} : null};
+ if (!seaYardOn() || typeof Gfx.harborOf !== 'function') return null;const s = trialSys(), F = seaYardNow(s);if (!F || tv.len(tv.sub(trial.P, F.O)) > Gfx.HARBOR.far) return null;const H = Gfx.harborOf(Galaxy.hash(s.key) % 9973), q = H.lift, D = seaYardLift(s, F), hurt = D && (D.cuts.length || D.ends.length) ? {cuts: D.cuts, ends: D.ends, dark: true} : null, L = q && SEA_YARD.lift > 0 ? Gfx.liftOf(SEA_YARD.lift, q.foot, hurt) : null;
+ return {key: s.key + H.key, list: H.list, share: heavyPage() ? .55 : 1, O: tv.sub(F.O, trial.P), X: F.X, Y: F.Y, Z: F.Z, R: s.planet.radius, P: trial.P, kind: s.planet.kind, sun: s.sun, star: s.star ? {dir: s.sun, ang: s.star.ang, color: s.star.color} : null, t: trial.t || 0, lift: L ? {key: L.key, list: L.list, x: q.at[0], z: q.at[1], top: L.top, cars: Gfx.liftCars(L, D ? D.run : trial.t || 0).filter(c => !D?.gone.has(c.id))} : null};
 }
 // The port on the ground that a ship may come down at: the patrol's, else the yard that stands here.
 const patrolPadPort = () => trial.pat?.ground && trial.pat.port ? trial.pat : trial.seaPort?.port?.ground ? trial.seaPort : null;
@@ -23864,7 +23912,7 @@ function trialPortHold(dt) {
  trial.portWas = trial.P;
 }
 function trialPortKeep(pos, vel, p, R) { const by = trialPortPush(pos, R || [1, 0, 0, 0, 1, 0, 0, 0, 1], trialCityBox(p));return by ? {pos: tv.add(pos, by), vel: trialYardFree(vel, by)} : null; }
-function trialPortCut(b) { if (!(b.life > 0) || b.gnd) return;const q = trialPortStruck(b.prev, b.pos);if (!q) return;b.gnd = b.yard = true;b.yardN = q.n;b.pos = tv.add(b.prev, tv.sub(b.pos, b.prev), q.t); }
+function trialPortCut(b) { if (!(b.life > 0) || b.gnd) return;const q = trialPortStruck(b.prev, b.pos);if (!q) return;b.gnd = b.yard = true;b.yardN = q.n;if (q.word === '軌道エレベータ') b.lift = true;b.pos = tv.add(b.prev, tv.sub(b.pos, b.prev), q.t); }
 function trialPortAhead(at, dir, dist) { const d = Math.min(dist, 2e5), q = trialPortStruck(at, tv.add(at, dir, d));return q ? q.t * d : dist; }
 function trialPortEye(c) { const P = trialPortOf();if (!(P && tv.len(tv.sub(trial.P, P.portAt.O)) <= P.port.s.R + c.r * 2) && !(typeof seaYardSolid === 'function' && seaYardSolid(trial.P, trial.P, c.r * 2))) return;const a = tv.add(trial.P, c.target), e = view.eye(), d = tv.sub(tv.add(trial.P, e), a), l = tv.len(d), q = l > 0 ? trialPortStruck(a, tv.add(a, d, 1 + 2 / l)) : null;if (q && q.t > 0 && q.t < 1) c.target = tv.add(c.target, d, -(1 - q.t) - 2 / l); }
 // A bolt or missile of ours that strikes a civilian ship: on its faces like any other, or, as the fleet's table gives none, on the ellipsoid of its size (#231). a0→a1 is its path: the ship has moved in it as well (c.pos: its place at the end of the frame). dt, end: how long before the end of the frame it was at a0, and at a1.
@@ -23898,7 +23946,7 @@ function patrolDraw() {
 }
 // HUD brackets: 民間 with the class, name and range; hulks left by a fight in grey.
 function patrolMarks(items) {
- const Q = trial.pat;if (Q.port) items.push({id: 'port', pos: tv.add(Q.portAt.O, trialCol(Q.portAt.R, 1), Q.port.s.hy), cls: 'civ', lab: d => `${portWord(Q)} · ${d} km · 停泊 ${Q.moored} 隻${seaYardServeText()}`});
+ const Q = trial.pat;liftMark(items);if (Q.port) items.push({id: 'port', pos: tv.add(Q.portAt.O, trialCol(Q.portAt.R, 1), Q.port.s.hy), cls: 'civ', lab: d => `${portWord(Q)} · ${d} km · 停泊 ${Q.moored} 隻${seaYardServeText()}`});
  for (const c of trial.pat.civ) {
   if (c.gone || !c.vis || c.pc?.st === 'berth' && tv.len(tv.sub(c.pos, trial.P)) > 2500/* the port's own mark says how many lie there */) continue;
   if (c.kind === 'civ') items.push({id: 'p' + c.id, pos: c.pos, cls: 'civ' + (c.hits ? ' hit' : ''), lab: d => `民間 ${c.tag}「${c.name}」 · ${d} km${c.hits ? ' · 被弾' : ''}`});
@@ -24019,7 +24067,7 @@ function patrolArrive() {
 }
 window.__patrol = {get pat() { return trial.pat; }, force(sec = 0) { const P = trial.pat;if (P) P.encAt = trial.t + sec; return !!P; }, spawn: (route, present) => { const P = trial.pat, keys = P?.civKeys.filter(k => fleet.assets.has(k)) || []; return keys.length ? patrolCivSpawn(keys, route, present)?.name : null; }, dissolve: () => patrolBattleDissolve(),
  // (tests) the flight's clock run on without drawing, as trialLoop would, in steps of dt
- run(sec, dt = .05) { for (let t = 0; t < sec && trial.on; t += dt) { if (trial.cine) { trial.cine.t += dt; if (trial.cine.t >= trial.cine.dur) spaceCineEnd(); } const ph = trial.jump?.phase, tunnel = ph === 'tunnel'; escortsStep(dt); if (!tunnel) { if (trialCoasting()) trialSublight(dt); else if (ph !== 'exit' && ph !== 'brake') trialStep(dt); if (trial.battle) {trialSwSyncFrame();spaceStep(dt);} spaceBolts(dt); trialFxStep(dt); trialWrecksStep(dt); } if (trial.ruins) trialRuinsStep(dt); deathStep(dt); trialPuffStep(dt); fxGreatStep(dt); fxHitStep(dt); fxWoundsQ(dt); wreckReady(); trialJumpStep(dt);if (trial.battle && !tunnel) { spaceAttStep(dt); spaceDeaths(); } patrolStep(dt, tunnel);seaYardStep(dt);seaYardServe(dt); } return +trial.t.toFixed(1); }};
+ run(sec, dt = .05) { for (let t = 0; t < sec && trial.on; t += dt) { if (trial.cine) { trial.cine.t += dt; if (trial.cine.t >= trial.cine.dur) spaceCineEnd(); } const ph = trial.jump?.phase, tunnel = ph === 'tunnel'; escortsStep(dt); if (!tunnel) { if (trialCoasting()) trialSublight(dt); else if (ph !== 'exit' && ph !== 'brake') trialStep(dt); if (trial.battle) {trialSwSyncFrame();spaceStep(dt);} spaceBolts(dt); trialFxStep(dt); trialWrecksStep(dt); } if (trial.ruins) trialRuinsStep(dt); deathStep(dt); trialPuffStep(dt); fxGreatStep(dt); fxHitStep(dt); fxWoundsQ(dt); wreckReady(); trialJumpStep(dt);if (trial.battle && !tunnel) { spaceAttStep(dt); spaceDeaths(); } patrolStep(dt, tunnel);seaYardStep(dt);liftStep(dt);seaYardServe(dt); } return +trial.t.toFixed(1); }};
 
 // From the drawing board: the order of battle, with the design on the board added to a task group.
 async function voyOpenWithCurrent() {
