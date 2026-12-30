@@ -54,7 +54,7 @@ test('a craft saved before its hinges were told of is given them; a row that can
 });
 test('the texts with figures are there in English',()=>{
  const y=vm.createContext({console,Intl,navigator:{language:'en-US'}});y.window=y;for(const f of ['js/lang-en.js','js/i18n.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),y,{filename:f});vm.runInContext("KSI18n.setLanguage?.('en')",y);
- for(const s of ['Sフォイル 780 km/hまで','Sフォイルの限界','開閉は時速730 kmまで','開いたままは時速890 kmまで','開閉730・開890 km/hまで','左翼 #1：風圧でSフォイルが固着（12% 展開）','左翼 #1：風圧でSフォイルが破損・固着','左翼 #1：風圧でSフォイルを失った','速すぎます：時速810 kmまで落とさないと、Sフォイルが風圧で壊れます','固着：時速890 kmまで','固着'])assert.doesNotMatch(vm.runInContext(`KSI18n.t(${JSON.stringify(s)},'en')`,y).replace('左翼',''),/[ぁ-んァ-ヶ一-龠]/,s);
+ for(const s of ['Sフォイル 780 km/hまで','Sフォイルの限界','開閉は時速730 kmまで','開いたままは時速890 kmまで','開閉730・展開890 km/hまで','左翼 #1：風圧でSフォイルが固着（12% 展開）','左翼 #1：風圧でSフォイルが破損・固着','左翼 #1：風圧でSフォイルを失った','速すぎます：時速810 kmまで落とさないと、Sフォイルが固着・破損します','固着：時速890 kmまで','固着'])assert.doesNotMatch(vm.runInContext(`KSI18n.t(${JSON.stringify(s)},'en')`,y).replace('左翼',''),/[ぁ-んァ-ヶ一-龠]/,s);
 });
 test('the screen has the colours of the limit, a chip and a row for it',()=>{
  const page=fs.readFileSync(path.join(root,'index.html'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.match(page,/\.foil-limit\.near\{[^}]*\}\.foil-limit\.over\{/);assert.ok(app.includes("'foillimit'"));assert.match(app,/`Sフォイル \$\{q\.top\} km\/hまで`/);
