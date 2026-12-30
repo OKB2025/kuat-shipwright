@@ -2181,7 +2181,7 @@ function yardDock(kind, seed) {
       for (let u = a + 1; u < b; u += 1.85) ray(u, r1 - 566, r1 - 520, 11, 96, top - 1, {...STEEL, nc: true});
       // ribs across the terrace and what stands on it
       for (let u = a + 2.6; u < b - 1; u += 5.5) if (rnd() < .8) ray(u, r0 + 240, r1 - 580, 7 + rnd() * 9, 92, 106 + rnd() * 14, {nc: true});
-      for (let k = Math.round((b - a) * 1.5); k--;) { const u = a + 1.5 + rnd() * (b - a - 3), r = r0 + 270 + rnd() * (r1 - r0 - 960), w = 14 + 62 * rnd() ** 2, l = 14 + 62 * rnd() ** 2; ray(u, r - l, r + l, w, 94, 108 + 60 * rnd() ** 3, {s: pick(0, 0, 1), nc: true}); }
+      for (let k = Math.round((b - a) * 1.5); k--;) { const u = a + 1.5 + rnd() * (b - a - 3), r = r0 + 270 + rnd() * (r1 - r0 - 960), w = 14 + 62 * rnd() ** 2, l = 14 + 62 * rnd() ** 2; ray(u, r - l, r + l, w, 94, 108 + 60 * Math.pow(rnd(), 3), {s: pick(0, 0, 1), nc: true}); }
       for (let k = Math.round((b - a) * .5); k--;) { const u = a + 1 + rnd() * (b - a - 2), r = r1 - 480 + rnd() * 330, w = 12 + 40 * rnd(); ray(u, r - w, r + w, w * (1 + rnd()), top - 2, top + 14 + 40 * rnd(), {nc: true}); }
       // a landing hall let into the terrace
       { const u = a + (b - a) * (.28 + .44 * rnd()), r = r0 + 420; ray(u, r - 90, r + 170, 118, 92, 168, {s: 1}); ray(u, r - 96, r - 88, 92, 100, 142, {...BLUE, nc: true}); ray(u, r + 168, r + 330, 60, 92, 128, {}); }
