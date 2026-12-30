@@ -4748,7 +4748,7 @@ async function copyDesign(src) {
   if (!src.startsWith('save:')) return await LocalExamples.need(src) ? LocalExamples.copy(src) : null;
   const rec = await Store.find(src.slice(5)); if (!rec?.data) throw new Error('見つかりません');
   const {guest, stale, ...own} = rec/* a design that came with a challenge: the copy is the player's own */, copied = {...own, id: newSaveId(), savedAt: Date.now()}, where = await Store.save(copied);
-  if (typeof designPics === 'object') designPics.copy(rec.id, copied.id, copied.savedAt);
+  if (typeof designPics === 'object') designPics.copy(rec.id, rec.savedAt, copied.id, copied.savedAt);
   if (!rec.provisional) unpack(rec.data).then(prepareSavedCombat).catch(() => {});
   return where;
 }
@@ -7673,7 +7673,7 @@ const shipPic = (key, cls = '') => String(key).startsWith('save:') ? designPics.
 // docs/ship-pictures-2026-12-30.md. A design saved in the design screen is taken from the 3D view as it stands there: the ship is not made a second time, one more frame of it is drawn. A save without a picture (from before, or brought in from
 // elsewhere) gets one when it is opened, or while the list of pictures is on the screen: one at a time, in a Worker of its own that is ended after each, and never a very heavy one (a phone's browser ends a page that takes too much memory).
 // They are kept on this device beside the saves, in a store of their own: a save never waits for its picture and never fails with it.
-const PIC = {W: 320, H: 160, th: .74, ph: 1.13, fx: .92, fy: .88/* how much of the picture the ship fills */, data: 300000, fits: 300, parts: 600/* a save above any of these is not made only for its picture */, wait: 90000};
+const PIC = {W: 320, H: 160, th: .74, ph: 1.13, fx: .92, fy: .88/* how much of the picture the ship fills */, data: 300000, fits: 300, parts: 600/* a save above any of these is not made only for its picture */, wait: 90000, again: 80, tries: 60/* a picture with pieces still to be made is drawn again, so often */};
 const designPics = {
   map: new Map()/* id → {id, at: the save's time, u: the picture, '' where it could not be made} */, db: null, want: null, job: null, timer: null, tried: new Set(), warned: false, loaded: false,
   open() {
@@ -7689,7 +7689,7 @@ const designPics = {
   // It stands on the page at once; where the device has no room for it, it is there for this visit alone.
   async put(id, at, u) { const r = {id, at, u}; this.map.set(id, r); this.tried.delete(id + '@' + at); if (u) this.show(id); try { await this.tx('readwrite', s => s.put(r)); } catch (e) { if (!this.warned) console.warn('picture kept for this visit only', e?.message); this.warned = true; } },
   drop(id) { this.map.delete(id); this.tx('readwrite', s => s.delete(id)).catch(() => {}); },
-  copy(from, to, at) { const r = this.map.get(from); if (r?.u) this.put(to, at, r.u); },
+  copy(from, was, to, at) { const r = this.map.get(from); if (r?.u && r.at === was) this.put(to, at, r.u); }/* (not the picture of a state before it) */,
   // (an untouched copy of a design that ships with the game looks as that one does)
   like(id) { const r = listedSaves.find(r => r.id === id) || (voy.saves || []).find(r => r.id === id); return exampleOf(r?.example)?.key || ''; },
   has(id) { return !!this.map.get(id)?.u || !!this.like(id); },
@@ -7705,8 +7705,11 @@ const designPics = {
     if (q.ship !== ship || q.ship.saveId !== q.id || now[0] !== q.mark[0] || now[1] !== q.mark[1]) { this.want = null; return; }
     if (eng.error || C.placementDraftStatus?.(ship)?.ready === false) return;
     if (!ship._geoProxy || !meshStore.bounds || eng.geoGen < eng.gen || eng.statsGen < eng.gen || eng.adoptedGen < eng.gen || eng.uploading || previewInputBusy() || motionShown() || renderHealth.mode !== 'webgl') return;
-    this.want = null; try { const u = designPicture(); if (u) this.put(q.id, q.at, u); } catch (e) { console.warn('picture not taken', e?.message); } dirty.draw = true;/* the view itself again, in the same frame */
+    if (q.next > performance.now()) return; this.want = null; let u = ''; try { u = designPicture(); } catch (e) { console.warn('picture not taken', e?.message); } dirty.draw = true;/* the view itself again, in the same frame */
+    if (u) this.put(q.id, this.toned() ? null : q.at, u); else if (u === null && (q.n = (q.n || 0) + 1) < PIC.tries) this.want = Object.assign(q, {next: performance.now() + PIC.again});
   },
+  // The view shows wings, solar panels, struts and wheels in their kind's colour (部品色): such a picture stands only until the list has made one in the ship's own colours.
+  toned() { return !!st.coded && !this.heavy('', ship)/* (the list makes none of these) */ && ship.parts.some(p => /^(wing|solarPanel|strut|cockpit|wheel|leg)$/.test(p.k)); },
   // ---- from the list ----
   listed: () => titleVisible() && titleState.panel === 'examples' && !document.hidden,
   idle: () => !!view && renderHealth.mode === 'webgl' && !renderHealth.lost && !trial.on && !trial.busy && !eng.waiting && !eng.uploading && !(ship && !ship._deferredPreparation && (eng.geoGen < eng.gen || eng.statsGen < eng.gen) && !eng.error),
@@ -7727,31 +7730,33 @@ const designPics = {
     const geometry = await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('took too long')), PIC.wait), end = f => v => { clearTimeout(t); f(v); }; job.end = end(rej); w.onerror = e => job.end(new Error(e?.message || 'worker')); w.onmessage = e => { const m = e.data; if (m?.id !== 1) return; if (m.type === 'fleet') end(res)(m.geometry); else if (m.type === 'error') job.end(new Error(m.message)); }; w.postMessage({type: 'fleet', id: 1, design, picture: true}); });
     w.terminate(); job.worker = null; while (live.pointerActive && !job.off) await new Promise(res => setTimeout(res, 120)); if (job.off || !geometry) return;
     const key = 'picture:' + r.id, wait = geometry.decalImages ? 600 : 0;
-    try { view.loadFleet(key, geometry); if (wait) await new Promise(res => setTimeout(res, wait)); if (job.off || !this.listed()) { job.off = true; return; } const u = designPicture(key); await this.put(r.id, r.savedAt, u || ''); }
+    try { view.loadFleet(key, geometry); if (wait) await new Promise(res => setTimeout(res, wait)); if (job.off || !this.listed()) { job.off = true; return; } let u = designPicture(key);
+      for (let n = 0; u === null && n < PIC.tries; n++) { await new Promise(res => setTimeout(res, PIC.again)); if (job.off || !this.listed()) { job.off = true; return; } u = designPicture(key); }
+      if (u !== null) await this.put(r.id, r.savedAt, u); }
     finally { view.pruneFleet(new Set([...view.fleetCache?.keys() || []].filter(k => k !== key))); if (ship) requestDraw(); else if (view.gl) { view.gl.clearColor(0, 0, 0, 0); view.gl.clear(view.gl.COLOR_BUFFER_BIT); }/* nothing else is drawn there */ }
   },
 };
 addEventListener('pagehide', () => { try { sessionStorage.removeItem('yard.picture'); } catch (e) {} });
 // One picture (the examples' are taken with it too, by scripts/ship-pictures.cjs): the finished ship from ahead and to one side, whole. key: a model that was loaded for it; without one, the ship on the design screen.
-// It is drawn over the view's own canvas, whose next frame puts the view back. A device that cannot write webp gives jpeg.
+// It is drawn over the view's own canvas, whose next frame puts the view back. A device that cannot write webp gives jpeg. '' where there is nothing to be seen, null where it cannot be taken just now (the view is lost, or squares of a great ship's surface are still to be made).
 function designPicture(key) {
-  const R = view; if (!R?.gl || R.gl.isContextLost()) return ''; const A = key ? R.fleetCache?.get(key) : null; if (key && !A) return '';
-  const own = {}; if (!A) for (const [n, m] of Object.entries(R.meshes)) if (m?.count && !/preview|cutter|ghost|zone|Pick|armorPlates/.test(n)) own[n] = m;
+  const R = view; if (!R?.gl || R.gl.isContextLost()) return null; const A = key ? R.fleetCache?.get(key) : null; if (key && !A) return null;
+  const own = {}, aside = []; if (!A) for (const [n, m] of Object.entries(R.meshes)) if (m?.count) if (/preview|cutter|ghost|zone|Pick|armorPlates/.test(n)) aside.push([m, m.count]); else own[n] = m;
   const b = xfUnion(Object.entries(A ? A.meshes : own).filter(([n, m]) => m?.count && m.bb && !/^turFar|[rR]ay/.test(n)).map(([, m]) => m.bb)); if (!b.every(Number.isFinite)) return '';
   const names = ['meshes', 'lines', 'points', 'off', 'cam', 'surfaceSelection', '_surfaceSelection', '_lastDrawOptions'], keep = {}; for (const k of names) keep[k] = R[k];
   const size = Math.max(.1, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2])), mid = [0, 1, 2].map(i => (b[i] + b[i + 3]) / 2), at = A ? A.center.map((c, i) => c - mid[i]) : mid.map(v => -v);
   try {
-    Object.assign(R, {lines: {}, points: {}, surfaceSelection: null, _surfaceSelection: null, cam: {...keep.cam, ortho: false, frame: null, shift: null, min: .01, near: 0, th: PIC.th, ph: PIC.ph, target: [0, 0, 0], r: size * 2}}, A ? null : {meshes: own, off: at}); R.resize();
+    Object.assign(R, {lines: {}, points: {}, surfaceSelection: null, _surfaceSelection: null, cam: {...keep.cam, ortho: false, frame: null, shift: null, min: .01, near: 0, th: PIC.th, ph: PIC.ph, target: [0, 0, 0], r: size * 2}}, A ? null : {off: at}); for (const [m] of aside) m.count = 0;/* (the view's own table of meshes stays: the squares of a great ship's surface hang on it) */ R.resize();
     const c = R.canvas, w = c.width, h = c.height, cw = Math.min(w, h * PIC.W / PIC.H), ch = cw * PIC.H / PIC.W;
     for (let q = 0; q < 5; q++) {
       const m = R.matrices(), x = [1e9, -1e9], y = [1e9, -1e9]; for (let i = 0; i < 8; i++) { const p = [i & 1, i & 2, i & 4].map((s, a) => (s ? 1 : -1) * (b[a + 3] - b[a]) / 2), o = [0, 1, 3].map(r => m.VP[r] * p[0] + m.VP[r + 4] * p[1] + m.VP[r + 8] * p[2] + m.VP[r + 12]); x[0] = Math.min(x[0], o[0] / o[2]); x[1] = Math.max(x[1], o[0] / o[2]); y[0] = Math.min(y[0], o[1] / o[2]); y[1] = Math.max(y[1], o[1] / o[2]); }
       const t = Math.tan(R.cam.fov / 2) * R.cam.r, V = m.V, dx = (x[0] + x[1]) / 2 * t * w / h, dy = (y[0] + y[1]) / 2 * t; R.cam.target = R.cam.target.map((v, a) => v + V[a * 4] * dx + V[a * 4 + 1] * dy); R.cam.r *= Math.max((x[1] - x[0]) / 2 / (PIC.fx * cw / w), (y[1] - y[0]) / 2 / (PIC.fy * ch / h));
     }
-    if (R.draw(A ? {fleet: [{key, pos: at, yaw: 0}], mode: 'review', noStars: true} : {mode: 'normal', paint: ship.paint, lights: C.hullLights(ship), engineGlow: ship.engineGlow, hullLength: ship.hull.L, reference: ship.reference, districts: meshStore.districts || null, noStars: true}) === false) return '';
+    if (R.draw(A ? {fleet: [{key, pos: at, yaw: 0}], mode: 'review', noStars: true} : {mode: 'normal', paint: ship.paint, lights: C.hullLights(ship), engineGlow: ship.engineGlow, hullLength: ship.hull.L, reference: ship.reference, districts: meshStore.districts || null, noStars: true}) === false) return null; if ([...(A || R).districtSets?.values() || []].some(q => q.missing > 0)) return null;
     const out = document.createElement('canvas'); out.width = PIC.W; out.height = PIC.H; const g = out.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(c, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, PIC.W, PIC.H);
     const px = g.getImageData(0, 0, PIC.W, PIC.H).data; let lit = 0; for (let i = 0; i < px.length; i += 28) if (px[i] + px[i + 1] + px[i + 2] > 120) lit++; if (lit < 25) return '';/* nothing to be seen: no picture is better than a black one */
     const u = out.toDataURL('image/webp', .78); return u.startsWith('data:image/webp') ? u : out.toDataURL('image/jpeg', .8);
-  } finally { for (const k of names) R[k] = keep[k]; }
+  } finally { for (const [m, n] of aside) m.count = n; for (const k of names) R[k] = keep[k]; }
 }
 const galState = {faction: 'all', kind: 'all', q: '', top: 0};
 function titleGalleryHTML() {
