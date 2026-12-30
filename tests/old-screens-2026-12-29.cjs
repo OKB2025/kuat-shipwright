@@ -17,13 +17,13 @@ test('no letters under 12 px on the fleet pages, the maps and the ground battle'
 test('a page of the title has its way back at the left of its head, and starts at its top',()=>{
  const i=app.indexOf('const winHead ='),code=app.slice(i,app.indexOf('\n',i)),cx=vm.createContext({});vm.runInContext(code+';out=winHead("名前","<i></i>")',cx);
  assert.match(cx.out,/^<div class="tpanel-head"><button[^>]*data-title-back aria-label="戻る">.*<\/button><h2>名前<\/h2><i><\/i><\/div>$/);
- for(const k of ['titleNewHTML','soundSettingsHTML','campHubHTML']){const a=app.indexOf('function '+k+'(');assert.match(app.slice(a,app.indexOf('\n}',a)),/winHead\(/,k);}
+ for(const k of ['titleNewHTML','titleLoadHTML','soundSettingsHTML','campHubHTML']){const a=app.indexOf('function '+k+'(');assert.match(app.slice(a,a+900),/winHead\(/,k);}
  const a=app.indexOf('function renderTitle()');assert.match(app.slice(a,app.indexOf('\n}',a)),/panel\.dataset\.at !== at\) \{ panel\.dataset\.at = at; panel\.scrollTop = 0; \}/);
 });
-test('what stood at the foot of the title is in the settings',()=>{
- const a=app.indexOf('function soundSettingsHTML()'),s=app.slice(a,app.indexOf('\n}',a));
+test('what the foot of the title leaves out on a phone is in the settings',()=>{
+ const a=app.indexOf('function soundSettingsHTML()'),s=app.slice(a,app.indexOf('\n',a));
  for(const k of ['data-landscape','data-rotflip','data-pad-diag','data-title-credits'])assert.match(s,new RegExp(k),k);
- assert.doesNotMatch(page.slice(page.indexOf('<footer class="title-foot">'),page.indexOf('</footer>',page.indexOf('<footer class="title-foot">'))),/<button/,'2026-12-30 there and nowhere else');
+ assert.match(page,/\.title-credit:not\(\.title-land\)\{display:none!important\}/);
 });
 test('the heads of the fleet pages and the maps: back at the left, one main button at the right',()=>{
  const a=app.indexOf('function voyRenderSetup()'),s=app.slice(a,app.indexOf('\n}',a)),h=s.slice(s.indexOf('<header class="voy-head">'));
@@ -55,5 +55,5 @@ test('the code of screens that no longer open is gone',()=>{
 test('2026-12-30 the pages of the menu and the list of ships go back by the same arrow; no arrow is typed as a letter',()=>{
  const html=read('index.html'),app=read('js/app.js'),css=read('js/design-ui.css'),back=[...html.matchAll(/<button[^>]*class="tmenu tback"[^>]*>(.*?)<\/button>/g)].map(m=>m[1]);assert.equal(back.length,5);
  for(const b of back){assert.match(b,/<path d="M15 5l-7 7 7 7"\/>/);assert.doesNotMatch(b,/←/);}
- const head=html.slice(html.indexOf('<header class="gal-head">'));assert.match(head.slice(0,400),/<path d="M15 5l-7 7 7 7"\/>/);assert.match(css,/\.gal-seg button\[aria-pressed=true\]\{background:var\(--accent-soft\);border-color:var\(--accent\)/);
+ const head=app.slice(app.indexOf('<header class="gal-head">'));assert.match(head.slice(0,400),/<path d="M15 5l-7 7 7 7"\/>/);assert.match(css,/\.gal-seg button\[aria-pressed=true\]\{background:var\(--accent-soft\);border-color:var\(--accent\)/);
 });

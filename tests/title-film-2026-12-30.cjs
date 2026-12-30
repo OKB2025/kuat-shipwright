@@ -45,7 +45,7 @@ test('the harbour waits until the start screen is left', () => {
 
 function harbour() {
   const store = {}, log = [], v = new Video(), box = {hidden: true, style: {}, dataset: {}, querySelector: () => v}, F = {entered: true, play: (x, b) => { log.push(b); x.kids = [1]; x.paused = false; }, stop: x => { log.push('stop'); x.kids = []; x.paused = true; }, resume: x => { log.push('resume'); x.paused = false; }, after() {}};
-  const c = vm.createContext({LS: {get: k => store[k], set: (k, x) => { store[k] = x; }}, $: q => q === '#sheet' ? c.files : box, files: {hidden: true}, window: {KSFilm: F}, titleState: {panel: null}, seen: true}); vm.runInContext(between(app, 'const TITLE_HOLO =', 'function showTitle(') + ';function titleVisible(){return seen;} this.show=titleHoloShow;this.pick=titleHoloPick;this.list=TITLE_HOLO;', c); return {c, box, v, log, store};
+  const c = vm.createContext({LS: {get: k => store[k], set: (k, x) => { store[k] = x; }}, $: () => box, window: {KSFilm: F}, titleState: {panel: null}, seen: true}); vm.runInContext(between(app, 'const TITLE_HOLO =', 'function showTitle(') + ';function titleVisible(){return seen;} this.show=titleHoloShow;this.pick=titleHoloPick;this.list=TITLE_HOLO;', c); return {c, box, v, log, store};
 }
 
 test('the harbour shows one of the ships the user named or their like, never the same twice in a row', () => {
@@ -56,7 +56,6 @@ test('the harbour shows one of the ships the user named or their like, never the
 test('only the chosen ship is loaded; a window over the harbour or leaving it frees the film, coming back brings another', () => {
   const {c, box, v, log} = harbour(); c.show(); const first = box.dataset.ship; assert.deepEqual(log, [`data/title/holo/${first}`]); assert.equal(box.style.backgroundImage, `url("data/title/holo/${first}.webp")`); assert.equal(box.hidden, false);
   c.show(); assert.deepEqual(log.slice(1), ['resume'], 'the menu drawn again keeps it'); c.titleState.panel = 'load'; c.show(); assert.ok(box.hidden && v.paused); assert.equal(v.kids.length, 0, 'given back before a design can be opened from the window'); c.titleState.panel = null; c.show(); assert.equal(box.dataset.ship, first); assert.ok(!v.paused);
-  c.files.hidden = false; c.show(); assert.equal(v.kids.length, 0, 'the page of designs lies over it too'); c.files.hidden = true; c.show(); assert.ok(!v.paused);
   c.seen = false; c.show(); assert.equal(log.at(-1), 'stop'); assert.ok(box.hidden); c.seen = true; c.show(); assert.notEqual(box.dataset.ship, first);
 });
 

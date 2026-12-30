@@ -7,16 +7,16 @@ const C=vm.runInContext('Core',core),plain=v=>JSON.parse(JSON.stringify(v,(k,x)=
 function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);}
 function title(){
  const cx=vm.createContext({console,C});const run=code=>vm.runInContext(code,cx);
- run(`const esc=String,T=s=>s,shipPic=k=>'<img data-pic="'+k+'">',fLen=m=>m+' m',fmtM=v=>v+' m',silhouette=()=>'',st={},started=[],toasts=[],hideTitle=()=>{},renderPanel=()=>{},toast=m=>toasts.push(m),setShip=(s,o)=>started.push([s,o]);
+ run(`const esc=String,fLen=m=>m+' m',fmtM=v=>v+' m',silhouette=()=>'',st={},started=[],toasts=[],hideTitle=()=>{},renderPanel=()=>{},toast=m=>toasts.push(m),setShip=(s,o)=>started.push([s,o]);
  const metreSlider=(id,label,v,min,max)=>'<input data-sl="'+id+'" min="'+min+'" max="'+max+'" value="'+v+'">',slider=metreSlider;`);
- for(const [a,b] of [['const CRAFT_OPEN =','\n'],['function zoningPick(','\n'],["const titleState =",'const titleApi ='],['const classRange =','// 2026-12-28 (user「母港」) The designs as pictures'],['function titleStartNew()','// On a phone, starting the game asks']])run(section(a,b));
+ for(const [a,b] of [['const CRAFT_OPEN =','\n'],['function zoningPick(','\n'],["const titleState =",'const titleApi ='],['const classRange =','function titleLoadHTML()'],['function titleStartNew()','// On a phone, starting the game asks']])run(section(a,b));
  return run;
 }
 const range=(html,id)=>{const m=html.match(new RegExp('data-sl="'+id+'"[^>]*?min="([^"]*)"[^>]*?max="([^"]*)"'));assert.ok(m,id);return [+m[1],+m[2]];};
 
-test('a vehicle is one of the kinds of the new design, and the ships do not offer the class',()=>{
- const design=page.slice(page.indexOf('data-tgroup="design"'),page.indexOf('data-title="load"'));assert.match(design,/data-title="new"[^>]*disabled/,'closed until the program is ready, as the others');assert.doesNotMatch(design,/data-title="vehicle"/,'2026-12-30 one way in for all that is new');
- const run=title();assert.doesNotMatch(run('titleNewHTML()'),/data-title-class="vehicle"/);assert.match(run('titleNewHTML()'),/data-title-group="ground" aria-pressed="false"/);assert.equal(run("shipClassList('destroyer').some(c=>c.id==='vehicle')"),false);assert.equal(run("shipClassList('vehicle').some(c=>c.id==='vehicle')"),true,'an opened vehicle keeps its class in the list');
+test('the design menu has its own entry for vehicles, and the ship start does not offer the class',()=>{
+ const design=page.slice(page.indexOf('data-tgroup="design"'),page.indexOf('data-title="load"'));assert.match(design,/data-title="vehicle"[^>]*disabled/,'closed until the program is ready, as the others');
+ const run=title();assert.doesNotMatch(run('titleNewHTML()'),/data-title-class="vehicle"/);assert.equal(run("shipClassList('destroyer').some(c=>c.id==='vehicle')"),false);assert.equal(run("shipClassList('vehicle').some(c=>c.id==='vehicle')"),true,'an opened vehicle keeps its class in the list');
 });
 test('the vehicle start runs from 1.5 m to 600 m (2026-12-27; it was 300) and keeps the ship start as it was',()=>{
  const run=title(),ship=plain(run('({...titleState})'));run('titleKind(true)');let html=run('titleNewHTML()');assert.deepEqual(range(html,'tL'),[1.5,600]);

@@ -489,9 +489,17 @@ function style() {
 .ks-padentry{white-space:nowrap}`;
   D.head.appendChild(s);
 }
+// Entry points without editing the screens' markup: a footer button on the title and a row in the 設計図 sheet.
+function entries() {
+  const foot = D.querySelector('.title-foot');
+  if (foot && !foot.querySelector('[data-pad-diag]')) { const b = el('button', 'title-credit ks-padentry', 'ゲームパッド');b.type = 'button';b.dataset.padDiag = '';const ref = foot.querySelector('[data-title-sound]');foot.insertBefore(b, ref || null); }
+  const sheet = D.querySelector('#sheet [data-viewfix]');
+  if (sheet && !D.querySelector('#sheet [data-pad-diag]')) { const b = el('button', 'btn sm ks-padentry', 'ゲームパッドの診断と設定');b.type = 'button';b.dataset.padDiag = '';sheet.parentElement.appendChild(b); }
+}
+
 // ---------- start ----------
 function start() {
-  load();style();
+  load();style();entries();
   D.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-pad-diag]')) { e.preventDefault(); openDiag(); } });
   if (HAS_API) {
     W.addEventListener('gamepadconnected', e => { if (e.gamepad && !S.connected.has(e.gamepad.index)) onConnect(e.gamepad); });
@@ -505,7 +513,7 @@ function start() {
   S.raf = W.requestAnimationFrame(frame);
 }
 W.KSInput = {__ks: true, HAS_API, BUTTON_ACTIONS, AXIS_ACTIONS, LABEL, API,
-  setHost(h) { S.host = h; }, openDiag, closeDiag, apiStatus,
+  setHost(h) { S.host = h; entries(); }, openDiag, closeDiag, apiStatus, entries,
   dispatch(a) { press(a, false); release(a); },   // keyboard or tests can drive the same actions
   state() { return {frames: S.frames || 0, active: S.active, choice: store.choice, held: [...S.held], axes: {...S.axes}, mode: S.mode, cursor: S.cursorShown ? {...S.pos} : null, last: S.lastAct, ctx: ctxName(), connected: [...S.connected.entries()].map(([i, v]) => ({index: i, ...v})), profile: S.prof ? JSON.parse(JSON.stringify(S.prof)) : null, capture: S.capture ? CAPTURE_ORDER[S.capture.step] : null}; },
   profileFor, setProfile, rumble, releaseAll, store: () => JSON.parse(JSON.stringify(store))};
@@ -2717,6 +2725,7 @@ function loop(now=performance.now()) {
       if (dirty.overlay) { dirty.overlay = false; refreshOverlay(); }
       if(typeof motionTick==='function')motionTick(now);
       if (designPics.want) designPics.step();
+      if (HEX_NOTES.want && !HEX_NOTES.want.done) hexNoteStep();
       if ((dirty.draw || (renderHealth.mode==='webgl' && now-renderHealth.lastFrame>1500)) && !titleVisible()/* 2026-12-30 the title lies over it: nothing is drawn that is not seen */) {
         if(meshStore.glow&&view.glowKey!==(ship.engineGlow||'')){view.glowKey=ship.engineGlow||'';view.setGlow(meshStore.glow,C.engineGlowRGB(ship.engineGlow));}
         dirty.draw=false;/* the picture itself may ask for the next one (districts still to be made) */let drawn=false;if(dshelf.next)dsThumbStep();/* 2026-12-28 the shelf's picture, under this one */try{drawn=view.draw({mode: st.view, clip: null, paint:ship.paint,lights:C.hullLights(ship),engineGlow:ship.engineGlow,hullLength:ship.hull.L,reference:ship.reference, hidden: liveHidden(), meshScale: liveScale(),districts:meshStore.districts||null,districtsHold:!!meshStore.districts&&!!liveScale(),...(typeof motionDraw==='function'?motionDraw():null)});}finally{if(drawn===false)dirty.draw=true;}
@@ -3740,7 +3749,7 @@ function partInfoHTML(pt) {
 
 // ---------- toast ----------
 let toastT = 0;
-function toast(msg, ms = 2600) { if (typeof load === 'object' && load.on && load.hold) { load.said.push([msg, ms]); return; }/* something opens under the loading screen: said when that has gone */ const t = $('#toast'), over = document.querySelector?.('#sheet:not([hidden]),#title:not([hidden])') ? $('#toastOver') : null;/* 2026-12-30 a page over the design screen covered the words */ t.innerHTML = msg; t.hidden = false; if (over) { over.innerHTML = msg; over.hidden = false; } clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; const o = $('#toastOver'); if (o) o.hidden = true; }, ms); }
+function toast(msg, ms = 2600) { if (typeof load === 'object' && load.on && load.hold) { load.said.push([msg, ms]); return; }/* something opens under the loading screen: said when that has gone */ const t = $('#toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
 function toastDiff(label, a, b) {
   const items = [];
   const pct = (x, y) => x > 0 ? (y - x) / x : 0;
@@ -3796,9 +3805,9 @@ const HEX_FIG={
  cap:['積める機数（TIE/LN換算）',v=>`${hexI(v)} 機`],launch:['1分に発艦できる数',v=>`${hexI(v)} 機`],aa:['点防御の火力',v=>`${hexN(v)} TT/秒`],last:['全力で戦える時間',hexT],
  gun:['レーザーの火力',v=>`${hexN(v)} MT/秒`],cshield:['シールドの容量',v=>`${hexI(v)} MT`],sturdy:['機体の頑丈さ',v=>v.toFixed(2)],speed:['最高速度',v=>`${hexI(v)} m/s`],caccel:['最大加速',v=>`${hexI(v)} G`],ord:['積む弾の威力',v=>`${hexI(v)} MT`],troops:['乗せられる兵員',v=>`${hexI(v)} 名`],
  hit:['1秒に与える損害',v=>`${hexI(v)} /秒`],front:['正面装甲',v=>`${hexI(v)} cm`],hp:['車体の耐久',hexI],pace:['最高速度',v=>`${v>=10?hexI(v*3.6):(v*3.6).toFixed(1)} km/h`],range:['射程',v=>`${(v/1000).toFixed(1)} km`],pen:['貫通',v=>`${hexI(v)} cm`]};
-const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は、外板の平均の厚さと集中防御の厚さに、それぞれの板の密度を掛けて足した値です。2項目をそれぞれ作例と比べ、評価を平均しています。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2項目をそれぞれ作例と比べ、評価を平均しています。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2項目をそれぞれ作例と比べ、評価を平均しています。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
- 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'搭載物を積んだ状態での最高速度と加速です。2項目をそれぞれ作例と比べ、評価を平均しています。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'搭載砲のうち、貫通力が最も高い砲が貫ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
- craft防御:'シールドの容量と、機体の頑丈さです。2項目をそれぞれ作例と比べ、評価を平均しています。',vehicle防御:'正面装甲と車体の耐久です。2項目をそれぞれ作例と比べ、評価を平均しています。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
+const HEX_HOW={火力:'反応炉の出力から艦内設備の分を引き、残りを砲で撃ち続けた60秒分（砲の数と冷却が足りる所まで）に、1分に撃てるミサイルと魚雷を足した値です。',防御:'シールドは反応炉の出力の10秒分です。装甲は、外板の平均の厚さと集中防御の厚さに、それぞれの板の密度を掛けて足した値です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',機動:'推力の上限で出せる加速と、艦の向きを変える速さです。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',航空:'格納区画に入る機数（TIE/LNの大きさで数える）と、標準の航空隊が甲板と発着口から1分に出られる数です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',対空:'点防御の砲を全部合わせた、1秒あたりの火力です。',継戦:'全力で撃ち続けた時に、レーザーガスと燃料のどちらかが先に切れるまでの時間です。',
+ 空戦:'レーザーを全部合わせた、1秒あたりの火力です。',速力:'搭載物を積んだ状態での最高速度と加速です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',旋回:'機首の向きを変える速さです。',対艦:'魚雷、ミサイル、爆弾を全部合わせた威力です。',輸送:'乗せられる兵員の数です。',射程:'いちばん遠くへ届く砲の射程です。',貫通:'搭載砲のうち、貫通力が最も高い砲が貫ける装甲の厚さです。',速度:'平地で出せる最高の速さです。',
+ craft防御:'シールドの容量と、機体の頑丈さです。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',vehicle防御:'正面装甲と車体の耐久です。2項目をそれぞれ同じ種別と比べ、評価を平均しています。',vehicle火力:'全部の武装を1分撃ち続けた時の、1秒あたりの損害です（ミサイルは積んでいる数まで）。'};
 // The figures of one ship, craft or vehicle. A figure it has not is 0; Infinity: it does not run out; undefined: not known yet.
 function hexShip(p,hangarCap){
  const gun=p.gunRateBest>0?p.gunRateBest:p.ionRateBest||0,sy=p.systems||{},gas=sy.laserGasSeconds!=null&&gun>0?sy.laserGasSeconds*((sy.gasTTs||0)+(sy.railTTs||0))/gun/* by what is really fired (spendLaserGas), not by the guns' rating, which many a reactor cannot feed */:Infinity,W=C.profileReactorRatedW(p),fuel=p.fuel?.capacityKnown&&W>0?C.fuelFullPowerSeconds(p.fuel.capacityJ,W):Infinity;
@@ -3812,10 +3821,39 @@ function hexCraft(c,p){
 function hexVehicle(g){const most=f=>Math.max(0,...g.guns.map(f));return {hit:g.guns.reduce((n,q)=>n+q.dmg*(q.bolts||1)*q.n*Math.min(60/q.cycle,q.ammo??q.rounds??Infinity)/60,0)/* over a minute: a tube has the rounds it holds */,front:g.armor?.front||0,hp:g.hp||0,pace:Math.max(g.speed||0,g.hover||0),troops:g.seats||0,range:most(q=>q.range||0),pen:most(q=>q.pen||0)};}
 const hexName=(key,name)=>typeof shortName==='function'?shortName(key,name):name;
 const hexCraftKind=role=>role==='transport'?'輸送艇':role==='bomber'?'爆撃機':'戦闘機';
+const hexSame=p=>[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join();
+// ---- the player's own designs among them ----
+// 2026-12-30 (user「6角形のグラフを同じ等級の艦艇と比べる(作例や自作関わらず)に変えることはできる？」, docs/stat-hexagon-2026-12-28.md) A saved design is never opened or calculated for this: what its figures were when it was saved, opened or
+// fielded is noted on this device (yard.hex1), by the time of its save. A design saved again since counts from its next figures. HEX_NOTE is raised when the figures of hexShip, hexCraft or hexVehicle change their meaning.
+const HEX_NOTE=1,HEX_NOTES={map:null,want:null,asked:0};
+function hexNotes(){if(HEX_NOTES.map)return HEX_NOTES.map;let o=null;try{o=JSON.parse(LS.get('yard.hex1')||'null');}catch(e){}HEX_NOTES.map=new Map(o?.v===HEX_NOTE&&o.d&&typeof o.d==='object'?Object.entries(o.d):[]);return HEX_NOTES.map;}
+function hexNotePut(id,at,e){const M=hexNotes(),old=M.get(id),r=Object.fromEntries(Object.entries(e.r).map(([k,v])=>[k,v===Infinity?'inf':Number.isFinite(v)?+v.toPrecision(6):null]).filter(([,v])=>v!==null));if(r.launch===undefined&&old?.at===at&&old.r?.launch>=0)r.launch=old.r.launch;const n={at,p:e.pool,k:e.kind,s:e.same||'',r};
+ if(JSON.stringify(old)===JSON.stringify(n))return;M.set(id,n);if(savesSeen&&M.size>listedSaves.length+20){const live=new Set(listedSaves.map(q=>q.id));for(const k of M.keys())if(k!==id&&!live.has(k))M.delete(k);}/* (of designs that were taken away) */LS.set('yard.hex1',JSON.stringify({v:HEX_NOTE,d:Object.fromEntries(M)}));}
+// The design on the screen as it was saved or opened (mark: the edit it stood at): its figures are noted once they are there, and no more after an edit.
+const hexMark=()=>[undoStack.length,undoStack[undoStack.length-1]];
+function hexNoteAsk(id,at,mark=hexMark()){HEX_NOTES.want={id,at,mark,ship};hexNoteStep();}
+function hexNoteStep(){
+ const q=HEX_NOTES.want;if(!q)return;const now=hexMark();if(q.ship!==ship||ship?.saveId!==q.id||now[0]!==q.mark[0]||now[1]!==q.mark[1]){HEX_NOTES.want=null;return;}
+ if(eng.error||eng.statsGen<eng.gen||eng.adoptedGen<eng.gen||C.placementDraftStatus?.(ship)?.ready===false)return;const own=hexOwn();if(!own)return;q.done=true;/* (the count of its first minute's launches, where it is made, is added when it comes: hexLaunches) */const out=HEX.launch.get('own:'+HEX.rec.no);hexNotePut(q.id,q.at,{...own,same:hexSame(eng.profile),r:{...own.r,...(out>=0?{launch:out}:{})}});
+}
+// One that sails in a fleet battle: the battle's own profile of it.
+function hexNoteFleet(d,cls){
+ const m=/^save:(.+)-(\d+)$/.exec(d?.key||'');if(!m||!d.p||d.p.catalogOnly||d.craft||d.vehicle||d.p.cls?.ground)return;hexNotePut(m[1],+m[2],{pool:'ship',kind:hexShipKind(d.p,d.p.len,cls),same:hexSame(d.p),r:hexShip(d.p,d.info?.hangarCap)});
+}
+const hexShipKind=(p,len,cls)=>p.cls?.station?'基地・宇宙港':C.shipClassFor(len,cls).name;
+// What stands beside the examples: {list, wait: how many of this kind have no figures yet}. Not the design on the screen, nor one that came with a challenge; a copy of a ship that counts already, or a second save of the same one, is the same ship.
+function hexOwnDesigns(pool,kind,same){
+ const M=hexNotes(),names=new Map(),seen=new Set(hexPools()[pool].map(e=>e.same).filter(Boolean)),list=[];let wait=0;if(same)seen.add(same);
+ for(const q of listedSaves){if(!q?.id||q.guest||q.id===ship?.saveId||exampleOf(q.example)/* an untouched copy: the example counts */)continue;const n=M.get(q.id);
+  if(n?.at===q.savedAt){if(n.p!==pool||n.s&&seen.has(n.s))continue;if(n.s)seen.add(n.s);list.push({key:'save:'+q.id,name:q.name||'設計艦',kind:n.k,own:true,r:Object.fromEntries(Object.entries(n.r).map(([k,v])=>[k,v==='inf'?Infinity:v]))});}
+  else if(hexSaveAt(q,pool,kind))wait++;}
+ for(const e of list)names.set(e.name,(names.get(e.name)||0)+1);for(const e of list)if(names.get(e.name)>1)e.name+=`（${whenText(listedSaves.find(q=>'save:'+q.id===e.key).savedAt)}）`;return {list,wait};
+}
+function hexSaveAt(q,pool,kind){const k=savedKind(q);if(pool==='vehicle')return k==='ground';if(pool==='craft')return k==='fighter'||k==='shuttle';if(k==='base')return kind==='基地・宇宙港';if(k!=='ship')return false;return C.shipClassFor(q.len||0).name===kind;}
 // The examples by kind: {ship: [{key, name, kind, r}], craft, vehicle}. A ship in another navy's colours is the same ship and counts once; stations and ports are a kind of their own.
 function hexPools(){
  if(HEX.pools)return HEX.pools;const D=typeof YardFleetData!=='undefined'&&YardFleetData||{},P={ship:[],craft:[],vehicle:[]},seen=new Set();
- for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=[p.len,p.hp,p.gunRateBest,p.accel].map(v=>(+v||0).toPrecision(5)).join(),twin=seen.has(same);seen.add(same);P.ship.push({key,name:hexName(key,d.name||p.name),kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(p.len).name,r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
+ for(const [key,d] of Object.entries(D.designs||{})){if(!d?.p||!d.info)continue;const p=d.p,same=hexSame(p),twin=seen.has(same);seen.add(same);P.ship.push({key,same,name:hexName(key,d.name||p.name),kind:hexShipKind(p,p.len),r:hexShip(p,d.info.hangarCap),...(twin?{twin}:{})});}
  for(const [key,b] of Object.entries(D.blueprints||{})){const c=b?.craft?.craft;if(c)P.craft.push({key,name:hexName(key,b.listing?.name||b.craft.name),kind:hexCraftKind(c.role),r:hexCraft(c,c.powerProfile)});if(b?.ground)P.vehicle.push({key,name:hexName(key,b.listing?.name||key),kind:b.ground.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(b.ground)});}
  return HEX.pools=P;
 }
@@ -3829,15 +3867,15 @@ function hexOwn(){
  if(typeof eng==='undefined'||!eng.profile||eng.profileGen!==eng.statsGen||!S||!ship)return null;const p=eng.profile,cls=ship.shipClass||'';if(HEX.rec.p===p&&HEX.rec.cls===cls)return HEX.rec.r;let r=null;
  try{if(p.cls?.ground&&!p.cls.station||C.shipClassOf(ship).id==='vehicle'){const g=C.groundRecord(ship,S,p);if(g)r={fam:'vehicle',pool:'vehicle',kind:g.legs?'ウォーカー':'リパルサー・装輪',r:hexVehicle(g)};}
   else if(C.isCraft(ship)){const c=C.craftCombat(ship,S,{summaryOnly:true});if(c)r={fam:c.role==='transport'?'transport':'fighter',pool:'craft',kind:hexCraftKind(c.role),r:hexCraft(c,p)};}
-  else r={fam:'ship',pool:'ship',kind:p.cls?.station?'基地・宇宙港':C.shipClassFor(S.hullLen,ship.shipClass).name,r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
+  else r={fam:'ship',pool:'ship',kind:hexShipKind(p,S.hullLen,ship.shipClass),r:hexShip(p,S.aviation?.capacity)};}catch(e){console.warn('hexagon',e);}
  HEX.rec={no:(HEX.rec.no||0)+1,p,cls,r};return r;
 }
 // 2026-12-30 (user「外す」) Examples the others are not measured by: the Consolidator, the Army's carrier, is nearly all hold (21 times a Venator's room) and alone set the rim of 航空. It can still be opened and compared with.
 // 2026-12-30 and the DH-Omni, a support vessel that is nearly all hold too (it launches 4,300 craft in a minute, a Venator 730).
 const HEX_APART=new Set(['consolidator','dh_omni']);
-// The kind it is measured with: its own, or where fewer than three examples are of that kind, the kind of the nearest length that has them.
-function hexGroup(own){
- const pool=hexPools()[own.pool],of=k=>pool.filter(e=>e.kind===k&&!e.twin&&!HEX_APART.has(e.key)),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
+// The kind it is measured with: its own, or where fewer than three ships are of that kind, the kind of the nearest length that has them.
+function hexGroup(own,mine=[]){
+ const pool=[...hexPools()[own.pool],...mine],of=k=>pool.filter(e=>e.kind===k&&!e.twin&&!HEX_APART.has(e.key)),g=of(own.kind);if(g.length>=3||own.pool!=='ship')return {kind:own.kind,list:g};
  const names=C.SHIP_CLASSES.filter(c=>!c.station&&!c.craft).map(c=>c.name),L=S.hullLen,at=Math.max(0,names.indexOf(C.shipClassFor(L).name));for(let d=1;d<names.length;d++)for(const i of [at-d,at+d]){const l=names[i]?of(names[i]):[];if(l.length>=3)return {kind:names[i],list:l};}return {kind:own.kind,list:g};
 }
 // The craft out in the first minute, counted by the fleet battle's own launching (Rts.launchMinute) in the Worker; the hexagon is drawn again when they are all there.
@@ -3847,14 +3885,16 @@ function hexLaunches(own,list){
  if(typeof YardEngineClient==='undefined')return undefined;
  if(own.r.cap>0)ask(ownKey,{info:R.designInfo(S,eng.profile),p:eng.profile,faction:C.DESIGN_FACTIONS?.[ship.faction]&&ship.faction!=='any'&&ship.faction!=='civil'?ship.faction:'empire'});else HEX.launch.set(ownKey,0);
  for(const e of list)if(e.r.cap>0)ask(e.key);else HEX.launch.set(e.key,0);
- if(need.length)Promise.all(need).then(()=>hexRefresh(true));
+ if(need.length)Promise.all(need).then(()=>{hexNoteStep();hexRefresh(true);});
  const known=[ownKey,...list.map(e=>e.key)].every(k=>HEX.launch.has(k));return known?k=>HEX.launch.get(k===''?ownKey:k):undefined;
 }
+// The saves are read once when the hexagon is first shown (their list alone is kept); a save, a copy or a removal reads them again by itself.
+function hexSavesRead(){if(savesSeen||HEX_NOTES.asked)return;HEX_NOTES.asked=1;savesRead().then(ok=>{if(ok)hexRefresh(true);});}
 function hexModel(){
- const own=hexOwn();if(!own)return null;const {kind,list}=hexGroup(own),axes=HEX_AXES[own.fam],cmp=HEX.cmp?hexPools()[own.pool].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
- if(own.fam==='ship'){const n=hexLaunches(own,cmp&&!list.includes(cmp)?[...list,cmp]:list);mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:n?n(e.key):undefined}}));if(cmp)other={...cmp.r,launch:n?n(cmp.key):undefined};}
+ const own=hexOwn();if(!own)return null;hexSavesRead();const saved=hexOwnDesigns(own.pool,own.kind,hexSame(eng.profile)),{kind,list}=hexGroup(own,saved.list),axes=HEX_AXES[own.fam],cmp=HEX.cmp?[...hexPools()[own.pool],...saved.list].find(e=>e.key===HEX.cmp)||null:null;let mine=own.r,rows=list,other=cmp?.r;
+ if(own.fam==='ship'){const n=hexLaunches(own,(cmp&&!list.includes(cmp)?[...list,cmp]:list).filter(e=>!e.own)),out=e=>e.own?n?e.r.launch??null:undefined/* noted with its other figures if it was counted then; without it the axis goes by the craft it holds */:n?n(e.key):undefined;mine={...own.r,launch:n?n(''):undefined};rows=list.map(e=>({...e,r:{...e.r,launch:out(e)}}));if(cmp)other={...cmp.r,launch:out(cmp)};}
  const spread={};for(const [,figs] of axes)for(const f of figs)spread[f]=hexSpread(rows.map(e=>e.r[f]));const unit={ship:'隻',craft:'機',vehicle:'両'}[own.pool];
- return {fam:own.fam,pool:own.pool,kind,n:list.length,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
+ return {fam:own.fam,pool:own.pool,kind,n:list.length,own:list.filter(e=>e.own).length,saved:saved.list,wait:kind===own.kind?saved.wait:0,unit,axes,mine,rows,spread,v:hexValues(axes,mine,spread),cmp:cmp?{key:cmp.key,name:cmp.name,r:other,v:hexValues(axes,other,spread)}:null};
 }
 const hexFig=(f,x)=>x===undefined?'数えています…':x===null?'—':x>0?HEX_FIG[f][1](x):'なし';
 // low: for a panel that shows some 200 px (a phone on its side): the names above and below stand beside their figures.
@@ -3873,18 +3913,21 @@ function hexSlimSVG(m){
  return `<svg class="hx-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="性能の六角形">${[.25,.75,1].map(f=>`<polygon class="hx-g" points="${poly(Array(6).fill(f))}"/>`).join('')}<polygon class="hx-mid" points="${poly(Array(6).fill(.5))}"/>${m.cmp?`<polygon class="hx-other" points="${poly(m.cmp.v)}"/>`:''}<polygon class="hx-own" points="${poly(m.v)}"/>${m.axes.map(([name],k)=>{const [x,y]=pt(k,k%3?R+22:R+13);return `<g class="hx-ax${k===HEX.sel?' on':''}" data-hex-axis="${k}" role="button" tabindex="0" aria-pressed="${k===HEX.sel}" aria-label="${esc(name)}"><rect class="hx-hit" x="${(x-28).toFixed(1)}" y="${(y-24).toFixed(1)}" width="56" height="48"/><rect class="hx-sel" x="${(x-20).toFixed(1)}" y="${(y-11).toFixed(1)}" width="40" height="22" rx="8"/><text x="${x.toFixed(1)}" y="${(y+5).toFixed(1)}" text-anchor="middle" class="hx-k">${name}</text></g>`;}).join('')}</svg>`;
 }
 function hexCompareHTML(m){
- const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]]]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
- return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
+ const what={ship:'艦',craft:'機体',vehicle:'車両'}[m.pool],groups=new Map([[m.kind,[]],...(m.saved.length?[['自分の設計',m.saved]]:[])]);for(const e of hexPools()[m.pool]){if(!groups.has(e.kind))groups.set(e.kind,[]);groups.get(e.kind).push(e);}
+ return `<div class="hx-pick${m.cmp?' on':''}"><select data-hex-compare aria-label="比べる${what}"><option value="">比べる${what}を選ぶ</option>${[...groups].map(([k,l])=>`<optgroup label="${esc(k)}">${l.map(e=>`<option value="${esc(e.key)}"${m.cmp?.key===e.key?' selected':''}${e.own?' data-l10n-skip':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select>${m.cmp?'<button type="button" class="btn sm ghost" data-hex-clear>やめる</button>':''}</div>`;
 }
-function hexDetailHTML(m){
- const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':(figs.length>1?`${HEX_FIG[figs[0]][0]}：`/* 2026-12-30 the place is that of the first figure alone */:'')+(rank<=m.n?`作例${m.n}${m.unit}中${rank}位`:`作例${m.n}${m.unit}のどれよりも下`);
+// Whom it is measured with, and which of the player's own are not among them yet.
+const hexWaitHTML=m=>m.wait?`<p class="hx-from">ほかに自分の設計が${m.wait}${m.unit}あります。一度開くと加わります。</p>`:'';
+const hexFromHTML=m=>`<p class="hx-from">比べる相手：${m.kind}の${m.n}${m.unit}${m.own?`（自分の設計${m.own}${m.unit}）`:''}</p>${hexWaitHTML(m)}`;
+function hexDetailHTML(m,from=false){
+ const [name,figs]=m.axes[HEX.sel],how=HEX_HOW[(m.pool==='ship'?'':m.pool)+name]||HEX_HOW[name],x=m.mine[figs[0]],s=m.spread[figs[0]],rank=x>0?1+m.rows.filter(e=>e.r[figs[0]]>x*1.0001).length:0,place=!rank||!s.n?'':(figs.length>1?`${HEX_FIG[figs[0]][0]}：`/* 2026-12-30 the place is that of the first figure alone */:'')+(rank<=m.n?`${m.n}${m.unit}中${rank}位`:`${m.n}${m.unit}のどれよりも下`);
  const row=f=>{const [label,fmt]=HEX_FIG[f],q=m.spread[f];return `<div class="hx-row"><small>${label}</small><b>${hexFig(f,m.mine[f])}</b>${q.med>0?`<span>真ん中 ${fmt(q.med)}</span>`:''}${m.cmp?`<span class="hx-c">${esc(m.cmp.name)} ${hexFig(f,m.cmp.r[f])}</span>`:''}</div>`;},one=(l,v)=>`<div class="hx-row one"><small>${l}</small><b>${v}</b></div>`;let more='';
  if(m.fam==='ship'&&name==='火力'&&m.mine.sustained>0){const B=S?.mainCharge&&!S.storeRun?C.gunBurst?.(ship,S):null;more=one('続けて撃てる砲火',`${hexN(m.mine.sustained)} TT/秒`)+(B?.ok?one('蓄電を使った時',`${hexN(B.tt)} TT/秒を${Math.round(B.s)}秒`):'')+(m.mine.salvo>0?one('1分のミサイルと魚雷',`${hexN(m.mine.salvo)} TT`):'')+(m.mine.range>0?one('射程',`${(m.mine.range/1000).toFixed(1)} km`):'');}
- return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p></div>`;
+ return `<div class="hx-detail"><h5>${name}<span>${place}</span></h5>${figs.map(row).join('')}${more}<p>${how}</p>${from?hexFromHTML(m):hexWaitHTML(m)}</div>`;
 }
 function hexInner(slim=false){
- const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;if(slim)return `<div>${hexSlimSVG(m)}</div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
- return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>作例の真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
+ const m=hexModel();if(!m)return `<p class="muted hx-wait">${typeof eng!=='undefined'&&(eng.error||eng.statsGen===eng.gen&&eng.gen>0&&!eng.waiting)?'六角形の数字を計算できませんでした。設計の点検を見てください。':'六角形の数字を計算しています…'}</p>`;if(HEX.sel>=m.axes.length)HEX.sel=0;if(slim)return `<div>${hexSlimSVG(m)}</div>${hexCompareHTML(m)}${hexDetailHTML(m,true)}`;
+ return `<div>${hexSVG(m,false)}${hexSVG(m,true)}<div class="hx-legend"><span><i class="own"></i>この設計</span><span><i class="mid"></i>真ん中（${m.kind}、${m.n}${m.unit}）</span>${m.cmp?`<span><i class="other"></i>${esc(m.cmp.name)}</span>`:''}</div></div>${hexCompareHTML(m)}${hexDetailHTML(m)}`;
 }
 const hexHTML=()=>`<div class="hx">${hexInner()}</div>`;
 // The figures alone where the list of ships is open: drawing it again would shut it.
@@ -4800,7 +4843,7 @@ async function saveCurrent() {
     const data = await pack(design);
     if (data.length > 2000000) throw new Error('設計が大きすぎて保存できません。書き出しを使ってください。');
     const where = await Store.save({...rec, data});
-    st.carrySaves = null;st.craftSaves = null;if (ship === saved) pics?.ask(id, rec.savedAt, step);/* 2026-12-30 its picture for the lists */
+    st.carrySaves = null;st.craftSaves = null;if (ship === saved) { pics?.ask(id, rec.savedAt, step); if (typeof hexNoteAsk === 'function') hexNoteAsk(id, rec.savedAt, step); }/* 2026-12-30 its picture for the lists */
     toast(where === 'cloud' ? '保存しました（あなたのアカウント）' : '保存しました（この端末）');
     renderSaves();
     // Prepare the saved snapshot, not whichever design the editor opens next.
@@ -4819,7 +4862,7 @@ async function renderSaves() {
   const box = $('#saves'); if (!box) return;
   const where = Store.db ? 'アカウントに保存（どの端末からでも開けます）' : 'この端末のブラウザに保存';
   $('#saveWhere').textContent = Store.ready ? where : '保存先を確認中…';
-  const read = await savesRead(); if (!$('#sheet').hidden) filesDraw(read);
+  const read = await savesRead(); box.innerHTML = designListHTML(read);
 }
 // Copy a design, the player's own or one shipped with the game: a new saved design of the player's, the first one stays as it is.
 async function copyDesign(src) {
@@ -4830,12 +4873,12 @@ async function copyDesign(src) {
   if (!rec.provisional) unpack(rec.data).then(prepareSavedCombat).catch(() => {});
   return where;
 }
-// The buttons for a design (filesActsHTML). leave: puts the screen away once the design can be opened.
+// The buttons of a row (designListHTML), on the 設計図 sheet and on the title's page alike. leave: puts the screen away once the design can be opened.
 async function designRowPress(b, leave, again) {
   const d = b.dataset, src = d.designOpen || d.designCopy, own = src?.startsWith('save:'); openTurn++; if (d.designDel == null) delConfirm = null;
   if (d.designOpen) {
     if (!own) { const at = openPlace(); if (!await LocalExamples.need(src)) return; if (openPlace().some((v, i) => v !== at[i])) return; }
-    if (!own || leave !== closeSheet/* the page stays until a saved design is open (loadSaved) */) leave(); await openDesign(src); return;
+    if (!own || leave !== closeSheet/* the sheet stays until a saved design is open (loadSaved) */) leave(); await openDesign(src); return;
   }
   if (d.designCopy) { b.disabled = true; try { const where = await copyDesign(src); if (where) toast(where === 'cloud' ? '複製して保存しました（あなたのアカウント）' : '複製して保存しました（この端末）'); } catch (e) { toast('複製できませんでした：' + esc(e.message || '')); } again(); return; }
   if (delConfirm?.id !== d.designDel) { const ask = delConfirm = {id: d.designDel, at: Infinity}; await again(); ask.at = Date.now()/* the half second starts when the question stands on the button */; return; }
@@ -4854,7 +4897,7 @@ async function loadSaved(id) {
     // time and state stay as they were (saveCurrent here would store a provisional 「計算中」 record before the figures arrive, and that
     // record stays so if the player leaves the design first; regression review 2026-12-16), and no toast covers the conversion notice.
     const converted = SAVE_CONVERSION_FLAGS.some(k => s[k] != null && s[k] !== false && s[k] !== 0);
-    setShip(s); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
+    setShip(s); if (!stale && !rec.guest && typeof hexNoteAsk === 'function') hexNoteAsk(rec.id, rec.savedAt); closeSheet(); toast(stale ? `保存先につながらないため、最後に読めた時の「${esc(s.name)}」を開きました` : `「${esc(s.name)}」を開きました`);
     if (converted && !stale) setTimeout(async () => {
       if (ship !== s) return;
       try { const data = await pack(C.serialize(s)); if (data.length <= 2000000) { await Store.save({...rec, data}); renderSaves(); } }
@@ -4880,29 +4923,8 @@ function importText(txt) {
   try { const s = C.deserialize(JSON.parse(txt),{deferPlacementGeometry:true}); setShip(s); closeSheet(); toast(`「${esc(s.name)}」を読み込みました`); return true; }
   catch (e) { toast('読み込めませんでした：' + esc(e.message || '形式を確認してください')); return false; }
 }
-// 2026-12-30 The page of the designs, over the design screen or over the title (docs/files-new-settings-2026-12-30.md). tab: own | ex | io | help.
-function openSheet(tab) {
-  const box = $('#sheet'), home = titleVisible(); openTurn++; Object.assign(filesState, {tab: typeof tab === 'string' ? tab : 'own', q: '', pick: null}); $('#fileFind').value = '';
-  box.hidden = false; box.classList.toggle('home', home); if (!home) $('#nameInput').value = ship.name; $('#btnExport').hidden = home; filesDraw(); designPics.pump(); if (home) titleHoloShow(); renderSaves();
-}
-function closeSheet() { const box = $('#sheet'), was = !box.hidden; box.hidden = true; $('#ioBox').hidden = true; delConfirm = null; if (!was) return; openTurn++; designPics.stop(); if (titleVisible()) titleHoloShow(); }
-// Leaves the page for the design that was opened on it.
-function filesLeave() { closeSheet(); if (titleVisible()) hideTitle(); }
-function filesDraw(read = true) {
-  const f = filesState, list = $('#saves'), pics = f.tab === 'own' || f.tab === 'ex', key = f.tab + f.faction + f.kind, old = list.querySelector('.gal-grid'), at = old && f.key === key ? old.scrollTop : 0, rows = [...list.querySelectorAll('.gal-seg')].map(x => x.scrollLeft); f.key = key;
-  for (const b of $$('#fileTabs [data-file-tab]')) b.setAttribute('aria-pressed', String(b.dataset.fileTab === f.tab)); $('#fileFind').hidden = !pics || f.tab === 'own' && !f.q && filesList().length < 9/* few enough to see at once */; list.hidden = !pics; $('#fileIO').hidden = f.tab !== 'io'; $('#fileHelp').hidden = f.tab !== 'help';
-  list.innerHTML = pics ? filesHTML(read) : ''; if (at) list.querySelector('.gal-grid').scrollTop = at; list.querySelectorAll('.gal-seg').forEach((x, i) => { x.scrollLeft = rows[i] || 0; });
-  const acts = $('#fileActs'), h = pics ? filesActsHTML() : ''; acts.hidden = !h; acts.innerHTML = h;
-}
-async function filesPress(b) {
-  const f = filesState, d = b.dataset; openTurn++;
-  if (d.designOpen || d.designCopy || d.designDel) { const copy = !!d.designCopy; await designRowPress(b, titleVisible() ? filesLeave : closeSheet, () => { if (copy) Object.assign(f, {tab: 'own', pick: null, q: ''}), $('#fileFind').value = ''; return renderSaves(); }); return; }
-  delConfirm = null;
-  if (d.fileTab) Object.assign(f, {tab: d.fileTab, pick: null}); else if (d.fileFaction) Object.assign(f, {faction: d.fileFaction, pick: null}); else if (d.fileKind) Object.assign(f, {kind: d.fileKind, pick: null});
-  else if ('fileNew' in d) { const home = titleVisible(); closeSheet(); showTitle('new', !home); return; }
-  else if (d.filePick) { f.pick = f.pick === d.filePick ? null : d.filePick; for (const c of $$('#saves [data-file-pick]')) c.setAttribute('aria-pressed', String(c.dataset.filePick === f.pick)); const h = filesActsHTML(), acts = $('#fileActs'); acts.innerHTML = h; acts.hidden = !h; $('#saves [data-file-pick][aria-pressed="true"]')?.scrollIntoView({block: 'nearest'}); return; }
-  filesDraw();
-}
+function openSheet() { $('#sheet').hidden = false; $('#sheetBg').hidden = false; $('#nameInput').value = ship.name; renderSaves(); }
+function closeSheet() { $('#sheet').hidden = true; $('#sheetBg').hidden = true; $('#ioBox').hidden = true; delConfirm = null; }
 
 // ---------- pointer / camera controls ----------
 // ---------- dragging the selected compartment, structure or fitting ----------
@@ -5692,31 +5714,31 @@ function bind() {
   $('#chipCode').addEventListener('click', () => { st.coded = !st.coded; syncHud(); touch('view'); requestDraw(); });
   $('#camSeg').addEventListener('click', e => { const b = e.target.closest('button[data-cam]'); if (!b) return; if(!view)return;const c = CAMS[b.dataset.cam]; view.cam.ortho=b.dataset.cam!=='iso'; view.cam.th = c[0]; view.cam.ph = c[1]; view.cam.target = [0, 0, 0]; requestDraw(); });
   $('#chipVMirror').addEventListener('click', () => { st.vmirror = !st.vmirror;if(st.vmirror&&st.repeatPlacement){st.repeatPlacement.mode='none';st.repeatPlacement.pick=null;}syncHud();renderPanel();updateHint(); });
+  $('#btnTitle').addEventListener('click', () => { closeSheet(); if (camp.edit) campEditLeave(); else showTitle(); });
   $('#btnHome')?.addEventListener('click', () => { if (trial.on) trialStop(); closeSheet(); if (camp.edit) campEditLeave(); else showTitle(); });
   $('#inspect').addEventListener('click', e => { if (e.target.closest('.ins-x')) hideInspect(); });
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
-  $('#btnSettings')?.addEventListener('click', () => { closeSheet(); showTitle('sound', true); });
   $('#btnMenu').addEventListener('click', openSheet);
   $('#lsOut')?.addEventListener('click', ev => { ev.stopPropagation(); loadOut(); });
   $('#loadScreen')?.addEventListener('click', () => { if (load.on && $('#loadScreen').classList.contains('late')) loadNext(); });/* 2026-12-30 a tap: the next picture and tip */
   $('#shipName').addEventListener('click', openSheet);
+  $('#sheetBg').addEventListener('click', closeSheet);
   $('#sheet').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'btnClose') closeSheet();
     else if (b.id === 'btnSave') saveCurrent();
     else if (b.id === 'btnExport') exportDesign();
     else if (b.id === 'btnCopy') { const ta = $('#ioText'); try { await navigator.clipboard.writeText(ta.value); toast('コピーしました'); } catch (err) { ta.focus(); ta.select(); toast('選択しました。コピーしてください'); } }
-    else if (b.id === 'btnImportText') { if (importText($('#ioText').value) && titleVisible()) hideTitle(); }
+    else if (b.id === 'btnImportText') importText($('#ioText').value);
     else if (b.id === 'btnShowImport') { $('#ioText').value = ''; $('#ioBox').hidden = false; $('#ioText').focus(); }
-    else if (!b.dataset.padDiag) await filesPress(b);
+    else if (b.dataset.newhull) { openBlankDesign(b.dataset.newhull); closeSheet(); }
+    else if (b.dataset.designOpen || b.dataset.designCopy || b.dataset.designDel) designRowPress(b, closeSheet, renderSaves);
   });
-  $('#fileFind').addEventListener('input', e => { filesState.q = e.target.value; filesState.pick = null; delConfirm = null; const x = document.createElement('div'), g = $('#saves .gal-grid'); x.innerHTML = filesHTML(); if (g) { g.innerHTML = x.querySelector('.gal-grid').innerHTML; g.scrollTop = 0; } $('#fileActs').hidden = true;/* the box itself stays: a word may be half typed (kana to kanji) */ });
-  $('#sheet').addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); closeSheet(); });
   $('#nameInput').addEventListener('input', e => { ship.name = e.target.value.slice(0, 40) || '無名艦'; updateName(); autosave(); });
   $('#fileInput').addEventListener('change', e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;if(f.size>2000000){toast('設計図は2MB以内にしてください');return;}
-    const rd = new FileReader(); rd.onload = () => { if (importText(String(rd.result)) && titleVisible()) hideTitle(); }; rd.readAsText(f); e.target.value = '';
+    const rd = new FileReader(); rd.onload = () => importText(String(rd.result)); rd.readAsText(f); e.target.value = '';
   });
   window.addEventListener('keydown', e => {
     if(fleet.mode!=='design'||trial.on)return;if(e.key==='Escape'&&e.defaultPrevented&&document.body.classList.contains('ds-on'))return;/* 2026-12-28 the shelf has taken it */
@@ -6666,7 +6688,7 @@ function dsFactsHTML(){
  return `<button type="button" data-ds="facts" aria-expanded="${dshelf.pop==='facts'}"${wait?' data-wait':''}><span>${esc(T('加速'))} <b>${M?fG(M.accelG):'—'}</b></span><span>${esc(T('質量'))} <b>${S?fMass(S.mass):'—'}</b></span></button>${issue?`<button type="button" class="ds-issue${n.bad?' bad':''}" data-ds="issue">${dsIcon('warn')}${esc(issue)}</button>`:''}`;
 }
 // Buttons of the old bars, gathered under one press; each presses its original, so what it does and when it is offered stay in one place.
-const DS_POPS={cam:()=>[...DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),['#chipCode','部品色'],['#chipWalk','歩く']],mirror:()=>[['#chipMirror','左右対称'],['#chipVMirror','上下対称']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnSettings','設定'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
+const DS_POPS={cam:()=>[...DS_CAMS.map(([k,n])=>[`#camSeg [data-cam="${k}"]`,n]),['#chipCode','部品色'],['#chipWalk','歩く']],mirror:()=>[['#chipMirror','左右対称'],['#chipVMirror','上下対称']],menu:()=>[['#btnMenu','設計図（保存・読み込み）'],['#btnHome','タイトルメニューに戻る'],['#btnShot','写真を撮る'],['.topbar [data-sound-toggle]','音の入・切']]};
 function dsPopHTML(){const list=DS_POPS[dshelf.pop]?.()||[];return list.map(([sel,n])=>{const o=$(sel);return !o||o.hidden?'':`<button type="button" data-ds-press="${esc(sel)}"${o.hasAttribute('aria-pressed')&&sel!=='#btnShot'?` aria-pressed="${o.getAttribute('aria-pressed')}"`:''}>${esc(T(n))}</button>`;}).join('')+(dshelf.pop==='menu'&&ship?.parts.some(p=>C.isHullStructure?.(p))?`<button type="button" data-ds="ship">${esc(T('艦の設定'))}</button>`:'');}
 // 2026-12-29 (user「配置の時点から回転させられるように」) The heading of the gun or turret in the hand, set before it is put on. The preview stands where the pointer last was, or in the middle of the view.
 function dsHeadingHTML(){
@@ -6740,7 +6762,7 @@ function dsThumbDraw(it){
  const b=xfUnion(bs),size=Math.max(.2,...[0,1,2].map(i=>b[i+3]-b[i]));
  try{
   Object.assign(R,{meshes:{},lines:{},points:{},noShadow:true,districtSets:null,surfaceSelection:null,_surfaceSelection:null,off:[0,1,2].map(i=>-(b[i]+b[i+3])/2)});for(const k of keys)if(mesh[k])R.upload(k,mesh[k]);
-  R.resize?.();/* 2026-12-30 its size now, not that of the last frame: the first picture after a design opened was cut from beside the ship's canvas and stayed black */const c=R.canvas,w=c.width,h=c.height,cw=Math.min(w,h*1.5),ch=cw/1.5;R.cam={...keep.cam,ortho:false,frame:null,th:.85,ph:1.05,min:.01,near:0,target:[0,0,0],r:size*2.1*h/ch};
+  const c=R.canvas,w=c.width,h=c.height,cw=Math.min(w,h*1.5),ch=cw/1.5;R.cam={...keep.cam,ortho:false,frame:null,th:.85,ph:1.05,min:.01,near:0,target:[0,0,0],r:size*2.1*h/ch};
   if(R.draw({mode:'normal',paint:ship.paint,lights:C.hullLights(ship),hullLength:size,noStars:true})===false)return null;
   const out=dshelf.canvas||(dshelf.canvas=document.createElement('canvas'));out.width=240;out.height=160;out.getContext('2d').drawImage(c,(w-cw)/2,(h-ch)/2,cw,ch,0,0,240,160);return out.toDataURL('image/jpeg',.82);
  }finally{for(const k of Object.keys(R.meshes))R.drop?.(k);for(const k of names)R[k]=keep[k];}
@@ -7981,6 +8003,7 @@ function collectSources() {
 }
 function start(hot) {
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false" class="tab-${k}">${l}</button>`).join('');
+  $('#newHulls').innerHTML = Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-newhull="${k}">${silhouette(v)}<span>${v.name}</span></button>`).join('');
 
   restoreRenderer(false,false);bindRendering();
   bindDesignUI();bindShelf();bind();bindEngineering();bindWing();bindRealism();bindReference();bindAviation();bindFleet();bindSurface();bindPlanCuts();bindLayout();bindZones();bindSolidCuts();bindVertexEdit();bindUserParts();bindImport();bindTitle();bindFolds();bindTutorial();bindTrial();bindMulti();bindEdit();bindInspBar();bindDockToggle();bindShot();bindVoyage();bindRail();bindPalette();bindPlacementRepeat();bindSound();bindMotion();
@@ -8136,21 +8159,10 @@ function dlShow(sha) {
     if (n.tagName === 'OPTION') n.textContent = (I18N?.sourceText ? I18N.sourceText(n) : n.textContent).replace(/（(?:未ダウンロード|取得中)）$/, '') + dlTail(at); else if (n.classList.contains('ic')) n.setAttribute('aria-label', DL_NAMES[at]); else n.textContent = DL_NAMES[at]; const box = n.closest('[data-dl-list]'); if (box) keys.add(box); }
   for (const box of keys) if (box.querySelector('[data-dl-n]')) { const n = dlCount(box.dataset.dlList === 'ships' ? designItems(listedSaves, shipExamples()) : designItems())/* all of the list, also what a filter leaves out */; for (const b of box.querySelectorAll('[data-dl-n]')) { b.textContent = n[b.dataset.dlN]; if (b.dataset.dlN === 'get') b.parentElement.hidden = !n.get; } }
 }
-// 2026-12-30 The designs as pictures (docs/files-new-settings-2026-12-30.md): the player's own, the newest first, or the ones shipped with the game by side and kind. A press picks one, the bar below says what can be done with it.
-const filesState = {tab: 'own', q: '', faction: 'all', kind: 'all', pick: null, key: ''};
-const filesList = () => designItems().filter(e => e.own === (filesState.tab !== 'ex'));
-function filesHTML(read = true) {
-  const f = filesState, all = filesList(), ex = f.tab === 'ex', q = f.q.trim().toLowerCase(), order = Object.keys(DESIGN_KINDS), hit = e => (!ex || (f.faction === 'all' || e.faction === f.faction) && (f.kind === 'all' || e.kind === f.kind)) && (!q || (e.name + ' ' + e.cls + ' ' + e.src + ' ' + T(e.name)).toLowerCase().includes(q)), list = all.filter(hit);
-  if (ex) list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  const seg = (name, rows) => `<div class="gal-seg" role="group">${rows.map(([k, n]) => `<button type="button" data-file-${name}="${esc(k)}" aria-pressed="${k === f[name]}">${esc(n)}</button>`).join('')}</div>`, facs = [...new Set(all.map(e => e.faction))].sort((a, b) => (FOLD_FACTIONS.indexOf(a) + 99) % 99 - (FOLD_FACTIONS.indexOf(b) + 99) % 99);
-  const card = e => `<button type="button" class="gal-card" data-file-pick="${esc(e.src)}" aria-pressed="${e.src === f.pick}"${e.on ? ' aria-current="true"' : ''}>${e.pic ? shipPic(e.pic) : ''}${dlIcon(e)}<span><b${e.own ? ' data-l10n-skip' : ''}>${esc(e.name)}</b><small>${e.on ? `<em>${T('開いている設計')}</em>` : fLen(e.len)} · ${esc(e.when || classWord(e.cls))}</small></span></button>`;
-  const fresh = ex || typeof camp === 'object' && camp.edit ? '' : `<button type="button" class="gal-card gal-new" data-file-new><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><b>新しい設計</b></button>`;
-  const say = !read && !ex ? '保存した設計を読めませんでした。通信を確かめて、もう一度開いてください。' : list.length ? '' : q || ex ? '当てはまる設計がありません。' : '保存した設計はまだありません。';
-  return `${ex ? `<div class="gal-filters">${seg('faction', [['all', 'すべて'], ...facs.map(k => [k, foldFaction(k)])])}${seg('kind', [['all', '全種類'], ...Object.entries(DESIGN_KINDS).filter(([k]) => all.some(e => e.kind === k))])}</div>` : ''}<div class="gal-grid">${ex ? dlKeyHTML(all) : ''}${fresh}${list.map(card).join('')}${say ? `<p class="muted">${say}</p>` : ''}</div>`;
-}
-function filesActsHTML() {
-  const e = filesState.pick && filesList().find(d => d.src === filesState.pick); if (!e) return ''; const sure = e.own && delConfirm?.id === e.id;
-  return `<div><b${e.own ? ' data-l10n-skip' : ''}>${esc(e.name)}</b><small>${esc(classWord(e.cls))} · ${fLen(e.len)}${e.when ? ' · ' + esc(e.when) : ''}</small></div>${e.own ? `<button type="button" class="btn ${sure ? 'danger' : 'ghost'}" data-design-del="${esc(e.id)}">${sure ? '本当に削除' : '削除'}</button>` : ''}<button type="button" class="btn" data-design-copy="${esc(e.src)}">複製</button><button type="button" class="btn files-open" data-design-open="${esc(e.src)}">開く</button>`;
+// The list with its buttons: 開く, 複製, and 削除 for what the player saved (a design shipped with the game cannot be deleted).
+function designListHTML(read = true) {
+  const items = designItems(), sure = id => delConfirm?.id === id;
+  return `<div data-dl-list>${read ? '' : '<p class="muted">保存した設計を読めませんでした。通信を確かめて、もう一度開いてください。</p>'}${items.length ? dlKeyHTML(items) + foldHTML('designs', foldRows(designRows(items, d => `<li${d.on ? ' aria-current="true"' : ''}><div><b${d.own ? ' data-l10n-skip' : ''}>${esc(d.name)}</b><span>${esc(classWord(d.cls))}・${fLen(d.len)}${d.when ? '・' + esc(d.when) : ''}</span></div>${dlMark(d)}<button type="button" class="btn sm" data-design-open="${esc(d.src)}">開く</button><button type="button" class="btn sm ghost" data-design-copy="${esc(d.src)}">複製</button>${d.own ? `<button type="button" class="btn sm ${sure(d.id) ? 'danger' : 'ghost'}" data-design-del="${esc(d.id)}">${sure(d.id) ? '本当に削除' : '削除'}</button>` : ''}</li>`)), h => `<ul class="saves designs">${h}</ul>`) : '<p class="muted">設計はまだありません。</p>'}</div>`;
 }
 const savedNow = r => !!ship && ship.saveId === r.id, exampleNow = key => !!ship && !savedIds.has(ship.saveId) && [ship.name, globalThis.KSI18n?.t(ship.name)/* 2026-12-30 a draft kept from before has the example's former name */].includes(exampleOf(key)?.name)/* a design's reference is not its key: Tector's is imperial */;
 // The same headings in a drop-down: a flat <optgroup> per heading, its path kept for the folded list that opens in place of the browser's own (foldPick).
@@ -8180,21 +8192,19 @@ function titleHoloPick() { const last = LS.get('yard.holo'), l = TITLE_HOLO.filt
 function titleHoloShow() {
   const box = $('#titleHolo'), v = box?.querySelector('video'), F = window.KSFilm; if (!box || !v || !F) return;
   if (!titleVisible()) { F.stop(v); titleHolo.key = null; box.hidden = true; return; } if (!F.entered) { F.after(titleHoloShow); return; }
-  const at = titleHolo.key ? null : `data/title/holo/${titleHolo.key = titleHoloPick()}`; box.hidden = !!titleState.panel || !$('#sheet')?.hidden;
+  const at = titleHolo.key ? null : `data/title/holo/${titleHolo.key = titleHoloPick()}`; box.hidden = !!titleState.panel;
   if (at) { box.style.backgroundImage = `url("${at}.webp")`; box.dataset.ship = titleHolo.key; if (!box.hidden) F.play(v, at); } else if (box.hidden) F.stop(v)/* a window lies over it, and a design may be opened from there: its memory is given back first */; else if (v.firstChild) F.resume(v); else F.play(v, `data/title/holo/${titleHolo.key}`);
 }
-// from: it was opened from the design screen, and its way back leads there.
-function showTitle(panel, from = false) {
-  const t = $('#title'); if (!t) return; const list = panel === 'load' || panel === 'examples' ? panel === 'load' ? 'own' : 'ex' : null; if (list) panel = 'design';
-  titleState.from = from; document.body.classList.toggle('page-up', from);
+function showTitle(panel) {
+  const t = $('#title'); if (!t) return;
   t.hidden = false; document.body.classList.add('title-open');
-  hideBusyOverlay(); if (panel === 'voyage' || panel === 'design' || panel === 'sandbox') { titleState.mode = panel; titleState.panel = null; } else if (panel === 'missions' || panel === 'msn') { titleState.mode = 'voyage'; titleState.panel = panel; } else { titleState.panel = panel || null; if (panel) titleState.mode = 'design'; } renderTitle(); if (list) openSheet(list);
+  hideBusyOverlay(); if (panel === 'voyage' || panel === 'design' || panel === 'sandbox') { titleState.mode = panel; titleState.panel = null; } else if (panel === 'missions' || panel === 'msn') { titleState.mode = 'voyage'; titleState.panel = panel; } else { titleState.panel = panel || null; if (panel) titleState.mode = 'design'; } renderTitle();
   if (!window.matchMedia?.('(pointer: coarse)').matches) setTimeout(() => t.querySelector('.tmenu:not([disabled])')?.focus?.({preventScroll: true}), 30);
 }
 // away: it gives way to another screen (a fleet, a mission), not to the design screen.
 function hideTitle(away) {
   const t = $('#title'); if (!t) return; if (away !== true && ship && !document.body.classList.contains('designer-ui') && typeof designUIPanel === 'function') designUIPanel();/* 2026-12-30 set up before it is seen */ if (typeof designPics === 'object') designPics.stop();
-  t.hidden = true; titleState.from = false; document.body.classList.remove('title-open', 'page-up'); titleHoloShow();
+  t.hidden = true; document.body.classList.remove('title-open'); titleHoloShow();
   if (ship && (!ship._geoProxy || eng.adoptedGen < eng.designGen) && !ship._deferredPreparation/* 2026-12-22: a draft that was not opened is not being worked out: the card stayed for good beside a fleet or a mission */) showBusyOverlay('設計を展開中…',away===true?'away':true);
   requestDraw(); renderSpecTargets();
 }
@@ -8247,15 +8257,14 @@ function renderTitle() {
   for (const b of $$('#titleMenu .tmenu')) b.setAttribute('aria-pressed', String(b.dataset.title === titleState.panel));
   const panel = $('#titlePanel');
   if (titleState.panel === 'patrol') { titleState.panel = 'missions'; mm.mode = 'patrol'; mm.view = 'map'; }
-  panel.hidden = !titleState.panel || titleState.panel === 'missions' || titleState.panel === 'msn'; missionMapRender(); msTitleRender(); campTitleRender();
-  const kept = panel.dataset.at === titleState.panel ? ['.tn-cards', '.tn-side', '.set-tabs', '.set-body'].map(q => [q, panel.querySelector(q)?.scrollTop || 0]) : [];
-  if (titleState.panel === 'new') panel.innerHTML = titleNewHTML();
+  titleGalleryRender(); panel.hidden = !titleState.panel || titleState.panel === 'examples' || titleState.panel === 'missions' || titleState.panel === 'msn'; missionMapRender(); msTitleRender(); campTitleRender();
+  if (titleState.panel === 'new' || titleState.panel === 'vehicle') { titleKind(titleState.panel === 'vehicle'); panel.innerHTML = titleNewHTML(); }
+  else if (titleState.panel === 'load') { panel.innerHTML = titleLoadHTML(); renderTitleSaves(); }
   else if (titleState.panel === 'sound') { panel.innerHTML = soundSettingsHTML(); const el = $('#soundSettings'); if (el && window.KSAudio) window.KSAudio.mountSettings(el); else if (el) el.innerHTML = '<p class="note">この端末では音を鳴らせません（Web Audio に対応していません）。</p>'; }
   else if (titleState.panel === 'campaign') panel.innerHTML = campPanelHTML();
   else if (titleState.panel === 'credits') panel.innerHTML = `${winHead(`使用素材とライセンス`)}${$$('#licenseSources .src').map(e => `<p class="src">${I18N?I18N.sourceHTML(e):e.innerHTML}</p>`).join('')}`;
   else panel.innerHTML = '';
   { const at = titleState.panel === 'campaign' ? `campaign ${camp.page} ${camp.tab}` : String(titleState.panel); if (panel.dataset.at !== at) { panel.dataset.at = at; panel.scrollTop = 0; } }/* another page starts at its top, not where the last one was left */
-  for (const [q, y] of kept) { const e = y && panel.querySelector(q); if (e) e.scrollTop = y; }
   titleStatus();
 }
 // New hulls use the same fractional metre controls as the design editor.
@@ -8271,36 +8280,25 @@ function titleHullDims(P, L) { return {L, W: titleRound(L * P.W / P.L), H: title
 const TITLE_VEHICLE_SIZES = ['speeder', 'atst', 'aat', 'atat', 'atte', 'mtt', 'juggernaut', 'spha'];// sizes of the catalogue's vehicles, as a start
 // The head of a page or window: back at its left end, the name, and what else belongs there.
 const winHead = (title, more = '') => `<div class="tpanel-head"><button type="button" class="btn win-b" data-title-back aria-label="戻る"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${title}</h2>${more}</div>`;
-// 2026-12-30 One page for a new design of any kind (docs/files-new-settings-2026-12-30.md): what it is at the left, by pictures of designs of that size; its size, its name and the rest at the right; the button that starts it at the top right.
-const NEW_GROUPS = {ship: '艦', craft: '航空機', ground: '地上兵器', base: '基地と港'}, NEW_FIRST = {ship: 'destroyer', craft: 'starfighter', base: 'port'};
-const NEW_PICS = {starfighter: 'x_wing_remodel', smallcraft: 'lambda_shuttle', corvette: 'cr90', frigate: 'nebulon_b', cruiser: 'arquitens_546', heavyCruiser: 'dreadnaught', destroyer: 'imperial', battlecruiser: 'allegiance', port: 'orbital_spaceport', station: 'golan_m3185', facility: 'ground_shield_gate', speeder: 'barc_speeder', atst: 'at_st', aat: 'aat', atat: 'at_at', atte: 'at_te', mtt: 'mtt', juggernaut: 'havw_a6', spha: 'spha_t'};
-const newGroupOf = c => c?.id === 'vehicle' ? 'ground' : c?.craft ? 'craft' : c?.station ? 'base' : 'ship', newGroup = () => newGroupOf(C.shipClassRow(titleState.cls));
-function titleGroup(g) { if (!NEW_GROUPS[g]) return; titleKind(g === 'ground'); if (g === 'ground' || newGroup() === g) return; titleState.cls = NEW_FIRST[g]; Object.assign(titleState, titleHullDims(C.HULLS[titleState.hull], C.shipClassRow(titleState.cls).def)); }
-// The hull as it will start, from above and from the side, in its own proportions.
-function newPreview() {
-  const t = titleState, P = C.HULLS[t.hull] || C.HULLS.wedge, H = t.H * (titleVehicle() && titleOther.body === 'raised' ? .5 : 1), k = Math.min(112 / t.L, 62 / t.W, 62 / t.H), L = t.L * k, n = 28;
-  const poly = (i, x0, mid, size) => { const a = [], b = []; for (let q = 0; q <= n; q++) { const u = q / n, v = Math.min(1, C.profileAt(P, u)[i]) * size / 2, x = (x0 - L / 2 + u * L).toFixed(1); a.push(`${x},${(mid - v).toFixed(1)}`); b.unshift(`${x},${(mid + v).toFixed(1)}`); } return `<polygon points="${[...a, ...b].join(' ')}"/>`; };
-  return `<svg class="tn-pic" id="newPic" viewBox="0 0 260 84" role="img" aria-label="${esc(T('始めの形'))}">${poly(1, 66, 47, t.W * k)}${poly(2, 194, 47 - (t.H - H) * k / 2, H * k)}<text x="8" y="14">${T('上から')}</text><text x="138" y="14">${T('横から')}</text></svg>`;
-}
 function titleNewHTML() {
-  const t = titleState, veh = t.cls === 'vehicle', cls = C.shipClassRow(t.cls) || C.SHIP_CLASSES.find(c => c.id === 'destroyer'), g = newGroup(), cr = veh || !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id);
-  const card = (attr, id, on, name, size, note = '') => `<button type="button" class="gal-card" ${attr}="${id}" aria-pressed="${on}"${note ? ` title="${esc(note)}"` : ''}>${NEW_PICS[id] ? shipPic(NEW_PICS[id]) : `<i class="tn-sign">${silhouette(C.HULLS.wedge)}</i>`}<span><b>${esc(name)}</b><small>${size}</small></span></button>`;
-  const cards = veh ? TITLE_VEHICLE_SIZES.map(k => [k, C.VEHICLE_TYPES[k]]).filter(q => q[1]).map(([k, v]) => card('data-title-vehicle', k, v.dims[0] === t.L && v.dims[1] === t.W && v.dims[2] === t.H, v.name.split(' ')[0], fLen(v.dims[0]))) : C.SHIP_CLASSES.filter(c => newGroupOf(c) === g && (CRAFT_OPEN || !c.craft)).map(c => card('data-title-class', c.id, c.id === t.cls, c.name, classRange(c), c.note));
-  const big = (...v) => Math.max(400000, ...v)/* a station's gauges reach four times the present size and grow with it: there is no upper limit */;
-  return `${winHead('新しい設計', '<button type="button" class="btn primary" data-title-start>設計を始める</button>')}
-  <div class="gal-seg tn-kinds" role="group" aria-label="作る物">${Object.entries(NEW_GROUPS).map(([k, n]) => `<button type="button" data-title-group="${k}" aria-pressed="${k === g}">${n}</button>`).join('')}</div>
-  <div class="tn"><div class="tn-cards">${cards.join('')}<p class="note">${esc(cls.note)}</p></div>
-  <div class="tn-side">${newPreview()}
-  <label class="tn-name"><span>${veh ? '車両名' : '艦名'}</span><input type="text" data-title-name value="${esc(t.name)}" maxlength="40"></label>
-  <div class="sliders">${metreSlider('tL', '全長 m', t.L, cls.min, stn ? big(t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '全幅 m', t.W, cr ? .5 : 20, stn ? big(t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '全高 m', t.H, cr ? .3 : 10, stn ? big(t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * (veh ? 2 : .6)/* a walker is taller than it is long */))), fLen(t.H))}</div>
-  <details class="dfold tn-more"${t.more ? ' open' : ''}><summary data-title-more><b>詳しい設定</b><small><i>${esc((C.HULLS[t.hull] || C.HULLS.wedge).name)}</i><i>第${t.gen}世代</i><i>${t.zoning === 'parts' ? '区画なし' : '甲板で区画化'}</i></small></summary><div class="fold-in">
-  <h3>${veh ? '車体' : '船体'}の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
-  ${veh ? `<h3>車体の始め方</h3><div class="chips">${[['raised', '上半分（下に脚・車輪の余地）'], ['full', '全高いっぱい（リパルサー）']].map(([k, n]) => `<button type="button" class="chip" data-title-body="${k}" aria-pressed="${titleOther.body === k}">${n}</button>`).join('')}</div>
-  <p class="note">脚は「アクチュエーター」と構造物をつないで組み、車輪は「車輪」を面に据えます。リパルサー車両は航空機と同じくノズルで進みます。車体の高さと位置は後から自由に変えられます。</p><p class="note">電源は充電区画です。「部品」の「動力・推進」にある「充電区画」を車体の中に置くと、容積 1 m³ あたり ${C.MAIN_FEED.ttM3} TT を蓄えて、全出力で ${C.STORE_RUN.fullPowerS/3600} 時間使えます。反応炉は基本積みません。</p>` : ''}
-  <h3>世代</h3><div class="tclass">${C.TECH_GENS.map(g => `<button type="button" class="tcard" data-title-gen="${g.id}" aria-pressed="${g.id === t.gen}"><b>第${g.id}世代</b><span>${esc(g.years)}</span><small>${esc(g.name)}</small></button>`).join('')}</div><p class="note">これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、${veh ? '車両' : '艦'}の世代は載せた中で一番新しい装備に合わせます。</p>
-  <h3>内部の扱い</h3>${zoningPick(t.zoning, 'data-title-zoning')}<p class="note">${veh ? '車両は基本、甲板なし（区画化しない）で組みます。充電区画・熱エネルギー変換装置・座席を部品として置きます。大きな車両で甲板が要るときは「甲板で区画化する」を選びます。設計を始めた後も「区画」で切り替えられます。' : 'どの大きさの設計でも選べます。設計を始めた後も「区画」で切り替えられます。'}</p>
-  <h3>大きさについて</h3><p class="note">${veh ? '完成した車両' : '完成艦'}の予定寸法です。${veh ? '' : '船体だけを小さくするには、船体をタップして「大きさ」で調整します。'}予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。</p>
-  </div></details></div></div>`;
+  const t = titleState, veh = t.cls === 'vehicle', cls = C.shipClassRow(t.cls) || C.SHIP_CLASSES.find(c => c.id === 'destroyer');
+  return `${winHead(`${veh ? '車両設計' : '新規設計'}`)}
+  ${veh ? `<h3>1 · 大きさの目安</h3><p class="note">${esc(cls.note)}。全長 ${classRange(cls)}。</p><div class="chips">${TITLE_VEHICLE_SIZES.map(k => [k, C.VEHICLE_TYPES[k]]).filter(q => q[1]).map(([k, v]) => `<button type="button" class="chip" data-title-vehicle="${k}" aria-pressed="${v.dims[0] === t.L && v.dims[1] === t.W && v.dims[2] === t.H}">${esc(v.name.split(' ')[0])} ${fLen(v.dims[0])}</button>`).join('')}</div>` : `<h3>1 · 艦種</h3><div class="tclass">${shipClassList(t.cls).map(c => `<button type="button" class="tcard" data-title-class="${c.id}" aria-pressed="${c.id === t.cls}"><b>${esc(c.name)}</b><span>${classRange(c)}</span><small>${esc(c.note)}</small></button>`).join('')}</div>`}
+  <h3>2 · ${veh ? '車体' : '船体'}の型</h3><div class="hulls">${Object.entries(C.HULLS).map(([k, v]) => `<button type="button" class="hullcard" data-title-hull="${k}" aria-pressed="${k === t.hull}">${silhouette(v)}<span>${v.name}</span></button>`).join('')}</div>
+  <h3>3 · ${veh ? '完成した車両' : '完成艦'}の予定寸法</h3><div class="sliders">${(() => { const cr = veh || !!cls.craft, stn = !!cls.station, lim = C.designLimitsFor(cls.id); /* a station's gauges reach four times the present size and grow with it: there is no upper limit */ return metreSlider('tL', '予定全長', t.L, cls.min, stn ? Math.max(400000, t.L * 4) : cls.max, fLen(t.L)) + metreSlider('tW', '予定全幅', t.W, cr ? .5 : 20, stn ? Math.max(400000, t.L * 4, t.W * 4) : Math.min(lim.width, Math.max(cr ? 4 : 60, Math.round(t.L * 1.2))), fLen(t.W)) + metreSlider('tH', '予定全高', t.H, cr ? .3 : 10, stn ? Math.max(400000, t.L * 4, t.H * 4) : Math.min(lim.height, Math.max(cr ? 3 : 40, Math.round(t.L * (veh ? 2 : .6)/* a walker is taller than it is long */))), fLen(t.H)); })()}</div>
+  ${veh ? `<h3>4 · 車体の始め方</h3><div class="chips">${[['raised', '上半分（下に脚・車輪の余地）'], ['full', '全高いっぱい（リパルサー）']].map(([k, n]) => `<button type="button" class="chip" data-title-body="${k}" aria-pressed="${titleOther.body === k}">${n}</button>`).join('')}</div>
+  <p class="note">脚は「アクチュエーター」と構造物をつないで組み、車輪は「車輪」を面に据えます。リパルサー車両は航空機と同じくノズルで進みます。車体の高さと位置は後から自由に変えられます。</p><p class="note">電源は充電区画です。「部品」の「動力・推進」にある「充電区画」を車体の中に置くと、容積 1 m³ あたり ${C.MAIN_FEED.ttM3} TT を蓄えて、全出力で ${C.STORE_RUN.fullPowerS/3600} 時間使えます。反応炉は基本積みません。</p>` : `<p class="note">構造物・装備を含む完成艦のおおよその寸法です。この寸法で設計を始めます。船体だけを小さくするには、船体をタップして「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。小数で入力でき、ゲージでは0.01 mずつ調整できます。</p>`}
+  <h3>${veh ? 5 : 4} · 内部の扱い</h3>${zoningPick(t.zoning, 'data-title-zoning')}<p class="note">${veh ? '車両は基本、甲板なし（区画化しない）で組みます。充電区画・熱エネルギー変換装置・座席を部品として置きます。大きな車両で甲板が要るときは「甲板で区画化する」を選びます。設計を始めた後も「区画」で切り替えられます。' : 'どの大きさの設計でも選べます。設計を始めた後も「区画」で切り替えられます。'}</p>
+  <h3>${veh ? 6 : 5} · 最初の世代</h3><div class="tclass">${C.TECH_GENS.map(g => `<button type="button" class="tcard" data-title-gen="${g.id}" aria-pressed="${g.id === t.gen}"><b>第${g.id}世代</b><span>${esc(g.years)}</span><small>${esc(g.name)}</small></button>`).join('')}</div><p class="note">これから置く装備の初期値です。新しい世代ほど高価で、人員とエネルギー消費が少なくなります。装備ごとに後から変えられ、${veh ? '車両' : '艦'}の世代は載せた中で一番新しい装備に合わせます。</p>
+  <label class="field-label">${veh ? '車両名' : '艦名'}<input type="text" data-title-name value="${esc(t.name)}" maxlength="40"></label>
+  <button type="button" class="btn primary tgo" data-title-start>${veh ? 'この車体で設計を始める' : 'この船体で設計を始める'}</button>`;
+}
+function titleLoadHTML() {
+  return `${winHead(`設計図を読み込む`, '<button type="button" class="btn" data-title="examples">写真で選ぶ</button>')}
+  <div id="titleSaves">${designListHTML()}</div>
+  ${EXAMPLES.length ? '<p class="note">どの設計も全区画を編集できます。大型艦は準備に時間がかかります。</p>' : ''}
+  <h3>ファイル・文字列</h3><div class="iorow"><label class="btn file-btn">設計図ファイル（.json）を選ぶ<input type="file" data-title-file accept=".json,application/json"></label></div>
+  <details class="trench-editor"><summary>設計図の文字列を貼り付ける</summary><textarea data-title-text spellcheck="false" aria-label="設計図の文字列"></textarea><button type="button" class="btn sm primary" data-title-import>この文字列を読み込む</button></details>`;
 }
 // 2026-12-28 (user「母港」) The designs as pictures: data/examples/<key>/pic.webp, taken by the game itself (docs/title-harbour-2026-12-28.md).
 // 2026-12-30 (user「写真のない艦は何故？自作艦とかには作られない？」): the player's own have theirs too (designPics below). A design with no picture yet shows its name alone.
@@ -8347,7 +8345,7 @@ const designPics = {
   // The view shows wings, solar panels, struts and wheels in their kind's colour (部品色): such a picture stands only until the list has made one in the ship's own colours.
   toned() { return !!st.coded && !this.heavy('', ship, Math.max(S?.hullLen || 0, ship.hull?.L || 0))/* (the list makes none of these) */ && ship.parts.some(p => /^(wing|solarPanel|strut|cockpit|wheel|leg)$/.test(p.k)); },
   // ---- from the list ----
-  listed: () => titleVisible() && $('#sheet')?.hidden === false && !document.hidden/* only over the title: nothing is made ready beside an open design (memory) */,
+  listed: () => titleVisible() && titleState.panel === 'examples' && !document.hidden,
   idle: () => !!view && renderHealth.mode === 'webgl' && !renderHealth.lost && !trial.on && !trial.busy && !eng.waiting && !eng.uploading && !(ship && !ship._deferredPreparation && (eng.geoGen < eng.gen || eng.statsGen < eng.gen) && !eng.error),
   // (while one is being made the preparation of the other ships waits: two Workers never build side by side)
   get busy() { return !!this.job || this.due/* one is waiting for its turn: without this the preparation started again just before it, each time */ || this.rest > performance.now(); },
@@ -8396,6 +8394,23 @@ function designPicture(key) {
     const u = out.toDataURL('image/webp', .78); return u.startsWith('data:image/webp') ? u : out.toDataURL('image/jpeg', .8);
   } finally { for (const [m, n] of aside) m.count = n; for (const k of names) R[k] = keep[k]; }
 }
+const galState = {faction: 'all', kind: 'all', q: '', top: 0};
+function titleGalleryHTML() {
+  const all = designItems(), g = galState, q = g.q.trim().toLowerCase(), hit = (e, f, k) => (f === 'all' || e.faction === f) && (k === 'all' || e.kind === k), list = all.filter(e => hit(e, g.faction, g.kind) && (!q || (e.name + ' ' + e.cls + ' ' + e.src + ' ' + T(e.name)).toLowerCase().includes(q))).sort((a, b) => Object.keys(DESIGN_KINDS).indexOf(a.kind) - Object.keys(DESIGN_KINDS).indexOf(b.kind));
+  const seg = (name, now, rows) => `<div class="gal-seg" role="group">${rows.map(([k, n]) => `<button type="button" data-gal-${name}="${k}" aria-pressed="${k === now}">${esc(n)}</button>`).join('')}</div>`, facs = [...new Set(all.map(e => e.faction))].sort((a, b) => (FOLD_FACTIONS.indexOf(a) + 99) % 99 - (FOLD_FACTIONS.indexOf(b) + 99) % 99);
+  return `<header class="gal-head"><button type="button" class="gal-b" data-title-back aria-label="最初の画面に戻る"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>艦の一覧</h2><input type="search" data-gal-find value="${esc(g.q)}" placeholder="名前で探す" aria-label="名前で探す"></header>
+  <div class="gal-filters">${seg('faction', g.faction, [['all', 'すべて'], ...facs.map(f => [f, foldFaction(f)])])}${seg('kind', g.kind, [['all', '全種類'], ...Object.entries(DESIGN_KINDS).filter(([k]) => all.some(e => e.kind === k))])}</div>
+  ${dlKeyHTML(all)}
+  <div class="gal-grid">${list.map(e => `<button type="button" class="gal-card" data-design-open="${esc(e.src)}"${e.on ? ' aria-current="true"' : ''}>${e.pic ? shipPic(e.pic) : ''}${dlIcon(e)}<span><b${e.own ? ' data-l10n-skip' : ''}>${esc(e.name)}</b><small>${fLen(e.len)} · ${esc(e.when || classWord(e.cls))}</small></span></button>`).join('') || '<p class="muted">当てはまる艦がありません。</p>'}</div>`;
+}
+function titleGalleryRender() {
+  if (titleState.panel === 'examples') designPics.pump(); else designPics.stop();
+  const t = $('#title'); let el = $('#titleGallery'); if (titleState.panel !== 'examples') { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('section'); el.id = 'titleGallery'; el.className = 'gal'; el.setAttribute('aria-label', '艦の一覧'); el.dataset.dlList = ''; t.appendChild(el);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-gal-faction],[data-gal-kind]'); if (!b) return; if (b.dataset.galFaction) galState.faction = b.dataset.galFaction; else galState.kind = b.dataset.galKind; galState.top = 0; titleGalleryRender(); });
+    el.addEventListener('input', e => { if (!('galFind' in e.target.dataset)) return; galState.q = e.target.value; galState.top = 0; const x = document.createElement('div'); x.innerHTML = titleGalleryHTML(); const g = el.querySelector('.gal-grid'); g.innerHTML = x.querySelector('.gal-grid').innerHTML; g.scrollTop = 0;/* the box itself stays: a word may be half typed (kana to kanji) */ }); }
+  const rows = [...el.querySelectorAll('.gal-seg')].map(x => x.scrollLeft); el.hidden = false; el.innerHTML = titleGalleryHTML(); const g = el.querySelector('.gal-grid'); g.scrollTop = galState.top; g.addEventListener('scroll', () => { galState.top = g.scrollTop; }, {passive: true}); el.querySelectorAll('.gal-seg').forEach((x, i) => { x.scrollLeft = rows[i] || 0; });
+}
 // Patrol: one ship flown through a system — the design on the board, a saved
 // design or one of the examples.
 // The options are kept: the system to start in, and up to four escorts.
@@ -8425,6 +8440,10 @@ function titlePatrolBody() {
   ${ship ? `<h4>設計中の艦</h4><div class="ref-grid"><button type="button" class="btn" data-title-patrol="current"><span data-l10n-skip>${esc(ship.name)}</span><small>${fLen(actual[0])} · ${esc(C.shipClassFor(actual[0],ship.shipClass).name)}</small></button></div>` : ''}
   <div data-dl-list>${foldHTML('flagship', foldRows(designRows(designItems(listedSaves, shipExamples()).map(d => ({...d, on: false})), d => `<button type="button" class="btn" data-title-patrol="${esc(d.src)}">${dlIcon(d)}<span${skip(d)}>${short(d)}</span><small>${fLen(d.len)} · ${esc(classWord(d.cls))}</small></button>`)))}</div>
   <p class="note">大型艦は準備に時間がかかります。</p>`;
+}
+async function renderTitleSaves(pressed = false) {
+  const box = $('#titleSaves'); if (!box) return; const was = pressed ? '' : savesMark(), read = await savesRead();
+  if (box.isConnected && (!read || savesMark() !== was)) box.innerHTML = designListHTML(read);
 }
 function titleStartNew() {
   const t = titleState, P = C.HULLS[t.hull] || C.HULLS.wedge;
@@ -8486,20 +8505,17 @@ function bindFolds() {
     const head = e.target.closest?.('summary[data-fold]'); if (head) foldRemember(head.dataset.fold, !head.parentElement.open);
   }, true);
 }
-// One step back: the licences lead back to the settings, a page opened from the design screen to the design, any other to the menu.
-function titleBack() { if (titleState.panel === 'credits') titleState.panel = 'sound'; else if (titleState.from) { hideTitle(); return; } else titleState.panel = null; renderTitle(); }
 function bindTitle() {
   const t = $('#title'); if (!t) return;
   t.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset; openTurn++; if (d.designDel == null) delConfirm = null;
-    if ('landscape' in d) { if (document.fullscreenElement) document.exitFullscreen?.(); else landscapeTry(true); return; }
-    if (d.titleMode === 'design' || d.titleMode === 'voyage' || d.title === 'examples' || d.title === 'load' || 'titleLast' in d || 'titleAgain' in d) landscapeTry(false);
+    if ('landscape' in d) { landscapeTry(true); return; }
+    if (d.titleMode === 'design' || d.titleMode === 'voyage' || d.title === 'examples' || 'titleLast' in d || 'titleAgain' in d) landscapeTry(false);
     if ('titleCredits' in d) { titleState.panel = 'credits'; renderTitle(); return; }
     if ('titleSound' in d) { titleState.panel = 'sound'; renderTitle(); return; }
-    if (d.setTab) { titleState.set = d.setTab; renderTitle(); return; }
     if (d.titleStick) { trialStickSet(d.titleStick);for (const b of document.querySelectorAll('[data-title-stick]')) b.setAttribute('aria-pressed', String(b.dataset.titleStick === trialStickStyle()));return; }
     if (d.titleLook) { const on = !lookSettings()[d.titleLook];lookSet(d.titleLook, on);e.target.closest('[data-title-look]')?.setAttribute('aria-pressed', String(on));return; }
-    if ('titleBack' in d) { titleBack(); return; }
+    if ('titleBack' in d) { titleState.panel = null; renderTitle(); return; }
     if ('titleLast' in d) { titleGoLast(d.titleLast); return; }
     if ('titleAgain' in d) { titleAgain(); return; }
     if (d.camp) { campTitleAct(d.camp, b); return; }
@@ -8518,15 +8534,16 @@ function bindTitle() {
     if (d.title === 'continue') { if (ship) {prepareDeferredDraft();hideTitle();} return; }
     if (d.title === 'sortie') { missionMapOpen('fleet', 'sandbox'); return; }/* 2026-12-30 the kinds of battle and the map first (docs/planet-picker-2026-12-30.md) */
     if (d.title === 'units') { const saves = await titleSaves(); if (!saves) return; voy.saves = saves; hideTitle(true); vfm.back = null; voyUnitsOpen(); return; }
-    if (d.title === 'examples' || d.title === 'load') { titleState.panel = null; renderTitle(); openSheet(d.title === 'load' ? 'own' : 'ex'); return; }
-    if (d.title === 'new') { titleState.panel = 'new'; renderTitle(); return; }
-    if (d.titleGroup) { titleGroup(d.titleGroup); renderTitle(); return; }
+    if (d.title === 'examples') { titleState.panel = 'examples'; renderTitle(); const was = savesMark(); savesRead().then(() => { if (titleState.panel === 'examples' && savesMark() !== was) titleGalleryRender(); }); return; }
+    if (d.title === 'new' || d.title === 'load' || d.title === 'vehicle') { titleState.panel = titleState.panel === d.title ? null : d.title; renderTitle(); return; }
     if (d.titleVehicle) { const v = C.VEHICLE_TYPES[d.titleVehicle]; if (v) { Object.assign(titleState, {L: v.dims[0], W: v.dims[1], H: v.dims[2]}); renderTitle(); } return; }
     if (d.titleBody) { titleOther.body = d.titleBody === 'full' ? 'full' : 'raised'; renderTitle(); return; }
     if (d.titleClass) { const c = C.SHIP_CLASSES.find(c => c.id === d.titleClass); if (!c) return; titleState.cls = c.id; Object.assign(titleState, titleHullDims(C.HULLS[titleState.hull], c.def)); renderTitle(); return; }
     if (d.titleGen) { titleState.gen = +d.titleGen; renderTitle(); return; }
     if (d.titleHull) { titleState.hull = d.titleHull; Object.assign(titleState, titleHullDims(C.HULLS[d.titleHull], titleState.L)); renderTitle(); return; }
     if ('titleStart' in d) { titleStartNew(); return; }
+    if (d.designOpen || d.designCopy || d.designDel) { await designRowPress(b, hideTitle, () => renderTitleSaves(true)); return; }
+    if ('titleImport' in d) { const txt = t.querySelector('[data-title-text]')?.value || ''; if (importText(txt)) hideTitle(); return; }
   });
   t.addEventListener('input', e => {
     const k = e.target.dataset.sl, x = e.target;
@@ -8536,16 +8553,14 @@ function bindTitle() {
     if (k === 'tL') { const r = titleState.L > 0 ? v / titleState.L : 1; titleState.L = v; titleState.W = Math.max(cr ? .5 : 20, titleRound(titleState.W * r)); titleState.H = Math.max(cr ? .3 : 10, titleRound(titleState.H * r)); }
     else titleState[k[1]] = v;
     for (const kk of ['tL', 'tW', 'tH']) { const val = titleState[kk[1]]; t.querySelectorAll(`[data-sl="${kk}"]`).forEach(q => { if (q !== x) q.value = val; }); const o = t.querySelector('#out-' + kk); if (o) o.textContent = fLen(val); }
-    const pic = t.querySelector('#newPic'); if (pic) pic.outerHTML = newPreview();
   });
   t.addEventListener('change', e => {
     const x = e.target;
-    if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; renderTitle(); return; }
+    if ('titleFile' in x.dataset) { const f = x.files && x.files[0]; if (!f) return; if (f.size > 2000000) { toast('設計図は2MB以内にしてください'); return; } const rd = new FileReader(); rd.onload = () => { if (importText(String(rd.result))) hideTitle(); }; rd.readAsText(f); x.value = ''; }
+    if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; return; }
     if (['tL', 'tW', 'tH'].includes(x.dataset.sl)) renderTitle();
   });
-  t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { openTurn++; if (titleState.panel === 'missions') { ppBack(); ppFocus('back'); return; } titleBack(); } });
-  t.addEventListener('toggle', e => { if (e.target.matches?.('.tn-more')) titleState.more = e.target.open; }, true);
-  window.addEventListener('gamepadconnected', () => { if (titleState.panel === 'sound') renderTitle(); }); window.addEventListener('gamepaddisconnected', () => { if (titleState.panel === 'sound') renderTitle(); }); document.addEventListener('fullscreenchange', () => { if (titleState.panel === 'sound') renderTitle(); });
+  t.addEventListener('keydown', e => { if (e.key === 'Escape' && titleState.panel) { delConfirm = null; openTurn++; if (titleState.panel === 'missions') { ppBack(); ppFocus('back'); return; } titleState.panel = null; renderTitle(); } });
 }
 const deg=v=>`${Math.round(v)}°`;
 function structureControls(p,selected){
@@ -18187,7 +18202,7 @@ function renderingFailed(e){
 }
 function bindRendering(){
  $('#btnRestoreView')?.addEventListener('click',()=>{renderHealth.automaticRetries=0;restoreRenderer(false,true);});
- document.addEventListener?.('click',e=>{const b=e.target.closest?.('[data-viewfix]');if(!b)return;if(titleState.from)hideTitle();else toast('3D表示を直しました');renderHealth.automaticRetries=0;if(b.dataset.viewfix==='compat')restoreRenderer(true,false);else restoreRenderer(false,true);});
+ $('#sheet')?.addEventListener('click',e=>{const b=e.target.closest('[data-viewfix]');if(!b)return;closeSheet();renderHealth.automaticRetries=0;if(b.dataset.viewfix==='compat')restoreRenderer(true,false);else restoreRenderer(false,true);});
  $('#btnCompatView')?.addEventListener('click',()=>{renderHealth.automaticRetries=0;restoreRenderer(true,false);});
  const wake=()=>{if(document.hidden)return;requestDraw();};
  document.addEventListener?.('visibilitychange',wake);window.addEventListener?.('pageshow',wake);window.addEventListener?.('focus',wake);
@@ -18363,7 +18378,7 @@ function sndResult() {
 }
 function sndScene() {
  const res = sndResult(); if (res) return [res];
- if (titleVisible() && !titleState.from) return ['title'];
+ if (titleVisible()) return ['title'];
  if (trial.on) {
   if (trial.rts && voy.w) return R.engaged(voy.w, 0, trial.rts.sys) ? ['battle', voy.setup?.own] : ['voyage', voy.setup?.own];
   return trial.mode === 'battle' || trial.battle?.patrol && !trial.battle.result ? ['battle'] : ['voyage'];
@@ -18478,23 +18493,8 @@ function sndTick() {
 // Mute from the top bar or the 3D view; the buttons show the state (pressed = sound off).
 function sndToggle() { const A = snd();if (!A) { toast('この端末では音を鳴らせません'); return; } A.settings.set({muted: !A.settings.get().muted}); sndButtons(); }
 function sndButtons() { const A = snd(), m = !A || !!A.settings.get().muted; for (const b of document.querySelectorAll('[data-sound-toggle]')) { b.setAttribute('aria-pressed', String(m)); b.setAttribute('aria-label', m ? '音を出す' : '音を切る'); } document.documentElement.classList.toggle('ks-muted', m); }
-// 2026-12-30 The settings in four groups (docs/files-new-settings-2026-12-30.md), from the title and from the design screen's menu alike.
-const SET_TABS = [['look', '画面', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'], ['sound', '音', '<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>'], ['play', '操作', '<path d="M12 4v9M8 13h8v3H8zM5 20h14"/><circle cx="12" cy="4" r="2"/>'], ['keep', '記録と言語', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>']];
-const setRow = (name, note, ctl) => `<div class="set-row"><div><b>${name}</b>${note ? `<small>${note}</small>` : ''}</div>${ctl}</div>`;
-const padHere = () => { try { return [...(navigator.getGamepads?.() || [])].some(Boolean); } catch (e) { return false; } };
-function soundSettingsHTML() {
-  const at = titleState.set || 'look', look = lookSettings(), pad = padHere(), de = document.documentElement, full = de?.requestFullscreen || de?.webkitRequestFullscreen, body = {
-    look: () => LOOK_ITEMS.map(([k, n], i) => setRow(n, i ? '' : 'どれも、艦隊戦と公試の見え方です。切ると動作が軽くなります。', `<button type="button" class="set-sw" data-title-look="${k}" aria-pressed="${look[k]}" aria-label="${n}"></button>`)).join('')
-      + (full ? setRow('全画面で表示', '', `<button type="button" class="set-sw" data-landscape aria-pressed="${!!document.fullscreenElement}" aria-label="全画面で表示"></button>`) : '')
-      + `<div class="ks-rot-only set-rot">${setRow('画面の向き', '端末を反対に持つときに使います。', '<button type="button" class="btn" data-rotflip>反転</button>')}</div>`
-      + setRow('3D表示を直す', '表示が乱れたり止まったりしたときに使います。設計はそのまま残ります。', '<span class="set-btns"><button type="button" class="btn" data-viewfix="restore">表示を復旧</button><button type="button" class="btn" data-viewfix="compat">互換表示</button></span>'),
-    sound: () => `<div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p>`,
-    play: () => setRow('航空機の操縦桿', '「ロールとペダル」は、左右に倒すと機体が回り、機首はペダルで振ります。「傾けて曲がる」は、左右に倒すと曲がり、離すと水平に戻ります。', `<span class="set-btns">${Object.entries(TRIAL_STICK).map(([k, n]) => `<button type="button" class="chip" data-title-stick="${k}" aria-pressed="${trialStickStyle() === k}">${n}</button>`).join('')}</span>`)
-      + setRow('ゲームパッド', pad ? 'つながっています。ボタンの割り当てと感度を変えられます。' : 'つないでボタンを押すと、ここに設定が出ます。', `<button type="button" class="btn${pad ? '' : ' ghost'}" data-pad-diag>${pad ? '割り当てと感度' : 'つながらないとき'}</button>`),
-    keep: () => setRow('言語', 'Language', `<label class="ks-language" translate="no"><select data-language aria-label="Language / 言語"><option value="ja"${I18N?.language === 'en' ? '' : ' selected'}>日本語</option><option value="en"${I18N?.language === 'en' ? ' selected' : ''}>English</option></select></label>`)
-      + setRow('設計の保存先', Store.db ? 'アカウントに保存（どの端末からでも開けます）' : 'この端末のブラウザに保存', '') + setRow('使用素材とライセンス', '', '<button type="button" class="btn" data-title-credits>見る</button>')};
-  return `${winHead('設定')}<div class="set"><div class="set-tabs" role="group" aria-label="設定の種類">${SET_TABS.map(([k, n, p]) => `<button type="button" data-set-tab="${k}" aria-pressed="${k === at}"><svg class="dk-i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${n}</span></button>`).join('')}</div><div class="set-body">${body[at]()}</div></div>`;
-}
+function lookSettingsHTML() { const q = lookSettings();return `<h3>艦隊戦と公試の見え方</h3><div class="chips">${LOOK_ITEMS.map(([k, n]) => `<button type="button" class="chip" data-title-look="${k}" aria-pressed="${q[k]}">${n}</button>`).join('')}</div><p class="note">各項目を押すとオンとオフが切り替わります。動作が重いときはオフにしてください。</p><h3>航空機の操縦桿</h3><div class="chips">${Object.entries(TRIAL_STICK).map(([k, n]) => `<button type="button" class="chip" data-title-stick="${k}" aria-pressed="${trialStickStyle() === k}">${n}</button>`).join('')}</div><p class="note">「ロールとペダル」では、操縦桿を左右に倒すと機体がロールします。機首を左右に振るには、ラダーペダルを使います。「傾けて曲がる」は、左右に倒すと傾いて曲がり、離すと水平に戻ります。公試のメニューでも替えられます。</p>`; }
+function soundSettingsHTML() { return `${winHead(`音と画面の設定`)}${lookSettingsHTML()}<h3>音</h3><div id="soundSettings"></div><p class="note">${window.KS_FILES ? 'BGMは「録音」と「合成」から選べます。「録音」ではプレイヤー提供の楽曲（Geminiで制作）を繰り返し再生します。「合成」ではゲーム内で音楽を生成します。効果音はすべて合成です。' : '音楽と効果音はすべてこの場で合成しています（この単一ファイル版には録音の楽曲は入っていません）。'}最初に画面に触れたときに鳴り始めます。</p><h3>そのほか</h3><div class="win-links"><button type="button" class="btn title-land" data-landscape>全画面・横向きにする</button><button type="button" class="btn ks-rot-only" data-rotflip>画面の向きを反転</button><button type="button" class="btn" data-pad-diag>ゲームパッドの診断と設定</button><button type="button" class="btn" data-title-credits>使用素材とライセンス</button></div>`; }
 // Recorded BGM: the player's own tracks made with Gemini (2026-11-05; they replace the v20.5 classical recordings).
 // scripts/pack-bgm.py packs them as data/bgm_<id>.js with baked loop seams (docs/audio.md); published next to the page,
 // never in the single-file build, which keeps the synthesized score. Scene choice by mood (provisional): Stellar Meridian
@@ -18528,9 +18528,9 @@ const padIn = {stick: false, hit: 0};
 function padVis(el) { return !!el && !el.hidden && el.getClientRects().length > 0; }
 function padHudMenu() { for (const s of ['#thSpawn', '#thSling', '#thMenu', '#thPower', '#thMap', '#thWeapons'/* 2026-12-24 */, '#trialHud [data-th="result"]']) { const e = $(s); if (padVis(e)) return e; } return null; }
 function padContext() {
-  if (!$('#sheet').hidden) return 'sheet';
   if (document.getElementById('splash') || document.body.classList.contains('title-open')) return 'title';
   if (typeof OPR !== 'undefined' && OPR.open) return 'page';
+  if (!$('#sheet').hidden) return 'sheet';
   if (trial.on && !trial.spectate) return 'pilot';
   if (trial.on && trial.spectate && !voy.orders) return 'spectate';
   if (voy.open) return ['setup', 'units'].includes(voy.screen) ? 'voysetup' : !$('#voySheet').hidden ? 'voysheet' : 'voymap';
@@ -18749,7 +18749,7 @@ async function voyPrepare(source, again = false) {
   // (a design of a made faction this device does not know serves every faction, as 全陣営 does)
   const df = C.DESIGN_FACTIONS[a.design?.faction] && a.design.faction !== 'any' && a.design.faction !== 'civil'/* 2026-12-27 no side's own */ ? a.design.faction : null, sv = /^save:(.+)-\d+$/.exec(a.key);
   const example=previous?.src==='example',d = {...(example?previous:{}),key: a.key, name: p.name || S.name || '設計艦', faction: example?previous.faction:df || voy.setup?.own || 'empire', anyFaction: example?false:!df, side: example?previous.side:'自作艦', cls: S.cls?.name || '', p, info: typeof voyDoctrineOf === 'function' ? R.withDoctrine(R.designInfo(S, p), example ? voyDoctrineOf(previous.base || source) : a.design?.doctrine) : R.designInfo(S, p), doctrineSet: example ? !!previous.doctrineSet : !!a.design?.doctrine, model: voyModelNow(p), loadPreset: example?previous.loadPreset:source==='current'||source.startsWith('save:')?null:C.builtinComplement(source), planned: C.designPlannedLoad(a.design)/* 2026-12-11 #112 the design's planned load: the ORBAT row's default */, src: source.startsWith('save:') ? 'save' : source === 'current' ? 'current' : 'example', ...(sv ? {saveId: sv[1], craft: !!(a.design && C.isCraft(a.design)), ...(a.design?.shipClass === 'vehicle' ? {vehicle: true} : {})} : {})};
-  if(plain){d.plain=plain;d.board=board;}voy.designs.set(source, d);voy.designs.set(a.key, d);return d;
+  if(plain){d.plain=plain;d.board=board;}voy.designs.set(source, d);voy.designs.set(a.key, d);if(typeof hexNoteFleet==='function')hexNoteFleet(d,a.design?.shipClass);return d;
  })();
  voy.pending.set(source, job);try { return await job; } finally { voy.pending.delete(source); }
 }
@@ -26221,7 +26221,7 @@ function campHubFleet(st) {
 }
 function campHubDesign(st) {
  const rows = st.designs.filter(d => d.done);
- return `<p class="note">任務で作った設計図です。設計そのものは「設計図」の一覧にも保存されます。</p>${rows.length ? `<ul class="camp-slots">${rows.map(d => `<li><div><b data-l10n-skip>${esc(d.name)}</b><small>建造費 ${fCr(d.build)}</small></div>${['refit', 'newbuild'].includes(d.kind) ? `<button type="button" class="btn sm" data-camp="edit:${d.kind}">開く</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">まだ設計図はありません。</p>'}`;
+ return `<p class="note">任務で作った設計図です。設計そのものは「設計図を読み込む」の一覧にも保存されます。</p>${rows.length ? `<ul class="camp-slots">${rows.map(d => `<li><div><b data-l10n-skip>${esc(d.name)}</b><small>建造費 ${fCr(d.build)}</small></div>${['refit', 'newbuild'].includes(d.kind) ? `<button type="button" class="btn sm" data-camp="edit:${d.kind}">開く</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">まだ設計図はありません。</p>'}`;
 }
 function campHubMap(st) { setTimeout(() => { const el = $('#titlePanel .gm[data-gm="camp"]');if (!el) return;const at = Galaxy.BY[st.system] || Galaxy.BY[R.CAMPAIGN_OPENING.region];gmBind('camp', el);[GMAP.camp.cx, GMAP.camp.cy] = gmP(at.at);GMAP.camp.z = 3;gmApply('camp'); }, 0);if (GMAP.camp) GMAP.camp.root = null;(GMAP.camp || (GMAP.camp = {cx: 90, cy: 100, z: 3})).era = 'cw';return `<p class="note">任務群は<b>${esc(Galaxy.BY[R.CAMPAIGN_OPENING.region]?.name || 'クワット')}</b>の基地にいます。</p><div class="camp-map">${galMapHTML('camp')}</div>`; }
 function campHubAct(k, v) {

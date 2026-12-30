@@ -5,14 +5,14 @@ function setup(){
  for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/lang-en.js','js/i18n.js'])run(fs.readFileSync(path.join(root,file),'utf8'));
  run(`const C=Core,CRAFT_OPEN=false,esc=s=>String(s??''),fLen=n=>n+' m';let fleet={source:'imperial2',saves:[]},delConfirm=null;globalThis.ship=null;const I18N=null,LS={get:()=>null,set:()=>true},voyFacName=k=>k,LocalExamples={sha:k=>YardFleetData.blueprints[k]?.sha256||'',at:()=>'here',need:async()=>true,said:async(k,e)=>e};/* 2026-12-30 one list for every design */`);
  function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);run(app.slice(a,b));}
- section('// The examples are listed by class, size and purpose only.','const titleState =');/* 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): the per-example EXAMPLE_PURPOSE table is gone; the list starts at this comment */section('const shipPic = (key','\n');section('function fleetOptions(', 'function fleetRoster()');/* 2026-11-18: fleetOptions(all=false) since the trial's spawn list also offers hidden examples (the Death Star) */
+ section('// The examples are listed by class, size and purpose only.','const titleState =');/* 2026-12-20 (user「何故ただの設計なのにコアに取り込む必要がある？」): the per-example EXAMPLE_PURPOSE table is gone; the list starts at this comment */section('function titleLoadHTML()', '// Patrol:');section('function fleetOptions(', 'function fleetRoster()');/* 2026-11-18: fleetOptions(all=false) since the trial's spawn list also offers hidden examples (the Death Star) */
  return {run,c,section};
 }
 test('Imperial I and II have exactly one distinct native editor example each',()=>{
  const {run}=setup(),rows=plain(run(`exampleList(false).filter(e=>['imperial','imperial2'].includes(e.key))`));
  assert.deepEqual(rows.map(r=>r.key).sort(),['imperial','imperial2']);
  assert.equal(rows.find(r=>r.key==='imperial').name,'インペリアルI級');assert.equal(rows.find(r=>r.key==='imperial2').name,'インペリアルII級');assert.ok(rows.every(r=>r.side==='銀河帝国'&&r.purpose&&r.len===1600));
- run("filesState.tab='ex'");const html=run('filesHTML()');for(const key of ['imperial','imperial2'])assert.equal((html.match(new RegExp('data-file-pick="'+key+'"','g'))||[]).length,1,key+' native example button');
+ const html=run('titleLoadHTML()');for(const key of ['imperial','imperial2'])assert.equal((html.match(new RegExp('data-design-open="'+key+'"','g'))||[]).length,1,key+' native example button');
  assert.equal(run('exampleList(true).some(e=>e.key==="imperial"||e.key==="imperial2")'),false);
 });
 test('fleet selection retains separate canonical keys and names for the two Imperial variants',()=>{

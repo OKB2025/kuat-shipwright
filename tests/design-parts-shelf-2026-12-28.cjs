@@ -58,6 +58,4 @@ test('a part\'s picture is drawn by the ship\'s own 3D view, which gets everythi
   const g = {view: R, Gfx: {meshPreview: () => ({preview: {bounds: [0, 0, 0, 4, 2, 2]}})}, xfUnion: b => b[0]}, {c, run} = stage({globals: g}); c.C.hullLights = () => null; c.document.createElement = () => ({getContext: () => ({drawImage() {}}), toDataURL: () => 'data:x'}); run('dsThumbPart=()=>({parts:[{}],fits:[]})');
   for (const ok of [true, false]) { R.ok = ok; assert.equal(run('dsThumbDraw({})'), ok ? 'data:x' : null, 'a failed drawing is not kept'); assert.deepEqual(R.seen, ['preview']); assert.deepEqual([Object.keys(R.meshes), R.off, R.cam.r, R.lines.grid, !!R.districtSets], [['hull'], [1, 2, 3], 900, 1, true]); }
   assert.deepEqual(R.dropped, ['preview', 'preview']);
-  // 2026-12-30 the canvas may still have the size of the screen before: the picture is cut out of the size it is drawn in
-  R.ok = true; R.canvas = {width: 2622, height: 1206}; R.resize = () => { R.canvas.width = 878; R.canvas.height = 539; }; const at = []; run('dshelf').canvas = {getContext: () => ({drawImage(...a) { at.push(a.slice(1, 5)); }}), toDataURL: () => 'data:x'}; run('dsThumbDraw({})'); const [x, y, w, h] = at[0]; assert.ok(x >= 0 && y >= 0 && x + w <= 878 && y + h <= 539.001, at[0].join());
 });

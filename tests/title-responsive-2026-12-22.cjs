@@ -16,7 +16,7 @@ test('the preview draws an R24 launcher without measuring which rounds the ship 
 });
 test('a draft that was not opened shows no 「設計を展開中…」 card when the title is left for a fleet or a mission',()=>{
  const fn=app.slice(app.indexOf('function hideTitle('),app.indexOf('\n}',app.indexOf('function hideTitle('))+2);
- const run=ship=>{let shown=0;const el={hidden:false},c=vm.createContext({$:()=>el,titleState:{},document:{body:{classList:{remove(){},contains:()=>true}}},eng:{adoptedGen:1,designGen:1},titleHoloShow(){},view:null,ship,showBusyOverlay(){shown++;},requestDraw(){},renderSpecTargets(){},fitCamera(){}});vm.runInContext(fn+';hideTitle()',c);return shown;};
+ const run=ship=>{let shown=0;const el={hidden:false},c=vm.createContext({$:()=>el,document:{body:{classList:{remove(){},contains:()=>true}}},eng:{adoptedGen:1,designGen:1},titleHoloShow(){},view:null,ship,showBusyOverlay(){shown++;},requestDraw(){},renderSpecTargets(){},fitCamera(){}});vm.runInContext(fn+';hideTitle()',c);return shown;};
  assert.equal(run({_deferredPreparation:true}),0);assert.equal(run({}),1,'a ship that is being worked out still shows it');assert.equal(run({_geoProxy:{}}),0);
 });
 test('the preparation of the title leaves a mark in the tab while it works, takes it away when it rests or the page is left, and is held when it finds one',()=>{
