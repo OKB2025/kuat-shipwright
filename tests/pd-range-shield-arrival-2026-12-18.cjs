@@ -46,6 +46,7 @@ test('#151 the trial keeps the flown ship deployed while the enemy is on its way
  ctx.trial={targets:[],battle:null};vm.runInContext('trialStowUpdate({id:"me"})',ctx);shooting=true;vm.runInContext('trialStowUpdate({id:"me"})',ctx);assert.deepEqual(calls.slice(4),[false,true],'2026-12-22 #184: alone, the trigger pulled brings the holding force (and an automatic shield) on');
  // 2026-12-30 (user「星に来たら自動で停止力をオンにしないで」): the practice targets alone do not; one chosen, or a shot, does
  shooting=false;const tg={team:1,trialStatic:true};calls.length=0;ctx.trial={t:5,targets:[{ally:false,dead:false,unit:tg}],battle:{b:{units:[me,tg]},me}};const go=()=>vm.runInContext('trialStowUpdate({id:"me"})',ctx);go();ctx.trial.gunMode='enemy';ctx.trial.gunTarget={};go();ctx.trial.gunMode='free';go();ctx.trial.fire=true;go();ctx.trial.fire=false;ctx.trial.t=20;go();ctx.trial.t=500;go();foe.absent=false;ctx.trial.battle.b.units.push(foe);go();assert.deepEqual(calls,[false,true,false,true,true,false,true]);
+ ctx.trial.battle.b.units=[me,tg];go();ctx.trial.battle.b.units.push({team:0});go();assert.deepEqual(calls.slice(7),[false,true],'with an escort at its side, whose force is on in a battle');
 });
 
 // Physics review of the first version (2026-12-18): with the reach at 20 km, an even share of the output over every target in reach
