@@ -10503,6 +10503,8 @@ Object.assign(root.KS_EN.terms,{
 "高出力": "High Output",
 "緊急散逸": "Emergency Dissipation",
 "展開": "Deploy",
+"近い": "Near",
+"遠い": "Far",
 "収納": "Stow",
 "未探知": "Undetected",
 "微弱反応": "Faint Return",
