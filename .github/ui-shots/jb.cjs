@@ -37,7 +37,7 @@ const PORT=KIND==='port'||KIND==='warnport',VP=PORT?[402,874]:[874,402];
      if(k==='arrive'){JB.put(h,e,C.mul?[-v[0]*2.6e5,0,-v[2]*2.6e5]:[-v[0]*2.6e5,0,-v[2]*2.6e5],0);h.sys=other;e.sys=other;}else JB.put(h,e,k==='none'?JB.at(2e7,9e6):JB.at(4e6,1500),1);
      w.sides[0].tc.set(e.id,{id:e.id,sys:e.sys,st:5,cap:5,since:w.time,next:Infinity,snr:{nu:9,ir:9,em:9,rad:9,gw:9},est:e.pos.slice(),err:0,low:0,at:w.time,seen:w.time,observed:true});
      if(k==='well'){R.systemScene(w,home).wells=[{id:e.id,side:1,center:[v[0]*1.6e7,0,v[2]*1.6e7],radius:2e6,g0:9.8}];JB.put(h,e,JB.at(1.6e7,9e5),1);}
-     voyGo('strat');voySelect({group:g.id});voy.sel.dest=other;voyRenderSide();return JSON.stringify([R.jumpWarnings(w,g.id,other),voy.screen]);})()`));
+     voyGo('fullops');voySelect({group:g.id});voy.sel.dest=other;voyRenderSide();return JSON.stringify([R.jumpWarnings(w,g.id,other),voy.screen]);})()`));
     await wait(900);await shot(n);await ev("(()=>{const q=document.querySelector('.vs-jump');q?.scrollIntoView({block:'center'});})()");await wait(500);await shot(n+'b');}
    await ev("Lang?.set?.('en')").catch(()=>{});say('DONE bad',bad);await browser.close();return;
   }
