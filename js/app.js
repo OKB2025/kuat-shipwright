@@ -16396,14 +16396,14 @@ const slaserEnd=e=>clamp01((C.SW_COMBAT.slaser.beamT+SLASER_FX.run+SLASER_FX.fad
 const slaserReach=(e,u,w)=>{const range=e.planet?Math.max(C.swRange(u,w),trialPlanetReach()):C.swRange(u,w);return C.clamp(Number.isFinite(e.distance)?e.distance:range,0,range);};
 function slaserBars(){
  const B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P,out=[];
- for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1){const b=tv.add(o,slaserBeamAxis(e,axis),L),f=(.95+.05*Math.sin(e.age*37))*slaserEnd(e),bar=(r,k,col)=>({a:o,b,ra:F.a*r*f,rb:F.a*r*f,ka:k,kb:k,col});out.push(bar(.16,.3,[0,190,60]),bar(.08,.75,[20,255,85]),bar(.03,1,[170,255,190]));}}
+ for(const e of trial.swfx||[]){if(!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),F=slaserFx(e,w,m,axis),L=slaserReach(e,u,w)*F.main,o=tv.sub(m,P);if(L>1){const b=tv.add(o,slaserBeamAxis(e,axis),L),f=(.95+.05*Math.sin(e.age*37))*slaserEnd(e),bar=(r,k,col)=>({a:o,b,ra:F.a*r*f,rb:F.a*r*f,ka:k,kb:k,col});out.push(bar(.12,.22,[0,190,60]),bar(.055,.75,[20,255,85]),bar(.024,1,[170,255,190]));}}
  return out;
 }
 // Two vertices per beam keep the luminous core continuous at every view distance.
 // The bounded point sprites below add glow; they do not define the beam's line.
 function trialSwBeamLines(){
  const pos=[],col=[],B=trial.battle,byId=B?new Map(B.b.units.map(u=>[u.id,u])):null,P=trial.P;
- for(const e of trial.swfx||[]){if(e.mode!=='beam'||e.k!=='sbeam'&&e.k!=='slaser'||!(e.life>0))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),distance=slaserReach(e,u,w);if(!(distance>1))continue;const origin=tv.sub(m,P);
+ for(const e of trial.swfx||[]){if(e.mode!=='beam'||e.k!=='sbeam'&&e.k!=='slaser'||!(e.life>0)||e.k==='slaser'&&!slaserLit(e))continue;const u=e.solo?trial.swSolo:byId?.get(e.from),w=(e.solo?trial.p:u?.p)?.sw?.[e.i];if(!w)continue;const m=e.solo?tv.add(P,trialApply(trial.R,w.mz||[0,0,0])):swMuzzleWorld(u,w),axis=tv.norm(e.solo?trialApply(trial.R,w.axis||[1,0,0]):swAxisWorld(u,w)),distance=slaserReach(e,u,w);if(!(distance>1))continue;const origin=tv.sub(m,P);
   if(e.k==='slaser'){const F=slaserFx(e,w,m,axis),g=[190,255,200,255];for(let j=0;j<8;j++){if(!(F.tr[j]>0))continue;const a0=tv.sub(F.em[j],P);pos.push(...a0,...tv.add(a0,tv.sub(origin,a0),F.tr[j]));col.push(...g,...g);}if(F.main>0){pos.push(...origin,...tv.add(origin,slaserBeamAxis(e,axis),distance*F.main));col.push(...g,...g);}continue;}
   pos.push(...origin,...tv.add(origin,axis,distance));col.push(255,226,205,255,255,226,205,255);}
  return {pos:new Float32Array(pos),col:new Uint8Array(col)};
