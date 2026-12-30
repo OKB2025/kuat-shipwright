@@ -64,7 +64,7 @@ test('one gun more sends a small part of the design, and its figures come in one
 });
 
 test('元に戻す shows the kept results and asks the engine for no figures; the oldest results go first',()=>{
- const cx=vm.createContext({}),run=c=>vm.runInContext(c,cx),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
+ const cx=vm.createContext({heavyPage:()=>false/* 2026-12-30 not a phone */}),run=c=>vm.runInContext(c,cx),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j);};
  run(`let ship={_client:true,_geoProxy:{surfaces:[]},parts:[{id:1,k:'a',_clip:{n:1}}],fits:[],hatches:[]},S={mass:1},prevS=null,view=null,editorPartsRevision=0,uploads=[],shown=[],finished=0,editorMountCache=1;const editorBounds={},editorCraft={},live={active:false},eng={gen:4,geoGen:4,adoptedGen:4,statsGen:4,error:null,profile:{p:1},interior:{i:1}},meshStore={geos:{hull:{m:1}},ranges:{r:1}};
  const C={placementDraftStatus:()=>({pending:[]}),isHullStructure:()=>false},currentEditorGeometryContext=()=>'c',hydrateEditorHull=()=>true,clearPreview=()=>{},applyGeometry=m=>{uploads.push(m);for(const k in m.geos)meshStore.geos[k]=m.geos[k];},onEngineStats=m=>{shown.push(m);S=m.stats;eng.statsGen=m.gen;},finishEngineAdoption=()=>finished++,requestDraw=()=>{};`);
  run(cut('const KEPT_BYTES','let dragResults'));
