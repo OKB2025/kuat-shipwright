@@ -2,7 +2,7 @@
 const pw=require('playwright'),url=process.argv[2],group=process.env.GROUP||'after',T0=Date.now(),say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
 // each scene: until (JS over b, gives what is followed, or null), n frames of dt s of battle, r: m to the camera
 const S={faction:'republic',foe:'empire',foeArmy:'empireArmy',mission:'assault',scenes:[
- {cap:group==='before'?'今のLAAT/i：シールドが撃たれた分を受け止め、そのまま降りる':'シールドを外し、装甲を艦隊戦とそろえたLAAT/i：強い弾が当たると落ちる',n:84,dt:.125,r:165,ph:1.33,th:1.9,until:`MID`}]};
+ {cap:group==='before'?'今のLAAT/i：シールドが撃たれた分を受け止め、そのまま降りる':'シールドを外し、装甲を艦隊戦とそろえたLAAT/i：強い弾が当たると落ちる',n:84,dt:.125,r:285,d:195,ph:1.33,th:1.1,until:`MID`}]};
 (async()=>{
  const browser=await pw.chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}),page=await(await browser.newContext({viewport:{width:960,height:540},locale:'ja-JP'})).newPage();
  page.on('pageerror',e=>say('PAGEERROR',e.message.slice(0,300)));await page.goto(url);const wait=ms=>page.waitForTimeout(ms),until=(f,ms)=>page.waitForFunction(f,null,{timeout:ms,polling:400}),g=s=>page.evaluate(q=>{const v=window.__gd(q);return typeof v==='object'?JSON.parse(JSON.stringify(v??null)):v;},s);
@@ -22,7 +22,7 @@ const S={faction:'republic',foe:'empire',foeArmy:'empireArmy',mission:'assault',
  const mid=group==='before'?want.pick.at:want.pick.lost;await page.reload();await boot();await open();
  for(const q of S.scenes){
   q.until=`(()=>{const l=b.time>=${mid}-6&&b.landers.find(l=>l.id==='${want.pick.id}');return l?{id:l.id,h:l.heading}:null;})()`;const f=await g(`(()=>{const b=GV.b;const t0=performance.now();while(!b.result&&b.time<14000&&performance.now()-t0<400000){GD.step(b,1);const f=${q.until};if(f){globalThis.__f=f;return {...f,t:b.time};}}return {none:true,t:b.time,r:b.result&&b.result.winner};})()`);say('SCENE',q.cap,JSON.stringify(f));if(f.none)continue;
-  const aim=`(()=>{const f=__f,b=GV.b,L=f.L||(f.L=b.landers.find(l=>l.id===f.id));if(L&&L.lost==null){const w=GD.craftWay(L,b.time,gsGround);f.p=[w.x,w.y];}gs.touched=1;gs.follow=null;gs.focus=[...f.p];view.cam.r=${q.r};view.cam.ph=${q.ph};view.cam.th=(f.h||0)+${q.th};GV.sel?.clear?.();return [L?.lost,b.falls.filter(x=>x.k==='lander').length];})()`;
+  const aim=`(()=>{const f=__f,b=GV.b,L=f.L||(f.L=b.landers.find(l=>l.id===f.id));const T=gs.time||b.time;if(L&&(L.lost==null||T<L.lost)){const w=GD.craftWay(L,T,gsGround);f.p=[w.x,w.y];}const A=(f.h||0)+${q.th};gs.touched=1;gs.follow=null;gs.focus=[f.p[0]-Math.cos(A)*${q.d},f.p[1]-Math.sin(A)*${q.d}];view.cam.r=${q.r};view.cam.ph=${q.ph};view.cam.th=(f.h||0)+${q.th};GV.sel?.clear?.();return [L?.lost,b.falls.filter(x=>x.k==='lander').length];})()`;
   await g(`gs.time=GV.b.time;${aim}`);for(let k=0;k<4;k++){for(let i=0;i<8;i++){await g('view.renderScale=1;gs.cap=700;gs.coarse=1;gsFrame(performance.now(),.05,0);0');await wait(900);}await page.evaluate(()=>Promise.race([window.__gd('Promise.allSettled([...gsKept.values()]).then(()=>1)'),new Promise(y=>setTimeout(()=>y(0),60000))]));}say('models',await g('[...gsKept.keys()].join()'));
   for(let i=0;i<q.n;i++){await g(`(()=>{GD.step(GV.b,${q.dt});${aim};gsFrame(performance.now(),${q.dt},1);return 1;})()`);await shot(q.cap);}say('done scene',n,JSON.stringify(await g(aim)));
  }
