@@ -17001,7 +17001,7 @@ Object.assign(root.KS_EN.messages,{
  "車体の型": "Body type",
  "車体の始め方": "How the body starts",
  "大きさについて": "About the size",
- "完成艦の予定寸法です。船体だけを小さくするには、「設置一覧」で「船体構造物」を選び、棚の「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。": "These are the planned dimensions of the finished ship. To make only the hull smaller, choose the hull structure under \"Placed parts\" and change it with \"Size\" on the shelf. The planned dimensions and the placing range are kept; the present length, beam and height are worked out from the assembled shape.",
+ "完成艦の予定寸法です。船体だけを小さくするには、船体をタップして「大きさ」で調整します。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。": "These are the planned dimensions of the finished ship. To make only the hull smaller, tap the hull and use Size. The planned dimensions and the placing range are kept; the present length, beam and height are worked out from the assembled shape.",
  "完成した車両の予定寸法です。予定寸法と配置範囲は保持し、現在の全長・全幅・全高は組み上がった外形から計算します。": "These are the planned dimensions of the finished vehicle. The planned dimensions and the placing range are kept; the present length, beam and height are worked out from the assembled shape.",
  "作る物": "What to build",
  "始めの形": "Starting shape",
