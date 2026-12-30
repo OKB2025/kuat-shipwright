@@ -33,3 +33,7 @@ test('the lanes as drawn go through every world, and the way shown is the way dr
  for(const r of G.ROUTES)for(const q of gmRouteLine(r).pts){let d=9;for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*x+(q[1]-a[1])*y)/(x*x+y*y)));d=Math.min(d,Math.hypot(q[0]-a[0]-x*t,q[1]-a[1]-y*t));}assert.ok(d<.34,r.key+' '+d);}
  const p=G.path('coruscant','tatooine'),w=gmWayPts(p);near(w[0],G.BY.coruscant.at);near(w[w.length-1],G.BY.tatooine.at);
 });
+test('the names lie over the stars, in a layer of their own, each with its star',()=>{
+ const s=cut('function galMapHTML(ctx){','// The view: centre'),i=s.indexOf('class="gm-sys"'),j=s.indexOf('class="gm-names"');assert.ok(i>0&&j>i);assert.match(s,/class="gm-k gn t\$\{s\.tier\|\|3\}" data-k="\$\{s\.key\}"/);
+ const css=read('index.html');for(const c of ['.gn.sel .gs-n','.gn.here .gs-n','.gn.t1 .gs-n'])assert.ok(css.includes(c),c);assert.ok(!/\.gs\.(sel|here|t1) \.gs-n/.test(css),'no rule for names left on the stars');
+});
