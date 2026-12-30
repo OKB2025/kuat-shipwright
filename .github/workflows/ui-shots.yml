@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [gkL, gkP, gkD]
+        group: [nmD, nmL, nmE, nmP]
     steps:
       - uses: actions/checkout@v7
         with:

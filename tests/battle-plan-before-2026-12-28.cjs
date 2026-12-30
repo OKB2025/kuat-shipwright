@@ -135,6 +135,11 @@ test('battalions from two ships: the ship stands apart from the battalion, and n
  s.press('tab:roles');assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>P<\/span>/);assert.match(s.html(),/<b>[^<]*大隊[^<]*<\/b><small><span>R<\/span>/);s.press('tab:supply');assert.match(s.html(),/大隊[^<]*<small>R<\/small><\/b>/);
  const one=siege().open();assert.ok(plain(one.run('OPR.rows')).every(r=>r.of===''&&r.bn===r.name));
 });
+test('a ship with several regiments: battalion, ship and regiment each stand by themselves, so that the number is not cut off',()=>{
+ const s=siege({two:true,regiments:3}).open(),rows=plain(s.run('OPR.rows')),many=rows.filter(r=>r.reg);assert.ok(new Set(many.map(r=>r.reg)).size>=3);
+ for(const r of many){assert.match(r.bn,/^第\d+大隊$/);assert.equal(r.name,[r.of,r.reg,r.bn].filter(Boolean).join(' '));}
+ s.press('tab:supply');assert.match(s.html(),/<b>第\d+大隊<small>P<\/small><small>第1連隊<\/small><\/b>/);s.press('tab:roles');assert.match(s.html(),/<b>第\d+大隊<\/b><small><span>P<\/span><span>第1連隊<\/span>/);
+});
 test('where they land and what lies behind an objective go by the field itself, one without an edge too',()=>{
  const was=R.groundHooks.land;R.groundHooks.land=()=>({kind:2,land:{free:true,at:()=>[0,null]}});try{
  const s=siege().open(),q=plain(s.run(`(()=>{const b=oprField('fort'),g=planGoals(b)[0],lz=oprLz(b),d=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]),t=oprBehind('train',g.id,false),z=oprBehind('train','lz',false);return {free:!!b.map.free,lz,own:b.map.free?b.map.lz:null,way:d(lz,g.pos),t:d(t,g.pos),tl:d(t,lz),z:d(z,lz),zg:d(z,g.pos),k:oprDeep(b),back:GD.LIFT_TRAIN.back};})()`));
