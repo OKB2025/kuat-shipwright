@@ -32122,7 +32122,7 @@ function coverTurns(w, sys, sd, foes, run, gs, off, ships) {
  const next = hold.filter(x => x.u.standing.n > S.n), front = [...hold.filter(x => x.u.standing.n <= S.n), ...C_], ran = go.filter(x => !hold.includes(x));
  if (next.length) { const there = next.every(({u}) => { const e = foes.reduce((a, p) => len(sub(p, u.pos)) < len(sub(a, u.pos)) ? p : a);return !(len(u.velocity || [0, 0, 0]) > COVER.still) && Math.abs(angle(Math.atan2(e[2] - u.pos[2], e[0] - u.pos[0]) - u.yaw)) < COVER.face; });
   if (there || w.time - next[0].u.standing.t > COVER.late || !front.length) { S.n++;S.t = w.time;said(next, '援護を交代');free(front);for (const g of new Set(C_.map(x => x.g))) leaveGroup(w, g, g.relief.to ?? null); } }
- else { const out = ran.filter(({u}) => off(u) >= COVER.clear);if (out.length && value(out) >= value(ran) * .5) stand(pick(out, out.length), S.n + 1); }
+ else { const line = Math.max(0, ...front.map(x => off(x.u))), out = ran.filter(({u}) => off(u) >= Math.max(COVER.clear, Math.min(COVER.over - 2000, line + 5000)))/* and well behind those that stand: two that stood side by side at 20 km relieved each other every few seconds */;if (out.length && value(out) >= value(ran) * .5) stand(pick(out, out.length), S.n + 1); }
  // Of a group that covers the others, each stands by itself from the moment that one of its shields is worn: that one goes, the rest hold on.
  if (C_.length > 1 && C_.some(x => frac(x.u) < COVER.least) && C_.some(x => frac(x.u) >= COVER.least)) { for (const g of new Set(C_.map(x => x.g))) leaveGroup(w, g, g.relief.to ?? null);stand(C_.filter(x => frac(x.u) >= COVER.least), S.n);return S; }
  // One whose shield is all but gone goes before its turn, while another stands.
