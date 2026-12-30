@@ -24447,7 +24447,7 @@ function msHyper(ships) { const hs = ships.map(sh => voyShipDesign(sh)?.info?.hy
 function msJumpSeconds(hc, a, b) { if (!a || !b || a === b) return 0; const p = Galaxy.path(a, b), cost = p ? p.cost : 8; return Math.round(Math.max(MS_RULES.minJump, cost * MS_RULES.hyper * Math.max(.5, hc || 2))); }
 // The flight's jumps: in a mission patrol the real time at the task group's pace; otherwise the exercise time.
 function trialJumpSecs(hc, from, to) { const P = trial.msnPatrol; return P ? msJumpSeconds(Math.max(hc || 0, P.hc || 0) || 2, from, to) : jumpSeconds(hc, from, to); }
-function msDur(s) { s = Math.max(0, Math.round(s)); if (s < 60) return `${s}秒`; if (s < 3600) return `${Math.max(1, Math.round(s / 60))}分`; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? (h ? `${d}日${h}時間` : `${d}日間`) : `${h}時間${m ? m + '分' : ''}`; }
+function msDur(s) { s = Math.max(0, Math.round(s)); if (s < 60) return `${s}秒`; if (s < 3600) return `${Math.max(1, Math.round(s / 60))}分`; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); if (d >= 10) return `${Math.round(s / 86400)}日間`;/* 2026-12-30 the weeks of a repair */ return d ? (h ? `${d}日${h}時間` : `${d}日間`) : `${h}時間${m ? m + '分' : ''}`; }
 function msClock(t) { const d = Math.floor(t / 86400) + 1, h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60); return `第${d}日 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 function msSummary(st) { const n = voyObShips(st.ob).length; return `${R.FACTIONS[st.faction].name}艦隊 · ${msEraName(st.era)} · ${st.started ? msClock(st.t) : '編成中'} · ${n} 隻`; }
 // Each ' · ' part in its own element, so the English catalog translates the parts one by one.
@@ -24474,7 +24474,7 @@ function msMend(st, sh, u) {
 // The player sends ships to the slips: those that wait for it, the worst first is the player's choice.
 function msToSlip(st, ids) { let n = 0;for (const id of ids) { const f = msFindShip(st, id), sh = f?.sh;if (!sh?.hurt || sh.dock && sh.dock.why !== 'first') continue;msOnSlip(st, sh, sh.hurt.d, msHurtLen(sh));msLog(st, `${sh.name}：${msSysName(sh.dock.at)}の造船台で本修理（${msDur(sh.dock.until - st.t)}）`);n++; }return n; }
 const msHurtShips = st => voyObShips(st.ob).filter(sh => sh.hurt && (!sh.dock || sh.dock.why === 'first'));
-function msHurtText(st, sh) { return sh.hurt ? `損傷 ${Math.max(1, Math.round(Math.min(1, sh.hurt.d) * 100))}%${sh.hurt.sec?.some(v => v < 0) ? `（区画 ${sh.hurt.sec.filter(v => v < 0).length} を喪失）` : ''}` : ''; }
+function msHurtText(st, sh) { const l = sh.hurt?.sec || [], hull = l.reduce((n, v) => n + Math.max(0, v), 0) / Math.max(1, l.length);return sh.hurt ? `船体 ${Math.round(hull * 100)}%${sh.hurt.sec?.some(v => v < 0) ? `（区画 ${sh.hurt.sec.filter(v => v < 0).length} を喪失）` : ''}` : ''; }
 function msHurtHTML(st) {
  const l = msHurtShips(st).sort((a, b) => b.hurt.d - a.hurt.d);if (!l.length) return '';const Y = msYards(st), busy = msSlipsBusy(st);
  return `<h3>傷んだままの艦</h3><div class="ms-list">${l.map(sh => { const q = msSlipPlan(st, sh.hurt.d, msHurtLen(sh));return `<div class="ms-hurt"><span><b>${esc(sh.name)}</b><small>${msSeg(`${esc(msHurtText(st, sh))}${sh.dock ? ' · ' + esc(msDockText(st, sh)) : ' · 応急処置済み'}`)}</small></span><button type="button" class="btn sm" data-msn="slip:${esc(sh.id)}">本修理へ（${msDur(q.until - st.t)}）</button></div>`; }).join('')}</div>${l.length > 1 ? '<div class="ms-wait"><button type="button" class="btn sm ghost" data-msn="slip:all">全部を本修理へ</button></div>' : ''}<p class="note">応急処置を終えた艦は、傷んだまま出撃できます。本修理は造船台で行い、終わると失った区画まで元どおりになります。造船台は ${Y.reduce((n, y) => n + y.slips, 0)} のうち ${busy.length} を使用中（${Y.map(y => esc(msSysName(y.key))).join('・')}）。</p>`;
@@ -25647,7 +25647,7 @@ document.addEventListener('change', e => {
  if (t.dataset.msnpick) { msUI.pick[t.dataset.msnpick] = t.checked; msSideRender(); }
 });
 // (tests) the mission from outside
-window.__msn = {get st() { return MS; }, ui: msUI, save: msSave, advance: (dt, keep) => { if (MS) { msAdvance(MS, dt, keep); msSave(); msScreenRender(); } }, spawn: () => MS && msSpawnFoe(MS), damage: R.mendDamage, mend: msMend, toSlip: msToSlip, hurtHTML: msHurtHTML, jumpSecs: msJumpSeconds, owners: msOwners, side: msSideDir, ownStart: msOwnStart, reload: () => { msLoaded = false; msLoading = null; MS = null; msLoad(); return msLoading; }, flush: () => msWrite()};
+window.__msn = {get st() { return MS; }, ui: msUI, save: msSave, advance: (dt, keep) => { if (MS) { msAdvance(MS, dt, keep); msSave(); msScreenRender(); } }, spawn: () => MS && msSpawnFoe(MS), damage: R.mendDamage, mend: msMend, toSlip: msToSlip, hurtHTML: msHurtHTML, ships: () => MS ? voyObShips(MS.ob) : [], design: voyShipDesign, jumpSecs: msJumpSeconds, owners: msOwners, side: msSideDir, ownStart: msOwnStart, reload: () => { msLoaded = false; msLoading = null; MS = null; msLoad(); return msLoading; }, flush: () => msWrite()};
 // FACTION-001 the player's factions are entered before anything draws a faction list (the app starts after this file).
 voyFactionsBoot();voyDoctrineApply();
 
