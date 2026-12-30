@@ -48,7 +48,7 @@ const PORT=KIND==='port'||KIND==='warnport',VP=PORT?[402,874]:[874,402];
   }
   let shown=0,stopAt=null;for(let i=0;i<700;i++){
    if(KIND==='leave')await ev("(()=>{const {w,f,e,h,v,r}=JB;if(!JB.came&&f.hyperBurst&&f.hyperBurst.t>.4){JB.came=1;const p=C.dot(f.pos,v)+2.5e7;JB.put(h,e,JB.at(p,1500+C.dot(f.pos,r),f.pos[1]),Math.atan2(r[2],r[0]));}})()");
-   await tick(33.34);await frame();if(i%10===0||shown<3){const q=JSON.parse(await info());if(q.stop!=null&&stopAt==null){stopAt=i;}if(stopAt!=null&&shown<3)shown++;say('AT',i,JSON.stringify(q));}
+   await tick(33.34);await frame();if(i>110&&i<260)say('CAM',i,await ev("JSON.stringify([view.cam.th,view.cam.ph,view.cam.r].map(v=>+v.toFixed(3)).concat([trial.haltTurn?+trial.haltTurn.t.toFixed(3):null,!!trial.cine,trial.specCam,!!trial.lookAt,!!trial.battle?.spectate,trial.battle?.follow,trial.battle?.me?.id,trial.jump?.phase,(trial.camF||[]).slice(0,3).map(v=>+v.toFixed(2)),trial.battle?.haltSeen,[...(voy.w?.units.values()||[])].filter(u=>u.emergencyStop!=null).map(u=>u.id+':'+u.emergencyStop)]))"));if(i%10===0||shown<3){const q=JSON.parse(await info());if(q.stop!=null&&stopAt==null){stopAt=i;}if(stopAt!=null&&shown<3)shown++;say('AT',i,JSON.stringify(q));}
    if(stopAt!=null&&[2,60,150,300].includes(i-stopAt))await shot('s'+(i-stopAt));if(stopAt!=null&&i-stopAt>420)break;if(Date.now()-T0>1080000){say('TIME');break;}}
   await shot('9-last');say('EVENTS',await ev("JSON.stringify(voy.w.events.slice(-12).map(e=>e.text))"));
  }catch(e){bad++;say('FAILED',String(e.stack).slice(0,700),await state().catch(()=>''));await shot('failed').catch(()=>{});}
