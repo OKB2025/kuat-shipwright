@@ -14757,6 +14757,7 @@ Object.assign(root.KS_EN.terms,{
  "帝国陸軍リパルサー大隊": "Imperial Army Repulsor Battalion",
  "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
  "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
+ "{0}：{1}が残り、上空から部隊を援護する": "{0}: {1} stays over the battle to support its troops",
  "{0}：特殊部隊が敵の砲へ飛ぶ": "{0}: special forces fly to the enemy guns",
  "{0}：{1}を襲う": "{0}: a raid on {1}",
  "{0}：司令部が見当たらず、周りを探す": "{0}: the headquarters is not there; searching around",

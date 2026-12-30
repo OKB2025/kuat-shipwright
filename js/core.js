@@ -40852,7 +40852,7 @@ function craftFire(b, sd, L, dt) {
   const d = hyp(t.pos[0] - P[0], t.pos[1] - P[1]), move = L.t1 > T || L.watch ? .7 : 1, acc = clamp(.55 * Math.exp(-d / fallOf(w)), .03, .55) * move, from = [P[0], P[1], Math.max(2, P[2] - groundAt(b, P[0], P[1]))];let hits = 0, on = null;
   if (t.kind === 'inf') { const k = killInf(b, t, sround(b, shots * clamp(.9 * Math.exp(-d / 450), .02, .9) * move * w.ai * .3 * (1 + w.pen / 80) * coverOf(b, t)), true);hits = k;fell(b, t, k, [P[0], P[1]]);t.sup = Math.min(1, t.sup + .03 * shots * calmOf(t)); }
   else { const q = acc * clamp(t.prof.profile, .3, 2) * coverOf(b, t) * (w.ammo ? 1 : aside(t, P, d));for (let s = 0; s < shots; s++) if (b.rand() < q) hits++;if (hits) on = hitVehicle(b, t, w, from, hits, [P[0], P[1]]); }
-  b.fx.push({t: T, k: 'g', side: sd.id, L: L.id, a: P, z: to, v: t.id, w: w.k, n: shots, hit: hits, ...(on?.length ? {on} : {})});
+  b.fx.push({t: T, k: 'craft', side: sd.id, L: L.id, a: P, z: to, v: t.id, w: w.k, n: shots, hit: hits, ...(on?.length ? {on} : {})});
   if (L.watch && L.watch.runs.at(-1)?.on === t.id && !L.watch.low) { L.watch.low = true;KEEP_DOWN(b, t.pos, SUPPORT.passM, .9); }/* a low pass, as a fighter's (strafe) */
  });
 }

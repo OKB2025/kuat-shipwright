@@ -65,7 +65,7 @@ test('with fewer gunships than platoons they fly by turns, one load at a time', 
 
 test('other craft bring the platoons that have none of their own; one that would hold two is no platoon\'s own', () => {
  /* the men alone: a Sentinel that has room for a speeder brings that first, whoever flies the platoons */
- const down = (craft, t) => { const c = G.clashConfig('republic', 'empire', {seed: 15, kind: 2, land: landOf(2), mission: 'assault', guard: .03, air: {flak: 'none'}, craft}), b = G.createBattle({...c, sides: [{...c.sides[0], forces: c.sides[0].forces.filter(q => q.kind === 'inf')}, c.sides[1]]});assert.equal(heads(men(b)), 938);G.start(b);while (!b.result && b.time < t) G.step(b, 1);return b; };
+ const down = (craft, t) => { const c = G.clashConfig('republic', 'empire', {seed: 15, kind: 2, land: landOf(2), mission: 'assault', guard: .15/* 2026-12-31 .03: the craft themselves fight now, and it was won with most of the men still aboard */, air: {flak: 'none'}, craft}), b = G.createBattle({...c, sides: [{...c.sides[0], forces: c.sides[0].forces.filter(q => q.kind === 'inf')}, c.sides[1]]});assert.equal(heads(men(b)), 938);G.start(b);while (!b.result && b.time < t) G.step(b, 1);return b; };
  const big = down([['sentinel', 12]], 200), mixed = down([[li, 1], ['sentinel', 12], [lc, 4]], 200);assert.ok(men(big).every(u => u.bird == null));assert.ok(aboard(big) < 400, `${aboard(big)} aboard`);assert.ok(aboard(mixed) < 400, `${aboard(mixed)} aboard`);assert.equal(paired(mixed).length, 1);
 });
 

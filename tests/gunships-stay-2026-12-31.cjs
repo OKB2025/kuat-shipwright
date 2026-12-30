@@ -12,7 +12,7 @@ test('the arms are those of the design', () => {
 
 const b = clash('republic', 'empire'), S = {up: new Set(), fire: {}, at: new Map(), worst: 0, high: 0, far: [], early: 0, kept: 0};
 for (let i = 0; i < 620 && !b.result; i++) {
- G.step(b, 1);const T = b.time;for (const f of b.fx) if (f.k === 'g' && f.t === T) { const L = b.landers.find(l => l.id === f.L);S.fire[f.w] = (S.fire[f.w] || 0) + f.n;if (L && T < L.t1 - 15) S.early++;assert.ok(L && L.side === 0);S.far.push([L.key, f.w, hyp(f.a[0] - f.z[0], f.a[1] - f.z[1])]); }
+ G.step(b, 1);const T = b.time;for (const f of b.fx) if (f.k === 'craft' && f.t === T) { const L = b.landers.find(l => l.id === f.L);S.fire[f.w] = (S.fire[f.w] || 0) + f.n;if (L && T < L.t1 - 15) S.early++;assert.ok(L && L.side === 0);S.far.push([L.key, f.w, hyp(f.a[0] - f.z[0], f.a[1] - f.z[1])]); }
  const now = new Map();for (const L of b.landers) if (L.watch && L.lost == null) { S.up.add(L.id);const p = G.craftWay(L, T, () => 0), was = S.at.get(L.id);if (was) S.worst = Math.max(S.worst, hyp(p.x - was[0], p.y - was[1]));S.high = Math.max(S.high, p.z);now.set(L.id, [p.x, p.y]);assert.equal(b.sides[0].lift.craft[L.craft].watch, L.id); }S.at = now;S.kept = Math.max(S.kept, now.size);
 }
 test('they stay over the battle, low, and fly on without a jump', () => { assert.ok(S.kept >= 15, String(S.kept));assert.ok(S.worst > 20 && S.worst < 260, String(S.worst));assert.ok(S.high <= 45, String(S.high)); });
@@ -23,4 +23,4 @@ test('another errand is flown from where they are', () => {
  G.sendCraft(b, N);assert.ok(!b.landers.includes(L) && b.landers.includes(N));const q = G.craftWay(N, T, () => 0);assert.ok(hyp(q.x - p.x, q.y - p.y) < 1);assert.ok(N.t1 - N.t0 >= 49, 'as long as the way takes');assert.equal(N.pick[0].e, N.t3);const e = G.craftWay(N, N.t1 - 1e-6, () => 0);assert.ok(hyp(e.x - N.at[0], e.y - N.at[1]) < 1 && e.z < 1 && Math.abs(Math.sin(e.turn)) < 1e-6);b.landers.pop();
 });
 
-test('the barges of the others go home as they did', () => { const e = clash('empire', 'republic');for (let i = 0; i < 420 && !e.result; i++) { G.step(e, 1);assert.ok(!e.landers.some(L => L.watch) && !e.fx.some(f => f.k === 'g')); } });
+test('the barges of the others go home as they did', () => { const e = clash('empire', 'republic');for (let i = 0; i < 420 && !e.result; i++) { G.step(e, 1);assert.ok(!e.landers.some(L => L.watch) && !e.fx.some(f => f.k === 'craft')); } });
