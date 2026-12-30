@@ -1,6 +1,7 @@
 // The hologram of one ship over its projector, by the game's own Renderer.drawHolo: one full turn of the light, a turn of the ship. On black: the page lays it on with a screen blend.
 (()=>{const H=window.H={};
-H.open=async key=>{H.key=key;await __yard.openExample(key);for(let i=0;i<2400&&!(ship&&ship._geoProxy&&view.holoBox?.());i++)await new Promise(r=>setTimeout(r,100));return !!view.holoBox();};
+// (from: a design file still on its way into the examples, as served, gzipped or not)
+H.open=async (key,from)=>{H.key=key;if(from){const r=await fetch(from),b=await(/\.gz$/.test(from)?new Response(r.body.pipeThrough(new DecompressionStream('gzip'))):r).text();setShip(JSON.parse(b));}else await __yard.openExample(key);for(let i=0;i<2400&&!(ship&&ship._geoProxy&&view.holoBox?.());i++)await new Promise(r=>setTimeout(r,100));return !!view.holoBox();};
 H.wide={victory:1.16};/* its sensor wings reach past the picture as they swing by */
 H.black=()=>{if(view._ksBlack)return;const f=view.drawHolo;view._ksBlack=true;view.drawHolo=function(m,o){const g=this.gl;g.bindFramebuffer(g.FRAMEBUFFER,null);g.clearColor(0,0,0,1);g.clear(g.COLOR_BUFFER_BIT);return f.call(this,m,o);};};
 H.stop=()=>{window.requestAnimationFrame=()=>0;};
