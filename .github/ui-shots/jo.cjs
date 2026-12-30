@@ -14,7 +14,7 @@ const PORT=KIND==='port',VP=PORT?[402,874]:[874,402];
  let bad=0;
  try{
   if(KIND==='mission'){
-   say('MISSION',await ev("(()=>{window.KSPreload?.stop?.();MS=msNew('empire');msUI.foe=MS.foes[0].id;const f=MS.foes[0];return [MS.faction,f.faction,f.sys,MS.foes.length].join();})()"));
+   say('MISSION',await ev("(()=>{window.KSPreload?.stop?.();MS=msNew('empire');MS.started=true;for(const t of voyObTgs(MS.ob))MS.at[t.id]=MS.home;for(let i=0;i<20&&!MS.foes.length;i++)msSpawnFoe(MS);msUI.foe=MS.foes[0].id;const f=MS.foes[0];return [MS.faction,f.faction,f.sys,MS.foes.length].join();})()"));
    for(let i=0;i<8&&!(await ev("!!(voy.w&&msUI.battle)"));i++){await ev("window.__go=msBattleGo().then(()=>1,e=>{console.error('GO '+e.stack);})");await wait(4000);say('GO',i,await ev("[!!voy.w,!!msUI.battle,document.querySelector('.toast')?.textContent||''].join()"));}
    await page.evaluate(()=>__fk.start());
   }else{
