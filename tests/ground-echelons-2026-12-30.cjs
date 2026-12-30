@@ -10,13 +10,13 @@ const own = (b, side) => b.units.filter(u => u.side === side && u.n > 0 && u.lan
 test('the battalion has the vehicles and men it had: two companies of infantry with the heavy tanks, a third that follows, and the fast tanks by themselves', () => {
  const r = G.makeArmy('empire', 'empireArmy'), C = r.battalions.flatMap(b => b.companies), n = {};for (const c of C) for (const [k, m] of Object.entries(c.vehicles)) n[k] = (n[k] || 0) + m;
  assert.equal(G.wholeOf('empireArmy'), 554);assert.deepEqual([n.dv_scythe_havr, n.dv_sabre_tank, n.dv_broadsword_mavr, n.dv_chariot_lavr_turret, n.dv_chariot_lavr_apc], [8, 12, 24, 18, 18]);
- const by = k => C.find(c => c.name === k);assert.deepEqual(plain(by('第1戦闘中隊').vehicles), plain(by('第2戦闘中隊').vehicles));assert.ok(by('第1戦闘中隊').vehicles.dv_scythe_havr === 4 && by('第1戦闘中隊').squads && !by('第3戦闘中隊').vehicles.dv_scythe_havr && by('第3戦闘中隊').squads);
+ const by = k => C.find(c => c.name === k);assert.deepEqual(plain(by('第1突撃中隊').vehicles), plain(by('第2突撃中隊').vehicles));assert.ok(by('第1突撃中隊').vehicles.dv_scythe_havr === 4 && by('第1突撃中隊').squads && !by('第3突撃中隊').vehicles.dv_scythe_havr && by('第3突撃中隊').squads);
  const q = by('快速戦車中隊');assert.deepEqual(plain(q.vehicles), {dv_sabre_tank: 12, dv_chariot_lavr_turret: 6});assert.equal(q.troops, 0);assert.equal(q.task, 'reserve');assert.ok(C.every(c => c === q || !c.task));
 });
 test('the fast tanks wait behind those in front until an objective is taken, then go through the gap at what lies behind', () => {
  const b = clash('empire', 'cis', 'front', 4, ['empireArmy', null]), sd = b.sides[0], res = () => own(b, 0).filter(u => u.task === 'reserve'), front = () => own(b, 0).filter(u => u.ech === 0 && !u.apc);let behind = 0, looked = 0;
  while (!b.result && sd.res?.at == null && b.time < 6000) { G.step(b, 1);if (b.time % 60 || !sd.off || !front().length || !res().length) continue;const o = b.map.objectives[sd.focus].pos;looked++;behind += off(mid(res()), o) > off(mid(front()), o); }
- assert.ok(sd.res?.at != null, 'it goes in');assert.ok(looked > 3 && behind / looked > .8, `${behind} of ${looked} times behind them`);assert.ok(b.map.objectives.some(o => o.owner === 0) || b.time - sd.res.t0 > 1800 || G.strength(b, 0) < sd.initial * .75, 'not before there is a gap');assert.ok(b.log.some(l => /快速戦車の予備を突破口へ投入/.test(l.text)));
+ assert.ok(sd.res?.at != null, 'it goes in');assert.ok(looked > 3 && behind / looked > .8, `${behind} of ${looked} times behind them`);assert.ok(b.map.objectives.some(o => o.owner === 0) || b.time - sd.res.t0 > 1800 || G.strength(b, 0) < sd.initial * .8/* 2026-12-31 (was .75) the rule is .7 of those in front, this is all of them */, 'not before there is a gap');assert.ok(b.log.some(l => /快速戦車の予備を突破口へ投入/.test(l.text)));
  const t = b.time;while (!b.result && b.time < t + 240) G.step(b, 1);if (!b.result) assert.ok(sd.res.prey, 'and has something to go for');
 });
 test('in defence they strike back at whoever has come in', () => {
