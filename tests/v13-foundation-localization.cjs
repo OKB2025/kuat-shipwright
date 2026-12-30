@@ -96,7 +96,7 @@ test('the actual strategic sortie button translates restored intermediate stops 
  section('function navigationPlanHTML(','function gmLegendHTML(');section('function msDur(','function msClock(');section('function msBattlePanel(','function msWait(');
  run(`let sortieIntermediate=true,sortieSeconds=7140;
  const msUI={foe:'f',pick:{}},msFoeInfo=()=>({n:1,caps:0,str:1}),msFoeName=()=>"Enemy Fleet",msSeg=String,msSysName=id=>({start:'Start System',stop:'Stop System',final:'Final System'}[id]||id);
- const voyObTgs=ob=>ob.tgs,msReadyShips=t=>t.ships,msSortieTgs=st=>st.ob.tgs,msSortieEta=()=>sortieSeconds,voyShipsStrength=()=>1,gmSysCardHTML=()=>'',msHereHTML=()=>'',msAt=()=>"start",msJumpSeconds=()=>sortieSeconds,msHyper=()=>2,VOY_SHIP_CAP=150;
+ const voyObTgs=ob=>ob.tgs,msReadyShips=t=>t.ships,msSortieTgs=st=>st.ob.tgs,msSortieEta=()=>sortieSeconds,voyShipsStrength=()=>1,gmSysCardHTML=()=>'',ppFacts=()=>[],msHereHTML=()=>'',msAt=()=>"start",msJumpSeconds=()=>sortieSeconds,msHyper=()=>2,VOY_SHIP_CAP=150;
  const msSortiePlan=()=>({next:sortieIntermediate?'stop':'final',final:'final',segments:sortieIntermediate?[{},{}]:[{}],stops:sortieIntermediate?['stop','final']:['final']}),sortieState={t:0,foes:[{id:'f',sys:'final',t0:0,until:300000}],ob:{tgs:[{id:'tg',name:'QA Group',ships:[{id:'ship'}]}]}};
  `);
  const before=run('JSON.stringify(sortieState)');

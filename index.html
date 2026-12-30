@@ -1310,10 +1310,6 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 .tmenu.tsoon:disabled{opacity:.45;cursor:default}.tmenu.tsoon::after{content:none}
 .tmenu[data-msn="continue"]:not(:disabled) b{color:var(--accent)}
 .ms-head .ms-clock{display:grid;justify-items:end;line-height:1.2}.ms-clock span{font-size:12px;color:var(--muted);letter-spacing:.12em}.ms-clock b{font:600 15px var(--font-mono);color:var(--fg);white-space:nowrap}
-.ms-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:sticky;top:-10px;z-index:2;padding:2px 0 6px;background:var(--panel)}
-.ms-menu button{min-height:46px;padding:5px 6px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);font:700 14px/1.2 var(--font-ui);display:grid;place-items:center;gap:1px;cursor:pointer;touch-action:manipulation}
-.ms-menu button small{font:500 12px/1.2 var(--font-ui);color:var(--muted);letter-spacing:0}
-.ms-menu button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:#ffc36e}
 .ms-panel{display:grid;gap:8px;align-content:start;min-width:0}.ms-panel h3{margin:6px 0 0}.ms-panel h4{margin:4px 0 0;font-size:12.5px}
 .ms-sum p{margin:0 0 2px;font-size:12.5px;line-height:1.55}.ms-sum b{font-size:14px}
 .ms-list{display:grid;gap:6px}
@@ -1336,7 +1332,7 @@ html[lang="en"] .ob-ord{flex-wrap:wrap}
 .ob-ship.ms-docked>.ob-name{opacity:.7}
 #trialHud .th-skip{position:absolute;left:50%;top:calc(50% - 60px);transform:translateX(-50%);display:grid;justify-items:center;gap:1px;min-height:42px;padding:5px 20px;border-radius:999px;font-weight:700;pointer-events:auto;color:#eaf3ff;border-color:rgba(170,205,255,.75);background:rgba(8,20,48,.86)}#trialHud .th-skip[hidden]{display:none}#trialHud .th-skip small{font-size:12px;font-weight:500;opacity:.8}
 @container ks (max-width:640px){#trialHud .th-skip{top:calc(50% + 104px)}}
-@container ks (orientation:landscape) and (max-height:560px){.ms-head .ms-clock b{font-size:13px}.ms-clock span{display:none}.ms-menu button{font-size:13px}#trialHud .th-skip{top:calc(50% + 50px);min-height:36px;padding:3px 16px}}
+@container ks (orientation:landscape) and (max-height:560px){.ms-head .ms-clock b{font-size:13px}.ms-clock span{display:none}#trialHud .th-skip{top:calc(50% + 50px);min-height:36px;padding:3px 16px}}
 /* v20 The app covers the whole screen, the safe areas too. The frame pads the root by the
    insets, which left the home indicator's strip black under the 3D view; the body now spans
    the screen and the controls keep clear of the insets themselves (--sa-*). */
