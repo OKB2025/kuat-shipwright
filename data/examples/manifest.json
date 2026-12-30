@@ -3028,6 +3028,108 @@
     "sha256": "a13e013b500faedb0f3a0142f0d42c672e194c13bdf242e085b165ad55d2c967"
    }
   },
+  "yard_dock_arc": {
+   "combat": {
+    "sha256": "2cf0ec14c8f9a8f2cf60dd1df5dc7301484657a215ee14ebb5e997ff1c29f0b6"
+   },
+   "design": {
+    "sha256": "3b7bd7b93bbf0b504d9c492213a4311c8614aa748691ee7ca8c3fd0b58c2587d",
+    "jsonSha256": "55fcdf3c51c9ece5b53567e41d74b1cbedcfb4e5cbf626ef8a107344cce5da89",
+    "blueprintSha256": "d36053f66fb89a52ae0d42c184a1403e1d1da52700604338ea2418d1361a09f2"
+   },
+   "listing": {
+    "name": "Shipyard Dock, Arc",
+    "faction": "empire",
+    "len": 6551.401,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "yard_dock_bay": {
+   "combat": {
+    "sha256": "ac98aab0aac90cf1ccaceee51c98100f6d064fdfefb412117c2cc3b2bae2a831"
+   },
+   "design": {
+    "sha256": "6e02a10a493980431c3459abe676fe2b17a3a500afcf0d389557d0cbbe668fe3",
+    "jsonSha256": "1839de17dfd3948e1bc117d9f109b698b67614fdbc85b6ff411460d33e6d7b0c",
+    "blueprintSha256": "6ba786b1ec05f79a7a9539cd696dfa7cc8add5cc6eed316923706e01d4c30c49"
+   },
+   "listing": {
+    "name": "Shipyard Dock, Large Arc",
+    "faction": "empire",
+    "len": 8313.831,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "yard_dock_great": {
+   "combat": {
+    "sha256": "e8fac4d61573aa1edf4fce90b7d87958e5e368993052a20a7951bf23cae489a5"
+   },
+   "design": {
+    "sha256": "129868fd1e015120beda6a1c10b450ff3c6e03683de26642b7e5305c7142865d",
+    "jsonSha256": "741a86c697ad098018b2c55cacff85e2cffac212a4565689ad67b61d7115572e",
+    "blueprintSha256": "5552247e3bb507860ea87810c1a184a76b83840756687b6356e07d1c41e96e12"
+   },
+   "listing": {
+    "name": "Shipyard Dock, Great Ring",
+    "faction": "empire",
+    "len": 10236.796,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "yard_dock_half": {
+   "combat": {
+    "sha256": "48462a77678fbfcada3cdb92b2536ba2e8cdd87e5a819047fc5a90f1e67b50c7"
+   },
+   "design": {
+    "sha256": "d77e7cd0e1f11f5eb10235cd2781e63eb896a37d123909a078464ca498ed20cf",
+    "jsonSha256": "c0c835faec1310583ee6e10ac3d0ae30fb6f5c644180dffc41355757d5a0aec0",
+    "blueprintSha256": "9db3dbeca67df56eebfbaf33323e0b0ab71b412ae15a0faa4ed9c310ac3b9ea6"
+   },
+   "listing": {
+    "name": "Shipyard Dock, Twin Arc",
+    "faction": "empire",
+    "len": 7500.843,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "yard_dock_pier": {
+   "combat": {
+    "sha256": "898140161649fe3d25a7d3fba89e6facefc4ce629ac9ebc5c6042c24465f695f"
+   },
+   "design": {
+    "sha256": "33f163371eeb2b13f038edb8d6f20c542f2370f3f6f5b33f3db1888a9140fd3e",
+    "jsonSha256": "c2cbe0f7e65c8f830aaad60f421daebfa73e02a7635f73015b6d205013d2b145",
+    "blueprintSha256": "158c225200846cdcab89389e613196c0763fc5f82553500a21c7b6ccf0337ee5"
+   },
+   "listing": {
+    "name": "Shipyard Dock, Single Slip",
+    "faction": "empire",
+    "len": 3831.712,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
+  "yard_dock_ring": {
+   "combat": {
+    "sha256": "35cf748c82b3fa7aaf1988a98d9c2ca711f995c7355691a69a19cd7c5e02b7a6"
+   },
+   "design": {
+    "sha256": "e091a9bf37ce961045e58a07e7c75c15c5f9e7e0d05e95cf087177934293de9b",
+    "jsonSha256": "cc34518de48cabfaac4c3e0f1931f048a04ecc00c96ebc94208710ddb1a8d947",
+    "blueprintSha256": "cb29eb2c7418c03c03b33fb111ce701c67f7cd32e76902ae6a56cfb5af6e5807"
+   },
+   "listing": {
+    "name": "Shipyard Dock, Ring",
+    "faction": "empire",
+    "len": 9098.048,
+    "cls": "宇宙港・宇宙ステーション",
+    "craft": false
+   }
+  },
   "yt1300": {
    "design": {
     "sha256": "82ee358b65de9effb482a4591e249dc107fa15a970ed3a1009e520f5f77bc47a",

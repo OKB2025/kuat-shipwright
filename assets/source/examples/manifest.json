@@ -931,6 +931,42 @@
    "source_sha256": "f697b896892613f04c41e5e4e9ddbb774c17f92f28ed0f0291543759406bf011",
    "source_bytes": 209528
   },
+  "yard_dock_arc": {
+   "file": "assets/source/examples/yard_dock_arc.json.gz",
+   "gzip_sha256": "700b64470f36c34d5ea318141af6346800ff960e4bbcfcc5a7118732f49b5c5d",
+   "source_sha256": "e5136aa23ed6219cc4a4c80d1ca1842940042268cac691266c6ecb879c55f059",
+   "source_bytes": 109271
+  },
+  "yard_dock_bay": {
+   "file": "assets/source/examples/yard_dock_bay.json.gz",
+   "gzip_sha256": "14d4f17aff01ed5b36a0dc75d2456a487ac23a76b12eb15075ce19240f4e7c1b",
+   "source_sha256": "3f2be7a5be0936f417df5d93e019e6093bf2f0822f12769567d00f5f18b203ba",
+   "source_bytes": 181880
+  },
+  "yard_dock_great": {
+   "file": "assets/source/examples/yard_dock_great.json.gz",
+   "gzip_sha256": "716e05de97394f2a6b838bdae4dffaabfb2a23ec2902f4e3a2dc24eca426339d",
+   "source_sha256": "fa776e5835c9e6be9e587d0b795f8a9fa3708e46642c0c0b6101b9b6e063aaa3",
+   "source_bytes": 363086
+  },
+  "yard_dock_half": {
+   "file": "assets/source/examples/yard_dock_half.json.gz",
+   "gzip_sha256": "9beb8730e2734914323ec04d649089594f143c15aa2dcb15fb42ae71667537cf",
+   "source_sha256": "c8357d0f0ca14fb33e823a14e685c525b613a228dc3668ac69f6bdae2a35e783",
+   "source_bytes": 249426
+  },
+  "yard_dock_pier": {
+   "file": "assets/source/examples/yard_dock_pier.json.gz",
+   "gzip_sha256": "e692a61987b6633e4ae53d997930e6edffa098cddd4c375dfc8dac8055e30b2b",
+   "source_sha256": "265bcf3a0684835001d8961db2f9180737c3fdc2b4e2be1c1d47ba511c6aedb1",
+   "source_bytes": 69127
+  },
+  "yard_dock_ring": {
+   "file": "assets/source/examples/yard_dock_ring.json.gz",
+   "gzip_sha256": "4e44f5826b80721079596c920f801b1705ec71e78494d443a2181d4511edae85",
+   "source_sha256": "c488240b9e545a6026cf9abe2c081cfb7bb865c12412947fd059092b5c522580",
+   "source_bytes": 299426
+  },
   "yt1300": {
    "file": "assets/source/examples/yt1300.json.gz",
    "gzip_sha256": "6567cc9da95001094d4c4f562402375ad3959fcd04111acb0a4c0d14b6837aa4",
