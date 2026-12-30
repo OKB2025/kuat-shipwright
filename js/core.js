@@ -16749,7 +16749,7 @@ function hullDetour(u,G,dest){
  for(let i=0;i<3;i++){const d=q[i]-p[i];if(Math.abs(d)<1e-9){if(Math.abs(p[i])>=B[i])return null;continue;}const s=(-B[i]-p[i])/d,e=(B[i]-p[i])/d;a=Math.max(a,Math.min(s,e));z=Math.min(z,Math.max(s,e));}
  if(!(a<z))return null;const k=Math.abs(p[1])>=B[1]?z:a;return add(G.pos,bodyToWorld(G,[p[0]+(q[0]-p[0])*k,(p[1]<0?-1:1)*B[1]*1.15,p[2]+(q[2]-p[2])*k]));
 }
-const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting */
+const HULL_CLEAR=Object.freeze({ahead:8,far:4000,over:1.3,slow:3,rise:.25,swing:.003,aboard:300/* rad/s, m (hullTurnMeet): farther off, their straight ways tell it in time */});/* ★ s; m; times the two half heights; m/s; m/s a metre still wanting */
 // How far a ship looks ahead for one of its own side in its way, for the grid (with 100 m/s to spare, as speeds change within a step).
 function hullReach(u){return craftUnit(u)?0:Math.min(HULL_CLEAR.far,(len(u.velocity||[0,0,0])+100)*HULL_CLEAR.ahead);}
 function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (stowedKeepOff): it keeps its way along while it climbs */){
@@ -16762,7 +16762,7 @@ function hullAvoid(u,list,want,skip=null,free=false/* 2026-12-28 a stowed ship (
   const gap=hullBoxGap(u,h,x,hx),m=Math.max(60,.5*Math.min(h[2],hx[2]));
   // 2026-12-27 (a blow of two hulls wrecks them now: hullCrush) Two ships of one side that come together, whichever way their bows point: one goes over the other in good time, HULL_CLEAR.ahead s
   // before they would touch. (Only the way along the bow was eased, and that close by: ships changing places in formation drifted into each other sideways at 80 m/s.)
-  if(mate){const t=hullMeetTime(u,h,x,hx,[w[0]-v[0],w[2]-v[2]],m/2);
+  if(mate){const t=hullMeetTime(u,h,x,hx,[w[0]-v[0],w[2]-v[2]],m/2)??hullTurnMeet(u,h,x,hx,m/4);
    if(t!=null){const over=(h[1]+hx[1])*HULL_CLEAR.over+20,short=over-Math.abs(dy),way=Math.abs(dy)>1?Math.sign(dy):String(u.id)<String(x.id)?1:-1;
     if(short>0)near+=way*short/over/(1+t);
     // Neither comes back toward the other's height before they are past each other (its place in the formation, or a third ship, pulled it there).
@@ -16798,6 +16798,13 @@ function hullBoxGap(u,h,x,hx){
  const a=u.yaw||0,b=x.yaw||0,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),dx=x.pos[0]-u.pos[0],dz=x.pos[2]-u.pos[2];let g=-Infinity;
  for(const [ax,az] of [[ca,sa],[-sa,ca],[cb,sb],[-sb,cb]]){const ru=h[0]*Math.abs(ca*ax+sa*az)+h[2]*Math.abs(-sa*ax+ca*az),rx=hx[0]*Math.abs(cb*ax+sb*az)+hx[2]*Math.abs(-sb*ax+cb*az);g=Math.max(g,Math.abs(dx*ax+dz*az)-ru-rx);}
  return g;
+}
+// 2026-12-30 The same for two ships of which one is coming about: each goes on turning as it does now, its way with its bow. With their ways taken as straight, two abreast that turned together were
+// clear of each other to the last, while the bow of the one swung into the side of the other: they passed 2 m apart (docs/side-thrust-2026-12-28.md). Looked at second by second; null when they do not close.
+function hullTurnMeet(u,h,x,hx,pad){
+ const a=u.yawRate||0,b=x.yawRate||0;if(!(Math.abs(a)+Math.abs(b)>HULL_CLEAR.swing))return null;const at=(q,k)=>({yaw:q.yaw||0,pos:q.pos,v:q.velocity||[0,0,0],k}),A=at(u,a),B=at(x,b),now=hullBoxGap(A,h,B,hx);let p=A,q=B;if(!(now>pad&&now<HULL_CLEAR.aboard))return null;
+ const on=o=>{const c=Math.cos(o.k),n=Math.sin(o.k),v=[o.v[0]*c-o.v[2]*n,o.v[1],o.v[0]*n+o.v[2]*c];return {yaw:o.yaw+o.k,pos:[o.pos[0]+(o.v[0]+v[0])/2,o.pos[1],o.pos[2]+(o.v[2]+v[2])/2],v,k:o.k};};
+ for(let s=1;s<=HULL_CLEAR.ahead;s++){p=on(p);q=on(q);if(hullBoxGap(p,h,q,hx)<pad)return s;}return null;
 }
 // Seconds until the two hulls' boxes, widened by pad metres, meet seen from above if both keep their way (rel: u's velocity less x's, [x, z]); null where they
 // do not within HULL_CLEAR.ahead, or lie clear of each other and close at no more than HULL_CLEAR.slow.
