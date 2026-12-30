@@ -22219,8 +22219,8 @@ const rsBtn = (attr, text, main = false, ic = '') => `<button type="button" clas
 const RS_LOST = '<svg class="rs-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 // A ship: gone: crossed out; state: what else became of it.
 const rsShip = q => `<li class="rs-t${q.gone ? ' gone' : ''}" role="img" aria-label="${esc(q.name)}${q.state ? `：${q.state}` : ''}" title="${esc(q.name)}${q.state ? `：${q.state}` : ''}"><i class="pic">${q.pic}</i>${q.gone ? RS_LOST : ''}${q.state && !q.gone ? `<small>${q.state}</small>` : ''}</li>`;
-// A kind of unit of the ground: how many are left of how many.
-const rsKind = q => `<li class="rs-k${q.left > 0 ? '' : ' gone'}"><i class="pic">${q.pic}</i>${q.left > 0 ? '' : RS_LOST}<span>${esc(q.name)}</span><b>${num(q.left)} / ${num(q.of)}</b></li>`;
+// A kind of unit of the ground: how many are left of how many. name: its HTML.
+const rsKind = q => `<li class="rs-k${q.left > 0 ? '' : ' gone'}"><i class="pic">${q.pic}</i>${q.left > 0 ? '' : RS_LOST}<span>${q.name}</span><b>${num(q.left)} / ${num(q.of)}</b></li>`;
 const rsSide = (i, q) => `<section class="rs-side${i ? ' foe' : ''}"><header><h3>${esc(q.name)}</h3><small>${q.sub}</small></header>${q.notes?.length ? `<p>${q.notes.join(' · ')}</p>` : ''}<ul class="${q.kinds ? 'rs-ks' : 'rs-ts'}">${q.tiles.join('')}</ul></section>`;
 const rsPage = q => `<div class="rs" role="dialog" aria-label="${q.label}"><header class="rs-hd"><b class="vr-big ${q.win ? 'win' : 'lose'}">${q.word}</b><p>${q.why}</p><div class="rs-acts">${q.top}</div></header><div class="rs-body"><div class="rs-two">${rsSide(0, q.sides[0])}${rsSide(1, q.sides[1])}</div>${q.more || ''}</div>${q.foot ? `<footer class="rs-ft">${q.foot}</footer>` : ''}</div>`;
 function voyResultSide(w, i) {
@@ -27829,12 +27829,12 @@ body.gnd-3d .gnd{background:none}body.gnd-3d .gnd-map{background:none}body.gnd-3
 function gdOpen(mode) {
  if (!GD) { toast('地上戦を読み込めません'); return null; }
  gdStyle();let el = $('#gndView');if (!el) { el = document.createElement('section'); el.id = 'gndView'; el.className = 'gnd'; el.setAttribute('aria-label', '地上戦'); document.body.appendChild(el); }
- el.hidden = false;GV.el = el;GV.mode = mode;el.classList.remove('gds', 'rs-on');document.body.classList.add('gnd-on');gdTurn();
+ el.hidden = false;GV.el = el;GV.mode = mode;el.classList.remove('gds', 'rs-on', 'rs-was');document.body.classList.add('gnd-on');gdTurn();
  return el;
 }
 function gdClose() {
  cancelAnimationFrame(GV.raf);GV.raf = 0;if (typeof gsClose === 'function') gsClose();const el = GV.el;if (el) { el.hidden = true; el.innerHTML = ''; }
- document.body.classList.remove('gnd-on', 'gnd-up');GV.el?.classList.remove('rs-on', 'gds');GV.b = GV.again = null;GV.mode = null;GV.sel.clear();GV.relief = GV.sheet = GV.frame = null;GV.marks = [];GV.near = new Map();
+ document.body.classList.remove('gnd-on', 'gnd-up');GV.el?.classList.remove('rs-on', 'rs-was', 'gds');GV.b = GV.again = null;GV.mode = null;GV.sel.clear();GV.relief = GV.sheet = GV.frame = null;GV.marks = [];GV.near = new Map();
 }
 // 2026-12-26 (stage B) What a hit on a vehicle with a design is worked out with (data/examples/<key>/battle.json.gz: Core.vehicleBattleRecord). It is fetched before a ground battle comes up; a battle begins with what is there (Ground.body), and a
 // vehicle whose record has not come is struck by hit points. What failed is asked for again the next time.
@@ -28233,8 +28233,8 @@ function gdBindMap(box) {
 }
 const gdZoomTop = () => GV.b?.map.free ? Math.max(3, gdZoomMost() * .4) : 3, gdZoomText = () => { const t = GV.el?.querySelector('[data-gv="zoom"]');if (t) t.textContent = T(GV.z >= gdZoomTop() ? '縮小' : '拡大'); };
 function gdResultSide(b, i) {
- const q = b.result.sides[i], sd = b.sides[i], droid = R.factionBase(sd.faction) === 'cis', veh = {};for (const u of b.units) if (u.side === i && u.kind !== 'inf' && !u.left) { const v = veh[u.key] || (veh[u.key] = {left: 0, name: R.VEHICLES[u.key] ? cadreVehName(u.key) : u.name});v.left += u.n + (u.pending || 0); }
- for (const [k, n] of Object.entries(q.vehiclesLost)) { const v = veh[k] || (veh[k] = {left: 0, name: R.VEHICLES[k] ? cadreVehName(k) : GD.SITES[k]?.name || b.units.find(u => u.key === k)?.name || k});v.lost = n; }
+ const q = b.result.sides[i], sd = b.sides[i], droid = R.factionBase(sd.faction) === 'cis', veh = {};for (const u of b.units) if (u.side === i && u.kind !== 'inf' && !u.left) { const v = veh[u.key] || (veh[u.key] = {left: 0, name: R.VEHICLES[u.key] ? cadreVehName(u.key) : esc(u.name)});v.left += u.n + (u.pending || 0); }
+ for (const [k, n] of Object.entries(q.vehiclesLost)) { const v = veh[k] || (veh[k] = {left: 0, name: R.VEHICLES[k] ? cadreVehName(k) : esc(GD.SITES[k]?.name || b.units.find(u => u.key === k)?.name || k)});v.lost = n; }
  const gone = Object.values(q.vehiclesLost).reduce((n, x) => n + x, 0), men = q.troopsLeft + q.troopsLost;
  return {name: gdF(sd.faction), kinds: true, sub: `${droid ? '損失' : '戦死'} ${num(q.troopsLost)}${droid ? '体' : '名'} · 車両 ${num(gone)}両を失う`, notes: sd.stranded.length ? [`降ろせなかった部隊 ${sd.stranded.length}`] : [],
   tiles: [...(men ? [rsKind({pic: fmIc('ground', 24), name: droid ? 'ドロイド' : '兵員', left: q.troopsLeft, of: men})] : []), ...Object.entries(veh).sort(([, x], [, y]) => y.left + (y.lost || 0) - x.left - (x.lost || 0)).map(([k, v]) => rsKind({pic: cadrePic(cadreVehRef(k)) || fmIc('ground', 24), name: v.name, left: v.left, of: v.left + (v.lost || 0)}))]};
@@ -28279,7 +28279,7 @@ document.addEventListener('click', e => {
  if (a === 'auto') { if (!b.result) { GD.autoResolve(b); } gdHud(true); return; }
  if (a === 'quit') { if (GV.spectate || GV.fleet || b.result) { gdFinish(); return; } if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = T('撤退する'); toast(T('もう一度押すと撤退します（揚陸部隊は敗北扱い）')); return; } GD.withdraw(b, 0); gdHud(true); return; }
  if (a === 'finish') { gdFinish(); return; }
- if (a === 'look') { const sh = GV.el.querySelector('[data-gv="sheet"]');GV.el.classList.remove('rs-on');if (sh) sh.innerHTML = `<div class="gnd-acts" style="margin:0">${rsBtn('data-gv="result"', '結果へ戻る', true)}</div>`;return; }
+ if (a === 'look') { const sh = GV.el.querySelector('[data-gv="sheet"]');GV.el.classList.replace('rs-on', 'rs-was');if (sh) sh.innerHTML = `<div class="gnd-acts" style="margin:0">${rsBtn('data-gv="result"', '結果へ戻る', true)}</div>`;return; }
  if (a === 'result') { gdResult(); return; }
  if (a === 'again') { const go = GV.again;gdClose();go?.();return; }
  if (a === 'setup') { gdClose();gdDrillSetup();return; }
