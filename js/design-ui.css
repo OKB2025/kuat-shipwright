@@ -954,8 +954,6 @@ html body.designer-ui.ds-on.ds-page #dock.design-open>#panel{display:block;posit
  #title .title-panel .tpanel-head{top:0;margin:0;padding:max(8px,var(--sa-top,0px)) 0 8px;border-radius:0;background:#060b10}}
 @container ks (max-width:760px) and (orientation:portrait){#title .title-panel:not([hidden]){position:fixed;inset:0;z-index:5;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:0 max(14px,var(--sa-right,0px)) max(18px,var(--sa-bottom,0px)) max(14px,var(--sa-left,0px));border:0;border-radius:0;background:#060b10}
  #title .title-panel .tpanel-head{top:0;margin:0;padding:max(8px,var(--sa-top,0px)) 0 8px;border-radius:0;background:#060b10}}
-<<<<<<< HEAD
-=======
 /* ---- 2026-12-30 where to fight: the kinds of battle, the map with its worlds as pictures, the card of the chosen one (docs/planet-picker-2026-12-30.md) ---- */
 .mmap.pp{display:block;padding:0;overflow:hidden;background:#05080f;--pl:max(12px,var(--sa-left,0px));--pr:max(12px,var(--sa-right,0px));--pt:max(8px,var(--sa-top,0px));--pb:max(10px,var(--sa-bottom,0px));--pw:clamp(280px,35cqw,360px)}.mmap.pp[hidden]{display:none}
 .pp .mm-map,.pp .mm-map .gm{position:absolute;inset:0;height:auto;border:0;border-radius:0}.pp .gm-svg{touch-action:none}
@@ -993,7 +991,6 @@ html body.designer-ui.ds-on.ds-page #dock.design-open>#panel{display:block;posit
 @container ks (max-width:900px){.pp-seg button{padding:0 9px}.pp-top{gap:6px}}
 /* a window that is taller than it is wide: the card lies under the map */
 @container ks (max-width:700px){.pp-top{flex-wrap:wrap}.pp-top .sp{flex:1 0 0}.pp-top h2{flex:1 1 60%}.pp-chips,.pp-list{width:calc(100% - var(--pl) - var(--pr))}.pp-chips{top:calc(var(--pt) + 104px)}.pp-list{top:calc(var(--pt) + 154px);bottom:calc(var(--pb) + 330px)}.pp .pp-card{left:var(--pl);right:var(--pr);width:auto;top:auto;height:320px}.pp .gm-ctl{bottom:calc(var(--pb) + 328px)}.pp .gm .gm-era-key{display:none}.pp-kinds{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:calc(var(--pt) + 108px)}}
->>>>>>> claude/arrival-plane-2026-12-30
 /* ---- 2026-12-30 where a task group comes out into real space: the system as it sees it, and its way in from the side (docs/arrival-plane-2026-12-30.md) ---- */
 .varr{position:absolute;inset:0;z-index:50;pointer-events:auto;box-sizing:border-box;display:grid;gap:8px;grid-template:"top top" 44px "face side" minmax(0,1fr) "face steps" 56px "face acts" 46px / minmax(0,44fr) minmax(0,56fr);padding:max(8px,var(--sa-top,0px)) max(12px,var(--sa-right,0px)) max(10px,var(--sa-bottom,0px)) max(12px,var(--sa-left,0px));background:radial-gradient(1.2px 1.2px at 12% 22%,#fff9,transparent),radial-gradient(1px 1px at 72% 12%,#cfe3ff99,transparent),radial-gradient(1.3px 1.3px at 88% 68%,#ffe2b088,transparent),radial-gradient(1px 1px at 38% 82%,#fff8,transparent),#05080f;color:var(--fg);-webkit-user-select:none;user-select:none}.varr[hidden]{display:none}
 .va-top{grid-area:top;display:flex;gap:9px;align-items:center;min-width:0}.va-top .fm-b.ic{padding:0}.va-ti{flex:1;min-width:0}.va-ti h2{margin:0;font:800 17px/1.2 var(--font-ui);white-space:nowrap}.va-ti p{margin:0;font:600 12.5px/1.35 var(--font-ui);color:#b4c5cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.va-top .fm-seg{flex:0 0 auto;background:rgba(9,15,20,.9)}.va-top .fm-seg button{min-width:72px}
