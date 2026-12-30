@@ -3586,6 +3586,8 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  mc80home:'lineDestroyer hunter wing line',mc75:'lightDestroyer line',mc75a:'lightDestroyer hunter line',mc75b:'lightDestroyer line utility',mc75c:'lightDestroyer line carrier',mc75d:'lightDestroyer line siege',mc80_liberty_winged:'lineDestroyer hunter line',mc80_liberty_wingless:'lineDestroyer hunter line',mc90:'lineDestroyer hunter wing line',dh_omni:'heavyFrigate transport support',
  // 2026-12-31 the user's Starhawk (docs/starhawk-battleship-2026-12-31.md): three times an Imperial II's power and mass, its guns and 84 craft for the line of battle
  starhawk:'battleship line',
+ // 2026-12-31 the user's Endurance (docs/endurance-carrier-2026-12-31.md): 132 craft on six decks
+ endurance:'lightDestroyer carrier',
  // 2026-12-30 the user's Defender-class Cruiser (docs/defender-cruiser-2026-12-30.md): some 1.0 km, the power of a Provocateur, 24 point defence mounts and two squadrons
  defender_cruiser:'heavyFrigate escort line',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
