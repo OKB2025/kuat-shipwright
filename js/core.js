@@ -39053,8 +39053,8 @@ function leadReserve(b, sd, R, vis) {
   const to = far && ahead > 0 && !S.round ? [p[0] + a[1] * S.side * K.side * r - a[0] * .2 * r, p[1] - a[0] * S.side * K.side * r - a[1] * .2 * r] : p;if (to !== p && d2(u.pos, to) < 500) S.round = true;goAt(u, fitTo(goer(b, u), [to[0] + ((k % 5) - 2) * 50, to[1] + (k++ % 3 - 1) * 50], u.pos)); }
 }
 // The echelons, and the fast reserve by itself.
-function leadDeep_(b, sd, mine, vis) { const R = b.depth ? []/* there the long battle's own rule has it (depthTick) */ : mine.filter(u => u.task === 'reserve' && u.kind === 'veh');if (!R.length || R.length === mine.length) return leadDeep(b, sd, mine, vis);leadReserve(b, sd, R, vis);leadDeep(b, sd, mine.filter(u => !R.includes(u)), vis); }
-function lead(b, sd, mine, vis) { (sd.way === 'guerrilla' && MAP.free && !b.depth ? leadGuerrilla : rides(sd.way) ? leadDeep_ : sd.way === 'line' ? leadLine : leadRaid)(b, sd, mine, vis); }
+function leadWithReserve(b, sd, mine, vis) { const R = b.depth ? []/* there the long battle's own rule has it (depthTick) */ : mine.filter(u => u.task === 'reserve' && u.kind === 'veh');if (!R.length || R.length === mine.length) return leadDeep(b, sd, mine, vis);leadReserve(b, sd, R, vis);leadDeep(b, sd, mine.filter(u => !R.includes(u)), vis); }
+function lead(b, sd, mine, vis) { (sd.way === 'guerrilla' && MAP.free && !b.depth ? leadGuerrilla : rides(sd.way) ? leadWithReserve : sd.way === 'line' ? leadLine : leadRaid)(b, sd, mine, vis); }
 const gap = (u, e) => hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);
 const nearest = (b, u, vis, far, ok = null) => { let r = null, bd = far;for (const e of vis) { if (ok && !ok(e)) continue;const d = gap(u, e);if (d < bd && los(b, u.pos, e.pos, u.eye, e.eye)) { bd = d;r = e; } }return r; };
 const setOn = (u, t) => { if (u.order.type !== 'attack' || u.order.target !== t.id) { u.order = {type: 'attack', target: t.id};u.dig = 0; } };
