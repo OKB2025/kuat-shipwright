@@ -39,7 +39,7 @@ test('the shelf\'s sizes are set on the page\'s parts: a container is never foun
 });
 test('every button of the old bars is behind a button of the new ones', () => {
   const pops = app.slice(app.indexOf('const DS_POPS='), app.indexOf('\n', app.indexOf('const DS_POPS='))), menu = app.slice(app.indexOf('id="designMenu"'), app.indexOf('</nav>', app.indexOf('id="designMenu"')));
-  const nav = app.slice(app.indexOf('const nav=[[\'parts\''), app.indexOf('\n', app.indexOf('const nav=[[\'parts\''))); for (const m of menu.matchAll(/data-design-open="(\w+)"/g)) assert.ok(pops.includes(`data-design-open="${m[1]}"`) || nav.includes(`'${m[1]}'`), m[1]);
+  const nav = app.slice(app.indexOf('const nav=[[\'parts\''), app.indexOf('\n', app.indexOf('const nav=[[\'parts\''))); for (const m of menu.matchAll(/data-design-open="(\w+)"/g)) assert.ok(pops.includes(`data-design-open="${m[1]}"`) || nav.includes(`'${m[1]}'`) || /const DS_ZONED=\['zones','decks','gunsys'\]/.test(app) && ['decks', 'gunsys'].includes(m[1])/* 2026-12-30 pages of 区画 */, m[1]);
   for (const id of ['btnMenu', 'btnHome', 'btnShot', 'chipVMirror', 'chipCode', 'chipWalk']) assert.ok(pops.includes('#' + id), id); assert.match(app, /data-ds="mirror"/); assert.match(app, /data-ds="xray"/);
 });
 test('the lesson puts a drive inside the ship before the nozzles, as the rules ask', () => {
