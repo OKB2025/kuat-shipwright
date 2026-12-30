@@ -1,0 +1,39 @@
+// The start of a fleet battle, from the button to the controls: a film and measures. Not part of the game.
+const pw=require('playwright'),fs=require('fs'),cp=require('child_process'),url=process.argv[2],KIND=process.env.KIND||'land',T0=Date.now(),say=(...a)=>console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s]`,...a);
+const out=(n,b)=>{const s=b.toString('base64'),N=6000;for(let i=0,k=0;i<s.length;i+=N,k++)console.log(`@@PIC ${n} ${k} ${Math.ceil(s.length/N)} ${s.slice(i,i+N)}`);say('pic',n,b.length);};
+const PORT=KIND==='port'||KIND==='warnport',VP=PORT?[402,874]:[874,402];
+(async()=>{
+ const browser=await pw.chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+ const c=await browser.newContext({viewport:{width:VP[0],height:VP[1]},deviceScaleFactor:1.5,isMobile:true,hasTouch:true,locale:'ja-JP',timezoneId:'Asia/Tokyo'}),page=await c.newPage(),wait=ms=>page.waitForTimeout(ms),ev=s=>page.evaluate(s=>window.__ev(s),s),until=async(s,ms,n)=>{const t=Date.now();for(;;){if(await ev(s))return true;if(Date.now()-t>ms)throw Error('too long: '+n);await wait(200);}};
+ page.on('pageerror',e=>say('PAGEERROR',e.stack.slice(0,600)));page.on('console',m=>{if(m.type()==='error')say('CONSOLE',m.text().slice(0,300));});
+ await c.addInitScript(fs.readFileSync(__dirname+'/fake.js','utf8'));
+ await page.addInitScript(p=>addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=p?'html:root{--sa-top:59px!important;--sa-bottom:34px!important}':'html:root{--sa-left:62px!important;--sa-right:62px!important;--sa-top:0px!important;--sa-bottom:20px!important}';document.head.appendChild(s);}),PORT);
+ await page.goto(url);await page.waitForFunction(()=>{const s=document.querySelector('#splash'),b=s?.querySelector('.splash-start');return !s||s.classList.contains('out')||b&&!b.hidden;},null,{timeout:240000,polling:200});await page.evaluate(()=>document.querySelector('.splash-start')?.click());await page.waitForFunction(()=>window.__yard?.eng?.ready&&window.__ev,null,{timeout:240000,polling:200});await wait(1500);say('ready');
+ const shot=async n=>out(n,await page.screenshot({type:'jpeg',quality:84,timeout:120000}));let fr=0;fs.mkdirSync('/tmp/film',{recursive:true});
+ const frame=async()=>{const b=await page.screenshot({type:'jpeg',quality:88,timeout:120000});fs.writeFileSync(`/tmp/film/${String(fr++).padStart(5,'0')}.jpg`,b);return b;},tick=ms=>page.evaluate(ms=>{__fk.tick(ms);},ms),state=()=>ev("(()=>{const o=trial.opening,h=document.querySelector('#trialHud'),r=e=>e?[e.className,e.hidden,!!e.inert]:null;return JSON.stringify({on:!!o?.on,t:o?.t==null?null:+o.t.toFixed(2),t2:o?.t2??null,ready:!!o?.ready,n:o?.ships?.length,plain:!!o?.plain,load:!!load.on,time:voy.w?.time??null,speed:voy.speed,hud:r(h),skip:!!document.querySelector('#openingSkip')});})()");
+ let bad=0;
+
+ const SC=`(()=>{const f=(n,k)=>({ctgs:[{id:n+'c',name:'艦隊',tgs:k.map((l,i)=>({id:n+i,name:'第'+(i+1)+'群',role:k.length>1&&i===k.length-1?'reserve':'line',ships:l.map(design=>({design}))}))}]}),v='venator',m='imperial2';
+  return R.normalizeScenario({name:'pursuit',region:'kuat',seed:1,seedFixed:true,scale:'standard',siege:null,sides:[{faction:'empire',control:'player',start:'contact',fleet:f('a',[[m,m],[m,m]])},{faction:'republic',control:'ai',start:'contact',auto:null,fleet:f('b',[[v,v,v],[v,v,v]])}]});})()`;
+ // the two fleets 60 km apart, bows to each other, shields up: as in the measured battles
+ const SETUP=`(()=>{const w=voy.w,U=s=>[...w.units.values()].filter(u=>u.side===s),mid=l=>l.reduce((a,u)=>a.map((v,i)=>v+u.pos[i]/l.length),[0,0,0]);const f=U(0).sort((a,b)=>b.p.len-a.p.len)[0],sys=f.sys;globalThis.JB={w,f,sys};
+  for(const s of [0,1]){const gs=[...w.groups.values()].filter(g=>g.side===s&&g.units.length);gs.forEach((g,i)=>{const l=g.units.map(id=>w.units.get(id)),m=mid(l),turn=(s?Math.PI:0)-l[0].yaw,c=Math.cos(turn),q=Math.sin(turn),dir=s?1:-1,res=i===gs.length-1&&gs.length>1,at=[dir*(30000+(res?15000:0)),0,0];g.role=res?'reserve':'line';for(const u of l){const r=u.pos.map((v,k)=>v-m[k]);u.sys=sys;u.pos=[at[0]+r[0]*c-r[2]*q,r[1],at[2]+r[0]*q+r[2]*c];u.yaw+=turn;u.velocity=[0,0,0];u.warp=null;u.jump=null;for(const id of u.squads){const x=w.squads.get(id);if(x){x.sys=sys;x.pos=u.pos.slice();}}}g.sys=sys;g.transit=null;g.tf=null;g.inbound=null;g.holdPos=null;g.order={type:'auto'};});}
+  for(const u of w.units.values()){u.order={...u.order,stow:'deploy'};delete u.stowed;u.shieldRefill=null;if(u.shieldMax>0)u.shield=u.shieldMax;}voy.speed=1;
+  return JSON.stringify([...w.groups.values()].map(g=>[g.side,g.name,g.role,g.order,g.units.map(id=>w.units.get(id).design)]));})()`;
+ const info=()=>ev("(()=>{const {w,sys}=JB,B=w.battles.get(sys);return JSON.stringify({t:Math.round(w.time),f:B?.force?.map?.(q=>q?.st)||Object.values(B?.force||{}).map(q=>q.st),g:[...w.groups.values()].map(g=>g.side+(g.relief?.st||'in')+g.units.map(id=>{const u=w.units.get(id);return (u.dead||u.out?'x':(u.standing?'S':'')+Math.round(100*u.shield/u.shieldMax))}).join('/')),chase:B?.chase?.[0]?.on,cut:!!B?.chase?.[0]?.cut,mpp:Math.round(voy.tac.mpp||0),scr:voy.screen,res:w.result?.reason||null});})()");
+ try{
+  await ev(`(()=>{window.KSPreload?.stop?.();hideTitle();voyOpen('setup');voyEnsureExamples();voy.setup=voyNewSetup();voyApplyScenario(${SC},voy.setup,false);voyRenderSetup?.();window.__started=voyStartBattle().then(()=>'began',e=>{console.error('START '+e.stack);});})()`);
+  await until("OPR.open||voy.w?.time>0||!!trial.opening",240000,'the plan');await wait(1500);if(await ev("OPR.open"))await ev("oprPress('start')");
+  const t0=Date.now();for(;;){const s=JSON.parse(await state());if(s.t!=null||(!s.load&&s.on===false&&(s.time??0)>0))break;await wait(200);if(Date.now()-t0>420000)throw Error('no opening '+JSON.stringify(s));}
+  say('OPENED',((Date.now()-t0)/1000).toFixed(0));await ev("trial.opening?openingSkip():0");await wait(800);
+  await page.evaluate(()=>__fk.start());say('SETUP',await ev(SETUP));
+  let q=null;for(let i=0;i<120;i++){await ev("(()=>{const {w}=JB;for(let i=0;i<20&&!w.result;i++)R.tick(w,.25);})()");q=JSON.parse(await info());if(i%4===0)say('RUN',JSON.stringify(q));if(q.g.some(x=>/^1(leave|cover)/.test(x))||q.res)break;}
+  say('START',JSON.stringify(q));
+  await ev("(()=>{const {w,sys}=JB;voyOrdersOpen('tac:'+sys);voyShow('tac');voy.tac.sys=sys;voy.speed=8;voyTacFit(document.querySelector('#voyage canvas')?.clientWidth||874,document.querySelector('#voyage canvas')?.clientHeight||402);JB.cam={m:voy.tac.mpp,c:voy.tac.c.slice()};})()");
+  const CAM="(()=>{const q=[...document.querySelectorAll('#voyage canvas')].find(c=>c.clientWidth>200),W=q?.clientWidth||874,H=q?.clientHeight||402,J=JB.cam;voyTacFit(W,H);const k=voy.tac.mpp>J.m?.12:.03;J.m+=(voy.tac.mpp-J.m)*k;J.c=J.c.map((v,i)=>v+(voy.tac.c[i]-v)*.12);voy.tac.mpp=Math.min(J.m,1200);voy.tac.c=J.c.slice();voy.tac.fitted=true;})()";
+  for(let i=0;i<1150;i++){await ev(CAM);await tick(33.34);await frame();if(i%25===0){q=JSON.parse(await info());say('AT',i,JSON.stringify(q));}if([5,200,500,800].includes(i))await shot('s'+i);if(q.res||Date.now()-T0>1900000){say('END');break;}}
+  await shot('9-last');say('EVENTS',await ev("JSON.stringify(JB.w.events.filter(e=>/撤退|援護|追|退路|離脱/.test(e.text)).slice(-30).map(e=>[Math.round(e.t||e.time||0),e.side,e.text]))"));
+ }catch(e){bad++;say('FAILED',String(e.stack).slice(0,700),await state().catch(()=>''));await shot('failed').catch(()=>{});}
+ if(fr>20){const f='/tmp/film.mp4';cp.execFileSync('ffmpeg',['-y','-loglevel','error','-framerate','30','-i','/tmp/film/%05d.jpg','-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2','-c:v','libx264','-crf','21','-pix_fmt','yuv420p','-movflags','+faststart',f]);const b=fs.readFileSync(f);say('film',fr,b.length);out('film',b);}
+ say('DONE bad',bad);await browser.close();
+})().catch(e=>{say('ERROR',e.stack);process.exit(1);});

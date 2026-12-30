@@ -1,0 +1,33 @@
+# 画面の写真と動画を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 画面の写真（一時、並行追撃）
+on:
+  push:
+    branches: ['shots/pursuit']
+permissions:
+  contents: read
+concurrency:
+  group: ui-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    name: 並行追撃 ${{ matrix.kind }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [p4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
+          which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null
+      - run: |
+          (python3 -m http.server --directory . 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          KIND=${{ matrix.kind }} NODE_PATH="$RUNNER_TEMP/pw/node_modules" timeout 2200 node .github/ui-shots/pu.cjs http://127.0.0.1:8765/
