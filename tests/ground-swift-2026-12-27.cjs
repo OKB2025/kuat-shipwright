@@ -16,7 +16,9 @@ function fight(key, foe, {seed = 5, s = 60, d = 700, ai = false, order = 'attack
  let top = 0;const v = [], r = [], a = [];let shots = 0, run = 0;for (let i = 0; i < s; i++) { const p = [...u.pos], was = u.line.map(q => [q, q.x, q.y]);G.step(b, 1);for (const [q, x, y] of was) top = Math.max(top, hyp(q.x - x, q.y - y));const w = hyp(u.pos[0] - p[0], u.pos[1] - p[1]), k = b.fx.filter(f => f.u === u.id && f.t === b.time).reduce((q, f) => q + f.n, 0);v.push(w);shots += k;if (w > 1) run += k;r.push(hyp(u.pos[0] - t.pos[0], u.pos[1] - t.pos[1]));a.push(Math.atan2(u.pos[1] - t.pos[1], u.pos[0] - t.pos[0])); }
  return {b, u, t, top, v, r, a, shots, run, mean: v.reduce((x, y) => x + y, 0) / v.length};
 }
-const TANK = veh('t2b', 4);
+// 2026-12-30 (docs/new-republic-vehicles-2026-12-30.md) the T2-B has a design now; this is the figure-only one that stood here, as a player's own.
+const GENERIC = (d => G.registerVehicleDesign({...d, id: 'generic', example: undefined, name: 'Generic tank', body: {...d.body, L: 7.5, W: 6, H: 2.6}, crew: 2}))(G.exampleDesign('t2b'));
+const TANK = veh(GENERIC, 4);
 
 test('a fast vehicle goes on round its target and fires as it goes, at a good part of its design speed', () => {
  for (const key of ['tx130', 'aat', 'itt']) { const f = fight(key, TANK), V = f.u.prof.speedMs;
@@ -49,7 +51,7 @@ test('a target that crosses the line of fire is hit less often than one that sta
 });
 
 test('under the AI it goes on to another target after a while, and the same battle comes out the same', () => {
- const run = () => { const b = G.createBattle({seed: 9, planet: {kind: 6}, land: FLAT, sides: [{faction: 'republic', ai: true, role: 'attack', forces: [veh('tx130', 4), veh('barc', 4)]}, {faction: 'cis', ai: true, role: 'defend', forces: [veh('t2b', 4, {obj: 0}), veh('t2b', 4, {obj: 0}), veh('t2b', 4, {obj: 1})]}]});G.start(b);
+ const run = () => { const b = G.createBattle({seed: 9, planet: {kind: 6}, land: FLAT, sides: [{faction: 'republic', ai: true, role: 'attack', forces: [veh('tx130', 4), veh('barc', 4)]}, {faction: 'cis', ai: true, role: 'defend', forces: [veh(GENERIC, 4, {obj: 0}), veh(GENERIC, 4, {obj: 0}), veh(GENERIC, 4, {obj: 1})]}]});G.start(b);
   const seen = new Set();for (let i = 0; i < 900 && !b.result; i++) { G.step(b, 1);for (const u of b.units) if (u.side === 0 && u.order.type === 'attack') seen.add(u.id + '>' + u.order.target); }return {n: seen.size, s: JSON.stringify([b.time, b.result, b.units.map(u => [u.id, u.n, ...u.pos])])}; };
  const p = run(), q = run();assert.equal(p.s, q.s);assert.ok(p.n >= 3, `${p.n} pairs`);
 });
