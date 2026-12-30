@@ -1205,6 +1205,8 @@ let HELD_TEXTS=null;
 function withHeldTexts(ship,kinds,fn){const old=HELD_TEXTS;HELD_TEXTS={ship,kinds,texts:new Map()};try{return fn();}finally{HELD_TEXTS=old;}}
 // The same for the texts of the ship's shape alone, inside a step that changes no shape; a hold on the same ship that is already there (all texts) stays.
 function withShapeTexts(ship,fn){const h=HELD_TEXTS;return h&&h.ship===ship&&(!h.kinds||h.kinds.includes('turret'))?fn():withHeldTexts(ship,['turret'],fn);}
+// The same for the text the hangars' openings are told by: every ray on the hull asks for it (hullGeo), the hundreds of thousands that seat the guns of the districts too, 2026-12-30.
+function withAviationText(ship,fn){const h=HELD_TEXTS,own=h&&h.ship===ship;return own&&(!h.kinds||h.kinds.includes('aviation'))?fn():withHeldTexts(ship,[...(own?h.kinds:[]),'aviation'],fn);}
 function heldText(ship,kind,write){const h=HELD_TEXTS;if(!h||h.ship!==ship||h.kinds&&!h.kinds.includes(kind))return write();let t=h.texts.get(kind);if(t===undefined)h.texts.set(kind,t=write());return t;}
 // 2026-12-28 (user「そのような根本的解決を行い軽くできるところを探して」) The same for the open faces of a structure (surfacePatches of one host): every fitting on it asked for them anew when a design was opened, a hundred guns on
 // one hull a hundred times. Held only where the kind 'patches' is named, by a pass that puts fittings in their places and changes neither hull nor structures. The list is read, never written.
@@ -10131,7 +10133,10 @@ function districtShapeKey(ship){return surfaceHash([trenchArmamentScopes(ship).m
 const DISTRICT_SQUARES=new WeakMap();
 // The squares of a hull: {side, i, j, area (m²), spots: [{p, n}], p: the middle of them, n}. → {key, size: the side of a square, min: where each side's squares begin, squares}.
 function districtSquares(ship,key=districtShapeKey(ship)){
- const kept=DISTRICT_SQUARES.get(ship);if(kept?.key===key)return kept;const b=shipBounds({hull:ship.hull,cuts:ship.cuts,subs:ship.subs,trenches:ship.trenches,solidCuts:ship.solidCuts,hatches:[],fits:[],parts:(ship.parts||[]).filter(isShapePart),hullSkin:ship.hullSkin}),D=[0,1,2].map(i=>b[i+3]-b[i]),M=[0,1,2].map(i=>(b[i]+b[i+3])/2),whole=2*(D[0]*D[1]+D[1]*D[2]+D[2]*D[0]),size=Math.sqrt(whole/DISTRICTS.squares),squares=[],m=DISTRICTS.cuts,sides=[];
+ const kept=DISTRICT_SQUARES.get(ship);return kept?.key===key?kept:withAviationText(ship,()=>districtSquaresMade(ship,key));
+}
+function districtSquaresMade(ship,key){
+ const b=shipBounds({hull:ship.hull,cuts:ship.cuts,subs:ship.subs,trenches:ship.trenches,solidCuts:ship.solidCuts,hatches:[],fits:[],parts:(ship.parts||[]).filter(isShapePart),hullSkin:ship.hullSkin}),D=[0,1,2].map(i=>b[i+3]-b[i]),M=[0,1,2].map(i=>(b[i]+b[i+3])/2),whole=2*(D[0]*D[1]+D[1]*D[2]+D[2]*D[0]),size=Math.sqrt(whole/DISTRICTS.squares),squares=[],m=DISTRICTS.cuts,sides=[];
  if(!(size>0))return {key,size:0,squares,sides};
  for(let side=0;side<6;side++){const a=side>>1,s=side&1?-1:1,u=(a+1)%3,v=(a+2)%3,nu=Math.max(1,Math.ceil(D[u]/size-1e-9)),nv=Math.max(1,Math.ceil(D[v]/size-1e-9)),u0=M[u]-nu*size/2,v0=M[v]-nv*size/2,S={side,axis:a,sign:s,u,v,nu,nv,u0,v0,from:(s>0?b[a+3]:b[a])+s*(D[a]*.01+10),reach:D[a]*1.02+20};sides.push(S);
   for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const spots=[];for(let k=0;k<m*m;k++){const q=districtHit(ship,S,u0+(i+(k%m+.5)/m)*size,v0+(j+((k/m|0)+.5)/m)*size);if(q&&q.n[a]*s>Math.max(Math.abs(q.n[u]),Math.abs(q.n[v]))-1e-9)spots.push({k,p:q.p,n:q.n,area:size*size/(m*m)/Math.max(.5,q.n[a]*s)});}
@@ -10193,7 +10198,8 @@ function districtDraw(ship){
 // The group fittings of the regions, and a charge row for each (as batteryFitsAndRow).
 // The rooms that the guns placed one by one need under them, as boxes: as wide as the gun's seat, as deep as its charge takes (weaponCapacitors lays them down the gun's own axis, and later).
 function districtHandRooms(ship){return ship.fits.filter(f=>!isTrenchBatteryGroup(f)&&!f.float&&needsCapacitor(f)&&Array.isArray(f.p)).map(f=>{const V=weaponChargeSpec(f).targetVolume||0,up=fitUp(f),r=Math.max(1,fitSeatRadius(f)||Math.cbrt(V/(2*Math.PI))),deep=V/(Math.PI*r*r)+4*r+2,fr=frameAxis(up);return {id:-2,k:'capacitor',c:sub(f.p,mul(up,deep/2)),d:r*2,boxSize:[2*r+2,2*r+2,deep],boxFrame:{fw:fr.v.slice(),up:fr.w.slice(),rt:up.slice()}};});}
-function districtFitsAndRows(ship,old,fits,made=[],key){
+function districtFitsAndRows(ship,old,fits,made=[],key){return withAviationText(ship,()=>districtFitsAndRowsMade(ship,old,fits,made,key));}
+function districtFitsAndRowsMade(ship,old,fits,made,key){
  const map=districtMap(ship,key);if(!map||!ship.districts.counts.length)return [];const like=ship.fits.find(f=>f.trenchRef?.hostId==='district')/* one generation for all of them: a region that gets its first gun takes the others' */,rows=[],order=new Map(ship.districts.counts.map((c,i)=>[c.kind,i])),hard=[...ship.parts.filter(p=>!isShapePart(p)&&!p.exterior&&p.k!=='thruster'&&!flexibleCompartment(ship,p)),...districtHandRooms(ship),...made.map(q=>({id:-3,k:'capacitor',c:q.c,d:Math.cbrt(q.volume),boxSize:q.boxSize,boxFrame:q.boxFrame}))];
  if(!map.ok){for(const c of ship.districts.counts){const ref={hostId:'district',trenchId:0,side:'wall'},prior=old.get(trenchArmamentKey(ref)+':'+c.kind);fits.push({id:prior?.id||nid(ship),k:c.kind,p:[0,0,0],n:[0,1,0],tilt:[0,1,0],a:2,ped:0,base:0,low:0,slope:0,localMount:true,mountMode:'trench',float:true,noModel:true,trenchAggregate:true,aggregateCount:c.count,trenchRef:ref,trenchMuzzles:[],trenchPacking:[],trenchRowSpan:null,trenchValid:false,trenchOpen:true,trenchError:map.error,frameForward:[1,0,0]});}return rows;}
  for(const [region,squares] of [...map.regions].sort((a,b)=>a[0]-b[0])){
