@@ -14428,6 +14428,7 @@ Object.assign(root.KS_EN.terms,{
  "帝国陸軍リパルサー大隊": "Imperial Army Repulsor Battalion",
  "{0}：第{1}波の戦列が前進": "{0}: wave {1} of the line advances",
  "{0}：{1}が部隊を乗せて次の目標へ飛ぶ": "{0}: {1} lifts its troops to the next objective",
+ "{0}：特殊部隊が敵の砲へ飛ぶ": "{0}: special forces fly to the enemy guns",
  "要塞が落ち、{0}を守るシールドが消えた": "The fortress has fallen, and the shield over the {0} is down",
  "対車両砲台を並べた要塞が、地上の施設を守っている。施設はそれだけを覆うシールドの下にあり、揚陸艇も航空機も近づけない。攻撃側は地上を進んで要塞を落とし、施設を壊すか奪う。制限時間は6時間。": "A fortress ringed with anti-vehicle batteries guards an installation under a shield of its own, where neither landing craft nor aircraft can come near. The attacker crosses the ground, takes the fortress, and destroys or seizes the installation. It has six hours.",
  "攻撃側が揚陸艇で降り、3つの目標を次々と奪う。空中機動の部隊は、1つ片づくたびに揚陸艇へ乗って次の目標へ飛ぶ。": "The attacker lands from its craft and takes three objectives in turn. Air-mobile troops board their craft again after each one and fly on to the next."
@@ -14669,6 +14670,7 @@ Object.assign(root.KS_EN.terms,{
  "後方の砲の目標を指定しました（約1分間、ここを撃ちます）": "Target set for the rear guns (they fire here for about a minute)",
  "{0}：後方の砲の目標を指定": "{0}: target set for the rear guns",
  "{0}：{1}が支援射撃を開始": "{0}: {1} open fire in support",
+ "{0}：{1}の別の中隊が加わった": "{0}: another battery of the {1} joins in",
  "{0}：全縦深への同時射撃を開始（{1}）": "{0}: fire in depth opens, all at once ({1})",
  "後方の砲の目標をタップ（味方も巻き込みます）。残り {0}": "Tap a target for the rear guns (they hit friends too). Left: {0}",
  "連隊砲、師団砲、軍団砲": "regiment, division and corps guns",
