@@ -2120,7 +2120,7 @@ function sendEngineUpdate() {
   eng.scheduled = false;
   if (!eng.ready || dragSnap || !ship || ship._deferredPreparation || eng.sentGen === eng.gen) return;
   eng.waiting = true; eng.sentGen = eng.gen;
-  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */}};
+  const msg = {type: 'update', designId: ship.saveId, gen: eng.gen, reset: eng.reset, state: engineShipState(ship), ...(ship._structuralRecord?{structuralRecord: ship._structuralRecord}:{}),...(ship._armoredRecord?{armoredRecord: ship._armoredRecord}:{})/* 2026-11-28 the closed-door armoured area, beside the state as the structures' material */, what: [...eng.what], view: {coded: st.coded, deferSurfaces: true, structureFirst: true, plates: st.view === 'xray'/* 2026-12-24 #205 */, wire: YardEngineClient.mode === 'worker'/* 2026-12-28 answers without what is already here (YardWire) */, guns: !!view?.gunBatch?.()/* 2026-12-30 the guns of one type drawn in one call, from one shape (Gfx.fitMeshes) */}};
   if (eng.keptGen === eng.gen) msg.kept = true;/* what is on the screen did not come from the Worker's last answer */
   if (eng.settledGen === eng.gen) Object.assign(msg, {stats: false, info: S?.info || null}/* and which parts overlap, for their color */);/* 2026-12-28 an undo whose figures are on the screen: the Worker brings its copy in line, no more */
   eng.platesAsked = msg.view.plates ? eng.gen : -1;
@@ -7688,7 +7688,7 @@ const motionShown=()=>!!designUI.motion&&designUI.motion.source===ship;
 function motionReady(){const g=eng.shapeGen||0;return !!view&&eng.ready&&!live.active&&!live.queued&&!eng.uploading&&eng.geoGen>=g&&eng.adoptedGen>=g;}
 // The spans of the editor's meshes that each link moves; for the walk one more link holds all the rest, for the body sways and dips with the steps.
 function motionDrawSet(rig,body){
- const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
+ const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.units/* the guns: their spans count guns */??M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
  if(body){const rest={spans:{}};for(const n of Object.keys(M)){const all=size(n),out=[];let c=0;for(const [s,k] of links.flatMap(l=>l.spans[n]||[]).sort((a,b)=>a[0]-b[0])){if(s>c)out.push([c,s-c]);c=Math.max(c,s+k);}if(c<all)out.push([c,all-c]);if(out.length)rest.spans[n]=out;}links.push(rest);}
  return {links,meshes:M,at:null};
 }
@@ -8293,7 +8293,7 @@ globalThis.document?.addEventListener?.('visibilitychange', () => { if (document
 function designPicture(key) {
   const R = view; if (!R?.gl || R.gl.isContextLost()) return null; const A = key ? R.fleetCache?.get(key) : null; if (key && !A) return null;
   const own = {}, aside = []; if (!A) for (const [n, m] of Object.entries(R.meshes)) if (m?.count) if (/preview|cutter|ghost|zone|Pick|armorPlates/.test(n)) aside.push([m, m.count]); else own[n] = m;
-  const b = xfUnion(Object.entries(A ? A.meshes : own).filter(([n, m]) => m?.count && m.bb && !/^turFar|^trialTarget$|[rR]ay/.test(n)).map(([, m]) => m.bb)); if (!b.every(Number.isFinite)) return '';
+  const b = xfUnion(Object.entries(A ? A.meshes : own).filter(([n, m]) => m?.count && m.bb && !/^(tur|gun)(Far|Min)|^trialTarget$|[rR]ay/.test(n)).map(([, m]) => m.bb)); if (!b.every(Number.isFinite)) return '';
   const names = ['meshes', 'lines', 'points', 'off', 'cam', 'surfaceSelection', '_surfaceSelection', '_lastDrawOptions'], keep = {}; for (const k of names) keep[k] = R[k];
   const size = Math.max(.1, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2])), mid = [0, 1, 2].map(i => (b[i] + b[i + 3]) / 2), at = A ? A.center.map((c, i) => c - mid[i]) : mid.map(v => -v);
   try {
@@ -27207,8 +27207,7 @@ function gsShip(L, l, a, box, dt) {
 const GS_WINGS = Object.freeze({first: 2, last: 1.5, air: 1/* m left under the tips */});
 // How much higher its lowest point lies with them folded (m); below 0 for legs or claws that come out under the hull as they do.
 function gsRise(G) {
- const up = landRiseAt(G.landRise?.y, 1); if (up > 0 || !G.landRise) return up; if (G._foldLow != null) return G._foldLow; let low = 0;
- for (const f of G.foils) if (f.land) { const T = Gfx.foilTransform(f, 0); for (const n of f.meshes) { const g = G.meshes?.[n]?.geo; if (g?.pos) for (let i = 0; i < g.n * 3; i += 3) low = Math.min(low, T.point([g.pos[i], g.pos[i + 1], g.pos[i + 2]])[1] - G.bounds[1]); } } return G._foldLow = low;
+ const up = landRiseAt(G.landRise?.y, 1); return up > 0 || !G.landRise ? up : Gfx.foldLow(G);
 }
 function gsWings(l, G, clear) {
  const F = (G?.foils || []).filter(f => f.land); if (!F.length) return null; const T = Math.max(.1, ...F.map(f => f.T || 1)), q = G.landRise?.y, full = gsRise(G);
