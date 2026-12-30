@@ -1165,6 +1165,23 @@
     "jsonSha256": "de88d64b7899bf67a7a672656e8ce5d0c56ecaed816efb41a3f94acc379a2d4f"
    }
   },
+  "e_wing": {
+   "design": {
+    "sha256": "b6f58758e145f9316c24cdefec160220c3ad8dc5fbe5a789e70079c1ef37f0b5",
+    "jsonSha256": "c0a1fc2a5654b43ebc631f28bbbe754ab089932eb17b48f9e8b220ef0fa68fad",
+    "blueprintSha256": "a665bbbfa57cde1954b94ce79932c58064f926a5173f9d81762528fc89e14ec0"
+   },
+   "listing": {
+    "name": "E-7 E-wing",
+    "faction": "rebel",
+    "len": 11.2,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7b170603f840ea6be6348f7375693df1c436719d2c5acf46d07e4cdc63b97510"
+   }
+  },
   "enforcer": {
    "combat": {
     "sha256": "c2f8fc51974454baafd579006aedf09dd715f2d6c892aa60a47771ec24cb71f2"
@@ -2275,6 +2292,23 @@
     "craft": false
    }
   },
+  "mg100_starfortress": {
+   "design": {
+    "sha256": "d9703f5dc1e42bacd34c8576a485cdda8a93180c6c923fbcc4f5fda9031f3f8d",
+    "jsonSha256": "e5d7ff4fb15427d5a83f0dba7210b77d916da73bbfa799c65ace8ecf3ff6899a",
+    "blueprintSha256": "f36ea7dbdde6ee0753d6b96b6af875328b206a0f6559359ba67f8667501cfcb9"
+   },
+   "listing": {
+    "name": "MG-100 StarFortress SF-17",
+    "faction": "rebel",
+    "len": 29.71,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7593ccced569eb52c8e96991e1f74c041cc746b05a61d1975f6403bd798d0d47"
+   }
+  },
   "mon_mothma": {
    "combat": {
     "sha256": "d9569c2ef4456a4b8d6e3c64b7a63c36c7193039a08add140848434907e5853c"
@@ -3005,6 +3039,40 @@
    "battle": {
     "sha256": "1c04f7debd439de506b6e34d911d33fe6aa691fe4b487397a9a969c8c9ad2fd9",
     "jsonSha256": "cb8e7dab24fc6ebf0d852ba7ae87044205dfb44a63b6bf5ffb5e763946ba6e65"
+   }
+  },
+  "t70_x_wing": {
+   "design": {
+    "sha256": "aefc91ed52692cdae9741601608c140b32dc1c1ca95c3b6c6257a2805ac0cb22",
+    "jsonSha256": "e01583c39425da30be144240e08a0ef8d7dcb3a1eb13406c89e17bd66f1da7a5",
+    "blueprintSha256": "071571ce8afafa7100611c065d9d9b53821f708f59a01c1b157e732f96421f47"
+   },
+   "listing": {
+    "name": "T-70 X-wing",
+    "faction": "rebel",
+    "len": 12.468,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7a11777fdaad90d42072a91cc1e8fa62fca8347eb31ada29e41e7b354fd77cb5"
+   }
+  },
+  "t85_x_wing": {
+   "design": {
+    "sha256": "089c060f9e90ae316d470e202bb37b92d3dea2f81af65d042d0e128da6e6dd82",
+    "jsonSha256": "2811d50c1493b36f9a2367b86026302a9e4af961819b7b544850fb66b913d257",
+    "blueprintSha256": "1b1422024658a6fe50bbc7bed500fbe2c0efe3ff233fa5cdfeba86b45d809fd0"
+   },
+   "listing": {
+    "name": "T-85 X-wing",
+    "faction": "rebel",
+    "len": 15.66,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "1a4ef0a46c84aaaf1c47c18084e9606dd31f01c02194cf36c57be3e810ea0e3c"
    }
   },
   "tector": {

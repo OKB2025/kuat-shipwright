@@ -343,6 +343,12 @@
    "source_sha256": "c788c94d2518b3d64f0ce2d1b6967458e30c4e8b3d9bccb1f81e8c13ef097c24",
    "source_bytes": 414254
   },
+  "e_wing": {
+   "file": "assets/source/examples/e_wing.json.gz",
+   "gzip_sha256": "ca912964ef9823ee6f4dcc108976d374eaf4ab018e80522e79cc9196fed3421f",
+   "source_sha256": "525fc5c7a6c7d59d41da528fd79f84f3d18577a8fa22fcc43f486069d2dbc430",
+   "source_bytes": 192286
+  },
   "enforcer": {
    "file": "assets/source/examples/enforcer.json.gz",
    "gzip_sha256": "c189825dabf868954035336bd7786c2af00c44528ec1ab256b3d18ffde54f785",
@@ -691,6 +697,12 @@
    "source_sha256": "89c897664662f51df132efa2683e5b0064b2e4a59e214bda7f080a01e8926a5d",
    "source_bytes": 1359023
   },
+  "mg100_starfortress": {
+   "file": "assets/source/examples/mg100_starfortress.json.gz",
+   "gzip_sha256": "fab0480c14da5ffd3028fb99c0ab733a7f6a0912838b80ed18c7cca791f084d9",
+   "source_sha256": "83308b1c8507adc99aa33811502fcf8979c3709dbeec3584ecdcf3f370c05cef",
+   "source_bytes": 593796
+  },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
    "gzip_sha256": "9a50f7999237c1fcac9b145e86aa790bb24f1f9c7c551b02df236d879f0b48af",
@@ -912,6 +924,18 @@
    "gzip_sha256": "14049630f233914d562bfce300446ae99a5eb450b2bf526a77190799dd4c0d81",
    "source_sha256": "85cff5b83ced9424fc16686abb0e986f2d300e1cbfc009bc56298aca82cafd1c",
    "source_bytes": 353052
+  },
+  "t70_x_wing": {
+   "file": "assets/source/examples/t70_x_wing.json.gz",
+   "gzip_sha256": "ccab83136c74d42d5d543de20fa99160ebbcaa4b1af05999afdfb83740cdc554",
+   "source_sha256": "664cda355932159afaa8ea7074aca4dc05945b1d6352f6c5b39ab0b8b40c5c3d",
+   "source_bytes": 373019
+  },
+  "t85_x_wing": {
+   "file": "assets/source/examples/t85_x_wing.json.gz",
+   "gzip_sha256": "14a8278939b8183710da1fd7275f0333d3348e82a27fec9961f9c45ea37dc1c6",
+   "source_sha256": "e8358223b184cb1f4af03a1b6560bf5443c4d06a49a94bc2e15756f9a4c32af1",
+   "source_bytes": 386037
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",
