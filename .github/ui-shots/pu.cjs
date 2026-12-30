@@ -13,7 +13,7 @@ const PORT=KIND==='port'||KIND==='warnport',VP=PORT?[402,874]:[874,402];
  const frame=async()=>{const b=await page.screenshot({type:'jpeg',quality:88,timeout:120000});fs.writeFileSync(`/tmp/film/${String(fr++).padStart(5,'0')}.jpg`,b);return b;},tick=ms=>page.evaluate(ms=>{__fk.tick(ms);},ms),state=()=>ev("(()=>{const o=trial.opening,h=document.querySelector('#trialHud'),r=e=>e?[e.className,e.hidden,!!e.inert]:null;return JSON.stringify({on:!!o?.on,t:o?.t==null?null:+o.t.toFixed(2),t2:o?.t2??null,ready:!!o?.ready,n:o?.ships?.length,plain:!!o?.plain,load:!!load.on,time:voy.w?.time??null,speed:voy.speed,hud:r(h),skip:!!document.querySelector('#openingSkip')});})()");
  let bad=0;
 
- const SC=`(()=>{const f=(n,k)=>({ctgs:[{id:n+'c',name:'艦隊',tgs:k.map((l,i)=>({id:n+i,name:'第'+(i+1)+'群',role:k.length>1&&i===k.length-1?'reserve':'line',ships:l.map(design=>({design}))}))}]}),v='venator',m='imperial2';
+ const SC=`(()=>{const f=(n,k)=>({ctgs:[{id:n+'c',name:'艦隊',tgs:k.map((l,i)=>({id:n+i,name:'第'+(i+1)+'群',role:k.length>1&&i===k.length-1?'reserve':'line',ships:l.map(src=>({src}))}))}]}),v='venator',m='imperial2';
   return R.normalizeScenario({name:'pursuit',region:'kuat',seed:1,seedFixed:true,scale:'standard',siege:null,sides:[{faction:'empire',control:'player',start:'contact',fleet:f('a',[[m,m],[m,m]])},{faction:'republic',control:'ai',start:'contact',auto:null,fleet:f('b',[[v,v,v],[v,v,v]])}]});})()`;
  // the two fleets 60 km apart, bows to each other, shields up: as in the measured battles
  const SETUP=`(()=>{const w=voy.w,U=s=>[...w.units.values()].filter(u=>u.side===s),mid=l=>l.reduce((a,u)=>a.map((v,i)=>v+u.pos[i]/l.length),[0,0,0]);const f=U(0).sort((a,b)=>b.p.len-a.p.len)[0],sys=f.sys;globalThis.JB={w,f,sys};
