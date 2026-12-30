@@ -70,7 +70,7 @@ run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=
  voy.orbat={version:1,factions:{}};voy.msn=null;voy.w=null;voy.setup=voySetupFix({own:'rebel',foe:'empire',foeMode:'match',scale:'standard',region:'kuat',tab:'sortie',sel:{},editing:null,sheetTab:'air',seed:5});
  globalThis.TW=(s=voy.setup)=>{const sc=voyScenarioOf(s);voyEnsureDesigns(voySideOb(s,0));voyEnsureDesigns(voySideOb(s,1));return R.scenarioWorld(sc,[...new Set(voy.designs.values())].filter(d=>d.p).map(d=>({key:d.key,name:d.name,p:d.p,info:d.info})),voyShipDesign,{formations:voyFormStore(),staff:[null,null]});};1`);
 test('the setup begins face to face, the older start is one press away, a siege has its own',()=>{
- assert.ok(run('!!voy.setup.field'));assert.match(run('voyQuickHTML(voy.setup,1,1,[],"")'),/data-voy="begin:face" aria-pressed="true"[\s\S]*data-voy="begin:search" aria-pressed="false"/);assert.ok(run('!!voyScenarioOf(voy.setup).field'));
+ assert.ok(run('!!voy.setup.field'));assert.match(run('voyCondBaseHTML(voy.setup)')/* 2026-12-30 the choice stands under 条件 (docs/battle-prep-2026-12-30.md) */,/data-voy="begin:face" aria-pressed="true"[\s\S]*data-voy="begin:search" aria-pressed="false"/);assert.ok(run('!!voyScenarioOf(voy.setup).field'));
  assert.equal(run('(()=>{const s={...voy.setup,siege:{attacker:0,fort:1,shield:false}};return voyScenarioOf(s).field||null;})()'),null);assert.equal(run('(()=>{const s={...voy.setup,field:null};return voyScenarioOf(s).field||null;})()'),null);
 });
 test('on the page a press picks a form, a group, its formation, the distance and who draws up the enemy; undo brings back what the page says too',()=>{

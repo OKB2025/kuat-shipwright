@@ -207,7 +207,7 @@ test('the shapes: closed at every fineness, their slopes outward, no further out
 test('the setup screen offers the field, and the choice goes into the scenario and back', () => {
   const p = require('./helpers/trial-page.cjs')(root);
   const out = JSON.parse(p.run(`(()=>{voyEnsureExamples();const s=voyNewSetup();voy.setup=s;const none=voyRocksHTML(s);voyRenderSetup=()=>{};voyDraftSave=()=>{};voyRocksSet(s,'where','all');const all=voyRocksHTML(s);voyRocksSet(s,'density','dense');const sc=voyScenarioOf(s),t=voyNewSetup();voyApplyScenario(sc,t,false);voyRocksSet(s,'where','');return JSON.stringify({none,all,sc:sc.rocks,back:t.rocks,off:s.rocks,first:voyNewSetup().rocks||null});})()`));
-  assert.match(out.none, /data-voyrocks="where"/); assert.doesNotMatch(out.none, /data-voyrocks="density"/); assert.match(out.all, /data-voyrocks="density"/);
+  /* 2026-12-30 buttons in place of lists (docs/battle-prep-2026-12-30.md) */assert.match(out.none, /data-vpr="rocks:" aria-pressed="true"/); assert.doesNotMatch(out.none, /data-vpr="rocksat:/); assert.match(out.all, /data-vpr="rocks:standard" aria-pressed="true"/); assert.match(out.all, /data-vpr="rocksat:all" aria-pressed="true"/);
   assert.deepEqual(out.sc, {where: 'all', density: 'dense'}); assert.deepEqual(out.back, out.sc); assert.equal(out.off, null); assert.equal(out.first, null);
 });
 

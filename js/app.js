@@ -4105,7 +4105,7 @@ function plannedHandle(e){
 }
 // A saved design of the player's own loaded into a scale row or a heavy-equipment entry: its snapshot (the same one the 編成 screen keeps).
 // 2026-12-17 #144 (extra review of the async path): the row or heavy entry is taken before the await and must still be in the ship
-// afterwards (an index or id could point at another entry by then); the last pick for an entry wins (as voyPickEmbarkedDesign);
+// afterwards (an index or id could point at another entry by then); the last pick for an entry wins (as the pick of a craft of one's own did);
 // a saved design is read afresh (the list and the cached asset are refreshed), so a design saved again is not loaded stale.
 const PLANNED_LOAD_PICKS=new WeakMap();
 async function plannedLoadDesign(target,source){
@@ -19505,10 +19505,6 @@ function voyShow(screen) {
  else { $('#voyMapScreen').hidden = false; $('#voyMapScreen').dataset.mode = screen; voyMapResize(); voyRenderSide(); voyRenderHud(); }
 }
 const pct = (a, b) => b > 0 ? Math.min(999, Math.round(a / b * 100)) : 0;
-function voyBar(label, v, max, fmt = x => num(Math.round(x))) {
- const over = v > max, f = max > 0 ? Math.min(1, v / max) : 0;
- return `<div class="vbar${over ? ' over' : ''}"><span>${label}</span><i><em style="width:${(f * 100).toFixed(1)}%"></em></i><b>${fmt(v)} / ${fmt(max)}</b></div>`;
-}
 // FACTION-001 The four of the films, then the factions the player made (marked ★).
 // A faction's name for lists: a made faction shows its English name in English (else its name as typed, never translated).
 // A saved design's option label: its name as typed (data-l10n-skip keeps it whole), the length and note in the
@@ -19530,7 +19526,7 @@ const vprB = (attr, text, on, off) => `<button type="button" ${attr} aria-presse
 const vprRow = (name, buttons, more = '') => `<div class="vpr-row"><span>${name}</span><div class="vpr-seg" role="group" aria-label="${name}">${buttons}</div>${more}</div>`;
 const vprPick = (name, select, more = '') => `<div class="vpr-row"><span>${name}</span><div class="vpr-in">${select}${more}</div></div>`;
 const vprChips = (label, list) => `<div class="vpr-chips" role="group" aria-label="${label}">${list.join('')}</div>`;
-// The allowance holds the fleet back unless the player said it shall not (編成の枠: 自由).
+// The allowance holds the fleet back unless the player said it shall not (編成の枠: なし).
 const voyOver = (s, t) => { const cap = VOY_SCALES[s.scale] || VOY_SCALES.standard; return !voy.msn && !s.free && (t.people > cap.people || t.supply > cap.supply); };
 function voyRenderSetup() {
  try { setTimeout(() => { try { voyPrewarmSetup(); } catch (e) {} }, 0); } catch (e) { /* headless section tests */ }
@@ -19739,7 +19735,7 @@ function voyRocksPut(s, v) { if (v && !s.rocks) s.rocks = {where: 'all', density
 const voySkyShare = s => R.skyGasShare(voySortieShips(s).map(sh => voyShipDesign(sh)?.p));
 function voySiegeHTML(s) {
  voyBeltSettle(s); const g = s.siege, b = (k, v, t, on) => vprB(`data-voysiege="${k}" data-v="${v}"`, esc(t), on), opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${esc(t)}</option>`; if (!R.normalizeSiege) return '';
- const kind = vprRow('惑星攻略戦', b('kind', '', 'しない', !g) + b('kind', 0, '攻める', g?.attacker === 0) + b('kind', 1, '守る', g?.attacker === 1)); if (!g) return kind;
+ const kind = vprRow('惑星攻略戦', b('kind', '', 'なし', !g) + b('kind', 0, '攻める', g?.attacker === 0) + b('kind', 1, '守る', g?.attacker === 1)); if (!g) return kind;
  const target = vprRow('攻める相手', b('target', '', '地上の要塞', !g.base) + b('target', 'base', '小惑星帯の基地', !!g.base)); if (g.base) return voyBeltHTML(s, g, opt, kind + target);
  const f = voySiegeForce(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s)), none = !(f.troops + f.vehicles) || !(f.landers + f.down), hand = !g.attacker || s.foeMode === 'manual', slow = !none && hand && voySiegeSlow(g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s), g.attacker ? s.foe : s.own).length > 0;
  return kind + target + vprPick('惑星', `<select data-voysiege="sys" aria-label="惑星">${opt('', '自動', g.sys == null)}${voySiegePlanets(voySector(s)).map(x => opt(x.id, x.name, g.sys === x.id)).join('')}</select>`) + vprRow('要塞', VOY_FORTS.map(([v, t]) => b('fort', v, t.replace(/（.*/, ''), g.fort === v)).join('')) + vprRow('惑星シールド', b('shield', '', 'なし', !g.shield) + b('shield', 1, 'あり', !!g.shield))
@@ -19751,7 +19747,7 @@ function voyBeltHTML(s, g, opt, head) {
  const at = voyBeltWorlds(voySector(s)), names = voyBeltDesigns(), ships = g.attacker ? voyFoeTgs(s).flatMap(t => t.ships) : voySortieShips(s), D = voyDesign(g.base), f = voyBeltForce(ships, D), who = g.attacker ? '敵' : '自軍', hand = !g.attacker || s.foeMode === 'manual', B = D?.info, need = R.stormNeed(D, g.attacker ? s.own : s.foe, g.attacker ? s.foe : s.own);
  return `${head}${vprPick('惑星', `<select data-voysiege="sys" aria-label="惑星">${opt('', '自動', g.sys == null)}${at.map(x => opt(x.id, x.name, g.sys === x.id)).join('')}</select>`)}${vprPick('基地', `<select data-voysiege="base" aria-label="基地">${names.map(d => opt(esc(voyBeltKey(d)), d.name, voyDesign(g.base) === d)).join('')}</select>`)}
    ${at.length ? '' : '<p class="note bad">この戦域に、小惑星帯の基地を置ける惑星はありません。戦域「ボサウイ」を選んでください。</p>'}
-   <p class="note${f.men >= need ? '' : ' bad'}">${who}の移乗部隊：${f.men ? `${num(f.men)} 名` : '兵がいません'} · ${f.boats ? `兵を運べる艇 ${num(f.boats)} 機（一度に ${num(f.seats)} 名）` : '兵を運べる艇がありません'}${B ? `。基地には守備兵 ${num(B.troopCap || 0)} 名と乗員 ${num(B.crew || 0)} 名がいます。占領するには ${num(Math.ceil(need / 100) * 100)} 名ほど必要です。` : ''}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">移乗部隊と艇を積む</button>` : ''}</p>
+   <p class="note${f.men >= need ? '' : ' bad'}">${who}の移乗部隊：${f.men ? `${num(f.men)} 名` : '兵がいません'} · ${f.boats ? `兵を運べる艇 ${num(f.boats)} 機（一度に ${num(f.seats)} 名）` : '兵を運べる艇がありません'}${hand ? ` <button type="button" class="btn sm ghost" data-voy="siegeload">移乗部隊と艇を積む</button>` : ''}</p>${B ? `<p class="note">基地には守備兵 ${num(B.troopCap || 0)} 名と乗員 ${num(B.crew || 0)} 名がいます。占領するには ${num(Math.ceil(need / 100) * 100)} 名ほど必要です。</p>` : ''}
    <details class="vpr-more"><summary>基地の攻め方</summary><p class="note">惑星を取り巻く小惑星帯に${g.attacker ? '自軍' : '敵'}の基地があります。基地を持つ側が惑星を支配します。落とし方は2つです。移乗部隊を艇で送り込んで占領するか、砲撃で破壊します。占領した基地は、残った砲ごと${g.attacker ? '攻撃側' : '自軍'}のものになります。</p>
    <p class="note">岩は基地を隠し、射線を遮ります。攻撃側は、基地を占領した場合、防御側の戦える艦が星系からいなくなるか、占領を${Math.round(R.BELT.hold / 60)}分間保てば勝利です。基地を破壊した場合は、戦える艦が攻撃側だけになれば勝利です。防御側は、惑星を支配されないまま制限時間を迎えるか、攻撃側の艦隊を退ければ勝利です。</p></details>`;
 }
@@ -19861,7 +19857,9 @@ function voySortieHTML(s) {
  return voyQuickHTML(s, a, b, foe, !a ? '' : r > 1.4 ? '敵が優勢' : r > 1.15 ? '敵がやや優勢' : r < .7 ? '自軍が優勢' : r < .87 ? '自軍がやや優勢' : 'ほぼ互角');
 }
 // ---- 条件: the place and the rules, a row of buttons each; what is seldom touched on pages of its own ----
-const VPR_COND = [['base', '基本'], ['win', '勝ち負け'], ['place', '配置'], ['save', '保存と対戦']];
+const VPR_COND = [['base', '戦場'], ['win', '勝ち負け'], ['place', '配置'], ['save', '保存と対戦']];
+// How much of an allowance is taken: a bar and its share.
+const vprUse = (name, v, max) => `<div class="vbar${v > max ? ' over' : ''}"><span>${name}</span><i><em style="width:${Math.min(100, v / max * 100).toFixed(1)}%"></em></i><b>${num(Math.round(v / max * 100))}%</b></div>`;
 function voyCondHTML(s) {
  const place = !s.field || !!s.siege;/* face to face the places are chosen on the deployment page after 出撃 */ if (vpr.cond === 'place' && !place || !VPR_COND.some(x => x[0] === vpr.cond)) vpr.cond = 'base';
  return vprChips('条件の種類', VPR_COND.filter(x => x[0] !== 'place' || place).map(([k, n]) => vprB(`data-vpr="cond:${k}"`, n, k === vpr.cond))) + (vpr.cond === 'win' ? voyWinHTML(s) : vpr.cond === 'place' ? voyPlaceHTML(s) : vpr.cond === 'save' ? voyScenarioHTML(s) : voyCondBaseHTML(s));
@@ -19872,18 +19870,18 @@ function voyCondBaseHTML(s) {
  ${s.siege ? '' : vprRow('始め方', vprB('data-voy="begin:face"', '向かい合う', !!s.field) + vprB('data-voy="begin:search"', '敵を探す', !s.field))}
  ${vprRow('敵の強さ', VOY_FOE_SCALES.map(([v, n]) => vprB(`data-voy="foescale:${v}"`, n, s.foeMode === 'match' && v === scale)).join('') + vprB('data-voy="foesame"', '同じ枠', s.foeMode === 'same') + (manual || s.foeOb ? vprB('data-voy="foehand"', '自分で編成', manual) : ''))}
  ${voySiegeHTML(s)}${voyRocksHTML(s)}
- ${vprRow('編成の枠', vprB('data-vpr="free:0"', '守る', !s.free) + vprB('data-vpr="free:1"', '自由', !!s.free))}${s.free ? '' : vprRow('枠の大きさ', Object.entries(VOY_SCALES).map(([k, v]) => vprB(`data-vpr="scale:${k}"`, v.name.replace(/（.*/, ''), k === s.scale)).join(''), `<div class="vpr-use">${voyBar('乗員', t.people, cap.people)}${voyBar('資材', t.supply, cap.supply, x => num(Math.round(x)) + ' t')}</div>`)}
+ ${vprRow('編成の枠', vprB('data-vpr="free:0"', 'あり', !s.free) + vprB('data-vpr="free:1"', 'なし', !!s.free))}${s.free ? '' : vprRow('枠の大きさ', Object.entries(VOY_SCALES).map(([k, v]) => vprB(`data-vpr="scale:${k}"`, v.name.replace(/（.*/, ''), k === s.scale)).join(''), `<div class="vpr-use">${vprUse('乗員', t.people, cap.people)}${vprUse('資材', t.supply, cap.supply)}</div>`)}
  ${hist ? `<p class="note">${hist}</p>` : ''}</div></div>`;
 }
 const VOY_BREAK = [[.25, '25%'], [.5, '半分'], [.1, '10%'], [0, '全滅まで']];
 const VOY_TIME = [[0, 'なし'], [1800, '30分'], [3600, '1時間'], [7200, '2時間'], [21600, '6時間']];
 function voyWinHTML(s) {
  const lim = s.costLimit, costs = voyCostCheck(s);
- return `<div class="vpr-rows wide">${vprRow('負けになる戦力', VOY_BREAK.map(([v, t]) => vprB(`data-vpr="vic:breakAt:${v}"`, t, Math.abs(s.victory.breakAt - v) < 1e-9)).join(''))}
+ return `<div class="vpr-rows wide">${vprRow('撃破判定', VOY_BREAK.map(([v, t]) => vprB(`data-vpr="vic:breakAt:${v}"`, t, Math.abs(s.victory.breakAt - v) < 1e-9)).join(''))}
  ${vprRow('制限時間', VOY_TIME.map(([v, t]) => vprB(`data-vpr="vic:timeLimit:${v}"`, v || !s.siege ? t : `指定なし（${R.SIEGE.timeLimit / 3600}時間）`, s.victory.timeLimit === v)).join(''))}
  ${vprRow('費用の上限', vprB('data-vpr="cost:0"', 'なし', !lim.on) + vprB('data-vpr="cost:1"', 'あり', lim.on), lim.on ? `<label class="vpr-num"><input type="number" data-sccost="value" min="0" step="0.5" value="${lim.value ? +(lim.value / 1e8).toFixed(2) : ''}" aria-label="費用の上限（億 cr）">億 cr</label>` : '')}
  <p class="vs-sub">自軍 ${voyCostText(costs[0] || {total: 0})} · 敵軍 ${voyCostText(costs[1] || {total: 0})}</p>
- ${vprRow('偶然の番号', vprB('data-vpr="seed:0"', '毎回変える', !s.seedFixed) + vprB('data-vpr="seed:1"', '固定する', s.seedFixed), `<label class="vpr-num"><input type="number" data-scseed min="0" max="2147483646" value="${s.seed}" aria-label="偶然の番号"></label><button type="button" class="fm-b sm" data-voy="scnewseed">新しい番号</button>`)}
+ ${vprRow('乱数シード', vprB('data-vpr="seed:0"', '毎回変える', !s.seedFixed) + vprB('data-vpr="seed:1"', '固定する', s.seedFixed), `<label class="vpr-num"><input type="number" data-scseed min="0" max="2147483646" value="${s.seed}" aria-label="乱数シード"></label><button type="button" class="fm-b sm" data-voy="scnewseed">新しいシード</button>`)}
  <details class="vpr-more"><summary>勝ち負けの決まり</summary>${s.siege?.base ? '<p class="note">基地を持つ側が惑星を支配します。攻撃側が惑星を支配していない時に、制限時間が来るか、攻撃側の艦隊が撃破判定を下回ると、防御側の勝利です。防御側の艦隊が撃破判定を下回っても、戦いは続きます。</p>' : `
    <p class="note">${s.siege ? (s.siege.attacker ? '惑星攻略戦では、攻撃側は目標をすべて奪えば勝利、防御側は制限時間まで惑星を守り切れば勝利です。' : '惑星攻略戦では、攻撃側は目標をすべて奪うか、ベース・デルタ・ゼロを完了すれば勝利、防御側は制限時間まで惑星を守り切れば勝利です。') + '揚陸作戦中でなければ、攻撃側の艦隊が撃破判定を下回るか、戦える艦がなくなるか、揚陸能力を失った場合も防御側の勝利です。防御側の艦隊が撃破判定を下回っても、戦いは続きます。' : '撃破判定を下回るか、戦える艦がなくなった側の負けです。時間切れになると、各軍の開戦時の戦力を100%として、残存戦力の割合を比べます。差が5ポイント以内なら引き分け、それを超えたら割合の高い側の勝利です。'}</p>`}</details></div>`;
 }
@@ -20008,12 +20006,11 @@ function voyEmbarkedSources(){
  const out=designItems(voy.saves||[],[]).map(d=>({...d,source:d.src}));
  if(ship)out.unshift({source:'current',name:ship.name||'設計中の艦'});return out;
 }
-// What a carrier can take, by kind and faction (first: the fleet's own faction leads): the craft shipped with the game (2026-12-20 #163), the player's own designs and, for the 搭載 list, small ships (more:
-// rows of their own); then the types of the table.
-function voyCraftOptions(opt,first,own=[],more=[]){
- const all=Object.entries(R.CRAFT),key=new Map(all.filter(([,c])=>c.example).map(([k,c])=>[c.example,k])),items=designItems([],EXAMPLES.filter(e=>key.has(e.key))).map(d=>({...d,craft:key.get(d.src)}));items.unshift(...own);
+// What a carrier can take, by kind and faction (first: the fleet's own faction leads): the craft shipped with the game (2026-12-20 #163), then the types of the table.
+function voyCraftOptions(opt,first){
+ const all=Object.entries(R.CRAFT),key=new Map(all.filter(([,c])=>c.example).map(([k,c])=>[c.example,k])),items=designItems([],EXAMPLES.filter(e=>key.has(e.key))).map(d=>({...d,craft:key.get(d.src)}));
  const mark=(html,d)=>html.replace(/^<option value="[^"]*"/,m=>`${m} data-dl="${d.dl}" data-at="${dlAt(d)}"`).replace('</option>',dlTail(dlAt(d))+'</option>');
- return foldOptions(foldRows(items.map(d=>{const c=d.craft&&R.CRAFT[d.craft];return {kind:c?c.role==='transport'?'shuttle':'fighter':d.kind,faction:(c?c.faction:d.faction)||'any',html:c?mark(opt([d.craft,c]),d):designOption(d,{value:'dsn:'+d.src})};}).concat(more),{first}))+`<optgroup label="標準機種">${all.filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`;
+ return foldOptions(foldRows(items.map(d=>{const c=R.CRAFT[d.craft];return {kind:c.role==='transport'?'shuttle':'fighter',faction:c.faction||'any',html:mark(opt([d.craft,c]),d)};}),{first}))+`<optgroup label="標準機種">${all.filter(([,c])=>!c.design).map(opt).join('')}</optgroup>`;
 }
 function voyBattleWingListHTML(wings,w){
  const groups=new Map();for(const x of wings){const key=x.home+':'+(x.groupNo||1);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
@@ -20032,6 +20029,7 @@ function voySetWingMission(id,type){
  if(['auto','standby'].includes(type)&&!R.orderWing(w,id,{type}))return false;
  voy.sel.wing=id;voy.tab='wings';voy.cmd=['auto','standby'].includes(type)?null:{type};return true;
 }
+// ---- the order of battle of one ship (air wing and embarked troops) ----
 function voyFindShip(id) { const ob = voyEdOb(voy.setup); for (const c of ob.ctgs) for (const t of c.tgs) for (const sh of t.ships) if (sh.id === id) return {ob, c, t, sh}; return null; }
 // ---- 航空隊と地上部隊: the units aboard each ship ----
 // What goes aboard is chosen among the units of the 編成 menu, the standard ones and the player's own; what is in a unit is changed there and nowhere else.
@@ -20063,7 +20061,7 @@ function voyLoadHTML(s) {
  const list = `<div class="vpl-list" data-keep="load-list">${tgs.map(t => `<h3>${voyNameHTML(t)}</h3>${t.ships.map(x => vprShipRow(x, x === sh)).join('')}`).join('')}</div>`; if (!d) return `${list}<section class="vpl-pan"><p class="muted">艦の性能を準備しています…</p></section>`;
  const l = vprLoadOf(sh), cands = voyCarryCands(sh, d), kinds = [['air', '航空隊'], ['ground', '地上部隊'], ...(cands.length || sh.carried?.length ? [['ship', '搭載艦']] : [])]; if (!kinds.some(x => x[0] === vpr.kind)) vpr.kind = 'air';
  const k = vpr.kind, short = vprShort(l), share = l.cap > 0 ? l.used / l.cap : 0, ends = vpr.mark?.size ? `<span class="sp"></span><button type="button" class="fm-b sm" data-vpr="cancel">取消</button><button type="button" class="fm-b sm ok" data-vpr="keep">決定</button>` : '';
- const head = `<div class="vpl-hd">${vprChips('載せる物', kinds.map(([a, n]) => vprB(`data-vpr="kind:${a}"`, n, a === k)))}${ends}</div><div class="vpl-bar${short ? ' bad' : ''}"><span><b>${l.cap > 0 ? `格納庫 ${num(Math.round(share * 100))}%` : '格納庫なし'}</b><small role="status">${short || (l.air.n || l.men.n || l.veh.n ? l.land ? 'すべて入ります' : '地上部隊を降ろす輸送機がいません' : '')}</small></span>${l.cap > 0 ? `<i><em style="width:${Math.min(100, share * 100).toFixed(1)}%"></em></i>` : ''}</div>`;
+ const head = `<div class="vpl-hd">${vprChips('載せる物', kinds.map(([a, n]) => vprB(`data-vpr="kind:${a}"`, n, a === k)))}${ends}</div><div class="vpl-bar${short ? ' bad' : l.men.n && !l.land ? ' warn' : ''}"><span><b>${l.cap > 0 ? `格納庫 ${num(Math.round(share * 100))}%` : '格納庫なし'}</b><small role="status">${short || (l.air.n || l.men.n || l.veh.n ? l.land ? 'すべて入ります' : '地上部隊を降ろす輸送機がいません' : '')}</small></span>${l.cap > 0 ? `<i><em style="width:${Math.min(100, share * 100).toFixed(1)}%"></em></i>` : ''}</div>`;
  return `${list}<section class="vpl-pan">${head}${k === 'ship' ? vprCarriedHTML(sh, d, cands) : vpr.view === 'pick' ? vprPickHTML(s, sh, k) : vprUnitsHTML(sh, k, d, l, short)}</section>`;
 }
 function vprUnitsHTML(sh, k, d, l, short) {
@@ -20071,7 +20069,7 @@ function vprUnitsHTML(sh, k, d, l, short) {
  if (u) return `<div class="vpl-one"><button type="button" class="fm-b ic" data-vpr="main" aria-label="戻る">${fmIc('back')}</button><p><b>${u.name}</b><small>${vprCount(k, u.rows)}</small></p><button type="button" class="fm-b sm" data-vpr="swap">入れ替える</button><button type="button" class="fm-b sm" data-vpr="off">降ろす</button></div><div class="vpl-parts" data-keep="load-parts">${vprParts(k, u.rows).map(p => `<div><i class="pic">${p.pic}</i><span>${p.name}</span><b>${p.n}</b></div>`).join('')}</div>`;
  const twins = vprTwins(sh).length, ctl = k === 'air' && l.air.n ? d.p?.airCtl || 1 : 0;
  return `<div class="vpl-cards" data-keep="load-cards">${U.map(x => { const p = vprParts(k, x.rows); return vprCard('at:' + x.slot, vprFirstPic(p), x.name, vprCount(k, x.rows)); }).join('')}${vprCard('add', fmIc('plus', 22), k === 'air' ? '航空隊を載せる' : '地上部隊を載せる', '', '', {add: true})}</div>
- <div class="vpl-ft">${ctl ? `<small>同時に飛ばせるのは${num(ctl)}中隊</small>` : ''}${short ? '<button type="button" class="fm-b sm" data-vpr="cut">入る分だけ載せる</button>' : ''}<button type="button" class="fm-b sm" data-vpr="auto">お任せ</button>${twins ? `<button type="button" class="fm-b sm" data-vpr="same">同じ級の${num(twins)}隻も同じにする</button>` : ''}</div>`;
+ <div class="vpl-ft">${ctl ? `<small>同時に飛ばせるのは${num(ctl)}中隊</small>` : ''}${short ? '<button type="button" class="fm-b sm" data-vpr="cut">入る分だけ載せる</button>' : ''}<button type="button" class="fm-b sm" data-vpr="auto">お任せ</button>${twins ? `<button type="button" class="fm-b sm" data-vpr="same">同じ級の${num(twins)}隻も同じにする</button>` : ''}</div>${voyShipCostHTML(sh)}`;
 }
 function vprPickHTML(s, sh, k) {
  if (!R.FACTIONS[vpr.fac]) vpr.fac = voyEdFac(s); const at = vpr.slot === 'rest' ? {...sh, [k]: (sh[k] || []).filter(q => q.u)} : sh, now = (sh.cadres || []).find(x => x.slot === vpr.slot)?.id;
