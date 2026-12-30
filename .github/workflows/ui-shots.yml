@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [{g: mend-side, ref: main}]
+        j: [{g: bp, ref: claude/fleet-prep-2026-12-30}, {g: bpe, ref: claude/fleet-prep-2026-12-30}]
     steps:
       - uses: actions/checkout@v7
         with:
