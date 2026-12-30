@@ -45,10 +45,11 @@ const plans = {
 };
 // Taken from js/core.js as it was before this work (origin/main 332daa7d) with this very test: KS_TEST_ROOT=<that tree> node --test tests/ground-land-2026-12-26.cjs.
 // 2026-12-27 (docs/dual-use-guns-2026-12-27.md) The six with aircraft over them taken anew: they are fired at on their way in by every gun that bears, and no longer have one chance in the last second. The three without are what they were.
+// 2026-12-30 (docs/ground-fire-order-2026-12-30.md) All nine taken anew: what is fired in one second is fired at one time, and guns keep the part of a second their charge did not need. The same side wins each, within 74 s of when it did.
 const BEFORE = {
- landed3: '1304 0 annihilation c0c1328280d53395 0.540292662', landed11: '2801 0 annihilation 2dfa12eba0abc6ec 0.028785778', landed24: '1963 0 annihilation e4f616825440f44a 0.99608808',
- lift3: '1567 0 annihilation d1d8bd6b76a9eb60 0.468530171', lift11: '2083 0 annihilation 5e11f22235ad180e 0.090947637', lift24: '2105 0 annihilation a5091f39d928e1de 0.120468108',
- byHand3: '2107 0 annihilation bd41a85f0a8a3547 0.064149003', byHand11: '2580 0 annihilation 3e2282b26e07c05b 0.169996642', byHand24: '2102 0 annihilation 0b6749151114c974 0.078349163'
+ landed3: '1327 0 annihilation a6525e72f7b23278 0.146643132', landed11: '2744 0 annihilation 971fbbbb6a1864d5 0.84387245', landed24: '2023 0 annihilation 7270bda5b3cec151 0.799894996',
+ lift3: '1641 0 annihilation f2eb51f76bef75a2 0.438943951', lift11: '2144 0 annihilation 13a1e5d3d978d025 0.54891465', lift24: '2165 0 annihilation e8bae6a3ac062890 0.559580758',
+ byHand3: '2132 0 annihilation e0048d0612dbf995 0.862817896', byHand11: '2555 0 annihilation d4e425e6a2351e6d 0.093521566', byHand24: '2121 0 annihilation 25cd1e1367e191d8 0.816125055'
 };
 test('without land, landing craft and assist a battle is what it was, second by second', () => {
  const out = {};
