@@ -9407,16 +9407,10 @@ function referenceFitPoser(f){
  const local=p=>R?(()=>{const b=REFERENCE_LEVEL[id].base;return [0,1,2].map(i=>(R[i][0]*p[0]+R[i][1]*p[1]+R[i][2]*p[2]-b[i])*k);})():a.mount?p.map((n,i)=>(n-a.mount[i])*k):[(p[0]-a.c[0])*k,(p[1]-a.c[1]+a.size[1]/2)*k,(p[2]-a.c[2])*k];
  // The ordinary reference transform treats leveled archives as centered deltas;
  // native ball assets carry a metre-space pivot and rotate around that center.
-<<<<<<< HEAD
- const pitch=(f.assetPitch?ballTurretPitch(f):0)*Math.PI/180,pivot=pitch?local(a.sphereCenterM||a.elevationPivot):null,c=Math.cos(pitch),s=Math.sin(pitch),rc=Math.cos(r),rs=Math.sin(r),fr=FITS[f.k].wallOnly?weaponBodyFrame(f):FITS[f.k].casemate?{fw:AXES[f.a],up:[0,1,0],rt:cross(AXES[f.a],[0,1,0])}:fitFrameOf(f),o=fitOrigin(f);
+ const pitch=(f.assetPitch?ballTurretPitch(f):0)*Math.PI/180,pivot=pitch?local(a.sphereCenterM||a.elevationPivot):null,c=Math.cos(pitch),s=Math.sin(pitch),rc=Math.cos(r),rs=Math.sin(r),fr=FITS[f.k].wallOnly?weaponBodyFrame(f):FITS[f.k].casemate?{fw:AXES[f.a],up:[0,1,0],rt:cross(AXES[f.a],[0,1,0])}:fitFrameOf(f),o=fitOrigin(f),set=FITS[canonicalWeaponKind(f.k)]?.setIn,sc=set?Math.cos(set.tilt):1,ss=set?Math.sin(set.tilt):0;
  return v=>{let q=R?local(v.map((n,i)=>n*a.size[i])):local(v.map((n,i)=>n*a.size[i]+a.c[i]));if(pitch){const dx=q[0]-pivot[0],dy=q[1]-pivot[1];q=[pivot[0]+dx*c-dy*s,pivot[1]+dx*s+dy*c,q[2]];}
+  if(set){const X=q[0]+set.at[0]*k,Y=q[1]+set.at[1]*k;q=[X*sc-Y*ss,X*ss+Y*sc,q[2]];}/* 2026-12-30 a gun set in under the face: its own frame (setInFrame) */
   const [x,y,z]=q;return add(o,add(add(mul(fr.fw,x*rc-z*rs),mul(fr.up,y)),mul(fr.rt,x*rs+z*rc)));};
-=======
- let q=R?local(v.map((n,i)=>n*a.size[i])):local(v.map((n,i)=>n*a.size[i]+a.c[i]));
- const pitch=(f.assetPitch?ballTurretPitch(f):0)*Math.PI/180;if(pitch){const p=local(a.sphereCenterM||a.elevationPivot),dx=q[0]-p[0],dy=q[1]-p[1],c=Math.cos(pitch),s=Math.sin(pitch);q=[p[0]+dx*c-dy*s,p[1]+dx*s+dy*c,q[2]];}
- const set=FITS[canonicalWeaponKind(f.k)]?.setIn;if(set){const c=Math.cos(set.tilt),s=Math.sin(set.tilt),X=q[0]+set.at[0]*k,Y=q[1]+set.at[1]*k;q=[X*c-Y*s,X*s+Y*c,q[2]];}/* 2026-12-30 a gun set in under the face: its own frame (setInFrame) */
- const [x,y,z]=q,fr=FITS[f.k].wallOnly?weaponBodyFrame(f):FITS[f.k].casemate?{fw:AXES[f.a],up:[0,1,0],rt:cross(AXES[f.a],[0,1,0])}:fitFrameOf(f),o=fitOrigin(f);return add(o,add(add(mul(fr.fw,x*Math.cos(r)-z*Math.sin(r)),mul(fr.up,y)),mul(fr.rt,x*Math.sin(r)+z*Math.cos(r))));
->>>>>>> origin/main
 }
 // Authored gun joints and mouths use the same metre-space transform as their
 // actual mesh. Mount/yaw and elevation pivots are separate mechanical points.
