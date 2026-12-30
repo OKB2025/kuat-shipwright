@@ -20042,7 +20042,7 @@ const vprRest = (sh, k) => (sh[k] || []).filter(q => !q.u);
 function vprUnits(sh, k) { const rest = vprRest(sh, k); return [...(rest.length ? [{slot: 'rest', name: k === 'air' ? 'この艦の航空隊' : 'この艦の地上部隊', rows: rest}] : []), ...(sh.cadres || []).filter(L => L.kind === k).map(L => { const u = voyCadreGet(L.id); return {slot: L.slot, name: u ? cadreNameHTML(u) : cadreOwnName(L.name), rows: R.cadreRows(sh, L), id: L.id}; })]; }
 // What is in it, a line each: {pic, name, n}.
 function vprParts(k, rows) {
- if (k === 'air') { const by = new Map(); for (const q of rows) { const x = by.get(q.craft); if (x) x.n += q.n; else by.set(q.craft, {pic: cadrePic(cadreCraftRef(q)) || fmIc('air', 24), name: cadreCraftName(q), n: q.n}); } return [...by.values()].map(x => ({...x, n: `${num(x.n)}機`})); }
+ if (k === 'air') { const by = new Map(); for (const q of rows) { const x = by.get(q.craft); if (x) x.n += q.n; else by.set(q.craft, {pic: cadrePic(cadreCraftRef(q)) || fmIc('air', 24), name: cadreCraftName(q), n: q.n}); } return [...by.values()].sort((a, b) => b.n - a.n).map(x => ({...x, n: `${num(x.n)}機`})); }
  const t = rows.map(R.regimentTotals), men = t.reduce((n, x) => n + x.troops, 0), veh = {}; for (const x of t) for (const [v, n] of Object.entries(x.vehicles)) veh[v] = (veh[v] || 0) + n;
  return [...(men ? [{pic: fmIc('ground', 24), name: R.factionBase(rows[0]?.faction) === 'cis' ? 'ドロイド' : '兵員', n: `${num(men)}${R.factionBase(rows[0]?.faction) === 'cis' ? '体' : '名'}`}] : []), ...Object.entries(veh).map(([v, n]) => ({pic: cadrePic(cadreVehRef(v)) || fmIc('ground', 24), name: cadreVehName(v), n: `${num(n)}両`}))];
 }
@@ -20074,7 +20074,7 @@ function vprUnitsHTML(sh, k, d, l, short) {
 function vprPickHTML(s, sh, k) {
  if (!R.FACTIONS[vpr.fac]) vpr.fac = voyEdFac(s); const at = vpr.slot === 'rest' ? {...sh, [k]: (sh[k] || []).filter(q => q.u)} : sh, now = (sh.cadres || []).find(x => x.slot === vpr.slot)?.id;
  return `<div class="vpl-one"><button type="button" class="fm-b ic" data-vpr="main" aria-label="戻る">${fmIc('back')}</button><div class="vpr-chips" role="group" aria-label="陣営" data-keep="load-facs">${Object.entries(R.FACTIONS).map(([a, f]) => vprB(`data-vpr="fac:${esc(a)}"`, f.custom ? cadreOwnName(voyFacName(a)) : esc(f.short || f.name), a === vpr.fac)).join('')}</div></div>
- <div class="vpl-cards" data-keep="load-pick">${voyCadresOf(vpr.fac, k).map(u => vprCard('put:' + u.id, vprFirstPic(vprParts(k, u.body)), cadreNameHTML(u), vprCount(k, u.body), `<small class="fit">${(t => t.in >= t.n ? 'すべて入る' : `${num(t.n)}のうち${num(t.in)}が入る`)(voyCadreTry(at, u, +vpr.slot || 0))}</small>`, {on: u.id === now})).join('') || '<p class="muted">この陣営の編成はまだありません。</p>'}</div>${voy.msn ? '' : `<div class="vpl-ft"><button type="button" class="fm-b sm" data-vpr="menu">編成を開いて、部隊を作る・直す</button></div>`}`;
+ <div class="vpl-cards" data-keep="load-pick">${voyCadresOf(vpr.fac, k).map(u => vprCard('put:' + u.id, vprFirstPic(vprParts(k, u.body)), cadreNameHTML(u), vprCount(k, u.body), `<small class="fit">${(t => t.in >= t.n ? 'すべて入る' : `${num(t.n)}のうち${num(t.in)}が入る`)(voyCadreTry(at, u, +vpr.slot || 0))}</small>`, {on: u.id === now})).join('') || '<p class="muted">この陣営の編成はまだありません。</p>'}${voy.msn ? '' : vprCard('menu', fmIc('plus', 22), '編成を開いて、部隊を作る・直す', '', '', {add: true})}</div>`;
 }
 // Ships carried in the hangar go aboard one by one, as before; they leave it as ships of their own.
 function vprCarriedHTML(sh, d, cands) {
