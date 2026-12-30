@@ -4411,6 +4411,15 @@ root.KS_EN={
   "陣形エディターで編集": "Edit in Formation Editor"
  },
  "messages": {
+ // 2026-12-30 what a page that the browser ended says when it is back
+  "前回、「{0}」の設計の形を作っている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and its shape was being built. The design is kept. (version {1})",
+  "前回、「{0}」の設計の性能を計算している時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and its performance was being worked out. The design is kept. (version {1})",
+  "前回、「{0}」の計算の後片付けをしている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and finished calculations were being cleared away. The design is kept. (version {1})",
+  "前回、「{0}」の公試用の3Dモデルを作っている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and its 3D model for the trial was being made. The design is kept. (version {1})",
+  "前回、「{0}」の公試の最初の画面を描いている時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and the first view of the trial was being drawn. The design is kept. (version {1})",
+  "前回、「{0}」の公試の標的を用意している時にページが閉じました。設計は残っています。（版 {1}）": "Last time the page closed while “{0}” was open and the trial's targets were being prepared. The design is kept. (version {1})",
+  "前回、公試の準備中にページが閉じました。設計は残っています。": "Last time the page closed while a trial was being prepared. The design is kept.",
+  "次の公試は軽い表示で始めます。": "The next trial starts with a lighter display.",
  // 2026-12-27 the text review, 2nd edition
   "制限時間に達しました。残存戦力の割合は自軍{0}%、敵軍{1}%で、自軍の判定勝ちです。 経過 {2}": "Time ran out. You have {0}% of your strength left and the enemy {1}%: you win on points. Elapsed {2}",
   "制限時間に達しました。残存戦力の割合は自軍{0}%、敵軍{1}%で、敵軍の判定勝ちです。 経過 {2}": "Time ran out. You have {0}% of your strength left and the enemy {1}%: the enemy wins on points. Elapsed {2}",
@@ -10766,6 +10775,9 @@ Object.assign(root.KS_EN.messages,{
   "{0}：給油のため後方へ下がる": "{0}: pulling back to refuel",
   "{0}：{1}と交代して後方へ下がる": "{0}: relieved by {1}, pulling back",
   "{0}：後方へ下がる": "{0}: pulling back",
+  "{0}：敵が迫ったので給油を切り上げて前を向く": "{0}: the enemy is coming on, breaking off refueling to face them",
+  "{0}：給油中に追いつかれ、星系から離脱": "{0}: caught while refueling, leaving the system",
+  "{0}：敵が離れたので給油のため後方へ下がる": "{0}: the enemy has drawn off, pulling back to refuel",
   "{0}：{1}（燃料 {2}%）と交代するため前へ": "{0}: going in to relieve {1} (fuel {2}%)",
   "{0}：{1}（ガス {2}%）と交代するため前へ": "{0}: going in to relieve {1} (gas {2}%)",
   "{0}：{1} 隻の燃料が残りわずか（敵から 50 km 以上離れると給油を受けます）": "{0}: {1} ships low on fuel (they refuel 50 km or more from the enemy)",
