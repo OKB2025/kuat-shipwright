@@ -4357,8 +4357,9 @@ function solidCommon(T,list){
 function solidCommons(items){
  const out=new Array(items.length).fill(null),todo=[];
  items.forEach((e,i)=>{const m=solidMesh(e.T),U=e.list.filter(q=>q.length&&solidBoxesMeet(solidMeshBounds(q),solidMeshBounds(e.T)));if(!U.length)out[i]=new Float64Array();else if(m!==SOLID_NONE&&!U.some(q=>solidMesh(q)===SOLID_NONE))todo.push([i,m,U]);});
- for(let at=0;at<todo.length;at+=256)solidWork(keep=>{const whole=new Map(),{Manifold}=solidApi();
-  for(const [i,m,U] of todo.slice(at,at+256))try{out[i]=solidScope(own=>{const near=[];for(const q of U){let w=whole.get(q);if(!w){const g=solidMesh(q);whole.set(q,w={s:solidMake(keep,g),b:g.b});}solidNear(keep,w,m.b,near);}return near.length?solidTriangles(own(Manifold.intersection(solidMake(own,m),near.length>1?own(Manifold.union(near)):near[0]))):new Float64Array();});}catch(e){if(e?.name!=='ManifoldError')throw e;out[i]=null;whole.clear();/* a refusal may have left a body half cut: the next one starts from whole bodies */}});
+ for(let at=0;at<todo.length;at+=256)solidWork(keep=>{const whole=new Map(),{Manifold}=solidApi(),joins=new Map(),names=new Map();
+  /* 2026-12-30 the pieces beside one small body are those beside the next: joined once (940 guns of a Subjugator asked for the same few dozen unions) */const joined=near=>{const key=near.map(s=>{let n=names.get(s);if(!n)names.set(s,n=names.size+1);return n;}).join();let u=joins.get(key);if(!u)joins.set(key,u=keep(Manifold.union(near)));return u;};
+  for(const [i,m,U] of todo.slice(at,at+256))try{out[i]=solidScope(own=>{const near=[];for(const q of U){let w=whole.get(q);if(!w){const g=solidMesh(q);whole.set(q,w={s:solidMake(keep,g),b:g.b});}solidNear(keep,w,m.b,near);}return near.length?solidTriangles(own(Manifold.intersection(solidMake(own,m),near.length>1?joined(near):near[0]))):new Float64Array();});}catch(e){if(e?.name!=='ManifoldError')throw e;out[i]=null;whole.clear();joins.clear();/* a refusal may have left a body half cut: the next one starts from whole bodies */}});
  return out;
 }
 function solidTriangles(s){const {V,F}=solidArrays(s),T=new Float64Array(F.length*3);for(let i=0;i<F.length;i++)for(let k=0;k<3;k++)T[i*3+k]=V[F[i]*3+k];return T;}
@@ -9342,14 +9343,16 @@ function levelMatrix(id){
   LEVEL_MATRIX.set(id,R);return R;
 }
 function referenceFitYaw(f){return FITS[f.k].wallOnly||FITS[f.k].casemate?0:(f.assetYaw||0)+(f.skinAsset?0:REFERENCE_FORWARD_YAW[FITS[f.k].asset]||0);}
-function referenceFitPoint(f,v){
+function referenceFitPoint(f,v){return referenceFitPoser(f)(v);}
+// 2026-12-30 The same for many points of one mount: what goes by the mount alone is worked out once.
+function referenceFitPoser(f){
  const id=f.skinAsset||FITS[f.k].asset,a=REFERENCE_ASSETS[id],r=referenceFitYaw(f)*Math.PI/180,k=(f.scale||1)*weaponModelScale(f),R=!f.skinAsset&&!a.mount&&!FITS[f.k].casemate?levelMatrix(id):null;
  const local=p=>R?(()=>{const b=REFERENCE_LEVEL[id].base;return [0,1,2].map(i=>(R[i][0]*p[0]+R[i][1]*p[1]+R[i][2]*p[2]-b[i])*k);})():a.mount?p.map((n,i)=>(n-a.mount[i])*k):[(p[0]-a.c[0])*k,(p[1]-a.c[1]+a.size[1]/2)*k,(p[2]-a.c[2])*k];
  // The ordinary reference transform treats leveled archives as centered deltas;
  // native ball assets carry a metre-space pivot and rotate around that center.
- let q=R?local(v.map((n,i)=>n*a.size[i])):local(v.map((n,i)=>n*a.size[i]+a.c[i]));
- const pitch=(f.assetPitch?ballTurretPitch(f):0)*Math.PI/180;if(pitch){const p=local(a.sphereCenterM||a.elevationPivot),dx=q[0]-p[0],dy=q[1]-p[1],c=Math.cos(pitch),s=Math.sin(pitch);q=[p[0]+dx*c-dy*s,p[1]+dx*s+dy*c,q[2]];}
- const [x,y,z]=q,fr=FITS[f.k].wallOnly?weaponBodyFrame(f):FITS[f.k].casemate?{fw:AXES[f.a],up:[0,1,0],rt:cross(AXES[f.a],[0,1,0])}:fitFrameOf(f),o=fitOrigin(f);return add(o,add(add(mul(fr.fw,x*Math.cos(r)-z*Math.sin(r)),mul(fr.up,y)),mul(fr.rt,x*Math.sin(r)+z*Math.cos(r))));
+ const pitch=(f.assetPitch?ballTurretPitch(f):0)*Math.PI/180,pivot=pitch?local(a.sphereCenterM||a.elevationPivot):null,c=Math.cos(pitch),s=Math.sin(pitch),rc=Math.cos(r),rs=Math.sin(r),fr=FITS[f.k].wallOnly?weaponBodyFrame(f):FITS[f.k].casemate?{fw:AXES[f.a],up:[0,1,0],rt:cross(AXES[f.a],[0,1,0])}:fitFrameOf(f),o=fitOrigin(f);
+ return v=>{let q=R?local(v.map((n,i)=>n*a.size[i])):local(v.map((n,i)=>n*a.size[i]+a.c[i]));if(pitch){const dx=q[0]-pivot[0],dy=q[1]-pivot[1];q=[pivot[0]+dx*c-dy*s,pivot[1]+dx*s+dy*c,q[2]];}
+  const [x,y,z]=q;return add(o,add(add(mul(fr.fw,x*rc-z*rs),mul(fr.up,y)),mul(fr.rt,x*rs+z*rc)));};
 }
 // Authored gun joints and mouths use the same metre-space transform as their
 // actual mesh. Mount/yaw and elevation pivots are separate mechanical points.
@@ -9855,7 +9858,7 @@ function turretCompartmentSolids(f){
    }
    if(valid&&[...edges.values()].every(n=>n===2)){const T=[];for(const P of faces)triangulateFan(P,T);if(structuralMeshVolume(T)>1e-8)local.push(faces);}
   }const convexes=local.map(faces=>{const T=[];for(const P of faces)triangulateFan(P,T);return Float64Array.from(T);});local.houseTriangles=convexes.length>1&&solidJoined(convexes)||convexes.reduce(structuralJoinBoundary,new Float64Array());TURRET_COMPARTMENT_ASSETS.set(meta,local);}
- const point=p=>referenceFitPoint(f,p.map((v,i)=>(v-a.c[i])/a.size[i]));
+ const pose=referenceFitPoser(f),point=p=>pose(p.map((v,i)=>(v-a.c[i])/a.size[i]));
  return local.map(faces=>{const T=[];for(const P of faces)triangulateFan(P.map(point),T);return Float64Array.from(T);});
 }
 const TURRET_NO_HOUSE=()=>({housingVolume:0,externalVolume:0,embeddedVolume:0,triangles:[],embeddedTriangles:[]});
@@ -9869,7 +9872,7 @@ function turretProjectionAsk(ship,f){
  // A cached projection already owns the transformed solids and planes. Check
  // it before rebuilding those faces for repeated allocation and stats queries.
  const solids=turretCompartmentSolids(f);if(!solids.length)return {known:TURRET_NO_HOUSE()};
- const native=TURRET_COMPARTMENT_ASSETS.get(meta).houseTriangles,house=new Float64Array(native.length);for(let i=0;i<native.length;i+=3){const p=referenceFitPoint(f,[0,1,2].map(k=>(native[i+k]-a.c[k])/a.size[k]));house.set(p,i);}return {state,pose,solids,T:house,list:turretEnvelopeBodies(ship,solidMeshBounds(house))};
+ const native=TURRET_COMPARTMENT_ASSETS.get(meta).houseTriangles,house=new Float64Array(native.length),place=referenceFitPoser(f);for(let i=0;i<native.length;i+=3){const p=place([0,1,2].map(k=>(native[i+k]-a.c[k])/a.size[k]));house.set(p,i);}return {state,pose,solids,T:house,list:turretEnvelopeBodies(ship,solidMeshBounds(house))};
 }
 function turretProjectionMade({state,pose,solids,T:house,list:around},common,joined=null){
  const housingVolume=structuralMeshVolume(house);
@@ -24339,7 +24342,9 @@ function meshStructTriangles(p){
 function meshCellGrid(T,bounds,parity){
  const N=48,lo=bounds.slice(0,3),size=[0,1,2].map(i=>Math.max(1e-9,bounds[i+3]-bounds[i])),cell=size.map(v=>v/N),idx=(x,y,z)=>(x*N+y)*N+z,state=new Int8Array(N*N*N);
  const at=(v,i)=>Math.min(N-1,Math.max(0,Math.floor((v-lo[i])/cell[i])));
- for(let t=0;t+8<T.length;t+=9){const a=[0,1,2].map(i=>at(Math.min(T[t+i],T[t+3+i],T[t+6+i])-cell[i]*.01,i)),b=[0,1,2].map(i=>at(Math.max(T[t+i],T[t+3+i],T[t+6+i])+cell[i]*.01,i));for(let x=a[0];x<=b[0];x++)for(let y=a[1];y<=b[1];y++)for(let z=a[2];z<=b[2];z++)state[idx(x,y,z)]=2;}
+ for(let t=0;t+8<T.length;t+=9){const a=[0,1,2].map(i=>at(Math.min(T[t+i],T[t+3+i],T[t+6+i])-cell[i]*.01,i)),b=[0,1,2].map(i=>at(Math.max(T[t+i],T[t+3+i],T[t+6+i])+cell[i]*.01,i));
+  /* 2026-12-30 of the cells in the triangle's box only those its plane goes through: a hull's long faces took in most of it (a Subjugator's hull is asked 6.7 million times, and a third of them had to cast a ray) */const e=[T[t+3]-T[t],T[t+4]-T[t+1],T[t+5]-T[t+2]],f=[T[t+6]-T[t],T[t+7]-T[t+1],T[t+8]-T[t+2]],n=cross(e,f),reach=(Math.abs(n[0])*cell[0]+Math.abs(n[1])*cell[1]+Math.abs(n[2])*cell[2])*.52,flat=!(reach>0);
+  for(let x=a[0];x<=b[0];x++)for(let y=a[1];y<=b[1];y++)for(let z=a[2];z<=b[2];z++)if(flat||Math.abs(n[0]*(lo[0]+(x+.5)*cell[0]-T[t])+n[1]*(lo[1]+(y+.5)*cell[1]-T[t+1])+n[2]*(lo[2]+(z+.5)*cell[2]-T[t+2]))<=reach)state[idx(x,y,z)]=2;}
  // label the free cells by connected runs and decide each run once
  const stack=[];for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){const k=idx(x,y,z);if(state[k])continue;const inside=parity([lo[0]+(x+.5)*cell[0],lo[1]+(y+.5)*cell[1],lo[2]+(z+.5)*cell[2]])?1:-1;state[k]=inside;stack.push(x,y,z);
   while(stack.length){const cz=stack.pop(),cy=stack.pop(),cx=stack.pop();for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const nx=cx+dx,ny=cy+dy,nz=cz+dz;if(nx<0||ny<0||nz<0||nx>=N||ny>=N||nz>=N)continue;const j=idx(nx,ny,nz);if(state[j])continue;state[j]=inside;stack.push(nx,ny,nz);}}}

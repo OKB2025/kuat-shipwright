@@ -2136,6 +2136,10 @@ function engineShipState(s) { return JSON.stringify({...s,...(s.surfaces?{surfac
 const RENEW_WORK=6000,RENEW_QUIET=3000;
 // 2026-12-30 (user「重さに合わせて読み込み速度を下げる」, docs/pace-by-weight-2026-12-30.md) How fast a design of this weight may be worked out on a phone. What the page and a fresh Worker hold of it goes by its text and its guns; what is left up to PACE_PEAK is for
 // what the work lets lie, some 60 MB a second. ms: how long one Worker works before another goes on.
+// 2026-12-30: a Bellator with 1,087 guns is a file of 2.4 MB (it was 2 MB until then).
+const DESIGN_FILE_BYTES=8e6;
+// The draft holds a copy of its own for every gun, half a gigabyte for the 952 of a Subjugator (docs/great-guns-2026-12-30.md): on a phone the guns of such a ship come with its finished shapes.
+const DRAFT_GUNS=250;/* ★ */
 const PACE_PEAK=2000/* ★ MB: a page of an iPhone 17 Pro is ended at about 2,500; never more than this, on any device */,PACE_PAGE=1000,PACE_TEXT=110/* for a million letters */,PACE_GUN=.35,PACE_WASTE=.06/* for a millisecond */,PACE_LEAST=4000,PACE_LONGEST=16000/* ms */;
 // 2026-12-30 (user「落ちるメモリ量を計測してから端末によって変えるということはできない？」, docs/device-limit-2026-12-30.md) Safari tells a page neither how much memory the device has nor how much the page uses, so what a device bears is learned from what happened on it:
 // {limit: how high the work may go by the estimate of designPace; good: works that went well near it since it last moved; ok: the highest that went well since the page was last ended; bad: where that was, stage, at: when; times}. All in the MB of that estimate.
@@ -2523,14 +2527,14 @@ function clearPreview() {
   Gfx.clearPreviewCache?.(ship);
   if (!live.active) return;
   live.active = false; live.parts = []; live.fits = []; live.hide.parts.clear(); live.hide.fits.clear();
-  if (view) for (const k of ['preview', 'previewRef', 'previewFits', 'previewRefFits']) if (view.meshes?.[k]) { if (view.kind === 'compat') delete view.meshes[k]; else view.meshes[k].count = 0; }
+  if (view) for (const k of ['preview', 'previewRef', 'previewFits', 'previewRefFits']) if (view.meshes?.[k]) { if (view.kind === 'compat') delete view.meshes[k]; else if (view.drop) view.drop(k)/* 2026-12-30 its buffers too: they held up to 160 MB for nothing once the ship itself was drawn */; else view.meshes[k].count = 0; }
   requestDraw();
 }
 function previewDraft() {
   if (!view || !ship) return;
   if (typeof designCare === 'function' && designCare(ship) === 2) { bounds = editorDirectBounds(); fitCamera(eng.keepCam); return; }/* its finished shapes only */
   bounds = editorDirectBounds();
-  queuePreview('parts', ship.parts); queuePreview('fits', ship.fits);
+  queuePreview('parts', ship.parts); if (!(typeof heavyPage === 'function' && heavyPage() && ship.fits.length > DRAFT_GUNS)) queuePreview('fits', ship.fits);
   fitCamera(eng.keepCam);
 }
 // History edits also need immediate previews: a deleted or moved object must
@@ -5676,7 +5680,7 @@ function bind() {
   });
   $('#nameInput').addEventListener('input', e => { ship.name = e.target.value.slice(0, 40) || '無名艦'; updateName(); autosave(); });
   $('#fileInput').addEventListener('change', e => {
-    const f = e.target.files && e.target.files[0]; if (!f) return;if(f.size>2000000){toast('設計図は2MB以内にしてください');return;}
+    const f = e.target.files && e.target.files[0]; if (!f) return;if(f.size>DESIGN_FILE_BYTES){toast('設計図は8MB以内にしてください');return;}
     const rd = new FileReader(); rd.onload = () => importText(String(rd.result)); rd.readAsText(f); e.target.value = '';
   });
   window.addEventListener('keydown', e => {
@@ -8494,7 +8498,7 @@ function bindTitle() {
   });
   t.addEventListener('change', e => {
     const x = e.target;
-    if ('titleFile' in x.dataset) { const f = x.files && x.files[0]; if (!f) return; if (f.size > 2000000) { toast('設計図は2MB以内にしてください'); return; } const rd = new FileReader(); rd.onload = () => { if (importText(String(rd.result))) hideTitle(); }; rd.readAsText(f); x.value = ''; }
+    if ('titleFile' in x.dataset) { const f = x.files && x.files[0]; if (!f) return; if (f.size > DESIGN_FILE_BYTES) { toast('設計図は8MB以内にしてください'); return; } const rd = new FileReader(); rd.onload = () => { if (importText(String(rd.result))) hideTitle(); }; rd.readAsText(f); x.value = ''; }
     if ('titleZoning' in x.dataset) { titleState.zoning = x.value === 'parts' ? 'parts' : 'decks'; return; }
     if (['tL', 'tW', 'tH'].includes(x.dataset.sl)) renderTitle();
   });
