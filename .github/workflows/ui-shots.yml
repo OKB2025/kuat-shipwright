@@ -1,24 +1,24 @@
 # 画面の写真を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
-name: 画面の写真（一時、歩兵の乗車）
+name: 画面の写真（一時、任務の攻略戦）
 on:
   push:
-    branches: ['shots/infantry-rides']
+    branches: ['shots/mission-siege']
 permissions:
   contents: read
 jobs:
   shots:
     name: 写真 ${{ matrix.g }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        g: [republic, empire, cis]
+        g: [film, port, desk, en]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
       - uses: actions/checkout@v7
-        with: {persist-credentials: false, path: g, ref: claude/infantry-rides-2-2026-12-31}
+        with: {persist-credentials: false, path: g, ref: claude/mission-siege-2026-12-31}
       - uses: actions/setup-node@v7
         with: {node-version: 22}
       - run: |
@@ -27,4 +27,4 @@ jobs:
           cd g && sed -i 's/window\.__yard = {/window.__gd=s=>eval(s);window.__yard = {/' js/app.js && grep -c 'window.__gd=s' js/app.js && node scripts/update-asset-manifest.cjs | tail -1 && cd ..
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.g }} node s/.github/ui-shots/ride.cjs http://127.0.0.1:8765/
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=${{ matrix.g }} node s/.github/ui-shots/ms.cjs http://127.0.0.1:8765/
