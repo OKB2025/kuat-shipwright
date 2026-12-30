@@ -137,12 +137,12 @@
   },
   "arquitens_546": {
    "combat": {
-    "sha256": "41b6148cb22b55db91394c46d900fdd4e11c970ada3b602deff7b0dff038db9c"
+    "sha256": "56b6fbb176227697399d636ebe82ecd0328512237277e1f9e6d9617f90e07099"
    },
    "design": {
-    "sha256": "815c57e5289ce9536ccaefcad4d4fa78b3f90c24130f807a4424860a88b0a7ce",
-    "jsonSha256": "5ddb940800ea22201f2650e07043d8ebdd8c3c14c27f74d36b9c003e4b3f5296",
-    "blueprintSha256": "00968ae191100f2610b85d29c23c33e58dee92f62212d1db936c54e9b6caa26e"
+    "sha256": "aafaa81270c74365bcc6710d2670c8019297cdbffe8bbfea7f3706103860e4d2",
+    "jsonSha256": "c807cb081ab24d3cc0361d34625501bc4b05c14d09b54cea5551e36f60f7e34a",
+    "blueprintSha256": "46f6c64e70794b23f71071aaef4f8157298ad19ffc187cc84b90589915537597"
    },
    "listing": {
     "name": "Arquitens-class Command Cruiser (Type 546)",
@@ -870,16 +870,16 @@
   },
   "compellor": {
    "combat": {
-    "sha256": "fa8b903d90a8337d3d9180fc7d86006baa6870118bc44d6779876037bec0a705"
+    "sha256": "7f9d8cda346bb7e18075b5a6da499b697f13340e8adfb63f7e9d0518d73ea1cb"
    },
    "design": {
-    "sha256": "e0c3a0fb83abced5708ac641299d56a0ce466d5eef5ccd2eae889fc70a5c0a54",
-    "jsonSha256": "a018b4658ca5b50b7629f61fafb5c45aec52659983bf0b0ed289f60f695002c2",
-    "blueprintSha256": "910345cb3398ea0320be52f0b60ef46b581b0ad8a69a8c93007121834b0c19c3"
+    "sha256": "fd98703cc22ca1e83b3dbd05637c4cd85f68f8e300de6c54ca9ba6cc8993b211",
+    "jsonSha256": "22d98aed2f2b535f5c92690420bab8c876e548ba0cd42c5b8e455f53a9f34917",
+    "blueprintSha256": "30170c7cfbc119be060e51ba081c3810b9e691d5ad7a14934cb9f568a3482274"
    },
    "prepared": {
-    "sha256": "07704726a0d41c151f5c9e3ed4e5ecebd8345b8bda432175bcdf97e12b0916e1",
-    "jsonSha256": "7d534ca5f7c6458e78857db61c795fd3d4393ca14703a4a2437dd842b2955f73"
+    "sha256": "e02b5e586765f3d5a08fee39cd635003e35bca054d0e814989b81930a9b5184c",
+    "jsonSha256": "18ec087384cd170a7cdb821031ba0ac2565cc9ca013ad1603edfe66bd09e51ab"
    },
    "listing": {
     "name": "コンペラー級スター・クルーザー",
@@ -968,16 +968,16 @@
   },
   "dominator": {
    "combat": {
-    "sha256": "da9e07e603044ff922f851a5f80ac12bcaa0d72d70317b54a468abd4435f4896"
+    "sha256": "59218b32853188fd0e37510249c556bfe724916456d1ab1fe043a6257c6879c3"
    },
    "design": {
-    "sha256": "be0481b9489f04527cf2de8716a3ed7fce488c070f785f7149b820a75c80d85e",
-    "jsonSha256": "43aaa60e7aa509acedf019246d08cb7cf4a4ca0a6ffcdc56cd8f21781a1a1a2a",
-    "blueprintSha256": "154d0597e5e299596f02fb4299d97579287db59bd7aabc8fd7cf148a86cc156a"
+    "sha256": "7cbc43ac42d9c64f4bf44f74e8f40fe1d45a474da8caafc4715d87f942e31fcd",
+    "jsonSha256": "1a1d196b2b7c3df9fb71da361a30f4751f174fe0297a90e2c1ace4dbd4694aba",
+    "blueprintSha256": "70c09c30bacec47493df39eb9c07261b95294eaf234d35af4b4351eaf8fcb3ba"
    },
    "prepared": {
-    "sha256": "bfd70bc9dda524d448c4638a154655c884cf852462336cc8952040a6d53cc52b",
-    "jsonSha256": "3864fd31d91be4c3d1debdfdad58d4327b7ef22c135b47731e9a305c4e46e9ea"
+    "sha256": "0f9a47947c8be25fbcf85cf8cb2c958bcc6879a6ead18df4150517525347f3e0",
+    "jsonSha256": "f113a0b2e2c89994e39951f4f23e62dc9a53863e174240bf20dc5b43bf921883"
    },
    "listing": {
     "name": "ドミネーター級スター・デストロイヤー",
@@ -1006,12 +1006,12 @@
   },
   "dreadnaught": {
    "combat": {
-    "sha256": "38f0bc5c4b5e728ae8216ab21e631f56400b5ffa740e58fb7e560365b287ae6e"
+    "sha256": "bb06263a4da9d8f4d8aa72940a31d4783122960a9a06a1bf406aea852aa2186d"
    },
    "design": {
-    "sha256": "3fcb814e2426c11c250865d0b9c6e9afafc66a32d7a768a2e6272645999b7a0e",
-    "jsonSha256": "0515bbf0798957089a2bb8994cceb68e784c44f40b585754146088f17a934677",
-    "blueprintSha256": "f5c0c6336391f28173c3ebe25e00e3a48536b4180cc50d732cc1f80d6f22f9f4"
+    "sha256": "847793502ca01c5373124ba8859dc1fd2b0a8690e72f10cc7a2d0718955a5d63",
+    "jsonSha256": "b2e4ab6d8249f8bec686eed5f265a2e2fe33390c2305da4434ff965476162453",
+    "blueprintSha256": "744525bfb60a22823828485a2da897711fb7523f94bcefaa75247ac698647cf7"
    },
    "listing": {
     "name": "Dreadnought-class Heavy Cruiser (TIE/ln)",
@@ -1021,18 +1021,18 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "b11891a203ffe99826c0bbb6d692c8fb0022107ea23c23e203f2c30a3fe2dd57",
-    "jsonSha256": "cc0b0dcd8ab40ce794ec28796fc7678995c37b79db10d62e30315c5f2fd803f1"
+    "sha256": "21541f31bf0ab6c906a274ca435d8460f06c719a8ebb0c85297ec9cea574401e",
+    "jsonSha256": "0759bcea1253b1987745265307165ce1f6465113f28c9bdb9d928c02799a8a09"
    }
   },
   "dreadnaught_vwing": {
    "combat": {
-    "sha256": "b1f3644dcfb4a355bf8c6ebb16a68a2f861653fdc949a2ac1469aec954294f95"
+    "sha256": "1aec338e345d5abbf594ab460aed48939c5e3f583fe2f497cbeaba076e47ffc8"
    },
    "design": {
-    "sha256": "5f597fc911451148ca5528f9b171ad619a0c3759ad45ecb090ef0470779f4ef5",
-    "jsonSha256": "96037314c504ce2fa670d32c301a096a8414de82b93bfcd681dc01798ffb0fa3",
-    "blueprintSha256": "babeb2e1b8a84bd97675d979d80bd0ce7c3e5e952f011802d247f0ad7156158d"
+    "sha256": "c621579d17959e2bcee0e48c75d74d5dc0747b6003f4315003058a4c2e898c21",
+    "jsonSha256": "198e4674afd1848acadae2cd3ac63a789513a68b13e500c5babf4243c1e6a27a",
+    "blueprintSha256": "0af39669e6c6fc2ed2a2bebc1a2c6b904f9ee5a65be86cbca5a941c7cf5c0fe7"
    },
    "listing": {
     "name": "Dreadnought-class Heavy Cruiser (V-wing)",
@@ -1042,8 +1042,8 @@
     "craft": false
    },
    "prepared": {
-    "sha256": "2d715774b4ee028c6069844edc3d559b89ed0b795a5bbd92f0a00500ab34f1df",
-    "jsonSha256": "448272561d1bd68c4f9a87700da81ad2cdce1d0deb45d224d77117a0775ac55a"
+    "sha256": "67c5843de4213b0f7051f80772dcf91363f26ae9ea5c498c10c1b90a0f1f27dd",
+    "jsonSha256": "8bf3f9b00186e3e46897e6170aa2fbacfd9ceea8e5cf088823ffe00dade21953"
    }
   },
   "droch_boarder": {
@@ -1181,12 +1181,12 @@
   },
   "gladiator": {
    "combat": {
-    "sha256": "31bc9b60924bb2e17955a1700ca90bb945367f0666e4d6c9f40f020abd4503ad"
+    "sha256": "66698852860ad7fc912fb2ed5a25d8d7d2268d53616af6b24d05bb782747fa9e"
    },
    "design": {
-    "sha256": "b7b37fcac460e07ba9787e664a275cd942aec25bddc3ab78e6d3ce1bfb841c33",
-    "jsonSha256": "bd2a9635280b1a590cf73683de832330c484bf3b51fd704cbf3ac1fffe74701f",
-    "blueprintSha256": "255dda0f3c2e1b6af2623f129982e6acd621703db757b2ae279832ae14a208b9"
+    "sha256": "9b7f9ebb70ad8355bf05ee2b3f495b4486e4f638de3b18cfbd44943f07380ce1",
+    "jsonSha256": "6b898caf5171d7ce597703b33db590278486acb8a27d7acbd7343d4627ec75a7",
+    "blueprintSha256": "146bf51ec755eef1df4649f6091e8e0fa1121da4649a9cff144696d83affca4e"
    },
    "listing": {
     "name": "Gladiator-class Star Destroyer",
@@ -1484,16 +1484,16 @@
   },
   "impellor": {
    "combat": {
-    "sha256": "4d7a3e3202e2cf0da8f8c438135ddbc2e8249676fff9bb80d998a01a9f9d6da5"
+    "sha256": "4efc6d874fd8e0a4bb7e143521cd4978c23b3d8a2c1c05bc36e1578114481f1d"
    },
    "design": {
-    "sha256": "4aaeb34e260be5610b5d7a84a25ae54212309b3806463adebc7eec4122bf4b76",
-    "jsonSha256": "a5a714f887df85032e7b152be4831fdd361bcd721ecec63ff4a3212724ea6b5c",
-    "blueprintSha256": "6939aba685db924f08880c7505d0d1635fa4075c837d4d97af166ea1c0cc92b8"
+    "sha256": "2acf49234e13db9c8f74c9c495a71df71019a39de3223fd1144d00e5a2107f57",
+    "jsonSha256": "f0459d8bf8cbb0cf4f8e7ec93ca22d50c872dc2a3f5cf57acc7af4d622a8f28d",
+    "blueprintSha256": "c07af444c5a7a422a054258ba1841d9b4408c3983269fb62510e92791e43365d"
    },
    "prepared": {
-    "sha256": "701265af35c01d1015ffd7339e75efc7ce742d43c872ae7518902215b9aafb2c",
-    "jsonSha256": "46f4be4fac93de3b0868967ec9f924988b497741d8ef96a730d635f571be5646"
+    "sha256": "df2e1c166e9280d030dbea03aeefff16b56410f01dbf42c8edc0c2937d67f578",
+    "jsonSha256": "74b5df170f069dcb20f4e2c516ef08660699a13e04d04f289912e4ca20944a78"
    },
    "listing": {
     "name": "インペラー級フリートキャリア",
@@ -1505,16 +1505,16 @@
   },
   "imperial": {
    "combat": {
-    "sha256": "0fc42220e281afc138f63aefe857f2d74081b88806547ba9d66c64115de805c6"
+    "sha256": "072102824212ccc8961714f3b88cb53f9611ab577c173508c23f5bf398d096b9"
    },
    "design": {
-    "sha256": "22fcbcb944bf86af307af064002955e83a85e30ee18023d705858350ae28b7e4",
-    "jsonSha256": "c9afaa3e20e938d84021bb4552053afbbab4a845b1ea162b925a3625615ffff9",
-    "blueprintSha256": "773c2469858cb7a58a1d5ebe6a44476072f8f98e7986b502882a44ca09c5a278"
+    "sha256": "577dbe0aa924c7a9e0bdc04195f7d2a93d59f8ece26e0f4bb518850e09b70ada",
+    "jsonSha256": "be52846e5f499e84a157192556ea2681960f773f98da50e0249ccd1d99a3f1f0",
+    "blueprintSha256": "4dc954487044e4c946250277898e8064860f55613822bfb00d76295586fe9b8b"
    },
    "prepared": {
-    "sha256": "013ddbe28a04f348cea38680ef3255e06f2a9eb528ff705e3d8c2ece08f0098a",
-    "jsonSha256": "b1efaf287a88e6d2fd77b7d99d532ae3202179e0037526cf396bba8836b54883"
+    "sha256": "1a07186ca66ea46d87a539594ead78a7166dd210abdfa11f34dc02c6e3c42352",
+    "jsonSha256": "266dca93c7fd7ad54780382e9fe8fdb1db9f6d4e6d4bf59b05d611343257a181"
    },
    "listing": {
     "name": "Imperial I-class Star Destroyer",
@@ -1526,16 +1526,16 @@
   },
   "imperial2": {
    "combat": {
-    "sha256": "36e95ebe095e18e772e167504edc121f1ce4a07785b5efbc2be660f2227c965f"
+    "sha256": "306965591ee362a1d288d9b6ff6e0d8c99b9f3c33b30ae14eac6ff081358a6dc"
    },
    "design": {
-    "sha256": "e2ed7fb5c4ba22e21c2819cb115ba56168e250f15a64330a649638b323e4b096",
-    "jsonSha256": "09119d52a853d316ce2240e85146a0aa0062d9c9534f84facd8221188229e693",
-    "blueprintSha256": "53f15a9f29c5b4a17f94b5f398806ae66dbb47ce129209c71ae0ed8f104f130c"
+    "sha256": "9106fdf8f8ff5438009c420a18e6310b978a9c16aec5d4153e682bb2c7f2e06c",
+    "jsonSha256": "c27c1aad42e294289f3b6fea081cee1024a40ecf6bc72de563a55156a6421b66",
+    "blueprintSha256": "1248d40278a49b1269bbd4f0ec32696ae6281e13219685090739b5dabdbd1087"
    },
    "prepared": {
-    "sha256": "48f06dc0ad0627291e7309d82d49d4a88794600297f696c1d3402e36fa0cc87b",
-    "jsonSha256": "a20a5bde4d7d14d545695d72378ef29931f05dfcd3ee07c3411612dc98f4b0a5"
+    "sha256": "a253025665af087867b795efa70d64dfeb0a1be2e4fb3652d90800e22dd859a1",
+    "jsonSha256": "99e32ceea6d289c676d39af2f2b3c7bf597b4bfbaaf35e96610d238161d0c6fd"
    },
    "listing": {
     "name": "Imperial II-class Star Destroyer",
@@ -1677,12 +1677,12 @@
   },
   "kontos": {
    "combat": {
-    "sha256": "b820c8d1ed8a2cacb4bc4283a826e89eb44e16dc311ba20fcc420c366070174f"
+    "sha256": "48669ca1bee6a4ec14cb411653ca629c310baaad9055cce79590d22166ea1a80"
    },
    "design": {
-    "sha256": "e6e70546f60b84b2f757ce5485f2e39218d3ebaa942bcfc147137bca7cdf315f",
-    "jsonSha256": "7303d0cc7a8c0feb1c5e242537c4c084b5ee3f8d350c297557c761c14afe3cef",
-    "blueprintSha256": "2e3d7eba1c961955d26a389c8f3efe273e74edab0f91121b5f31ceaea5ae6516"
+    "sha256": "9551c7166f9942ee7c58ff5c05218584c9858bdbac38dff931703c49b10bcf3d",
+    "jsonSha256": "998c3e1ab2b862e8f88b56fd69becf2b42025eae8b047e567744bf77deeba822",
+    "blueprintSha256": "c7de135ab780c4beab0caa1877d8d42e35fc70a754e5c07537e87183c51770dd"
    },
    "listing": {
     "name": "Kontos-class Star Frigate",
@@ -1953,16 +1953,16 @@
   },
   "mon_mothma": {
    "combat": {
-    "sha256": "8381078030a959d1c04be373d77e600aa9f7066c5a80bd633abb2c68b1253121"
+    "sha256": "e52b023d2366ac995d0dda1e4ac0980fb0ba5a1fc4399a49804d9bb87944453c"
    },
    "design": {
-    "sha256": "edd22f078abd4067562c29cfac4a011c4917a27b1c5c7df38c39be25f4d3c962",
-    "jsonSha256": "fbb1ab2fdee8cc9e1454d86290fadf9964ce56c5219b3f2907b8f01ebaccdb05",
-    "blueprintSha256": "f2e4e52aeaf90e95177823bf04fdf67ca52456f4f09b116c1001d78808b706c9"
+    "sha256": "0d743f63e02d31dcd2b2d89195077e36e938a0e8acae3806725d5c0e523160da",
+    "jsonSha256": "041c873f20efcdb143282e374c26e635a6c518bd863e86b5ecc7988a2957a981",
+    "blueprintSha256": "6719244753f7b233c86c7c8c9a00a6d72c4b27c2e07e5886f26346f812b599ec"
    },
    "prepared": {
-    "sha256": "f46cbf5ba312ca91f712e47ac91449af0f4c100aa45fbae52c5010674d6a0812",
-    "jsonSha256": "db176c022446e62d2ecf56ae6ffb53ccf00c2f92e14fc5d5f7859d7fa454cab8"
+    "sha256": "4a4b4e89d8e768e5fd7790ed4e0eb6c61bacedccda75836852d185730530f396",
+    "jsonSha256": "3479681ecbc1bc070b72d9e9e9ab7361848faebfeadddf2be93f6f08758f7140"
    },
    "listing": {
     "name": "モン・モスマ（インペリアルII級、重力井戸内蔵）",
@@ -2039,12 +2039,12 @@
   },
   "nebula": {
    "combat": {
-    "sha256": "804316177c7ecaf492e3611127f42c3b3fe5ccf8bf4d2491bd26662b309482d3"
+    "sha256": "0b3dabb8bf51b1fdc7825784651d19dd955dea1af030ad3a69e862e47e17ce87"
    },
    "design": {
-    "sha256": "3ce27e462f7436de29020f77ec05fd4320a2289cea5274df9fad12c526bf515b",
-    "jsonSha256": "5a58bc5cc003693ed23ef95055f80111532b1fd249b470a1233ec6bd748787e8",
-    "blueprintSha256": "479be7921d826d9e83ea59b698a2724095e5f4c8be349664315a3eb26baf4d12"
+    "sha256": "d35616c75a853604ead1d330253bda64444e38b8590e57bd1ac8d38850fdc532",
+    "jsonSha256": "77ef8a1097838079dce6841e320fe7e9afcd0ea7a3519a2ca08e88b8048297c4",
+    "blueprintSha256": "8ee166603e1ad95f8475bd51869e068f1f4287dcdfb7a9b0bcde87f8d1018541"
    },
    "listing": {
     "name": "Nebula-class Star Destroyer",
@@ -2154,12 +2154,12 @@
   },
   "proclamator": {
    "combat": {
-    "sha256": "7f8cfe91487c68a3cb9779e838fa1fcf2e2191a6f1f159db6cac264b99a0a6fe"
+    "sha256": "9f703194b5dba6986eb2323e3d939bbb942de3cedf848c1bf2e76f54e6fca2a2"
    },
    "design": {
-    "sha256": "b1195fd41d518271fb5d232339a8b19b9de61f8b14e256f28255e5a8e6569d68",
-    "jsonSha256": "1605ec88a1d6d63ba2848593318879726e1ba5836d90b6cecdd1e2679bc43676",
-    "blueprintSha256": "0cd0996eeff6e9aab9e8670b1a8831ddf9cc91a08143878be8f06cb380caed97"
+    "sha256": "7c5194503597478d196046e4018315700c39f524ba28c5990a2f997e303df260",
+    "jsonSha256": "0383e563aec3271cb3261ee3e98ada8603ef04157a70b3d3deb8f3956c1fb547",
+    "blueprintSha256": "dc452d2d7c052cfe44a0c04e88e3751007f5736a299c82b9b6ffcd6795293c29"
    },
    "listing": {
     "name": "Proclamator-class Star Frigate",
@@ -2171,16 +2171,16 @@
   },
   "procursator": {
    "combat": {
-    "sha256": "f077be141819a2ba35f4697a7f2e3eda13a6820a2ec43a94f407dc22aeddc5da"
+    "sha256": "651f8a4d4c8ab8dcfba079a66d46fb9af22586f52604489cead751139deef664"
    },
    "design": {
-    "sha256": "1b70ae3aa38dd68b30de617e72bbd927ce726e83b17167e410cbd8606361eb96",
-    "jsonSha256": "cb2157a12eafd3a06e7f54f03ebd2043e920c9c2ed04e508469e046471322633",
-    "blueprintSha256": "0888dbe5fcfe5f3c8ca05eec8ddc3a90b59b926b046a5dd072632e951f0217a9"
+    "sha256": "2faf312fe4994b3bd29494e9451d7f25547398d5bf19a766869fde91fe23b1f8",
+    "jsonSha256": "7e52677b3c4a2dc29f0da9eacc8c23f71971abb9d05dec4a2a9e926d9bf59896",
+    "blueprintSha256": "a8b0a583686c14c5c970b145bec828dbda777ec3271cd973b5925be7444fc52c"
    },
    "prepared": {
-    "sha256": "2ef31bab112f49c79723ac1a60ef0ab564a195af1cbc585055f40551d1394fcb",
-    "jsonSha256": "89c4522638d0164dea18a6876e165c513336dfca143c10064ac4a385a29a811c"
+    "sha256": "d40dec23ce3b7dd0dbde904cc19623f6946aa48fdedc40252e3c40baa271bdb9",
+    "jsonSha256": "e320aa9c93e0fc0873d37a8ebe8c883993f6ccec895b2bdc95b5e122e39ee394"
    },
    "listing": {
     "name": "Procursator-class Star Destroyer",
@@ -2213,12 +2213,12 @@
   },
   "provocator": {
    "combat": {
-    "sha256": "c1035378461bf30425ba197e64dda09467cc2cbaf98cb54e297e41d70a113c1a"
+    "sha256": "da6c184a345418e1432691a4fb3d9325ccb3fc5e6f752da1d6545b01d179a877"
    },
    "design": {
-    "sha256": "f49942863288fd1f95afea422a24289728f54e10ab0bd11ef2d27e1cb695e7c7",
-    "jsonSha256": "0f3d810477d6283caa72cb25a5ab8f4e3bcd7ff4e68f2cc270c78f6530c4ac2e",
-    "blueprintSha256": "0626b13b294c8926f7cd9dabca97892decdc9ae65a80a6a3f18ce46cc6cab48c"
+    "sha256": "9d5ef74663517cf332a0baaa449273ccd708b8179199904bc1f67545045e55a0",
+    "jsonSha256": "48c36ae931585939ee564b4aa8b567d108bf308e72587df64a41a1c8670bea18",
+    "blueprintSha256": "d90d2a2d5e63bbbf26fc0b1cb381187b6f0dfa691b8f27d7817024c501c55ae5"
    },
    "listing": {
     "name": "Provocator-class Star Destroyer",
@@ -2272,12 +2272,12 @@
   },
   "republic_sd": {
    "combat": {
-    "sha256": "7a7196d71618caefa89584b78584dda80c0a84c1b7f4c8a9935eb43afc56c5ab"
+    "sha256": "aab4f564c57c366ada018b8db0a0e9c1d8e9e09c6a8ce3224e5c67542d33dfed"
    },
    "design": {
-    "sha256": "599e34e54a499edcc9c998540fb5f41d07aff6fdc5d7ab625e284f6a630004c8",
-    "jsonSha256": "197926cf7a1b83248d43e0df423f523723af9f2f564ff727e6a9578b1713a77f",
-    "blueprintSha256": "1153b44c47535f46519e8694f12654ba658c92fe8987b4e28107132b85cb9ad1"
+    "sha256": "fb66b98b25f27b21e2dba6838dcb4e08dbd5ef57f668c1f8e332191444c41802",
+    "jsonSha256": "9f685c6a152fd9a2aa7c375e29fa0e9fdf361f2fdcfc1ea70911012c1ad233b2",
+    "blueprintSha256": "35d7f97b51961d86293253e397cb9b374b27a2720c414ddc6a71def4871bbe77"
    },
    "listing": {
     "name": "Republic-class Star Destroyer",
@@ -2372,16 +2372,16 @@
   },
   "secutor": {
    "combat": {
-    "sha256": "33d74872388c3b4676086df2fc58ac72e93224e30bb8606b60af6034814af794"
+    "sha256": "0e5686d01ba8a972ea3e1708d815c44a0e7a04a3634e3efa30de45c668b2afd2"
    },
    "design": {
-    "sha256": "a60b7fbb15b84e4106910481ea997a2d3ae348359f12806b3fa39a1c5644a5f3",
-    "jsonSha256": "add559154b66d1b97edf97abeec3c70f3a0b2772b5a29706407a6d634971de40",
-    "blueprintSha256": "35d296e61c162bf5af25375ff83f93b724d7f602246d8927567d0425c75abdc9"
+    "sha256": "527fb209609b9ac5c41373ccc42b9f6614cc14cf3614a0928664e3a651f1e02b",
+    "jsonSha256": "83cec019bedf007b578e75df6d9abd09aa1bca1b4076ba189bb3bd0fb41d5e41",
+    "blueprintSha256": "422d5504522926af01a9065ee6b5a0503661d82460940874be01dfce623680ad"
    },
    "prepared": {
-    "sha256": "bd6a44708d32c5da8068581274ee44e710ac983951fee8e5656d29aeeceecc9d",
-    "jsonSha256": "c69a36d561066cfa5b77b333cbcab28bc31d7a7656d49ebc44f494e32b22068d"
+    "sha256": "d73b8e7a52d5b666e58f935c3c312ad2f09fe734fc739c0f6a619d1967b25415",
+    "jsonSha256": "a6ae42c71a26217935469828fecaf4bcb5c172da4c311d4941a699c67c8933bd"
    },
    "listing": {
     "name": "Secutor-class Star Destroyer",
@@ -2647,16 +2647,16 @@
   },
   "tector": {
    "combat": {
-    "sha256": "3f935630058356bc9b3f1f7cc88b56c92abf0b4f5f73afd3d87622b759deac47"
+    "sha256": "6f9fbee2b42a6ecabdf38e4d4292b657dae0a69b7aa3b39555ecf152d0f286cc"
    },
    "design": {
-    "sha256": "98523eb3686b5c89e2c750a027f03c5d07c44b6fd9359d3f97cbaf6366bf7489",
-    "jsonSha256": "3026f9e4aa39ae0a409a2a8b220567ef64c60c3b821062acc1a5c2510dcdeccf",
-    "blueprintSha256": "15c0bafbc0b5c029b97ef6914bcf7fe5fb5cf34cc508594b432cc3a1a7918cbf"
+    "sha256": "b0a4c70c77436312275ce91192f0b325ebe95296122f8257845f8e7daf547790",
+    "jsonSha256": "ec65ba82b6a08c4994d0ef4cc972bd354139f656713fd3596c77f9e7ed468943",
+    "blueprintSha256": "1dd584986cf5c831bab63d81f004776f4fead918ca39f7bff1e1eeb62aba978d"
    },
    "prepared": {
-    "sha256": "615ec0218f02f606fdccaabdbddce59d458af4c6e6d2381d09b5f294f86a421c",
-    "jsonSha256": "fc33242ed43904797ad3b02db2ccb9ed37de1b7077bd1fd44d834b60b73bd7c8"
+    "sha256": "f6da21644ff3d59948ef1440bf35a58385b7266673b8fe4ec92606047d945dea",
+    "jsonSha256": "d29c2ea9faffd830e815d6bf59efa673f92427b7e86cabd34e20c0b26d791d11"
    },
    "listing": {
     "name": "Tector-class Star Destroyer",
@@ -2770,12 +2770,12 @@
   },
   "ton_falk": {
    "combat": {
-    "sha256": "bcc9e0e317a31e736c49d167798a151c781802d59aa0d114be823f951a1991b0"
+    "sha256": "6dfcd86c8fbc1c2fafdd980a25d77ac3c93b9d8afa1fa74a3512ebc31b58e0b5"
    },
    "design": {
-    "sha256": "3b5b5fcff8eccc22e736a324a78fdbde560f00e733f9240793d88ab8f15db575",
-    "jsonSha256": "3172f03bfc3fbbd497a39ef7d804ba934d1f971d67caa60e4a6fd11a0b53740d",
-    "blueprintSha256": "8c64e979d209b6c057d3f8e3a67d9ceb37986dd947948e36f1ac185242f36018"
+    "sha256": "88336be6068e39484f24d8a5a1c0f2d9ac6c724295325b61cd7ad3e21b880e97",
+    "jsonSha256": "50f1503ff58a82eb86b6d2ccb52c6bc80d86d510c7a0562bf20b7417296ab998",
+    "blueprintSha256": "e0fe7f3a873d59bd88dd34efa8096ff68d2435e39bd1d1ff4da2d38259c5e521"
    },
    "listing": {
     "name": "Ton-Falk-class Escort Carrier",
@@ -2895,16 +2895,16 @@
   },
   "venator": {
    "combat": {
-    "sha256": "a49a3af8c0d444cc20c1cdd9492a98108823096f8631894f5366f2b5256c8c38"
+    "sha256": "ae4a845117913f443f007ac861a11b3ec110cb35a876452551988b87364c451f"
    },
    "design": {
-    "sha256": "ef32798c6d02e5ccd9fcb495c64faf1ad1a571d21c37bb74fbf3267130cbbadd",
-    "jsonSha256": "2d7fa3644a8a170123f783fc5e053cda8a57436d0ee3489bc85c115366361bad",
-    "blueprintSha256": "eb1e388b3afd9117b90afab0b4e0e112630b188fe8e37bbb096d8263f7bab202"
+    "sha256": "3ea1311a5a4ef2bd6ce531211253d12638898701f8f78dfaa7d7809f2bbfda4d",
+    "jsonSha256": "9c34010d39d64779611b578c0a001c5b6d2779fa241016ad605975fb0a4be2ea",
+    "blueprintSha256": "f5c0a3b66a94973c3d2927cfb461c88b9c0c4f6c54c94fd3ff3869e1ae3b43b3"
    },
    "prepared": {
-    "sha256": "a8e8de79ca8b530d0d5f14ae589ab800c757b3b376514a8a5e60bb49e5408be0",
-    "jsonSha256": "d8a8f78977b44a72efb8ffefd38a55e037ed354170cb1358d0345788c993b9cb"
+    "sha256": "7a30b67a9812f3663df916fca9a3e9ca90d67a72d93a29a33c635a61fae46978",
+    "jsonSha256": "44a61dc0df1c44fb9f1667cf1aab4ff8f6c4f5c44a820966382604418c81c761"
    },
    "listing": {
     "name": "Venator-class Star Destroyer",
@@ -2916,16 +2916,16 @@
   },
   "victory": {
    "combat": {
-    "sha256": "c09f10ee54dd576bba5492dd6799459f57098873ba60ede74fea9fdbb67acec7"
+    "sha256": "864d9cdd37e23ce5df10ea1110646fc46328aabe7ac05282929b8665bf1f8e43"
    },
    "design": {
-    "sha256": "7b4a160a91c6796f779b99dcffa283d27680e4645dea4fb98ef6795b14d55101",
-    "jsonSha256": "fb6268577b912de1a3d0b3b1190b89d269fd2f71c08b6b7ddee1c6f3a0c0ebe2",
-    "blueprintSha256": "d8dbc4728ed2c128fe9c64d739556de48e408d4c29ab1a6d610f37c5c4f02c30"
+    "sha256": "377c7af50e0a81c3e77b91acaa1c7c64a646c904e172b544c7057e7dc23aa917",
+    "jsonSha256": "8145a186dc89ce7c0e663fc444d5ff8d36f947b218c36c217f8e312a083af57c",
+    "blueprintSha256": "2d12ff161f0864e774a63271a70e7f79b18c71716b209c229781c09d55014663"
    },
    "prepared": {
-    "sha256": "78316acec1e469e5e6c3b97e6bbb885e3e78a0bac9aa01f52bfb6af6e63dea24",
-    "jsonSha256": "0bd7ef26b12a41ec6da14bc9b3dbed7cd77598a1f38cda27b41012204897598b"
+    "sha256": "7214cfe256938402b82b0606d7cd581efc726d9c7ca9dec34f76a34b752d9203",
+    "jsonSha256": "cea791152a105aa00035d21c6e741865351585b69cae2ff5cabe4fac9e6e9fb2"
    },
    "listing": {
     "name": "Victory-class Star Destroyer",
