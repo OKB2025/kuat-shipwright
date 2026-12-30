@@ -28,6 +28,10 @@ test('a battalion that is worn is relieved by the one the plan names, and one th
  // (both in front hold their strength for now: the reserve is not called for by that)
  wear(s, 1);wear(s, 0);s.go(12);assert.equal(team(s, 1).st, 'fight', 'it stays');assert.ok(['next', 'out'].includes(team(s, 0).st), team(s, 0).st);assert.equal(team(s, 2).st, 'fight');assert.equal(team(s, 2).goal, team(s, 0).k);
 });
+test('the reserve goes in for the worst worn, who comes out for it; one that has been out before and lost little since fights on beside it', () => {
+ for (const rested of [null, .15]) { const s = siege();s.go(700, () => team(s, 3)?.us.length && s.sd.tasks && Object.values(s.sd.tasks).some(t => t.act === 'go'));for (const u of s.b.units) if (u.side === 0 && [0, 1].some(bi => u.team === team(s, bi).k)) { const keep = Math.floor((u.n + u.pending) * .2);u.n = Math.min(u.n, keep);u.pending = 0; }
+  for (const bi of [0, 1]) { team(s, bi).rested = rested;s.D.rules.set(team(s, bi).k, {act: 'swap', worn: 0}); }/* (nobody is relieved for being worn alone) */s.D.st = 'even';const fresh = () => [2, 3].map(bi => team(s, bi)).find(t => t.st === 'fight' && t.goal);assert.ok(s.go(30, fresh), 'in it goes');const low = s.D.teams.get(fresh().goal);assert.ok(low);assert.equal(['next', 'out'].includes(low.st), !rested, `${rested} ${low.k} ${low.st}`); }
+});
 test('an escort stays by the supplies; a role changed in the plan is taken up while it goes on', () => {
  const s = siege(P => { P.roles[0].role = 'escort'; });s.go(700, () => team(s, 3)?.us.length);assert.equal(team(s, 3).st, 'guard');const P = plain(G.planOf(s.w, 0));P.roles[0].role = 'reserve';assert.ok(G.planSet(s.w, 0, P));s.go(4);assert.equal(team(s, 3).st, 'wait');P.roles = [];assert.ok(G.planSet(s.w, 0, P));s.go(4);assert.equal(team(s, 3).st, 'fight');
 });
