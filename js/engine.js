@@ -1474,9 +1474,10 @@ async function fleetJob(job) {
     // editor: repacking its native graph/catalogue would repeat expensive work.
     const shown = lastStats?.profile && lastStats.gen === shipGen ? lastStats : shippedStats?.gen === shipGen && shippedStats.f.profile ? {S: null, displayStats: shippedStats.f.displayStats, profile: shippedStats.f.profile} : null;
     // (the records of calculations that a design carries are no part of what it is: the page has the shipped ones before the Worker has made its own)
-    const bare = d => JSON.stringify({...d, doctrine: undefined, structuralMaterial: undefined, armoredMaterial: undefined});
+    const bare = d => JSON.stringify({...d, name: undefined/* 2026-12-30 the page tells the Worker of a new name with the next edit alone: the ship is the same */, doctrine: undefined, structuralMaterial: undefined, armoredMaterial: undefined});
     const here = !rec && djson && ship && shown && (job.made || bare(C.serialize(ship)) === bare(job.design));
     if (job.keptOnly && !here && !(rec?.profile && rec.displayStats && rec.serial && (job.statsOnly || (await diskGet('g|' + rec.cacheId + (job.trial ? '|t' : '|m')))?.identity === JSON.stringify(rec.serial)))) { post({type: 'fleet', id: job.id, src: 'none', ms: now() - t0}); return; }
+    if (here && !job.made && typeof job.design.name === 'string' && ship.name !== job.design.name) { const was = ship.name, name = ship.name = job.design.name, called = o => o && o.name === was ? {...o, name} : o; Object.assign(shown, {S: called(shown.S), displayStats: called(shown.displayStats), profile: called(shown.profile)}); if (shown.profile?.craft?.name === was) shown.profile = {...shown.profile, craft: {...shown.profile.craft, name}}; if (shippedStats?.f?.profile && shown !== lastStats) shippedStats = {...shippedStats, f: {...shippedStats.f, displayStats: shown.displayStats, profile: shown.profile}}; }
     if (here) {
       // 2026-12-30 lean (a phone's trial of the design on the screen): the model is made from the editor's own ship and answered, and nothing else is: no packed copy of the ship's caches, no second model, no record on the
       // device (each a copy of all of it, made while the trial loads). The next trial makes the model again, a few seconds.
@@ -1863,7 +1864,7 @@ async function makeApart(payload, pace) {
   } catch (e) { if (!lost) throw e; console.warn('a design could not be made by several Workers:', e.message); w.terminate(); return request('fleet', {...payload, slim: true, whole: true}); } finally { w.terminate(); }
 }
 function request(type, payload = {}, transfer) {
-  if (type === 'fleet' && heavy && payload.design && mode === 'worker' && !payload.picture && !payload.lean && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => makeApart(payload, pace)); making = r.catch(() => {}); return r; } }
+  if (type === 'fleet' && heavy && payload.design && mode === 'worker' && !payload.picture && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => makeApart(payload, pace)); making = r.catch(() => {}); return r; } }
   const id = nextId++;
   const operationKey = JSON.stringify([payload.designId, payload.operationId]), cancellation = placementCancellations.get(operationKey) || 0;
   return ready.then(async () => {
