@@ -2096,6 +2096,23 @@
     "craft": false
    }
   },
+  "novator": {
+   "combat": {
+    "sha256": "8908a56fe2ac798dd4ed939593d818342ff2fe19479991ec921625216e8eb55e"
+   },
+   "design": {
+    "sha256": "fb71023679d8679853d27134de597dde45ea98cc62307fa8158a171e99a68682",
+    "jsonSha256": "daf9c5de132422b067a3ad1f3096d5bdc21c0b52cb5f8db87b1f95edbd7b6d2a",
+    "blueprintSha256": "cfaa777910d85925407e98b59acfdf765135fe89b040eeb6639bb7d94b849201"
+   },
+   "listing": {
+    "name": "Novator-class Mobile Dockyard",
+    "faction": "empire",
+    "len": 3107,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "nu_shuttle": {
    "design": {
     "sha256": "e260acc00e3455b8ba7bc5b94ece08f5e1937963cefed9129cece90f54c2cd3f",

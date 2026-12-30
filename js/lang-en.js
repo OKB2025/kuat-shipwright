@@ -6742,7 +6742,7 @@ root.KS_EN={
   "地上車両と艦、シャトル、民間船の設計の参考：": "Ground vehicle, ship, shuttle and civilian ship designs based on: ",
   "次の設計は、作者の許可を得て、サイトに掲載された画像をもとに作っています。": "The following designs are modelled from pictures on the site, with the author's permission.",
   "地上車両：MAVr A7 ブロードソード、HAVw A6 ジャガーノート、AT-SP など。": "Ground vehicles: MAVr A7 Broadsword, HAVw A6 Juggernaut, AT-SP and others.",
-  "艦：レイダー II 級、ヴィジル級、マローダー級、ネビュロンB護衛フリゲート（帝国版と新共和国版）、Immobilizer 418（インターディクター級）、ネビュラ級、ヴィンディケイター級、エンフォーサー級、ドミネーター級、プロクラメイター級、コンペラー級、インペラー級、コンソリデーター級、MC70スター・クルーザー、アーキテンス級。": "Ships: Raider II class, Vigil class, Marauder class, Nebulon-B escort frigate (Imperial and New Republic), Immobilizer 418 (Interdictor class), Nebula class, Vindicator class, Enforcer class, Dominator class, Proclamator class, Compellor class, Impellor class, Consolidator class, MC70 Star Cruiser and Arquitens class.",
+  "艦：レイダー II 級、ヴィジル級、マローダー級、ネビュロンB護衛フリゲート（帝国版と新共和国版）、Immobilizer 418（インターディクター級）、ネビュラ級、ヴィンディケイター級、エンフォーサー級、ドミネーター級、プロクラメイター級、コンペラー級、インペラー級、コンソリデーター級、ノベイター級モバイルドック、MC70スター・クルーザー、アーキテンス級。": "Ships: Raider II class, Vigil class, Marauder class, Nebulon-B escort frigate (Imperial and New Republic), Immobilizer 418 (Interdictor class), Nebula class, Vindicator class, Enforcer class, Dominator class, Proclamator class, Compellor class, Impellor class, Consolidator class, Novator-class Mobile Dockyard, MC70 Star Cruiser and Arquitens class.",
   "シャトルとガンシップ：シータ級など一部。": "Shuttles and gunships: some of them, such as the Theta class.",
   "民間船：": "Civilian ships:",
   "リパブリック級の格納庫も、作者の許可を得て、サイトに掲載された画像をもとに作り直しています。": "The hangar of the Republic-class example has also been remade from pictures on the site, with the author's permission.",
@@ -16201,6 +16201,27 @@ Object.assign(root.KS_EN.terms,{
  "部屋を作っています…": "Making the room…",
  "部屋を出ています…": "Leaving the room…",
  "部屋を開いています…": "Opening the room…",
+  // 2026-12-30 docs/dock-parts-2026-12-30.md
+  "ドッククレーン": "Dock Crane",
+  "艦をつかんで支え、荷を渡す腕。壁や格子の面に据え、腕の長さ、太さ、関節の数、曲げ方を選びます。届く距離、つかめる荷、使う電力は大きさから決まります。": "An arm that grips and holds a ship and hands it its loads. It stands on a wall or on a lattice; choose the arm's length, thickness, number of joints and how far they are bent. Its reach, the load it can hold and the power it draws follow from its size.",
+  "ドック用の格子": "Dock Lattice",
+  "艦を囲む作業用の格子。長さ・高さ・目の細かさを選べる": "A working lattice round a ship. Its length, height and mesh can be chosen",
+  "この構造物を格子にする": "Make this structure a lattice",
+  "長さと高さに骨組みを張ります。幅は骨の奥行きです。重さと当たり判定は骨だけで、間は通り抜けられます。": "Bars are laid over its length and height; the width is the bars' depth. Only the bars weigh and are struck, and craft can pass between them.",
+  "目の大きさ（m）": "Mesh size (m)",
+  "骨の太さ（m）": "Bar width (m)",
+  "縦 {0} 段・横 {1} 目（{2} m）": "{0} rows, {1} columns ({2} m)",
+  "この構造物は格子にできません": "This structure cannot be a lattice",
+  "クレーンの腕": "Crane arm",
+  "腕の長さ": "Arm length",
+  "腕の太さ": "Arm thickness",
+  "関節の数": "Joints",
+  "関節の曲げ": "Bend of the joints",
+  "腕の傾き": "Lean of the arm",
+  "{0} か所": "{0}",
+  "届く距離 {0}・つかめる荷 {1} t・運ぶ量 毎秒 {2} t・働く時の電力 {3}": "Reach {0} · holds {1} t · moves {2} t a second · draws {3} while it works",
+  "絵は止めている時の姿です。つかめる荷と運ぶ量は、腕の太さと長さで決まります。": "The drawing shows the arm parked. The load it holds and what it moves follow from its thickness and length.",
+  "タップした面に足を据えます。壁、天井、ドック用の格子の面に置けます。向きは置いた後に回転で変えます。": "Its foot is set on the face you tap: a wall, a ceiling or a dock lattice. Turn it with the rotate tool afterwards.",
  "リング型クレーン": "Ring Crane",
  "造船台の艦を囲む輪。内側へ腕が伸びる構造物": "A ring round the ship on a slipway: a structure with arms that reach inward",
  "造船台の腕": "Slipway Crane Arm",
@@ -16779,5 +16800,16 @@ Object.assign(root.KS_EN.messages,{
  "艦の構造物に付ける設定です。押すと「構造物の区画」へ案内します。": "A setting of the ship's structures. Opens \"Structure Zone\".",
  "「構造物の区画」で「{0}」を選んでください": "Choose \"{0}\" under \"Structure Zone\"",
  "艦の構造物をタップして「編集」を開き、「構造物の区画」で「{0}」を選んでください。船体の一部だけにするときは、中に小さな構造物を置いてから選びます": "Tap a structure of the ship, open \"Edit\" and choose \"{0}\" under \"Structure Zone\". For only a part of the hull, first put a smaller structure inside it"
+ });
+})(typeof window!=='undefined'?window:globalThis);
+// <mobile-dock-2026-12-30> ships under a mobile dock's cranes
+(function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
+ "{0}：{1}に入った。クレーンで補給を受ける": "{0}: in {1}; its cranes hand over supplies",
+ "{0}：{1}での補給を終えた": "{0}: resupplied at {1}",
+ "{0}の補給物資が尽きた": "{0} has no supplies left",
+ "{0}：補給のため{1}へ": "{0}: making for {1} for supplies",
+ "{0}：{1}が行動不能になり、補給が止まった": "{0}: {1} is disabled; resupply has stopped",
+ "入渠：{0} / {1} 隻（{2}） · クレーン {3} 基 · 補給物資 {4} t": "In dock: {0} / {1} ({2}) · {3} cranes · Supplies {4} t",
+ "入渠：{0} / {1} 隻 · クレーン {2} 基 · 補給物資 {3} t": "In dock: {0} / {1} · {2} cranes · Supplies {3} t"
  });
 })(typeof window!=='undefined'?window:globalThis);

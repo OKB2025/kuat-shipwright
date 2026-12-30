@@ -637,6 +637,12 @@
    "source_sha256": "318fc5cb26a749dc0bee9c5140b6029ac6f102b67e9825432c33fcba0bdba010",
    "source_bytes": 1410651
   },
+  "novator": {
+   "file": "assets/source/examples/novator.json.gz",
+   "gzip_sha256": "ae73b8b341fe01618e5f2b3ee8fd8226d0fcc5be748a667b25e56759a14fa00d",
+   "source_sha256": "1bf6d928ed46c43ed8b945a5ed82c4fc372b01c88ae6c36cce8b16ab41b786a2",
+   "source_bytes": 298268
+  },
   "nu_shuttle": {
    "file": "assets/source/examples/nu_shuttle.json.gz",
    "gzip_sha256": "828bc5993711db7df35e0d7a8cb412ac387e88120872cb50ecd249719d06705d",
