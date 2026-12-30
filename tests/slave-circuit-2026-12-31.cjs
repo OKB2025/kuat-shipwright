@@ -86,3 +86,23 @@ test('a design without the part is as it was',()=>{
  const u=C.fleetUnit?C.fleetUnit('x',BASE,J(data.designs[BASE]).p,0):null;if(u){assert.equal(C.circuitStep([u]).length,0);assert.equal(u.linked,undefined);assert.equal(u.unled,undefined);assert.equal(C.circuitSilent(u),false);}
  const kinds=C.modelKinds(),before=kinds.replace(',slaveCircuit','');assert.notEqual(kinds,before);assert.ok(C.profileModelKey(before),'the stored rows made before this part keep their key');
 });
+// The Katana type (the Republic's Dreadnaught with an old circuit), as shipped.
+const zlib=require('node:zlib'),fs=require('node:fs'),raw=k=>JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'assets/source/examples',k+'.json.gz'))));
+test('the Katana type: the Dreadnaught as it was, but for the circuit, its heat and the dark hull; about 2,200 aboard',()=>{
+ const base=raw('dreadnaught_vwing'),strip=d=>{const parts=d.parts.filter(p=>p.k!=='slaveCircuit'),{name,nextId,paint,deckHeatM3,...rest}=d;return JSON.stringify({...rest,parts});};
+ for(const [k,role] of [['katana','master'],['dreadnaught_katana','slave']]){
+  const d=raw(k);assert.equal(strip(d),strip(base),k);const x=d.parts.filter(p=>p.k==='slaveCircuit');assert.equal(x.length,1);assert.equal(C.circuitId(x[0]),'KATANA');assert.equal(C.circuitRole(x[0]),role);
+  const p=data.designs[k].p,b=data.designs.dreadnaught_vwing.p;assert.ok(p.crewNeed>2100&&p.crewNeed<2300,k+' '+p.crewNeed);assert.ok(b.crewNeed>15000);assert.deepEqual(J(p.circuits),[{form:'old',id:'KATANA',role}]);
+  assert.ok(Math.abs(p.mass/b.mass-1)<.01);assert.equal(p.guns?.length,b.guns?.length);
+ }
+ assert.deepEqual(J(C.circuitMissing([data.designs.dreadnaught_katana.p.circuits])).filter(Boolean),['KATANA']);assert.deepEqual(J(C.circuitMissing([data.designs.dreadnaught_katana.p.circuits,data.designs.katana.p.circuits])).filter(Boolean),[]);
+});
+test('a droid crew: the same posts, two in a hundred people, no quarters for the rest; kept with the design, none unless chosen',()=>{
+ const of=kind=>{const d=C.deserialize(raw('dreadnaught_vwing'));if(kind)d.crewKind=kind;return d;},a=of(),b=of('droid'),A=C.computeStats(a),B=C.computeStats(b);
+ assert.equal(A.crewDroids||0,0);assert.equal(A.crew,B.crew);assert.ok(Math.abs((B.crew-B.crewDroids)/B.crew-.02)<.001);assert.ok(B.crewOfficers<=B.crew-B.crewDroids);assert.equal(A.cost,B.cost);
+ assert.equal(C.deserialize(J(C.serialize(b))).crewKind,'droid');assert.equal('crewKind' in J(C.serialize(a)),false);assert.ok((B.habit??1)<=(A.habit??1));
+ for(const k of Object.keys(data.designs))assert.ok(!data.blueprints?.[k]?.crewKind,k+': the shipped designs keep their people until the user chooses');
+});
+test('the screens: the setup, the sortie and the missions all ask for the master',()=>{
+ const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');assert.ok((app.match(/voyCircuitWhy\(/g)||[]).length>=5);for(const s of ['data-circuit-id','data-circuit-role','data-crew-kind'])assert.ok(app.includes(s),s);
+});
