@@ -3081,6 +3081,27 @@
     "sha256": "14772b4ebafe849e76699c6862f5e1304172fbba6828a4472ac1d4a259f576af"
    }
   },
+  "turbulent": {
+   "combat": {
+    "sha256": "ee532cf09979595d9a0ef3f3305568bdb877eb56f404bdb8b2193b9210498614"
+   },
+   "design": {
+    "sha256": "a4bd81ba7ccf85402a67b0ad3d0abe81badd3d65c42b7db9ef576994348a03e9",
+    "jsonSha256": "f0ad3f892d22c74b633b6ebbec976305b2109b04abad4fa4d10e44b347750f74",
+    "blueprintSha256": "2225f4af028d56a85ba905f9157e5c0675e7fd3e8e9ebf255b542f96abda5aa7"
+   },
+   "prepared": {
+    "sha256": "a945335f912889add9eb2d818008d4781d28f24cf4df072dcb0137f7d39971a1",
+    "jsonSha256": "445e7f57349d334341153eb399791b390f4b8d509634ad79e2c0547ed189bb5c"
+   },
+   "listing": {
+    "name": "タービュレント級スター・デストロイヤー",
+    "faction": "empire",
+    "len": 1402.979,
+    "cls": "スター・デストロイヤー",
+    "craft": false
+   }
+  },
   "tx_130": {
    "design": {
     "sha256": "ab6fd3ca850404f64ed585875cce704286b733aa32ad772303f183d049a1d691",
