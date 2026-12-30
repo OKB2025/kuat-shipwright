@@ -26864,7 +26864,7 @@ function gdSetupRender() {
 // 2026-12-27 What an attack from the air hangs on (Ground.AIR; docs/air-assault-2026-12-27.md).
 const GD_BASE = '帝国陸軍は、敵前へは降りない。先に降りた部隊が取った場所を拠点にし、段列と指揮所を置いて、そこから6×4 kmの戦場へ車両で進む。敵は待ち構えている。段列は弾と蓄電を補い、壊れた車両を直す。指揮所を失うと、新しい命令が届かない。';
 const GD_AIR = '空から降りる作戦の成否は、制空権、防空網、奇襲で変わる。制空権がないと降下中に戦闘機に撃たれ、航空攻撃も減る。対空砲陣地が残っていれば、降下の前に航空攻撃で叩き、叩き残しが揚陸艇を撃つ。気づかれるのが早いほど、守備隊は多く集まり、早く駆けつける。どの車両の砲も、地上の敵と空の目標の両方を撃つ。当たるかどうかは砲の届く距離、向けられる角度、間の地形で決まる。敵の陣地を守る部隊が大きいほど、防空も厚い。師団の陣地には師団の防空大隊がいる。軍団の陣地では、さらに軍団砲兵の AT-HA（帝国）や SPHA（共和国）が、戦場のずっと後ろから空を撃つ。';
-const GD_WAYS = {deep: '歩兵は車両に乗って前進します。第1梯団が敵の防衛線を突破し、第2梯団がその突破口から進出します。', line: '各中隊は横隊で前進し、停止して一斉射撃します。兵力は豊富ですが、戦術ドロイドを失うと一時的に前進が止まり、射撃の効果も低下します。', raid: '小部隊に分かれて敵に気づかれないように接近し、航空支援を要請します。敵の防御が手薄な地点を一斉に攻撃し、損害を受けると離脱します。', guerrilla: '小部隊に分かれて隠れ、敵が近づくまで撃ちません。離れた敵の小部隊、砲、司令部を集まって襲い、敵の応援が来る前に離れます。'};
+const GD_WAYS = {deep: '歩兵は車両に乗って前進します。第1梯団が敵の防衛線を突破し、第2梯団がその突破口から進出します。', line: '各中隊は横隊で前進し、停止して一斉射撃します。兵力は豊富ですが、戦術ドロイドを失うと一時的に前進が止まり、射撃の効果も低下します。', raid: '小部隊に分かれて敵に気づかれないように接近し、航空支援を要請します。敵の防御が手薄な地点を一斉に攻撃し、損害を受けると離脱します。', guerrilla: '小部隊に分かれて隠れ、敵が近づくまで撃ちません。離れた敵の小部隊、砲、司令部を集まって襲い、敵の応援が来る前に離れます。', storm: '重いウォーカーを先頭に、目標へまっすぐ進みます。梯団には分かれず、装甲の薄いウォーカーと歩兵はその陰に続きます。'};
 document.addEventListener('change', e => {
  const t = e.target;if (!t?.dataset || !GV.el?.contains(t)) return;
  if (t.dataset.gds) { GV.setup[t.dataset.gds] = ['kind', 'seed', 'guard'].includes(t.dataset.gds) ? Math.round(+t.value || 0) : t.value; if (t.dataset.gds === 'faction') GV.setup.army = null; if (t.dataset.gds === 'foe') GV.setup.foeArmy = null;if (t.dataset.gds === 'mission') GV.setup.army = GV.setup.foeArmy = null;/* its own group first */ gdSetupRender(); return; }

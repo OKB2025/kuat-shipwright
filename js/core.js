@@ -38636,7 +38636,7 @@ function thinkLand(b, sd, mine, vis) {
 // ---------- the armies of three factions and their ways of war (2026-12-26, docs/three-armies-2026-12-26.md) ----------
 // user「帝国は重厚な縦深作戦完全機械化部隊／分離主義がドロイドを使っているが少し近世的な戦列歩兵の軍団(数は多い)／共和国は2000年代の「テロとの戦い」の特殊部隊やゲリラコマンド、イラク戦争みたいな特殊部隊化した戦闘部隊」.
 // A side with a way (sides[i].way, or a force of one of these armies) is led by it on the real land; one without is led as before, second by second.
-const WAYS = Object.freeze({deep: '縦深作戦', line: '戦列', raid: '特殊作戦', guerrilla: 'ゲリラ戦'}), wayName = w => WAYS[w] || '', rides = w => w === 'deep' || w === 'guerrilla'/* its men go in vehicles */;
+const WAYS = Object.freeze({deep: '縦深作戦', line: '戦列', raid: '特殊作戦', guerrilla: 'ゲリラ戦', storm: '重装甲の突破'}), wayName = w => WAYS[w] || '', rides = w => w === 'deep' || w === 'guerrilla' || w === 'storm'/* its men go in vehicles */;
 // The battle groups: battalions of companies {name, troops, team (men to a unit), men (their kind: INFANTRY), vehicles, hq}. The Empire's after the user's 「銀河帝国軍 統合編制案」: a stormtrooper battalion of 500 (three combat companies of 120, fire and support 100,
 // headquarters 40) with 8 AT-ATs and 20 AT-STs; its 16 AT-SWs are infantry transports until there is a design of one. The other two ★.
 // 2026-12-27 (user「むしろ大隊砲や連隊砲、師団砲、軍団砲、航空攻撃、艦砲射撃で全縦深同時打撃できるように」; docs/ground-deep-fires-2026-12-27.md) What answers a battalion of the Empire's from behind it, besides the guns of its own fire support company: level (FIRES.levels), the design, how many of its guns,
@@ -38657,12 +38657,13 @@ const ARMIES = {
  // the two battalions of 統合編制案 page 8, five hundred men each, with its vehicles. 2026-12-28 (user「3 輸送18と砲塔18」) The Army's has a carrier for each of its 18 squads besides its 18 Chariots with turrets, whose crews make it 554. Not here: the repair vehicles (8 and 12, they do not fight); AT-ST/As stand in the place of the AT-DPs, for which there is no design.
  // 2026-12-30 (user「ATATはシータ級を使えばいい」「インペリアル級に陸軍部隊は搭載してないのでは？」; docs/storm-first-2026-12-30.md) aboard: the craft it comes down with, those of one Imperial-class ship: the six Theta barges it is planned for, and as many of the others as its hangar holds beside the battalion.
  // The Zeta carryalls are for the AT-SWs, which go under nothing else ★. Its AT-ACTs, too high for every craft there is, stay aboard.
- empire: {base: 'empire', way: 'deep', aboard: [['theta_barge', 6], ['zeta_carryall', 8], ['gamma_transport', 3]], name: 'ストームトルーパー・ウォーカー大隊', air: 3, fires: DEEP_FIRES, battalions: [
+ empire: {base: 'empire', way: 'storm', aboard: [['theta_barge', 6], ['zeta_carryall', 8], ['gamma_transport', 3]], name: 'ストームトルーパー・ウォーカー大隊', air: 3, fires: DEEP_FIRES, battalions: [
   ['戦闘中隊', [['第1戦闘中隊', 120, 40, 'storm', {atat: 3, dv_at_act: 1, atst: 7, dv_at_sw: 5}], ['第2戦闘中隊', 120, 40, 'storm', {atat: 3, dv_at_act: 1, atst: 7, dv_at_sw: 5}], ['第3戦闘中隊', 120, 40, 'storm', {atat: 2, dv_at_act: 2, atst: 6, dv_at_sw: 6}]]],
   ['火力支援', [['火力・支援中隊', 100, 40, 'storm', {dv_at_st_a: 10}]]],
   ['大隊本部', [['本部管理中隊', 40, 40, 'storm', {}, true]]]]},
- empireArmy: {base: 'empire', way: 'deep', settled: true, name: '帝国陸軍リパルサー大隊', crewed: true, air: 3, fires: DEEP_FIRES, battalions: [
-  ['戦闘中隊', [['第1戦闘中隊', 138, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第2戦闘中隊', 138, 40, null, {dv_scythe_havr: 3, dv_sabre_tank: 4, dv_broadsword_mavr: 7, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第3戦闘中隊', 138, 40, null, {dv_scythe_havr: 2, dv_sabre_tank: 4, dv_broadsword_mavr: 8, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]]]],
+ empireArmy: {base: 'empire', way: 'deep', settled: true, reserve: Object.freeze({who: Object.freeze(['快速戦車中隊']), when: Object.freeze({taken: 1, fell: .7, after: 1800})}), name: '帝国陸軍リパルサー大隊', crewed: true, air: 3, fires: DEEP_FIRES, battalions: [
+  // 2026-12-30 (user「帝国陸軍の地上戦の予備はどっちかというと快速の戦車部隊などで、歩兵には戦車を増強させて梯団に分けるのでは？」; docs/ground-echelons-2026-12-30.md) The same vehicles and men as before, shared out anew: two companies of infantry with the heavy tanks and most of the others break through, the third with tanks of its own widens it, and the fast ones are a company of their own that waits for the gap.
+  ['戦闘中隊', [['第1戦闘中隊', 138, 40, null, {dv_scythe_havr: 4, dv_broadsword_mavr: 8, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第2戦闘中隊', 138, 40, null, {dv_scythe_havr: 4, dv_broadsword_mavr: 8, dv_chariot_lavr_turret: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['第3戦闘中隊', 96, 40, null, {dv_broadsword_mavr: 6, [SQUAD_CAR]: 6}, false, 0, [6, SQUAD_CAR]], ['快速戦車中隊', 42, 0, null, {dv_sabre_tank: 12, dv_chariot_lavr_turret: 6}]]],
   ['火力支援', [['火力・支援中隊', 100, 40, null, {dv_broadsword_mavr_howitzer: 4, dv_broadsword_mavr_missile: 2, dv_broadsword_mavr_aa: 2}/* 2026-12-27 the eight 支援・砲兵 of page 8, shared out as the artist has his artillery company (railguns 8, missiles 4, flak 4: docs/ground-deep-fires-2026-12-27.md) */]]],
   ['大隊本部', [['本部管理中隊', 16, 40, null, {}, true], ['通信隊', 24, 0, null, {dv_broadsword_mavr: 2, dv_chariot_lavr: 6}]]]]},
  // The Empire's first years: the walkers and tanks of the Republic in the same organization (user「共和国でも使ってたウォーカーは…調整して」; /ground-parts/shared-vehicles).
@@ -38870,7 +38871,7 @@ function companies(b, sd) {
  const own = b.units.filter(u => u.side === sd.id && u.kind !== 'fort'), C = sd.cos ||= [], had = C.length;for (const u of own) if (u.sq) { const id = coOf(u);if (id != null && !C.some(c => c.id === id)) C.push({id, name: u.name.split(' · ').pop().replace(/ 第\d+分隊$/, ''), e: 1, full: 0}); }
  if (C.length < 2) return [];if (had < 2) C.forEach((c, i) => { c.e = i < C.length - Math.floor(C.length / 3) && (C.length > 2 || !i) ? 0 : 1; });
  const of_ = u => coOf(u)?.split('/').slice(0, 2).join('/'), led = new Set(C.map(c => c.id.split('/').slice(0, 2).join('/')));/* the regiments that have such companies: any other on their side has its echelons as ever */
- const hq = new Set(own.filter(u => u.hq).map(u => coOf(u)?.split('/').slice(0, -1).join('/'))), sup = own.filter(u => u.kind === 'veh' && led.has(of_(u)) && !C.some(c => c.id === coOf(u)) && !artillery(u)), might = u => Math.max(0, ...u.prof.weapons.map(w => w.lob ? 0 : w.dmg * w.count)), best = sup.filter(u => !hq.has(coOf(u)?.split('/').slice(0, -1).join('/'))).reduce((n, u) => Math.max(n, might(u)), 0);
+ const hq = new Set(own.filter(u => u.hq).map(u => coOf(u)?.split('/').slice(0, -1).join('/'))), sup = own.filter(u => u.kind === 'veh' && led.has(of_(u)) && !C.some(c => c.id === coOf(u)) && !artillery(u) && u.task !== 'reserve'/* it is led by itself (leadReserve) */), might = u => Math.max(0, ...u.prof.weapons.map(w => w.lob ? 0 : w.dmg * w.count)), best = sup.filter(u => !hq.has(coOf(u)?.split('/').slice(0, -1).join('/'))).reduce((n, u) => Math.max(n, might(u)), 0);
  for (const u of own) if (u.kind === 'veh' && led.has(of_(u))) { const id = coOf(u), c = C.find(c => c.id === id);u.co = c ? id : null;u.ech = c ? c.e : u.prof.speedMs > 40 && !seatsOf(u) ? 'recon' : hq.has(id?.split('/').slice(0, -1).join('/')) ? sd.resOut ? 0 : 'res' : !artillery(u) && might(u) === best ? 'at' : 'back'; }
  return C;
 }
@@ -38919,7 +38920,37 @@ function hideHq(b, own) {
 const middleOf = O => O.reduce((p, o) => { const s = O.reduce((n, q) => n + hyp(q.pos[0] - o.pos[0], q.pos[1] - o.pos[1]), 0);return !p || s < p.s ? {o, s} : p; }, null).o;
 // ---------- the lead ----------
 const pastHq = (b, sd) => { if (b.units.some(u => u.side === sd.id && u.hq && u.n + u.pending > 0)) { sd.hadHq ||= b.units.some(u => u.side === sd.id && u.hq && u.n > 0);return Infinity; }if (!sd.hadHq && !(sd.hadHq = b.units.some(u => u.side === sd.id && u.hq && u.landed)/* 2026-12-27 it came down and was lost before anybody asked for it */)) return Infinity;/* none came with them */if (sd.hqLost == null) { sd.hqLost = b.time;logB(b, `${sd.name}：指揮部隊を失った`, sd.id); }return b.time - sd.hqLost; };
-function lead(b, sd, mine, vis) { (sd.way === 'guerrilla' && MAP.free && !b.depth ? leadGuerrilla : rides(sd.way) ? leadDeep : sd.way === 'line' ? leadLine : leadRaid)(b, sd, mine, vis); }
+// ---------- the reserve of fast tanks (2026-12-30, docs/ground-echelons-2026-12-30.md) ----------
+// user「帝国陸軍の地上戦の予備はどっちかというと快速の戦車部隊などで、歩兵には戦車を増強させて梯団に分けるのでは？」 The company that its army names (ARMIES.reserve) stays behind the first echelon until there is a gap (reserveWhen: an objective taken, those in front worn down, or the time), and goes through it, past whoever still fights there, at what lies behind: his guns, his headquarters, his command posts and trains, and then at the rear of those that hold on.
+// In defence it waits behind the middle and strikes, all together and from the side, whoever has come in. EXPLOIT ★ (× MAP.plan.R on a field without an edge, else m by R = 600): back: how far behind it waits; in: from an objective at which an enemy has broken in; far: how far off it still goes for something; side: how far to the side; prey: m within which it takes what it came for; stray: m within which it turns on whoever stands in its way.
+const EXPLOIT = Object.freeze({back: 1.1, in: 1.2, far: 5, side: 1.1, prey: 1.2, stray: 700});
+const preyOf = e => e.guns_ ? 3 : e.hq ? 2.5 : e.cp || e.train != null ? 2 : artillery(e) ? 2 : 0;
+function leadReserve(b, sd, R, vis) {
+ const K = EXPLOIT, T = b.time, r = MAP.free ? MAP.plan.R : 600, objs = b.map.objectives, attack = sd.role === 'attack', d2 = (p, q) => hyp(p[0] - q[0], p[1] - q[1]), W = R.find(u => u.when)?.when || {}, front = b.units.filter(u => u.side === sd.id && u.task !== 'reserve' && u.kind === 'veh' && !u.guns_ && u.n + u.pending > 0), got = objs.filter(o => o.owner === sd.id).length, now = worthOf(front.filter(onField));
+ const S = sd.res ||= {got, full: 0, at: null};S.full = Math.max(S.full, now);S.t0 ??= T;if (attack && !sd.off) { for (const u of R) if (u.order.type !== 'move') halt(u);S.t0 = T;return; }
+ const inside = vis.filter(e => e.kind !== 'fort' && objs.some(o => d2(e.pos, o.pos) < K.in * r));
+ if (S.at == null && (attack ? W.taken && got - S.got >= W.taken || W.fell && now < S.full * W.fell || W.after != null && T - S.t0 > W.after : inside.length > 1 || got < S.got || W.fell && now < S.full * W.fell)) { S.at = T;logB(b, `${sd.name}：快速戦車の予備を${attack ? '突破口へ投入' : '逆襲に投入'}`, sd.id); }
+ const mid = midOf(R);let k = 0;
+ if (S.at == null) {
+  const aim = attack ? objs[sd.focus ?? 0] || middleOf(objs) : middleOf(objs), F = front.filter(u => onField(u) && !u.apc), m = attack && F.length ? midOf(F) : aim.pos, near = R.map(u => nearest(b, u, vis, maxRange(u) * .8)).find(Boolean);
+  for (const u of R) { const t = near && gap(u, near) < 1.3 * maxRange(u) ? near : null;if (t) { setOn(u, t);continue; }const p = fitTo(goer(b, u), behindOf(sd, m, K.back * r, ((k++ % 5) - 2) * 60), u.pos);if (hyp(p[0] - u.pos[0], p[1] - u.pos[1]) > 200) goAt(u, p);else halt(u); }return; }
+ if (!attack && inside.length) { for (const u of R) { u.shade = null;setOn(u, inside.reduce((p, e) => gap(u, e) < gap(u, p) ? e : p)); }return; }
+ // What they go for: kept while it lives.
+ const known = b.units.filter(e => e.side !== sd.id && onField(e) && e.kind !== 'fort' && (sd.vis.has(e.id) || e.guns_ && sd.heard?.has(e.id) || sd.seen.has(e.id) && !sd.seen.get(e.id).over && T - sd.seen.get(e.id).t < 600)), at = e => sd.vis.has(e.id) || e.guns_ ? e.pos : sd.seen.get(e.id).pos;
+ let t = known.find(e => e.id === S.prey);const lead = R.reduce((p, u) => gap(u, {pos: mid}) < gap(p, {pos: mid}) ? u : p), can = e => { const q = fitTo(goer(b, lead), at(e), lead.pos);return d2(q, at(e)) < .5 * r || d2(lead.pos, at(e)) < r; };/* there is a way for them to it */
+ if (!t || !preyOf(t) && T - S.since > 60) {
+  const near = known.filter(e => d2(at(e), mid) < K.far * r && !(S.no?.[e.id] > T)), try_ = l => l.slice(0, 5).find(e => can(e) || void ((S.no ||= {})[e.id] = T + 600)), s = e => preyOf(e) * unitValue(e) / (d2(at(e), mid) + 2 * r);
+  t = near.length ? try_(near.filter(e => preyOf(e)).sort((p, q) => s(q) - s(p))) || try_(near.filter(e => !preyOf(e)).sort((p, q) => d2(at(p), mid) - d2(at(q), mid))) : null;S.prey = t?.id ?? null;S.since = T;S.round = false; }
+ if (!t) { const o = attack ? aimAt(b, sd, R) : middleOf(objs);for (const u of R) { u.shade = null;sendTo(u, o, [((k++ % 5) - 2) * 60, 0]); }return; }
+ // Round the flank first, unless they are past him already; then at it.
+ const a = rearWay(sd), p = at(t), ahead = (mid[0] - p[0]) * a[0] + (mid[1] - p[1]) * a[1], prize = preyOf(t) > 0, far = d2(mid, p) > K.prey * r;S.side ??= b.rand() < .5 ? 1 : -1;
+ for (const u of R) { const e = nearest(b, u, vis, prize && far ? K.stray : 3000, e => e.kind !== 'fort');if (sd.vis.has(t.id) && gap(u, t) < K.prey * r) { setOn(u, t);continue; }if (e && !(prize && far && gap(u, e) > 350)) { setOn(u, e);continue; }
+  const S2 = shade(b, sd, goer(b, u));if (S2 !== (u.shade || null) && !(MAP.free && u.shade && (R.indexOf(u) + Math.round(T / RULES.aiEvery)) % 8)) { u.shade = S2;u.pathTo = null; }
+  const to = far && ahead > 0 && !S.round ? [p[0] + a[1] * S.side * K.side * r - a[0] * .2 * r, p[1] - a[0] * S.side * K.side * r - a[1] * .2 * r] : p;if (to !== p && d2(u.pos, to) < 500) S.round = true;goAt(u, fitTo(goer(b, u), [to[0] + ((k % 5) - 2) * 50, to[1] + (k++ % 3 - 1) * 50], u.pos)); }
+}
+// The echelons, and the fast reserve by itself.
+function leadDeep_(b, sd, mine, vis) { const R = b.depth ? []/* there the long battle's own rule has it (depthTick) */ : mine.filter(u => u.task === 'reserve' && u.kind === 'veh');if (!R.length || R.length === mine.length) return leadDeep(b, sd, mine, vis);leadReserve(b, sd, R, vis);leadDeep(b, sd, mine.filter(u => !R.includes(u)), vis); }
+function lead(b, sd, mine, vis) { (sd.way === 'guerrilla' && MAP.free && !b.depth ? leadGuerrilla : rides(sd.way) ? leadDeep_ : sd.way === 'line' ? leadLine : leadRaid)(b, sd, mine, vis); }
 const gap = (u, e) => hyp(e.pos[0] - u.pos[0], e.pos[1] - u.pos[1]);
 const nearest = (b, u, vis, far, ok = null) => { let r = null, bd = far;for (const e of vis) { if (ok && !ok(e)) continue;const d = gap(u, e);if (d < bd && los(b, u.pos, e.pos, u.eye, e.eye)) { bd = d;r = e; } }return r; };
 const setOn = (u, t) => { if (u.order.type !== 'attack' || u.order.target !== t.id) { u.order = {type: 'attack', target: t.id};u.dig = 0; } };
@@ -38939,11 +38970,15 @@ function gather(b, sd) {
 function aimAt(b, sd, mine) { const objs = b.map.objectives;if (b.goal) { sd.focus = b.goal.obj;return goalOf(b); }let f = objs[sd.focus];if (f && (sd.only || f.owner !== sd.id)) return f;const todo = objs.filter(o => o.owner !== sd.id), some = mine.slice(0, 8);let bd = Infinity;f = null;for (const o of todo.length ? todo : objs) { const d = !some.length && MAP.free ? hyp(o.pos[0] - b.map.lz[0], o.pos[1] - b.map.lz[1]) : some.reduce((n, u) => n + Math.min(1e5, leftTo(b, u, o.pos)), 0);if (d < bd) { bd = d;f = o; } }sd.focus = f?.id;return f; }
 const MUSTER = 600;/* s ★ */
 // Two echelons on one axis. The first breaks in with its men aboard; the second follows and goes through it to the next objective when that one falls or the first is worn down, and the first becomes the second.
+// lee ★: m that the thinner walkers of a storm keep behind the foremost of the heavy ones.
+const STORM = Object.freeze({lee: 150});
 function leadDeep(b, sd, mine, vis) {
  const objs = b.map.objectives, late = pastHq(b, sd), veh = mine.filter(u => u.kind === 'veh'), all = b.units.filter(u => u.side === sd.id && u.kind === 'inf' && u.n > 0 && u.landed && !(u.lies && u.hq) && (sd.ai || !u.byHand) && (!b.depth || led(b, u))), wait = gather(b, sd);
  // Each platoon has its echelon, by turns within a type; the men that of what they ride in.
  const seen = {};for (const u of b.units) if (u.side === sd.id && u.kind === 'veh') { const k = seen[u.key] = (seen[u.key] || 0) + 1;if (u.ech == null) { const d = dutyOf(u);if (d) u.ech = d === 'scout' ? 'recon' : REAR.has(d) ? 'back' : d === 'assault' ? 0 : k % 2 ? 0 : 1; }if (u.ech == null) u.ech = u.prof.speedMs > 20 && !seatsOf(u) ? 'recon' : k % 2 ? 0 : 1; }
  const K = companies(b, sd);
+ // 2026-12-30 (user「ストームトルーパーはウォーカーの重装甲でゴリ押す」) The stormtroopers have no second echelon: every walker goes in front, straight at the place.
+ if (sd.way === 'storm') for (const u of b.units) if (u.side === sd.id && u.kind === 'veh' && u.ech === 1) u.ech = 0;
  sd.first ??= 0;if (K.length) sd.first = 0;const of = e => veh.filter(u => u.ech === e);
  // What the enemy has near p that can stop a carrier: his launchers and vehicles, those of his men who reach farther from farther off.
  const near = (p, more = 0) => vis.reduce((n, e) => n + (hyp(e.pos[0] - p[0], e.pos[1] - p[1]) < more + (e.kind === 'fort' ? DRILL.out * .7 : e.kind === 'inf' ? clamp(e.P.at.range + DRILL.clear, DRILL.out, DRILL.far) : DRILL.out) ? launchers(e) : 0), 0);
@@ -38985,7 +39020,9 @@ function leadDeep(b, sd, mine, vis) {
   for (const u of veh) if (!u.apc) shape(sd, u, how === 'line' ? 'wedge'/* ★ not abreast: while a platoon changes into it, it hardly gets on, and a landing lost by that half of its victories */ : 'column');
   const rears = b.units.filter(u => u.side === sd.id && onField(u) && (u.hq || u.kind === 'veh' && (held.has(u.ech) || artillery(u))));loose = vis.filter(e => e.kind !== 'fort' && rears.some(u => gap(u, e) < march().flank)); }
  // 2026-12-30 On a field without an edge the first echelon opens out before the other's reach and waits there, no longer than MUSTER s, until most of it is up: platoon by platoon they would be shot one after another.
- if (MAP.free && sd.off && sd.mustered !== o.id) { const up = F.filter(u => leftTo(b, u, o.pos) < 2.6 * MAP.plan.R).length;sd.gather = up > 0 && how !== 'line' && van > 1.6 * MAP.plan.R || up > 0 && up < F.length * .7 ? sd.gather || b.time : null;if (up >= F.length * .7 || sd.gather && b.time - sd.gather > MUSTER) { sd.mustered = o.id;sd.gather = null; } }
+ if (MAP.free && sd.off && sd.mustered !== o.id && sd.way !== 'storm'/* they go straight on: whoever stands still is shelled */) { const up = F.filter(u => leftTo(b, u, o.pos) < 2.6 * MAP.plan.R).length;sd.gather = up > 0 && how !== 'line' && van > 1.6 * MAP.plan.R || up > 0 && up < F.length * .7 ? sd.gather || b.time : null;if (up >= F.length * .7 || sd.gather && b.time - sd.gather > MUSTER) { sd.mustered = o.id;sd.gather = null; } }
+ // The walkers with the thickest armour go first and draw the fire, the others in their lee.
+ const thick = sd.way === 'storm' && sd.off ? F.reduce((n, u) => Math.max(n, u.prof.armor.front), 0) : 0, lee = thick ? F.filter(u => u.prof.armor.front >= thick * .8).reduce((n, u) => Math.min(n, leftTo(b, u, o.pos)), Infinity) : null;
  const holdUp = v => sd.gather && F.includes(v) && leftTo(b, v, o.pos) < 2 * MAP.plan.R && !vis.some(e => gap(v, e) < maxRange(v));
  const filed = v => { if (how !== 'file' || !v.co) return false;const c = K.find(c => c.id === v.co), all = ofCo(b, sd, c).filter(u => !wait.has(u.id));if (!all.some(u => u.id === c.file?.[0])) {/* those farthest forward go first, and it stays so */c.trail = [];const far = new Map(all.map(u => [u.id, leftTo(b, u, o.pos)]));c.file = all.sort((p, q) => !!p.apc - !!q.apc || far.get(p.id) - far.get(q.id)).map(u => u.id); }
   const L = c.file.map(id => all.find(u => u.id === id)).filter(Boolean), k = L.indexOf(v), n = L.filter(u => !u.apc).length;if (k < 1) return false;const p = inFile(c, L[0], (v.apc && n ? k - n + 1.5 : k) * march().gap);
@@ -39013,6 +39050,7 @@ function leadDeep(b, sd, mine, vis) {
   if (all.some(u => !u.in && u.order.type === 'mount' && u.order.v === v.id && gap(u, v) < 300) && !danger(v.pos)) { halt(v);continue; }
   if (holdUp(v)) { halt(v);continue; }
   if (filed(v)) continue;
+  if (inFront && lee != null && v.prof.armor.front < thick * .8 && !(b.time < sd.jam) && leftTo(b, v, o.pos) < lee + STORM.lee) { halt(v);continue; }
   if (inFront) sendTo(v, o, [post.get(v)[0], post.get(v)[1] - 25]);
   else { const d = leftTo(b, v, o.pos);if (d < van + (v.ech === 'at' ? DRILL.tanks : follow) - 40 && !(b.time < sd.jam)) halt(v);else sendTo(v, o, [back.get(v)[0], back.get(v)[1] + 120]); }
  }
@@ -39229,7 +39267,7 @@ function leadGuerrilla(b, sd, mine, vis) {
  // Worn down, it does not fight to the last: it scatters, and strikes only what is quite alone.
  const rove = !b.goal/* an open battle: no place there is worth the force */, lean = (apart || rove) && !hold && strength(b, sd.id) < sd.initial * K.lean;if (attack && b.goal) { dash(b, sd, bands, foes, vis, goal, taken, set, go);return; }
  // In an open battle it takes what it can by its blows and does not fight it out: worn, or with nothing more to strike, the computer's are gone to the next raid.
- if (rove) { if (sd.blow) sd.busy = T;if (sd.ai && (strength(b, sd.id) < sd.initial * K.quit || foes.length && T - (sd.busy ??= T) > K.idle)) { logB(b, `${sd.name}：次の襲撃のために引き揚げる`, sd.id);withdraw(b, sd.id);return; } }
+ if (rove) { if (sd.blow) sd.busy = T;if (sd.ai && (strength(b, sd.id) < sd.initial * K.quit || (attack || foes.length) && T - (sd.busy ??= T) > K.idle)) { logB(b, `${sd.name}：次の襲撃のために引き揚げる`, sd.id);withdraw(b, sd.id);return; } }
  let struck = [];const inner = hold && vis.reduce((n, x) => n + (hyp(x.pos[0] - goal.pos[0], x.pos[1] - goal.pos[1]) < 380 ? unitValue(x) : 0), 0) >= K.enough/* the men about the place wait until he is in among them */;const zone = !attack && b.goal && vis.reduce((n, x) => n + (hyp(x.pos[0] - goal.pos[0], x.pos[1] - goal.pos[1]) < K.zone ? unitValue(x) : 0), 0) >= K.enough;
  bands.forEach((c, i) => {
   const u = c.u, g = u.gw ||= {s: 'new', t: T, k: 0}, here = all(c).filter(q => !q.in), now = worthOf(all(c)), hurt = q => q.sup > .35;
