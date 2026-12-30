@@ -12,11 +12,11 @@ jobs:
   shots:
     name: 写真 ${{ matrix.group }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        group: [vAL, vSL, vOL, vCL, vDL, vFL, vEL, vAP, vSP, vOP, vCP, vDP, vFP, vEP]
+        group: [vD, vF, vA, vS, vO, vE, vC]
     steps:
       - uses: actions/checkout@v7
         with:
