@@ -853,16 +853,16 @@
   },
   "chimaera": {
    "combat": {
-    "sha256": "8ff15b81e96a5cf72bed4efa060c91a2d824029998b9c205dcf24a14be3c2403"
+    "sha256": "df89ace4da722de513431b9b433223e5ec8294cfc84ed26efa4100062e845860"
    },
    "design": {
-    "sha256": "530ebbd9c1f7590bb59e399d48d94b502798b754015d607a8636652afaba0dd9",
-    "jsonSha256": "28680860f4277524ed600de1d3263ebe761da127d6f80dfbdac633b9a2926725",
-    "blueprintSha256": "7eae900d0b5aa733e43b9ee07c474e567bfd1969dc027ffb5a4a650d94c196bf"
+    "sha256": "a6f1d0fda20a0bbe420cad3e7cdce187a3103e25bdd57c8788c9116b487cc64e",
+    "jsonSha256": "b3794de8c9f509fc38fdd12707f87add20df6cccc448b5bbc5f4aa039f0819f6",
+    "blueprintSha256": "b84376036c0abdd20faf69107c59547380b4328cc453737fee3790975b8675b9"
    },
    "prepared": {
-    "sha256": "4b306c8d5d585885028171b95647b739267224342480282c8f561d02a6028ec3",
-    "jsonSha256": "b733de8622d50e8c02e77bd8471934b3d90b47d44073bd7557bfbb5edc8f1b1b"
+    "sha256": "e3df6f3eef20a616cbec9a56520c95b0c72d03d3e765573dc63dd6ca188204fd",
+    "jsonSha256": "b91a3b766aec8b8cc57da200fb41740ced53b6347d9d9390b6d3a1240ba47361"
    },
    "listing": {
     "name": "キメラ ＋ シオンの目（インペリアルI級）",
@@ -3608,7 +3608,7 @@
   "cargo_spaceship": "668dcdf9acb15105",
   "charger_c70": "ac9bd19cf023e19d",
   "chi_dropship": "3875195c689df070",
-  "chimaera": "e303420e855d5a87",
+  "chimaera": "581b71a8ea1be98d",
   "compellor": "1e3e080c0e38eedd",
   "consolidator": "4c225f3a0bc310ca",
   "consular": "78cbc7ba9d271025",

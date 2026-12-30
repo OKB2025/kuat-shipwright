@@ -249,9 +249,9 @@
   },
   "chimaera": {
    "file": "assets/source/examples/chimaera.json.gz",
-   "gzip_sha256": "55299db7df70313f243c331f3acd236c3ab186604521a09a65c6eac03aede568",
-   "source_sha256": "d52f3a3baf91dc04c79e3fdbb57d77f2337ae7fcfd8ff63fb847d84709a53915",
-   "source_bytes": 1550417
+   "gzip_sha256": "21bbfb68b232b5ffc88e46a548d51a5bf8c3c91bc40f636ed30eadeafb91dc5c",
+   "source_sha256": "63d028d944f743be3e06c21eb0a5515acad7c780453c7487e705c962ed2ec07b",
+   "source_bytes": 1550402
   },
   "clone_z_95_remodel": {
    "file": "assets/source/examples/clone_z_95_remodel.json.gz",

@@ -10,6 +10,10 @@ test('an Imperial I with the ring: every gun and part of it, seated as the game 
  const t=C.deserialize(J(d));C.remount(t,{keepFitPose:true});assert.deepEqual(t.fits.filter(f=>f.float).map(f=>f.id),[]);assert.equal(t.parts.filter(p=>/^シオンの目/.test(p.label||'')&&p.k==='hyper').length,3);
  const leaves=q=>q.a?leaves(q.a)+leaves(q.b):1;assert.equal(leaves(d.zones.root),leaves(e.zones.root));assert.equal(data.designs[K].faction,'empire');
 });
+test('the ring alone is of the New Republic\'s time (user「キメラは輪の部分だけ新共和国時代に」); the ship\'s own parts, guns and rooms are not',()=>{
+ const d=design(K),e=design('imperial'),was=new Map([...e.parts,...e.fits].map(p=>[p.id,p])),ring=[...d.parts.filter(p=>C.techGenCarrier('parts',p)),...d.fits].filter(p=>!was.has(p.id));assert.equal(ring.length,31);for(const p of ring)assert.equal(p.techGen,6,p.id+' '+(p.label||p.k));
+ for(const p of [...d.parts,...d.fits])if(was.has(p.id))assert.equal(p.techGen,was.get(p.id).techGen,p.id);assert.equal(d.techGen,4,'the rooms made of its zones follow this');assert.equal(C.shipGeneration(d),6);
+});
 test('its painted pictures are the eight that were sent',()=>{
  const d=design(K);assert.equal(Object.keys(d.decalImages).length,8);assert.deepEqual([...new Set(d.decals.filter(q=>q.kind==='image').map(q=>q.image))].sort(),Object.keys(d.decalImages).sort());
 });
