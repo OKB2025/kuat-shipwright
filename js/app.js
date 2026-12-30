@@ -8096,9 +8096,10 @@ const titleVehicle = () => titleState.cls === 'vehicle';
 function titleKind(vehicle) { if (titleVehicle() !== vehicle) for (const k of TITLE_FIELDS) [titleState[k], titleOther[k]] = [titleOther[k], titleState[k]]; }
 const titleApi = {show: () => showTitle(), hide: () => hideTitle(), get visible() { return !$('#title')?.hidden; }};
 // The saved designs for the screen the title gives way to, read while it still stands; null: something else has been pressed meanwhile. A list that takes its time has the loading screen.
-async function titleSaves(none = []) {
+// here: what has to hold for the reading to count, where it is not 'nothing else was pressed'.
+async function titleSaves(none = [], here = null) {
   const at = openTurn, was = titleVisible(); loadWait('保存した設計を準備しています', 'list'); let list; try { list = await Store.list(); } catch (e) { list = none; } finally { loadWaitEnd(); }
-  return at === openTurn && was === titleVisible() ? list : null;
+  return (here ? here() : at === openTurn) && was === titleVisible() ? list : null;
 }
 function titleVisible() { const t = $('#title'); return !!t && !t.hidden; }
 // 2026-12-30 (user「母港のホログラムは固定で…代表的艦艇をランダムで出す形(動画)で」, docs/title-film-2026-12-30.md) Beside the menu stands the hologram of one of these ships, another one each time the harbour opens. It is a film
@@ -19094,7 +19095,7 @@ async function voyEnsureDesigns(ob) {
 // 2026-12-30 (code audit) Before the battle: no ship of these fleets sails as its design was before it was saved again.
 async function voyNewestObs(obs) {
  const old = () => obs.some(ob => voyObShips(ob).some(sh => [sh, ...(sh.carried || [])].some(voyShipAgain)));if (!old()) return;
- let failed = false;showBusyOverlay('艦艇の性能を更新中…', false, 'battle');try { for (const ob of obs) if (await voyEnsureDesigns(ob)) failed = true; } finally { hideBusyOverlay(); }
+ let failed = false;if (typeof titleVisible === 'function' && titleVisible()) loadWait('艦艇の性能を更新中…', 'battle');/* (the small card does not come over the title) */else showBusyOverlay('艦艇の性能を更新中…', false, 'battle');try { for (const ob of obs) if (await voyEnsureDesigns(ob)) failed = true; } finally { hideBusyOverlay(); }
  if (failed && old()) toast('保存し直した設計を読めないため、前の性能で出撃します');
 }
 // (false when the player has gone elsewhere meanwhile)
@@ -26755,18 +26756,21 @@ function msTagUnits(w, ob, tgs) {
  return map;
 }
 async function msBattleGo() {
- const st = MS, f = st?.foes.find(x => x.id === msUI.foe);if (!f) return;
+ const st = MS, f = st?.foes.find(x => x.id === msUI.foe);if (!f || msUI.readying) return;
+ // 2026-12-30 (code audit) The designs saved again since are taken first: how far the fleet jumps and how long it takes go by them too. A second press meanwhile does nothing, nor does it stop the first.
+ if (typeof voyNewestObs === 'function') {
+  msUI.readying = true;const here = () => MS === st && st.foes.includes(f) && msUI.foe === f.id && titleState.panel === 'msn' && titleVisible();
+  try {
+   const saves = await titleSaves(voy.saves || [], here);if (!saves) return;voy.saves = saves;
+   await voyNewestObs([st.ob, msFoeOrbat(f)]);if (!here()) return;
+  } finally { msUI.readying = false; }
+ }
  const tgs = msSortieTgs(st), ready = tgs.flatMap(msReadyShips);if (!ready.length) { toast('出撃できる艦がいません'); return; }
  const plans=tgs.map(t=>({t,plan:msSortiePlan(st,t,f.sys)}));if(plans.some(x=>!x.plan)){toast('航路がありません');return;}
  const eta = msSortieEta(st, tgs, f.sys), from = (() => { const n = {}; for (const t of tgs) { const k = msAt(st, t.id); n[k] = (n[k] || 0) + msReadyShips(t).length; } return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; })();
  if(plans.some(x=>x.plan.next!==f.sys)){msAdvance(st,eta,f.id);st.navigation||={};for(const {t,plan}of plans){st.at[t.id]=plan.next;if(plan.next!==f.sys)st.navigation[t.id]={version:1,final:f.sys,stop:plan.next,remaining:plan.stops.slice(1),waiting:true};else delete st.navigation[t.id];}msLog(st,'必須停止星系に到着しました。次の航程は改めて指示してください');msSave();msScreenRender();return;}
  const foeOb=msFoeOrbat(f),required=voyProfileKeys([...ready,...voyObShips(foeOb)]);
  if(voyProfilesStale(required)&&!await voyRequireProfiles(required)||MS!==st)return;
- if (msUI.readying) return;msUI.readying = true;
- try {
-  const saves = await titleSaves(voy.saves || []);if (!saves || MS !== st) return;voy.saves = saves;
-  const at = openTurn;await voyNewestObs([st.ob, foeOb]);if (MS !== st || at !== openTurn || !titleVisible()) return;/* 2026-12-30 (code audit) the designs saved again since */
- } finally { msUI.readying = false; }
  hideTitle(true);
  // The ships ready now sail (one whose repair ends on the way stays behind); the clock runs on by the longest passage
  // (the enemy fleet waits for them).
