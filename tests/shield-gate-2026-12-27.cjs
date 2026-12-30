@@ -44,10 +44,11 @@ test('a dish: a closed plate bent to a paraboloid', () => {
  const p = dish(), at = (r, y) => [10 + r * 100, 20 - 20 + y, 30];assert.ok(C.inStruct(p, at(0, 1)) && !C.inStruct(p, at(0, 4)) && !C.inStruct(p, at(.5, 9)) && C.inStruct(p, at(.5, 11)) && !C.inStruct(p, at(.5, 14)));
  const s = plate(null);s.parts.push({...dish(), id: s.nextId++});const t = C.deserialize(plain(C.serialize(s))).parts.find(p => p.form === 'dish');assert.equal(t.shellThick, 3);assert.deepEqual(plain(t.s), [200, 160, 40]);
 });
-test('a projector on the axis of a dish throws its gate up where the dish looks, as wide as the dish', () => {
+test('a projector on the axis of a dish throws its gate where the dish looks, as wide as the dish; on the ground there is none', () => {
  const s = plate(null);s.parts.push({...dish({c: [800, 300, 0], s: [200, 200, 40], surfaceNormal: [Math.sin(.4), Math.cos(.4), 0]}), id: s.nextId++});device(s, 'gateProj', [800 + Math.sin(.4) * 42, 300 + Math.cos(.4) * 42, 0], {room: [8, 8, 8], d: 8});device(s, 'gateControl', [700, 100, 0]);
- assert.deepEqual(plain(gate(s).why), ['facing'], 'in orbit it looks away from the planet');s.shipClass = 'facility';const q = gate(s);assert.deepEqual(plain(q.why), []);near(q.gate.d, 200 * Math.sqrt(1 - 3 / 40), .2);near(q.gate.dir[0], Math.sin(.4), 1e-3);near(q.gate.dir[1], Math.cos(.4), 1e-3);
+ assert.deepEqual(plain(gate(s).why), ['facing'], 'in orbit it looks away from the planet');const q = gate(s);near(q.gate.d, 200 * Math.sqrt(1 - 3 / 40), .2);near(q.gate.dir[0], Math.sin(.4), 1e-3);near(q.gate.dir[1], Math.cos(.4), 1e-3);
  s.parts.find(p => p.k === 'gateProj').c = [300, 100, 0];assert.equal(gate(s).gate, null, 'beside the dish it throws none');
+ s.shipClass = 'facility';const S = C.computeStats(s);assert.deepEqual([S.skyGate.gate, S.skyGate.post], [null, false]);assert.ok(S.skyGate.why.includes('ground') && S.warnings.some(w => w.code === 'sky-gate-ground'));/* 2026-12-30 (expectation changed; user「ゲートは出てこない」) */
 });
 test('a ground facility: a class of its own that needs no engine and is taken only when asked for', () => {
  const row = C.SHIP_CLASSES.find(c => c.id === 'facility');assert.ok(row.ground && row.station);for (const L of [30, 300, 900, 2000]) assert.notEqual(C.shipClassFor(L).id, 'facility');assert.equal(C.shipClassFor(300, 'facility').id, 'facility');
@@ -91,9 +92,10 @@ test('a station with the devices puts the shield up over the planet it stands at
  for (let i = 0; i < 5; i++) R.step(w, 1);assert.ok(Math.hypot(u.pos[0], u.pos[1] + C.GATE.below, u.pos[2]) < 1);
  assert.deepEqual(plain(JSON.parse(JSON.stringify(w.skyShields))), plain(w.skyShields), 'plain data, for the save');
 });
-test('the gate: open while no enemy is known, shut when one is; by order too; an open one lets landing craft through and no great ship', () => {
+test('the gate: shut as it appears, open while no enemy is known once a ship of its side has come to it, shut when one is; by order too; an open one lets landing craft through and no great ship', () => {
  const w = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: null})), u = unit(w, '門'), sys = u.sys, far = unit(w, '遠く'), away = s => { far.sys = s;w.groups.get(far.group).sys = s; }, pass = q => R.skyShieldPasses(w, sys, q);
- away((sys + 1) % w.sector.systems.length);for (let i = 0; i < 14; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate');assert.ok(said(w, /シールドゲートを開いた/));
+ away((sys + 1) % w.sector.systems.length);for (let i = 0; i < 14; i++) R.step(w, 1);/* 2026-12-30 (expectation changed; user「シールドを張ってる状態で出るように」): was open by itself after 12 s */assert.deepEqual([R.skyShieldInfo(w, sys).state, R.skyShieldInfo(w, sys).gates[0].open], ['up', 0]);
+ const W = R.skyShieldWall(w, sys).gates[0], P = {id: 'sq', sys, side: 1, home: null, n: 1, state: 'out', pos: [W.x + 50, -C.GATE.below + 3000, W.z], vel: [0, 0, 0]};w.squads.set('sq', P);R.skyShieldTick(w, 1);w.squads.delete('sq');for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate', 'for one of its own');assert.ok(said(w, /シールドゲートを開いた/));
  away(sys);far.pos = [40000, 0, 0];for (let i = 0; i < 20; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up', 'an enemy is known');assert.ok(said(w, /シールドゲートを閉じた/));R.orderGate(w, u.id, 'open');for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate', 'by order');
  assert.ok(pass({side: 0, kind: 'craft', dims: [40, 32, 16]}).ok);assert.equal(pass({side: 1, kind: 'ship', dims: [1600, 975, 481]}).why, 'size');assert.equal(pass({side: 0, kind: 'shot'}).ok, false);assert.equal(pass({side: 1, kind: 'groundGun'}).ok, true);assert.equal(pass({side: 0, kind: 'groundGun'}).ok, false);
  assert.ok(R.orderGate(w, u.id, 'shut'));for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up');assert.equal(pass({side: 1, kind: 'craft'}).why, 'shield');assert.equal(R.orderGate(w, u.id, 'x'), false);assert.equal(R.orderGate(w, 'nobody', 'open'), false);
@@ -105,13 +107,13 @@ test('the shield falls with its station, and then the landing goes ahead', () =>
   lose(u);R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'down');assert.equal(w.skyShields[sys].down.why, 'station');assert.equal(w.events.filter(e => /惑星シールドが消滅/.test(e.text)).length, 1);assert.notEqual(G.landingCheck(w, g.id).why, 'shield');assert.ok(R.skyShieldPasses(w, sys, {side: 0, kind: 'shot'}).ok);
  }
 });
-test('a station on the ground: it puts a shield up with the gate of its dish, joins the one there is, and either loss brings it down', () => {
- const w = settle(world([troopShip('P')], [ship('munificent', 'M')])), sys = w.siege.sys, g = w.groups.get(unit(w, 'P').group), src = {id: 'ground:1', name: '地上ゲート', gate: {d: 230, rim: Array(48).fill(115)}};
+test('a generator on the ground: it puts a shield up, without a gate, joins the one there is, and either loss brings it down', () => {
+ const w = settle(world([troopShip('P')], [ship('munificent', 'M')])), sys = w.siege.sys, g = w.groups.get(unit(w, 'P').group), src = {id: 'ground:1', name: '地上装置', gate: {d: 230, rim: Array(48).fill(115)}};/* 2026-12-30 (expectations changed; user「地上はシールドゲートステーションではなくシールド装置」「ゲートは出てこない」): was a gate over its dish */
  assert.equal(w.skyShields, undefined);assert.ok(R.skyShieldGround(w, sys, 1, src));assert.equal(R.skyShieldGround(w, sys, 1, src), false, 'once');assert.equal(R.skyShieldGround(w, sys, 0, {id: 'x'}), false, 'not the other side\'s');
- assert.deepEqual(plain(R.skyShieldInfo(w, sys).gates.map(g => [g.unit, g.name, g.d, g.ok])), [['ground:1', '地上ゲート', 230, true]]);assert.equal(G.landingCheck(w, g.id).why, 'shield');
- R.orderGate(w, 'ground:1', 'open');for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'gate');assert.ok(R.skyShieldGate(w, sys, 'ground:1', false));for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up');
+ assert.deepEqual(plain(R.skyShieldInfo(w, sys).gates), []);assert.equal(G.landingCheck(w, g.id).why, 'shield');
+ assert.equal(R.orderGate(w, 'ground:1', 'open'), false);for (let i = 0; i < 13; i++) R.step(w, 1);assert.equal(R.skyShieldInfo(w, sys).state, 'up');assert.equal(R.skyShieldPasses(w, sys, {side: 1, kind: 'craft', dims: [9, 6, 3]}).why, 'shield', 'nor does it let the holder’s own through');
  assert.ok(R.skyShieldLose(w, sys, 'ground:1'));assert.equal(R.skyShieldLose(w, sys, 'ground:1'), false);assert.equal(w.skyShields[sys].down.why, 'ground');
- const both = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: null})), at = unit(both, '門').sys;assert.ok(R.skyShieldGround(both, at, 1, src));assert.equal(both.skyShields[at].sources.length, 2);assert.equal(both.skyShields[at].gates.length, 2);assert.ok(R.skyShieldLose(both, at, 'ground:1'));assert.equal(R.skyShieldInfo(both, at).state, 'down');
+ const both = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: null})), at = unit(both, '門').sys;assert.ok(R.skyShieldGround(both, at, 1, src));assert.equal(both.skyShields[at].sources.length, 2);assert.equal(both.skyShields[at].gates.length, 1);assert.ok(R.skyShieldLose(both, at, 'ground:1'));assert.equal(R.skyShieldInfo(both, at).state, 'down');
  // a gate alone, without a projector of its own, waits for one
  const lone = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: null, st: station({...RING, cover: false})})), z = unit(lone, '門').sys;assert.equal(lone.skyShields, undefined);assert.ok(R.skyShieldGround(lone, z, 1, {id: 'ground:1'}));assert.equal(lone.skyShields[z].gates.length, 1);
 });
@@ -155,25 +157,25 @@ test('the devices have generations as other parts have: a projector of the first
 test('the rocks of an asteroid field lie on it or above it, a shoved one is held by it, and without a shield they stay where they were', () => {
  const make = (st, rocks = {where: 'all', density: 'dense'}) => R.createWorld({region: 'kuat', seed: 7, designs: [design('procursator'), st], rocks, siege: {attacker: 0, fort: 1}, sides: [{faction: 'empire', ai: false}, {faction: 'cis', ai: false}], fleets: [{ctgs: [{name: '甲', tgs: [{name: '甲群', ships: [ship('procursator', 'A')]}]}]}, {ctgs: [{name: '乙', tgs: [{name: '乙群', ships: [ship('gate', 'G')]}]}]}]});
  // put out with the ships: all of it above
- const w = make(station()), g = unit(w, 'G'), F = R.rocksOf(w, g.sys), wall = R.skyShieldWall(w, g.sys);assert.ok(F.left > 1000);assert.ok(wall);assert.ok(F.list.every(k => k.pos[1] - k.r >= wall.y - 1e-6));
+ const w = make(station()), g = unit(w, 'G'), F = R.rocksOf(w, g.sys), wall = R.skyShieldWall(w, g.sys);assert.ok(F.left > 1000);assert.ok(wall);assert.ok(F.list.every(k => C.planetShieldGap(wall, k.pos) - k.r >= -1e-6));
  // one goes up among rocks that are there: those that reach through it are lifted onto it, the others stay where they were
  const v = make(station({...RING, cover: false})), n = unit(v, 'G').sys;assert.equal(R.skyShieldWall(v, n), null);v._rocks = new Map([[n, Rocks.field({rocks: [{pos: [20000, -4500, 0], r: 2000}, {pos: [0, -1000, 20000], r: 900}, {pos: [-20000, -8000, 0], r: 300}]})]]);
- assert.ok(R.skyShieldGround(v, n, 1, {id: 'x', name: '発生装置'}));const y = R.skyShieldWall(v, n).y;assert.deepEqual(plain(R.rocksOf(v, n).list.map(k => k.pos)), [[20000, y + 2000, 0], [0, -1000, 20000], [-20000, y + 300, 0]]);
+ assert.ok(R.skyShieldGround(v, n, 1, {id: 'x', name: '発生装置'}));{ const W = R.skyShieldWall(v, n), l = R.rocksOf(v, n).list, y = W.y;assert.deepEqual(plain(l[1].pos), [0, -1000, 20000]);/* 2026-12-28: onto the ball the shield is, some 30 m lower at 20 km than over the middle, and along its own way up */near(C.planetShieldGap(W, l[0].pos), 2000, 1e-3);near(C.planetShieldGap(W, l[2].pos), 300, 1e-3);[[20000, y + 2000, 0], null, [-20000, y + 300, 0]].forEach((p, i) => { if (p) assert.ok(C.len(C.sub(l[i].pos, p)) < 60); }); }
  // a rock lying on it, struck from behind and above: it is shoved on along the shield, and not through it
  settle(w);const a = unit(w, 'A'), h = C.hullHalf(a.p), k = Rocks.unit({id: 'x', r: 200, pos: [9000, wall.y + 200, 0]}).rock;w.rockOpt = {where: 'all', density: 'sparse'};w._rocks = new Map([[g.sys, Rocks.field({rocks: [{pos: k.pos, r: k.r}, {pos: [-40000, 0, 0], r: 2300}/* (a field looks for its rocks as low as its largest reaches) */]})]]);const one = R.rocksOf(w, g.sys).list[0];
  a.sys = g.sys;w.groups.get(a.group).sys = g.sys;a.manual = false;a.pos = [8900 - h[0], wall.y + 250 + h[1], 0]/* its lower fore edge, above the rock's middle and behind it */;a.velocity = [8, 0, 0];let least = Infinity, moved = false;const was = one.pos.slice();
- for (let i = 0; i < 12; i++) { R.tick(w, .25);least = Math.min(least, one.pos[1] - one.r);moved ||= one.pos[0] > was[0] + .5; }
- assert.ok(moved, 'it was shoved');assert.ok(least >= wall.y - 1e-6, String(least));
+ for (let i = 0; i < 12; i++) { R.tick(w, .25);least = Math.min(least, C.planetShieldGap(wall, one.pos) - one.r);moved ||= one.pos[0] > was[0] + .5; }
+ assert.ok(moved, 'it was shoved');assert.ok(least >= -1e-6, String(least));
 });
 test('craft are held on it, and the mouth is where the design has it', () => {
  const w = settle(world([ship('venator', 'V', {air: [{craft: 'arc170', n: 12}]})], [ship('gate', '門')])), sys = w.siege.sys, V = unit(w, 'V');R.step(w, 1);
  const wall = R.skyShieldWall(w, sys), s = {id: 'sq', sys, side: 0, home: V.id, n: 3, state: 'out', pos: [30000, -6500, 0], vel: [0, -300, 0], ind: [{pos: [30000, -7000, 0], vel: [0, -300, 0]}]};w.squads.set('sq', s);R.skyShieldHold(w, sys, wall, []);
- assert.deepEqual([s.pos[1], s.vel[1], s.ind[0].pos[1]], [-C.GATE.below, 0, -C.GATE.below]);
+ for (const p of [s.pos, s.ind[0].pos]) { near(C.planetShieldGap(wall, p), 0, 1e-6);assert.ok(p[1] < -C.GATE.below && p[1] > -C.GATE.below - 120, '30 km off, the ball lies some 70 m lower'); }near(C.dot(s.vel, C.planetShieldUp(wall, s.pos)), 0, 1e-9);assert.ok(Math.hypot(...s.vel) < 3, 'what went into it is gone');
  const off = settle(world([ship('munificent', 'M')], [ship('gate', '門')], {st: station({...RING, gate: {...RING.gate, at: [300, 0, 120]}})})), u = unit(off, '門');u.yaw = Math.PI / 2;const g = R.skyShieldWall(off, u.sys).gates[0];near(g.x, -120, 1e-6);near(g.z, 300, 1e-6);
  // a mouth that looks aside, or no power for it: none
  for (const st of [{...RING, gate: {...RING.gate, ax: 0}}, {...RING, why: ['power']}]) { const z = settle(world([ship('munificent', 'M')], [ship('gate', '門')], {st: station(st)}));assert.equal(z.skyShields?.[z.siege.sys].gates.length ?? 0, 0); }
- // the attacker's own station puts up none over the planet he attacks
- const at = settle(world([ship('gate', '門')], [ship('munificent', 'M')]));assert.equal(at.skyShields, undefined);
+ // the attacker's own station puts up none over the planet he attacks: 2026-12-30 (expectation changed) it stands over the planet of his base
+ const at = settle(world([ship('gate', '門')], [ship('munificent', 'M')]));assert.equal(at.skyShields[at.siege.sys], undefined);assert.equal(unit(at, '門').sys, at.sides[0].start);assert.deepEqual(Object.keys(at.skyShields), [String(at.sides[0].start)]);
 });
 test('without the power it is down', () => {
  const w = settle(world([ship('munificent', '遠く')], [ship('gate', '門')], {siege: null})), u = unit(w, '門');for (let i = 0; i < 3; i++) R.step(w, 1);assert.notEqual(R.skyShieldInfo(w, u.sys).state, 'down');
@@ -183,13 +185,12 @@ test('a small opening in a great station is found; what cannot work is said', ()
  const big = plate([200, 200], {at: [9000, 100, 0], L: 20000});device(big, 'gateProj', [9130, 100, 0]);const g = gate(big).gate;near(g.d, 200, 8);assert.equal(g.ax, 1);
  const s = plate([200, 200]);s.shipClass = 'cruiser';for (const [k, c] of [['gateProj', [930, 100, 0]], ['planetProj', [1000, 100, 0]], ['gateControl', [700, 100, 0]]]) device(s, k, c);const S = C.computeStats(s);assert.ok(S.skyGate.why.includes('power'));assert.ok(S.warnings.some(w => w.code === 'sky-gate-power'));
 });
-test('the ground shield gate station: an example of its own heading, its shield and gate fed and cooled', () => {
+test('the ground shield generator: an example of its own heading, its shield fed and cooled, and no gate', () => {
  const b = vm.runInContext('YardFleetData.blueprints', context).ground_shield_gate, raw = JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root, b.url))));
  assert.deepEqual([b.listing.facility, b.listing.vehicle, b.listing.craft, b.listing.cls], [true, undefined, false, '地上施設']);assert.equal(D.ground_shield_gate, undefined, 'no fleet is offered it');assert.equal(b.ground, undefined);
- const s = C.deserialize(raw);C.remount(s, {keepFitPose: true});C.syncCompartments(s);const S = C.computeStats(s), g = S.skyGate;assert.deepEqual([S.cls.station, S.cls.ground], [true, true]);assert.deepEqual([g.cover, g.post, g.why.length], [true, true, 0]);near(g.gate.d, 234.6, 2);
+ const s = C.deserialize(raw);C.remount(s, {keepFitPose: true});C.syncCompartments(s);const S = C.computeStats(s), g = S.skyGate;assert.deepEqual([S.cls.station, S.cls.ground], [true, true]);assert.deepEqual([s.name, g.cover, g.post, g.gate, g.why.length], ['地上シールド装置', true, false, null, 0]);assert.ok(!s.parts.some(p => ['gateProj', 'gateControl'].includes(p.k) || /門の|投射器・/.test(p.label || '')));/* 2026-12-30 (expectation changed; user「ゲートは出てこない」): was a gate 234.6 m wide over its dish */assert.ok(s.parts.some(p => p.form === 'dish'));
  assert.deepEqual(plain(S.warnings.filter(w => w.lv !== 'info').map(w => w.text.replace(/[\d.]+ 秒分.*/, ''))), ['レーザーガスは全砲の連続射撃 ']);/* 2026-12-28 (expectation changed; user「砲はただの蛇口のようなもの」, docs/full-power-guns-2026-12-27.md): was none; its eight small twins pour out the plant of the shield and empty its gas in about 5 s */const r = S.heat.presets.reactor;assert.ok(r.supplyW > r.drawW && r.drawW > g.powerW, `${r.supplyW} ${r.drawW}`);assert.ok(r.cap >= r.gen);
- assert.ok(C.gateFits(g.gate, 65, 40), 'a corvette');assert.equal(C.gateFits(g.gate, 975, 481), false, 'no star destroyer');
 });
 test('every new word has its English', () => {
- for (const k of ['ゲート投射器', '惑星シールド投射器', '通行管制室', 'パラボラ（皿）', '地上施設', 'ノズルはありません。ステーションとして軌道に留まります。', '門の口が上下に通っていません。シールドに届かないため門は開きません。', '惑星シールドを張れるのは「バトルステーション」と「地上施設」だけです。この種別では投射器は働きません。', '電力が足りず、惑星シールドと門を保てません。反応炉を増やしてください。', '展開中 · 門は作動中', 'シールドゲート 作動中', G.LANDING_WHY.shield, '甲：惑星シールドを展開（乙）', '甲：惑星シールドが消滅（乙の機能喪失）。降下と艦砲の道が開いた']) assert.doesNotMatch(T(k).replace(/[甲乙]/g, ''), /[ぁ-んァ-ヶ一-龠]/, k);
+ for (const k of ['ゲート投射器', '惑星シールド投射器', '通行管制室', 'パラボラ（皿）', '地上施設', 'ノズルはありません。ステーションとして軌道に留まります。', '門の口が上下に通っていません。シールドに届かないため門は開きません。', '地上施設に門はありません。ゲート投射器と通行管制室は働きません。門は軌道のステーションに付けてください。', '地上シールド装置', '甲：味方を通すため惑星シールドを下ろした', '甲：この戦場には惑星がないため、ステーションは出せません', '甲：乙の低軌道に配置', '惑星シールドを張れるのは「バトルステーション」と「地上施設」だけです。この種別では投射器は働きません。', '電力が足りず、惑星シールドと門を保てません。反応炉を増やしてください。', '展開中 · 門は作動中', 'シールドゲート 作動中', G.LANDING_WHY.shield, '甲：惑星シールドを展開（乙）', '甲：惑星シールドが消滅（乙の機能喪失）。降下と艦砲の道が開いた']) assert.doesNotMatch(T(k).replace(/[甲乙]/g, ''), /[ぁ-んァ-ヶ一-龠]/, k);
 });
