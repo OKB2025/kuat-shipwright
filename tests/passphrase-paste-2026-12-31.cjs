@@ -16,12 +16,12 @@ function device(kept=[]){
 const reads=t=>plain((reads.d||=device()).run(`roomRead(${JSON.stringify(t)})`));
 
 test('the passphrase is read however it was written, the link however it was sent',()=>{
- for(const t of [WORD,CODE,'abcd-efgh-jklm','abcd efgh jklm','  ABCD EFGH JKLM\n','ＡＢＣＤ－ＥＦＧＨ－ＪＫＬＭ','ABCDーEFGHーJKLM','ABCD–EFGH–JKLM','合言葉は ABCD-EFGH-JKLM です。','Come and play: abcd-efgh-jklm!','the code is ABCDEFGHJKLM, see you',LINK,LINK+'\n',LINK.toLowerCase(),`遊ぼう！${LINK} で待ってる`,`Join me at ${LINK}.`,`ABCD-EFGH-JKLM ${LINK}`,BASE+'%23room=x '+LINK,LINK.replace('=','%3D')])assert.deepEqual(reads(t),{code:CODE},t);
+ for(const t of [WORD,CODE,'abcd-efgh-jklm','abcd efgh jklm','  ABCD EFGH JKLM\n','ＡＢＣＤ－ＥＦＧＨ－ＪＫＬＭ','ABCDーEFGHーJKLM','ABCD–EFGH–JKLM','合言葉は ABCD-EFGH-JKLM です。','Come and play: abcd-efgh-jklm!','the code is ABCDEFGHJKLM, see you',LINK,LINK+'\n',LINK.toLowerCase(),`遊ぼう！${LINK} で待ってる`,`Join me at ${LINK}.`,`ABCD-EFGH-JKLM ${LINK}`,BASE+'%23room=x '+LINK,LINK.replace('=','%3D'),LINK.replace('#room=','%23room%3D'),'room='+CODE,'My room: ABCD-EFGH-JKLM'])assert.deepEqual(reads(t),{code:CODE},t);
  for(const t of ['','こんにちは','ABCD-EFGH','ABCD-EFGH-JKLMN','ABCD-EFGH-JKL1','I0I0-EFGH-JKLM',BASE,'Come here and play'])assert.deepEqual(reads(t),{},t);
 });
 test('the link of one’s own seat is read with its key, and never as a mere passphrase when a part of it is missing',()=>{
- for(const t of [SEAT,`自分用 ${SEAT} です`,SEAT.toUpperCase().replace('#ROOM','#room')])assert.deepEqual(reads(t),{code:CODE,seat:0,key:KEY},t);
- for(const t of [SEAT.slice(0,-1),SEAT.slice(0,-40),LINK+'.0.',LINK+'.1',SEAT+'ab',LINK.slice(0,-2),BASE+'#room='])assert.deepEqual(reads(t),{cut:true},t);
+ for(const t of [SEAT,`自分用 ${SEAT} です`,SEAT.toUpperCase().replace('#ROOM','#room'),SEAT.replace('#','%23'),SEAT.replace('.0.','%2E0%2E'),SEAT.slice(SEAT.indexOf('room=')),`${CODE}.0.${KEY}`])assert.deepEqual(reads(t),{code:CODE,seat:0,key:KEY},t);
+ for(const t of [SEAT.slice(0,-1),SEAT.slice(0,-40),LINK+'.0.',LINK+'.1',SEAT+'ab',LINK.slice(0,-2),BASE+'#room=',BASE+'#room',CODE+'.0',`${WORD}.1.abc`])assert.deepEqual(reads(t),{cut:true},t);
 });
 test('what the two buttons copy opens the room at the friend’s',async()=>{
  const d=device();await d.run(`roomPress('new')`);await d.run(`roomPress('make')`);await rest();assert.match(d.sheet(),/data-room="copyword"[^>]*>合言葉をコピー</);assert.match(d.sheet(),/data-room="copy"[^>]*>招待のリンクをコピー</);

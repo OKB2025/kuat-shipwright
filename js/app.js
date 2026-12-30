@@ -20588,10 +20588,11 @@ const roomWord = c => String(c).replace(/(.{4})(?=.)/g, '$1-'), roomClean = t =>
 // 2026-12-31 (user「合言葉コピー押すとリンクになって合言葉入れるとこからいけない」) What is put into the field, read as it was sent: the passphrase alone, the friend's link, or a message with either in it. {code}; with {seat, key} for the
 // link of one's own seat; {cut: true} for a link with a part missing, which is not taken for a passphrase: that would ask for a second place in the player's own room.
 function roomRead(t) {
- const s = String(t || '').normalize('NFKC'), W = '[A-HJ-NP-Z2-9]{4}', link = new RegExp(`#room(?:=|%3D)(${W}${W}${W})(?![A-Z0-9])(?:\\.([01])(?:\\.([0-9a-f]*))?)?`, 'i').exec(s);
- if (link) return link[2] == null ? {code: link[1].toUpperCase()} : link[3]?.length === 48 ? {code: link[1].toUpperCase(), seat: +link[2], key: link[3].toLowerCase()} : {cut: true};
- if (/#room/i.test(s)) return {cut: true};const all = roomClean(s);if (new RegExp(`^${W}${W}${W}$`).test(all)) return {code: all};
- const dash = '\\s*[-\u2010-\u2015\u2212\u30fc]\\s*', m = new RegExp(`(?:^|[^A-Z0-9])(${W}${dash}${W}${dash}${W})(?![A-Z0-9])`, 'i').exec(s) || new RegExp(`(?:^|[^A-Za-z0-9])(${W}\\s?${W}\\s?${W})(?![A-Za-z0-9])`).exec(s);return m ? {code: roomClean(m[1])} : {};
+ const s = String(t || '').normalize('NFKC').replace(/%23/g, '#').replace(/%3D/gi, '=').replace(/%2E/gi, '.'), W = '[A-HJ-NP-Z2-9]{4}', C = `(${W}-?${W}-?${W})(?![A-Z0-9])`, find = (re, f = 'i') => new RegExp(re, f).exec(s);
+ const link = find(`(?:^|[^A-Z0-9])room=${C}(?:\\.([01])(?:\\.([0-9a-f]*))?)?`) || find(`(?:^|[^A-Z0-9])${C}\\.([01])(?![A-Z0-9])(?:\\.([0-9a-f]*))?`);
+ if (link) { const code = roomClean(link[1]);return link[2] == null ? {code} : link[3]?.length === 48 ? {code, seat: +link[2], key: link[3].toLowerCase()} : {cut: true}; }
+ if (find('(?:^|[^A-Z0-9])room(?:=|$)|#room')) return {cut: true};const all = roomClean(s);if (new RegExp(`^${W}${W}${W}$`).test(all)) return {code: all};
+ const dash = '\\s*[-\u2010-\u2015\u2212\u30fc]\\s*', m = find(`(?:^|[^A-Z0-9])(${W}${dash}${W}${dash}${W})(?![A-Z0-9])`) || find(`(?:^|[^A-Za-z0-9])(${W}\\s?${W}\\s?${W})(?![A-Za-z0-9])`, '');return m ? {code: roomClean(m[1])} : {};
 }
 const roomBuild = () => String(window.KS_FILES?.hashes?.['js/core.js'] || '').slice(0, 12);
 // One request. A line that is down is tried again by the caller's own next step, never in a loop of its own.
@@ -20809,7 +20810,7 @@ async function roomPress(d, b) {
 }
 const ROOM_CUT = 'リンクの一部が欠けています。もう一度コピーして貼ってください';
 // The player's own seat, brought from another device: kept here, and its room opened.
-function roomSeat(q) { roomKeep({code: q.code, key: q.key, seat: q.seat, seen: 0});room.code = '';roomSheet();return roomOpen(roomList().find(x => x.code === q.code)); }
+function roomSeat(q) { const r = {code: q.code, key: q.key, seat: q.seat, seen: 0};roomKeep(r);room.code = '';roomSheet();return roomOpen(r); }
 // The field as it is filled. Of a link or a whole message only the passphrase stays in it; the link of the player's own seat opens the room as it does from the address, and its key is not left where a picture of the screen shows it.
 function roomTyped(e) {
  const t = e.value, q = roomRead(t);if (q.key) { e.value = '';room.err = '';return roomSeat(q); }
