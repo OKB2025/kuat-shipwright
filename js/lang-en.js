@@ -15322,6 +15322,7 @@ Object.assign(root.KS_EN.terms,{
  "損傷で動けない車両が多くいます": "Many vehicles are too damaged to move",
  "前の部隊が進むのを待っています": "Waiting for those ahead",
  "ほとんど進めていません": "Hardly moving",
+ "乗機を待っています": "Waiting for their craft",
  "自分の番を待っています": "Waiting for their turn",
  "敵と撃ち合い、足止めされています": "Held up in a firefight",
  "敵と撃ち合いながら進んでいます": "Advancing under fire",
