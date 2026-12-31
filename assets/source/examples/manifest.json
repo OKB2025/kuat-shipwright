@@ -693,27 +693,27 @@
   },
   "mc80_liberty_winged": {
    "file": "assets/source/examples/mc80_liberty_winged.json.gz",
-   "gzip_sha256": "bf0656dd5bd852d7b6f72478aa23c6a26c1316e9d963dba42125aac966011a43",
-   "source_sha256": "214831f1c272b4146b17b7b82e8424e364ad72c3b589c52a5e111854e8f15956",
-   "source_bytes": 1738561
+   "gzip_sha256": "e3b30f64b9ca3057005d5b03d59b5c6c882680e520b1420d49851a4264772d81",
+   "source_sha256": "a6923a0a559ee8efc12d3c6b1e5aa6ec14cd9edff81931cd653c564596338b29",
+   "source_bytes": 1773197
   },
   "mc80_liberty_wingless": {
    "file": "assets/source/examples/mc80_liberty_wingless.json.gz",
-   "gzip_sha256": "3ea5997c0ecb560712073c7d9a376e3d32935b739459b5fb71c76b2b144f0bf7",
-   "source_sha256": "99c443a2d007bd26b1f21478d9fdbcbc792a5ef8e3600458e192e835ac2e01ae",
-   "source_bytes": 1558208
+   "gzip_sha256": "b635329555cbdcaae0ed66542f0c6fc37562115964e623ae65704ae7f8f5550c",
+   "source_sha256": "cb3c05502f70a9e0883d5ad6dd1985be6c5f6ac4a05d5f7c231b6b3caadcc5a9",
+   "source_bytes": 1593256
   },
   "mc80home": {
    "file": "assets/source/examples/mc80home.json.gz",
-   "gzip_sha256": "3c0e1247633020d84c37b0a8a41da55d57ea05c80e7b728fa1ddf976eaafa004",
-   "source_sha256": "2979da07ac3e0f7c6be5276cbee1268463f25caab3fbaa97d03593876991a9bf",
-   "source_bytes": 2747419
+   "gzip_sha256": "9df4cdacbb1fa90c5da82142973d72819556b5f4be7fd69366c219c4ae75cba2",
+   "source_sha256": "0b93e1b5593fbbfb81869d5291a628c6851bdc8d97d9027090d04f13d8af8b28",
+   "source_bytes": 2384261
   },
   "mc90": {
    "file": "assets/source/examples/mc90.json.gz",
-   "gzip_sha256": "7c793a7edd2c61222f3f4f74196ab73e5b825193bd97acb5222f9675fed89366",
-   "source_sha256": "89c897664662f51df132efa2683e5b0064b2e4a59e214bda7f080a01e8926a5d",
-   "source_bytes": 1359023
+   "gzip_sha256": "ad48585cc62f37aeef18ea32cdb62817a2690741c34eff5bc658b187ef527cf7",
+   "source_sha256": "986482f7a58bd2e4c0a3682b60ac96c655de42c5cef67cc024d99483e4c08b78",
+   "source_bytes": 1456467
   },
   "mg100_starfortress": {
    "file": "assets/source/examples/mg100_starfortress.json.gz",
