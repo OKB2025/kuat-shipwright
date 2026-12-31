@@ -11134,7 +11134,7 @@ function shotRefreshAvailability(){
 function shotSizeText(){const s=shotOutputSize();return s?`${s.width} × ${s.height} px${s.limited?'（端末の上限に調整）':''}`:'画像の保存は3D表示で使えます。';}
 function shotBarRender(){
  const bar=$('#shotBar');if(!bar)return;const can=shotCanSave();
- bar.innerHTML=`<div class="shot-export"><label class="shot-quality"><span>保存画質</span><select data-shot-quality aria-label="スクリーンショットの保存画質"${shot.busy?' disabled':''}>${[[1,'標準（1倍）'],[2,'高画質（2倍）'],[4,'最高画質（4倍）']].map(([v,n])=>`<option value="${v}"${shot.scale===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="shot-size" data-shot-size>${shotSizeText()}</span><button type="button" class="shot-btn shot-save" data-shot="save"${shot.busy||!can?' disabled':''}>${shot.busy?'画像を保存中…':'PNGで保存'}</button></div><div class="shot-actions">${trial.on&&typeof trialHasFoils==='function'&&trialHasFoils()?trialFoilButtonHTML('shot'):''}${trial.on?`<button type="button" class="shot-btn" data-shot="pause" aria-pressed="${!!trial.paused}">${trial.paused?'▶ 再開':'❚❚ 一時停止'}</button>`:''}<button type="button" class="shot-btn" data-shot="exit">表示を戻す</button></div><span class="shot-result" role="status" aria-live="polite">${esc(shot.status)}</span>`;
+ bar.innerHTML=`<div class="shot-export"><label class="shot-quality"><span>保存画質</span><select data-shot-quality aria-label="スクリーンショットの保存画質"${shot.busy?' disabled':''}>${[[1,'標準（1倍）'],[2,'高画質（2倍）'],[4,'最高画質（4倍）']].map(([v,n])=>`<option value="${v}"${shot.scale===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="shot-size" data-shot-size>${shotSizeText()}</span><button type="button" class="shot-btn shot-save" data-shot="save"${shot.busy||!can?' disabled':''}>${shot.busy?'画像を保存中…':'PNGで保存'}</button></div><div class="shot-actions">${trial.on&&typeof trialHasFoils==='function'&&trialHasFoils()?trialFoilButtonHTML('shot'):''}${trial.on&&!(trial.spectate&&typeof roomOn==='function'&&roomOn(voy.w))?`<button type="button" class="shot-btn" data-shot="pause" aria-pressed="${!!trial.paused}">${trial.paused?'▶ 再開':'❚❚ 一時停止'}</button>`:''}<button type="button" class="shot-btn" data-shot="exit">表示を戻す</button></div><span class="shot-result" role="status" aria-live="polite">${esc(shot.status)}</span>`;
 }
 function shotPNGBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG encoding failed')),'image/png'));}
 function shotFilename(width,height){
@@ -11156,7 +11156,7 @@ async function shotSavePNG(){
  }catch(e){console.error('Screenshot export failed',e);shot.status='画像を保存できませんでした。画質を下げて再試行してください。';toast(shot.status);}
  finally{shot.busy=false;if(shot.on){shotBarRender();shotWake();}requestDraw();}
 }
-function trialPause(on){trial.paused=on==null?!trial.paused:!!on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（もう一度押すと再開）':'再開');}
+function trialPause(on){on=on==null?!trial.paused:!!on;if(on&&trial.spectate&&typeof roomClock==='function'&&roomClock())return;trial.paused=on;trial.fire=trial.fireKey=trial.fire2=trial.fireKey2=false;trial.last=0;shotBarRender();if(!shot.on)toast(trial.paused?'一時停止（もう一度押すと再開）':'再開');}
 function bindShot(){
  $('#btnShot')?.addEventListener('click',()=>shotSet(!shot.on));
  $('#shotBar')?.addEventListener('click',e=>{const b=e.target.closest('[data-shot]');if(!b)return;e.preventDefault();if(b.dataset.shot==='pause')trialPause();else if(b.dataset.shot==='foil')trialCommand('foil');else if(b.dataset.shot==='save')shotSavePNG();else shotSet(false);shotWake();});
@@ -20642,14 +20642,25 @@ function voyNote(text, sys) { const t = voy.w?.time || 0; if (voy.notes.some(n =
 // made into one battle, and the screens. What comes from the server was written by the other player: his fleet goes through the checks of a challenge, a battle state through RoomPlay.load, and no text of it is put on the page as it is.
 const ROOM_SERVER = 'https://ks-rooms.kuat-shipwright.workers.dev';/* the address of the server (server/online-rooms); without one the rooms are not offered (tests give their own: window.__ksRooms) */
 const roomServer = () => (typeof window !== 'undefined' && window.__ksRooms || ROOM_SERVER).replace(/\/$/, '');
-const ROOM_KEY = 'yard.rooms.v1', ROOM_TURNS = [5, 10, 20, 40], ROOM_STAND = 120000/* m between the two fleets at the start ★ ours: from where a battle opens (some 59 km) it was over in 17-61 s, from here it takes the fleets half a minute longer to meet (measured 2026-12-28) */, ROOM_WAITS = [[1, '1時間'], [24, '1日'], [72, '3日'], [0, 'ずっと待つ']];
-const room = {cur: null/* the room on the screen: {code, key, seat, seen} */, view: null, game: null/* {code, b: RoomPlay.Battle} */, ws: null, busy: '', err: '', step: 0, at: 0, tab: 'list', turn: 10, wait: 24, code: '', fail: 0};
+const ROOM_KEY = 'yard.rooms.v1', ROOM_TURNS = [5, 10, 20, 40], ROOM_STAND = 120000/* m between the two fleets at the start ★ ours: from where a battle opens (some 59 km) it was over in 17-61 s, from here it takes the fleets half a minute longer to meet (measured 2026-12-28) */, ROOM_SPEEDS = [1, 4, 16]/* 2026-12-31 user「PVPの時はマッチング時に進むスピードを統一して」 (of VOY_SPEEDS; at 64× a turn would be over in a second) */, ROOM_WAITS = [[1, '1時間'], [24, '1日'], [72, '3日'], [0, 'ずっと待つ']];
+const room = {cur: null/* the room on the screen: {code, key, seat, seen} */, view: null, game: null/* {code, b: RoomPlay.Battle} */, ws: null, busy: '', err: '', step: 0, at: 0, tab: 'list', turn: 10, wait: 24, speed: 1, code: '', fail: 0};
+const roomPace = n => ROOM_SPEEDS.includes(n) ? n : 1;/* (a room made before 2026-12-31 has none: 1×) */
 const ROOM_WHY = {many: '今日はもう部屋を作れないか、合言葉の間違いが多すぎます。明日もう一度試してください', full: '部屋がいっぱいです。しばらくしてからもう一度試してください', room: '部屋が見つかりません。合言葉を確かめてください。使われなくなった部屋は消えます', taken: 'この部屋にはもう2人います', key: 'この端末では参加を確認できません。別の端末で入った部屋は、その端末でコピーした「自分の席のリンク」から開いてください', large: '艦隊が大きすぎて部屋に出せません。艦か自作の設計を減らしてください', fast: '通信が多すぎます。少し待ってください', early: 'まだ待つ時間が残っています', turn: 'ターンが進んでいます', begun: 'もう始まっています', over: 'この戦いは終わっています', net: '対戦部屋に接続できません。通信環境を確かめて、もう一度試してください', version: '友だちのゲームと版が違います。ページを読み込み直してください', state: '部屋の戦況を読めません'};
 class RoomError extends Error { constructor(why, status = 0) { super(ROOM_WHY[why] || '対戦部屋でエラーが起きました'); this.why = why; this.status = status; } }
 function roomList() { try { return JSON.parse(LS.get(ROOM_KEY) || '[]').filter(r => r && /^[A-HJ-NP-Z2-9]{12}$/.test(r.code) && /^[0-9a-f]{48}$/.test(r.key) && (r.seat === 0 || r.seat === 1)).slice(0, 20); } catch (e) { return []; } }
-function roomKeep(r) { const l = roomList().filter(x => x.code !== r.code);l.unshift({code: r.code, key: r.key, seat: r.seat, seen: r.seen || 0, at: Date.now(), said: r.said || ''});LS.set(ROOM_KEY, JSON.stringify(l.slice(0, 20))); }
+function roomKeep(r) { const l = roomList().filter(x => x.code !== r.code);l.unshift({code: r.code, key: r.key, seat: r.seat, seen: r.seen || 0, speed: roomPace(r.speed), at: Date.now(), said: r.said || ''});LS.set(ROOM_KEY, JSON.stringify(l.slice(0, 20))); }
 function roomForget(code) { LS.set(ROOM_KEY, JSON.stringify(roomList().filter(x => x.code !== code))); }
-const roomWord = c => String(c).replace(/(.{4})(?=.)/g, '$1-'), roomClean = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// The speed of a room other than 1× goes with its passphrase (ABCD-EFGH-JKLM-4X): the server knows nothing of it, and the friend sees it as he comes in. What counts in the battle is what the maker's fleet says (roomStart).
+const roomWord = (c, speed = 1) => String(c).replace(/(.{4})(?=.)/g, '$1-') + (speed > 1 ? `-${speed}X` : ''), roomClean = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// 2026-12-31 (user「合言葉コピー押すとリンクになって合言葉入れるとこからいけない」) What is put into the field, read as it was sent: the passphrase alone, the friend's link, or a message with either in it. {code}, and {speed} where one is named; with {seat, key} for the
+// link of one's own seat; {cut: true} for a link with a part missing, which is not taken for a passphrase: that would ask for a second place in the player's own room.
+function roomRead(t) {
+ const s = String(t || '').normalize('NFKC').replace(/%23/g, '#').replace(/%3D/gi, '=').replace(/%2E/gi, '.').replace(/×/g, 'X'), W = '[A-HJ-NP-Z2-9]{4}', X = `(${ROOM_SPEEDS.filter(n => n > 1).join('|')})X`, end = '(?![A-Z0-9])', C = `(${W}-?${W}-?${W})(?:-?${X})?${end}`, find = (re, f = 'i') => new RegExp(re, f).exec(s), of = (c, n) => n ? {code: roomClean(c), speed: +n} : {code: roomClean(c)};
+ const key = `(?:\\.([0-9a-f]*)(?:-?${X}${end})?)?`, link = find(`(?:^|[^A-Z0-9])room=${C}(?:\\.([01])${key})?`) || find(`(?:^|[^A-Z0-9])${C}\\.([01])(?![A-Z0-9])${key}`);
+ if (link) { const q = of(link[1], link[2] || link[5]);return link[3] == null ? q : link[4]?.length === 48 ? {...q, seat: +link[3], key: link[4].toLowerCase()} : {cut: true}; }
+ if (find('(?:^|[^A-Z0-9])room=|#room')) return {cut: true};const all = new RegExp(`^(${W}${W}${W})(?:${X})?$`).exec(roomClean(s));if (all) return of(all[1], all[2]);
+ const dash = '\\s*[-\u2010-\u2015\u2212\u30fc]\\s*', m = find(`(?:^|[^A-Z0-9])(${W}${dash}${W}${dash}${W})(?:(?:${dash}|\\s+)${X})?${end}`) || find(`(?:^|[^A-Za-z0-9])(${W}\\s?${W}\\s?${W})(?:\\s?${X})?(?![A-Za-z0-9])`, '');return m ? of(m[1], m[2]) : {};
+}
 const roomBuild = () => String(window.KS_FILES?.hashes?.['js/core.js'] || '').slice(0, 12);
 // One request. A line that is down is tried again by the caller's own next step, never in a loop of its own.
 async function roomAsk(method, path, {body, headers = {}, key = room.cur?.key, raw = false} = {}) {
@@ -20679,9 +20690,9 @@ async function roomSide(text) {
  return {...ch, doctrine, rules: roomRules(env.rules), region: typeof env.region === 'string' && Object.hasOwn(R.REGIONS, env.region) ? env.region : null};
 }
 // What this player sends: his fleet as a challenge, and what he uses the game's own ships as.
-async function roomFleetText(s) {
+async function roomFleetText(s, speed) {
  const x = await voyChallengeExport(s), doctrine = {};for (const t of voySortieTgs(s)) for (const sh of t.ships) for (const q of [sh, ...(sh.carried || [])]) { const k = String(q.src || q.key).split('#')[0];if (voyExampleKey(k)) { const d = voyDoctrineOf(k);if (d) doctrine[k] = d; } }
- return {...x, text: JSON.stringify({v: 1, file: x.text, doctrine, region: s.region, rules: ROOM_RULES})};
+ return {...x, text: JSON.stringify({v: 1, file: x.text, doctrine, region: s.region, speed, rules: ROOM_RULES})};
 }
 async function roomWorld(texts, code) {
  voyEnsureExamples();const sd = [await roomSide(texts[0]), await roomSide(texts[1])], rows = sd.flatMap(x => x.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])]))));
@@ -20733,7 +20744,8 @@ async function roomStart(r, v) {
  const here = () => room.cur === r && room.play, busy = room.busy = '戦場を用意しています';roomDraw();
  try {
   await roomPlay();if (!here()) return false;const texts = await Promise.all([0, 1].map(i => roomAsk('GET', roomPath('/fleet/' + i), {raw: true})));if (!here()) return false;const w = await roomWorld(texts, r.code);if (!here()) return false;
-  const b = new RoomPlay.Battle(w, r.seat, v.cfg.turn);room.game = {code: r.code, b, start: b.kept.text, first: true};voy.lastSpeed = 1;return true;
+  const speed = roomPace(JSON.parse(texts[0])?.speed);if (speed !== roomPace(r.speed)) { r.speed = speed;roomKeep(r);roomClockSaid(speed); }/* both devices read the same */
+  const b = new RoomPlay.Battle(w, r.seat, v.cfg.turn);room.game = {code: r.code, b, speed, start: b.kept.text, first: true};return true;
  } finally { if (!room.game) voyDoctrineApply();if (room.cur === r && room.busy === busy) room.busy = ''; }
 }
 async function roomNext() {
@@ -20751,7 +20763,7 @@ async function roomNext() {
  if (watch) b.run(watch);
  else if (v.result || b.w.result) { b.still();b.show(); }
  else if (b.mode !== 'plan') b.plan(roomDraft(b.n));
- b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = voy.lastSpeed || 1;roomDraw();
+ b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = voy.eff = g.speed;roomDraw();
 }
 // A battle state travels packed (a sixth of its length), and is what its sender said it is, or it is not taken.
 async function roomState(n) {
@@ -20768,10 +20780,10 @@ function roomScene(w) {
  if (!again) { voy.sel = {group: null, ctg: null, sys: null, dest: null, units: [], wing: null, foe: null};voy.ops.fitted = false;voy.tac = {sys: null, c: [0, 0], mpp: 300, fitted: false};const first = [...w.ctgs.values()].find(c => c.side === 0);if (first) voy.sel.ctg = first.id; }
  if (room.sheet) roomSheet(false);voyShow('ops');if (voyCan3D()) voyEnter3D();
 }
-// One frame of a battle by turns: it runs while a turn is carried out, and stands still else.
-function roomSim(real, speed) {
- const b = room.game.b, w = b.w;if (voy.w !== w) return;/* (about to be shown) */if (b.mode !== 'run') { voy.eff = 0;if (speed > 0) { voy.speed = 0;if (b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); } return; }
- if (speed > 0 && real > 0) { const t0 = performance.now(), n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = speed; }
+// One frame of a battle by turns: it runs while a turn is carried out, and stands still else. 2026-12-31 Its speed is the room's, whatever has set the clock (a sheet that stops it while something is chosen, for one).
+function roomSim(real) {
+ const {b, speed} = room.game, w = b.w;if (voy.w !== w) return;/* (about to be shown) */if (b.mode !== 'run') { voy.eff = voy.speed = 0;return; }
+ voy.speed = speed;if (real > 0) { const t0 = performance.now(), g0 = w.time, n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = voy.eff * .96 + (w.time - g0) / real * .04;/* (a device that cannot keep up says so, as in any battle) */ }
  if (b.over && !room.game.closing) { roomTurnDone(); }
  const s = Math.ceil(b.end - w.time);if (s !== room.step) { room.step = s;roomBar(); }
 }
@@ -20797,8 +20809,12 @@ const roomOn = w => !!room.game && (w === room.game.b.w || w === room.game.on);
 // Nothing may be told the ships now: a turn is running, or the orders are in.
 function roomLocked() { const b = room.game?.b;if (!b || !roomOn(voy.w) || b.mode === 'plan' && !b.locked) return false;b.onRefuse?.(b.locked && b.mode === 'plan' ? RoomPlay.SET : RoomPlay.NOW);return true; }
 
+// A player who would stop or change the clock of such a battle is told how it runs. True: it is not his to set.
+function roomClockSaid(n) { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(`この部屋の時間は ${n}× で進みます。途中で変えたり止めたりはできません`); } }
+function roomClock() { if (!roomOn(voy.w)) return false;if (room.game.b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); else roomClockSaid(room.game.speed);return true; }
+
 // ---- the screens ----
-const roomLink = (code, more = '') => location.origin + location.pathname + '#room=' + code + more;
+const roomLink = (r, more = '') => location.origin + location.pathname + '#room=' + r.code + more + (r.speed > 1 ? `-${r.speed}X` : '');/* (the speed last: a page of an older version still finds the seat and its key) */
 function roomSaid(v) {
  if (!v) return '';if (v.result) return v.result.winner < 0 ? '引き分け' : v.result.winner === v.seat ? v.result.why === 'left' ? '友だちが降りました。勝利です' : '勝利' : v.result.why === 'left' ? '降りました。敗北です' : '敗北';
  if (!v.friend) return '友だちが入るのを待っています';if (!v.fleets[0]) return '艦隊を出してください';if (!v.fleets[1]) return '友だちの艦隊を待っています';if (v.ready) return '両軍の命令がそろいました';return v.mine ? '友だちの命令を待っています' : v.theirs ? 'あなたの番です。友だちはもう命令を出しました' : '命令を出してください';
@@ -20813,14 +20829,14 @@ function roomLeaveSaid(v) { const on = v?.fleets[0] && v.fleets[1];return on && 
 function roomSheetHTML() {
  const v = room.view, r = room.cur, busy = room.busy ? `<p class="note" role="status">${esc(room.busy)}…</p>` : '', err = room.err ? `<p class="note bad" role="alert">${esc(room.err)}</p>` : '', dis = room.busy ? 'disabled' : '', close = '<button type="button" class="btn ghost sm" data-room="shut">閉じる</button>';
  const seg = (name, k, list, now) => `<div class="room-set"><span>${name}</span><div class="seg" role="group" aria-label="${name}">${list.map(([x, t]) => `<button type="button" data-room="${k}:${x}" aria-pressed="${x === now}">${t}</button>`).join('')}</div></div>`;
- if (room.tab === 'new') return `<header><h3>部屋を作る</h3>${close}</header>${seg('1ターンの長さ', 'turn', ROOM_TURNS.map(n => [n, n + '秒']), room.turn)}${seg('友だちを待つ時間', 'wait', ROOM_WAITS, room.wait)}<p class="note">友だちがこの時間を過ぎても命令を出さなければ、待たずに進められます。友だちの艦は、前の命令のまま戦います。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="make" ${dis}>作る</button></div>`;
- if (room.tab === 'enter') return `<header><h3>合言葉で入る</h3>${close}</header><label class="room-code"><span>友だちから届いた合言葉</span><input data-roomcode value="${esc(room.code)}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="join" ${dis}>入る</button></div>`;
+ if (room.tab === 'new') return `<header><h3>部屋を作る</h3>${close}</header>${seg('1ターンの長さ', 'turn', ROOM_TURNS.map(n => [n, n + '秒']), room.turn)}${seg('時間の進む速さ', 'speed', ROOM_SPEEDS.map(n => [n, n + '×']), room.speed)}<p class="note">時間が進む間は、2人ともこの速さです。途中で変えたり止めたりはできません。</p>${seg('友だちを待つ時間', 'wait', ROOM_WAITS, room.wait)}<p class="note">友だちがこの時間を過ぎても命令を出さなければ、待たずに進められます。友だちの艦は、前の命令のまま戦います。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="make" ${dis}>作る</button></div>`;
+ if (room.tab === 'enter') return `<header><h3>合言葉で入る</h3>${close}</header><label class="room-code"><span>友だちから届いた合言葉か招待のリンク</span><input data-roomcode value="${esc(room.code)}" maxlength="4000" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label><p class="note">届いた文のまま貼れます。ホーム画面に追加したゲームで遊ぶときは、リンクを開かずにここへ貼ってください。</p>${err}${busy}<div class="vs-acts"><button type="button" class="btn primary" data-room="join" ${dis}>入る</button></div>`;
  if (room.tab === 'list' || !r) { const l = roomList();return `<header><h3>入っている部屋</h3>${close}</header>${err}<div class="room-list">${l.map(x => `<button type="button" class="btn" data-room="open:${x.code}"><b data-l10n-skip translate="no">${roomWord(x.code)}</b><small>${x.said ? esc(x.said) : ''}</small></button>`).join('') || '<p class="muted">入っている部屋はありません。</p>'}</div><div class="vs-acts"><button type="button" class="btn sm" data-room="new">部屋を作る</button><button type="button" class="btn sm ghost" data-room="enter">合言葉で入る</button></div>`; }
  const s = voy.setup, ships = s && !voy.msn ? voySortieShips(s).length : 0, on = v && v.fleets[0] && v.fleets[1];
- const share = v && !v.friend ? `<div class="room-share"><b data-l10n-skip translate="no">${roomWord(r.code)}</b><button type="button" class="btn sm" data-room="copy">招待のリンクをコピー</button></div><p class="note">このリンクか合言葉を友だちに送ってください。先に開いた1人だけが入れます。</p>` : '';
+ const share = v && !v.friend ? `<div class="room-share"><b data-l10n-skip translate="no">${roomWord(r.code, r.speed)}</b><div class="room-copy"><button type="button" class="btn sm" data-room="copyword">合言葉をコピー</button><button type="button" class="btn sm" data-room="copy">招待のリンクをコピー</button></div></div><p class="note">このリンクか合言葉を友だちに送ってください。先に開いた1人だけが入れます。</p>` : '';
  const fleetRow = !v || on ? '' : `<ul class="room-two"><li class="${v.fleets[0] ? 'ok' : ''}"><span>あなたの艦隊</span><b>${v.fleets[0] ? '出しました' : 'まだ'}</b></li><li class="${v.fleets[1] ? 'ok' : ''}"><span>友だちの艦隊</span><b>${v.fleets[1] ? '出しました' : v.friend ? 'まだ' : '友だちを待っています'}</b></li></ul><p class="note">${ships ? `今の編成：${esc(R.FACTIONS[s.own].name)} ${ships} 隻。相手の艦隊は、両方が出すまで見えません。` : '出撃させる艦がありません。艦隊編成で艦を入れてください。'}</p>`;
  const acts = !v ? '' : on ? `<button type="button" class="btn primary" data-room="play" ${dis}>${v.result ? '最後の戦場を見る' : v.t ? '戦場へ戻る' : '戦いを始める'}</button>` : `<button type="button" class="btn ${v.fleets[0] ? '' : 'primary'}" data-room="fleet" ${ships ? dis : 'disabled'}>${v.fleets[0] ? '今の編成で出し直す' : 'この艦隊で戦う'}</button><button type="button" class="btn ghost" data-room="orbat">編成を直す</button>`;
- return `<header><h3>対戦部屋</h3>${close}</header><p class="room-now">${on && !v.result ? `<span>第${v.t + 1}ターン</span>` : ''}<b>${esc(roomSaid(v))}</b></p>${share}${fleetRow}${v ? `<p class="note">1ターン ${v.cfg.turn}秒 · 待つ時間 ${ROOM_WAITS.find(x => x[0] === v.cfg.wait)?.[1] || ''}</p>` : ''}${err}${busy}<div class="vs-acts">${acts}</div>
+ return `<header><h3>対戦部屋</h3>${close}</header><p class="room-now">${on && !v.result ? `<span>第${v.t + 1}ターン</span>` : ''}<b>${esc(roomSaid(v))}</b></p>${share}${fleetRow}${v ? `<p class="note">1ターン ${v.cfg.turn}秒 · 進む速さ ${roomPace(r.speed)}× · 待つ時間 ${ROOM_WAITS.find(x => x[0] === v.cfg.wait)?.[1] || ''}</p>` : ''}${err}${busy}<div class="vs-acts">${acts}</div>
   ${v ? `<details class="room-more"><summary>ほかの端末で続ける・部屋を出る</summary><p class="note">別の端末やブラウザーで続けるときは、このリンクを自分に送って開きます。このリンクを開いた人は、あなたの代わりに艦隊へ命令を出せます。ほかの人には渡さないでください。</p><div class="voy-row"><button type="button" class="btn sm" data-room="mykey">自分の席のリンクをコピー</button><button type="button" class="btn sm ghost" data-room="leave">${roomLeaveSaid(v)[0]}</button></div></details>` : ''}`;
 }
 function roomEl(id, cls) { let e = document.getElementById(id);if (!e) { e = document.createElement('div');e.id = id;e.className = cls;e.hidden = true;($('#app') || document.body).appendChild(e); } return e; }
@@ -20828,7 +20844,7 @@ function roomSheet(on = true) { room.sheet = on;const e = roomEl('roomSheet', 'r
 function roomBar() {
  const v = room.view, g = room.game, e = roomEl('roomBar', 'room-bar'), show = !!g && !!v && voy.w === g.b.w && !voy.loading && document.getElementById('voySheet')?.hidden !== false/* (under the result, or the question whether to leave) */;if (e.hidden === show) e.hidden = !show;document.body.classList.toggle('room-on', show);if (!show) return;
  const b = g.b, run = b.mode === 'run', n = (run ? b.n : v.t) + 1, wait = v.skipAt ? v.skipAt - (Date.now() + (room.off || 0)) : null, left = wait > 36e5 ? `あと${Math.ceil(wait / 36e5)}時間` : `あと${Math.max(1, Math.ceil(wait / 6e4))}分`;
- const said = room.busy ? esc(room.busy) + '…' : run ? `実行中 残り${Math.max(0, Math.ceil(b.end - b.w.time))}秒` : esc(roomSaid(v)), act = v.result && !run ? '' : run ? '' : v.mine ? `${wait != null && wait <= 0 ? '<button type="button" class="btn sm primary" data-room="skip">待たずに進める</button>' : ''}${v.ready ? '' : '<button type="button" class="btn sm" data-room="back">命令を直す</button>'}` : `<button type="button" class="btn sm primary" data-room="send" ${room.busy ? 'disabled' : ''}>命令を確定</button>`;
+ const said = room.busy ? esc(room.busy) + '…' : run ? `${g.speed}× で実行中 残り${Math.max(0, Math.ceil(b.end - b.w.time))}秒` : esc(roomSaid(v)), act = v.result && !run ? '' : run ? '' : v.mine ? `${wait != null && wait <= 0 ? '<button type="button" class="btn sm primary" data-room="skip">待たずに進める</button>' : ''}${v.ready ? '' : '<button type="button" class="btn sm" data-room="back">命令を直す</button>'}` : `<button type="button" class="btn sm primary" data-room="send" ${room.busy ? 'disabled' : ''}>命令を確定</button>`;
  const h = `${v.result && !run ? '' : `<b>第${n}ターン</b>`}<span>${said}</span>${v.mine && !run && !v.ready && !v.result && wait > 0 ? `<small>${left}で、待たずに進められます</small>` : ''}${room.err ? `<small class="bad">${esc(room.err)}</small>` : ''}${act}${room.err ? '<button type="button" class="btn sm" data-room="retry">つなぎ直す</button>' : ''}<button type="button" class="btn sm ghost" data-room="show">部屋</button>`;
  if (e.dataset.html !== h) { e.innerHTML = h;e.dataset.html = h; }
 }
@@ -20852,13 +20868,15 @@ async function roomPress(d, b) {
  else if (k === 'show') { room.tab = 'room';roomSheet(); }
  else if (k === 'turn') { room.turn = +a;roomDraw(); }
  else if (k === 'wait') { room.wait = +a;roomDraw(); }
- else if (k === 'make') { let o;await roomDo('部屋を作っています', async () => { o = await roomAsk('POST', '', {key: null, body: JSON.stringify({turn: room.turn, wait: room.wait})}); });if (o) { roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
- else if (k === 'join') { const code = roomClean(room.code), have = roomList().find(x => x.code === code);if (have) { await roomOpen(have);return; } if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) { room.err = '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';roomKeep({...o, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0}); } }
+ else if (k === 'speed') { room.speed = roomPace(+a);roomDraw(); }
+ else if (k === 'make') { let o;await roomDo('部屋を作っています', async () => { o = await roomAsk('POST', '', {key: null, body: JSON.stringify({turn: room.turn, wait: room.wait})}); });if (o) { const speed = room.speed;roomKeep({...o, speed, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0, speed}); } }
+ else if (k === 'join') { const q = roomRead(room.code), code = q.code, have = roomList().find(x => x.code === code);if (q.key) { await roomSeat(q);return; } if (have) { if (q.speed && have.seat) have.speed = q.speed;/* (named only now) */await roomOpen(have);return; } if (!code) { room.err = q.cut ? ROOM_CUT : '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';const speed = q.speed;roomKeep({...o, speed, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0, speed}); } }
  else if (k === 'open') { const r = roomList().find(x => x.code === a);if (r) await roomOpen(r); }
- else if (k === 'copy') roomCopy(roomLink(room.cur.code), '招待のリンクをコピーしました');
- else if (k === 'mykey') roomCopy(roomLink(room.cur.code, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
+ else if (k === 'copyword') roomCopy(roomWord(room.cur.code, room.cur.speed), '合言葉をコピーしました');
+ else if (k === 'copy') roomCopy(roomLink(room.cur), '招待のリンクをコピーしました');
+ else if (k === 'mykey') roomCopy(roomLink(room.cur, `.${room.cur.seat}.${room.cur.key}`), '自分の席のリンクをコピーしました');
  else if (k === 'orbat') { roomSheet(false);if (!voy.open || voy.screen !== 'setup') voyOpen('setup', 'orbat'); else { s.tab = 'orbat';s.side = 0;voyRenderSetup(); } }
- else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);await roomSay('PUT', '/fleet', {body: x.text}); });
+ else if (k === 'fleet') await roomDo('艦隊を送っています', async () => { const x = await roomFleetText(s, room.cur.seat ? undefined : room.cur.speed);if (x.left) toast(`設計が見つからない艦 ${x.left} 隻は入っていません`);await roomSay('PUT', '/fleet', {body: x.text}); });
  else if (k === 'play') { room.play = true;room.err = '';if (room.game) roomSheet(false);roomGo().catch(roomFail); }
  else if (k === 'send') roomSend();
  else if (k === 'back') roomBack();
@@ -20866,14 +20884,22 @@ async function roomPress(d, b) {
  else if (k === 'retry') { room.err = '';room.fail = 0;{ const r = room.cur;try { roomTake(await roomAsk('GET', roomPath()), r); } catch (e) { if (room.cur === r) roomFail(e);return; } } roomListen(); }
  else if (k === 'leave') { if (!b.dataset.sure) { b.dataset.sure = '1';b.textContent = roomLeaveSaid(room.view)[1];return; } await roomDo('部屋を出ています', async () => { const r = room.cur, o = await roomAsk('POST', roomPath('/leave'));if (o.gone) { roomForget(r.code);if (room.cur === r) { roomClose();roomSheet(); } } else roomTake(o, r); }); }
 }
+const ROOM_CUT = 'リンクの一部が欠けています。もう一度コピーして貼ってください';
+// The player's own seat, brought from another device: kept here, and its room opened.
+function roomSeat(q) { const r = {code: q.code, key: q.key, seat: q.seat, seen: 0, speed: q.speed};roomKeep(r);room.code = '';roomSheet();return roomOpen(r); }
+// The field as it is filled. Of a link or a whole message only the passphrase stays in it; the link of the player's own seat opens the room as it does from the address, and its key is not left where a picture of the screen shows it.
+function roomTyped(e) {
+ const t = e.value, q = roomRead(t);if (q.key) { e.value = '';room.err = '';return roomSeat(q); }
+ if (q.cut) { room.code = '';room.err = ROOM_CUT;roomDraw();return null; } if (q.code) { if (t.length > 14 && !/^[\w\s-]{15,18}$/.test(t)/* (the speed at its end, being typed) */) e.value = roomWord(q.code, q.speed);if (room.err) { room.err = '';e.closest('.room-card')?.querySelector('.note.bad')?.remove(); } } room.code = e.value;return null;
+}
 // A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
 function roomFromAddress() {
- const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
- if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle(true);voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1]);room.tab = 'enter';roomSheet(); } return true;
+ const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?(?:-(\d+)[Xx]?)?$/.exec(location.hash), speed = m && roomPace(+m[4]);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
+ if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0, speed});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle(true);voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1], speed);room.tab = 'enter';roomSheet(); } return true;
 }
 function bindRoom() {
  document.addEventListener('click', e => { const b = e.target.closest?.('[data-room]');if (!b || b.disabled) return;e.preventDefault();e.stopPropagation();roomPress(b.dataset.room, b).catch(roomFail); }, true);
- document.addEventListener('input', e => { if (e.target.dataset?.roomcode != null) room.code = e.target.value; });
+ document.addEventListener('input', e => { if (e.target.dataset?.roomcode != null) roomTyped(e.target)?.catch(roomFail); });
  window.addEventListener('hashchange', roomFromAddress);
  document.addEventListener('visibilitychange', () => { if (!document.hidden && room.cur && !room.ws) { room.fail = 0;roomListen(); } });
  setInterval(() => { if (room.game) roomBar(); }, 500);
@@ -20900,7 +20926,7 @@ function voyTick(real) {
 // battle makes ticks dear, the clock runs slower than asked (shown in the HUD).
 const VOY_SIM_MS = 14;
 function voySim(w, real, speed) {
- if (typeof roomOn === 'function' && roomOn(w)) { roomSim(real, speed); return; }/* 2026-12-28 a battle by turns runs only while a turn is carried out */
+ if (typeof roomOn === 'function' && roomOn(w)) { roomSim(real); return; }/* 2026-12-28 a battle by turns runs only while a turn is carried out */
  if (!(speed > 0) || w.result || !(real > 0)) { voy.eff = speed; return; }
  const t0 = performance.now(), g0 = w.time, n = R.step(w, real * speed, voy.tickCap || 8), ms = performance.now() - t0;
  if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .9 + ms / n * .1 : ms / n;
@@ -21288,7 +21314,7 @@ function voyRenderHud() {
  const battle = tac ? voyFightRec(voy.tac.sys) : null, alert = voy.battleAlert != null && R.engaged(w, 0, voy.battleAlert) && !tac, v3 = voy3D(), tsys = voyTacTarget();
  const html = `<div class="vh-l"><b>${tac ? esc(S.systems[voy.tac.sys]?.name || '') + ' 戦術図' : '作戦図'}</b><span>${tac ? (battle ? '交戦 ' + voyClock(w.time - battle.t0) : '交戦なし') : esc(S.name) + ' · ' + S.grid}</span></div>
  <div class="vh-clock"><span>経過</span><b>${voyClock(w.time)}</b>${voy.speed > 1 && voy.eff < voy.speed * .75 ? `<small class="vh-lag" title="艦載機や艦が多く計算が追いつかないため、時間の進みを抑えています">実効 ${voy.eff < 10 ? voy.eff.toFixed(1) : Math.round(voy.eff)}×</small>` : ''}</div>
- <div class="vh-speed seg" role="group" aria-label="時間の速さ">${VOY_SPEEDS.map(v => `<button type="button" data-vspeed="${v}" aria-pressed="${voy.speed === v}">${v ? v + '×' : '❚❚'}</button>`).join('')}</div>
+ ${typeof roomOn === 'function' && roomOn(w) ? `<div class="vh-pace" title="部屋で決めた、時間の進む速さ"><b>${room.game.speed}×</b><small>固定</small></div>` : `<div class="vh-speed seg" role="group" aria-label="時間の速さ">${VOY_SPEEDS.map(v => `<button type="button" data-vspeed="${v}" aria-pressed="${voy.speed === v}">${v ? v + '×' : '❚❚'}</button>`).join('')}</div>`}
  <div class="vh-str"><span>戦力</span><i><em style="width:${pct(ownNow, own.initial)}%"></em></i><small>自軍 ${pct(ownNow, own.initial)}%</small><small class="foe">敵（推定） ${foeKnown ? Math.round(foeKnown) : '不明'}</small></div>
  ${typeof voySiegeHud === 'function' ? voySiegeHud(w) + voySkyHTML(w) : ''}${voySupplyHud(own)}
  <div class="vh-r">${alert ? `<button type="button" class="btn sm warn" data-vgo="tac:${voy.battleAlert}">交戦中：${esc(S.systems[voy.battleAlert].name)}</button>` : ''}<div class="seg vh-maps" role="group" aria-label="地図"><button type="button" data-vgo="ops" aria-pressed="${!tac}">作戦図</button><button type="button" ${tsys != null ? `data-vgo="tac:${tsys}"` : 'disabled'} aria-pressed="${tac}">${voyCan3D() ? '艦隊指揮' : '戦術図'}</button></div>${v3 ? '<button type="button" class="btn sm primary vh-3d" data-vgo="3d" title="地図を閉じて3D視点に戻る（M）">3D視点</button>' : ''}<button type="button" class="btn sm ghost" data-vgo="side" aria-pressed="${voy.side}">一覧</button><button type="button" class="btn sm ghost" data-vgo="quit">終了</button></div>`;
@@ -22222,7 +22248,7 @@ function voyWithdraw() {
 }
 function voySidebarClick(e) {
  const b = e.target.closest('button,input[type=checkbox]');if (!b) return;const d = b.dataset, w = voy.w;if (!w) return;
- if (d.vspeed != null) { voy.speed = +d.vspeed; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); return; }
+ if (d.vspeed != null) { if (typeof roomClock === 'function' && roomClock()) return;voy.speed = +d.vspeed; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); return; }
  if (d.vgo) { voyGo(d.vgo); return; }
  if (d.vq) { $('#voySheet').hidden = true;if (d.vq === 'bdz') { const c = R.orderBdz(voy.w, 0); toast(T(c.ok ? 'ベース・デルタ・ゼロを開始しました' : c.text)); voy.sgK = null; voyRenderHud(); return; } if (d.vq === 'setup' || d.vq === 'title') { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vq === 'setup') voyShow('setup'); else if (d.vq === 'title') { if (!voy.msn && voy.setup) ppKeep(voy.setup); voyClose(); showTitle('missions'); } return; }
  if (d.vresult) { $('#voySheet').hidden = true; if (['setup', 'title', 'again'].includes(d.vresult)) { if (typeof roomOn === 'function' && roomOn(w)) roomLeaveBattle(); voyStop3D(); voy.orders = false, voyOver3D(false); voy.w = null; voy.result = null; if (typeof gsKept !== 'undefined') gsKept.clear(); } if (d.vresult === 'setup' || d.vresult === 'again') { voyShow('setup'); if (d.vresult === 'again') voyStartBattle(); /* the same fleets, from the preparation: it says there what keeps them from sailing */ } else if (d.vresult === 'title') { if (!voy.msn && voy.setup) ppKeep(voy.setup); voyClose(); showTitle(); } else { voy.resultDismissed = true; if (voy3D()) voyOrdersClose(); } return; }
@@ -22371,7 +22397,7 @@ function voyBindMap() {
  voyFedBind();
  const side = $('#voySide');side.addEventListener('click', voySidebarClick);side.addEventListener('pointerenter', () => { voy.sidePause = true; });side.addEventListener('pointerleave', () => { voy.sidePause = false; });
  $('#voyHud').addEventListener('click', voySidebarClick);$('#voySheet').addEventListener('click', e => { if (voy.screen !== 'setup') voySidebarClick(e); });
- window.addEventListener('keydown', e => { if (!voy.open || ['setup', 'units'].includes(voy.screen) || trial.on && !voy.orders || e.target.matches('input,textarea,select')) return; if (e.code === 'Space') { e.preventDefault(); voy.speed = voy.speed ? 0 : voy.lastSpeed || 1; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Escape') { if (!$('#voySheet').hidden && voy.result) return; if (voy.cmd) { voy.cmd = null; voyRenderSide(); } else if (voy.over3d) voyOrdersClose(); else if (voy.screen === 'tac') voyGo('ops'); else if (voy3D()) voyOrdersClose(); } else if (e.code === 'KeyM' && voy3D()) voyOrdersClose(); else if (/^Digit[1-7]$/.test(e.code)) { voy.speed = VOY_SPEEDS[+e.code.slice(5) - 1]; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Shift') voy.multi = true; });
+ window.addEventListener('keydown', e => { if (!voy.open || ['setup', 'units'].includes(voy.screen) || trial.on && !voy.orders || e.target.matches('input,textarea,select')) return; if ((e.code === 'Space' || /^Digit[1-7]$/.test(e.code)) && typeof roomClock === 'function' && roomClock()) e.preventDefault(); else if (e.code === 'Space') { e.preventDefault(); voy.speed = voy.speed ? 0 : voy.lastSpeed || 1; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Escape') { if (!$('#voySheet').hidden && voy.result) return; if (voy.cmd) { voy.cmd = null; voyRenderSide(); } else if (voy.over3d) voyOrdersClose(); else if (voy.screen === 'tac') voyGo('ops'); else if (voy3D()) voyOrdersClose(); } else if (e.code === 'KeyM' && voy3D()) voyOrdersClose(); else if (/^Digit[1-7]$/.test(e.code)) { voy.speed = VOY_SPEEDS[+e.code.slice(5) - 1]; if (voy.speed) voy.lastSpeed = voy.speed; voyRenderHud(); } else if (e.key === 'Shift') voy.multi = true; });
  window.addEventListener('keyup', e => { if (e.key === 'Shift') voy.multi = false; });
 }
 
@@ -24538,6 +24564,7 @@ function openingEye(c) {
 const OPENING_EYE = {th: .6/* from right astern */, ph: 1.4, r: 1.3/* lengths of the ship */};
 function voySpectateCmd(c) {
  const B = trial.battle;if (!B?.spectate) return;const {w} = trial.rts;
+ if ((c === 'pause' || c === 'faster' || c.startsWith('speed:')) && typeof roomClock === 'function' && roomClock()) return;/* 2026-12-31 */
  if (c.startsWith('speed:') || c.startsWith('cam:')) deck.pop = null;/* 2026-12-28 a choice made shuts its list */
  if (c === 'orders') { if (voy.orders && voy.over3d) voyOrdersClose(); else voyOrdersOpen(); return; }
  if (c === 'globe') { sgOpen(); return; }
@@ -24573,8 +24600,8 @@ function voySpectateKey(e) {
 }
 function voySpectateHudHTML() {
  const ic = typeof deckIcon === 'function' ? deckIcon : () => '';
- return `<div class="dk-time" role="group" aria-label="時間"><button type="button" class="dk-b" data-spec="pause" data-sp="pause" aria-label="一時停止">${ic('pause')}</button><button type="button" class="dk-b on" data-deck="speed" data-sp="speed" aria-expanded="false" aria-label="時間の速さを選ぶ">1×</button><button type="button" class="dk-b" data-spec="faster" aria-label="時間を速める">${ic('fast')}</button></div>
- <div class="spec-speed" role="group" aria-label="時間の速さ" title="時間の速さ（1〜7 キー、Space で一時停止）">${VOY_SPEEDS.map(k => `<button type="button" class="th-btn" data-spec="speed:${k}" aria-pressed="false" aria-label="${k ? '時間 ' + k + ' 倍' : '一時停止'}">${k ? k + '×' : '❚❚'}</button>`).join('')}</div>
+ return `${typeof roomOn === 'function' && roomOn(voy.w) ? `<div class="dk-time dk-pace" title="部屋で決めた、時間の進む速さ"><span class="dk-b"><b>${room.game.speed}×</b><small>固定</small></span></div>` : `<div class="dk-time" role="group" aria-label="時間"><button type="button" class="dk-b" data-spec="pause" data-sp="pause" aria-label="一時停止">${ic('pause')}</button><button type="button" class="dk-b on" data-deck="speed" data-sp="speed" aria-expanded="false" aria-label="時間の速さを選ぶ">1×</button><button type="button" class="dk-b" data-spec="faster" aria-label="時間を速める">${ic('fast')}</button></div>
+ <div class="spec-speed" role="group" aria-label="時間の速さ" title="時間の速さ（1〜7 キー、Space で一時停止）">${VOY_SPEEDS.map(k => `<button type="button" class="th-btn" data-spec="speed:${k}" aria-pressed="false" aria-label="${k ? '時間 ' + k + ' 倍' : '一時停止'}">${k ? k + '×' : '❚❚'}</button>`).join('')}</div>`}
  <div class="dk-mid"><p class="dk-score"><span data-sp="own"></span><i><em data-sp="bal"></em></i><span class="foe" data-sp="foe"></span></p><p class="th-records" data-sp="records"></p><p class="dk-follow" data-sp="followed"><b data-sp="name">—</b><small data-sp="where"></small></p></div>
  <div class="dk-right"><button type="button" class="dk-b" data-deck="cam" aria-expanded="false" aria-label="視点と撮影">${ic('cam')}</button><button type="button" class="dk-b dk-orders" data-spec="orders" aria-label="命令 — 艦隊指揮と作戦マップの窓を開く（M）">${ic('menu')}<small>命令</small></button></div>
  <div class="dk-cam th-card"><p class="vs-sub">視点</p><div class="dk-row"><button type="button" class="dk-w" data-spec="cam:fleet">艦隊</button><button type="button" class="dk-w" data-spec="cam:chase">追尾</button><button type="button" class="dk-w" data-spec="cam:free">自由</button></div>
