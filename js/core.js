@@ -17292,7 +17292,7 @@ function hullCollide(list,opts={}){
 // w being how fast the front goes into z and v − w how fast a is used up. Of equal density both give way alike; one denser than the other by more than 1 + v²/2q goes in whole. The pressure
 // over all columns that touch slows the two ships (their reduced mass) until they are at rest to each other. The shield is not asked (user 2026-12-04).
 // ★ q, the work that crushes a kilogram of ship, is that of the city's walls (gfx.js RUIN: 5 MPa at 0.25 t/m³): 20 kJ/kg, what thin-walled steel takes.
-const CRUSH=Object.freeze({q:2e4/* J/kg */,share:1/3/* user「構造物の1/3以上。」 */,back:10/* ★ a plate stands on the hull behind it and gives way with it: it holds no more than this many times that hull */,grid:22/* columns along the longer side of where they meet */,void:1e-3/* t/m³: an open way */,
+const CRUSH=Object.freeze({q:2e4/* J/kg */,share:1/3/* user「構造物の1/3以上。」 */,tell:.005/* ★ a section that has lost less than this is told as marked, not as crushed */,back:10/* ★ a plate stands on the hull behind it and gives way with it: it holds no more than this many times that hull */,grid:22/* columns along the longer side of where they meet */,void:1e-3/* t/m³: an open way */,
  join:5/* ★ m: from this depth on the hulls hold in each other */,keep:2/* ★ s without touching, after which a blow is a new one */,part:40/* ★ m/s: how fast hulls that have broken come apart */});
 const crushShapes=new WeakMap();
 // What a type is made of, for a blow: the density of the inside of each section (t/m³: its frames and its modules in the room the skin holds), that room (m³), and the box of each structure.
@@ -17366,11 +17366,11 @@ function hullCrush(a,z,n,vn,Pa=a.pos,Pz=z.pos,grid=CRUSH.grid){
 // What the blow has done to one of the two: the share of each section and module crushed, what each plate has lost, how deep the structure struck is gone, and whether it breaks there.
 function hullCrushSide(S,cols,key,s,area){
  const M=S.M,p=S.u.p,sec=new Array(M.N).fill(0),plates=new Map(),fronts=[],by=new Map();let tonnes=0,deepest=0;
- for(const c of cols){const w=c[key],i=key==='a'?c.ia:c.iz,part=key==='a'?c.ua:c.uz;if(i===0&&!(part>0))continue;let end=w.from,first=null,own=0,rest=0;
-  for(let k=0;k<=i&&k<w.layers.length;k++){const y=w.layers[k],l=k<i?y.l:part;if(!(l>0))continue;end=y.from+l;if(y.id!=null){plates.set(y.id,(plates.get(y.id)||0)+l*area);tonnes+=l*area*y.rho;}else if(y.k>=0){sec[y.k]+=l*area;tonnes+=l*area*y.rho;if(first==null)first=y.host??M.main.id;}}
-  if(first==null)first=w.layers.find(y=>y.k>=0)?.host??M.main.id;const depth=end-w.from;deepest=Math.max(deepest,depth);fronts.push({o:w.o,into:w.into,from:w.from,end});
+ for(const c of cols){const w=c[key],i=key==='a'?c.ia:c.iz,part=key==='a'?c.ua:c.uz;if(i===0&&!(part>0))continue;let end=w.from,first=null,own=0,rest=0,depth=0;
+  for(let k=0;k<=i&&k<w.layers.length;k++){const y=w.layers[k],l=k<i?y.l:part;if(!(l>0))continue;end=y.from+l;if(y.id!=null||y.k>=0)depth+=l;/* 2026-12-31 what is crushed, not the open way between two bodies or through a hangar */if(y.id!=null){plates.set(y.id,(plates.get(y.id)||0)+l*area);tonnes+=l*area*y.rho;}else if(y.k>=0){sec[y.k]+=l*area;tonnes+=l*area*y.rho;if(first==null)first=y.host??M.main.id;}}
+  if(first==null)first=w.layers.find(y=>y.k>=0)?.host??M.main.id;deepest=Math.max(deepest,depth);fronts.push({o:w.o,into:w.into,from:w.from,end,depth});
   // how far into the structure it stands in, and past that one into the hull it stands on
-  const b=M.hosts.get(first)||M.main,ext=q=>Math.abs(w.into[0])*q.size[0]+Math.abs(w.into[1])*q.size[1]+Math.abs(w.into[2])*q.size[2],e=ext(b);own=Math.min(depth,e);rest=b===M.main?0:Math.max(0,depth-e);
+  const b=M.hosts.get(first)||M.main,ext=q=>Math.abs(w.into[0])*q.size[0]+Math.abs(w.into[1])*q.size[1]+Math.abs(w.into[2])*q.size[2],e=ext(b);own=Math.min(end-w.from,e);rest=b===M.main?0:Math.max(0,end-w.from-e);
   const put=(h,d)=>{if(!(d>0))return;const r=by.get(h)||{n:0,d:0,x:0};r.n++;r.d+=d;r.x+=w.o[0]+w.into[0]*end;by.set(h,r);};put(b,own);if(rest>0)put(M.main,rest);}
  if(!fronts.length)return {depth:0,mean:0,sec:sec.map(()=>0),plates:[],mods:[],tt:0,broken:[]};
  const T=combatPlates(p),share=sec.map((v,k)=>Math.min(1,v/Math.max(M.vol[k],1e-9)));
@@ -17382,7 +17382,7 @@ function hullCrushSide(S,cols,key,s,area){
   const ax=[0,1,2].sort((i,j)=>Math.abs(v[j])-Math.abs(v[i])),across=Math.min(b.size[ax[1]],b.size[ax[2]]),wide=Math.sqrt(r.n*area);if(!(wide>=CRUSH.share*across))continue;
   const k=b===M.main&&Math.max(...sec)>0?share.indexOf(Math.max(...share))/* where most of it is gone */:M.section(clamp(r.x/r.n/M.L+.5,0,1)),cut=[k?(p.sectionCuts?.[k-1]??k/M.N):0,p.sectionCuts?.[k]??(k+1)/M.N].map(x=>(x-.5)*M.L),in_=q=>q.vol*clamp((Math.min(cut[1],q.hi[0])-Math.max(cut[0],q.lo[0]))/Math.max(1e-9,q.size[0]),0,1);let sum=0;for(const q of M.hosts.values())sum+=in_(q);
   broken.push({host:b.id,main:b===M.main,k,share:b===M.main||!(sum>0)?1/* the hull itself: the ship breaks there */:clamp(in_(b)/sum,0,1),deep});}
- return {depth:deepest,mean:fronts.reduce((n,w)=>n+w.end-w.from,0)/fronts.length,judged,sec:share,mods,tt:PEN.eps*tonnes,broken,
+ return {depth:deepest,mean:fronts.reduce((n,w)=>n+w.depth,0)/fronts.length,judged,sec:share,mods,tt:PEN.eps*tonnes,broken,
   plates:[...plates].map(([id,V])=>({id,f:Math.min(1,V/Math.max(1e-9,id.startsWith('zone:')?combatZones(p,S.u.sec.length).A[+id.slice(5)]*combatZones(p,S.u.sec.length).T[+id.slice(5)]:T.byId.get(id)?.vol||Infinity))}))};
 }
 // The blow done to ship u in its own step (combatResolve): its plates, its modules, its frames, then the break.
@@ -17393,7 +17393,7 @@ function hullCrushApply(ctx,u,r){
  if(face)surfaceArmorSync(u);
  for(const {i,f} of r.mods)if(u.mods[i]>0)combatModuleDamage(ctx,u,i,f/PEN.destroyed*modBreakTT(p,p.modules[i]),0,'crush');
  r.sec.forEach((f,k)=>{const s=u.sec[k];if(f>0&&s?.s>0){const was=s.s;s.s-=s.max*f/PEN.destroyed;if(s.s>0)u.crew-=(p.crewNeed||0)*(was-s.s)/Math.max(1e-30,hullBreakTT(p))*.7/* as a section's collapse counts them (combatSectionLost, which counts the whole of a section that goes) */;}});
- if(r.depth>=1)ctx.ev(u,`${SECTION_NAMES[r.sec.indexOf(Math.max(...r.sec))]||'区画'}が衝突で ${Math.round(r.depth)} m 潰れた`);
+ if(r.depth>=1&&(r.broken.some(b=>b.main||b.share>=CRUSH.tell)||Math.max(...r.sec)>=CRUSH.tell)/* 2026-12-31 (user「インペリアル級の装甲考えると小型艦の衝突でダメージ受けるのは変では」) a small ship that breaks up on the plating of a great one has marked what stands before it: that is told as the collision alone */)ctx.ev(u,`${SECTION_NAMES[r.sec.indexOf(Math.max(...r.sec))]||'区画'}が衝突で ${Math.round(r.depth)} m 潰れた`);
  for(const b of r.broken)if(u.sec[b.k]&&!u.secLost.includes(b.k)){const s=u.sec[b.k];s.s-=s.max*b.share/PEN.destroyed;
   if(!b.main){/* a structure that breaks off takes what stands in it along */const q=hullCrushShape(p).hosts.get(b.host);for(const m of hullCrushShape(p).mods)if(u.mods[m.i]>0&&q&&m.c.every((v,k)=>v>=q.lo[k]&&v<=q.hi[k]))u.mods[m.i]=0;if(b.share>=.02)ctx.ev(u,'構造物が折れて脱落');}
   else ctx.ev(u,`${SECTION_NAMES[b.k]||'船体'}で船体が折れた`);}
@@ -31216,6 +31216,9 @@ function departureWellWarning(w, gid, dest, foes = false/* only the wells of oth
 function hyperHalt(w, u, v) {
  const h = C.heatOf(u);if (h && h.qJ < h.capacityJ * HYPER_SPACE.heat) C.shipHeatAdd(u, h.capacityJ * HYPER_SPACE.heat - h.qJ, null, 'hyper-emergency');
  u.velocity = scale(v, HYPER_SPACE.residual);u.hyperE = 0;u.emergencyStop = w.time;u.sprung = true;/* those who bar it, and it to them, are seen at once (sensorTick) */delete u.arriveFast;C.shieldStowSet(u, false);C.shieldStowSet(u, true);
+ // 2026-12-31 (user「敵はシールドつけた状態で置いて」) Those that bar the way (within C.SENS.sprungM) stand with their field to it: up it was, but turned where their bows were, so that the first salvo from astern met none of it and broke the stern of an Imperial.
+ const own = [...w.units.values()].filter(q => alive(q) && q.sys === u.sys && q.side === u.side && (q === u || q.emergencyStop === w.time));
+ for (const e of w.units.values()) if (alive(e) && e.sys === u.sys && e.side !== u.side && !pendingWarp(e) && !e.warp && !C.shieldStowed(e) && len(sub(u.pos, e.pos)) <= C.SENS.sprungM) { const d = own.map(q => sub(q.pos, e.pos)).filter(q => { const l = len(q);return l > 1 && l <= C.SENS.sprungM; }).reduce((n, q) => add(n, scale(q, 1 / len(q))), [0, 0, 0]), l = len(d);if (l > .1) e.shieldFace = scale(d, 1 / l); }
 }
 // 2026-12-31 (user「小型艦がぶつかって破壊されるのはなし？」「小型艦の方が停止力が小さいのでギリギリ大型艦がぶつからない調整をして」「そもそもなかなかぶつかることは無いのでは？…どちらにせよ跳ぶ方に非がある」)
 // Whether the way of ship u from a point along the unit direction v runs into the hull of e, r away from that point: across the way both lie within the halves of what they turn to it (a ship lying across the way
