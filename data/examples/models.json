@@ -102,6 +102,10 @@
   "of": "10d10661b7002d5e79daea71c9db05ed0334e9bacdae2b22562f6248ee6db515",
   "picture": true
  },
+ "endurance": {
+  "sha256": "e5384062553b176993e56b2a1f341ca5091cd74407032ff50384e71be09194ee",
+  "shape": "de8a42fdbdbb152d"
+ },
  "enforcer": {
   "sha256": "85bc52a77cc83a26e0a4aae84e75e9bd3de251e47c897069d6f3123cb2657156",
   "shape": "01e6b122961860ec"
@@ -147,7 +151,7 @@
  },
  "imperial2_new_republic": {
   "sha256": "efaff77c1b434e3f3a1e9ecd6bcb43a163210fd7b0f25e646b2657396dd25e87",
-  "shape": "8b1a5fd7688e0c5d"
+  "shape": "89ac665982540677"
  },
  "interior_shuttle": {
   "sha256": "e6ccac58677e73bfb956f73dee180dabfedcd527fadf07a3df75910c7c5ebcae",
@@ -217,11 +221,11 @@
  },
  "mc80home": {
   "sha256": "21c403f76ddaaa3c03a03181e6e8bab0c2e5cda533a40950c575912fadfecaf7",
-  "shape": "b15da9136b49a722"
+  "shape": "22ba6be310a2e2ce"
  },
  "mc90": {
   "sha256": "207b4258e5a5529db23b34d1cb818ef7584dd9bf17f8b06f5326956a88b0792f",
-  "shape": "ef02d7806c3ea75b"
+  "shape": "5690af0b242c5ff0"
  },
  "mon_mothma": {
   "sha256": "41107365610bb26fb89cdc1262d81389253749dd2fbcf77a13b87a4dbcfe0e31",
@@ -319,6 +323,10 @@
   "sha256": "2663adc01916e4f6cb084c2290b5953ea4603056dad17ae50bcb0134c0459cff",
   "of": "d2c2eb9fcbbca0fda28d97eeb776ce7a2f7eed398a089bc5defdcdd337b463de",
   "picture": true
+ },
+ "starhawk": {
+  "sha256": "92036f12ca959aea146157e4cf2530e7c9a911c0e97782d5276e1d56b67b3cfd",
+  "shape": "6298fad066a396c2"
  },
  "t2_apc": {
   "sha256": "99d85b964829e8b690e19d7af735a847eaaaef460928b559a460cf4dcd60b0dc",

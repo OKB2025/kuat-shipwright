@@ -12,7 +12,7 @@ function setup(){
  const voyObTgs=ob=>ob.ctgs.flatMap(c=>c.tgs),voyObShips=ob=>voyObTgs(ob).flatMap(t=>t.ships),msSortieTgs=st=>voyObTgs(st.ob),msReadyShips=t=>t.ships,msHyper=()=>2,msAt=(st,id)=>st.at[id]||st.home,msSave=()=>{msNavigationNormalize(MS);},msScreenRender=()=>renders++,hideTitle=()=>hidden++,renderTitle=()=>renders++;let titleVisible=()=>false;
  let stored=null;const LS={get:()=>stored,set:(k,v)=>{stored=v;}},unpack=async x=>JSON.parse(x),msLoad=()=>MS;`,c);
  vm.runInContext(app.split('\n').find(l=>l.startsWith('const jumpSeconds=')),c);
- for(const name of ['trialDurText','trialJumpSecs','msJumpSeconds','gmPathText','navigationPlanHTML','trialJump','trialArrive','trialMapSide','msValid','msNavigationNormalize',/* 2026-12-20 #163 C: msLoadAsync now drops squadrons of retired built-in craft types (user「機種表と航空機の価格表の後始末も進めて」) */'voyDropRetiredAir','voyRetiredAirNotice',/* 2026-12-23: msLoadAsync and msCloudPull bring the saved squadrons of bundled craft to today's records */'voyCraftNow','msLoadAsync','msLog','msAdvance','msSortiePlan','msSortieEta','msBattleGo'])vm.runInContext(source(name),c,{filename:'app:'+name});
+ for(const name of ['trialDurText','trialJumpSecs','msJumpSeconds','gmPathText','navigationPlanHTML','trialJump','trialPodLay','trialArrive','trialMapSide','msValid','msNavigationNormalize',/* 2026-12-20 #163 C: msLoadAsync now drops squadrons of retired built-in craft types (user「機種表と航空機の価格表の後始末も進めて」) */'voyDropRetiredAir','voyRetiredAirNotice',/* 2026-12-23: msLoadAsync and msCloudPull bring the saved squadrons of bundled craft to today's records */'voyCraftNow','msLoadAsync','msLog','msAdvance','msSortiePlan','msSortieEta','msBattleGo'])vm.runInContext(source(name),c,{filename:'app:'+name});
  return {c,run:s=>vm.runInContext(s,c)};
 }
 
@@ -29,8 +29,11 @@ test('a manual main-route command keeps one continuous jump across intermediate 
 });
 
 test('the actual fleet-card jump handler resumes the saved final destination through a fresh first-segment command',()=>{
- const {run,c}=setup();run(`const dsn=YardFleetData.designs.mc80home,w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[dsn],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:dsn.key}],[]]}),g=[...w.groups.values()][0];let p;for(const s of w.sector.systems){const q=R.routeItinerary(w.sector,g.sys,s.id);if(q?.segments.length>1){p=q;break;}}g.navigation={version:1,final:p.final,stop:g.sys,remaining:p.stops.slice(),waiting:true};const voy={sel:{dest:null},cmd:{type:'jump'}},d={vact:'jump'},voyClock=String,voyRenderSide=()=>renders++;`);
- const line=app.split('\n').find(l=>l.includes("if (d.vact === 'jump' && g)"));assert.ok(line);vm.runInContext('(()=>{'+line+'})()',c);
+ const {run,c}=setup();run(`const dsn=YardFleetData.designs.mc80home,w=R.createWorld({mode:'test',region:'kuat',seed:13,sensors:false,designs:[dsn],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:dsn.key}],[]]}),g=[...w.groups.values()][0];let p;for(const s of w.sector.systems){const q=R.routeItinerary(w.sector,g.sys,s.id);if(q?.segments.length>1){p=q;break;}}g.navigation={version:1,final:p.final,stop:g.sys,remaining:p.stops.slice(),waiting:true};const voy={w,sel:{dest:null},cmd:{type:'jump'}},d={vact:'jump'},voyClock=String,voyRenderSide=()=>renders++;`);
+ // The same handler sends a normal jump or a confirmed jump through a warning.
+ vm.runInContext(source('voyThrough'),c,{filename:'app:voyThrough'});
+ const line=app.split('\n').find(l=>l.includes("d.vact === 'jump'")&&l.includes('R.orderJump(w, g.id, dest)'));
+ assert.ok(line);vm.runInContext('(()=>{'+line+'})()',c);
  assert.equal(run('g.spool.dest'),run('p.next'));assert.equal(run('g.spool.t'),0);assert.equal(run('g.navigation.final'),run('p.final'));assert.equal(run('voy.sel.dest'),null);
 });
 
