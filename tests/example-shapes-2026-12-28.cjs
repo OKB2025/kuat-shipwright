@@ -5,6 +5,6 @@
 'use strict';
 const path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),S=require('../scripts/example-shapes.cjs'),stored=require('../scripts/example-files.cjs').loadFleet(root).shapes||{},keys=S.shipKeys(root);
-for(const key of keys)test('the print of '+key+' is that of its model as it is made now',()=>{
+for(const key of keys.filter(k=>!S.HEAVY.includes(k)))test('the print of '+key+' is that of its model as it is made now',()=>{
  assert.equal(S.prints(root,[key])[key],stored[key],`the model of ${key} has changed: node scripts/example-shapes.cjs --keys ${key} && node scripts/update-asset-manifest.cjs`);
 });

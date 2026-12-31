@@ -24,8 +24,16 @@ test('a computer asks for all the figures at once, of one Worker that stays',asy
 test('a bundled ship on a phone: from the device where it is kept, else by a Worker of its own that is ended, one ship after another',async()=>{
  let now=0,most=0;const q=client(async(m,w)=>{if(m.type!=='fleet')return null;if(m.keptOnly)return m.key==='kept'?{type:'fleet',src:'kept'}:{type:'fleet',src:'none'};most=Math.max(most,++now);await tick(4);now--;return m.key==='broken'?{type:'error',message:'no such ship',code:'example-missing'}:{type:'fleet',src:'built',by:w.n};});await q.start();
  const ask=key=>q.Y.request('fleet',{key,lite:true}),r=await Promise.allSettled(['kept','a','broken','b'].map(ask));assert.deepEqual(r.map(x=>x.value?.src||x.reason?.code),['kept','built','example-missing','built']);assert.equal(most,1);
- assert.equal(q.made.length,4);assert.ok(q.made.slice(1).every(w=>w.ended&&w.sent.length===1&&w.sent[0].slim===true));assert.ok(q.made[0].sent.every(m=>m.keptOnly),'the Worker that stays makes none');
- q.made[0].sent.length=0;for(const p of [{picture:true},{trial:true},{ground:true},{prepareOnly:true}])q.Y.request('fleet',{key:'a',...p}).catch(()=>{});await tick(20);assert.equal(q.made.length,4);assert.equal(q.made[0].sent.length,4,'these are answered as before');
+ const own=q.made.filter(w=>w.sent.some(m=>m.slim)),looks=q.made.slice(1).filter(w=>!own.includes(w));assert.equal(own.length,3);assert.ok(own.every(w=>w.ended&&w.sent.length===1));assert.ok(looks.every(w=>w.sent.every(m=>m.keptOnly)),'what the device has is looked for by the Worker that reads');assert.equal(q.made[0].sent.length,0,'the Worker that stays makes none');
+ const n=q.made.length;for(const p of [{picture:true},{trial:true},{ground:true},{prepareOnly:true}])q.Y.request('fleet',{key:'a',...p}).catch(()=>{});await tick(20);assert.equal(q.made.length,n);assert.equal(q.made[0].sent.length,4,'these are answered as before');
+});
+test('a landing craft made ahead of a landing goes the same way; one that is waited for does not',async()=>{
+ const q=client(m=>m.type!=='fleet'?null:m.keptOnly?{type:'fleet',src:'none'}:{type:'fleet',src:'built'});await q.start();const ahead=()=>{const a={};a.needed=new Promise(y=>{a.go=y;});return a;};await q.Y.request('fleet',{key:'a',picture:true,ahead:ahead()});assert.equal(q.made[0].sent.length,0);assert.ok(q.made.some(w=>w.ended&&w.sent[0]?.slim&&w.sent[0].picture));await q.Y.request('fleet',{key:'a',picture:true});assert.equal(q.made[0].sent.length,1);
+ // behind a ship that takes long: it waits; when the landing begins it is asked for at once; when the battle is left it is not made
+ let ship;const s=client(m=>m.type!=='fleet'?null:m.keptOnly?{type:'fleet',src:'none'}:m.key==='ship'?new Promise(y=>{ship=()=>y({type:'fleet',src:'built'});}):{type:'fleet',src:'built'});await s.start();const big=s.Y.request('fleet',{key:'ship',lite:true}),on=ahead(),off=ahead();await tick(20);
+ let got=0;const p=['b','c'].map(key=>s.Y.request('fleet',{key,picture:true,ahead:on}).then(()=>got++));await tick(40);assert.equal(got,0);on.begun=true;on.go();await Promise.all(p);assert.equal(got,2);assert.deepEqual(s.made[0].sent.map(m=>m.key).sort(),['b','c']);
+ const gone=s.Y.request('fleet',{key:'d',picture:true,ahead:off});gone.catch(()=>{});await tick(10);off.left=true;off.go();await assert.rejects(gone);assert.ok(s.made.every(w=>w.sent.every(m=>m.key!=='d')));ship();assert.equal((await big).src,'built');
+ const pc=client(m=>m.type==='fleet'?{type:'fleet',src:'built'}:null,false);await pc.start();await pc.Y.request('fleet',{key:'a',picture:true,ahead:ahead()});assert.equal(pc.made.length,1);assert.equal(pc.made[0].sent[0].ahead,undefined);
 });
 test('where no other Worker starts, the one that stays makes the ship, and the next is not held up',async()=>{
  const q=client(m=>m.type!=='fleet'?null:m.keptOnly?{type:'fleet',src:'none'}:{type:'fleet',src:'built'},true,n=>n>0);await q.start();const r=await Promise.all(['a','b'].map(key=>q.Y.request('fleet',{key,lite:true})));assert.deepEqual(r.map(x=>x.src),['built','built']);assert.equal(q.made.length,1);
@@ -41,7 +49,7 @@ test('a design whose figures were read from the device first: its model is still
 test('what such a Worker makes is what the one that stays makes',async()=>{
  const {client:real,device,answer}=own();
  const one=real(device(),{pace:()=>null});await one.start();const whole=await one.Y.request('fleet',{key:'gozanti',lite:true});assert.equal(one.made.length,1);
- const q=real(device(),{pace:()=>({rest:0})});await q.start();const r=await q.Y.request('fleet',{key:'gozanti',lite:true});assert.equal(q.made.length,2);assert.equal(q.made[1].ended,true);assert.deepEqual(answer(r),answer(whole));
+ const q=real(device(),{pace:()=>({rest:0})});await q.start();const r=await q.Y.request('fleet',{key:'gozanti',lite:true});const by=q.made.filter(w=>w.sent.some(m=>m.slim));assert.equal(by.length,1);assert.equal(by[0].ended,true);assert.equal(q.made[0].sent.length,0);assert.deepEqual(answer(r),answer(whole));
 });
 test('the numbers that JSON has no word for are put back in place, as the reviver did',()=>{
  const {revive,parse}=new Function(cut(engine,'const PREPARED_NUMBERS=','function preparedReplacer(')+';return {revive:preparedReviver,parse:preparedParse};')();

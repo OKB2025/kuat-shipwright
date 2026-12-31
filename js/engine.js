@@ -617,9 +617,12 @@ async function runJob(job, run) {
     post({type: 'error', job: job.type, id: job.id, gen: job.gen, message: String(e && e.message || e), stack: String(e && e.stack || ''), ...(e?.code ? {code: e.code} : {})});
   }
 }
+// 2026-12-31 (user「ベラトールは開けたが計算が終わらない」, docs/calculation-stops-2026-12-31.md) A long piece of work tells the page that it still goes on, so that the page can say when it does not (engineStatus). Only a Worker whose page asks for answers in pieces, as the game does.
+const SIGN_MS = 2000; let signAt = 0;
+function sign() { if (!view?.wire || inlineHost || now() - signAt < SIGN_MS) return; signAt = now(); post({type: 'beat', gen: stateGen}); }
 async function inSteps(steps, stop, done) {
   const work = C.steppedWork(steps); let began = now(), step;
-  while (!(step = work.next()).done) if (now() - began > STEP_MS) { C.solidRest?.(SOLID_ROOM); await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
+  while (!(step = work.next()).done) if (now() - began > STEP_MS) { sign(); C.solidRest?.(SOLID_ROOM); await phaseYield(); if (!stop()) await placementsFirst(); if (stop()) { work.stop(); return null; } began = now(); }
   return step.value ?? done;
 }
 function abandonedAt(job, phase) { abandoned.push({gen: job.gen, phase}); if (abandoned.length > 32) abandoned.shift(); }
@@ -698,10 +701,31 @@ function openedFigures(job) {
   const o = openedExample; openedExample = null;
   return o && job.reset && job.stats !== false && job.state === o.state ? o.figures : null;
 }
+// 2026-12-31 (docs/calculation-stops-2026-12-31.md) The figures of a design that took long are kept on the device, with all that goes with them, by what the design is: opened again as it was, it has them with its shape and nothing is worked out again, until it is edited.
+// Kept under what was sent and under what the design is once its figures are settled, which is what is saved. Only for this version of the game (DISK), and among its records: the oldest go first.
+const OWN_MS = 3000;/* ★ of work, from which on they are worth keeping */
+function ownPrint(s) {
+  const sorted = v => { if (Array.isArray(v)) return v.map(sorted); if (!v || typeof v !== 'object') return v; const o = {}; for (const k of Object.keys(v).sort()) o[k] = sorted(v[k]); return o; };
+  const {nextId, saveId, ...design} = JSON.parse(JSON.stringify(C.serialize(JSON.parse(C.publicJSON(s)))))/* as a file holds it: which body a part stands on is found anew at each opening (forgetPlacementBody) */; for (const f of design.fits || []) if (f.float === false) delete f.float;
+  const t = JSON.stringify(sorted(design)); let a = 2166136261, b = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  return 'f:' + (a >>> 0).toString(36) + (b >>> 0).toString(36) + ':' + t.length;
+}
+async function ownFigures(job) {
+  if (!job.reset || job.stats === false || inlineHost || C.solidFault() || DISK.off) return null; const id = job.own = ownPrint(ship), rec = await diskGet(id); return rec?.figures ? {...rec.figures, own: true} : null;
+}
+function ownKeep(job, msg) {
+  if (DISK.off || inlineHost || msg.provisional || !(msg.statsMs > OWN_MS) || C.solidFault()) return; const {stats, armoredRecord, profile, placementDraftStatus, statsMs, deckHeatM3, interior} = msg, id = ownPrint(C.deserialize(JSON.parse(JSON.stringify(C.serialize(JSON.parse(C.publicJSON(ship)))))))/* as it is when it has been saved and is opened again: what is found anew at each opening (where a gun stands on its body and the like) is not in it */;
+  diskPutMany([{id, figures: {displayStats: stats, armoredRecord, profile, placementDraftStatus, statsMs, deckHeatM3, interior, info: lastInfo}}, ...(job.own && job.own !== id ? [{id: job.own, alias: id}] : [])]).catch(() => {});
+}
+function ownPost(job, f) {
+  if (f.deckHeatM3 > 0) ship.deckHeatM3 = f.deckHeatM3; else delete ship.deckHeatM3;
+  lastStats = {S: null, displayStats: f.displayStats, profile: f.profile, gen: shipGen, own: job.gen};
+  postEdit({type: 'stats', gen: job.gen, stats: f.displayStats, armoredRecord: f.armoredRecord, profile: f.profile, provisional: false, placementDraftStatus: f.placementDraftStatus, statsMs: f.statsMs, kept: true, deckHeatM3: f.deckHeatM3, interior: f.interior});
+}
 
 async function handleUpdate(job) {
   const t0 = now(), shipped = openedFigures(job); if (passOwed?.next === 'skin' || passOwed?.next === 'shapes') job.what = [...new Set(['all', ...(job.what || [])])];/* the shapes of the design that was opened were not sent yet */ figuresOwed = passOwed = null; apartFrom = 0;
-  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId;
+  applyState(job); stateGen = job.gen; if (job.reset || job.designId !== stateDesign/* undo to another design: the page has let its plates go */) platesOut = null; stateDesign = job.designId; const own = await ownFigures(job); if (own && supersede(job)) return;
   // Fitted source/parent revisions are resolved before authoring meshes and
   // exact picking caches are published, including the early geometry packet.
   if (typeof C.refreshPlacementGeometry === 'function') placementResolution(job, C.refreshPlacementGeometry(ship));
@@ -726,7 +750,7 @@ async function handleUpdate(job) {
   }
   const d = await deriveState(job);
   if (!d) return;
-  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: shipped});
+  await latePasses(job, job.apart && job.apart !== 'figures'/* an edit: only its figures wait for another Worker */ ? 'skin' : 'shapes', t0, {d, f: own || shipped});
 }
 // 2026-12-30 (docs/open-memory-2026-12-30.md) job.apart (a phone opens a design): to settle a great ship's rooms and mounts, its shapes, the survey of its skin and its figures are four long pieces of work, and what each lets go of stays with the
 // Worker (passShipOn). Between two of them the page is told, has another Worker take the ship over where it can, and says when to go on (goOn).
@@ -762,7 +786,7 @@ async function latePasses(job, from, t0, more) {
  if (from === 'skin') { if (!await skinPass(job, t0, more)) return; from = 'shapes'; }
  const deferSurfaces = job.view?.deferSurfaces === true;
  if (from === 'shapes') {
-  const {d, f: shipped} = more, any = Object.values(d.flags).some(Boolean);
+  const {d, f} = more, shipped = f && await f, any = Object.values(d.flags).some(Boolean); if (shipped?.own) lastInfo = shipped.info;/* which parts overlap, for their color */
   if (any || d.touched || job.reset) {
     const keys = [hullKey, lastOverlap], out = await inSteps(geometryPass(job, d.flags), EDIT_WAITS);
     if (out) await phaseYield();
@@ -772,7 +796,7 @@ async function latePasses(job, from, t0, more) {
     const transfer = out.transfer; delete out.transfer;
     postEdit(out, transfer);
     lastStructureHullKey = structureHullKey(ship);
-    if (shipped) { const f = await shipped; if (queue.some(j => j.type === 'update')) return; if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
+    if (shipped) { const f = shipped; if (queue.some(j => j.type === 'update')) return; if (f.own) ownPost(job, f); else if (f?.displayStats && C.deckHeatSettle(ship, f.displayStats) == null/* the saved design's converters' room is what the editor would settle on: its own figures will be these */) { post({type: 'stats', early: true, gen: job.gen, stats: f.displayStats, profile: f.profile, statsMs: 0}); shippedStats = {f, gen: shipGen}; } }
   } else {
     post({type: 'geometry', gen: job.gen, geos: {}, ...(job.sent ? {patch: statePatch(job.sent)} : {state: C.publicJSON(ship)}), caches: null, totalMs: now() - t0, noop: true});
   }
@@ -787,10 +811,10 @@ async function latePasses(job, from, t0, more) {
     finishGeometry(job, out);
     out.surfaceMs = now() - started; out.totalMs = now() - t0;
     postEdit(out);
-    if (job.stats !== false && await passApart(job, 'figures', t0)) return;
+    if (job.stats !== false && lastStats?.own !== job.gen && await passApart(job, 'figures', t0)) return;
   }
   if (view.plates) { await phaseYield(); if (queue.some(j => j.type === 'update')) return; await platesPass(); }
-  if (job.stats === false) return;
+  if (job.stats === false || lastStats?.own === job.gen && lastStats.gen === shipGen) return;
   // Stats wait for a short quiet period so continuous edits keep the
   // geometry responsive. A newer edit cancels this run.
   const delay = job.statsDelay == null ? 220 : job.statsDelay;
@@ -829,7 +853,7 @@ async function figuresPass(job) {
     msg.geos = {}; for (const k of Object.keys(m.g)) msg.geos[k] = geoOut(m.g[k], transfer);
     msg.glow = m.glow; msg.ranges = m.ranges || null; lastOverlap = overlapSig(lastInfo);
   }
-  postEdit(msg, transfer);
+  const keep = msg.statsMs > OWN_MS && !DISK.off; postEdit(msg, keep ? [] : transfer);/* what is kept is not given away */ if (keep) try { ownKeep(job, msg); } catch (e) { console.warn('the figures were not kept:', e?.message); }
 }
 
 // 2026-12-30 (docs/fleet-own-design-2026-12-30.md) A great design of the player's own is made for a battle (YardEngineClient.request, 'fleet') as one is opened: its rooms, what of its skin is open and its figures by one Worker after another, each putting its
@@ -978,6 +1002,98 @@ async function shapeHas(key, kind) { const id = shapeId(key, kind), db = id && a
 async function shapePut(key, kind, record) {
   const id = shapeId(key, kind), db = id && await shapesOpen(); if (!db) return false;
   const ok = await shapeRun(db, 'readwrite', (rec, set) => { const q = rec.put({...record, id}); q.onsuccess = () => set(true); }); if (ok) SHAPES.puts++; return !!ok;
+}
+
+// 2026-12-31 (docs/battle-opening-memory-2026-12-31.md) The finished model of a bundled ship comes with the game, too (data/examples/<key>/model.bin.gz, scripts/example-shapes.cjs), known by the same print: the making of one took a phone's Worker
+// to 1.1 GB and up to two minutes beside a battle that had begun. It is what is made here, its points on a grid finer than a millimetre or two; without the file, or with one of another print, the ship is made as before.
+// The file: 'KSM2', the length of the text, the text (all but the arrays of numbers; what several places share stands in it once), then the arrays: each number's bits less those of the one `step` places before it (0: as they are), the first bytes
+// of all of them, then the second ones … weigh(bytes): how long they are once they are packed, by which the step is chosen. A mesh's points stand on a grid (`grid` m, no point moves by more than LEAN.tol of gfx.js, a millimetre on a ship), each place
+// once, and its places on the picture on one of 1/4096, told from the point where the picture lies flat on a side of the ship (`flat`). The normals, colours, faces and the hit map are as they were made.
+const MODEL_ARRAYS = [Float32Array, Uint16Array, Uint32Array, Int32Array, Uint8Array, Float64Array, Int16Array, Int8Array, Uint8ClampedArray], MODEL_ODD = {n: NaN, i: Infinity, j: -Infinity, z: -0, u: undefined}, MODEL_UV = 4096, MODEL_FLAT = [48, 64]/* m a tile */;
+const modelBits = a => a.BYTES_PER_ELEMENT === 4 ? new Int32Array(a.buffer, a.byteOffset, a.length) : a.BYTES_PER_ELEMENT === 2 ? new Int16Array(a.buffer, a.byteOffset, a.length) : a.BYTES_PER_ELEMENT === 1 ? new Int8Array(a.buffer, a.byteOffset, a.length) : null;
+const modelGrid = b => b ? 2 ** Math.floor(Math.log2(2 * Math.min(1e-3, Math.max(5e-5, Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * 1e-5)))) : 2 ** -14;
+// Where a point's place on the picture would be were the picture laid on one of the three sides, forwards or back: twelve ways, the first six of the first tile.
+const flatAt = (pos, i, way) => { const v = pos[i * 3 + (way % 6 >> 1)] / MODEL_FLAT[way < 6 ? 0 : 1]; return way & 1 ? -v : v; };
+function flatCode(pos, uv) {
+  const n = uv.length / 2, ways = new Uint8Array(n * 2), rest = new Int32Array(n * 2), last = [new Int32Array(12), new Int32Array(12)], was = [0, 0];
+  for (let i = 0; i < n; i++) for (let w = 0; w < 2; w++) {
+    let way = 0, least = Infinity; for (let k = 0; k < 12; k++) { const d = Math.abs(Math.round((uv[i * 2 + w] - flatAt(pos, i, k)) * MODEL_UV) - last[w][k]) + (k === was[w] ? 0 : .5); if (d < least) { least = d; way = k; } }
+    const r = Math.round((uv[i * 2 + w] - flatAt(pos, i, way)) * MODEL_UV); ways[i * 2 + w] = was[w] = way; rest[i * 2 + w] = r - last[w][way]; const v = r / MODEL_UV + flatAt(pos, i, way); for (let k = 0; k < 12; k++) last[w][k] = Math.round((v - flatAt(pos, i, k)) * MODEL_UV);
+  }
+  return [ways, rest];
+}
+function flatDecode(pos, ways, rest) {
+  const n = rest.length / 2, uv = new Float32Array(n * 2), last = [new Int32Array(12), new Int32Array(12)];
+  for (let i = 0; i < n; i++) for (let w = 0; w < 2; w++) { const way = ways[i * 2 + w], v = (rest[i * 2 + w] + last[w][way]) / MODEL_UV + flatAt(pos, i, way); uv[i * 2 + w] = v; for (let k = 0; k < 12; k++) last[w][k] = Math.round((v - flatAt(pos, i, k)) * MODEL_UV); }
+  return uv;
+}
+function packModel(root, weigh = null) {
+  const seen = new Map(), count = v => { if (!v || typeof v !== 'object') return; const n = (seen.get(v) || 0) + 1; seen.set(v, n); if (n > 1 || ArrayBuffer.isView(v)) return; for (const x of Array.isArray(v) ? v : Object.values(v)) count(x); }; count(root);
+  const at = new Map(), shared = [], arrays = [], bytes = [], grid = modelGrid(root?.geometry?.bounds);
+  const best = v => {
+    let least = null; const bits = modelBits(v), size = v.BYTES_PER_ELEMENT, sign = size * 8 - 1;
+    for (const step of weigh && bits ? [0, 1, 2, 3, 4] : [0]) {
+      const d = step ? bits.map((x, k) => k < step ? x : x - bits[k - step]).map(x => x << 1 ^ x >> sign) : v, b = new Uint8Array(d.buffer, d.byteOffset, d.byteLength), o = new Uint8Array(b.length); let q = 0; for (let j = 0; j < size; j++) for (let k = j; k < b.length; k += size) o[q++] = b[k];
+      const n = weigh ? weigh(o) : 0; if (!least || n < least.n) least = {n, o, step};
+    }
+    return least;
+  };
+  const add = (v, b = best(v)) => { const t = MODEL_ARRAYS.indexOf(v.constructor); if (t < 0) throw new Error('a model holds a ' + v.constructor.name); arrays.push([t, v.length, b.step]); bytes.push(b.o); return arrays.length - 1; };
+  // The points and the places on the picture of one mesh.
+  const mesh = g => {
+    const n = g.pos.length / 3, ref = new Int32Array(n), own = [], known = new Map(), pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const p = [0, 1, 2].map(a => Math.round(g.pos[i * 3 + a] / grid)), key = p.join(), k = known.get(key); if (k == null) { known.set(key, known.size); own.push(...p); } else ref[i] = known.size - k; for (let a = 0; a < 3; a++) pos[i * 3 + a] = p[a] * grid; }
+    const a = add(ref), b = add(Int32Array.from(own)); at.set(g.pos, arrays.length); arrays.push(['p', a, b]);
+    const plain = Int32Array.from(g.uv, x => Math.round(x * MODEL_UV)), [ways, rest] = flatCode(pos, g.uv), P = best(plain), W = best(ways), R = best(rest), flat = weigh && W.n + R.n < P.n;
+    const c = flat ? [add(ways, W), add(rest, R)] : [add(plain, P)], k = at.get(g.pos); at.set(g.uv, arrays.length); arrays.push(['t', k, ...c]);
+  };
+  const sound = v => v.every(Number.isFinite), out = v => {
+    if (typeof v === 'number') return Number.isNaN(v) ? {$: 'n'} : v === Infinity ? {$: 'i'} : v === -Infinity ? {$: 'j'} : Object.is(v, -0) ? {$: 'z'} : v;
+    if (v === undefined) return {$: 'u'}; if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+    if (typeof v !== 'object') throw new Error('a model holds a ' + typeof v);
+    if (ArrayBuffer.isView(v)) { if (!at.has(v)) { const k = add(v); at.set(v, k); } return {$: at.get(v)}; }
+    const proto = Object.getPrototypeOf(v); if (!Array.isArray(v) && proto && Object.getPrototypeOf(proto)) throw new Error('a model holds a ' + v.constructor?.name);
+    if (v.pos instanceof Float32Array && v.uv instanceof Float32Array && v.uv.length * 3 === v.pos.length * 2 && !at.has(v.pos) && !at.has(v.uv) && sound(v.pos) && sound(v.uv)) mesh(v);
+    const plain = () => { if (Array.isArray(v)) return Array.from(v, out); if (Object.hasOwn(v, '$')) throw new Error('a model holds a $'); return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, out(x)])); };
+    if (seen.get(v) < 2) return plain(); let i = at.get(v); if (i == null) { at.set(v, i = shared.length); shared.push(null); shared[i] = plain(); } return {$: -1 - i};
+  };
+  const text = Uint8Array.from(JSON.stringify({root: out(root), shared, arrays, grid}).replace(/[^\x00-\x7f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), c => c.charCodeAt(0)), file = new Uint8Array(8 + text.length + bytes.reduce((n, b) => n + b.length, 0)); file.set([75, 83, 77, 50]); new DataView(file.buffer).setUint32(4, text.length, true); file.set(text, 8);
+  let o = 8 + text.length; for (const b of bytes) { file.set(b, o); o += b.length; }
+  return file;
+}
+function asciiText(b) { if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(b); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; }
+function unpackModel(file) {
+  if (file[0] !== 75 || file[1] !== 83 || file[2] !== 77 || file[3] !== 50) throw new Error('not a model file');
+  const n = new DataView(file.buffer, file.byteOffset).getUint32(4, true), {root, shared, arrays, grid} = JSON.parse(asciiText(file.subarray(8, 8 + n))), made = []; let o = 8 + n;
+  for (const [t, len, step, more] of arrays) {
+    if (t === 'p') { const ref = made[len], own = made[step], a = new Float32Array(ref.length * 3); let known = 0; for (let i = 0; i < ref.length; i++) { const k = ref[i] ? known - ref[i] : known++; for (let j = 0; j < 3; j++) a[i * 3 + j] = own[k * 3 + j] * grid; } made.push(a); continue; }
+    if (t === 't') { made.push(more == null ? Float32Array.from(made[step], x => x / MODEL_UV) : flatDecode(made[len], made[step], made[more])); continue; }
+    const A = MODEL_ARRAYS[t], size = A.BYTES_PER_ELEMENT, a = new A(len), b = new Uint8Array(a.buffer); for (let j = 0; j < size; j++) for (let i = j; i < b.length; i += size) b[i] = file[o++];
+    if (step) { const d = modelBits(a), U = size === 4 ? new Uint32Array(a.buffer) : size === 2 ? new Uint16Array(a.buffer) : b; for (let i = 0; i < len; i++) d[i] = (U[i] >>> 1 ^ -(U[i] & 1)) + (i < step ? 0 : d[i - step]); } made.push(a);
+  }
+  if (o !== file.length) throw new Error('a model file of another length');
+  const done = new Map(), back = v => {
+    if (!v || typeof v !== 'object') return v; if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = back(v[i]); return v; }
+    if (Object.hasOwn(v, '$')) { const k = v.$; if (typeof k === 'string') return MODEL_ODD[k]; if (k >= 0) return made[k]; const i = -1 - k; if (!done.has(i)) { done.set(i, shared[i]); back(shared[i]); } return done.get(i); }
+    for (const k in v) v[k] = back(v[k]); return v;
+  };
+  return back(root);
+}
+// What turns the design file into the design that the game answers with (its name, a coat of paint, now and then a part): undefined where there is nothing.
+function designPatch(a, b) {
+  if (Object.is(a, b)) return undefined; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return {v: b};
+  const ka = Object.keys(a), kb = Object.keys(b), c = {}; for (const k of kb) { const d = Object.hasOwn(a, k) ? designPatch(a[k], b[k]) : {v: b[k]}; if (d) c[k] = d; }
+  const order = ka.length !== kb.length || ka.some((k, i) => k !== kb[i]); return order || Object.keys(c).length ? {c, ...(Array.isArray(b) ? {n: b.length} : order ? {k: kb} : {})} : undefined;
+}
+function patchDesign(a, d) {
+  if (!d) return a; if (Object.hasOwn(d, 'v')) return d.v; if (Array.isArray(a)) { const o = a.slice(0, d.n); for (const k of Object.keys(d.c)) o[k] = patchDesign(a[k], d.c[k]); return o; }
+  const o = {}; for (const k of d.k || Object.keys(a)) o[k] = patchDesign(a[k], d.c[k]); return o;
+}
+// picture: the model of a vehicle or a landing craft as a landing shows it (job.picture); one of a ship is known by its print, one of those by the design it is made from (scripts/example-files.cjs modelRows leaves out what is of another).
+const MODEL_WAIT = 20000/* ms: a line that has gone dead holds nobody up, the ship is made */, MODEL_AGAIN = 60000; let modelsLate = -Infinity;
+async function shippedModel(key, picture = false) {
+  const a = typeof YardFleetData === 'undefined' ? null : YardFleetData.models?.[key]; if (!a || picture !== !!a.picture || !picture && (!shapeOf(key) || a.shape !== shapeOf(key)) || typeof KSAssetCache === 'undefined' || typeof DecompressionStream === 'undefined' || now() - modelsLate < MODEL_AGAIN) return null; let t = 0;
+  try { const blob = await Promise.race([KSAssetCache.getBlob(new URL(a.url, globalThis.KS_ASSET_BASE || globalThis.location?.href).href, a.sha256), new Promise((_, no) => { t = setTimeout(() => { modelsLate = now(); no(new Error('no answer')); }, MODEL_WAIT); })]); clearTimeout(t); const m = unpackModel(new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); return {geometry: m.geometry, design: patchDesign(await readExample(key), m.design)}; }
+  catch (e) { clearTimeout(t); console.warn('the model that comes with the game could not be read:', key, e?.message || e); return null; }
 }
 
 // Derived data of a design (display statistics and the fleet/combat profile), as for any saved
@@ -1258,7 +1374,7 @@ async function handleBuild(job) {
   if (disk && disk.state) { try { b = JSON.parse(disk.state); if (!disk.caches || !restoreCaches(b, disk.caches)) C.syncCompartments(b); src = 'disk'; } catch (e) { b = null; } }
   if (!b) { b = await loadExample(job.key); C.remount(b, {keepFitPose: true}); C.syncCompartments(b);/* 2026-11-25 (user「区画より先に砲を乗せる形にして」): the guns are mounted first and the compartments derived once; deriving them before as well gave the same ship in every example checked (docs/benchmarks/build-profile-2026-11-25/order-21-examples.md) */ }
   ship = b; shipGen++; stateGen = null; hullKey = ''; lastInfo = null; lastOverlap = '';
-  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */
+  const own = C.publicJSON(ship); if (job.doctrine && !ship.doctrine) ship.doctrine = job.doctrine;/* 2026-12-30 the player's doctrine for it goes in here, so that what the page sends back is this very state, and its settled rooms serve; the stored record has none */ ship.family = C.exampleFamily(job.key);/* 2026-12-31 and so does its family, which the page put on it afterwards: the shipped figures no longer came, and its rooms were settled twice */
   const state = settledState = C.publicJSON(ship);
   openedExample = {key: job.key, state, figures: C.solidFault() ? null : exampleFigures(job.key, !!exampleRow(job.key)?.model?.surface)};
   post({type: 'built', id: job.id, key: job.key, state, ms: now() - t0, src});
@@ -1414,8 +1530,11 @@ function builtModels(d, {surfaces, trial, picture, offset, beamFeed, len}, trans
   const out = new Map(); for (const m of Object.values(asked.meshes)) { if (!out.has(m.geo)) out.set(m.geo, geoOut(m.geo, transfer)); m.geo = out.get(m.geo); }/* a shape that several guns share (Gfx.gunShape) stays one */
   return {asked, other};
 }
+// The model of a design that is only looked at (job.picture: a landing seen from near by), d and serial as fleetJob has them.
+function pictureModel(d, serial) { return builtModels(d, {surfaces: !!serial.surfaces, picture: true}).asked; }
 // The print of a bundled ship: over everything the page is given of it but its figures. d: its design loaded, mounted and compartmented as the fleet job does; figures: exampleFigures' {profile, displayStats}.
-function exampleShape(d, figures) {
+// finished: given the model as a file ships it (packModel).
+function exampleShape(d, figures, finished) {
   const parts = [], serial = C.serialize(d), o = {surfaces: !!serial.surfaces, offset: figures.profile.surface?.offset, len: figures.profile.len}, put = v => {
     if (ArrayBuffer.isView(v)) { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let a = 2166136261, c = 5381; for (let i = 0; i < b.length; i++) { a = Math.imul(a ^ b[i], 16777619); c = Math.imul(c, 33) ^ b[i]; } parts.push(b.length + ':' + (a >>> 0).toString(16) + (c >>> 0).toString(16)); }
     else if (Array.isArray(v)) { parts.push('['); for (const x of v) put(x); parts.push(']'); }
@@ -1423,10 +1542,14 @@ function exampleShape(d, figures) {
     else parts.push(typeof v === 'number' ? String(v) : JSON.stringify(v) ?? 'null');
   };
   const m = builtModels(d, o), t = o.surfaces ? m.other : builtModels(d, {...o, trial: true}).asked;
-  put(serial); put(m.asked); put(t); return parts.join('\n');/* the map of the hull is in the model */
+  put(serial); put(m.asked); put(t); finished?.({geometry: m.asked, identity: JSON.stringify(serial)}); return parts.join('\n');/* the map of the hull is in the model */
 }
 // A bundled ship whose finished model is kept is answered from it, without its design being opened: {design, geometry, radial} as the job below answers them, with the figures that ship with the game. False: the job goes on.
 async function keptModel(job, t0) {
+  if (job.picture && job.key && !job.paint) {
+    const m = job.noFile ? null : await shippedModel(job.key, true); if (!m?.geometry || !m.design) return false; const transfer = []; handOver(m.geometry, transfer);
+    post({type: 'fleet', id: job.id, radial: null, stats: null, profile: null, exampleProfile: false, geometry: m.geometry, design: m.design, ms: now() - t0, cached: false, src: 'kept', geoCached: true, cacheSaved: true, profileSrc: null}, transfer); return true;
+  }
   if (!job.key || job.paint || job.picture || job.trial && !job.prepareOnly || job.statsOnly || job.ground || !shapeOf(job.key)) return false;
   if (job.prepareOnly) {
     if (!(await shapeHas(job.key, 'm')) || !(await shapeHas(job.key, 't'))) return false;
@@ -1434,8 +1557,8 @@ async function keptModel(job, t0) {
   }
   const surfaces = !!exampleRow(job.key)?.model?.surface, needStats = !job.statsKnown && !(job.lite && !surfaces), known = job.profileKnown && !needStats, figures = known ? null : await exampleFigures(job.key, surfaces);
   if (!known && (!figures || needStats && !figures.displayStats)) return false;
-  const kept = await shapeGet(job.key, 'm'); if (!kept?.geometry || !kept.identity) return false;
-  const design = JSON.parse(kept.identity), transfer = [], gid = 'g|k:' + job.key + '|m', own = kept.geometry.radial; delete kept.geometry.radial;/* it goes beside the model; a model of an older release has none */
+  const kept = await shapeGet(job.key, 'm') || (job.noFile/* it was looked for a moment ago */ ? null : await shippedModel(job.key)); if (!kept?.geometry || !kept.identity && !kept.design) return false;
+  const design = kept.design || JSON.parse(kept.identity), transfer = [], gid = 'g|k:' + job.key + '|m', own = kept.geometry.radial; delete kept.geometry.radial;/* it goes beside the model; a model of an older release has none */
   let radial = radialCache.get(gid); if (radial === undefined) { radial = own !== undefined ? own : await keptRadial(gid, kept.identity, kept.geometry, (figures?.profile || exampleRow(job.key)?.p)?.len, !C.solidFault(), {key: job.key, kind: 'm'}); radialCache.set(gid, radial); while (radialCache.size > RADIAL_CACHE_MAX) radialCache.delete(radialCache.keys().next().value); }
   handOver(kept.geometry, transfer);
   const how = surfaces ? 'prepared' : true;
@@ -1707,7 +1830,7 @@ function connectInline(deliver) {
 }
 // Read-only diagnostic for tests: each kept fleet record's counted size, its size measured now and whether it holds a profile.
 function fleetRecordSizes() { return [...new Set(fleetBuilt.values())].map(r => ({bytes: r.bytes || 0, profile: !!r.profile, measured: cacheBytes({state: r.state, caches: r.caches, profile: r.profile, displayStats: r.displayStats, serial: r.serial})})); }
-return {exampleShape, shapes: SHAPES, listenWorker, connectInline, packCaches, disk: DISK, fleetRecordSizes, abandoned, loadExample, derived: DERIVED, statsOut, displayProjectionHash, loadPreparedFigures, preparedReplacer, preparedReviver};
+return {exampleShape, pictureModel, packModel, unpackModel, designPatch, patchDesign, shapes: SHAPES, listenWorker, connectInline, packCaches, disk: DISK, fleetRecordSizes, abandoned, loadExample, derived: DERIVED, statsOut, displayProjectionHash, loadPreparedFigures, preparedReplacer, preparedReviver};
 })();
 if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof importScripts === 'function' && self.__ksWorker) YardEngine.listenWorker(self);
 
@@ -1717,12 +1840,14 @@ const YardEngineClient = (() => {
 'use strict';
 let send = null, mode = 'none', worker = null, nextId = 1, readyResolve, sources = null;
 const handlers = {}, waiting = new Map(), wire = YardWire.decoder();
+let laterModels = Promise.resolve(); /* what is made for a landing that may come: when no ship of the battle is waited for */
 let placementWorker = null, placementBoot = null, placementUnavailable = false;
 const placementWaiting = new Set(), placementGenerations = new Map();
 const placementCancellations = new Map();
 const ready = new Promise(r => { readyResolve = r; });
+let heard = Date.now();// when the Worker last sent anything
 function dispatch(msg) {
-  if (!msg || !msg.type) return;
+  heard = Date.now(); if (!msg || !msg.type) return;
   if (msg.$wire) try { wire.decode(msg); } catch (e) { console.error(e); send?.({type: 'wireReset'}); handlers.restart?.(); return; }/* 2026-12-28 every answer, a late one too: its pieces are what the next ones leave out */
   if (msg.id != null && waiting.has(msg.id)) {
     const w = waiting.get(msg.id); waiting.delete(msg.id); placementWaiting.delete(msg.id);
@@ -1767,18 +1892,22 @@ async function start(src, opts = {}) {
 // a crashed worker is replaced by a fresh worker, not by the inline engine. The inline engine runs on the page itself, so the same
 // heavy job asked again would build the same peak beside the page's own memory. Messages sent while the new worker starts wait
 // for it. Only when restarting fails (or after ENGINE_RESTARTS restarts) does the inline engine take over, as before.
+// 2026-12-31: where the page says that it would not live through that (handlers.lost: a phone with a great design on the stocks), the inline engine does not take over: the page is told that the work has stopped, and a Worker is there for whatever is asked next.
 const ENGINE_RESTARTS = 2;
 let restarts = 0;
 let restarting = false;
-function fail() {
+function fail(asked = false/* the player asked for a new start: again() */) {
   if (restarting) return;
+  heard = Date.now();
   try { worker?.terminate(); } catch (e) {}
   placementFail(new Error('engine restarted'));
   for (const [id, w] of waiting) w.reject(new Error('engine restarted'));
   waiting.clear();
   const factory = globalThis.KSBoot?.createBackgroundWorker;
-  if (restarts < ENGINE_RESTARTS && (factory || sources)) {
-    restarts++; restarting = true; worker = null; const queue = []; send = (m, tr) => queue.push([m, tr]);
+  const lost = !asked && restarts >= ENGINE_RESTARTS && !!(factory || sources) && !!handlers.lost?.();
+  if (asked || lost) restarts = 0; else restarts++;
+  if (restarts <= ENGINE_RESTARTS && (factory || sources)) {
+    restarting = true; worker = null; const queue = []; send = (m, tr) => queue.push([m, tr]);
     Promise.resolve().then(() => factory ? factory.call(globalThis.KSBoot) : bootWorker(sources)).then(w => {
       w.onmessage = (e) => dispatch(e.data);
       w.onerror = (e) => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
@@ -1786,10 +1915,13 @@ function fail() {
       for (const [m, tr] of queue) w.postMessage(m, tr || []);
     }).catch(e => { restarting = false; console.warn('engine worker restart failed, running inline:', e?.message); inline(); for (const [m, tr] of queue) send(m, tr); });
   } else inline();
-  const h = handlers.restart; if (h) h();
+  const h = handlers.restart; if (h && !lost) h(asked ? 'asked' : 'ended');
 }
+// The Worker that no longer answers is ended and the design is worked out anew by another one.
+function again() { if (mode !== 'worker' || renewing) return false; renewLost = false; fail(true); return true; }
 // 2026-12-30 One Worker for another, with the ship on the stocks taken over (passShipOn, takeShipOver above): true when the new one stands where the old one stood. What is posted meanwhile waits and is then done by whichever is there.
 // Not while an answer is owed, nor where there is no store on the device: then nothing has changed. A new Worker that finds no record is sent the whole design, as after a restart.
+const HAND_WAIT = 180000;/* ★ ms: 340 MB of a Bellator go through the device's store (2 to 14 s on a computer); given up too early, the whole design is worked out again, and by one Worker alone */
 let renewing = false, renewLost = false/* a new Worker once found no record: no more of it on this page */;
 async function renew(gen) {
   const factory = globalThis.KSBoot?.createBackgroundWorker;
@@ -1797,7 +1929,7 @@ async function renew(gen) {
   renewing = true; const old = worker, sendOld = send, held = [], hold = (m, tr) => { held.push([m, tr]); }, key = Math.random().toString(36).slice(2) + Date.now().toString(36); send = hold;
   const ask = (w, m, ms) => new Promise(resolve => { const id = nextId++, t = setTimeout(() => { waiting.delete(id); resolve(null); }, ms), end = r => { clearTimeout(t); resolve(r); }; waiting.set(id, {resolve: end, reject: () => end(null)}); w.postMessage({...m, id, key, gen}); });
   const flush = () => { renewing = false; for (const [m, tr] of held.splice(0)) send(m, tr); };
-  const said = await ask(old, {type: 'handOver'}, 60000);
+  const said = await ask(old, {type: 'handOver'}, HAND_WAIT);
   if (worker !== old || send !== hold) { flush(); return false; }
   if (!said?.ok) { send = sendOld; flush(); return false; }
   restarting = true; worker = null; try { old.terminate(); } catch (e) {}
@@ -1806,7 +1938,7 @@ async function renew(gen) {
   try {
     w = await (factory ? factory.call(globalThis.KSBoot) : bootWorker(sources));
     w.onmessage = e => dispatch(e.data); w.onerror = e => { e.preventDefault?.(); console.error('engine worker failed', e.message); fail(); };
-    worker = w; took = await ask(w, {type: 'takeOver'}, 60000);
+    worker = w; took = await ask(w, {type: 'takeOver'}, HAND_WAIT);
   } catch (e) { console.warn('engine worker could not be renewed:', e?.message); }
   restarting = false;
   if (!w || worker !== w) { renewing = false; held.length = 0; fail(); return false; }
@@ -1882,7 +2014,7 @@ async function makeApart({lean, ...payload}, pace) {
 // 2026-12-31 (docs/planet-pick-memory-2026-12-31.md) A bundled ship on a phone: its model is taken from what the device keeps, or made by Workers of its own that are ended after it, one ship at a time, as a great design of the player's is. The Worker that
 // stays used to make them, and what it had let lie stayed with it: 1 GB after a few ships, beside the page and the Worker that reads the figures.
 async function exampleApart(payload, pace) {
-  const kept = await request('fleet', {...payload, keptOnly: true}); if (kept.src !== 'none') return kept;
+  const kept = await readApart('fleet', {...payload, keptOnly: true}).catch(() => ({src: 'none'}))/* by the Worker that reads the figures: it is replaced after a few, and the one that stays, which used to look, held 0.6 GB after thirty ships */; if (kept.src !== 'none') return kept;
   let w = null, lost = true;
   const answer = () => new Promise((resolve, reject) => {
     w.onmessage = e => { const m = e.data; if (m.type === 'error') reject(Object.assign(new Error(m.message), {stack: m.stack}, m.code ? {code: m.code} : {})); else if (m.type === 'fleet') resolve(m); };
@@ -1890,24 +2022,30 @@ async function exampleApart(payload, pace) {
   });
   try {
     const factory = globalThis.KSBoot?.createBackgroundWorker; w = await (factory ? factory.call(globalThis.KSBoot) : bootWorker(sources)); lost = false; pace.used = true;
-    const made = answer(); w.postMessage({...payload, type: 'fleet', id: 1, slim: true}); return await made;
-  } catch (e) { if (!lost) throw e; console.warn('a bundled ship could not be made by a Worker of its own:', e.message); w?.terminate(); return request('fleet', {...payload, whole: true}); } finally { w?.terminate(); }
+    const made = answer(); w.postMessage({...payload, type: 'fleet', id: 1, slim: true, noFile: true}); return await made;
+  } catch (e) { if (!lost) throw e; console.warn('a bundled ship could not be made by a Worker of its own:', e.message); w?.terminate(); return request('fleet', {...payload, whole: true, noFile: true}); } finally { w?.terminate(); }
 }
-// The Worker that reads figures (and answers for placements): on a phone it is asked for one ship at a time, another one goes on after a few (what it has read and let go stays with it, 650 MB after fourteen), and it is put away once nothing is left to do.
+// The Worker that reads figures and finished models (and answers for placements): on a phone it is asked for one ship at a time, another one goes on after a few (what it has read and let go stays with it, 650 MB after fourteen), and it is put away once nothing is left to do.
 const FIGURES_EACH = 4; let reading = Promise.resolve(), read = 0, figuresRest = 0;
 function figuresAway() { if (!placementWorker || placementWaiting.size) return; placementFail(); placementUnavailable = false; read = 0; }
-function figuresApart(payload) {
-  clearTimeout(figuresRest); const r = reading.then(() => request('figures', {...payload, whole: true}));
+function readApart(type, payload) {
+  clearTimeout(figuresRest); const r = reading.then(() => request(type, {...payload, whole: true, reader: true}));
   const last = reading = r.catch(() => {}).then(() => { if (++read >= FIGURES_EACH) figuresAway(); if (reading === last) { clearTimeout(figuresRest); figuresRest = setTimeout(figuresAway, 400); } }); return r;
 }
 function request(type, payload = {}, transfer) {
   if (type === 'fleet' && heavy && payload.design && mode === 'worker' && !payload.picture && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => makeApart(payload, pace)); making = r.catch(() => {}); return r; } }
-  if (type === 'figures' && mode === 'worker' && !payload.whole && heavy?.(payload)) return figuresApart(payload);
+  if (type === 'figures' && mode === 'worker' && !payload.whole && heavy?.(payload)) return readApart('figures', payload);
   if (type === 'fleet' && heavy && payload.key && mode === 'worker' && !payload.picture && !payload.trial && !payload.prepareOnly && !payload.ground && !payload.keptOnly && !payload.whole) { const pace = heavy(payload); if (pace) { const r = making.then(() => exampleApart(payload, pace)); making = r.catch(() => {}).then(() => pace.used && new Promise(go => setTimeout(go, pace.rest)))/* what an ended Worker held is given back a moment later */; return r; } }
+  // ahead: {needed: a promise that the landing has begun, begun, left: the battle was left}
+  if (type === 'fleet' && payload.ahead) {
+    const {ahead, ...rest} = payload; if (!rest.key || mode !== 'worker' || !heavy?.(rest)) return request(type, rest, transfer); payload = rest;
+    const turn = async () => { for (let m = null; m !== making && !ahead.begun && !ahead.left;) { m = making; await Promise.race([m, ahead.needed]); } if (ahead.left) throw new Error('the battle was left'); if (ahead.begun) return request(type, payload); const pace = heavy(payload) || {rest: 0}, r = exampleApart(payload, pace); making = r.catch(() => {}).then(() => pace.used && new Promise(go => setTimeout(go, pace.rest))); return r; };
+    const r = Promise.race([laterModels, ahead.needed]).then(turn); laterModels = r.catch(() => {}); return r;
+  }
   const id = nextId++;
   const operationKey = JSON.stringify([payload.designId, payload.operationId]), cancellation = placementCancellations.get(operationKey) || 0;
   return ready.then(async () => {
-    const dedicated = type === 'placement' || type === 'figures'/* 2026-12-28 read beside a model that is being made, never behind it */ ? await preparePlacement() : null;
+    const dedicated = type === 'placement' || payload.reader || type === 'figures'/* 2026-12-28 read beside a model that is being made, never behind it */ ? await preparePlacement() : null;
     if (type === 'placement' && cancellation !== (placementCancellations.get(operationKey) || 0)) return {type, id, ...payload, state: undefined, result: null, stale: true, cancelled: true};
     return new Promise((resolve, reject) => {
       waiting.set(id, {resolve, reject});
@@ -1918,5 +2056,5 @@ function request(type, payload = {}, transfer) {
     });
   });
 }
-return {start, renew, post, request, heavy(f) { heavy = f; }, preparePlacement, ready, on(type, fn) { handlers[type] = fn; }, get mode() { return mode; }};
+return {start, renew, again, post, request, heavy(f) { heavy = f; }, preparePlacement, ready, on(type, fn) { handlers[type] = fn; }, get mode() { return mode; }, get heard() { return heard; }, get busy() { return renewing || restarting; }};
 })();

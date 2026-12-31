@@ -19,3 +19,13 @@ test('chosen on the fleet screen it has its own fleet, name and way of fighting,
 test('the Starhawk is of the early New Republic alone: in its largest automatic fleets, in no other era', () => {
   assert.ok(J(`keys('newrep','decisive',1)`).includes('starhawk'));for (const e of ['alliance', 'aby25']) { assert.ok(J(`VOY_ERA_FLEET.rebel.${e}.out`).includes('starhawk'));for (const sc of ['small', 'standard', 'large', 'decisive']) assert.ok(!J(`keys('${e}','${sc}',2)`).includes('starhawk'), e + sc); }
 });
+test('its fleet carriers, the Endurance class, sail as a group of their own from the large fleets on, and in no other era unasked', () => {
+  const air = era => J(`(()=>{const o=voyAutoOrbat('rebel','large',R.rng(1),{cap:48,era:'${era}'});return voyObTgs(o).filter(t=>t.role==='air').map(t=>[t.name,...t.ships.map(x=>x.key.split('#')[0])]);})()`);
+  const [g, more] = air('aby25');assert.ok(!more && /キャリア群/.test(g[0]), g[0]);assert.deepEqual([...new Set(g.slice(1))], ['endurance']);assert.ok(g.length > 2);
+  for (const e of ['alliance', 'newrep']) assert.deepEqual(air(e), [], e);assert.ok(J('VOY_ERA_FLEET.rebel.alliance.out').includes('endurance'));
+});
+test('the craft of a later time say from when they are flown where a wing is made up, and every one can be put in', () => {
+  const h = run(`fmAirHTML({u:{id:'x',kind:'air',name:'x',faction:'rebel',body:[{craft:Object.keys(R.CRAFT).find(k=>R.CRAFT[k].example&&R.CRAFT[k].faction==='rebel'),n:12}]},at:0})`);
+  for (const [k, y] of Object.entries(J('R.EXAMPLE_FROM_ABY'))) { const craft = run(`Object.keys(R.CRAFT).find(k=>R.CRAFT[k].example==='${k}')`), at = h.indexOf(`data-fm="add:${craft}"`);assert.ok(at > 0, k);assert.ok(h.slice(at, h.indexOf('</button>', at)).includes(`<small>${y} ABY以後</small>`), k); }
+  assert.equal(h.split(' ABY以後</small>').length - 1, Object.keys(J('R.EXAMPLE_FROM_ABY')).length);
+});
