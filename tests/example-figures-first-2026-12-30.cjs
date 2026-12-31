@@ -25,3 +25,6 @@ test('a design that was changed, or that is only an update of the one on the scr
 test('the page keeps no early figures as finished ones, and shows its tables as being worked out',()=>{
  assert.match(app,/if \(S && eng\.statsGen === eng\.gen && !eng\.interior\?\.early\) Object\.assign\(kept/);assert.match(app,/eng\.interior\.early\|\|eng\.statsMs>5000/);assert.match(app,/eng\.interior=msg\.early\?\{early:true,S,zones:null,decks:null,key:null\}/);
 });
+test('the page puts nothing of its own on the design it opened, so that what it sends back is what the Worker built',async()=>{
+ const {f,built}=await open('gozanti'),key=JSON.parse(built.state).family;assert.equal(key,'ex:gozanti');const body=app.slice(app.indexOf('async function openExample(key)')),made=body.slice(body.indexOf('JSON.parse(r.state)'),body.indexOf('setShip('));assert.ok(made.length>20);assert.doesNotMatch(made,/\bs\.\w+\s*=[^=]/);
+});

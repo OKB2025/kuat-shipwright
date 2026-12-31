@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-30",
+ "built": "2026-12-31",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -987,6 +987,48 @@
     "craft": false
    }
   },
+  "deathstar": {
+   "combat": {
+    "sha256": "f8488f9aa5982af5540a6644aa5775502500b86fa2b81c0dc75eb1201e4716c7"
+   },
+   "design": {
+    "sha256": "6f6f80bddbfcef84ddb5db9de5bba486d555e787f0da0280b033d51739de2927",
+    "jsonSha256": "128eddb11cec375371885b5d3085772ff5f10ff3fb0da5218cdd4d2caf7c9fac",
+    "blueprintSha256": "14a056bb6425464519b43c781eccced34558770c1cd83b5374f3a4ed16afdc0e"
+   },
+   "prepared": {
+    "sha256": "6ac612d058a7eadfd75582505950ccec8b548968234f3f89d641e8fa5703aa12",
+    "jsonSha256": "a47a78db1c4b9f5c62ed2bd3e8bf4621805f2bf5745aefbbc6e5a0dc8b482e59"
+   },
+   "listing": {
+    "name": "デス・スター（DS-1 軌道戦闘ステーション）",
+    "faction": "empire",
+    "len": 160254.154,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
+  "deathstar_guns": {
+   "combat": {
+    "sha256": "637d7bcbe8bf26be2f26f2b995cd5daefe9eded069c3bae6570b69a682b813bd"
+   },
+   "design": {
+    "sha256": "9f3db12280a878f56c7c61da8bedca4c7c72c5189810eba4c06ef0604a9fe89d",
+    "jsonSha256": "18b480da8c883c0beaf192bba6d5ee274c12e1085ab75ca219945f09f367037b",
+    "blueprintSha256": "5b6f733627f9d9cd6d25de7844c085d153ca365235bf87318562984ebf10c695"
+   },
+   "prepared": {
+    "sha256": "d54823a1504b9446be804dbd9b4196eeaf14e36bcbe2f2e04b864f046e1e9899",
+    "jsonSha256": "1b00fa3697e35821693f83eb8e1a8d558ddb09b7fe54cf4a10ad4dfb74984fa0"
+   },
+   "listing": {
+    "name": "デス・スター（DS-1・地表の砲14万7千門）",
+    "faction": "empire",
+    "len": 160254.154,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
   "defender_cruiser": {
    "combat": {
     "sha256": "c506ad6f305e724e02b76f4b59aecb5630ce1245859e78c3d30bc248ad11f8b1"
@@ -1163,6 +1205,44 @@
    "battle": {
     "sha256": "b1f19bab466292e25fbfc4a85105ac6c5284b7448d8563a0288d7f9ab37cd48a",
     "jsonSha256": "de88d64b7899bf67a7a672656e8ce5d0c56ecaed816efb41a3f94acc379a2d4f"
+   }
+  },
+  "e_wing": {
+   "design": {
+    "sha256": "b6f58758e145f9316c24cdefec160220c3ad8dc5fbe5a789e70079c1ef37f0b5",
+    "jsonSha256": "c0a1fc2a5654b43ebc631f28bbbe754ab089932eb17b48f9e8b220ef0fa68fad",
+    "blueprintSha256": "a665bbbfa57cde1954b94ce79932c58064f926a5173f9d81762528fc89e14ec0"
+   },
+   "listing": {
+    "name": "E-7 E-wing",
+    "faction": "rebel",
+    "len": 11.2,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7b170603f840ea6be6348f7375693df1c436719d2c5acf46d07e4cdc63b97510"
+   }
+  },
+  "endurance": {
+   "combat": {
+    "sha256": "036929f14d5d162a7ea4e0f707976c06a59c8695793f215d2c9021440edbaa41"
+   },
+   "design": {
+    "sha256": "f94d8ac12effa1c00a86453077a62c749aa1efa58a23d7fd481bacb1ca881e17",
+    "jsonSha256": "dd424b679da7ca065213227568f4d9c5d7d6e0bdcce8c509818e4ee6bce7be42",
+    "blueprintSha256": "fbfb5a86942c58a7e557b8aff079783c8773c28de215c85c24cbae16467d7c9b"
+   },
+   "prepared": {
+    "sha256": "688a6aca10c6ef8081896f037eb43e9eef49b9d257c57728f7f2b18d3e8d9b51",
+    "jsonSha256": "e145f4c6ad8fbadb374ab63764471979d88adbc048c0d5ab7e78ab4b665b79a3"
+   },
+   "listing": {
+    "name": "Endurance-class Fleet Carrier",
+    "faction": "rebel",
+    "len": 1280.978,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
    }
   },
   "enforcer": {
@@ -2193,16 +2273,16 @@
   },
   "mc80_liberty_winged": {
    "combat": {
-    "sha256": "17ab4df32e959189f756f0ef2682a62167ba6e4e0116bfefed5fc36b896d7a75"
+    "sha256": "ab62fd801afe1cbeb09c2ad915b78165f8f945b96f0fb090b9a01ab3ab6fb026"
    },
    "design": {
-    "sha256": "f6fc1723a9387d0a475e3f48766493744b679b8fcbbfb3f2102e2084bc3b52fd",
-    "jsonSha256": "ef1e01d28d3f95fc56ab28caeeaf6cbc2189666adbed8a8c2f3a61393dd6818c",
-    "blueprintSha256": "1adcc34d34cb98fa8a6618bd7a5790d612b077ae3a5e17620447110cd84b9f20"
+    "sha256": "b3f6fda38d36062f4e15b6cfa07420bf54777d1fb91bd54fe283b8a0a5232038",
+    "jsonSha256": "62adedd38cfadd824b2a63a0da4c2634ff46fd97c1bb82bbe60ce2b476a880f0",
+    "blueprintSha256": "55bc9ec19f25f4506a32ba2d08ab9c5722bdd62bcce013d3ff666e1bfc2ec548"
    },
    "prepared": {
-    "sha256": "d8ddb2892d2df75d1b956de6b33918eb03bd6240ea8efee320d7ae3912bcaa36",
-    "jsonSha256": "28d7fd61badf1e99090ab1bd56ba2755bef2fcbfbcc30771d5c7dc294fe6e131"
+    "sha256": "8f16890add667fcb44a3a6b16f17e6ccf3178e3973a055686e3cdc5516b8f01f",
+    "jsonSha256": "30e7622740a5f5eb7aa2c27bafe7d01c95127b7cbf62959db5195aa0d18f80e7"
    },
    "listing": {
     "name": "MC80 Liberty-type Star Cruiser (Winged)",
@@ -2214,16 +2294,16 @@
   },
   "mc80_liberty_wingless": {
    "combat": {
-    "sha256": "973f363822515bff625d5e3bd4ee087b52545f391e2fafa56b994b7ed1d4ede5"
+    "sha256": "13234d87426327cb5e26cc2ba211909fef178aa558b08830cbca6023dabe462e"
    },
    "design": {
-    "sha256": "189527b59ca3c17e61202bf6baa599c988da74b60d200f778b66b1d8f5a080b3",
-    "jsonSha256": "b92e8d00a1cb83033729e77822d5b5b575b07952a17950e34136c68e124903f7",
-    "blueprintSha256": "2318cc14f017ca7a5e5264f57c336229664a07b89611cdfbbba95e2ec1d9f439"
+    "sha256": "3135aa106f708a7abb5d1ce4f937e1762a2eb4b2a3a5d5362d95faa0bcba039c",
+    "jsonSha256": "b8fcc14ff9d79d277e3ca0927a1dd0a0305b39af29cc0409af315c16d036545f",
+    "blueprintSha256": "e4b2d893c6bcf119891e8216d316e074f4584d9699c3888aca4a56b71a128bb2"
    },
    "prepared": {
-    "sha256": "c299b2f3cc55b9f198b938a8f8fd2f9a340d102be34ba9fd27826f5b89e377e7",
-    "jsonSha256": "6e81b25bed88453f7f8f15fcc912a45da313a594ae0ad05397031bd75775d52e"
+    "sha256": "616a74c87cc04e7d3fe4f45eeb8c382784b95834f0508f997aff8ec9693a6111",
+    "jsonSha256": "d96267014453d8ca18176676b51cf16416ff6425788614b3f35439581c5d64dc"
    },
    "listing": {
     "name": "MC80 Liberty-type Star Cruiser (Wingless)",
@@ -2235,16 +2315,16 @@
   },
   "mc80home": {
    "combat": {
-    "sha256": "e69846fe14c7bf3accd88b209c15966812060d2e8e123ffb03b2c29647b9754d"
+    "sha256": "5c7a1df48bf1e304fe5685d46c9adf2e007f84da2dbdfa5036ec5ffb05fe34b7"
    },
    "design": {
-    "sha256": "0fc280bf567065de46bc775e8c91d0c49bb265bec9accee6f00530d93c4adb66",
-    "jsonSha256": "2a8775dadd8cc703c9e58ef162adc84ef0d8b7b36e84a634314182031fe77468",
-    "blueprintSha256": "2323ebe7998627462cfa37b20b0bc9a2375ce79d7c16917ac84d1da652772a4e"
+    "sha256": "f471530449ebb08547a43afaf68b67fb7676d4345e1391a396bf799a3aa78725",
+    "jsonSha256": "237ac731f9931ef859e4fefeef26f911956811c35c047b6e6fa5ef713ff52bfc",
+    "blueprintSha256": "472abd9184c12c28fa823958a624b7907fd8ad44ab125ec45e49c7d2ef5eb8a9"
    },
    "prepared": {
-    "sha256": "714055e31a6faec0867eb51bea8682ed618259f69d2f51e31f619e157dab4ea9",
-    "jsonSha256": "4a388fd40fefb2f1a17cc4b42e27bc9f92d455b64607490d23860b05734f2253"
+    "sha256": "1131ede4b679e0f7f2a2017363a84afef44a47ec083869c55fe2b2a4151fe1e8",
+    "jsonSha256": "02bb6bab048ba8ec9bc16f28f55a7a88a2cf2330046d2f812419b32bac53875b"
    },
    "listing": {
     "name": "MC80 Home One-type Star Cruiser",
@@ -2256,16 +2336,16 @@
   },
   "mc90": {
    "combat": {
-    "sha256": "a7edf4dfaf896603748811cc7930510cdb68b705834fedc21f7ffc612eae5101"
+    "sha256": "a89533b01955c8bd8ee01c83e2c9aba9df1447d5613d5b90f6714aced4863866"
    },
    "design": {
-    "sha256": "2db068ba8facc6616867255fed1707e2c1fb2e14316549de41baa620f4c52a71",
-    "jsonSha256": "aea2e6d28b1cc7918b6112d8491b1e8678967e5832bfad7b4f5872f0b9c9a51d",
-    "blueprintSha256": "ff29f5a0827b7c3ee8ed9344cbfe020cb376202dcb11bda10ca70662f2d1c777"
+    "sha256": "92fd5cd099aca2c41c9db76fbe930e5139f7725dd58ab305e7683483c1a73912",
+    "jsonSha256": "0ce37b4472557466cf1207d2455cc57729d4de4dbd1b8afdc852bec9b16d4c8c",
+    "blueprintSha256": "f797f702f27806e07872d716831ac05b814e3226f8cfdbff7d7fc3aafbc1ec60"
    },
    "prepared": {
-    "sha256": "aef426a80e82bb41f674873adacdfcae1d19d6689cf00077708dfa2505d2231d",
-    "jsonSha256": "d5d959450e975e6c9370a84d0e904b7b9e249ab56703a1714cd3a9040b1080c5"
+    "sha256": "336ebd1e1062a43f660f3de1670a45f4a2c865fc5b3fba0a6aab7e5c9f4a4720",
+    "jsonSha256": "52e4d86a3627e3d095ed5a9475c2997fc0ee20e5eee0bc8c39375cb729bda7c0"
    },
    "listing": {
     "name": "MC90 Star Cruiser",
@@ -2273,6 +2353,23 @@
     "len": 1254.906,
     "cls": "重スター・デストロイヤー",
     "craft": false
+   }
+  },
+  "mg100_starfortress": {
+   "design": {
+    "sha256": "d9703f5dc1e42bacd34c8576a485cdda8a93180c6c923fbcc4f5fda9031f3f8d",
+    "jsonSha256": "e5d7ff4fb15427d5a83f0dba7210b77d916da73bbfa799c65ace8ecf3ff6899a",
+    "blueprintSha256": "f36ea7dbdde6ee0753d6b96b6af875328b206a0f6559359ba67f8667501cfcb9"
+   },
+   "listing": {
+    "name": "MG-100 StarFortress SF-17",
+    "faction": "rebel",
+    "len": 29.71,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7593ccced569eb52c8e96991e1f74c041cc746b05a61d1975f6403bd798d0d47"
    }
   },
   "mon_mothma": {
@@ -3007,6 +3104,40 @@
     "jsonSha256": "cb8e7dab24fc6ebf0d852ba7ae87044205dfb44a63b6bf5ffb5e763946ba6e65"
    }
   },
+  "t70_x_wing": {
+   "design": {
+    "sha256": "aefc91ed52692cdae9741601608c140b32dc1c1ca95c3b6c6257a2805ac0cb22",
+    "jsonSha256": "e01583c39425da30be144240e08a0ef8d7dcb3a1eb13406c89e17bd66f1da7a5",
+    "blueprintSha256": "071571ce8afafa7100611c065d9d9b53821f708f59a01c1b157e732f96421f47"
+   },
+   "listing": {
+    "name": "T-70 X-wing",
+    "faction": "rebel",
+    "len": 12.468,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7a11777fdaad90d42072a91cc1e8fa62fca8347eb31ada29e41e7b354fd77cb5"
+   }
+  },
+  "t85_x_wing": {
+   "design": {
+    "sha256": "089c060f9e90ae316d470e202bb37b92d3dea2f81af65d042d0e128da6e6dd82",
+    "jsonSha256": "2811d50c1493b36f9a2367b86026302a9e4af961819b7b544850fb66b913d257",
+    "blueprintSha256": "1b1422024658a6fe50bbc7bed500fbe2c0efe3ff233fa5cdfeba86b45d809fd0"
+   },
+   "listing": {
+    "name": "T-85 X-wing",
+    "faction": "rebel",
+    "len": 15.66,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "1a4ef0a46c84aaaf1c47c18084e9606dd31f01c02194cf36c57be3e810ea0e3c"
+   }
+  },
   "tector": {
    "combat": {
     "sha256": "7c5b50f40ef4fd4f45339a7e8d265dc242ec35661c524c553b43b3f1a732a5bf"
@@ -3214,6 +3345,27 @@
    },
    "craft": {
     "sha256": "14772b4ebafe849e76699c6862f5e1304172fbba6828a4472ac1d4a259f576af"
+   }
+  },
+  "turbulent": {
+   "combat": {
+    "sha256": "496d93b4037e8f88885e5a80022c3db22fc727f639ae358745e93fb809e095cc"
+   },
+   "design": {
+    "sha256": "4e11e951ca1b7fbeb4c75f3229461a57da7933cf7ecf6e73c22e91aa7ba0fb8b",
+    "jsonSha256": "a19895e8f4e3327a873a0bf106408b65ffb93f226a348c417d83735b6c1a6692",
+    "blueprintSha256": "edab55130605d0277a1c08481503b03307f2f0820a02a886b23589a3eb181cbe"
+   },
+   "prepared": {
+    "sha256": "e85ad11a9678d48c4b07bac4be6a199100f23aabb4d0abf84de289def4bb0b39",
+    "jsonSha256": "ea6074fcd91cd0a768beebac93acefe8ffaf6012680ebd3f86d1246529c71989"
+   },
+   "listing": {
+    "name": "タービュレント級スター・デストロイヤー",
+    "faction": "empire",
+    "len": 1402.979,
+    "cls": "スター・デストロイヤー",
+    "craft": false
    }
   },
   "tx_130": {
@@ -3787,12 +3939,15 @@
   "consular": "78cbc7ba9d271025",
   "container_transport": "fa9ed0a055fd6e47",
   "cr90": "1c8b92f836c6901a",
+  "deathstar": "044bb4ac29fe621f",
+  "deathstar_guns": "7b4b772bf771b120",
   "defender_cruiser": "54297ad5fe1ab605",
   "dh_omni": "64eced37da8cfd66",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
   "dreadnaught_vwing": "517c8f632646b2b1",
+  "endurance": "961c991863864e37",
   "enforcer": "01e6b122961860ec",
   "freighter_spacecraft": "4afd51b5454173cc",
   "gladiator": "939d5fc98bb8f045",
@@ -3852,6 +4007,7 @@
   "tector": "65f1e70e24a51f0a",
   "tector_republic": "094e5673e22883fd",
   "ton_falk": "78ed2a646081e8e3",
+  "turbulent": "05e7c13fd0f65459",
   "venator": "6c3f350c24c2d5de",
   "victory": "4d3c8c28fbefb36c",
   "victory_republic": "0c79bcff972c8d12",
