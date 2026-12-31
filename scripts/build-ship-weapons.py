@@ -41,14 +41,16 @@ GUNS = {
     'W14': ('sw_side200', 4, .2, '200GT 4門 舷側砲列', (-20, 20, 40)),
     'W15': ('sw_side5', 3, 5, '5TT 3門 舷側砲列', (-20, 20, 40)),
     'W16': ('sw_ciws8', 8, 1e-6, '1MT 8連装近接防御軽ターボレーザー', (-10, 85)),
+    'W17': ('sw_case720', 1, 720, '720TT 単装 艦首ケースメイト', (-15, 15, 20)),  # 2026-12-31
 }
-WALL = {'W14', 'W15'}  # drawn lying on their wall, as the sheet's 29
+WALL = {'W14', 'W15', 'W17'}  # drawn lying on their wall, as the sheet's 29
+IN_FACE = {'W17'}  # a casemate: its room lies behind the hull's face
 BEGIN, END = '// BEGIN SHIP WEAPONS BUILT FROM STRUCTURES', '// END SHIP WEAPONS BUILT FROM STRUCTURES'
 
 
 def _one(job):
     d, digest, number = job
-    R24.WALL_BACK = set(R24.WALL_BACK) | WALL
+    R24.WALL_BACK = set(R24.WALL_BACK) | WALL;R24.MOUNT_AT_FACE = IN_FACE
     key, n, bolt, title, lim = GUNS[number]
     old = {'barrels': n, 'boltTT': bolt, 'volleyTT': bolt*n, 'title': title,
            'jointLimits': {**({'yaw': math.radians(lim[2])} if len(lim) > 2 else {}), 'lo': math.radians(lim[0]), 'hi': math.radians(lim[1])}}

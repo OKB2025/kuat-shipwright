@@ -225,6 +225,17 @@ gun('W16','点防御×8',g=>{ // two clusters of four short barrels on a ball-to
  for(const s of [1,-1]){const m=x=>s>0?x:mirror(x),n=s>0?'・右':'・左';g.put('elev','回転砲の胴'+n,P.plate,m(lathe('x',[0,py,1.65],[[-1.35,0],[-1.35,.5],[-1.1,.72],[.9,.72],[1.15,.62],[1.15,0]],20)));g.put('elev','胴の帯'+n,P.steel,m(ringOn(.3,py,1.65,.8,.35,20)));g.put('elev','弾帯の箱'+n,P.dark,m(box(-1.0,.3,py-1.25,py-.55,1.25,2.05,.08)));g.put('elev','砲身の束ね'+n,P.dark,m(ringOn(2.7,py,1.65,.5,.2,18)));}
  g.barrels([1,-1].flatMap(s=>[[.27,.27],[.27,-.27],[-.27,.27],[-.27,-.27]].map(([a,b])=>[.95,py+a,s*1.65+b])),2.75,.095,tube,{seg:10,muzzle:1.3,muzzleL:3,deep:2});
 });
+// ---------- a casemate in the hull (2026-12-31 user「スターホーク級の武装をこれに変更」: 9 x 1 x 720TT bow casemates) ----------
+// Its armoured room and breech lie behind the hull's face (x < 0); only the round shield, the ball mount and the end of the barrel show. The barrel is the 720TT twin turret's (18.44 m, 1.3 m).
+gun('W17','720TT×1 ケースメイト',g=>{const px=-2.2;g.wall=true;
+ g.put('trav','砲室',P.mid,box(-34,-1.2,-8.2,8.2,-8.2,8.2,1.2));
+ g.put('trav','正面の防盾',P.hull,lathe('x',[0,0,0],[[-1.4,5.25],[-1.4,9],[.7,9],[2.1,7.6],[2.1,5.7],[1.3,5.25],[-1.4,5.25]],24));
+ for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;g.put('trav','防盾の締め具'+(i+1),P.steel,cyl('x',[0,8.1*Math.cos(a),8.1*Math.sin(a)],.4,1.7,.5,10,.08));}
+ g.axle(px,0,4.2,.8);g.put('elev','球形の砲鞍',P.plate,lathe('x',[px,0,0],Array.from({length:13},(_,i)=>{const a=Math.PI*(1-i/12);return [5.1*Math.cos(a),i===0||i===12?0:5.1*Math.sin(a)];}),24));
+ g.put('elev','尾栓',P.dark,cyl('x',[0,0,0],-13.5,-6,2.9,18,.3));
+ g.put('elev','砲身の根元',P.steel,jacket(2.1,5.1,0,0,2.15,20));g.put('elev','根元の継手',P.dark,ringOn(4.4,0,0,2.4,.8,20));
+ g.barrels([[-8.84,0,0]],18.444,1.3,tube,{seg:20,muzzle:1.25,muzzleL:2.6,deep:2.4});
+});
 
 // ---------- the design ----------
 function build(){

@@ -11379,7 +11379,9 @@ const STRUCTURE_GUN_MODELS=[
  ['ionM200GT','sw_ion200gt','200GT 2連装イオン砲','200GT イオン2連装','quad40Ion','ion','丸みのある砲室の両外側に、線輪を巻いた砲身を1門ずつ持つイオン砲。2門×200 GT 相当。'],
  ['ionH70','sw_ion70','70TT 2連装重イオン砲','70TT イオン2連装','quad40Ion','ion','二段の砲室の後ろに蓄電筒を並べた重イオン砲。2門×70 TT 相当。'],
  ['side200x4','sw_side200','200GT 4門 舷側砲列','200GT 舷側4門','quad200','wall','庇の付いた横長の砲郭に4門を並べた舷側砲。左右40度、上下20度まで動く。壁にだけ置ける。4門×200 GT。'],
- ['side5x3','sw_side5','5TT 3門 舷側砲列','5TT 舷側3門','venSide70','wall','庇の付いた横長の砲郭に3門を並べた舷側砲。左右40度、上下20度まで動く。壁にだけ置ける。3門×5 TT。']
+ ['side5x3','sw_side5','5TT 3門 舷側砲列','5TT 舷側3門','venSide70','wall','庇の付いた横長の砲郭に3門を並べた舷側砲。左右40度、上下20度まで動く。壁にだけ置ける。3門×5 TT。'],
+ // 2026-12-31 (user「スターホーク級の武装をこれに変更」, 9 x 1 x 720TT bow casemates): the 720TT twin turret's barrel, one to a gun, its room behind the hull's face
+ ['case720','sw_case720','720TT 単装 ケースメイト超重ターボレーザー','720TT ケースメイト','utl','wall','砲室と尾栓を船体の中に収め、円い防盾と砲口だけを面に出す超重砲。左右20度、上下15度まで動く。艦首や舷側の壁にだけ置ける。1門×720 TT。']
 ];
 const STRUCTURE_GUN_KEYS=Object.freeze(STRUCTURE_GUN_MODELS.map(r=>r[0]));
 {
@@ -11391,7 +11393,7 @@ const STRUCTURE_GUN_KEYS=Object.freeze(STRUCTURE_GUN_MODELS.map(r=>r[0]));
    mass:Math.round(base.mass*k),crew:Math.max(1,Math.round(base.crew*k)),cost:Math.round(base.cost*k/100)*100,
    fm:a.size[0],hm:a.size[1],wm:a.size[2],r:Math.max(a.size[wall?1:0],a.size[2])/2,nativeCalibration:'structure-built',catalogHidden:false,retired:false,
    pointDefense:guard,dualPurpose:guard||!!base.dualPurpose&&!wall,exposedSurfaceTurret:guard||wall,wallOnly:wall,broadsideOnly:wall,housingFixed:wall,wallBack:wall/* the model stands on its back: x is its depth out of the wall */,
-   casemate:false,fixed:false,fixedMount:false,source:null,
+   casemate:false,fixed:false,fixedMount:a.jointLimits?.yaw!=null&&a.jointLimits.yaw<Math.atan(.55)/* 2026-12-31 it turns too little to cover a sector: the ship turns to aim it, as a fixed mount (fireArcs) */,source:null,
    evidence:'構造から組んだ形（'+a.sourceGroup+'）。質量・要員・価格は'+base.name+'の砲室容積比 '+k.toFixed(3)+' 倍',rateEvidence:'1発の威力はゲーム用に、今の一覧に無い段を選んだ'};
  }
 }
