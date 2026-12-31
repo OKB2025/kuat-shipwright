@@ -1,0 +1,35 @@
+# 画面の写真を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 画面の写真（一時）
+on:
+  push:
+    branches: ['shots/**']
+permissions:
+  contents: read
+jobs:
+  shots:
+    name: 写真 ${{ matrix.j }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        j: [x4, x16, old, x1]
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, path: s, sparse-checkout: .github}
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, path: g, ref: claude/room-speed-2026-12-31}
+      - if: matrix.j == 'old'
+        uses: actions/checkout@v7
+        with: {persist-credentials: false, path: o, ref: main}
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chrome
+      - run: |
+          (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          if [ -d o ]; then (python3 -m http.server --directory o 8766 --bind 127.0.0.1 >/dev/null 2>&1 &); OLD=http://127.0.0.1:8766/; fi
+          (node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8787 http://127.0.0.1:8765,http://127.0.0.1:8766 &)
+          sleep 2
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          GROUP=${{ matrix.j }} timeout 900 node s/.github/ui-shots/two.cjs http://127.0.0.1:8765/ $OLD
