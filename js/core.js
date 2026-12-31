@@ -30070,7 +30070,7 @@ function createWorld(opts) {
     if (!g.units.length) { w.groups.delete(g.id); return; }
     // The flagship the order of battle names (its first ship in the editor), else the largest.
     ctg.tgs.push(g.id);g.flag = flag || g.units.slice().sort((a, b) => (shipConduct(w.units.get(a)) === 'flee') - (shipConduct(w.units.get(b)) === 'flee')/* 2026-12-28 a transport leads none that fights, however long it is */ || w.units.get(b).p.len - w.units.get(a).p.len)[0];g.units.sort((a, b) => (b === g.flag) - (a === g.flag));
-    deployGroup(w, g, null);/* 2026-12-28 beside every group of its side that stands there, not only those of its own combined group: the first of each stood in the same place, and ships were broken by one another before the battle began */
+    deployGroup(w, g, null, null, !opts.homeStart);/* 2026-12-28 beside every group of its side that stands there, not only those of its own combined group: the first of each stood in the same place, and ships were broken by one another before the battle began */
     // Small ships carried in a hangar ride docked until their carrier launches them.
     for (const [u, c] of carry) { const d = w.designs.get(c.design); if (!d) continue; const x = makeUnit(w, i, d, c.name, g.id); x.carrier = u.id; x.status = 'carried'; x.sys = u.sys; x.pos = [...u.pos]; x.yaw = u.yaw; x.autoLaunch = true; }
    });
@@ -31025,13 +31025,23 @@ function arriveSpeed(scene, p, us) { let v = C.controlledSpeedAt(scene, p); for 
 const ringArrive = (sy, d) => sy?.berth ? norm([d[0] * .4/* steep enough that the line, and groups beside each other on it, clear what stands out from the ring */, 0, -1]) : d;
 // How far a group may run on from p the way fw before it stands well off the ring and what stands out from it, room for the ships of a formation to lie beside each other; endless elsewhere.
 function ringOff(sy, p, fw) { if (!sy?.berth || !(fw[2] > 0)) return Infinity;const at = z => Math.max(0, (z - p[2]) / fw[2]), t = at(-RING.mid - (RING.beside - RING.lip) - RING.off);return Math.abs(p[0] + fw[0] * t) < RING.near - RING.off ? t : at(-RING.mid - (RING.far - RING.lip) - RING.off); }
-function deployGroup(w, g, fromSys, slot = null) {
- const S = w.sector.systems, sys = S[g.sys];let dir;const dp = fromSys == null && !g.deployed ? g.deploy : null;g.deployed = true;
+// The way a side comes from in a system where it stands at first: from its own space, else from the lane that is farthest from the enemy.
+function homeDir(w, side, sys) {
+ const S = w.sector.systems, b = sideBearing(w, side, sys.pos);if (b) return norm([b[0], 0, b[1]]);
+ const nb = sys.links.map(ei => w.sector.edges[ei]).map(e => S[e.a === sys.id ? e.b : e.a]).sort((p, q) => routeCost(w.sector, q.id, w.sides[side === 0 ? 1 : 0].start) - routeCost(w.sector, p.id, w.sides[side === 0 ? 1 : 0].start))[0], c = nb ? nb.pos : [w.sector.size / 2, w.sector.size / 2], d = norm([c[0] - sys.pos[0], 0, c[1] - sys.pos[1]]);return len(d) > 0 ? d : [1, 0, 0];
+}
+// 2026-12-31 (docs/start-apart-2026-12-31.md) Two sides that begin in one system may come from the same way (one faction against itself, two whose space lies the same way from there): both stood in the very same place, and the battle was over in
+// seconds. The second then stands across from the first. Two that come from different ways (more than a right angle apart) stay as they are. Asked for only as a battle is made (createWorld), and not by a room one of whose players has a version without this (homeStart).
+function facingDir(w, side, sys) {
+ const dir = homeDir(w, side, sys);if (side !== 1 || w.sides.length !== 2 || w.siege || sys.berth || ![...w.groups.values()].some(h => h.side === 0 && h.sys === sys.id && !h.transit && !h.station && h.units.length && h.deploy?.heading == null)) return dir;
+ const own = homeDir(w, 0, sys);return own[0] * dir[0] + own[2] * dir[2] > 0 ? scale(own, -1) : dir;
+}
+function deployGroup(w, g, fromSys, slot = null, across = false) {
+ const S = w.sector.systems, sys = S[g.sys];let dir;const fresh = fromSys == null && !g.deployed, dp = fresh ? g.deploy : null;g.deployed = true;
  // SBOX heading: degrees clockwise from the top of the map (north, sector -y); the group stands off the system on the far side and faces it.
  if (dp && dp.heading != null) { const h = dp.heading * Math.PI / 180; dir = [-Math.sin(h), 0, Math.cos(h)]; }
  else if (fromSys != null) { const a = S[fromSys].pos, b = sys.pos, d = norm([a[0] - b[0], 0, a[1] - b[1]]); dir = d; }
- else if (sideBearing(w, g.side, sys.pos)) { const b = sideBearing(w, g.side, sys.pos); dir = norm([b[0], 0, b[1]]); }
- else { const nb = sys.links.map(ei => w.sector.edges[ei]).map(e => S[e.a === sys.id ? e.b : e.a]).sort((p, q) => routeCost(w.sector, q.id, w.sides[g.side === 0 ? 1 : 0].start) - routeCost(w.sector, p.id, w.sides[g.side === 0 ? 1 : 0].start))[0], c = nb ? nb.pos : [w.sector.size / 2, w.sector.size / 2], d = norm([c[0] - sys.pos[0], 0, c[1] - sys.pos[1]]); dir = len(d) > 0 ? d : [1, 0, 0]; }
+ else dir = fresh && across ? facingDir(w, g.side, sys) : homeDir(w, g.side, sys);
  if (fromSys != null) dir = ringArrive(sys, dir);const pull = fromSys != null && g.pulled?.sys === g.sys ? g.pulled : null;delete g.pulled;if (pull) dir = scale(pull.dir, -1);/* 2026-12-28 brought out on its way past (wellCatch): there, heading as it was */
  const us = flagFirst(g, g.units.map(id => w.units.get(id)).filter(alive)), fw = scale(dir, -1), side = [-dir[2], 0, dir[0]], dist = fromSys != null || w.siege?.attacker === g.side && dp?.heading != null && dp.sys == null/* 2026-12-26 a siege: from the side the scenario says, as far off as the others that arrive, not among the defenders */ ? RULES.arrive : 30000;
  if (slot == null) { slot = 0; for (const h of w.groups.values()) if (h !== g && h.side === g.side && h.sys === g.sys && !h.transit && !h.station) slot++; }
@@ -38373,7 +38383,7 @@ function scenarioWorld(raw, designs, designOf, extra = {}) {
  // v26 the supply ships and escorts the sides' convoys are made of
  for (const sd of sides) { const k = convoyKit(sd.faction); for (const x of [...k.ships, ...k.escorts, k.big]) if (x) keys.add(x); }
  if (sc.siege) { keys.add(BELT.design);if (sc.siege.base) keys.add(sc.siege.base); }/* 2026-12-30 the usual one too, should the one named not be here */
- return createWorld({seed: sc.seed, region: sc.region, sector, formations: [...(extra.formations || []), ...sc.formations], designs: list.filter(d => keys.has(d.key)), victory: sc.victory, ...(sc.siege ? {siege: sc.siege} : {}), ...(sc.rocks ? {rocks: sc.rocks} : {}), ...(sc.field ? {field: sc.field} : {}), sides: sides.map(sd => ({faction: sd.faction, name: sd.label || undefined, ai: sd.control === 'ai', strategy: sd.strategy, air: sd.air, start: sd.start})).map((s, i) => extra.staff ? {...s, staff: true, fleetDoctrine: extra.staff[i] || null, ...(extra.stance?.[i] ? {stance: {kind: extra.stance[i]}} : {})} : s)/* 2026-12-28 */, fleets});
+ return createWorld({seed: sc.seed, region: sc.region, sector, formations: [...(extra.formations || []), ...sc.formations], designs: list.filter(d => keys.has(d.key)), victory: sc.victory, ...(extra.homeStart ? {homeStart: true} : {}), ...(sc.siege ? {siege: sc.siege} : {}), ...(sc.rocks ? {rocks: sc.rocks} : {}), ...(sc.field ? {field: sc.field} : {}), sides: sides.map(sd => ({faction: sd.faction, name: sd.label || undefined, ai: sd.control === 'ai', strategy: sd.strategy, air: sd.air, start: sd.start})).map((s, i) => extra.staff ? {...s, staff: true, fleetDoctrine: extra.staff[i] || null, ...(extra.stance?.[i] ? {stance: {kind: extra.stance[i]}} : {})} : s)/* 2026-12-28 */, fleets});
 }
 
 // ---------- PLAN-011 campaign ----------

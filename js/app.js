@@ -20734,6 +20734,9 @@ let roomPlayLoad = null;
 function roomPlay() { return roomPlayLoad ||= typeof RoomPlay !== 'undefined' ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script');s.src = window.KS_ROOM_SRC || 'js/room.js';s.onload = ok;s.onerror = () => { roomPlayLoad = null;no(new RoomError('net')); };document.head.appendChild(s); }); }
 
 // ---- the two fleets made into one battle, the same on both devices ----
+// 2026-12-31 How the start of a battle is worked out, by number: each fleet says which the page that sent it knows (none: 1), and the lower of the two holds on both devices. So a room under way, and one whose other player still has an older page open, starts
+// as that page starts it. 2: two fleets that come from the same way stand across from each other (Core facingDir). A change to where or how the ships of a room begin takes the next number and keeps the way of the ones before.
+const ROOM_RULES = 2, roomRules = x => Number.isInteger(x) && x > 0 ? Math.min(x, ROOM_RULES) : 1;
 // Designs of a player's own go by what is in them, so that both devices call them the same; they stay in memory and are not put among the friend's saved designs.
 const roomRecs = new Map(), roomRec = src => { const m = /^save:(room[0-9a-z]+)(?:-\d+)?$/.exec(String(src || '')); return m && roomRecs.get(m[1]) || null; };
 async function roomSide(text) {
@@ -20745,12 +20748,12 @@ async function roomSide(text) {
  }
  const ch = R.challengeIn(raw, sh => { const m = /^save:(d\d{1,3})$/.exec(sh.src);if (m) { const k = ready.get(m[1]); return k ? {src: k, key: k} : null; } return voyExampleKey(sh.src) ? {src: sh.src, key: voyExampleKey(sh.key) ? sh.key : sh.src} : null; });
  const doctrine = {};if (env.doctrine && typeof env.doctrine === 'object') for (const [k, v] of Object.entries(env.doctrine).slice(0, 200)) if (voyExampleKey(k)) doctrine[k] = C.cleanDoctrine(v);
- return {...ch, doctrine, region: typeof env.region === 'string' && Object.hasOwn(R.REGIONS, env.region) ? env.region : null};
+ return {...ch, doctrine, rules: roomRules(env.rules), region: typeof env.region === 'string' && Object.hasOwn(R.REGIONS, env.region) ? env.region : null};
 }
 // What this player sends: his fleet as a challenge, and what he uses the game's own ships as.
 async function roomFleetText(s, speed) {
  const x = await voyChallengeExport(s), doctrine = {};for (const t of voySortieTgs(s)) for (const sh of t.ships) for (const q of [sh, ...(sh.carried || [])]) { const k = String(q.src || q.key).split('#')[0];if (voyExampleKey(k)) { const d = voyDoctrineOf(k);if (d) doctrine[k] = d; } }
- return {...x, text: JSON.stringify({v: 1, file: x.text, doctrine, region: s.region, speed})};
+ return {...x, text: JSON.stringify({v: 1, file: x.text, doctrine, region: s.region, speed, rules: ROOM_RULES})};
 }
 async function roomWorld(texts, code) {
  voyEnsureExamples();const sd = [await roomSide(texts[0]), await roomSide(texts[1])], rows = sd.flatMap(x => x.fleet.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(sh => [sh, ...(sh.carried || [])]))));
@@ -20759,7 +20762,7 @@ async function roomWorld(texts, code) {
  // (what the craft and vehicles of the game are used as is the game's own choice here, not either player's)
  for (const [ref, key] of Object.entries(R.exampleCraftKeys)) R.setCraftDuty(key, C.EXAMPLE_DOCTRINES[ref]?.duty);for (const v of Object.keys(R.VEHICLES)) if (v.startsWith('dv_')) R.setVehicleDuty(v, C.EXAMPLE_DOCTRINES[v.slice(3)]?.duty);
  const seed = parseInt(RoomPlay.hash(code).slice(0, 7), 16) + 1, region = sd[0].region || 'kuat', at = R.makeSector(region, seed).routes[0].nodes, start = at[at.length >> 1], designs = [...new Set(voy.designs.values())].filter(d => !d.p?.catalogOnly).map(d => { const info = d.src === 'example' ? R.withDoctrine(d.info, null) : d.info;return {key: d.key, name: d.name, p: d.p, info, alt: sd.map(x => { const o = d.src === 'example' && x.doctrine[d.base || d.key];return o ? R.withDoctrine(info, o) : null; })}; });
- const w = R.scenarioWorld({region, seed, victory: {breakAt: .25, timeLimit: 1800}, sides: sd.map(x => ({faction: x.faction, control: 'player', strategy: x.ai.strategy, air: x.ai.air, start, fleet: x.fleet}))}, designs, voyShipDesign, {formations: sd.flatMap(x => x.formations)});
+ const w = R.scenarioWorld({region, seed, victory: {breakAt: .25, timeLimit: 1800}, sides: sd.map(x => ({faction: x.faction, control: 'player', strategy: x.ai.strategy, air: x.ai.air, start, fleet: x.fleet}))}, designs, voyShipDesign, {formations: sd.flatMap(x => x.formations), homeStart: Math.min(...sd.map(x => x.rules)) < 2});
  for (const u of w.units.values()) { const o = w.designs.get(u.design)?.alt?.[u.side];if (o) u.info = o; }
  roomApart(w);w.duel = true;w.rand = RoomPlay.chance(seed);return w;
 }
