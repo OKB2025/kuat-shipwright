@@ -13,12 +13,12 @@ const pw=require('playwright'),url=process.argv[2],T0=Date.now(),say=(...a)=>con
  const heap=()=>page.evaluate(()=>performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0);
  const measure=async(name,shot)=>{for(let i=0;i<6;i++){await g('gsFrame(performance.now(),.05,1);0');await wait(150);}const r=await g(`(()=>{const l=[],G=window.__gl,c0=G.calls,v0=G.verts;for(let i=0;i<24;i++){const a=performance.now();gsFrame(a,.05,1);l.push(performance.now()-a);}l.sort((a,b)=>a-b);return {js:+l[12].toFixed(1),max:+l[23].toFixed(1),calls:Math.round((G.calls-c0)/24),verts:Math.round((G.verts-v0)/24)};})()`);r.heap=await heap();r.bytes=Math.round((await page.evaluate(()=>window.__gl.bytes))/1e6);say(name,JSON.stringify(r));
   if(shot){const s=(await page.screenshot({type:'jpeg',quality:70,timeout:300000})).toString('base64'),N=6000;for(let i=0,k=0;i<s.length;i+=N,k++)console.log(`@@PIC ${name} ${k} ${Math.ceil(s.length/N)} ${s.slice(i,i+N)}`);}};
- await measure('none',true);
+ await g('view.cam.ph=1.45;view.cam.r=700;0');
  await g(`globalThis.__ships=[];const d0=view.draw.bind(view);view.draw=o=>{if(o.fleet&&__ships.length){const F=trialFrame,up=tv.norm(gsAt(...gs.focus,0));const e=tv.scale(view.eye(),-1),f0=tv.norm(tv.sub(e,tv.scale(up,tv.dot(e,up)))),rt=tv.cross(f0,up),O=gsAt(...gs.focus,gsGround(...gs.focus));for(const s of __ships){const P=tv.add(tv.add(tv.add(O,f0,s.x),rt,s.y),up,s.h),R=F([Math.cos(s.a),0,Math.sin(s.a)],tv.norm(P));o.fleet.push({key:s.key,id:'over'+s.i,pos:tv.sub(P,trial.P),rot:R,foils:undefined,turrets:undefined,glow:.2,hatchOpen:0,dead:false,stretch:1});}}return d0(o);};0`);
  for(const k of ['imperial2','venator','munificent']){const t=Date.now();try{const v=await g(`gsModel('${k}').then(a=>{(globalThis.__A||={})['${k}']=a.key;return Object.fromEntries(Object.entries(a.geometry.meshes||{}).map(([n,m])=>[n,Math.round((m.length||m.count||m.position?.length||0))]).slice(0,8));})`);say('model',k,Date.now()-t,'ms',JSON.stringify(v));}catch(e){say('model',k,'failed',e.message.slice(0,200));}}
  const put=async l=>g(`__ships=${JSON.stringify(l)}.map((s,i)=>({...s,i,key:__A[s.k]||('gs:'+s.k)}));0`);
- await put([{k:'imperial2',x:2200,y:-500,h:900,a:.4}]);await g('view.cam.ph=1.45;view.cam.r=700;0');await measure('one_near',true);
- await put([{k:'imperial2',x:9000,y:-1500,h:2500,a:.4}]);await measure('one_far',true);
- await put([{k:'imperial2',x:2200,y:-500,h:900,a:.4},{k:'venator',x:4000,y:-2600,h:1400,a:2},{k:'munificent',x:3000,y:1200,h:1200,a:4},{k:'imperial2',x:7000,y:900,h:2600,a:1},{k:'venator',x:8000,y:-4000,h:2600,a:5}]);await measure('five',true);
+ await measure('none',true);await put([{k:'imperial2',x:5200,y:-900,h:520,a:.4}]);await measure('one_near',true);
+ await put([{k:'imperial2',x:16000,y:-3500,h:2000,a:.4}]);await measure('one_far',true);
+ await put([{k:'imperial2',x:5200,y:-900,h:520,a:.4},{k:'venator',x:7000,y:-3300,h:900,a:2},{k:'munificent',x:6000,y:200,h:700,a:4},{k:'imperial2',x:12000,y:-3000,h:1700,a:1},{k:'venator',x:14000,y:-6000,h:1700,a:5}]);await measure('five',true);
  await put([]);await measure('none_same_eye',true);await browser.close();say('done');
 })().catch(e=>{console.error(e);process.exit(1);});
