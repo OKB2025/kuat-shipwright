@@ -145,7 +145,7 @@ test('actual draw payload receives funded main-engine output instead of speed or
 });
 
 test('reverse output uses paid propulsion and changes the acceleration direction',()=>{
- const u=setup({tele:0});run('delete trial.throttle;trialStep(.1)');near(u.propulsion.actualInputW,2.5e17);assert.ok(run('trial.V[0]')<0);near(run('trialMainOutput()'),outputShare(2.5e17));/* PR #112 curve-B: was .25 */near(engineHeatJ(u),u.propulsion.wasteHeatW*.1,'reverse propulsion heat');
+ const u=setup({tele:0});run('delete trial.throttle;trialStep(.1)');near(u.propulsion.actualInputW,2.5e16);assert.ok(run('trial.V[0]')<0);near(run('trialMainOutput()'),outputShare(2.5e16));/* 2026-12-31 (user「10分の1で」, docs/astern-tenth-2026-12-31.md): was 2.5e17, a quarter of the full output; astern it is a quarter of the tenth *//* PR #112 curve-B: was .25 */near(engineHeatJ(u),u.propulsion.wasteHeatW*.1,'reverse propulsion heat');
 });
 
 test('position and velocity agree across frame partitions under constant output and resistance',()=>{
