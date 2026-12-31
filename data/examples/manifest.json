@@ -2729,6 +2729,27 @@
     "craft": false
    }
   },
+  "resurgent": {
+   "combat": {
+    "sha256": "a0297e54c0b4fef53f4900c40bab945b26bbb2f87defc4c457b1b8109c3a1dc3"
+   },
+   "design": {
+    "sha256": "d86b3ab23597658f1963fa90379d2a4e383e2b6c3168204a375f1cb20c93646f",
+    "jsonSha256": "f910c1ccdd834a8784d85ae319a2bdff803783b268a8adef5e8682dc9d887562",
+    "blueprintSha256": "b720655f8099016117bac13fbf2d54ad9d80cf82e222a0789c5cfe8473ea1f86"
+   },
+   "prepared": {
+    "sha256": "32cbf48cb645349f90c678c394a8c6499e89d3f881511e7a313be3956c5c8178",
+    "jsonSha256": "67fe90f351097caf45c488fa50d759f2a73d57a8ea120b99475d3aff68afe1cb"
+   },
+   "listing": {
+    "name": "リサージェント級スター・デストロイヤー",
+    "faction": "empire",
+    "len": 2898,
+    "cls": "バトルクルーザー",
+    "craft": false
+   }
+  },
   "rho_shuttle": {
    "design": {
     "sha256": "600f0167478f299d9d652967ffcd7b242c662cd702a2474a3ba893e32b702215",

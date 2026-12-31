@@ -3606,6 +3606,8 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  endurance:'lightDestroyer carrier',
  // 2026-12-31 the user's Diamond-class Cruiser (docs/diamond-cruiser-2026-12-31.md): a droid carrier with four point defence mounts and no other gun
  diamond:'heavyCorvette transport',
+ // 2026-12-31 the user's Resurgent (docs/resurgent-star-destroyer-2026-12-31.md): an Empire's Star Destroyer of after 25 ABY, 2,786 m, its guns and 168 craft for the line of battle
+ resurgent:'battleship line',
  // 2026-12-30 the user's Defender-class Cruiser (docs/defender-cruiser-2026-12-30.md): some 1.0 km, the power of a Provocateur, 24 point defence mounts and two squadrons
  defender_cruiser:'heavyFrigate escort line',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)

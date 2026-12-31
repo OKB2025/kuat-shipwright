@@ -139,6 +139,7 @@
  "raider_ii": {"name": "Raider II-class Corvette", "short": "Raider II"},
  "recusant": {"name": "Recusant-class Light Destroyer", "short": "Recusant"},
  "republic_sd": {"name": "Republic-class Star Destroyer", "short": "Republic"},
+ "resurgent": {"name": "Resurgent-class Star Destroyer", "short": "Resurgent"},
  "rho_shuttle": {"name": "Rho-class Transport Shuttle", "short": "Rho Shuttle"},
  "sabre_tank": {"name": "Sabre Repulsortank", "short": "Sabre"},
  "scythe_havr": {"name": "HAVr A10 Scythe Heavy Repulsortank", "short": "Scythe"},

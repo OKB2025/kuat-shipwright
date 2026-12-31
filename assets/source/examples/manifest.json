@@ -829,6 +829,12 @@
    "source_sha256": "9ac61afe48a3cb5f1acb17c1da2e879de34b5a570d30b39cb01c8908ff9a42d3",
    "source_bytes": 342029
   },
+  "resurgent": {
+   "file": "assets/source/examples/resurgent.json.gz",
+   "gzip_sha256": "15fb6d373c23247a45b35b12cb5829f9f44b123cb4e05a7297e79cb13ac5484c",
+   "source_sha256": "dfeaea407132211724095c2f6e4872fe2adc62f0e8865fa7b0b6b55680fcc6dd",
+   "source_bytes": 1639162
+  },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",
    "gzip_sha256": "92732afaf5c4265bc6224cd83bcc303f54b33dee5a10069610e2dc2cee764287",
