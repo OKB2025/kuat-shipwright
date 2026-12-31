@@ -13914,6 +13914,8 @@ Object.assign(root.KS_EN.terms,{
  "ジェダイ指揮官が{0}に斬り込んだ": "The Jedi Commander cut into {0}",
  "{0}が乗車ごと壊滅": "{0} destroyed with its vehicle",
  "乗車中": "Mounted",
+ "乗機へ集合中": "Boarding craft",
+ "乗機で移動中": "In flight",
  "戦列で前進中": "Advancing in line",
  "一斉射撃中": "Firing by volley",
  "演習の種類": "Type of Exercise",
@@ -15696,6 +15698,7 @@ Object.assign(root.KS_EN.terms,{
  "損傷で動けない車両が多数あります": "Many vehicles are too damaged to move",
  "前の部隊が進むのを待っています": "Waiting for those ahead",
  "ほとんど進めていません": "Hardly moving",
+ "乗機を待っています": "Waiting for their craft",
  "自分の番を待っています": "Waiting for their turn",
  "敵と撃ち合い、足止めされています": "Held up in a firefight",
  "敵と撃ち合いながら進んでいます": "Advancing under fire",
@@ -17452,6 +17455,24 @@ Object.assign(root.KS_EN.messages,{
  "{0}：拿捕された": "{0}: captured",
  "{0}：戦闘不能": "{0}: disabled",
  "{0}：無力化": "{0}: neutralized",
- "{0}：撃破認定": "{0}: judged destroyed"
+ "{0}：撃破認定": "{0}: judged destroyed",
+ // 2026-12-31 a mission's planet assault
+ "焦土にした惑星": "Planet burned",
+ "任務：{0}の攻略戦。上空に敵艦はいません。艦砲射撃で守備を叩き、陸戦隊を降ろして要塞を落としてください。": "Mission: siege of {0}. No enemy ship is overhead. Hit the defences with the ships' guns, land the troops and take the fortress.",
+ "攻略をやめて銀河図に戻ります。降りた部隊は艦に引き揚げます。損傷した艦は応急処置に入ります。": "You break off the siege and return to the galaxy map. The troops on the ground go back aboard. Damaged ships go in for first repairs.",
+ "惑星攻略戦 · {0}": "Planet Assault · {0}",
+ "攻略をやめて引き揚げました。": "The siege was broken off and the troops withdrawn.",
+ "自軍の損害 {0} 名 · 敵の損害 {1} 名": "Own losses {0} · enemy losses {1}",
+ "{0}の攻略戦：惑星を確保（損害 {1} 名）": "Siege of {0}: planet taken ({1} lost)",
+ "{0}の攻略戦：惑星は焦土になった（損害 {1} 名）": "Siege of {0}: planet burned ({1} lost)",
+ "{0}の攻略戦：撃退された（損害 {1} 名）": "Siege of {0}: beaten off ({1} lost)",
+ "{0}の攻略戦：撤退（損害 {1} 名）": "Siege of {0}: withdrawn ({1} lost)",
+ "この惑星では攻略戦を始められません": "No siege can be fought at this planet",
+ "{0}の要塞を落とし、惑星を攻略しました。": "The fortress on {0} has fallen and the planet is ours.",
+ "攻撃側の艦隊が戦闘力を失い、攻略に失敗しました。": "The attacking fleet is broken; the siege has failed.",
+ "揚陸能力を失い、惑星の攻略に失敗しました。": "No troops are left to land; the siege has failed.",
+ "制限時間までに要塞を落とせませんでした。": "The fortress did not fall in time.",
+ "制限時間までに惑星を焼き切れませんでした。": "The planet was not burned in time.",
+ "艦隊なし": "No fleet"
 });
 })(typeof window!=='undefined'?window:globalThis);
