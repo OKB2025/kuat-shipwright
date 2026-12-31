@@ -9,29 +9,33 @@ jobs:
   shots:
     name: 写真 ${{ matrix.j }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        j: [oddnewold, oddoldnew, oddbefore, oddfix]
+        j: [odd4]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
       - uses: actions/checkout@v7
-        with: {persist-credentials: false, path: g, ref: "${{ matrix.j == 'oddbefore' && '6af132dcc2158dc3c92bd269301e94bb7498465b' || 'claude/start-apart-2026-12-31' }}"}
-      - if: startsWith(matrix.j, 'old') || matrix.j != 'oddfix'
-        uses: actions/checkout@v7
+        with: {persist-credentials: false, path: g, ref: claude/joint-room-2026-12-31}
+      - uses: actions/checkout@v7
         with: {persist-credentials: false, path: o, ref: main}
       - uses: actions/setup-node@v7
         with: {node-version: 22}
       - run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chrome
       - run: |
+          ln -s "$PWD/o" cur
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
-          if [ -d o ]; then (python3 -m http.server --directory o 8766 --bind 127.0.0.1 >/dev/null 2>&1 &); OLD=http://127.0.0.1:8766/; fi
-          case ${{ matrix.j }} in oddfix) export CODE=LYFSSX3BUXSN;; esac
-          (node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8787 http://127.0.0.1:8765,http://127.0.0.1:8766 &)
+          (python3 -m http.server --directory o 8766 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          (python3 -m http.server --directory cur 8767 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          (node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8787 http://127.0.0.1:8765,http://127.0.0.1:8766,http://127.0.0.1:8767 &)
           sleep 2
-          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          A=http://127.0.0.1:8765/; case ${{ matrix.j }} in oddoldnew) A=$OLD; OLD=http://127.0.0.1:8765/;; esac
-          GROUP=${{ matrix.j }} timeout 900 node s/.github/ui-shots/two.cjs $A $OLD
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules" CUR="$PWD/cur" NEWDIR="$PWD/g"; N=http://127.0.0.1:8765/ O=http://127.0.0.1:8766/ C=http://127.0.0.1:8767/ bad=0
+          run() { echo "== $1"; GROUP=$1 timeout 420 node s/.github/ui-shots/two.cjs $2 $3 || bad=1; }
+          CODE=LYFSSX3BUXSN run oddfix $N $N
+          run oddnewold $N $O
+          run oddoldnew $O $N
+          run oddmade $C $C
+          exit $bad
