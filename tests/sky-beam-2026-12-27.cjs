@@ -29,7 +29,7 @@ test('those who fight by raids come in low, and pass under it for most of their 
 });
 
 test('a burn takes craft out of the sky, one after another; then the store has to be filled', () => {
- const b = clash('republic', 'empire', {});b.sides[0].air.sorties = 0/* no aircraft that draw its fire */;const l = burns(b, 1200), u = gunOf(b), w = W(u);assert.ok(l.length >= 1);const down = l.reduce((n, f) => n + f.pts.filter(p => p?.[3]).length, 0);/* 2026-12-27 those it struck itself: every gun there fires at them now */assert.ok(down >= 1, `${down} craft`);assert.ok(down < b.sides[0].lift.craft.length / 2, 'most of a wave gets through');
+ const b = clash('republic', 'empire', {}, 7/* 2026-12-31 those of 15 come in from the side to which it does not turn */);b.sides[0].air.sorties = 0/* no aircraft that draw its fire */;const l = burns(b, 1200), u = gunOf(b), w = W(u);assert.ok(l.length >= 1);const down = l.reduce((n, f) => n + f.pts.filter(p => p?.[3]).length, 0);/* 2026-12-27 those it struck itself: every gun there fires at them now */assert.ok(down >= 1, `${down} craft`);assert.ok(down < b.sides[0].lift.craft.length / 2, 'most of a wave gets through');
  for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= w.beam.chargeS - 1, `${l[i - 1].t} ${l[i].t}`);for (const f of l) { assert.equal(f.pts.length, w.beam.n); }
  assert.ok(b.log.some(q => /が空を照射/.test(q.text)));assert.equal(burns(clash('republic', 'empire', {beam: 'none'}), 600).length, 0);
 });

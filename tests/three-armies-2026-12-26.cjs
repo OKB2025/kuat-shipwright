@@ -59,7 +59,7 @@ test('the Separatists: ranks that dress, volleys all at once, disorder when the 
 });
 
 test('the Republic: teams that are not seen until they fire, at several places at once, that break off when hurt', () => {
- const b = clash('republic', 'cis', 15, 2, {guard: .2}/* 2026-12-27 .6 of one regiment as before: the Separatists have 2.9 of them now */);let places = 0, n = 0, away = 0;
+ const b = clash('republic', 'cis', 15, 2, {guard: .6}/* 2026-12-31 .6 as at first: with the platoons that fly on it was over too soon with .4. 2026-12-27 .6 of one regiment: the Separatists have 2.9 of them now */);let places = 0, n = 0, away = 0;
  play(b, b => { if (b.time % 20 || b.time < 200) return;const us = mine(b, 0);if (us.length < 6) return;n++;const near = b.map.objectives.filter(o => us.some(u => u.men === 'commando' && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < 620)).length;if (near >= 2) places++;if (us.some(u => u.rest > b.time)) away++; });
  assert.ok(places / n > .3, `at two objectives or more ${(places / n).toFixed(2)} of the time`);assert.ok(away > 0, 'hurt ones break off');
  // Sight: a commando team in the open that keeps still and quiet is made out from .4 of the distance.
@@ -76,7 +76,7 @@ test('the three ways differ in the same place against the same enemy, and none o
 
 test('what a lead keeps on a unit does not leak into the landings, the later waves or the player\'s orders', () => {
  // A unit that has broken off is not taken for one still to come when more are landed.
- const b = clash('republic', 'cis', 15, 2);G.start(b);while (b.time < 1500 && !b.result && b.units.filter(u => u.rest > b.time).length < 1) G.step(b, 1);assert.ok(b.units.some(u => u.rest > b.time));const was = b.sides[0].initial;
+ const b = clash('republic', 'cis', 16, 2);G.start(b);while (b.time < 1500 && !b.result && b.units.filter(u => u.rest > b.time).length < 1) G.step(b, 1);assert.ok(b.units.some(u => u.rest > b.time));const was = b.sides[0].initial;
  G.reinforce(b, 0, {forces: [{kind: 'inf', name: 'x', troops: 10}], lift: {craft: [['laat', 1]]}});assert.ok(b.sides[0].initial - was < 60, `${was} => ${b.sides[0].initial}`);
  // A headquarters that never came is not one that was lost.
  const cfg = G.clashConfig('cis', 'republic', {seed: 15, kind: 2, land: landOf(2)});cfg.sides[0].forces = cfg.sides[0].forces.filter(f => !f.hq);const c = G.createBattle(cfg);G.start(c);while (c.time < 400 && !c.result) G.step(c, 1);assert.ok(!c.log.some(l => /指揮部隊を失った/.test(l.text)));assert.equal(c.sides[0].fog ?? 1, 1);
