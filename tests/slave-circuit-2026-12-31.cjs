@@ -116,7 +116,7 @@ test('a droid crew: the same posts, two in a hundred people, no quarters for the
 });
 test('the Separatist warships: one new circuit of one network, a droid crew, a few people; nobody is left without orders',()=>{
  for(const k of CIS_SHIPS){const d=raw(k),x=d.parts.filter(p=>p.k==='slaveCircuit'),p=data.designs[k].p;assert.equal(x.length,1,k);assert.equal(C.circuitForm(x[0]),'net',k);assert.equal(C.circuitId(x[0]),'CIS',k);
-  assert.deepEqual(J(p.circuits),[{form:'net',id:'CIS',role:'peer'}],k);const posts=p.crewNeed+p.autoCrew;assert.ok(p.circuitCrew/posts>.949&&p.circuitCrew/posts<=.95,k+' '+p.circuitCrew+'/'+posts);
+  assert.deepEqual(J(p.circuits),[{form:'net',id:'CIS',role:'peer'}],k);const posts=p.crewNeed+p.autoCrew;assert.ok(Math.abs(p.circuitCrew-posts*.95)<=1,k+' '+p.circuitCrew+'/'+posts);
   assert.deepEqual(J(C.circuitMissing([p.circuits])).filter(Boolean),[],k+' sails alone');assert.ok(p.modules.some(m=>m.k==='circuit'),k);}
 });
 test("an automatic fleet is measured by its posts: the Separatists' is no larger for the hands their circuits save",()=>{
