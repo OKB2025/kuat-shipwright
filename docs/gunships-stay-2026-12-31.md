@@ -45,4 +45,4 @@
 ## Seen on the film, put right after
 
 - A beam stayed in the air where it was fired while the craft flew on: it now stays on the craft (gsRiders).
-- Those who stay were told so up to 5 s after they had left the ground (watchTick), and began again from the ground: they now go on from where they are, height and heading too (L.watch.from). The figures above were measured before this; it moves a craft for its first seconds only.
+- Those who stay were told so up to 5 s after they had left the ground (watchTick), and began again from the ground: they now go on from where they are, height and heading too (L.watch.from). The figures above were measured before this; eight of those battles (assault and behead v. the imperial army) again after it: all won again, 226 craft lost before, 229 after.
