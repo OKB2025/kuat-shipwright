@@ -11307,6 +11307,7 @@ function trialPodStep(dt){
  const ds=unitFoilDeployments(trialFoilUnit())||{},seat=trialPodSeat(),q=trial.pod?.asset===trial.asset?trial.pod:null,p=trial.pod=q||{asset:trial.asset,n:0,at:{}};
  if(seat){const held=trial.ground||trial.land||trial.landFold||trial.walk,to=held?0:Gfx.shutAngle(seat,F,ds)*Math.sign(seat.axis[0])*Math.PI/180,d=q?C.clamp(to-p.n,-TRIAL_POD.turn*dt,TRIAL_POD.turn*dt):to-p.n;if(d){trial.R=trialRollR(trial.R,-d);p.n+=d;}}
  for(const f of T)p.at[f.id]=f.level?q?turnToward(p.at[f.id]||0,Gfx.levelAngle(f,trial.R,trialUp(),p.at[f.id]||0),TRIAL_POD.level*dt):Gfx.levelAngle(f,trial.R,trialUp()):Gfx.shutAngle(f,F,ds);
+ const me=trial.battle?.me;if(me)C.unitTurned?.(me,p.at);
 }
 // Between two looks along the guns' lines what keeps level may have gone on a little: it is asked about in steps of TRIAL_POD.rays degrees, so that the answer is still good when it comes.
 function trialRayFoils(){const d=trialFoilDeployments(),F=trial.asset?.geometry?.foils;if(!d||!F?.some(f=>f.level))return d;const out={...d};for(const f of F)if(f.level&&Number.isFinite(out[f.id])){const k=TRIAL_POD.rays;out[f.id]=((Math.round(out[f.id]/k)*k)%360+360)%360;}return out;}
@@ -15484,7 +15485,7 @@ function craftFlyUnit(B,u,a,dt){
 function spacePodStep(u,a,dt){
  const F=(flightAsset(u.key)?.geometry||view?.fleetCache?.get(u.key))?.foils;if(!F?.some(f=>f.turn)||!Gfx.shutAngle){if(a.pods)delete a.pods;return;}
  const E=trial.battle.E,was=a.pods,R=spaceRotU(E,u),up=trialCol(E,1);a.pods=null;const ds=unitFoilDeployments(u),at={};
- for(const f of F)if(f.turn){const w=was?.[f.id];if(!f.level)at[f.id]=Gfx.shutAngle(f,F,ds);else{const to=Gfx.levelAngle(f,R,up,w||0);at[f.id]=Number.isFinite(w)?turnToward(w,to,TRIAL_POD.level*Math.max(0,dt)):to;}}a.pods=at;
+ for(const f of F)if(f.turn){const w=was?.[f.id];if(!f.level)at[f.id]=Gfx.shutAngle(f,F,ds);else{const to=Gfx.levelAngle(f,R,up,w||0);at[f.id]=Number.isFinite(w)?turnToward(w,to,TRIAL_POD.level*Math.max(0,dt)):to;}}a.pods=at;C.unitTurned?.(u,at);
 }
 function spaceAttStep(dt){
  const B=trial.battle;if(!B)return;const k=1-Math.exp(-Math.max(0,dt)*1.6);
