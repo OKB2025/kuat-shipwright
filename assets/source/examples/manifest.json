@@ -3,9 +3,9 @@
  "designs": {
   "a_sf_01_b_wing": {
    "file": "assets/source/examples/a_sf_01_b_wing.json.gz",
-   "gzip_sha256": "c78e2551852005db3efc6fba8c586761aca907901a61b9be1d31f25994387668",
-   "source_sha256": "ad6af08daee8f6e840f5ac16f49c61f6f1ef35d0ec90ff59a5a39acc8966d4f9",
-   "source_bytes": 233633
+   "gzip_sha256": "7e858f9d4fb11479b1212d5f98ae524dfaa7da5363c5a0d7c34771b68204fd3a",
+   "source_sha256": "893fe619d980f6760f0b31c19d5b8c54204190427e839d7dd32f15df67f7a62e",
+   "source_bytes": 234113
   },
   "a_wing_remodel": {
    "file": "assets/source/examples/a_wing_remodel.json.gz",
@@ -147,9 +147,9 @@
   },
   "blade_wing": {
    "file": "assets/source/examples/blade_wing.json.gz",
-   "gzip_sha256": "e54114faf51aeaee0b3fdca12d44e88af9cab52a8e9cb1baa3fbc72455b90165",
-   "source_sha256": "c58a5e3fbd361a195923fc0e128e30816bd4245603b73a986b48a9a94f845217",
-   "source_bytes": 632429
+   "gzip_sha256": "12506d45cb20d7ebe867cf8c12f7633f0752cb68fc34849ed1a18fe690cff264",
+   "source_sha256": "986672010500981c9803cecd84878091aa455bddfb2f3b680e291686f920f900",
+   "source_bytes": 632817
   },
   "brahatok": {
    "file": "assets/source/examples/brahatok.json.gz",

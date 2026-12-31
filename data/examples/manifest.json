@@ -1,12 +1,12 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-30",
+ "built": "2026-12-31",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
-    "sha256": "c55834258ba39eb5a1ced59858857d14f8e65f1d1d7988d5b65a5d95277cb025",
-    "jsonSha256": "054319d284206776bb008ac2a4c7dd34b7f07fbf96768c031952a96a1eed9c1e",
-    "blueprintSha256": "c85da43624fbb999e9d1a6897314f65f4516b098288a62d896b1c512d9cf468f"
+    "sha256": "be4080099c7de5af7416e5261c57abac726c8cd750e5721118ddd0d6903dbd51",
+    "jsonSha256": "dda20cdcb662f5a9193b51bf76ed6722407308fce45ee53d182613c2b41ade93",
+    "blueprintSha256": "fb2de62e92328094b534fb9e583e50f5ead41d36ac994c33682c39b8ba6a5b25"
    },
    "listing": {
     "name": "A/SF-01 B-wing (Endor)",
@@ -16,7 +16,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "608f6482f64287c9fecff8c43856bea0d3ea686dfd364ca1378de1cca52585e0"
+    "sha256": "60c1e8de0d841400e6a06d9663d781c0aede0c9d1c9fe604120d06f56d7484b4"
    }
   },
   "a_wing_remodel": {
@@ -506,9 +506,9 @@
   },
   "blade_wing": {
    "design": {
-    "sha256": "69ae10d78b58b6f1cd0601f00d4df1e732d945d211702f27ee14d1f5833c41a0",
-    "jsonSha256": "7dc0c1fe334edbc39f34b1323d913d2c4b0b73a249552cf9721c0b14a407c7bb",
-    "blueprintSha256": "e34e1e65701bf92869b75c63fd760b9cb0e540c680a054b56b98e02c243d2cf5"
+    "sha256": "e5396782b65c4ebe81c7d12cf8641d3f63e403660d8f06b72ddff28ed2e32bc0",
+    "jsonSha256": "ee264c7d3b300bb974c8463e82a98503dcf9d63a2f8a9cf06869c39e0d068eb0",
+    "blueprintSha256": "eed0283de6489298e67d4af754bdc2a3c77e0b5a199af45532333b1acd9119e0"
    },
    "listing": {
     "name": "ブレードウィング",
@@ -518,7 +518,7 @@
     "craft": true
    },
    "craft": {
-    "sha256": "d590132d10f2d14f74c35a9573aa85fea8347761096fa0ce4afecc3a4c934e4b"
+    "sha256": "3c1f77127e2e5dbcd361e3479099e5377cbff52c615d262a4bdb066882c164f3"
    }
   },
   "brahatok": {
