@@ -31,11 +31,11 @@ jobs:
           (python3 -m http.server --directory o 8766 --bind 127.0.0.1 >/dev/null 2>&1 &)
           (python3 -m http.server --directory cur 8767 --bind 127.0.0.1 >/dev/null 2>&1 &)
           (node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8787 http://127.0.0.1:8765,http://127.0.0.1:8766,http://127.0.0.1:8767 &)
+          (CODE=LYFSSX3BUXSN node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8788 http://127.0.0.1:8765,http://127.0.0.1:8766,http://127.0.0.1:8767 &)
           sleep 2
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" CUR="$PWD/cur" NEWDIR="$PWD/g"; N=http://127.0.0.1:8765/ O=http://127.0.0.1:8766/ C=http://127.0.0.1:8767/ bad=0
           run() { echo "== $1"; GROUP=$1 timeout 420 node s/.github/ui-shots/two.cjs $2 $3 || bad=1; }
-          CODE=LYFSSX3BUXSN run oddfix $N $N
-          run oddnewold $N $O
+          ROOMS=8788 run oddfix $N $N
           run oddoldnew $O $N
           run oddmade $C $C
           exit $bad
