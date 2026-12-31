@@ -2731,19 +2731,19 @@
   },
   "resurgent": {
    "combat": {
-    "sha256": "a0297e54c0b4fef53f4900c40bab945b26bbb2f87defc4c457b1b8109c3a1dc3"
+    "sha256": "4429980ee3f909d72ebcfd615352428c7e74dd7ee04cee551c75e2490e53ac2f"
    },
    "design": {
-    "sha256": "d86b3ab23597658f1963fa90379d2a4e383e2b6c3168204a375f1cb20c93646f",
-    "jsonSha256": "f910c1ccdd834a8784d85ae319a2bdff803783b268a8adef5e8682dc9d887562",
-    "blueprintSha256": "b720655f8099016117bac13fbf2d54ad9d80cf82e222a0789c5cfe8473ea1f86"
+    "sha256": "c4544957969c5c13982aba305c70e0cf7ed4ec9a0910974fe9477320495f1617",
+    "jsonSha256": "da7288d55dd2459d13a684643b325fc9af2d2757eebbe32f21ff8f3f3dd32697",
+    "blueprintSha256": "4bc36ad8a8b956a7293902e4af9aa2e97dc8155bf5ccde69743bbc40678341a8"
    },
    "prepared": {
-    "sha256": "32cbf48cb645349f90c678c394a8c6499e89d3f881511e7a313be3956c5c8178",
-    "jsonSha256": "67fe90f351097caf45c488fa50d759f2a73d57a8ea120b99475d3aff68afe1cb"
+    "sha256": "0e3713232117191871fc44278075c494320c75d6dc497a4b774d2ee841c20b75",
+    "jsonSha256": "a98b8bb468c82a10262e474d90c91cf2cf9d30f82360b78207f99a0486b89e72"
    },
    "listing": {
-    "name": "リサージェント級スター・デストロイヤー",
+    "name": "Resurgent-class Star Destroyer",
     "faction": "empire",
     "len": 2898,
     "cls": "バトルクルーザー",

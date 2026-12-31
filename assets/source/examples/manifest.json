@@ -831,9 +831,9 @@
   },
   "resurgent": {
    "file": "assets/source/examples/resurgent.json.gz",
-   "gzip_sha256": "15fb6d373c23247a45b35b12cb5829f9f44b123cb4e05a7297e79cb13ac5484c",
-   "source_sha256": "dfeaea407132211724095c2f6e4872fe2adc62f0e8865fa7b0b6b55680fcc6dd",
-   "source_bytes": 1639162
+   "gzip_sha256": "4dbbf2219f148cdd90e22c0864586aa0c5cf67a50bb08eea73c5912905c02369",
+   "source_sha256": "da2ea225b733d08013cf6e689c21137d1a518be477bfa264dc950d6ba2248049",
+   "source_bytes": 1639038
   },
   "rho_shuttle": {
    "file": "assets/source/examples/rho_shuttle.json.gz",
