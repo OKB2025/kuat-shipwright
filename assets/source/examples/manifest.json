@@ -313,6 +313,12 @@
    "source_sha256": "5445a26827a11b298906b3b3b783aca689ce84f294cd420e682d3900cfd3d570",
    "source_bytes": 1506703
   },
+  "diamond": {
+   "file": "assets/source/examples/diamond.json.gz",
+   "gzip_sha256": "408f43c5195c65fbde3940ac4a9f0d75f3aa8b7fe452da1920b2916688bd0f16",
+   "source_sha256": "ca69c3b3f1f43d35725cc277a608a45f24ae5eae78759f08f715e0b64e99d886",
+   "source_bytes": 536147
+  },
   "dominator": {
    "file": "assets/source/examples/dominator.json.gz",
    "gzip_sha256": "a140bc7de370073ccd24478425adffd1b2a5e994d0a3f68d9fdfe702d8247196",

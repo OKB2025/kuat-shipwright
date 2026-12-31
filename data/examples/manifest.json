@@ -1071,6 +1071,27 @@
     "craft": false
    }
   },
+  "diamond": {
+   "combat": {
+    "sha256": "12ed55dbbf8f570edbd406910557a031f68284dea9d98d162913779408c50f69"
+   },
+   "design": {
+    "sha256": "03a96d2fc393ea63875d3169fd20cd3aead8efe5397ec390cd263bf8320d9068",
+    "jsonSha256": "6741fbed0dedcb251b56b00bd077ca4bf66a77d69a822b8f08bf26f911aaeacb",
+    "blueprintSha256": "9973be642f35f528cb990520b805d4b3c1bf801f4990ded425d6d07dca6171d9"
+   },
+   "prepared": {
+    "sha256": "5c6ae569d78dcbdd8f5c8b8987164c859e2d18e199f4d57146e50561bd34215b",
+    "jsonSha256": "ca46caf638009df2fe65a6954b8781c3bd71477aab75edf041eb76c3e1fb46a5"
+   },
+   "listing": {
+    "name": "Diamond-class Cruiser",
+    "faction": "cis",
+    "len": 197.323,
+    "cls": "コルベット",
+    "craft": false
+   }
+  },
   "dominator": {
    "combat": {
     "sha256": "5db38a3d51d7df20f9039953ff7959436a87de678c964e05b814c382dd306087"

@@ -3633,6 +3633,8 @@ const EXAMPLE_DOCTRINES=Object.freeze({...Object.fromEntries(Object.entries({
  starhawk:'battleship line',
  // 2026-12-31 the user's Endurance (docs/endurance-carrier-2026-12-31.md): 132 craft on six decks
  endurance:'lightDestroyer carrier',
+ // 2026-12-31 the user's Diamond-class Cruiser (docs/diamond-cruiser-2026-12-31.md): a droid carrier with four point defence mounts and no other gun
+ diamond:'heavyCorvette transport',
  // 2026-12-30 the user's Defender-class Cruiser (docs/defender-cruiser-2026-12-30.md): some 1.0 km, the power of a Provocateur, 24 point defence mounts and two squadrons
  defender_cruiser:'heavyFrigate escort line',
  // the same ships in the Republic's colours (docs/republic-colors-2026-12-27.md)
