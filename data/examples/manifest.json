@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "built": "2026-12-30",
+ "built": "2026-12-31",
  "ships": {
   "a_sf_01_b_wing": {
    "design": {
@@ -3349,16 +3349,16 @@
   },
   "turbulent": {
    "combat": {
-    "sha256": "496d93b4037e8f88885e5a80022c3db22fc727f639ae358745e93fb809e095cc"
+    "sha256": "060522c153556282a4ad9a9e6184a04e5d2c98f523b1d5b1b063e4d201c9d250"
    },
    "design": {
-    "sha256": "4e11e951ca1b7fbeb4c75f3229461a57da7933cf7ecf6e73c22e91aa7ba0fb8b",
-    "jsonSha256": "a19895e8f4e3327a873a0bf106408b65ffb93f226a348c417d83735b6c1a6692",
-    "blueprintSha256": "edab55130605d0277a1c08481503b03307f2f0820a02a886b23589a3eb181cbe"
+    "sha256": "55cc3db3e1f2e5104340fa0cc4f070a07a7ccbf438c91e47ad7b8e3c959e9bfa",
+    "jsonSha256": "cb151e0b1802acc9eb5b5c698773043643a7c33340402c5114d4193f38827680",
+    "blueprintSha256": "27a183a8cd9a1f22d12cd87f766eafe6dbe42beab1d2a21986a30b75fdc8e171"
    },
    "prepared": {
-    "sha256": "e85ad11a9678d48c4b07bac4be6a199100f23aabb4d0abf84de289def4bb0b39",
-    "jsonSha256": "ea6074fcd91cd0a768beebac93acefe8ffaf6012680ebd3f86d1246529c71989"
+    "sha256": "e593a94075302e2df71b19c9fde1fb504a1f885cf68ebc4f5842574d308a1916",
+    "jsonSha256": "4bdfe9c4ddc6d1229d58867f2a6c77a5ebe491d56e8ebaaf415f9c320ecd5292"
    },
    "listing": {
     "name": "タービュレント級スター・デストロイヤー",
@@ -4007,7 +4007,7 @@
   "tector": "65f1e70e24a51f0a",
   "tector_republic": "094e5673e22883fd",
   "ton_falk": "78ed2a646081e8e3",
-  "turbulent": "05e7c13fd0f65459",
+  "turbulent": "f20ea0ba467062fa",
   "venator": "6c3f350c24c2d5de",
   "victory": "4d3c8c28fbefb36c",
   "victory_republic": "0c79bcff972c8d12",
