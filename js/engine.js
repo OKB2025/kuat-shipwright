@@ -1407,15 +1407,15 @@ function trialSurfaceShip(source){
 // Clearance uses the same rigid S-foil pose as the visible trial ship. The worker owns the
 // normalized source design; requests supply only deployment fractions for its existing roots.
 function trialRayPose(t,requested){
- const roots=t.foils||(t.foils=t.ship.parts.filter(C.isFoil)),fractions=roots.map(w=>{const value=requested&&Object.hasOwn(requested,w.id)?requested[w.id]:1;return Number.isFinite(value)?C.clamp(value,0,1):1;});
+ const wings=t.foils||(t.foils=t.ship.parts.filter(C.isFoil)),turners=t.turners||(t.turners=C.Motion.turners(t.ship))/* 2026-12-31 what turns with them or keeps level: its request is in degrees */,roots=[...wings,...turners],fractions=roots.map((w,i)=>{const value=requested&&Object.hasOwn(requested,w.id)?requested[w.id]:NaN;return i>=wings.length?1-(Number.isFinite(value)?value%360:0):Number.isFinite(value)?C.clamp(value,0,1):1;});
  if(fractions.every(d=>d===1))return t;
  const key=fractions.join(','),poses=t.poses||(t.poses=new Map());if(poses.has(key)){const hit=poses.get(key);poses.delete(key);poses.set(key,hit);return hit;}
  const posed=trialSurfaceShip(JSON.parse(C.publicJSON(t.ship))),partIndex=new Map(posed.parts.map((p,i)=>[p.id,i])),fitIndex=new Map(posed.fits.map((f,i)=>[f.id,i])),sourceParts=new Map(t.ship.parts.map(p=>[p.id,p])),sourceFits=t.fits;
  const usedParts=new Set(),usedFits=new Set();
  for(let i=0;i<roots.length;i++){
-  const wing=roots[i],members=C.wingMembers(t.ship,wing),ownedParts=new Set([wing,...members.structs,...members.parts].filter(p=>!usedParts.has(p.id)).map(p=>p.id)),ownedFits=new Set(members.fits.filter(f=>!usedFits.has(f.id)).map(f=>f.id));
+  const turner=i>=wings.length,wing=roots[i],members=turner?null:C.wingMembers(t.ship,wing),ownedParts=new Set((turner?wing.parts:[wing,...members.structs,...members.parts].map(p=>p.id)).filter(id=>!usedParts.has(id))),ownedFits=new Set((turner?wing.fits:members.fits.map(f=>f.id)).filter(id=>!usedFits.has(id)));
   for(const id of ownedParts)usedParts.add(id);for(const id of ownedFits)usedFits.add(id);if(fractions[i]===1)continue;
-  const angle=wing.wing.stow+(wing.wing.open-wing.wing.stow)*fractions[i],frame=C.foilFrame(t.ship,wing),rotate=v=>C.sub(C.foilAt(frame,wing,C.add(frame.pv,v),angle),frame.pv),pose=C.foilPose(t.ship,wing,angle);
+  const angle=turner?1-fractions[i]:wing.wing.stow+(wing.wing.open-wing.wing.stow)*fractions[i],frame=turner?null:C.foilFrame(t.ship,wing),rotate=turner?v=>C.rotAxis(wing.a,angle*Math.PI/180,v):v=>C.sub(C.foilAt(frame,wing,C.add(frame.pv,v),angle),frame.pv),pose=turner?C.turnPose(t.ship,wing,angle):C.foilPose(t.ship,wing,angle);
   if(!pose)continue;
   for(const part of pose.parts)if(ownedParts.has(part.id)&&partIndex.has(part.id)){
    const copy=JSON.parse(C.publicJSON(part)),source=sourceParts.get(part.id);if(!C.isShapePart(source)){

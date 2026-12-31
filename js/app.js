@@ -11228,7 +11228,7 @@ function trialFoilShip(){
  const u=trialFoilUnit(),y=typeof trialSystemsUnit==='function'?trialSystemsUnit():null;if(!u||!y||u===y)return u;
  if(trial.air0>0&&!trial.ground&&u.fo&&y.p?.foils?.length===u.p.foils.length){y.fo=u.fo;return y;}if(y.fo&&y.fo===u.fo)delete y.fo;return u;
 }
-function trialHasFoils(){return !trial.spectate&&!!trial.asset?.geometry?.foils?.some(f=>!f.land);}
+function trialHasFoils(){return !trial.spectate&&!!trial.asset?.geometry?.foils?.some(f=>!f.land&&!f.turn);}
 // 2026-12-26 landing wings (wing.land): deployed in flight, they fold by themselves low and slow over the ground, so that the hull can come down to it.
 const TRIAL_LANDING={high:1.2/* ★ × the ship's length over the ground */,speed:90/* ★ m/s */,hold:1.25/* ★ they open again beyond this times either */,keep:.6/* ★ m of air under a ship that has folded them */};
 function trialFoilLanding(was){
@@ -11250,15 +11250,34 @@ const trialFoilRise=()=>trialFoilFold('y')||0;
 // What its folded wings free of the ship's box over the ground (half its length, height and width).
 function trialLandFold(box){box[1]=Math.max(.5,box[1]-trialFoilRise());box[2]=trialFoilFold('z')??box[2];return box;}
 function unitFoilDeployments(u){
- if(!u?.p?.foils?.length)return undefined;const out={};
+ const P=typeof spaceAtt==='object'&&u&&spaceAtt.get(u)?.pods||null;if(!u?.p?.foils?.length)return P?{...P}:undefined;const out={...P};
  for(let i=0;i<u.p.foils.length;i++)out[u.p.foils[i].id]=C.clamp(u.fo?.d?.[i]??1,0,1);
  return out;
 }
-function trialFoilDeployments(){return unitFoilDeployments(trialFoilUnit());}
+function trialFoilDeployments(){const q=trial.spectate?null:trial.pod,d=unitFoilDeployments(trialFoilUnit());return q&&q.asset===trial.asset?{...d,...q.at}:d;}
+// 2026-12-31 (user「Bウィングのキャノピー等、Sフォイルの時に回せるようにして欲しい」; docs/foil-turning-parts-2026-12-31.md) What a joint turns with the S-foils or keeps level (Core.Motion.turners; geometry.foils with turn). at: degrees each has turned.
+// Where the pilot sits in one that turns about the length of the craft, the pilot stays as he was when the S-foils move and the hull goes round him: n is how far round it has gone (rad), and the frame he flies in (trialSeatR) is the hull's turned
+// back by that. The horizon, the lean, the helm and the view that goes with the craft are all of that frame, so nothing changes for a craft without such a seat (n 0). A hull that is laid anew (trialPodLay: a start, an arrival, another craft) is put so at once.
+// ★ turn: rad/s at which the hull goes round at most; level: °/s at which what keeps level follows.
+const TRIAL_POD={turn:3,level:360,rays:30};
+function trialPodSeat(){const g=trial.asset?.geometry,id=g?.eyes?.craft?g.eyes.cockpit?.foilId:null;const f=id==null?null:g.foils?.find(q=>q.id===id&&q.turn);return f&&Math.abs(f.axis[0])>.9?f:null;}
+function trialPodLay(){trial.pod=null;}
+const trialRollR=(R,n)=>{const c=Math.cos(n),s=Math.sin(n),u=trialCol(R,1),r=trialCol(R,2);return [...trialCol(R,0),...tv.add(tv.scale(u,c),r,s),...tv.add(tv.scale(r,c),u,-s)];};
+const trialSeatR=()=>trial.pod?.n?trialRollR(trial.R,trial.pod.n):trial.R;
+// d degrees on from a, the short way round, no more than most.
+const turnToward=(a,b,most)=>{const d=((b-a)%360+540)%360-180;return a+C.clamp(d,-most,most);};
+function trialPodStep(dt){
+ const F=trial.spectate?null:trial.asset?.geometry?.foils,T=F?.filter(f=>f.turn);if(!T?.length||!Gfx.shutAngle){trial.pod=null;return;}
+ const ds=unitFoilDeployments(trialFoilUnit())||{},seat=trialPodSeat(),q=trial.pod?.asset===trial.asset?trial.pod:null,p=trial.pod=q||{asset:trial.asset,n:0,at:{}};
+ if(seat){const held=trial.ground||trial.land||trial.landFold||trial.walk,to=held?0:Gfx.shutAngle(seat,F,ds)*Math.sign(seat.axis[0])*Math.PI/180,d=q?C.clamp(to-p.n,-TRIAL_POD.turn*dt,TRIAL_POD.turn*dt):to-p.n;if(d){trial.R=trialRollR(trial.R,-d);p.n+=d;}}
+ for(const f of T)p.at[f.id]=f.level?q?turnToward(p.at[f.id]||0,Gfx.levelAngle(f,trial.R,trialUp(),p.at[f.id]||0),TRIAL_POD.level*dt):Gfx.levelAngle(f,trial.R,trialUp()):Gfx.shutAngle(f,F,ds);
+}
+// Between two looks along the guns' lines what keeps level may have gone on a little: it is asked about in steps of TRIAL_POD.rays degrees, so that the answer is still good when it comes.
+function trialRayFoils(){const d=trialFoilDeployments(),F=trial.asset?.geometry?.foils;if(!d||!F?.some(f=>f.level))return d;const out={...d};for(const f of F)if(f.level&&Number.isFinite(out[f.id])){const k=TRIAL_POD.rays;out[f.id]=((Math.round(out[f.id]/k)*k)%360+360)%360;}return out;}
 function trialFoilReset(){
- const F=trial.asset?.geometry?.foils||[],p=trial.p?.foils?.length?trial.p:{...trial.p,foils:F.map(f=>({id:f.id,T:f.T||1,...(f.land?{land:true}:{}),sec:0,jam:0,n:'Sフォイル #'+f.id}))};
+ trialPodLay();const F=(trial.asset?.geometry?.foils||[]).filter(f=>!f.turn),p=trial.p?.foils?.length?trial.p:{...trial.p,foils:F.map(f=>({id:f.id,T:f.T||1,...(f.land?{land:true}:{}),sec:0,jam:0,n:'Sフォイル #'+f.id}))};
  trial.foilUnit=F.length?{p,order:{foil:'close'}}:null;if(trial.foilUnit)C.foilInit(trial.foilUnit);
- const u=trialFoilUnit();if(u&&!u.fo)C.foilInit(u);if(u?.p.foils?.some(f=>f.land)){const d=trialFoilLanding()?0:1;u.p.foils.forEach((f,i)=>{if(f.land)u.fo.d[i]=u.fo.want[i]=d;});}trialPoseFoilMounts();
+ const u=trialFoilUnit();if(u&&!u.fo)C.foilInit(u);if(u?.p.foils?.some(f=>f.land)){const d=trialFoilLanding()?0:1;u.p.foils.forEach((f,i)=>{if(f.land)u.fo.d[i]=u.fo.want[i]=d;});}trialPodStep(0);trialPoseFoilMounts();
 }
 function trialFoilTarget(u=trialFoilUnit()){
  if(!u)return 0;if(u.order?.foil==='open')return 1;if(u.order?.foil==='close')return 0;
@@ -11291,26 +11310,26 @@ function trialFoilCommand(mode){
  trialFoilUpdateControls();toast(trialFoilLimit()?.level===2?'速すぎます：このままSフォイルを動かすと、風圧で固着や破損が起きます':open?'Sフォイル：展開を指示':'Sフォイル：収納を指示');
 }
 function trialFoilStep(dt){
- const u=trialFoilUnit();if(!u)return;
+ const u=trialFoilUnit();if(!u){trialPodStep(dt);trialPoseFoilMounts();return;}
  // Rts.foilTick already advances a flown voyage ship. Free flight and the
  // standalone battle need their own single update, using simulation time.
  const land=u.p.foils?.some(f=>f.land)?+!trialFoilLanding(u.p.foils.some((f,i)=>f.land&&u.fo?.want?.[i]===0)):1;
  if(u.p.foils?.some((f,i)=>f.land&&u.fo&&u.fo.want[i]!==land&&!u.fo.jam[i]))toast(land?'翼を広げます':'着陸に備えて翼を畳みます');
  if(trial.rts&&u===trial.battle?.me)u.p.foils?.forEach((f,i)=>{if(f.land&&u.fo)u.fo.want[i]=land;});
  else if(dt>0){const y=trialFoilShip();C.foilStep(y,dt,i=>u.p.foils[i].land?land:trialFoilTarget(u),text=>toast(text),trial.air0>0&&!trial.ground?C.airPressure?.(y,tv.len(trial.V))||0:0);}
- trialPoseFoilMounts();
+ trialPodStep(dt);trialPoseFoilMounts();
 }
 function trialFoilBase(t){
  if(t._foilBase)return t._foilBase;const b={};for(const k of ['pivot','origin','axis','fw','e2','mount'])if(t[k])b[k]=t[k].slice();if(t.muzzles)b.muzzles=t.muzzles.map(p=>p.slice());return t._foilBase=b;
 }
 function trialPoseFoilMounts(){
  const F=trial.asset?.geometry?.foils;if(!F?.length||!Gfx.foilTransform)return;const ds=trialFoilDeployments()||{};
- for(const t of trial.turrets||[]){const f=F.find(f=>f.id===t.foilId);if(!f)continue;const b=trialFoilBase(t),d=ds[f.id]??1,X=Gfx.foilTransform(f,d);
-  if(t._foilD!==d){t.clear=false;t.clearDir=null;t.autoShut=null;t._foilD=d;}
+ for(const t of trial.turrets||[]){const f=F.find(f=>f.id===t.foilId);if(!f)continue;const b=trialFoilBase(t),d=ds[f.id]??(f.turn?0:1),X=Gfx.foilTransform(f,d);
+  const seen=f.level?Math.round(d/TRIAL_POD.rays):d;if(t._foilD!==seen){t.clear=false;t.clearDir=null;t.autoShut=null;t._foilD=seen;}
   for(const k of ['pivot','origin'])if(b[k])t[k]=X.point(b[k]);for(const k of ['axis','fw','e2','mount'])if(b[k])t[k]=X.direction(b[k]);
   t._foilRot=X.rot;t._foilTransform=X;if(t.mesh){if(t.authored)trialPoseTurret(t);else t.rot=m3Mul(trialAxisMatrix(t.axis,t.yaw||0),X.rot);}
  }
- for(const t of trial.launchers||[]){const f=F.find(f=>f.id===t.foilId);if(!f)continue;const b=trialFoilBase(t),X=Gfx.foilTransform(f,ds[f.id]??1);if(b.origin)t.origin=X.point(b.origin);if(b.axis)t.axis=X.direction(b.axis);if(b.muzzles)t.muzzles=b.muzzles.map(p=>X.point(p));}
+ for(const t of trial.launchers||[]){const f=F.find(f=>f.id===t.foilId);if(!f)continue;const b=trialFoilBase(t),X=Gfx.foilTransform(f,ds[f.id]??(f.turn?0:1));if(b.origin)t.origin=X.point(b.origin);if(b.axis)t.axis=X.direction(b.axis);if(b.muzzles)t.muzzles=b.muzzles.map(p=>X.point(p));}
 }
 // These consumables belong to this sortie, never to the editable design. The
 // tactical model owns squadron consumables; this state is only for the piloted ship.
@@ -11965,7 +11984,7 @@ function trialAttitude(){
  // Coming out of hyperspace the ship is still far out on its line to the
  // arrival point; its attitude is read against the vertical there.
  const j=trial.jump,ref=j?.to&&(j.phase==='exit'||j.phase==='brake'||j.phase==='tunnel'&&j.arrived)?j.to:trial.P;
- const R=trial.R,f=trialCol(R,0),u=trialCol(R,1),r=trialCol(R,2),up=ref===trial.P?trialUp():tv.norm(ref),north=[0,0,-1];
+ const R=typeof trialSeatR==='function'?trialSeatR():trial.R/* 2026-12-31 as the pilot sits */,f=trialCol(R,0),u=trialCol(R,1),r=trialCol(R,2),up=ref===trial.P?trialUp():tv.norm(ref),north=[0,0,-1];
  let nt=tv.add(north,up,-tv.dot(north,up));nt=tv.len(nt)>1e-6?tv.norm(nt):[1,0,0];const et=tv.cross(nt,up),fh=tv.add(f,up,-tv.dot(f,up));
  const heading=((Math.atan2(tv.dot(fh,et),tv.dot(fh,nt))*180/Math.PI)%360+360)%360;
  return {f,u,r,up,pitch:Math.asin(C.clamp(tv.dot(f,up),-1,1)),bank:Math.atan2(-tv.dot(r,up),tv.dot(u,up)),heading,alt:tv.len(trial.P)-trialSys().planet.radius};
@@ -12107,10 +12126,10 @@ function trialStep(dt){
  // roll about forward, yaw (positive = starboard) about -up, pitch about starboard
  const upset=unit?.inAir&&unit.fo&&typeof C.foilUpset==='function'?C.foilUpset(unit,dt,tv.len(trial.V)):0/* 2026-12-28 an S-foil jammed on one side: the hull rolls until its thrusters have taken it up */;
  const om=tv.add(tv.add(tv.scale(a.f,trial.w[0]+upset),a.u,-trial.w[1]),a.r,trial.w[2]),mag=tv.len(om);
- if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(a.u,ax,ang));}
+ if(mag>1e-9){const ax=tv.scale(om,1/mag),ang=mag*dt;trial.R=trialFrame(trialRot(a.f,ax,ang),trialRot(trialCol(trial.R,1),ax,ang));}
  // The shared integrator applies finite paid thrust and mass-dependent drag.
  const f=trialCol(trial.R,0);if(!trial.ground&&command<0)trial.astern=true;else if(trial.ground||!(tv.dot(trial.V,f)<0))trial.astern=false;/* 2026-12-28 backing on purpose, until that way is off it, whatever the throttle does meanwhile */
- const starboard=trialCol(trial.R,2),side=typeof trialSideStep==='function'?trialSideStep(unit,starboard,dt,1-(trial.steeringWant||0)):null,V0=side?.had?tv.add(trial.V,starboard,-side.had):trial.V;trial.sideUse=side?.use||0;
+ const starboard=trialCol(typeof trialSeatR==='function'?trialSeatR():trial.R,2),side=typeof trialSideStep==='function'?trialSideStep(unit,starboard,dt,1-(trial.steeringWant||0)):null,V0=side?.had?tv.add(trial.V,starboard,-side.had):trial.V;trial.sideUse=side?.use||0;
  const sky=tv.norm(trial.P),pull=unit?.inAir&&typeof C.airFlown==='function'?C.airFlown(unit,dt,trialCol(trial.R,0),trialCol(trial.R,1),trial.V,sky,om,tv.len(trial.P)-trialSys().planet.radius-(typeof trialLowest==='function'?trialLowest():trialSys().floor||0)):null/* 2026-12-28 (user「自然にリパルサーを弱めて欲しい」) its wings and its repulsorlift share its weight, and with the bow down a part of it is let go: a craft is driven on by it, a ship settles */,glide=unit?.inAir&&unit.out&&!unit.dead&&C.wingGlide?C.wingGlide(unit,trialCol(trial.R,0),trialCol(trial.R,1),trial.V,sky)/C.airGravity(unit):0;
  const lift=unit&&!trialSys().noBody?C.liftStep(unit,dt):1/* 2026-12-02 with no body there is no lift to lose (physics review: the flown ship was shot down after 180 s without power) *//* v30 stepped every step, so it comes back with the power (reviews 2026-11-19) */,acceleration=unit?.out?trialSys().noBody?[0,0,0]:tv.scale(C.planetGravity({center:[0,0,0],radius:trialSys().planet.radius},trial.P),Math.max(0,1-lift-glide))/* v30 the planet's gravity, as far as the lift has faded and its wings do not bear it (2026-12-28) */:tv.add(trialControlAccel(unit,tv.scale(f,Math.sign(command)*Math.max(0,motion.acc)*trial.mainThrustShare),motion,dt),pull||[0,0,0])/* 2026-12-09 #97 the controlled speed, stowed */,falling=!trialSys().noBody&&!!unit?.out&&lift<1&&!!C.liftPowerless?.(unit),vFall=falling?tv.add(trial.V,acceleration,dt):null,next=falling?{velocity:vFall,displacement:tv.scale(vFall,dt)}/* user decision 2026-11-19「他の艦に合わせる」: a hull without power falls freely as its lift fades, without the resistance that bounds a ship under way, as C.planetFall has it for every other ship */:C.integratePropulsionMotion(unit,V0,acceleration,dt,{astern:!!trial.astern,forward:trial.drive&&trial.ground&&(trial.drive.back||trial.vf<-1e-6)?tv.scale(f,-1)/* 2026-12-26 driven backwards, its way follows the stern: along the bow it was turned about and ran forward */:f});
  // v24 Turning, speeding up and braking throw the batteries' aim off (C.AIM_MODEL), read on the next gunnery step.
@@ -12550,8 +12569,8 @@ function trialMissiles(dt,lock){
 // other fittings; firing waits for a clear answer for the current direction.
 function trialRays(now){
  const ts=trial.turrets,ids=new Int32Array(ts.length),dirs=new Float32Array(ts.length*3),sent=ts.map(t=>trialBarrel(t,t.yaw,t.el)),links=trial.rig?.T,on=t=>links?.[t.link]/* 2026-12-24 a gun on a joint or mount is asked for as built; the engine turns it, and the ship round it, by links */,muzzles=ts.map(t=>t.authored?authoredTurretPose(t.authored,t.yaw,t.el,on(t)?null:t._foilTransform).muzzles:null);
- ts.forEach((t,i)=>{ids[i]=t.id;dirs.set(on(t)?C.Motion.back(on(t).R,sent[i]):sent[i],i*3);});trial.rays.busy=true;trial.rays.last=now;const asset=trial.asset,foils=trialFoilDeployments(),poseKey=JSON.stringify(foils);
- YardEngineClient.request('trialRays',{ids:Array.from(ids),dirs:Array.from(dirs),muzzles,foils,...(links?{links:links.map((l,i)=>{const L=trial.rig.rig.links[i],q=L.kind==='gun'?links[L.parent]||C.Motion.REST:l/* a barrel that recoils is asked for as run out */;return {R:[...q.R],t:[...q.t]};})}:{})}).then(r=>{if(trial.asset!==asset||JSON.stringify(trialFoilDeployments())!==poseKey)return;const c=r.clear||[];ts.forEach((t,i)=>{if(t.composite)return;/* its beam starts ahead of the craft */t.clear=!!c[i];t.clearDir=sent[i];});}).catch(()=>{}).finally(()=>{trial.rays.busy=false;});
+ ts.forEach((t,i)=>{ids[i]=t.id;dirs.set(on(t)?C.Motion.back(on(t).R,sent[i]):sent[i],i*3);});trial.rays.busy=true;trial.rays.last=now;const asset=trial.asset,foils=trialRayFoils(),poseKey=JSON.stringify(foils);
+ YardEngineClient.request('trialRays',{ids:Array.from(ids),dirs:Array.from(dirs),muzzles,foils,...(links?{links:links.map((l,i)=>{const L=trial.rig.rig.links[i],q=L.kind==='gun'?links[L.parent]||C.Motion.REST:l/* a barrel that recoils is asked for as run out */;return {R:[...q.R],t:[...q.t]};})}:{})}).then(r=>{if(trial.asset!==asset||JSON.stringify(trialRayFoils())!==poseKey)return;const c=r.clear||[];ts.forEach((t,i)=>{if(t.composite)return;/* its beam starts ahead of the craft */t.clear=!!c[i];t.clearDir=sent[i];});}).catch(()=>{}).finally(()=>{trial.rays.busy=false;});
 }
 // 2026-12-27 Charging and burning of a sustained beam (Core CRAFT_BEAM). It charges warmS while the trigger is held and the gun is laid, burns until its packets are spent or the trigger is let go, and cools for what it burned.
 // A packet of a beam goes its whole way at once: it is cut short at the first thing on it, whatever order the lists of ships and targets have. strikes(t): where its line meets a target, or null.
@@ -12652,7 +12671,7 @@ const trialCamName=m=>m==='cockpit'?(trial.craft?'操縦席':'艦橋'):m==='hori
 function trialCockpitEye(){
  if(trial.camMode!=='cockpit'||trial.spectate||trial.cine||!trial.asset||trial.battle?.me?.dead)return null;
  const g=trial.asset.geometry,e=g.eyes,k=e&&(trial.craft?e.cockpit:e.bridge);if(!k)return null;
- const T=trial.rig?.T[k.link],at=T?C.Motion.at(T,k.pos):k.pos;/* 2026-12-24 a cockpit in a head that turns goes with it */return {pos:trialApply(trial.R,tv.sub(at,g.center)),near:k.near,kind:k.kind};
+ const T=trial.rig?.T[k.link],pod=k.foilId!=null?g.foils?.find(f=>f.id===k.foilId):null,X=pod?Gfx.foilTransform(pod,trial.pod?.at?.[pod.id]??0):null,at=X?X.point(k.pos):T?C.Motion.at(T,k.pos):k.pos;/* 2026-12-24 a cockpit in a head that turns goes with it */return {pos:trialApply(trial.R,tv.sub(at,g.center)),near:k.near,kind:k.kind,...(X?{turn:X.rot}:{})};
 }
 // From the cockpit: the canopy shading, and a mark where the nose points while the head is turned.
 function trialCockpitHud(){
@@ -12670,7 +12689,8 @@ function trialCamera(dt){
  if(trial.opening?.end)Object.assign(view.cam,trial.opening.end);/* 2026-12-30 while a battle opens the usual view is worked out as ever, and the eye is then set on its way there (openingEye) */
  const a=trialAttitude(),eye=trialCockpitEye();let F;
  if(trial.walk){F=trial.walk.F;/* 2026-12-24 the view does not sway with the body */if(eye&&trial.walk.w.hill){const h=trial.walk.w.hill,M=C.Motion;F=m3Mul(F,M.mat(M.turn([0,0,1],h.pitch),M.turn([1,0,0],h.roll)));}/* 2026-12-26 from the seat it leans as the body is held on the slope, without the sway of the walk */if(trial.landUV&&!eye)F=trialFrame(tv.add(trialCol(F,0),a.up,-tv.dot(trialCol(F,0),a.up)),a.up);/* 2026-12-25 and from outside it stands level: one sees the slope, and the lean on it */}
- else if(trial.camMode==='ship'||eye)F=trial.R;
+ else if(eye?.turn)F=m3Mul(trial.R,eye.turn);/* 2026-12-31 the seat turns in the hull */
+ else if(trial.camMode==='ship'||eye)F=trialSeatR();
  else{let fh=tv.add(a.f,a.up,-tv.dot(a.f,a.up));if(tv.len(fh)<.25&&trial.camF){const old=trialCol(trial.camF,0);fh=tv.add(old,a.up,-tv.dot(old,a.up));}F=trialFrame(fh,a.up);}
  // While coasting out of the system and in the tunnel the camera keeps the frame it had.
  // The cockpit is fixed to the airframe; the chase camera stays close behind a craft's quick turns.
@@ -13964,7 +13984,7 @@ function trialLandTurn(to,most){
 // One step while it lands, stands or rises; → whether it moved the ship. disabled: it is out of action.
 function trialLandMove(dt,disabled){
  const L=trial.land;if(!L)return false;const g=trialLandGear(),K=TRIAL_LAND;if(!g||trial.jump){trialLandOff();return false;}
- if(L.phase==='search'){if(disabled){trialLandOff();return false;}const q=trialLandSeek(L,L.put?60:undefined);if(q===false){trialLandOff();toast('近くに降りられる平らな場所がありません。別の場所で試してください');return false;}if(!q)return false;L.site=q;if(L.put){trial.R=[...q.R];trial.P=[...q.P];L.phase='stand';L.y=0;L.t=0;L.out=trialLandLegs(q,0);L.leaf=1;delete L.put;}else L.phase='fly';}
+ if(L.phase==='search'){if(disabled){trialLandOff();return false;}const q=trialLandSeek(L,L.put?60:undefined);if(q===false){trialLandOff();toast('近くに降りられる平らな場所がありません。別の場所で試してください');return false;}if(!q)return false;L.site=q;if(L.put){trialPodLay();trial.R=[...q.R];trial.P=[...q.P];L.phase='stand';L.y=0;L.t=0;L.out=trialLandLegs(q,0);L.leaf=1;delete L.put;}else L.phase='fly';}
  const q=L.site,unit=trialSystemsUnit(),lift=unit?C.liftStep(unit,dt):1,old=trial.P,rate=C.clamp(trialMaxRates()[1]||.05,.035,.5);trial.throttle=0;trial.rudder=0;trial.level=false;
  if(L.phase==='fly'){
   if(disabled){trialLandOff();return false;}const to=tv.sub(q.P,trial.P),y=-tv.dot(to,q.n),side=tv.add(to,q.n,y),d=tv.len(side),near=Math.max(4,trial.p.len*.01),left=trialLandTurn(q.R,rate*dt),there=d<near&&left<.02,high=Math.max(120,trial.p.len*.4),aim=there?0:C.clamp(d*.35,high,3500);
@@ -14295,7 +14315,7 @@ function trialJumpStep(dt){
 function trialArrive(dest){
  trial.sysKey=dest;const s=trialSys(),R=s.planet.radius,f=galArrivalDir(trial.jump?.from,dest);
  if(trial.navigation){const p=Galaxy.itinerary(dest,trial.navigation.final);trial.navigation=p?.segments.length?{version:1,final:p.final,stop:dest,remaining:p.stops.slice(),waiting:true}:null;}
- Object.assign(trial,{P:[0,R+s.altitude,0],R:trialFrame(f,[0,1,0]),w:[0,0,0],V:tv.scale(f,trial.p.maxSpeed*.3),tele:2,throttle:.25,rudder:0,level:false,camF:null,warn:''});trial.vf=trial.p.maxSpeed*.3;trialDust();
+ Object.assign(trial,{P:[0,R+s.altitude,0],R:trialFrame(f,[0,1,0]),w:[0,0,0],V:tv.scale(f,trial.p.maxSpeed*.3),tele:2,throttle:.25,rudder:0,level:false,camF:null,warn:''});trialPodLay();trial.vf=trial.p.maxSpeed*.3;trialDust();
  if(trial.pat){trial.targets=[];patrolArrive();}else if(trial.mode==='trial'||trial.battlePlan?.targets){trial.targets=[];if(trial.battle?.plan?.targets){if(trial.battle.jumpCarry)trialTargetsRestore(true)/* arrived with the battle: escorts about the ship, targets anew */;else{for(const u of trial.battle.b.units)if(u.trialTarget!=null&&!u.trialGone){u.dead=true;u.hidden=true;u.trialGone=true;}/* every target, also one sunk and waiting to come back (regression review 2026-11-24: its timer put an extra target out after the reset) */trial.battle.b.units=trial.battle.b.units.filter(u=>!u.trialGone);for(let i=0;i<TRIAL_TARGET.n;i++)trialTargetPut(i,true);spaceRefresh();}}else trialTargetsBattle();}else trial.targets=[];
  // The arrival point; reversion brings the ship in along its heading to it.
  if(trial.jump){trial.jump.dir=trialCol(trial.R,0);trial.jump.to=trial.P.slice();trial.jump.v1=trial.vf;trial.camF=trialFrame(trial.jump.dir,tv.norm(trial.P));}escortsPlace();toast(`${s.name}に到着 — ${s.note}`);
@@ -15424,13 +15444,19 @@ function craftFlyUnit(B,u,a,dt){
  else if(!B.result&&u.pass?.phase==='dogfight'&&u.pass.barrel>0)q.spin=C.CRAFT_DOGFIGHT.roll*(u.pass.barrelDir||1);
  craftFlyStep(s,q,dt);a.F=trialFrame(s.f,s.up);
 }
+// 2026-12-31 What turns with the S-foils of another ship or craft of the battle, or keeps level in it, as trialPodStep has it for the one that is flown; its hull lies as the battle lays it. a.pods: degrees, by the joint.
+function spacePodStep(u,a,dt){
+ const F=(flightAsset(u.key)?.geometry||view?.fleetCache?.get(u.key))?.foils;if(!F?.some(f=>f.turn)||!Gfx.shutAngle){if(a.pods)delete a.pods;return;}
+ const E=trial.battle.E,was=a.pods,R=spaceRotU(E,u),up=trialCol(E,1);a.pods=null;const ds=unitFoilDeployments(u),at={};
+ for(const f of F)if(f.turn){const w=was?.[f.id];if(!f.level)at[f.id]=Gfx.shutAngle(f,F,ds);else{const to=Gfx.levelAngle(f,R,up,w||0);at[f.id]=Number.isFinite(w)?turnToward(w,to,TRIAL_POD.level*Math.max(0,dt)):to;}}a.pods=at;
+}
 function spaceAttStep(dt){
  const B=trial.battle;if(!B)return;const k=1-Math.exp(-Math.max(0,dt)*1.6);
  for(const u of B.b.units){if(u.manual||u.dead){const a=u.manual&&spaceAtt.get(u);if(a)a.F=a.off=a.fly=a.last=null;continue;}let a=spaceAtt.get(u);if(!a){a={p:0,r:0,v:[0,0,0]};spaceAtt.set(u,a);}if(!B.rts&&C.craftUnit(u))craftFlyUnit(B,u,a,dt);
   const v=u.velocity||[0,0,0],h=Math.hypot(v[0],v[2]);let p=0,r=0;
   if(u.fall){p=(u.climb||0)-u.fall.pitch;r=u.fall.roll*Math.min(1,u.fall.t/25);}
   else if(!u.out&&!u.towedBy){p=u.climb!=null?u.climb/* 2026-12-28 the bow lies where the battle has it */:C.clamp(Math.atan2(v[1],Math.max(80,h))*.7,-.32,.32);r=C.clamp(-(u.turnK||0)*.1,-.12,.12);}
-  a.p+=(p-a.p)*(u.climb!=null?1-Math.exp(-Math.max(0,dt)*8):k);a.r+=(r-a.r)*k;a.v=[...v];if(typeof spaceMountStep==='function')spaceMountStep(u,dt);/* 2026-12-24 its head and guns turn toward what it fires at */}
+  a.p+=(p-a.p)*(u.climb!=null?1-Math.exp(-Math.max(0,dt)*8):k);a.r+=(r-a.r)*k;a.v=[...v];if(typeof spacePodStep==='function')spacePodStep(u,a,dt);if(typeof spaceMountStep==='function')spaceMountStep(u,dt);/* 2026-12-24 its head and guns turn toward what it fires at */}
 }
 function spaceRotU(E,u,level=false/* without the lean a craft is drawn with: where the battle itself is held up by it */){
  if((u.sling||u.docked?.hung)&&!u.manual&&typeof trialSlingPose==='function'){const q=trialSlingPose(u);if(q)return q.R;}
@@ -16474,7 +16500,7 @@ function swFxPoints(dt){
  trial.swfx=trial.swfx.filter(e=>e.life>0);return out;
 }
 function spaceSurfaceTurretPose(a,target,rest,mount,asset){
- const foil=asset.geometry.foils?.find(f=>f.id===rest.foilId),X=foil&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):spaceGunLink(a,rest.id),I=[1,0,0,0,1,0,0,0,1],pivot=X?X.point(rest.pivot):rest.pivot,base=rest.fw;
+ const foil=asset.geometry.foils?.find(f=>f.id===rest.foilId),X=foil&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??(foil.turn?0:1)):spaceGunLink(a,rest.id),I=[1,0,0,0,1,0,0,0,1],pivot=X?X.point(rest.pivot):rest.pivot,base=rest.fw;
  const cache=trial.surfaceTurretPoses||(trial.surfaceTurretPoses=new Map()),key=a.id+':'+rest.id;let aim=mount.fixed?I:cache.get(key)?.aim||I;
  if(rest.authored){
   let [yaw,elevation]=cache.get(key)?.angles||[0,0];
@@ -16522,10 +16548,10 @@ function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  const turned=spaceMountPose(a);if(turned&&!index)turned.volleys++;/* 2026-12-24 its guns are seen firing in turn: a small vehicle's volley is one bolt, always the first gun's before */const cell=sourceFit==null?cells[(index+(turned?.volleys||0))%cells.length]:cells.find(c=>c.fit===sourceFit);if(!cell)return null;const mount=a.p.surface.mounts.find(m=>m.id===cell.fit);if(!mount)return null;
  const asset=a.key===trial.asset?.key?trial.asset:typeof fleet!=='undefined'?(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key)):null,g=asset?.geometry,turret=g?.turrets?.find(q=>q.id===mount.id),foil=turret?.foilId!=null?g.foils?.find(f=>f.id===turret.foilId):null,offset=a.p.surface.offset||g?.center||[0,0,0];
  if(!mount.broadsideBattery&&!turret?.broadsideBattery&&!mount.fixed&&turret?.mesh&&(!mount.authored||turret.authored)){const pose=spaceSurfaceTurretPose(a,t,turret,mount,asset),R=spaceRotU(trial.battle.E,a),relative=tv.add(tv.sub(turret.origin,turret.pivot),turret.fw,mount.barrelLength||0),muzzle=pose.muzzles?.[index%pose.muzzles.length]||tv.add(pose.pivot,trialApply(pose.rot,relative));return {pos:tv.add(spaceWorld(a),trialApply(R,tv.sub(muzzle,g.center))),dir:tv.norm(trialApply(R,pose.fw||trialApply(pose.rot,turret.fw))),fixed:false,fit:mount.id,cell:mount.cell,unit:a.id};}
- let posePoint=p=>p,poseDirection=v=>v;const X=foil&&typeof Gfx!=='undefined'&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1):spaceGunLink(a,mount.id);if(X){posePoint=p=>tv.sub(X.point(tv.add(p,offset)),offset);poseDirection=v=>X.direction(v);}
+ let posePoint=p=>p,poseDirection=v=>v;const X=foil&&typeof Gfx!=='undefined'&&Gfx.foilTransform?Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??(foil.turn?0:1)):spaceGunLink(a,mount.id);if(X){posePoint=p=>tv.sub(X.point(tv.add(p,offset)),offset);poseDirection=v=>X.direction(v);}
  const R=spaceRotU(trial.battle.E,a),origin=spaceWorld(a),renderOffset=tv.sub(offset,g?.center||offset),world=p=>tv.add(origin,trialApply(R,tv.add(posePoint(p),renderOffset))),pivot=world(mount.pivot||mount.center),direction=mount.fixed?tv.norm(trialApply(R,poseDirection(mount.dir||[1,0,0]))):tv.norm(tv.sub(spaceAimWorld(a,t),pivot)),pos=mount.fixed?world(mount.muzzle||mount.center):tv.add(pivot,direction,mount.barrelLength||0);
  if(mount.broadsideBattery||mount.trenchAggregate||turret?.broadsideBattery){const mouths=mount.muzzles?.length?mount.muzzles:turret?.muzzles?.map(p=>tv.sub(p,offset));if(!mouths?.length)return null;const explicit=sourceFit===mount.id&&Array.isArray(sourceMuzzle)&&sourceMuzzle.length===3&&sourceMuzzle.every(Number.isFinite)?sourceMuzzle:null;return {pos:world(explicit||mouths[index%mouths.length]),dir:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
- if(mount.authored){let want=trialApplyT(R,direction);if(foil&&Gfx.foilTransform)want=trialApplyT(Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??1).rot,want);const [yaw,elevation]=mount.fixed?[0,0]:C.authoredTurretAngles(mount.authored,want),limits=mount.authored.limits||C.AUTHORED_TURRET_LIMITS,p=C.aimAuthoredTurret(mount.authored,limits.yaw!=null?C.clamp(yaw,-limits.yaw,limits.yaw):yaw,C.clamp(elevation,limits.lo,limits.hi));return {pos:world(p.muzzles[index%p.muzzles.length]),dir:tv.norm(trialApply(R,poseDirection(p.fw))),fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
+ if(mount.authored){let want=trialApplyT(R,direction);if(foil&&Gfx.foilTransform)want=trialApplyT(Gfx.foilTransform(foil,unitFoilDeployments(a)?.[foil.id]??(foil.turn?0:1)).rot,want);const [yaw,elevation]=mount.fixed?[0,0]:C.authoredTurretAngles(mount.authored,want),limits=mount.authored.limits||C.AUTHORED_TURRET_LIMITS,p=C.aimAuthoredTurret(mount.authored,limits.yaw!=null?C.clamp(yaw,-limits.yaw,limits.yaw):yaw,C.clamp(elevation,limits.lo,limits.hi));return {pos:world(p.muzzles[index%p.muzzles.length]),dir:tv.norm(trialApply(R,poseDirection(p.fw))),fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};}
  const at=X&&mount.trav!=null?tv.norm(tv.sub(spaceAimWorld(a,t),pos)):null;return {pos,dir:at&&C.dot(direction,at)<Math.cos(12*Math.PI/180)/* its picture is still turning; the computed fight has it there already */?at:direction,fixed:!!mount.fixed,fit:mount.id,cell:mount.cell,unit:a.id};
 }
 // 2026-12-28 The bolts of a planet's gun fired since t0: up from the ground, over the real way at their real speed (Rts.skyGunTick), so each is a streak some kilometres long.
@@ -23582,7 +23608,7 @@ function voyPilotInit() {
  // The battle's frame (x east, y up, z south) is laid into the flight's world so
  // the ship keeps its position and heading: forward = its bearing in the battle.
  const up = tv.norm(trial.P), f0 = trialCol(trial.R, 0), E = voyFrame(f0, up), fw = trialApply(E, R.dirVec(me.yaw, me.climb || 0)/* 2026-12-28 bow up or down as the battle had it */);delete me.climb;
- const O = voyAnchor(E, me);trial.P = tv.add(O, trialApply(E, me.pos));trial.R = trialFrame(voyLevel(fw, trial.P, trialCol(E, 1)), trial.rts.w.sector?.systems?.[trial.rts.sys]?.berth || trial.rts.w.sector?.systems?.[trial.rts.sys]?.belt ? trialCol(E, 1) : tv.norm(trial.P));
+ const O = voyAnchor(E, me);trial.P = tv.add(O, trialApply(E, me.pos));trial.R = trialFrame(voyLevel(fw, trial.P, trialCol(E, 1)), trial.rts.w.sector?.systems?.[trial.rts.sys]?.berth || trial.rts.w.sector?.systems?.[trial.rts.sys]?.belt ? trialCol(E, 1) : tv.norm(trial.P));trialPodLay();
  trial.V = trialApply(E, me.velocity || [0, 0, 0]);trial.vf = tv.dot(trial.V, trialCol(trial.R, 0));trial.astern = !!me.astern && trial.vf < 0;trial.sideWay = me.sideV || 0;
  const B = {rts: true, O, E, acc: 0, extra: new Map(), seen: w.battles.get(sys)?.log.at(-1)?.n || 0, result: null, orderT: 0, me, plan: null, ticker: [], kills: 0, disabled: 0, cined: true, hadBattle: R.engaged(w, 0, sys), arrive: new Map(), ghosts: [],
   modIndex: new Map((me.p.modules || []).map((m, i) => [m.fit, i]).filter(([f]) => f != null)), b: {get units() { return R.systemUnits(w, sys); }, get time() { return w.time; }, get ionBolts() { return (w.ionBolts || []).filter(b => b.sys === sys); }}};
@@ -24023,7 +24049,7 @@ function voyCraftDraw(B, cand) {
  for (const {q, mk, pri, px} of cand) { if (left[pri] <= 0 || !fleet.assets.has(mk)) continue;
   left[pri]--;if (px >= 7) q.model = mk;const asset=fleet.assets.get(mk),s=trial.rts?.w?.squads.get(q.sq),F=asset.geometry?.foils,out=!F?.length?null:q.parked?{land:0,foil:0}/* 2026-12-27 folded on the deck */:s?R.foldShare(trial.rts.w,s,q.k||0,trial.rts.w.time+(trial.rts.w.acc||0)):{land:1,foil:1}/* 2026-12-28 folded through the hatch, landing wings too */;
   const turned=craftMountStep(q,asset,trial.paused?0:B.mountDt||0);
-  const foils=out?Object.fromEntries(F.map(f=>[f.id,f.land?out.land:out.foil])):undefined,fold=out&&R.CRAFT[q.craft||s?.craft]?.foldAt,rot=trialFrame(q.h,q.up||[0,1,0]),at=fold?tv.add(q.pos,trialApply(rot,fold),-(1-(F.some(f=>f.land)?out.land:out.foil)))/* its place is the middle of its folded box */:q.pos;
+  const foils=out?Object.fromEntries(F.filter(f=>!f.turn||q.parked&&f.level).map(f=>[f.id,f.turn?0/* 2026-12-31 upright on the deck; in flight as it lies (Gfx.foilOf) */:f.land?out.land:out.foil])):undefined,fold=out&&R.CRAFT[q.craft||s?.craft]?.foldAt,rot=trialFrame(q.h,q.up||[0,1,0]),at=fold?tv.add(q.pos,trialApply(rot,fold),-(1-(F.some(f=>f.land)?out.land:out.foil)))/* its place is the middle of its folded box */:q.pos;
   B.cfDraw.push({key: mk, pos: tv.sub(at, P), rot, vel: q.parked || q.sq === B.followSq ? null : q.vel, glow: q.parked ? 0 : .85, hatchOpen: 0, dead: false,...(foils?{foils}:{}),...(turned?{id:'q'+q.sq+':'+(q.cid??q.id??0),links:trialRigLinks(turned)}:{})}); }
  B.cfN = B.cfDraw.length;
 }

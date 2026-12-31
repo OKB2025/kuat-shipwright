@@ -573,7 +573,11 @@ function isShapeKind(k){return k==='struct'||k==='wing'||k==='solarPanel'||k==='
 function isShapePart(p){return isShapeKind(p?.k);}
 function isRoundPart(p){return isGearPart(p)||p?.k==='traverse'||p?.k==='strut';}
 function isGearPart(p){return p?.k==='actuator'||p?.k==='wheel';}/* what a vehicle stands on; a traverse mount only turns what is set on it */
-function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse'||p?.k==='strut';}/* 2026-12-24: turns the parts that belong to it (Motion); 2026-12-27 a landing strut pushes them out along its axis */
+function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse'||p?.k==='strut';}
+// 2026-12-31 (user「Bウィングのキャノピー等、Sフォイルの時に回せるようにして欲しい」; docs/foil-turning-parts-2026-12-31.md) A joint that turns by itself in flight. motion.shut: degrees about its axis when the S-foils are folded (the shape is
+// designed with them open); motion.level: it keeps what it carries upright however the craft lies. Any design may have one, and what it moves is chosen as for any other joint.
+const isTurnJoint=p=>p?.k==='actuator'&&!!p.motion&&(p.motion.level===true||Number.isFinite(p.motion.shut));
+/* 2026-12-24: turns the parts that belong to it (Motion); 2026-12-27 a landing strut pushes them out along its axis */
 function isStructuralPart(p){return p?.k==='struct'||isRoundPart(p);}
 function isFaceEditablePart(p){return isStructuralPart(p);}
 function isAeroPart(p){return p?.k==='wing'||p?.k==='solarPanel';}
@@ -10794,7 +10798,7 @@ function airWingDims(r){return craftDims(r.type)||cleanDims(r.dims)||legacyCraft
 // of the craft as it flies}. No craft is named and no figure is written by hand; a craft without such wings has none and stands in its whole box. dims, the craft in flight (what a shot strikes, its place in a formation), stays.
 const hasFoldingWings=parts=>Array.isArray(parts)&&parts.some(p=>p?.wing?.foil===true);
 function foldedBox(ship){
- if(!hasFoldingWings(ship?.parts))return null;const pose=new Map();for(const w of ship.parts)if(isFoil(w)){const q=foilPose(ship,w,w.wing.stow);if(q)for(const [list,l] of [['p',q.parts],['f',q.fits]])for(const x of l)pose.set(list+x._poseOf,x);}
+ if(!hasFoldingWings(ship?.parts))return null;const pose=new Map();for(const w of ship.parts)if(isFoil(w)){const q=foilPose(ship,w,w.wing.stow);if(q)for(const [list,l] of [['p',q.parts],['f',q.fits]])for(const x of l)pose.set(list+x._poseOf,x);}for(const t of Motion.turners(ship))if(t.shut&&!t.level){const q=turnPose(ship,t,t.shut);for(const [list,l] of [['p',q.parts],['f',q.fits]])for(const x of l)pose.set(list+x._poseOf,x);}/* 2026-12-31 aboard it stands upright, so what keeps level lies as designed */
  if(!pose.size)return null;const at=(list,l)=>(l||[]).map(q=>pose.get(list+q.id)||q),b=shipBounds(ship,{simple:true/* without the plating on the faces and the engines' shafts, which are measured where the wings are drawn, not where they are folded: centimetres */,parts:at('p',ship.parts),fits:at('f',ship.fits)}),o=shipBounds(ship),r=v=>Math.round(v*100)/100;
  const d=cleanDims([b[3]-b[0],b[5]-b[2],b[4]-b[1]]);return d?{d,at:[0,1,2].map(i=>r((b[i]+b[i+3]-o[i]-o[i+3])/2))}:null;
 }
@@ -26574,13 +26578,20 @@ function foilSweep(ship,w){
 // The wing in a pose (designer preview): the wing and the structures it carries as free-form meshes turned to
 // angle a, the equipment and the weapons it carries moved with them. Returns copies (same ids); nothing is changed.
 function foilPose(ship,w,a){
- if(!isFoil(w))return null;const F=foilFrame(ship,w),M=wingMembers(ship,w),out={parts:[],fits:[]};
- for(const s of [w,...M.structs]){let m=s.form==='mesh'&&s.mesh?s.mesh:structToMesh(s);if(!m)continue;const sc=[s.s[0],s.s[2],s.s[1]];
-  const world=m.v.map(v=>foilAt(F,w,worldStruct(s,v.map((x,i)=>x*sc[i])),a)),c=world.reduce((x,y)=>add(x,y),[0,0,0]).map(v=>v/Math.max(1,world.length));
+ if(!isFoil(w))return null;const F=foilFrame(ship,w),M=wingMembers(ship,w);return posedParts([w,...M.structs],M.parts,M.fits,q=>foilAt(F,w,q,a),n=>foilDir(F,w,n,a));
+}
+// The same for what a joint of Motion.turners turns, by deg degrees from the design.
+function turnPose(ship,t,deg){
+ const P=new Set(t.parts),F=new Set(t.fits),th=deg*Math.PI/180,dir=n=>rotAxis(t.a,th,n),own=ship.parts.filter(p=>P.has(p.id));return posedParts(own.filter(isShapePart),own.filter(p=>!isShapePart(p)),ship.fits.filter(f=>F.has(f.id)),q=>add(t.o,dir(sub(q,t.o))),dir);
+}
+function posedParts(structs,parts,fits,at,dir){
+ const out={parts:[],fits:[]};
+ for(const s of structs){let m=s.form==='mesh'&&s.mesh?s.mesh:structToMesh(s);if(!m)continue;const sc=[s.s[0],s.s[2],s.s[1]];
+  const world=m.v.map(v=>at(worldStruct(s,v.map((x,i)=>x*sc[i])))),c=world.reduce((x,y)=>add(x,y),[0,0,0]).map(v=>v/Math.max(1,world.length));
   const lo=[0,1,2].map(i=>Math.min(...world.map(q=>q[i]))),hi=[0,1,2].map(i=>Math.max(...world.map(q=>q[i]))),mid=lo.map((v,i)=>(v+hi[i])/2),size=hi.map((v,i)=>Math.max(1e-3,v-lo[i]));
   out.parts.push({...s,form:'mesh',c:mid,s:[size[0],size[2],size[1]],yaw:0,pitch:0,roll:0,surfaceNormal:undefined,mesh:{v:world.map(q=>q.map((x,i)=>(x-mid[i])/size[i])),f:m.f,...meshCellSelection(m,m.f.map((_,i)=>i))},_poseOf:s.id});}
- for(const q of M.parts)out.parts.push({...q,c:foilAt(F,w,q.c,a),_poseOf:q.id});
- for(const f of M.fits){const o={...f,p:foilAt(F,w,f.p,a),_poseOf:f.id};if(f.surfacePoint)o.surfacePoint=foilAt(F,w,f.surfacePoint,a);if(f.n)o.n=foilDir(F,w,f.n,a);out.fits.push(o);}
+ for(const q of parts)out.parts.push({...q,c:at(q.c),_poseOf:q.id});
+ for(const f of fits){const o={...f,p:at(f.p),_poseOf:f.id};if(f.surfacePoint)o.surfacePoint=at(f.surfacePoint);if(f.n)o.n=dir(f.n);out.fits.push(o);}
  return out;
 }
 // Designer figures for every wing (S.wings) and the inspection. Runs after heatStats: the capacities of the
@@ -26778,7 +26789,7 @@ const MOTION=Object.freeze({
 function normalizeMotionMembers(m){return m&&typeof m==='object'?normalizeWingMembers(m)||{parts:[],fits:[]}:undefined;}
 function normalizeMotion(k,m){
  if(!m||typeof m!=='object'||!isMoverPart({k}))return undefined;const o={},members=normalizeMotionMembers(m.members),put=(key,lo,hi)=>{if(Number.isFinite(m[key]))o[key]=clamp(m[key],lo,hi)+0;};if(members)o.members=members;
- if(k==='actuator'){put('lo',-180,0);put('hi',0,180);if(m.land)put('land',-180,180);/* 2026-12-27 where it turns to when the ship lands: a door over a leg, a folding wing */}else if(k==='strut')put('reach',0,4000);else{put('left',0,180);put('right',0,180);put('up',0,90);put('down',0,90);put('rate',1,360);if(k==='traverse'&&(m.turret==='base'||m.turret==='axis'))o.turret=m.turret;/* 2026-12-29 half of a gun turret (gunTurntable) */}
+ if(k==='actuator'){put('lo',-180,0);put('hi',0,180);if(m.land)put('land',-180,180);/* 2026-12-27 where it turns to when the ship lands: a door over a leg, a folding wing */put('shut',-180,180);if(m.level===true)o.level=true;/* 2026-12-31 turned by the S-foils, or held level (isTurnJoint) */}else if(k==='strut')put('reach',0,4000);else{put('left',0,180);put('right',0,180);put('up',0,90);put('down',0,90);put('rate',1,360);if(k==='traverse'&&(m.turret==='base'||m.turret==='axis'))o.turret=m.turret;/* 2026-12-29 half of a gun turret (gunTurntable) */}
  return Object.keys(o).length?o:undefined;
 }
 // A copy's own members (part, fit: from the source's ids to the copy's; none: left out), and a mirrored part's: its twins, and the ranges the other way round. axis: the mirrored coordinate (2 port and starboard, 1 up and down).
@@ -26789,7 +26800,7 @@ function remapMotionMembers(p,part,fit){
 }
 function mirrorMotion(q,ship,key,axis){
  if(!q?.motion)return;const m=q.motion={...q.motion},swap=(a,b,s)=>{const x=m[a],y=m[b];delete m[a];delete m[b];if(y!=null)m[a]=y*s+0;if(x!=null)m[b]=x*s+0;};
- if(q.k==='actuator'){swap('lo','hi',-1);if(m.land)m.land=-m.land;}else if(q.k==='strut');else if(axis===2)swap('left','right',1);else swap('up','down',1);
+ if(q.k==='actuator'){swap('lo','hi',-1);if(m.land)m.land=-m.land;if(m.shut)m.shut=-m.shut;}else if(q.k==='strut');else if(axis===2)swap('left','right',1);else swap('up','down',1);
  remapMotionMembers(q,id=>ship.parts?.find(p=>p.id===id)?.[key],id=>ship.fits?.find(f=>f.id===id)?.[key]);
 }
 const Motion=(()=>{
@@ -26803,8 +26814,9 @@ const Motion=(()=>{
  // mount stands in, if it is the only one there; and what was set on something that moves goes with it.
  const meet=(a,b,e=.02)=>a[0]<=b[3]+e&&a[3]>=b[0]-e&&a[1]<=b[4]+e&&a[4]>=b[1]-e&&a[2]<=b[5]+e&&a[5]>=b[2]-e;
  // What an S-foil turns belongs to the foil alone, as it is drawn (gfx.js): a joint or mount among it stays still, and nothing of it is carried by another.
- function owners(ship){
-  const foil=new Set();if(ship.parts.some(isMoverPart))for(const w of ship.parts)if(isFoil(w)){const m=wingMembers(ship,w);foil.add(w.id);for(const q of [...m.structs,...m.parts,...m.fits])foil.add(q.id);}
+ // turns: what the joints that the S-foils turn carry (turners): in flight it belongs to them, as what an S-foil turns does.
+ function owners(ship,turns=null){
+  const foil=new Set(turns||[]);if(ship.parts.some(isMoverPart))for(const w of ship.parts)if(isFoil(w)){const m=wingMembers(ship,w);foil.add(w.id);for(const q of [...m.structs,...m.parts,...m.fits])foil.add(q.id);}
   const movers=ship.parts.filter(p=>isMoverPart(p)&&!p.surfaceUnplaced&&!foil.has(p.id)),ids=new Set(movers.map(p=>p.id)),byId=new Map(ship.parts.map(p=>[p.id,p])),isFit=new Set((ship.fits||[]).map(f=>f.id)),part=new Map(),fit=new Map(),next=new Map(),how=new Map();
   const take=(m,parts,fits,by)=>{let n=0;for(const id of parts){if(id===m.id||foil.has(id))continue;if(ids.has(id)){if(!next.has(id)){next.set(id,m.id);n++;}}else if(byId.has(id)&&!part.has(id)){part.set(id,m.id);n++;}}for(const id of fits)if(isFit.has(id)&&!fit.has(id)&&!foil.has(id)){fit.set(id,m.id);n++;}if(n)how.set(m.id,by);};
   // 2026-12-27 What both a turntable and the axis standing on it name goes with the axis: the innermost first (by how many of the lists a joint is named in). The outer one took it, whichever came first in the design, and the barrel of such a gun never rose.
@@ -26850,7 +26862,7 @@ const Motion=(()=>{
   const f=sub(l.f,mul(n,dot(l.f,n)));if(!(len(f)>.2))return;l.f=norm(f);l.a=norm(cross(n,l.f));const up=on?.a||[0,1,0];if(dot(l.a,up)<0)l.a=mul(l.a,-1);
  }
  function rig(ship,wheels=false){
-  const rolls=wheels?wheelSet(ship):[],kicks=(ship?.fits||[]).filter(f=>f.fire?.recoil&&!f.surfaceUnplaced&&FITS[f.k]?.fixed&&craftLaserRule(f));if(!ship?.parts?.some(isMoverPart)&&!kicks.length&&!rolls.length)return null;const own=owners(ship),kept=new Map(),box=p=>{let b=kept.get(p.id);if(!b)kept.set(p.id,b=partAABB(p));return b;},{parent,depth,of}=chain(ship,own,box),{movers}=own,order=movers.map((_,i)=>i).sort((a,b)=>depth[a]-depth[b]||movers[a].id-movers[b].id),slot=new Map(order.map((m,i)=>[m,i])),fits=new Map((ship.fits||[]).map(f=>[f.id,f])),byId=new Map(ship.parts.map(p=>[p.id,p])),gun=id=>FITS[fits.get(id)?.k]?.cat==='w';
+  const rolls=wheels?wheelSet(ship):[],kicks=(ship?.fits||[]).filter(f=>f.fire?.recoil&&!f.surfaceUnplaced&&FITS[f.k]?.fixed&&craftLaserRule(f));if(!ship?.parts?.some(isMoverPart)&&!kicks.length&&!rolls.length)return null;const own=owners(ship,wheels?new Set(turners(ship).flatMap(t=>[...t.parts,...t.fits])):null),kept=new Map(),box=p=>{let b=kept.get(p.id);if(!b)kept.set(p.id,b=partAABB(p));return b;},{parent,depth,of}=chain(ship,own,box),{movers}=own,order=movers.map((_,i)=>i).sort((a,b)=>depth[a]-depth[b]||movers[a].id-movers[b].id),slot=new Map(order.map((m,i)=>[m,i])),fits=new Map((ship.fits||[]).map(f=>[f.id,f])),byId=new Map(ship.parts.map(p=>[p.id,p])),gun=id=>FITS[fits.get(id)?.k]?.cat==='w';
   const laser=id=>{const k=fits.get(id)?.k;return !!(CRAFT_LASER_GEOMETRY[k]&&FITS[k]?.fixed);},pointed=ids=>{const l=ids.filter(laser);return l.length?l:ids.filter(gun);};/* what a mount points at the target: its fixed lasers. Turrets turn and missiles steer by themselves; they say where it looks only when no laser does */
   const links=order.map((m,i)=>{const p=movers[m];return {id:p.id,kind:p.k==='actuator'?'joint':p.k==='strut'?'strut':'mount',parent:parent[m]<0?-1:slot.get(parent[m]),o:p.c.slice(),parts:[p.id,...of[m].map(q=>q.id)],fits:[...own.fit].filter(([,o])=>o===p.id).map(([id])=>id),how:own.how.get(p.id)||null};});
   const kids=links.map(()=>[]);links.forEach((l,i)=>{if(l.parent>=0)kids[l.parent].push(i);});const beyond=i=>[i,...kids[i].flatMap(beyond)],num=(v,d)=>Number.isFinite(v)?v:d,mean=l=>mul(l.reduce(add,[0,0,0]),1/l.length);
@@ -26884,6 +26896,13 @@ const Motion=(()=>{
   {const B=ship.parts.filter(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&isShapePart(p)).map(box);if(B.length){const a=Math.min(...B.map(b=>b[0])),e=Math.max(...B.map(b=>b[3])),d=(e-a)/8,k=[];for(let i=0;i<8;i++){const l=B.filter(b=>b[3]>a+i*d+1e-6&&b[0]<a+(i+1)*d-1e-6);if(l.length)k.push([a+(i+.5)*d,Math.min(...l.map(b=>b[1]))]);}out.keel=[[a,k[0][1]],...k,[e,k[k.length-1][1]]];}}
   if(out.legs.length<2)out.why=flat?'axis':out.legs.length?'one':'ground';else if(ship.parts.some(p=>!legParts.has(p.id)&&!p.surfaceUnplaced&&box(p)[1]<=floor))out.why='other';
   if(out.why&&rolls.length)rollOf(ship,out,box);return out;
+ }
+ // 2026-12-31 The joints that the S-foils turn or that keep level (isTurnJoint): [{id, o: a point of the axis, a: the axis, shut, level, parts, fits: all that turns with it}]. One that stands on another joint stays with that one.
+ function turners(ship){
+  if(!ship?.parts?.some(isTurnJoint))return [];const L=rig(ship)?.links||[],byId=new Map(ship.parts.map(p=>[p.id,p])),out=[];
+  L.forEach((l,i)=>{const p=l.kind==='joint'&&l.parent<0?byId.get(l.id):null;if(!isTurnJoint(p))return;const m=normalizeMotion(p.k,p.motion)||{},on=L.filter((q,j)=>{for(let k=j;k>=0;k=L[k].parent)if(k===i)return true;return false;}),parts=on.flatMap(q=>q.parts),fits=on.flatMap(q=>q.fits);
+   if(parts.length+fits.length>1)out.push({id:p.id,o:l.o.slice(),a:l.a.slice(),shut:m.shut||0,level:!!m.level,parts:[...new Set(parts)],fits:[...new Set(fits)]});});
+  return out;
  }
  // ---- landing gear ----
  // 2026-12-27 {low: the lowest point of the hull, high: its highest, len, legs: [{links: the struts of one leg from the hull to its foot, side: struts beside the last one that stand on the same foot, down: how much of a metre run out goes straight
@@ -27346,7 +27365,7 @@ const Motion=(()=>{
  }
  // Why no walker comes of a rig (WALK_WHY): what the rig says itself, a leg with a single hinge, or joints that turn too little.
  const whyNot=rig=>rig?.why||(rig?.legs?.some(l=>l.hinges.length<2)?'knee':'range');
- return Object.freeze({gearState,gearHull,RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
+ return Object.freeze({gearState,gearHull,RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,turners,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
 })();
 // What the joints and mounts among src ({parts, fits}: some of the design's, or copies under their numbers) move by way of the edit group they stand in, as lists to write down where that group does not come along
 // (whole: it does, if all of it is there): a Map from the number of the joint to {parts, fits}.
@@ -27943,7 +27962,7 @@ return {realBolt,SKY_SHOT,skyShotScale,skyShotAim,skyShotGuns,skyShotKey,skyShot
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
  gunCanPoint, gunLine, setGunLine, pointGun, gunCanMount, gunTurntable, gunTurntableTemplate, gunSetOf,gunSetLine,turretLine, gunSetFollow,gunCarryLine, turnGunSet, GUN_SET,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, DISTRICTS, DISTRICT_KINDS, placeRand, districtDefaults, normalizeDistricts, districtShapeKey, districtSquares, districtMap, districtGun, districtPlace, districtGone, districtDraw, districtShare, districtReport, configureDistricts, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
-  newShip, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingFit, landingRecord, landingStats, HOOP, isHoopWheel, isRoundPart, isGearPart, isMoverPart, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
+  newShip, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingFit, landingRecord, landingStats, HOOP, isHoopWheel, isRoundPart, isGearPart, isMoverPart, isTurnJoint, turnPose, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,withHeldTexts,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,PLACEMENT_SHAPE_CODES,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,

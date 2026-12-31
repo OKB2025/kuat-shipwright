@@ -7112,12 +7112,22 @@ Renderer.prototype.prepareFleet=function(key,ship){
 };
 // Rigid S-foil articulation uses the original design coordinates, including a custom hinge.
 // The same transform is used by the renderers and by the trial's weapon aiming code.
+// 2026-12-31 foil.turn: something else that turns with them (Core Motion.turners: a cockpit, a gun); its d is how many degrees it has turned (turnAngle).
 function foilTransform(foil,d){
- const fraction=Number.isFinite(d)?C.clamp(d,0,1):1,a=((foil.stow??0)-(foil.open??15))*(1-fraction)*(foil.sg??1)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),axis=foil.axis||'x';
+ const fraction=Number.isFinite(d)?C.clamp(d,0,1):1,a=(foil.turn?Number.isFinite(d)?d:0:((foil.stow??0)-(foil.open??15))*(1-fraction)*(foil.sg??1))*Math.PI/180,c=Math.cos(a),s=Math.sin(a),axis=foil.axis||'x';
  const rot=Array.isArray(axis)?[[1,0,0],[0,1,0],[0,0,1]].flatMap(e=>C.rotAxis(axis,a,e)):axis==='y'?[c,0,-s,0,1,0,s,0,c]:axis==='z'?[c,s,0,-s,c,0,0,0,1]:[1,0,0,0,c,s,0,-s,c],pivot=foil.pivot||[0,0,0];
  const direction=v=>mat3Point(rot,v),point=v=>C.add(pivot,direction(C.sub(v,pivot)));
  return {rot,point,direction};
 }
+// 2026-12-31 (docs/foil-turning-parts-2026-12-31.md) How far a joint has turned (degrees) that goes with the S-foils (shut: folded; between them as they stand, all of them together) or keeps level: the turn about its axis that brings the design's
+// up nearest to `up` for a craft that lies as rot. Where the axis points along `up` nothing is upright: it stays as it was (was).
+function shutAngle(foil,foils,ds){let n=0,d=0;for(const f of foils||[])if(!f.turn&&!f.land){const v=ds?.[f.id];n++;d+=Number.isFinite(v)?C.clamp(v,0,1):1;}return n?foil.shut*(1-d/n):0;}
+function levelAngle(foil,rot,up=[0,1,0],was=0){
+ const a=foil.axis,l=[0,1,2].map(i=>rot[i*3]*up[0]+rot[i*3+1]*up[1]+rot[i*3+2]*up[2]),flat=v=>C.sub(v,C.mul(a,C.dot(v,a))),u=flat([0,1,0]),v=flat(l);if(C.len(u)<.1||C.len(v)<.08)return was;return Math.atan2(C.dot(C.cross(u,v),a),C.dot(u,v))*180/Math.PI;
+}
+function turnAngle(foil,foils,ds,rot,up){return foil.level?rot?levelAngle(foil,rot,up):0:shutAngle(foil,foils,ds);}
+// What foilTransform needs for one of a unit's: the share it is open or, for what turns with them, the degrees: those the unit says, or as its S-foils and the way it lies have it.
+function foilOf(asset,unit,foil){const d=unit.foils?.[foil.id];return !foil.turn||Number.isFinite(d)?d:unit.wreck||unit.dead?0:turnAngle(foil,asset.foils,unit.foils,unit.rot||yawMatrix(unit.yaw||0),unit.up);}
 // Rotate the original fitting geometry about the same hinge as the trial model.
 function meshFoilFitPreview(ship, groups, fraction) {
   const previewFits = new Geo(64), previewRefFits = new Geo(64);
@@ -7156,7 +7166,7 @@ function gunLevels(asset){
 function stillTurrets(model){return model?._still||(model?model._still=(model.guns||[]).map(t=>({mesh:t.mesh,pivot:t.pivot,restPivot:t.pivot,rot:MAT3_I,still:true})):[]);}
 function fleetTurretList(asset,unit){
  const still=unit.only&&!unit.only.includes(-1)?[]:stillTurrets(asset);if(unit.turrets)return !still.length?unit.turrets:unit.turrets.length?[...unit.turrets,...still]:still;/* the list a unit brings is of those that turn: a ship that dies brings an empty one */if(!asset.surfaceTurrets)return still;
- return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,unit.foils?.[foil.id]):t.link!=null&&unit.links?linkTransform(unit.links[t.link]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return [...(t.baseMesh?[part(t.baseMesh,t.basePivot)]:[]),...(t.bodyMesh?[part(t.bodyMesh,t.bodyPivot)]:[]),part(t.mesh,t.pivot)];});
+ return (asset.turrets||[]).filter(t=>t.mesh).flatMap(t=>{const foil=asset.foils?.find(f=>f.id===t.foilId),X=foil?foilTransform(foil,foilOf(asset,unit,foil)):t.link!=null&&unit.links?linkTransform(unit.links[t.link]):null,part=(mesh,pivot)=>({mesh,pivot:X?X.point(pivot):pivot,restPivot:pivot,rot:X?X.rot:MAT3_I});return [...(t.baseMesh?[part(t.baseMesh,t.basePivot)]:[]),...(t.bodyMesh?[part(t.bodyMesh,t.bodyPivot)]:[]),part(t.mesh,t.pivot)];});
 }
 // ---------- links: what joints and traverse mounts move (Core.Motion) ----------
 // 2026-12-24 (user「実際にこうやって動かされるAT-ATとできるように各パーツを実装して」): the model keeps one mesh for each kind; a link is a set of index spans of those meshes.
@@ -7186,22 +7196,22 @@ function linkBounds(asset,set){
 }
 function mat3Point(R,v){return [R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];}
 function fleetFoilPose(asset,unit,foil,center=asset.center){
- const T=foilTransform(foil,unit.foils?.[foil.id]),R=unit.rot||yawMatrix(unit.yaw||0),sx=unit.stretch||1,S=[sx,0,0,0,1,0,0,0,1],p=foil.pivot;
+ const T=foilTransform(foil,foilOf(asset,unit,foil)),R=unit.rot||yawMatrix(unit.yaw||0),sx=unit.stretch||1,S=[sx,0,0,0,1,0,0,0,1],p=foil.pivot;
  const offset=mat3Point(R,[p[0]*sx-center[0],p[1]-center[1],p[2]-center[2]]);
  return {off:C.add(unit.pos,offset),center:p,rot:mat3Mul(R,mat3Mul(S,T.rot))};
 }
 // 2026-12-28 The wings of a unit as they stand on their hinges, for the light's map (a unit asks for it: foilShade): {own: every mesh that moves, list: [{id, own, model}], box: the design's own with them in it, at: the pose, folded}.
 function foilShade(asset,unit){
- const own=new Set(),box=asset.bounds.slice(),list=asset.foils.map(f=>{const T=foilTransform(f,unit.foils?.[f.id]),R=T.rot,t=T.point([0,0,0]),mine=new Set(f.meshes);for(const n of f.meshes){own.add(n);const b=asset.meshes[n]?.bb;if(b)for(let k=0;k<8;k++){const q=T.point([b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]);for(let i=0;i<3;i++){box[i]=Math.min(box[i],q[i]);box[i+3]=Math.max(box[i+3],q[i]);}}}
-  return {id:f.id,own:mine,model:[R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,t[0],t[1],t[2],1]};}),at=asset.foils.map(f=>(unit.foils?.[f.id]??1).toFixed(3)).join();
- return {own,list,box,at,folded:asset.foils.every(f=>unit.foils?.[f.id]===(f.land?0:1))};
+ const own=new Set(),box=asset.bounds.slice(),list=asset.foils.map(f=>{const T=foilTransform(f,foilOf(asset,unit,f)),R=T.rot,t=T.point([0,0,0]),mine=new Set(f.meshes);for(const n of f.meshes){own.add(n);const b=asset.meshes[n]?.bb;if(b)for(let k=0;k<8;k++){const q=T.point([b[k&1?3:0],b[k&2?4:1],b[k&4?5:2]]);for(let i=0;i<3;i++){box[i]=Math.min(box[i],q[i]);box[i+3]=Math.max(box[i+3],q[i]);}}}
+  return {id:f.id,own:mine,model:[R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,t[0],t[1],t[2],1]};}),at=asset.foils.map(f=>(foilOf(asset,unit,f)??1).toFixed(3)).join();
+ return {own,list,box,at,folded:asset.foils.every(f=>f.turn?!foilOf(asset,unit,f):unit.foils?.[f.id]===(f.land?0:1))};
 }
 // 2026-12-26 A flap door's leaf at an opening of 0 … 1, as Core.flapPoint turns its points: its normals turn with it. T: the same as a matrix in the model's own frame, for the light's map.
 function flapPose(place,flap,opening){
  const at=v=>C.flapPoint(v,{...flap,u0:0,ax0:0},opening),D=[...at([1,0,0]),...at([0,1,0]),...at([0,0,1])],p=[0,0,0];p[flap.u]=flap.u0;p[flap.ax]=flap.ax0;const t=C.sub(p,mat3Point(D,p));
  return {off:C.add(place.off,mat3Point(place.rot,C.sub(p,place.center))),center:p,rot:mat3Mul(place.rot,D),T:[D[0],D[1],D[2],0,D[3],D[4],D[5],0,D[6],D[7],D[8],0,...t,1]};
 }
-function fleetFoilMoving(asset,unit){return (asset.foils||[]).some(f=>Math.abs(((f.stow??0)-(f.open??15)))*(1-(Number.isFinite(unit.foils?.[f.id])?C.clamp(unit.foils[f.id],0,1):1))>1e-8);}
+function fleetFoilMoving(asset,unit){return (asset.foils||[]).some(f=>f.turn?Math.abs(foilOf(asset,unit,f))>1e-6:Math.abs(((f.stow??0)-(f.open??15)))*(1-(Number.isFinite(unit.foils?.[f.id])?C.clamp(unit.foils[f.id],0,1):1))>1e-8);}
 // The box of what no link moves, as built (the body a walker's legs carry): null when every part of the model moves.
 function bodyBox(geometry){
  if(geometry._bodyBox!==undefined)return geometry._bodyBox;const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
@@ -7452,6 +7462,7 @@ function fleetGeometry(ship,opts){
  if(sliding&&model.hull.assembly)C.hullGeo(model)/* 2026-12-30 a design made of parts alone has no hull mesh (meshHull) that would open its parts at the hatches: the door stood there still, behind its open leaf */;
  const meshes={},b=shipBounds(ship),center=Array.isArray(opts?.center)&&opts.center.length===3&&opts.center.every(Number.isFinite)?opts.center.slice():[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],doors=[],rays=[],put=(name,geo,tex,emi,stand)=>{meshes[name]={geo,tex,emi,...(stand?{stand}:{})};};
  const owners=new Map(),foils=model.parts.filter(C.isFoil).map((wing,i)=>{const members=C.wingMembers(model,wing),frame=C.foilFrame(model,wing),partIds=[],fitIds=[];for(const p of [wing,...members.structs,...members.parts])if(!owners.has(p.id)){owners.set(p.id,i);partIds.push(p.id);}for(const f of members.fits)if(!owners.has(f.id)){owners.set(f.id,i);fitIds.push(f.id);}return {id:wing.id,pivot:frame.pv,axis:frame.ax,sg:frame.sg,open:wing.wing.open,stow:wing.wing.stow,T:wing.wing.T,...(wing.wing.land?{land:true}:{}),partIds,fitIds,meshes:[],kinds:{},glow:[]};});
+ for(const t of C.Motion?.turners?.(ship)||[]){const mine=ids=>ids.filter(id=>!owners.has(id)&&owners.set(id,foils.length));foils.push({id:t.id,pivot:t.o,axis:t.a,turn:true,shut:t.shut,...(t.level?{level:true}:{}),partIds:mine(t.parts),fitIds:mine(t.fits),meshes:[],kinds:{},glow:[]});}/* 2026-12-31 what turns with the S-foils, or keeps level */
  if(model.surfaces?.patches?.length&&typeof C.surfacePatches==='function'){const patches=new Map(C.surfacePatches(model).map(p=>[p.id,p]));for(const [kind,list]of [['part',model.parts],['fit',surfaceRenderFits(model)]])for(const q of list){const host=patches.get(q.surfacePatch)?.host,owner=/^p\d+$/.test(host||'')?owners.get(+host.slice(1)):null;if(owner==null||owners.has(q.id))continue;owners.set(q.id,owner);foils[owner][kind==='part'?'partIds':'fitIds'].push(q.id);}}
  for(const row of surfaceVisualPlan(model)){const owner=/^p\d+$/.test(row.host)?owners.get(+row.host.slice(1)):null;if(owner==null)continue;for(const item of row.devices){if(owners.has(item.id))continue;owners.set(item.id,owner);foils[owner].partIds.push(item.id);}}
  // 2026-12-24 what each joint and traverse mount moves (Core.Motion.rig), with the devices that stand on it. A part of an S-foil stays with its foil.
@@ -7468,7 +7479,7 @@ function fleetGeometry(ship,opts){
  }
  for(const launcher of launchers||[]){const owner=owners.get(launcher.id);if(owner!=null)launcher.foilId=foils[owner].id;else if(carried.has(launcher.id))launcher.link=carried.get(launcher.id);}
  if(links)linkSpans(decalRanges,carried,linkSpans(ranges,carried,links));
- const eyes=trial?trialEyes(ship,b,meshes,carried):null,plated=partPlating(ship);const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);const q=plated.get(+id);if(q)l.plate=q;return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
+ const eyes=trial?trialEyes(ship,b,meshes,carried,foils):null,plated=partPlating(ship);const parts_=[...new Set([...Object.keys(ranges),...Object.keys(decalRanges)])].map(id=>{const l={id:+id,spans:{}};for(const [n,s,c] of [...(ranges[id]||[]),...(decalRanges[id]||[])])if(c>0)(l.spans[n]||(l.spans[n]=[])).push([s,c]);const q=plated.get(+id);if(q)l.plate=q;return l;});splitFoilGeometry(meshes,ranges,foils,owners,[...(links||[]),...parts_]);
  if(links)for(const t of turrets||[])if(t.link!=null&&t.mesh)for(const l of [t,t.lod,t.lod?.min])for(const n of [l?.mesh,l?.bodyMesh,l?.baseMesh])if(meshes[n]?.geo?.ni)links[t.link].spans[n]=[[0,meshes[n].geo.ni]];
  for(const l of links||[])for(const name in l.spans){const g=standingGeo(meshes[name]);if(!g?.ni){delete l.spans[name];continue;}if(GUN_NEW.test(name))continue;const q=l.box||(l.box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);for(const [s,n]of l.spans[name])for(let i=s;i<s+n;i++)for(let a=0,v=g.idx[i]*3;a<3;a++){const x=g.pos[v+a];if(x<q[a])q[a]=x;if(x>q[a+3])q[a+3]=x;}}
  const glowOwners=new Int32Array(parts.glow.length);for(const [id,[start,count]] of Object.entries(parts.glowRanges||{})){const owner=owners.get(Number(id));if(owner!=null)glowOwners.fill(owner+1,start,start+count);else if(carried.has(+id))glowOwners.fill(-1-carried.get(+id),start,start+count);}
@@ -7673,11 +7684,11 @@ function meshTopsAt(meshes,names,xs,z){
  return top;
 }
 // carried: the link (Core.Motion) a part or fitting goes with; an eye in a head that turns moves with it (link).
-function trialEyes(ship,b,meshes,carried){
- const goes=id=>carried?.has(id)?{link:carried.get(id)}:{};
+function trialEyes(ship,b,meshes,carried,foils){
+ const turned=new Map((foils||[]).filter(f=>f.turn).flatMap(f=>f.partIds.map(id=>[id,f.id]))),goes=id=>carried?.has(id)?{link:carried.get(id)}:turned.has(id)?{foilId:turned.get(id)}:{};
  // A seat that nobody named goes with the structure it is in (the smallest one round it): taps on the outside of a head choose its shell alone.
- const rides=p=>{if(!carried?.size||carried.has(p.id))return goes(p.id);let on=null,least=Infinity;for(const q of ship.parts){if(!C.isShapePart(q)||q.surfaceUnplaced)continue;const b=C.partAABB(q);if(![0,1,2].every(i=>p.c[i]>=b[i]&&p.c[i]<=b[i+3]))continue;const v=(b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]);if(v<least){least=v;on=q;}}return on?goes(on.id):{};};
- const L=Math.max(.01,b[3]-b[0]),seat=ship.parts.filter(p=>p.k==='cockpit').sort((p,q)=>q.c[0]-p.c[0])[0],HULL=['hull','refHull'],SHELL=[...HULL,'struct','refStruct','plate'],z=(b[2]+b[5])/2,craft=C.isCraft(ship),near=C.clamp(L*.004,.1,6);
+ const rides=p=>{if(!carried?.size&&!turned.size||carried?.has(p.id)||turned.has(p.id))return goes(p.id);let on=null,least=Infinity;for(const q of ship.parts){if(!C.isShapePart(q)||q.surfaceUnplaced)continue;const b=C.partAABB(q);if(![0,1,2].every(i=>p.c[i]>=b[i]&&p.c[i]<=b[i+3]))continue;const v=(b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2]);if(v<least){least=v;on=q;}}return on?goes(on.id):{};};
+ const L=Math.max(.01,b[3]-b[0]),seat=ship.parts.filter(p=>p.k==='cockpit').sort((p,q)=>turned.has(q.id)-turned.has(p.id)/* 2026-12-31 the seat that is kept upright is the pilot's */||q.c[0]-p.c[0])[0],HULL=['hull','refHull'],SHELL=[...HULL,'struct','refStruct','plate'],z=(b[2]+b[5])/2,craft=C.isCraft(ship),near=C.clamp(L*.004,.1,6);
  let cockpit=null,bridge=null,top=null;
  // A canopy standing proud of the hull puts the eye on top of it (clear of the hull and the canopy's own
  // frame); a cockpit sunk in the hull (a TIE's ball) looks out through it, the hull's inside being unseen.
@@ -8112,7 +8123,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  const gp=[],gc=[],gs=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.wreck||(u.stretch||1)>1.05)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;
   const t=fleetEngineOutput(u);if(!(t>0))continue;
   const R=u.rot||yawMatrix(u.yaw||0),rgb=C.engineGlowRGB(a.engine),al=Math.round(240*t),sk=5*t,pl=t;
-  for(const group of [{glow:a.glow},...(a.foils||[]).map(f=>({glow:f.glow,T:foilTransform(f,u.foils?.[f.id])})),...(a.links||[]).filter(l=>l.glow?.length).map(l=>({glow:l.glow,T:linkTransform(u.links?.[a.links.indexOf(l)])}))]){const aft=mat3Point(R,group.T?group.T.direction([-1,0,0]):[-1,0,0]);for(let i=0;i<(group.glow||[]).length;i+=4){const p=group.glow.slice(i,i+3),q=group.T?group.T.point(p):p,x=q[0]-a.center[0],y=q[1]-a.center[1],z=q[2]-a.center[2],px=u.pos[0]+R[0]*x+R[3]*y+R[6]*z,py=u.pos[1]+R[1]*x+R[4]*y+R[7]*z,pz=u.pos[2]+R[2]*x+R[5]*y+R[8]*z,sz=group.glow[i+3];
+  for(const group of [{glow:a.glow},...(a.foils||[]).map(f=>({glow:f.glow,T:foilTransform(f,foilOf(a,u,f))})),...(a.links||[]).filter(l=>l.glow?.length).map(l=>({glow:l.glow,T:linkTransform(u.links?.[a.links.indexOf(l)])}))]){const aft=mat3Point(R,group.T?group.T.direction([-1,0,0]):[-1,0,0]);for(let i=0;i<(group.glow||[]).length;i+=4){const p=group.glow.slice(i,i+3),q=group.T?group.T.point(p):p,x=q[0]-a.center[0],y=q[1]-a.center[1],z=q[2]-a.center[2],px=u.pos[0]+R[0]*x+R[3]*y+R[6]*z,py=u.pos[1]+R[1]*x+R[4]*y+R[7]*z,pz=u.pos[2]+R[2]*x+R[5]*y+R[8]*z,sz=group.glow[i+3];
    gp.push(px,py,pz);gc.push(rgb[0],rgb[1],rgb[2],al);gs.push(sz*sk);
    for(let j=1;j<=4;j++){const d=sz*j*3.2*pl;gp.push(px+aft[0]*d,py+aft[1]*d,pz+aft[2]*d);gc.push(rgb[0],rgb[1],rgb[2],Math.round(235*pl*(1-.18*j)));gs.push(sz*sk*(1-.17*j));}}}}
  // User request 2026-11-16「ある程度遠くからでも艦が見えるように」: a ship too small to model (under 2.2 px), or beyond the far
@@ -9385,6 +9396,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {linkSpans, keepFits, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {shutAngle, levelAngle, turnAngle, foilOf, linkSpans, keepFits, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 
