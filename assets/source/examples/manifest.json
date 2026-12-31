@@ -289,6 +289,18 @@
    "source_sha256": "b214820f3826177897df10c50b40850b9f262ff4fc4a4b63643aec48bc4f7610",
    "source_bytes": 291588
   },
+  "deathstar": {
+   "file": "assets/source/examples/deathstar.json.gz",
+   "gzip_sha256": "f8e1be7920b9e87eb1ea49b135ded17094fedf653d5efd053626832ac8f2f8db",
+   "source_sha256": "0e6050914e050e06d0b2d1b8f30e5b03748cf322bd21371eeb4f2fece4249395",
+   "source_bytes": 1460414
+  },
+  "deathstar_guns": {
+   "file": "assets/source/examples/deathstar_guns.json.gz",
+   "gzip_sha256": "9585173c2a483e9b41179085d29c44dc7803b22308cb3570a9b27bae9e7992e7",
+   "source_sha256": "f102510e7939a948bee5af61e2b45d87a162dd550c7937377d5de173a9b8c7f3",
+   "source_bytes": 1573220
+  },
   "defender_cruiser": {
    "file": "assets/source/examples/defender_cruiser.json.gz",
    "gzip_sha256": "998f7d1f0f72284b91a793523a904ea04fa7ffeca21e98b20403bf73f4058450",
@@ -300,6 +312,12 @@
    "gzip_sha256": "eb7d398dc340f2c921c6e0ef9971a68f1669dd80ccb08d75b8947b68d9acf02c",
    "source_sha256": "5445a26827a11b298906b3b3b783aca689ce84f294cd420e682d3900cfd3d570",
    "source_bytes": 1506703
+  },
+  "diamond": {
+   "file": "assets/source/examples/diamond.json.gz",
+   "gzip_sha256": "408f43c5195c65fbde3940ac4a9f0d75f3aa8b7fe452da1920b2916688bd0f16",
+   "source_sha256": "ca69c3b3f1f43d35725cc277a608a45f24ae5eae78759f08f715e0b64e99d886",
+   "source_bytes": 536147
   },
   "dominator": {
    "file": "assets/source/examples/dominator.json.gz",
@@ -342,6 +360,18 @@
    "gzip_sha256": "64216c6219fed95f8f754c4a7109b2f1001fcc1c7521650b9f0884fcffe6b075",
    "source_sha256": "c788c94d2518b3d64f0ce2d1b6967458e30c4e8b3d9bccb1f81e8c13ef097c24",
    "source_bytes": 414254
+  },
+  "e_wing": {
+   "file": "assets/source/examples/e_wing.json.gz",
+   "gzip_sha256": "ca912964ef9823ee6f4dcc108976d374eaf4ab018e80522e79cc9196fed3421f",
+   "source_sha256": "525fc5c7a6c7d59d41da528fd79f84f3d18577a8fa22fcc43f486069d2dbc430",
+   "source_bytes": 192286
+  },
+  "endurance": {
+   "file": "assets/source/examples/endurance.json.gz",
+   "gzip_sha256": "91f7e59d212ed2bd7783e23a1d5dc1683e899b544f6e9b9b5ec941986204a64d",
+   "source_sha256": "80d080a8011a739eb09dd6a9ccef5eac776ea27a231ee4c24698901590f1c63a",
+   "source_bytes": 953891
   },
   "enforcer": {
    "file": "assets/source/examples/enforcer.json.gz",
@@ -691,6 +721,12 @@
    "source_sha256": "89c897664662f51df132efa2683e5b0064b2e4a59e214bda7f080a01e8926a5d",
    "source_bytes": 1359023
   },
+  "mg100_starfortress": {
+   "file": "assets/source/examples/mg100_starfortress.json.gz",
+   "gzip_sha256": "fab0480c14da5ffd3028fb99c0ab733a7f6a0912838b80ed18c7cca791f084d9",
+   "source_sha256": "83308b1c8507adc99aa33811502fcf8979c3709dbeec3584ecdcf3f370c05cef",
+   "source_bytes": 593796
+  },
   "mon_mothma": {
    "file": "assets/source/examples/mon_mothma.json.gz",
    "gzip_sha256": "9a50f7999237c1fcac9b145e86aa790bb24f1f9c7c551b02df236d879f0b48af",
@@ -873,9 +909,9 @@
   },
   "starhawk": {
    "file": "assets/source/examples/starhawk.json.gz",
-   "gzip_sha256": "4710129c542fc93e85c6bb4849bffeeca8900790fa93d38abac720dec42cb497",
-   "source_sha256": "59893285f3490022906f6248beee0527f9e49905fa978c49fdd744a9800f68bb",
-   "source_bytes": 1677586
+   "gzip_sha256": "b0e911cf51c9b136a63b8df3ea166ff347d852c8fada6315d5467a788083c758",
+   "source_sha256": "b775b2d9ab720de8a861f238f88c165b79bbab1eec44d26beb1a1a241535f870",
+   "source_bytes": 1667702
   },
   "starspeeder_1000": {
    "file": "assets/source/examples/starspeeder_1000.json.gz",
@@ -912,6 +948,18 @@
    "gzip_sha256": "14049630f233914d562bfce300446ae99a5eb450b2bf526a77190799dd4c0d81",
    "source_sha256": "85cff5b83ced9424fc16686abb0e986f2d300e1cbfc009bc56298aca82cafd1c",
    "source_bytes": 353052
+  },
+  "t70_x_wing": {
+   "file": "assets/source/examples/t70_x_wing.json.gz",
+   "gzip_sha256": "ccab83136c74d42d5d543de20fa99160ebbcaa4b1af05999afdfb83740cdc554",
+   "source_sha256": "664cda355932159afaa8ea7074aca4dc05945b1d6352f6c5b39ab0b8b40c5c3d",
+   "source_bytes": 373019
+  },
+  "t85_x_wing": {
+   "file": "assets/source/examples/t85_x_wing.json.gz",
+   "gzip_sha256": "14a8278939b8183710da1fd7275f0333d3348e82a27fec9961f9c45ea37dc1c6",
+   "source_sha256": "e8358223b184cb1f4af03a1b6560bf5443c4d06a49a94bc2e15756f9a4c32af1",
+   "source_bytes": 386037
   },
   "tector": {
    "file": "assets/source/examples/tector.json.gz",
@@ -984,6 +1032,12 @@
    "gzip_sha256": "dc7b76c7d397f3b33917f295c873f3d7a256bbea668b6941d36d778eea83a75e",
    "source_sha256": "6faa9b8e97093784db2efe98ef77807b8ef4182f4e5aa0a6add15a8f7ed39cb8",
    "source_bytes": 186904
+  },
+  "turbulent": {
+   "file": "assets/source/examples/turbulent.json.gz",
+   "gzip_sha256": "bef87863210dca72bc76af988cec815ea8dd74506586f71e9ef30c7eb3fdf9c4",
+   "source_sha256": "143d8525b968ec01e0b11ffa92aa8caf15b50d1914d629fcb39cc6e1cda5140b",
+   "source_bytes": 829481
   },
   "tx_130": {
    "file": "assets/source/examples/tx_130.json.gz",

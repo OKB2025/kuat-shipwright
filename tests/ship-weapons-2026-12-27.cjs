@@ -8,7 +8,7 @@ const asset=k=>C.REFERENCE_ASSETS[C.FITS[k].asset],house=a=>a.turretCompartment.
 const hull=()=>{const s=C.newShip({L:400,W:200,H:160,plan:'rect',sec:'rect',bowW:1,bowH:1,stern:1},'構造の砲');s.parts=[];s.fits=[];s.nextId=1;return s;};
 const place=(s,k,wall=C.FITS[k].wallOnly)=>wall?C.placeFit(s,k,[200,80,100],[0,0,1],0,false):C.placeFit(s,k,[200,160,0],[0,1,0],0,false);
 // barrels, TT a shot, what it is
-const GUNS={quadL200MT:[4,2e-4,'pd'],ciws8:[8,1e-6,'pd'],singleL500MT:[1,5e-4],twinL500MT:[2,5e-4],twinL20GT:[2,.02],twin1:[2,1],triple10:[3,10],oct70:[8,70],twin240:[2,240],triple240:[3,240],triple320:[3,320],ionL500MT:[2,5e-4,'ion'],ionM200GT:[2,.2,'ion'],ionH70:[2,70,'ion'],side200x4:[4,.2,'wall'],side5x3:[3,5,'wall']};
+const GUNS={quadL200MT:[4,2e-4,'pd'],ciws8:[8,1e-6,'pd'],singleL500MT:[1,5e-4],twinL500MT:[2,5e-4],twinL20GT:[2,.02],twin1:[2,1],triple10:[3,10],oct70:[8,70],twin240:[2,240],triple240:[3,240],triple320:[3,320],ionL500MT:[2,5e-4,'ion'],ionM200GT:[2,.2,'ion'],ionH70:[2,70,'ion'],side200x4:[4,.2,'wall'],side5x3:[3,5,'wall'],case720:[1,720,'wall']/* 2026-12-31 the Starhawk's bow casemate */};
 
 // The converter needs numpy, which the test machines of GitHub do not have (the R24 sheet's own check is a known failure there for it). Where it is missing,
 // what can be told without it still is: the drawing is what its script makes, and every model names the very drawing it was converted from and its own group.
@@ -26,7 +26,7 @@ test('the source is an ordinary design of structures alone, a group for each gun
  const top=d.groups.filter(g=>/^W\d\d　/.test(g.name||''));assert.equal(top.length,KEYS.length);
 });
 
-test('sixteen guns with the barrels and shots asked for, in the weapon list and in both languages',()=>{
+test('the guns with the barrels and shots asked for, in the weapon list and in both languages',()=>{
  assert.deepEqual(KEYS.slice().sort(),Object.keys(GUNS).sort());
  const app=read('js/app.js'),en=read('js/lang-en.js'),line=app.split('\n').find(l=>l.startsWith('const WEAPONS = ['));assert.ok(line.includes('...(C.STRUCTURE_GUN_KEYS||[])'),'every gun of the list is offered to every design');
  for(const [k,[barrels,bolt,kind='']] of Object.entries(GUNS)){const d=C.FITS[k],a=asset(k);
@@ -36,7 +36,7 @@ test('sixteen guns with the barrels and shots asked for, in the weapon list and 
 });
 
 test('the figures come from the model by the rules of the other guns: barrel length, gunhouse volume, never the look',()=>{
- const base={quadL200MT:'pdQuad01',ciws8:'pdQuad01',singleL500MT:'twin200',twinL500MT:'twin200',twinL20GT:'twin200',twin1:'quad500',triple10:'twin40',oct70:'oct40',twin240:'stl',triple240:'triple175',triple320:'triple175',ionL500MT:'quad40Ion',ionM200GT:'quad40Ion',ionH70:'quad40Ion',side200x4:'quad200',side5x3:'venSide70'};
+ const base={quadL200MT:'pdQuad01',ciws8:'pdQuad01',singleL500MT:'twin200',twinL500MT:'twin200',twinL20GT:'twin200',twin1:'quad500',triple10:'twin40',oct70:'oct40',twin240:'stl',triple240:'triple175',triple320:'triple175',ionL500MT:'quad40Ion',ionM200GT:'quad40Ion',ionH70:'quad40Ion',side200x4:'quad200',side5x3:'venSide70',case720:'utl'};
  for(const k of KEYS){const d=C.FITS[k],a=asset(k),b=C.FITS[base[k]],g=d.gunRule,L=Math.max(...a.barrelCenters.map(q=>q.fullLengthM));
   near(g.r24BarrelM,L,1e-9,k);const ion=d.ion>0,v=(ion?144:180)*(1+Math.sqrt(L/20))*C.MGLT.ms/299.792458/10;near(g.boltMps/1000,v,2e-4,k+' speed');near(g.halfM,(ion?4:5)*g.boltMps,1e-3,k+' reach');
   const ratio=house(a)/house(C.REFERENCE_ASSETS[b.asset]);near((d.machineryMass??d.mass),(b.machineryMass??b.mass)*ratio,1,k+' machinery by the gunhouse volume');}
@@ -59,7 +59,7 @@ test('in a trench row a side battery takes its own width along the wall; the oth
 test('each stands on a deck (the side batteries on a wall alone), is saved and read back, and moves within its own range',()=>{
  for(const k of KEYS){const s=hull(),r=place(s,k),d=C.FITS[k];assert.ok(r.fit,k+' '+r.err);if(d.wallOnly)assert.ok(place(hull(),k,false).err,k+' is no deck gun');
   const l=C.deserialize(plain(C.serialize(s)));assert.equal(l.fits[0].k,k);const g=C.authoredTurretGeometry(l.fits[0]),J=asset(k).jointLimits;assert.equal(g.muzzles.length,d.barrels,k);assert.equal(!!g.housingFixed,!!d.wallOnly,k);
-  near(g.limits.lo,J.lo,1e-9,k);near(g.limits.hi,J.hi,1e-9,k);if(d.wallOnly)near(g.limits.yaw,40*D,1e-9,k);
+  near(g.limits.lo,J.lo,1e-9,k);near(g.limits.hi,J.hi,1e-9,k);if(d.wallOnly)near(g.limits.yaw,(k==='case720'?20:40)*D,1e-9,k);
   // nothing of the elevating part goes under the deck at the lowest aim, fore, aft and abeam
   if(!d.wallOnly){const F=G.fleetGeometry(l,{trial:true}),geo=(G.standingGeo||(m=>m.geo))(F.meshes[F.turrets[0].mesh])/* 2026-12-30 the shape that its type shares, where this gun stands */;for(const yaw of [0,90,180]){const p=C.aimAuthoredTurret(g,yaw*D,g.limits.lo),R=p.rotation;let low=1e9;for(let i=0;i<geo.n;i++){const q=[0,1,2].map(j=>geo.pos[i*3+j]-g.elevationPivot[j]);low=Math.min(low,p.elevationPivot[1]+R[1]*q[0]+R[4]*q[1]+R[7]*q[2]);}assert.ok(low>=l.fits[0].p[1]-.02,`${k} at ${yaw}°: ${(low-l.fits[0].p[1]).toFixed(2)} m`);}}}
 });

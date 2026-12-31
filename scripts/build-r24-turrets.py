@@ -751,9 +751,12 @@ MOUNT_AT_POST = {'02'}
 # The whole gun is turned rigidly (no resting-tilt levelling of the barrels alone): the sheet's up becomes the asset's +x (out of the
 # wall, the wall gun's forward), so the round base is on the back, the wall plane is x = 0 and the barrels keep their angle to the base.
 WALL_BACK = {'29'}
+# 2026-12-31 a casemate (scripts/build-ship-weapons.py W17): the source's own zero is the hull's face, its room lies behind it.
+MOUNT_AT_FACE = set()
 
 
 def mount_plane(number, fixed, trav, elev):
+    if number in MOUNT_AT_FACE: return 0.0
     foot = min(p[1] for V, T, _ in (trav+elev or fixed) for p in V)
     if number in MOUNT_SINK_DISH:
         label, k = MOUNT_SINK_DISH[number]
