@@ -13,7 +13,7 @@ test('the 3D view shows the player\'s own ships and the enemies it holds a fix o
  assert.equal(can({id:'a',side:0,sys:0}),true);assert.equal(can({id:'e1',side:1,sys:0}),true);assert.equal(can({id:'e2',side:1,sys:0}),false);assert.equal(can({id:'e4',side:1,sys:1}),true);
  assert.match(fn('voySpectateNext'),/&& voySpecCan\(u\) &&/);assert.match(fn('voySpectateCmd'),/R\.alive\(u\) && voySpecCan\(u\)\) \{ B\.followSq = null; voySpectateFollow\(u, true\); \}/);
  const draw=fn('spaceDrawUnits'),marks=fn('trialMarkers');
- assert.match(draw,/if\(B\.rts&&B\.spectate&&!voy3DSeen\(u\)\)continue;/,'the ships drawn pass through it');
+ assert.match(draw,/if\(B\.rts&&B\.spectate&&!voy3DSeen\(u\)&&!voyInSight\(u\)\)continue;/,'the ships drawn pass through it; 2026-12-31 (user「敵が突然出現してるように見える」) but one near enough to be seen by eye is there, without mark or name');
  // 2026-12-07 Q-4 (user: カーソルが出てきてなく単に目を凝らせば見えるという話ならそのままで): the estimate mark now also stands in the
  // flown ship's view (B.spectate dropped from the condition; tests/trial-unseen-foe-no-lock-2026-12-07.cjs); the drawn models above keep it.
  assert.match(marks,/if\(B\.rts&&!voy3DSeen\(u\)\/\*[^*]*\*\/\)\{const est=voyContactPos\(u\);if\(est\)items\.push\(\{id:'u'\+u\.id,pos:spaceWorldPos\(est\)/,'a mark without a fix stands at the estimate');
