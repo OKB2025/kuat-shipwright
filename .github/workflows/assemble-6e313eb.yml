@@ -1,65 +1,21 @@
-name: Assemble and verify KUAT data 6e313eb
+name: Run KUAT tests for ea297c3
 on:
   push:
     branches: ['codex/assemble-6e313eb-20261231']
 permissions:
   contents: read
+  actions: write
 jobs:
-  assemble:
+  request:
     if: github.repository == 'OKB2025/kuat-shipwright' && github.run_attempt == 1
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: 171cc3db3d96d600e543986357028b48d901b613
-          persist-credentials: false
-          sparse-checkout: |
-            scripts
-            js
-            data
-            assets/source/examples
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Assemble and check both indexes against their verified Git IDs
-        run: |
-          set -eu
-          node scripts/example-files.cjs --assemble
-          node scripts/build-user-examples.cjs
-          node scripts/example-files.cjs --check
-          node scripts/build-user-examples.cjs --check
-          node scripts/update-asset-manifest.cjs --check
-          test "$(git hash-object data/fleet.js)" = 91c98bf2820fc945ba6e0078ef667b7fe4bfb3bc
-          test "$(git hash-object data/user-examples.js)" = b8189a152e5f2a89dcf235c96d3a3c34997b2757
-      - uses: actions/upload-artifact@v7
-        with:
-          name: generated-indexes
-          path: |
-            data/fleet.js
-            data/user-examples.js
-          retention-days: 1
-  store:
-    needs: assemble
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: generated-indexes
-          path: output
-      - name: Store only the two matching blobs without changing any ref
+      - name: Start the existing all-tests workflow for the verified branch only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for pair in fleet.js:91c98bf2820fc945ba6e0078ef667b7fe4bfb3bc user-examples.js:b8189a152e5f2a89dcf235c96d3a3c34997b2757; do
-            file="output/${pair%:*}"
-            expected="${pair#*:}"
-            test "$(git hash-object --no-filters "$file")" = "$expected"
-            actual=$(gh api -X POST repos/OKB2025/kuat-shipwright/git/blobs -F "content=@$file" -f encoding=utf-8 --jq .sha)
-            test "$actual" = "$expected"
-            echo "$actual"
-          done
+          test "$(gh api repos/OKB2025/kuat-shipwright/git/ref/heads/codex/kuat-retest-627-646-676-688-20261231 --jq .object.sha)" = "ea297c3ae35d26b4b5c6e9ac2772212dee41259a"
+          test "$(gh api repos/OKB2025/kuat-shipwright/git/ref/heads/main --jq .object.sha)" = "0593dfaea80b9d96c1b98a48d65ec6d39b61284a"
+          gh api -X POST repos/OKB2025/kuat-shipwright/actions/workflows/all-tests.yml/dispatches -f ref=codex/kuat-retest-627-646-676-688-20261231
