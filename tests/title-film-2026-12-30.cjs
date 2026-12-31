@@ -11,7 +11,7 @@ class Video {
 }
 function film({calm = false, save = false, av1 = null} = {}) {
   const on = {}, document = {hidden: false, createElement: () => ({}), addEventListener: (t, f) => { on[t] = f; }}, window = {matchMedia: () => ({matches: calm})};
-  vm.runInContext(between(html, 'window.KSFilm = (() => {', "const splashEl = document.getElementById('splash')"), vm.createContext({window, document, navigator: {...(save ? {connection: {saveData: true}} : {}), ...(av1 ? {mediaCapabilities: {decodingInfo: () => Promise.resolve(av1)}} : {})}, console, Set})); return {F: window.KSFilm, document, on};
+  vm.runInContext(between(html, 'window.KSFilm = (() => {', "const splashEl = document.getElementById('splash')"), vm.createContext({window, document, setTimeout, navigator: {...(save ? {connection: {saveData: true}} : {}), ...(av1 ? {mediaCapabilities: {decodingInfo: () => Promise.resolve(av1)}} : {})}, console, Set})); return {F: window.KSFilm, document, on};
 }
 
 test('a film runs without sound and without end, H.264 everywhere, AV1 before it where the device has a circuit for it', async () => {
@@ -40,7 +40,45 @@ test('one film is decoded at a time: the harbour\'s waits until the start screen
 
 test('the harbour waits until the start screen is left', () => {
   const {F} = film(), log = []; F.after(() => log.push('a')); assert.equal(log.length, 0); F.enter(); F.enter(); assert.deepEqual(log, ['a']); F.after(() => log.push('b')); assert.deepEqual(log, ['a', 'b']);
-  assert.match(html, /Promise\.all\(pre\)\.then\(\(\) => \{ if \(!SPL\.gone && splashEl\.isConnected\) window\.KSFilm\.play\(/, 'the film is fetched after the game');
+});
+
+function startFilm(options, deny) {
+  const {F} = film(options), v = new Video(), button = {hidden: true};
+  v.deny = deny;
+  const root = {isConnected: true, querySelector: s => s === '.splash-film video' ? v : s === '.splash-replay' ? button : null};
+  return {F, v, button, retry: F.splash(root)};
+}
+
+test('the splash starts without the game downloads, even if hardware detection never settles', async () => {
+  const start = between(html, "document.body.classList.add('splash-on')", 'let workerReady;');
+  assert.match(start, /window\.KSFilm\?\.splash\(splashEl\)/);
+  assert.doesNotMatch(between(html, 'async function bootFiles(', 'function splashFallback('), /KSFilm\.play/);
+  const {v} = startFilm({av1: new Promise(() => {})});
+  await new Promise(r => setTimeout(r, 200));
+  assert.deepEqual(v.kids.map(s => s.src), ['data/title/film.mp4']);
+  assert.equal(v.paused, false);
+});
+
+test('leaving the splash while probing the codec never starts a late film', async () => {
+  const {F, v} = startFilm({});
+  F.enter();
+  await new Promise(r => setImmediate(r));
+  assert.equal(v.loads, 0);
+});
+
+test('a denied or interrupted splash and a data or motion preference allow an explicit H.264 retry', async () => {
+  for (const [options, denied] of [[{save: true}], [{calm: true}], [{}, 'NotAllowedError'], [{}, 'AbortError']]) {
+    const {F, v, button, retry} = startFilm(options, denied);
+    await new Promise(r => setImmediate(r));
+    assert.equal(button.hidden, false);
+    if (!denied) assert.equal(v.loads, 0);
+    v.deny = null;
+    retry();
+    assert.equal(F.entered, false);
+    assert.equal(v.paused, false);
+    assert.equal(button.hidden, true);
+    assert.deepEqual(v.kids.map(k => k.src), ['data/title/film.mp4']);
+  }
 });
 
 function harbour() {
