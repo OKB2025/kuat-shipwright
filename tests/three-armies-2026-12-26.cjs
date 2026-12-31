@@ -76,7 +76,7 @@ test('the three ways differ in the same place against the same enemy, and none o
 
 test('what a lead keeps on a unit does not leak into the landings, the later waves or the player\'s orders', () => {
  // A unit that has broken off is not taken for one still to come when more are landed.
- const b = clash('republic', 'cis', 15, 2);G.start(b);while (b.time < 1500 && !b.result && b.units.filter(u => u.rest > b.time).length < 1) G.step(b, 1);assert.ok(b.units.some(u => u.rest > b.time));const was = b.sides[0].initial;
+ const b = clash('republic', 'cis', 16, 2);G.start(b);while (b.time < 1500 && !b.result && b.units.filter(u => u.rest > b.time).length < 1) G.step(b, 1);assert.ok(b.units.some(u => u.rest > b.time));const was = b.sides[0].initial;
  G.reinforce(b, 0, {forces: [{kind: 'inf', name: 'x', troops: 10}], lift: {craft: [['laat', 1]]}});assert.ok(b.sides[0].initial - was < 60, `${was} => ${b.sides[0].initial}`);
  // A headquarters that never came is not one that was lost.
  const cfg = G.clashConfig('cis', 'republic', {seed: 15, kind: 2, land: landOf(2)});cfg.sides[0].forces = cfg.sides[0].forces.filter(f => !f.hq);const c = G.createBattle(cfg);G.start(c);while (c.time < 400 && !c.result) G.step(c, 1);assert.ok(!c.log.some(l => /指揮部隊を失った/.test(l.text)));assert.equal(c.sides[0].fog ?? 1, 1);

@@ -41,3 +41,8 @@
 - 正面戦闘、平地の押し込み、機動戦、長期戦は揚陸艇を使わないので変わらない。
 - 近づく距離（目標の手前450、750、1,200 m）は8戦ずつで勝ちも損失もほとんど同じだったので、全部の武装が届く450 mにした。
 - 共和国の勝ちが強襲と斬首で32戦全勝になる。弱めるかどうかは決めていない。
+
+## Seen on the film, put right after
+
+- A beam stayed in the air where it was fired while the craft flew on: it now stays on the craft (gsRiders).
+- Those who stay were told so up to 5 s after they had left the ground (watchTick), and began again from the ground: they now go on from where they are, height and heading too (L.watch.from). The figures above were measured before this; it moves a craft for its first seconds only.

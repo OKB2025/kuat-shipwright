@@ -40862,11 +40862,11 @@ function watchAt(W, t) {
 }
 function watchWay(L, t, ground) {
  const W = L.watch, [x, y, r] = watchAt(W, t), ease = v => { const u = clamp(v, 0, 1);return u * u * (3 - 2 * u); }, up = ease((t - W.t) / GUNSHIP.rise), A = watchAt(W, Math.max(r.t, Math.min(t, r.t + r.T - .3))), B = watchAt(W, Math.max(r.t, Math.min(t, r.t + r.T - .3)) + .3), way = Math.atan2(B[1] - A[1], B[0] - A[0]), yaw = r.h0 + angleOff(way - r.h0) * ease((t - r.t) / GUNSHIP.turn), c = Math.cos(way) * 150, s = Math.sin(way) * 150, g = ground(x, y);
- return {x, y, z: g + (Math.max(g, ground(x + c, y + s), ground(x - c, y - s)) - g + CRAFT_WAY.low) * up, h: CRAFT_WAY.low * up, kin: .1 * up, far: hyp(x - L.at[0], y - L.at[1]), turn: angleOff(yaw - L.heading), level: true};
+ return {x, y, z: g + (Math.max(g, ground(x + c, y + s), ground(x - c, y - s)) - g + CRAFT_WAY.low) * up + W.from.h * (1 - up), h: CRAFT_WAY.low * up + W.from.h * (1 - up), kin: .1 * up + W.from.kin * (1 - up), far: hyp(x - L.at[0], y - L.at[1]), turn: angleOff(yaw - L.heading), level: true};
 }
 // Its next loop: toward the enemy that presses its own men most, from behind them; where there is none, round over those farthest forward.
 function watchPlan(b, sd, L) {
- const K = GUNSHIP, W = L.watch, T = b.time, own = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed), last = W.runs.at(-1), p = last ? [...last.q] : [...L.at], h0 = last ? watchWay(L, T, () => 0).turn + L.heading : L.heading, side = L.craft % 2 ? 1 : -1;let best = null, bs = 0, by = null;
+ const K = GUNSHIP, W = L.watch, T = b.time, own = b.units.filter(u => u.side === sd.id && onField(u) && !u.fixed), last = W.runs.at(-1), p = last ? [...last.q] : [...W.from.p], h0 = last ? watchWay(L, T, () => 0).turn + L.heading : L.heading + W.from.turn, side = L.craft % 2 ? 1 : -1;let best = null, bs = 0, by = null;
  const others = new Map();for (const q of b.landers) if (q !== L && q.side === sd.id && q.lost == null && q.watch?.on) others.set(q.watch.on, (others.get(q.watch.on) || 0) + 1);
  for (const e of foesOf(b, sd)) { if (e.P?.blade || e.duty) continue;let o = null, d = Infinity;for (const u of own) { const v = hyp(u.pos[0] - e.pos[0], u.pos[1] - e.pos[1]);if (v < d) { d = v;o = u; } }if (!o || d > K.near) continue;const s = unitValue(e) * (e.sup < .3 ? 1 : .6) / (300 + d) / (1 + (others.get(e.id) || 0));if (s > bs) { bs = s;best = e;by = [o, d]; } }
  W.low = false;W.on = best?.id ?? null;let q, x, y;
@@ -40878,7 +40878,7 @@ function watchPlan(b, sd, L) {
 const stays = (b, sd, L) => L.low && fromAir(sd) && !L.pick && !L.exits && !L.supply && !L.done && craftArms(L.key).length > 0 && L.cargo.every(c => c.out >= c.m);
 function watchTick(b, sd, L, waits) {
  const T = b.time, c = sd.lift.craft[L.craft];
- if (!L.watch) { if (T < L.t3 || waits || !stays(b, sd, L) || c.supply) return;L.watch = {t: T, runs: [], on: null};L.t4 = 1e9;if (L.home != null) L.home = 1e9;c.back = T;c.watch = L.id;watchPlan(b, sd, L);if (!sd.saidWatch) { sd.saidWatch = true;logB(b, `${sd.name}：${c.name}が残り、上空から部隊を援護する`, sd.id); }return; }
+ if (!L.watch) { if (T < L.t3 || waits || !stays(b, sd, L) || c.supply) return;const w = craftWay(L, T, () => 0);L.watch = {t: T, runs: [], on: null, from: {p: [w.x, w.y], h: w.z, kin: w.kin, turn: w.turn}/* it may have risen already: it goes on from there */};L.t4 = 1e9;if (L.home != null) L.home = 1e9;c.back = T;c.watch = L.id;watchPlan(b, sd, L);if (!sd.saidWatch) { sd.saidWatch = true;logB(b, `${sd.name}：${c.name}が残り、上空から部隊を援護する`, sd.id); }return; }
  if (waits) { const p = watchWay(L, T, () => 0);Object.assign(L, {at: [p.x, p.y], heading: L.heading + p.turn, air: true, done: true, watch: null, t3: T, t4: T + FLIGHT.away});if (L.home != null) L.home = L.t4 + (c.up || 0);c.watch = null;c.arms = null/* it comes back with its racks full */;c.back = c.gone ? Infinity : c.down ? L.home + FLIGHT.ready + c.down : T + 2 * c.descent + FLIGHT.ready;return; }
  const r = L.watch.runs.at(-1);if (T >= r.t + r.T) watchPlan(b, sd, L);
 }
