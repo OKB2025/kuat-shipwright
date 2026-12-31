@@ -452,9 +452,7 @@ body.gnd-3d .gnd-banner { background: rgba(8, 14, 19, .96); }
 .splash-film video, .title-holo video { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease; }
 .splash-film video { object-fit: cover; }
 .splash-film video.on, .title-holo video.on { opacity: 1; }
-.splash-replay { position: absolute; z-index: 1; top: calc(12px + var(--sa-top, 0px)); right: calc(14px + var(--sa-right, 0px)); min-height: 44px; padding: 0 16px; font: 600 13px var(--font-ui); color: #e3f5ff; background: #091b2be6; border: 1px solid #7fb6d0; border-radius: 8px; cursor: pointer; }
-.splash-replay[hidden] { display: none; }
-.splash-replay::before { content: "▶"; color: #80d5fa; margin-right: 8px; }
+.splash.film-loop .splash-film { background-image: url("data/title/film-loop.webp"), url("data/title/film.webp"); }
 /* 2026-12-31 (user「タイトルのUIが下すぎる」) The words stand a little under the middle, clear of the home bar and of Safari's own bar, on a shade of their own that keeps them easy to read over every moment of the film. */
 .splash-film::after { content: ""; position: absolute; inset: 0; background: radial-gradient(50% 50% at 50% 56%, rgba(2, 6, 10, .58) 0, rgba(2, 6, 10, .36) 55%, transparent 100%), linear-gradient(0deg, rgba(2, 6, 10, .40) 0, transparent 60%); }
 .splash-inner { grid-row: 2; position: relative; display: grid; justify-items: center; width: 100%; max-width: 980px; text-align: center; padding-left: max(20px, var(--sa-left, 0px)); padding-right: max(20px, var(--sa-right, 0px)); }
@@ -1452,8 +1450,7 @@ button.ed-row:hover,.ed-grp .ed-pick:hover{background:var(--cyan-soft)}
 <!-- v20.5 The title screen before the menu: the name over a film (2026-12-30), the loading bar, then a tap to start
      (the tap is also what lets a phone play sound). 05_boot.js drives it; automated browsers skip it. -->
 <div id="splash" class="splash splash-indet" aria-labelledby="splashName">
-  <div class="splash-film" aria-hidden="true"><video muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1"></video></div>
-  <button type="button" class="splash-replay" hidden>背景動画を再生</button>
+  <div class="splash-film" aria-hidden="true"><video autoplay muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1"></video></div>
   <div class="splash-inner">
     <p class="splash-kicker">KUAT DRIVE YARDS · DESIGN BUREAU</p>
     <h1 class="splash-name" id="splashName">航宙艦設計局</h1>
@@ -1707,8 +1704,8 @@ const run = (src) => { const s = document.createElement('script'); s.textContent
 // a phone play sound, so the title music can begin with it. Automated browsers skip it (tests and screenshots see
 // the menu at once) unless the address asks for it with ?splash.
 // ---------- the films of the first screens (2026-12-30, docs/title-film-2026-12-30.md) ----------
-// play: base + '-av1.mp4' (smaller) where the device's own circuit decodes it, else base + '.mp4' (decoding AV1 by calculation took several hundred MB more in a test browser), muted and without end; shown (class on) once it runs. The still picture under it stays where a film should not run (less motion, less
-// data asked for) or may not (a phone that saves power). stop gives back what it holds. entered: the title screen has been left for the menu; after(f): f is called then.
+// play: base + '-av1.mp4' (smaller) where the device's own circuit decodes it, else base + '.mp4' (decoding AV1 by calculation took several hundred MB more in a test browser), muted and without end; shown (class on) once it runs. Keep the still for reduced motion/data. If the browser refuses autoplay, the splash uses an animated copy of the same film.
+// stop gives back what it holds. entered: the title screen has been left for the menu; after(f): f is called then.
 window.KSFilm = (() => {
   let av1 = false, codecs; try { codecs = navigator.mediaCapabilities?.decodingInfo({type: 'file', video: {contentType: 'video/mp4; codecs="av01.0.05M.10"', width: 1280, height: 720, bitrate: 700000, framerate: 24}}).then(r => { av1 = !!(r.supported && r.smooth && r.powerEfficient); }, () => {}); } catch (e) {}
   const now = new Set(), wait = new Set(), calm = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
@@ -1716,45 +1713,60 @@ window.KSFilm = (() => {
     const source = v.firstChild;
     const failed = e => {
       if (!now.has(v) || v.firstChild !== source) return; // a previous attempt or a dismissed screen
-      if (e?.name === 'NotAllowedError') stop(v);
-      v._ksOffer?.();
+      if (v._ksFallback) v._ksFallback();
+      else if (e?.name === 'NotAllowedError') stop(v);
     };
     try { v.play()?.catch?.(failed); } catch (e) { failed(e); }
   }
   let next = null;/* one film is decoded at a time: a second one waits until the first is stopped */
   function stop(v) { if (!v) return; if (next?.[0] === v) next = null; now.delete(v); free(v); if (next && !now.size) { const n = next; next = null; play(...n); } }
   function free(v) { v.classList?.remove('on'); if (!v.firstChild) return; try { v.pause(); v.replaceChildren(); v.removeAttribute('src'); v.load(); } catch (e) {} }
-  function play(v, base, manual = false) {
-    if (!v?.canPlayType || (!manual && calm())) return false; for (const o of now) if (o !== v && o.isConnected) { next = [v, base, manual]; return true; } now.clear(); free(v); v.muted = v.defaultMuted = v.loop = v.playsInline = true;
-    for (const [end, codec] of [...(av1 && !manual ? [['-av1.mp4', 'av01.0.05M.10']] : []), ['.mp4', 'avc1.640020']]) {
+  function play(v, base) {
+    if (!v?.canPlayType || calm()) return false; for (const o of now) if (o !== v && o.isConnected) { next = [v, base]; return true; } now.clear(); free(v); v.muted = v.defaultMuted = v.loop = v.playsInline = true;
+    for (const [end, codec] of [...(av1 ? [['-av1.mp4', 'av01.0.05M.10']] : []), ['.mp4', 'avc1.640020']]) {
       const s = document.createElement('source'); s.type = `video/mp4; codecs="${codec}"`; s.src = base + end;
-      if (end === '.mp4' && v._ksOffer) s.onerror = () => { if (s.parentNode === v) v._ksOffer(); };
+      if (end === '.mp4' && v._ksFallback) s.onerror = () => { if (s.parentNode === v) v._ksFallback(); };
       v.appendChild(s);
     }
-    if (!v._ksFilm) { v._ksFilm = true; v.addEventListener('playing', () => v.classList.add('on')); } now.add(v); v.load(); run(v); return true;
+    if (!v._ksFilm) { v._ksFilm = true; v.addEventListener('playing', () => { if (now.has(v)) v.classList.add('on'); }); } now.add(v); v.load(); run(v); return true;
   }
   document.addEventListener?.('visibilitychange', () => { if (!document.hidden) for (const v of now) if (v.isConnected && v.paused && v.getClientRects().length) run(v); });
   // Start independently of the game downloads. A slow codec probe must not hold up the film.
   function splash(root) {
-    const v = root.querySelector('.splash-film video'), button = root.querySelector('.splash-replay');
-    if (!v?.canPlayType || !button) return;
-    if (window.KSI18n?.language === 'en') button.textContent = 'Play background video';
-    const visible = () => !F.entered && root.isConnected;
-    const offer = () => { if (visible()) button.hidden = false; };
-    v._ksOffer = offer;
-    v.addEventListener('playing', () => { button.hidden = true; });
-    v.addEventListener('error', offer);
-    v.addEventListener('pause', () => { if (v.paused && !document.hidden) offer(); });
-    v.addEventListener('stalled', () => { if (v.readyState < 3) offer(); });
-    if (calm()) offer();
-    else Promise.race([codecs, new Promise(resolve => setTimeout(resolve, 150))]).then(() => {
-      if (visible() && !now.has(v)) play(v, 'data/title/film');
+    const v = root.querySelector('.splash-film video');
+    if (!v || calm()) return;
+    let timer, switched = false;
+    const active = () => !F.entered && root.isConnected && !switched;
+    // A rejected play() or a decoder that never advances must not need a tap.
+    // Release the MP4 before requesting the animated image. No second download on normal starts.
+    function fallback() {
+      if (!active() || calm()) return;
+      switched = true;
+      clearTimeout(timer);
+      stop(v);
+      root.classList.add('film-loop');
+    }
+    function watch() {
+      clearTimeout(timer);
+      if (!active() || document.hidden) return;
+      const at = v.currentTime;
+      timer = setTimeout(() => {
+        if (!active() || document.hidden) return;
+        if (v.currentTime === at) fallback();
+        else watch();
+      }, 5000);
+    }
+    if (!v.canPlayType) { fallback(); return; }
+    v._ksFallback = fallback;
+    v.addEventListener('error', fallback);
+    document.addEventListener('visibilitychange', watch);
+    F.after(() => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', watch);
     });
-    return () => {
-      if (!visible() || button.hidden) return;
-      button.hidden = true;
-      play(v, 'data/title/film', true); // keep the gesture, retry directly with H.264
-    };
+    Promise.race([codecs, new Promise(resolve => setTimeout(resolve, 150))]).then(() => {
+      if (active() && play(v, 'data/title/film')) watch();
+    });
   }
   const F = {play, stop, splash, resume: v => { if (v?.paused) run(v); }, entered: false, after: f => { if (F.entered) f(); else wait.add(f); }, enter() { if (F.entered) return; F.entered = true; for (const f of wait) try { f(); } catch (e) { console.error(e); } wait.clear(); }};
   return F;
@@ -1795,19 +1807,11 @@ if (splashEl) {
   if (navigator.webdriver && !/[?&]splash\b/.test(location.search)) { splashEl.remove(); window.KSFilm?.enter(); }
   else {
     document.body.classList.add('splash-on');
-    const replay = splashEl.querySelector('.splash-replay');
-    const replayFilm = window.KSFilm?.splash(splashEl);
+    window.KSFilm?.splash(splashEl);
     // Enter before document-capture audio initialization. Mobile browsers can
     // also cancel the release/click after a touch, so accept its start here.
     const enterSplash = (e) => {
       if (!splashEl.contains(e.target)) return;
-      // A native click also covers keyboard activation. Keep these gestures out of the
-      // document's capture listener that starts the game audio, even before readiness.
-      if (e.target === replay) {
-        e.stopPropagation();
-        if (e.type === 'click') replayFilm?.();
-        return;
-      }
       if (e.type === 'keydown') {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();

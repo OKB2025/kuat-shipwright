@@ -13,6 +13,8 @@ if [ "$WHAT" = film ]; then
   I+=(-framerate 24 -t 0.5833 -i "$IN/dawn_%04d.jpg"); n=$((n+1)); F+="[$n:v]setsar=1[b$n];[a$((n-1))][b$n]xfade=transition=fade:duration=$X/24:offset=$((T-X))/24,eq=contrast=1.04:gamma=1.16:saturation=1.08,vignette=PI/9,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
   F=$(echo "$F" | perl -pe 's/=(\d+)\/24/sprintf("=%.5f",$1\/24)/ge')
   ffmpeg -v error -y "${I[@]}" -filter_complex "$F" $BT -c:v ffv1 "$MASTER/m.mkv"; h264 "$MASTER/m.mkv" "$OUT/film" "${CRF:-25}" 1900k 3800k & av1 "$MASTER/m.mkv" "$OUT/film" "${ACRF:-38}" & wait; still "$MASTER/m.mkv" "$OUT/film" 74
+  # Silent automatic fallback for the splash on phones that refuse video autoplay.
+  ffmpeg -v error -y -i "$OUT/film.mp4" -an -vf 'fps=10,scale=640:360:flags=lanczos' -c:v libwebp_anim -quality 54 -compression_level 4 -loop 0 "$OUT/film-loop.webp"
 else for k in "$@"; do
   # The half second behind the full turn is laid over the start.
   P="$IN/$k/%04d.jpg"; X=10; N=$(($(ls "$IN/$k" | wc -l) - X))

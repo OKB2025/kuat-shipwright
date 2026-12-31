@@ -10,8 +10,11 @@ class Video {
   play() { if (this.deny) return Promise.reject(Object.assign(Error('no'), {name: this.deny})); this.paused = false; for (const f of this.on.playing || []) f(); return Promise.resolve(); }
 }
 function film({calm = false, save = false, av1 = null} = {}) {
-  const on = {}, document = {hidden: false, createElement: () => ({}), addEventListener: (t, f) => { on[t] = f; }}, window = {matchMedia: () => ({matches: calm})};
-  vm.runInContext(between(html, 'window.KSFilm = (() => {', "const splashEl = document.getElementById('splash')"), vm.createContext({window, document, setTimeout, navigator: {...(save ? {connection: {saveData: true}} : {}), ...(av1 ? {mediaCapabilities: {decodingInfo: () => Promise.resolve(av1)}} : {})}, console, Set})); return {F: window.KSFilm, document, on};
+  const timers = new Set();
+  const later = (fn, ms) => { if (ms !== 5000) return setTimeout(fn, ms); timers.add(fn); return fn; };
+  const tick = () => { for (const fn of [...timers]) { timers.delete(fn); fn(); } };
+  const on = {}, document = {hidden: false, createElement: () => ({}), addEventListener: (t, f) => { on[t] = f; }, removeEventListener: (t, f) => { if (on[t] === f) delete on[t]; }}, window = {matchMedia: () => ({matches: calm})};
+  vm.runInContext(between(html, 'window.KSFilm = (() => {', "const splashEl = document.getElementById('splash')"), vm.createContext({window, document, setTimeout: later, clearTimeout: fn => timers.delete(fn), navigator: {...(save ? {connection: {saveData: true}} : {}), ...(av1 ? {mediaCapabilities: {decodingInfo: () => Promise.resolve(av1)}} : {})}, console, Set})); return {F: window.KSFilm, document, on, tick};
 }
 
 test('a film runs without sound and without end, H.264 everywhere, AV1 before it where the device has a circuit for it', async () => {
@@ -43,10 +46,12 @@ test('the harbour waits until the start screen is left', () => {
 });
 
 function startFilm(options, deny) {
-  const {F} = film(options), v = new Video(), button = {hidden: true};
+  const env = film(options), v = new Video(), classes = new Set();
   v.deny = deny;
-  const root = {isConnected: true, querySelector: s => s === '.splash-film video' ? v : s === '.splash-replay' ? button : null};
-  return {F, v, button, retry: F.splash(root)};
+  v.currentTime = 0;
+  const root = {isConnected: true, classList: classes, querySelector: s => s === '.splash-film video' ? v : null};
+  env.F.splash(root);
+  return {...env, v, looping: () => classes.has('film-loop')};
 }
 
 test('the splash starts without the game downloads, even if hardware detection never settles', async () => {
@@ -66,19 +71,55 @@ test('leaving the splash while probing the codec never starts a late film', asyn
   assert.equal(v.loads, 0);
 });
 
-test('a denied or interrupted splash and a data or motion preference allow an explicit H.264 retry', async () => {
-  for (const [options, denied] of [[{save: true}], [{calm: true}], [{}, 'NotAllowedError'], [{}, 'AbortError']]) {
-    const {F, v, button, retry} = startFilm(options, denied);
+test('a denied or interrupted start plays the animated copy without a gesture or a second decoder', async () => {
+  assert.doesNotMatch(html, /splash-replay|背景動画を再生/);
+  assert.match(html, /class="splash-film"[^>]*><video autoplay muted loop playsinline/);
+  for (const deny of ['NotAllowedError', 'AbortError', 'NotSupportedError']) {
+    const {F, v, looping} = startFilm({}, deny);
     await new Promise(r => setImmediate(r));
-    assert.equal(button.hidden, false);
-    if (!denied) assert.equal(v.loads, 0);
-    v.deny = null;
-    retry();
+    assert.ok(looping());
     assert.equal(F.entered, false);
-    assert.equal(v.paused, false);
-    assert.equal(button.hidden, true);
-    assert.deepEqual(v.kids.map(k => k.src), ['data/title/film.mp4']);
+    assert.equal(v.firstChild, null);
+    const ship = new Video(); F.enter(); F.play(ship, 'ship');
+    assert.equal(ship.paused, false);
   }
+});
+
+test('the splash uses the loop only if the clock stops in the foreground', async () => {
+  const {F, v, looping, tick, document, on} = startFilm({});
+  await new Promise(r => setImmediate(r));
+  v.currentTime = 4; tick(); assert.equal(looping(), false);
+  document.hidden = true; on.visibilitychange(); tick(); assert.equal(looping(), false);
+  document.hidden = false; on.visibilitychange(); tick(); assert.ok(looping());
+  assert.equal(v.firstChild, null);
+  F.enter(); tick();
+  const left = startFilm({});
+  await new Promise(r => setImmediate(r));
+  left.F.enter(); left.tick(); left.v.on.error[0]();
+  assert.equal(left.looping(), false);
+});
+
+test('reduced motion and data saving skip both moving sources', async () => {
+  for (const options of [{save: true}, {calm: true}]) {
+    const {v, looping, tick} = startFilm(options);
+    await new Promise(r => setImmediate(r));
+    tick(); assert.equal(v.loads, 0); assert.equal(looping(), false);
+  }
+});
+
+test('the automatic fallback loops the full 34.5 second film and stays under 3 MB', () => {
+  const buf = fs.readFileSync(at('film-loop.webp'));
+  assert.match(html, /film-loop [^{]+\{[^}]*data\/title\/film-loop\.webp/);
+  assert.equal(buf.toString('ascii', 8, 12), 'WEBP');
+  assert.ok(buf.length < 3e6);
+  let frames = 0, ms = 0, loops;
+  for (let offset = 12; offset + 8 <= buf.length;) {
+    const tag = buf.toString('ascii', offset, offset + 4), size = buf.readUInt32LE(offset + 4);
+    if (tag === 'ANIM') loops = buf.readUInt16LE(offset + 12);
+    if (tag === 'ANMF') { frames++; ms += buf.readUIntLE(offset + 20, 3); }
+    offset += 8 + size + (size & 1);
+  }
+  assert.equal(loops, 0); assert.equal(frames, 345); assert.equal(ms, 34500);
 });
 
 function harbour() {

@@ -17,8 +17,8 @@ class Target{
 }
 function setup(mode='pending',{documentAudio=false}={}){
  const window=new Target(),document=new Target(window),body=Object.assign(new Target(document),{classList:new Classes()}),splash=new Target(body),button=Object.assign(new Target(splash),{hidden:true,focus(){}}),label=new Target(button),outside=new Target(body),timers=[],audioTrace=[],storage=new Map([['yard.draft3','old-or-large-draft-must-remain-byte-identical'],['ks.audio.v1','{"muted":true,"master":0}']]);let calls=0,hiddenInsideAudio=false;
- const replay=new Target(splash);let retries=0;window.KSFilm={splash:()=>()=>retries++,enter(){},stop(){}};
- Object.assign(splash,{classList:new Classes(),style:{setProperty(){}},querySelector:s=>s==='.splash-replay'?replay:s==='.splash-start'?button:s==='.splash-bar'?{setAttribute(){}}:{textContent:''},remove(){this.removed=true;this.parent=null;}});
+ const starts=[];window.KSFilm={splash:root=>starts.push(root),enter(){},stop(){}};
+ Object.assign(splash,{classList:new Classes(),style:{setProperty(){}},querySelector:s=>s==='.splash-start'?button:s==='.splash-bar'?{setAttribute(){}}:{textContent:''},remove(){this.removed=true;this.parent=null;}});
  const audioInit=origin=>{const hidden=splash.classList.contains('out')&&!body.classList.contains('splash-on');audioTrace.push({origin,hidden});return hidden;};
  Object.assign(window,{KSAudio:{unlock(){calls++;hiddenInsideAudio=audioInit('splash unlock');if(mode==='throw')throw Error('audio unavailable');if(mode==='reject')return Promise.reject(Error('audio denied'));return new Promise(()=>{});}}});
  // KSAudio installs document-capture gestures before the splash's own target
@@ -26,7 +26,7 @@ function setup(mode='pending',{documentAudio=false}={}){
  if(documentAudio)for(const type of ['pointerdown','pointerup','touchend','keydown','click'])document.addEventListener(type,()=>audioInit('document capture'),true);
  Object.assign(document,{getElementById:()=>splash,body});
  const c=vm.createContext({console,window,document,navigator:{webdriver:false},location:{search:'?splash'},setTimeout:fn=>(timers.push(fn),timers.length),clearTimeout(){},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}});vm.runInContext(source+'\nglobalThis.api={ready:splashReady,go:splashGo,forceGone:()=>{SPL.gone=true;},get gone(){return SPL.gone;}};',c);
- return{api:c.api,splash,window,document,body,button,replay,get retries(){return retries;},label,outside,timers,storage,audioTrace,get calls(){return calls;},get hiddenInsideAudio(){return hiddenInsideAudio;}};
+ return{api:c.api,splash,starts,window,document,body,button,label,outside,timers,storage,audioTrace,get calls(){return calls;},get hiddenInsideAudio(){return hiddenInsideAudio;}};
 }
 test('the first ready pointerdown or touchstart enters even if release and click never arrive',()=>{
  for(const type of ['pointerdown','touchstart']){
@@ -70,11 +70,10 @@ test('pageshow reconciles a restored entered splash without audio or saved-data 
 });
 test('pageshow never bypasses actual startup readiness',()=>{const x=setup();x.window.dispatch('pageshow',{persisted:true});assert.equal(x.api.gone,false);assert.equal(x.splash.removed,undefined);assert.equal(x.button.hidden,true);});
 
-test('replaying the silent background never enters the menu or unlocks game audio',()=>{
- for(const ready of [false,true]){
-  const x=setup('pending',{documentAudio:true});if(ready)x.api.ready();
-  for(const type of ['pointerdown','touchstart','pointerup','touchend','keydown','click'])x.replay.dispatch(type,{key:'Enter',isPrimary:true});
-  assert.equal(x.retries,1);assert.equal(x.api.gone,false);assert.equal(x.calls,0);assert.deepEqual(x.audioTrace,[]);
-  x.api.ready();x.button.dispatch('click');assert.equal(x.api.gone,true);assert.equal(x.calls,1);
- }
+test('the background starts automatically without entering or unlocking game audio',()=>{
+ const x=setup('pending',{documentAudio:true});
+ assert.equal(x.starts.length,1);assert.equal(x.starts[0],x.splash);
+ x.api.ready();
+ assert.equal(x.api.gone,false);assert.equal(x.calls,0);assert.deepEqual(x.audioTrace,[]);
+ x.button.dispatch('click');assert.equal(x.api.gone,true);assert.equal(x.calls,1);
 });
