@@ -46,10 +46,11 @@ test('both screens run at the room’s speed, and nothing on either changes or s
  }
 });
 test('while orders are given the clock stands, whatever is pressed',async()=>{
- const {A}=await begun(4);A.run(`voySpectateCmd('speed:16')`);assert.equal(A.run('voy.speed'),0);A.run('voy.speed=16;voySim(voy.w,.05,16)');assert.equal(A.run('voy.speed'),0);assert.deepEqual(plain(A.run('asked')),[]);
+ const {A}=await begun(4);A.run(`voySpectateCmd('speed:16')`);assert.equal(A.run('voy.speed'),0);assert.match(A.said.at(-1),/両方の命令がそろうと/);A.run('voy.speed=16;voySim(voy.w,.05,16)');assert.equal(A.run('voy.speed'),0);assert.deepEqual(plain(A.run('asked')),[]);
 });
 test('what the maker’s fleet says is what counts: a passphrase sent without its speed, or with another, still gives one speed',async()=>{
  for(const how of [()=>WORD,()=>WORD+'-16X']){const m=await begun(4,how);await go(m);assert.deepEqual([m.A.run('voy.speed'),m.B.run('voy.speed')],[4,4]);assert.match(m.B.said.join(),/4× で進みます/);assert.equal(JSON.parse(m.B.run('LS').get('yard.rooms.v1'))[0].speed,4);}
+ const {A,B}=await met(4,()=>WORD);assert.match(B.sheet(),/進む速さ 1×/);await B.paste(A.copied[0]);await B.press('join');assert.match(B.sheet(),/進む速さ 4×/,'named afterwards, it is put right');
 });
 test('a room made before, or by a game that knows no speed, runs at 1×; so does one with a speed that is none',async()=>{
  for(const speed of [undefined,0,7,1024,'16',null]){const m=await met(16);await m.B.press('fleet');m.s.fleets[0]=JSON.stringify({v:1,file:'x',speed});await look(m.A,m.B);await m.A.press('play');await m.B.press('play');await rest(15);await go(m);assert.deepEqual([m.A.run('voy.speed'),m.B.run('voy.speed')],[1,1],String(speed));}
@@ -58,10 +59,10 @@ test('a room made before, or by a game that knows no speed, runs at 1×; so does
 test('the speed is read however it was written; typing it letter by letter is not disturbed; the player’s own seat takes it along',async()=>{
  const d=device(server()),reads=t=>plain(d.run(`roomRead(${JSON.stringify(t)})`)),LINK=BASE+'#room='+CODE;
  for(const t of [WORD+'-4X',WORD+'-4x',WORD+'-4×',WORD+' 4x',CODE+'4X','abcd efgh jklm 4x','ＡＢＣＤ－ＥＦＧＨ－ＪＫＬＭ－４Ｘ',`合言葉は ${WORD}-4X です`,LINK+'-4X',`${LINK}-4X で待ってる`])assert.deepEqual(reads(t),{code:CODE,speed:4},t);
- assert.deepEqual(reads(WORD+'-16X'),{code:CODE,speed:16});for(const t of [WORD+'-',WORD+'-1',WORD+'-16',WORD+'-7X'])assert.deepEqual(reads(t),{code:CODE},t);assert.deepEqual(reads(`${LINK}-4X.0.${KEYS[0]}`),{code:CODE,speed:4,seat:0,key:KEYS[0]});assert.deepEqual(reads(`${LINK}-4X.0.abc`),{cut:true});
+ assert.deepEqual(reads(WORD+'-16X'),{code:CODE,speed:16});for(const t of [WORD+'-',WORD+'-1',WORD+'-16',WORD+'-7X'])assert.deepEqual(reads(t),{code:CODE},t);for(const t of [`${LINK}.0.${KEYS[0]}-4X`,`${CODE}.0.${KEYS[0]}-4X です`])assert.deepEqual(reads(t),{code:CODE,speed:4,seat:0,key:KEYS[0]},t);assert.deepEqual(reads(`${LINK}.0.abc-4X`),{cut:true});
  for(const t of ['-','-1','-16','-16X','-4X'])assert.equal(await d.paste(WORD+t),WORD+t);assert.equal(await d.paste(`遊ぼう ${LINK}-4X`),WORD+'-4X');
- const {A}=await met(16);await A.press('mykey');assert.equal(A.copied.at(-1),`${LINK}-16X.0.${KEYS[0]}`);const other=device(server());await other.paste(A.copied.at(-1));assert.equal(other.run('room.cur.speed'),16);
- for(const [h,v] of [['-16X',`${WORD}-16X`],['',WORD]]){const f=device(server());f.x.location.hash='#room='+CODE+h;f.run('roomFromAddress()');assert.equal(f.run('room.code'),v);}
+ const {A}=await met(16);await A.press('mykey');assert.equal(A.copied.at(-1),`${LINK}.0.${KEYS[0]}-16X`);const other=device(server());await other.paste(A.copied.at(-1));assert.equal(other.run('room.cur.speed'),16);
+ for(const [h,v] of [['-16X',`${WORD}-16X`],['-4x',`${WORD}-4X`],['-4',`${WORD}-4X`],['',WORD]]){const f=device(server());f.x.location.hash='#room='+CODE+h;f.run('roomFromAddress()');assert.equal(f.run('room.code'),v);}
 });
 test('in a room the speed stands where the buttons were; an ordinary battle keeps its buttons, and every way to them asks the room first',async()=>{
  const hud=whole('voySpectateHudHTML'),m=await begun(16),html=d=>{d.run(hud);return d.run('voySpectateHudHTML()');},h=html(m.A);assert.match(h,/dk-pace[^>]*>.*16×.*固定/);assert.doesNotMatch(h,/data-spec="(pause|faster|speed:)|data-deck="speed"/);

@@ -16343,6 +16343,7 @@ Object.assign(root.KS_EN.terms,{
  "1ターン {0}秒 · 進む速さ {1}× · 待つ時間 {2}": "Turns of {0} s · Speed: {1}× · Wait: {2}",
  "時間の進む速さ": "How fast time runs",
  "時間が進む間は、2人ともこの速さです。途中で変えたり止めたりはできません。": "While time runs, it runs at this speed for both of you. It cannot be changed or paused on the way.",
+ "両方の命令がそろうと、時間が進みます": "Time runs once both sides’ orders are in",
  "この部屋の時間は {0}× で進みます。途中で変えたり止めたりはできません": "Time in this room runs at {0}×. It cannot be changed or paused on the way",
  "部屋で決めた、時間の進む速さ": "The speed of time set for this room",
  "ほかの端末で続ける・部屋を出る": "Go on with another device / leave",

@@ -20647,8 +20647,8 @@ const roomWord = (c, speed = 1) => String(c).replace(/(.{4})(?=.)/g, '$1-') + (s
 // link of one's own seat; {cut: true} for a link with a part missing, which is not taken for a passphrase: that would ask for a second place in the player's own room.
 function roomRead(t) {
  const s = String(t || '').normalize('NFKC').replace(/%23/g, '#').replace(/%3D/gi, '=').replace(/%2E/gi, '.').replace(/×/g, 'X'), W = '[A-HJ-NP-Z2-9]{4}', X = `(${ROOM_SPEEDS.filter(n => n > 1).join('|')})X`, end = '(?![A-Z0-9])', C = `(${W}-?${W}-?${W})(?:-?${X})?${end}`, find = (re, f = 'i') => new RegExp(re, f).exec(s), of = (c, n) => n ? {code: roomClean(c), speed: +n} : {code: roomClean(c)};
- const link = find(`(?:^|[^A-Z0-9])room=${C}(?:\\.([01])(?:\\.([0-9a-f]*))?)?`) || find(`(?:^|[^A-Z0-9])${C}\\.([01])(?![A-Z0-9])(?:\\.([0-9a-f]*))?`);
- if (link) { const q = of(link[1], link[2]);return link[3] == null ? q : link[4]?.length === 48 ? {...q, seat: +link[3], key: link[4].toLowerCase()} : {cut: true}; }
+ const key = `(?:\\.([0-9a-f]*)(?:-?${X}${end})?)?`, link = find(`(?:^|[^A-Z0-9])room=${C}(?:\\.([01])${key})?`) || find(`(?:^|[^A-Z0-9])${C}\\.([01])(?![A-Z0-9])${key}`);
+ if (link) { const q = of(link[1], link[2] || link[5]);return link[3] == null ? q : link[4]?.length === 48 ? {...q, seat: +link[3], key: link[4].toLowerCase()} : {cut: true}; }
  if (find('(?:^|[^A-Z0-9])room=|#room')) return {cut: true};const all = new RegExp(`^(${W}${W}${W})(?:${X})?$`).exec(roomClean(s));if (all) return of(all[1], all[2]);
  const dash = '\\s*[-\u2010-\u2015\u2212\u30fc]\\s*', m = find(`(?:^|[^A-Z0-9])(${W}${dash}${W}${dash}${W})(?:(?:${dash}|\\s+)${X})?${end}`) || find(`(?:^|[^A-Za-z0-9])(${W}\\s?${W}\\s?${W})(?:\\s?${X})?(?![A-Za-z0-9])`, '');return m ? of(m[1], m[2]) : {};
 }
@@ -20751,7 +20751,7 @@ async function roomNext() {
  if (watch) b.run(watch);
  else if (v.result || b.w.result) { b.still();b.show(); }
  else if (b.mode !== 'plan') b.plan(roomDraft(b.n));
- b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = g.speed;roomDraw();
+ b.locked = !!v.mine;b.onOrder = () => { if (here()) roomDraft(b.n, b.list); };b.onRefuse = why => { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(why); } };b.listen();roomScene(b.w);if (watch) voy.speed = voy.eff = g.speed;roomDraw();
 }
 // A battle state travels packed (a sixth of its length), and is what its sender said it is, or it is not taken.
 async function roomState(n) {
@@ -20771,7 +20771,7 @@ function roomScene(w) {
 // One frame of a battle by turns: it runs while a turn is carried out, and stands still else. 2026-12-31 Its speed is the room's, whatever has set the clock (a sheet that stops it while something is chosen, for one).
 function roomSim(real) {
  const {b, speed} = room.game, w = b.w;if (voy.w !== w) return;/* (about to be shown) */if (b.mode !== 'run') { voy.eff = voy.speed = 0;return; }
- voy.speed = speed;if (real > 0) { const t0 = performance.now(), n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = speed; }
+ voy.speed = speed;if (real > 0) { const t0 = performance.now(), g0 = w.time, n = b.step(real * speed, voy.tickCap || 4), ms = performance.now() - t0;if (n > 0) voy.tickMs = voy.tickMs ? voy.tickMs * .8 + ms / n * .2 : ms / n;voy.tickCap = C.clamp(Math.floor(VOY_SIM_MS / Math.max(.02, voy.tickMs || 1)), 1, 40);voy.eff = voy.eff * .96 + (w.time - g0) / real * .04;/* (a device that cannot keep up says so, as in any battle) */ }
  if (b.over && !room.game.closing) { roomTurnDone(); }
  const s = Math.ceil(b.end - w.time);if (s !== room.step) { room.step = s;roomBar(); }
 }
@@ -20799,10 +20799,10 @@ function roomLocked() { const b = room.game?.b;if (!b || !roomOn(voy.w) || b.mod
 
 // A player who would stop or change the clock of such a battle is told how it runs. True: it is not his to set.
 function roomClockSaid(n) { const t = Date.now();if (t - (room.told || 0) > 2500) { room.told = t;toast(`この部屋の時間は ${n}× で進みます。途中で変えたり止めたりはできません`); } }
-function roomClock() { if (!roomOn(voy.w)) return false;roomClockSaid(room.game.speed);return true; }
+function roomClock() { if (!roomOn(voy.w)) return false;if (room.game.b.mode === 'plan') toast('両方の命令がそろうと、時間が進みます'); else roomClockSaid(room.game.speed);return true; }
 
 // ---- the screens ----
-const roomLink = (r, more = '') => location.origin + location.pathname + '#room=' + r.code + (r.speed > 1 ? `-${r.speed}X` : '') + more;
+const roomLink = (r, more = '') => location.origin + location.pathname + '#room=' + r.code + more + (r.speed > 1 ? `-${r.speed}X` : '');/* (the speed last: a page of an older version still finds the seat and its key) */
 function roomSaid(v) {
  if (!v) return '';if (v.result) return v.result.winner < 0 ? '引き分け' : v.result.winner === v.seat ? v.result.why === 'left' ? '友だちが降りました。勝利です' : '勝利' : v.result.why === 'left' ? '降りました。敗北です' : '敗北';
  if (!v.friend) return '友だちが入るのを待っています';if (!v.fleets[0]) return '艦隊を出してください';if (!v.fleets[1]) return '友だちの艦隊を待っています';if (v.ready) return '両軍の命令がそろいました';return v.mine ? '友だちの命令を待っています' : v.theirs ? 'あなたの番です。友だちはもう命令を出しました' : '命令を出してください';
@@ -20858,7 +20858,7 @@ async function roomPress(d, b) {
  else if (k === 'wait') { room.wait = +a;roomDraw(); }
  else if (k === 'speed') { room.speed = roomPace(+a);roomDraw(); }
  else if (k === 'make') { let o;await roomDo('部屋を作っています', async () => { o = await roomAsk('POST', '', {key: null, body: JSON.stringify({turn: room.turn, wait: room.wait})}); });if (o) { const speed = room.speed;roomKeep({...o, speed, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0, speed}); } }
- else if (k === 'join') { const q = roomRead(room.code), code = q.code, have = roomList().find(x => x.code === code);if (q.key) { await roomSeat(q);return; } if (have) { await roomOpen(have);return; } if (!code) { room.err = q.cut ? ROOM_CUT : '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';const speed = q.speed;roomKeep({...o, speed, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0, speed}); } }
+ else if (k === 'join') { const q = roomRead(room.code), code = q.code, have = roomList().find(x => x.code === code);if (q.key) { await roomSeat(q);return; } if (have) { if (q.speed && have.seat) have.speed = q.speed;/* (named only now) */await roomOpen(have);return; } if (!code) { room.err = q.cut ? ROOM_CUT : '合言葉は12文字です。もう一度確かめてください';roomDraw();return; } let o;await roomDo('部屋に入っています', async () => { o = await roomAsk('POST', `/${code}/join`, {key: null}); });if (o) { room.code = '';const speed = q.speed;roomKeep({...o, speed, said: roomSaid(o.room)});await roomOpen({code: o.code, key: o.key, seat: o.seat, seen: 0, speed}); } }
  else if (k === 'open') { const r = roomList().find(x => x.code === a);if (r) await roomOpen(r); }
  else if (k === 'copyword') roomCopy(roomWord(room.cur.code, room.cur.speed), '合言葉をコピーしました');
  else if (k === 'copy') roomCopy(roomLink(room.cur), '招待のリンクをコピーしました');
@@ -20882,8 +20882,8 @@ function roomTyped(e) {
 }
 // A link a friend sent (#room=合言葉), or one of the player's own seat (合言葉.席.鍵). It is taken off the address at once: the key is not left where a picture of the screen shows it.
 function roomFromAddress() {
- const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:-(\d+)X)?(?:\.([01])\.([0-9a-f]{48}))?$/.exec(location.hash), speed = m && roomPace(+m[2]);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
- if (m[4]) roomKeep({code: m[1], key: m[4], seat: +m[3], seen: 0, speed});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle(true);voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1], speed);room.tab = 'enter';roomSheet(); } return true;
+ const m = /^#room=([A-HJ-NP-Z2-9]{12})(?:\.([01])\.([0-9a-f]{48}))?(?:-(\d+)[Xx]?)?$/.exec(location.hash), speed = m && roomPace(+m[4]);if (!m || !roomServer()) return false;history.replaceState(null, '', location.pathname + location.search);
+ if (m[3]) roomKeep({code: m[1], key: m[3], seat: +m[2], seen: 0, speed});const r = roomList().find(x => x.code === m[1]);if (typeof hideTitle === 'function') hideTitle(true);voyOpen('setup', 'scenario');if (r) { roomSheet();roomOpen(r); } else { room.code = roomWord(m[1], speed);room.tab = 'enter';roomSheet(); } return true;
 }
 function bindRoom() {
  document.addEventListener('click', e => { const b = e.target.closest?.('[data-room]');if (!b || b.disabled) return;e.preventDefault();e.stopPropagation();roomPress(b.dataset.room, b).catch(roomFail); }, true);
