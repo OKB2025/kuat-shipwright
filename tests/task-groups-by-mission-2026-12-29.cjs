@@ -4,7 +4,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const root=path.join(__dirname,'..'),{C,R,data}=require('../scripts/update-ship-examples.cjs').loadRuntime(root),J=v=>JSON.parse(JSON.stringify(v));
 const {run}=require('./helpers/trial-page.cjs')(root),app=s=>JSON.parse(run(`JSON.stringify(${s})`)),NAVIES=['empire','republic','cis','rebel'];
 run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=o;return Promise.resolve(true);};voyEnsureExamples();`);
-const GROUPS=o=>app(`voyObTgs(${o}).map(t=>({role:t.role,made:R.tgMade(t),form:t.formation,k:t.ships.map(s=>s.src),ids:t.ships.map(s=>s.id),name:t.name}))`);
+// 2026-12-30 (docs/group-names-2026-12-30.md) the flotillas are no task groups: a few ships of several classes that stay together whatever the mission; tests/group-names-2026-12-30.cjs has them
+const GROUPS=o=>app(`voyObTgs(${o}).filter(t=>!t.flotilla).map(t=>({role:t.role,made:R.tgMade(t),form:t.formation,k:t.ships.map(s=>s.src),ids:t.ships.map(s=>s.id),fl:t.flotilla||null,name:t.name}))`);
 const row=(key,n,o={})=>Array.from({length:n},(_,i)=>({id:key+i,key,p:{len:o.len||1000,maxSpeed:o.top||3,gunBest:o.gun??500,msl:0,ionBest:0},info:{len:o.len||1000,hyper:o.hyper||2,capital:!!o.big,doctrine:o.doctrine||null},craft:o.craft||0,str:o.str??1000}));
 const deal=(l,o)=>J(R.dealGroups(l,o)).map(g=>({...g,k:g.ids.map(id=>id.replace(/\d+$/,''))}));
 
@@ -23,9 +24,9 @@ test('the same ships, dealt out anew for another mission: none lost, none added,
   app(`voyRegroup(ob,'attack','${f}')`);assert.deepEqual(GROUPS('ob').map(g=>[g.role,...g.k]).sort(),a.map(g=>[g.role,...g.k]).sort(),`${f}: and back again`);}
 });
 test('a group the player made or changed is his: it is left alone, also after it was saved, unless he asks for all',()=>{
- run(`globalThis.ob=voyAutoOrbat('empire','large',R.rng(7));{const l=voyObTgs(ob);l[0].ships.push(l[1].ships.pop());l[2].role='raid';l[3].name='楓の隊';l[3].customName=true;}`);
+ run(`globalThis.ob=voyAutoOrbat('empire','large',R.rng(7));{const l=voyObTgs(ob).filter(t=>!t.flotilla);l[0].ships.push(l[1].ships.pop());l[2].role='raid';l[3].name='楓の隊';l[3].customName=true;}`);
  const a=GROUPS('ob');assert.deepEqual(a.slice(0,5).map(g=>g.made),[null,null,null,null,'attack']);
- assert.deepEqual(app(`voyObTgs(R.normalizeFleet?R.normalizeFleet(ob):ob).map(R.tgMade)`),a.map(g=>g.made),'kept when it is saved and read');
+ assert.deepEqual(app(`voyObTgs(R.normalizeFleet?R.normalizeFleet(ob):ob).filter(t=>!t.flotilla).map(R.tgMade)`),a.map(g=>g.made),'kept when it is saved and read');
  app(`voyRegroup(ob,'defend','empire')`);const d=GROUPS('ob');for(const g of a.slice(0,4))assert.ok(d.some(x=>x.name===g.name&&x.role===g.role&&x.ids.join()===g.ids.join()),g.name);
  app(`voyRegroup(ob,'defend','empire',{all:true})`);assert.ok(GROUPS('ob').every(g=>g.made==='defend'&&new Set(g.k).size===1));assert.ok(GROUPS('ob').some(g=>g.name==='楓の隊'),'the name he gave stays');
 });
@@ -92,9 +93,9 @@ test('a reserve faster than the line does not pass it: it comes up only as long 
 });
 test('every fleet has ships of its own to look for the enemy: small ones, never a ship of the line',()=>{
  for(const f of NAVIES)for(const [scale,target] of [['standard',0],['large',0],['standard',f==='cis'?20000:10000/* 2026-12-30 (docs/missile-strength-2026-12-30.md) by the new count a Lucrehulk without craft and two Munificents make up 10000, and a fleet without craft spares those two to look */],['standard',30000]])for(const st of ['attack','control','defend']){
-  const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}',target:${target}||undefined})).map(t=>({role:t.role,n:t.ships.length,k:t.ships[0].src,big:R.servesCapital(voyShipDesign(t.ships[0]).info),len:voyShipDesign(t.ships[0]).info.len,fly:t.ships.reduce((n,x)=>n+x.air.filter(q=>q.scout&&R.CRAFT[q.craft].role==='fighter').length,0)}))`),rec=l.filter(g=>g.role==='recon'),at=`${f} ${scale} ${target} ${st}`;
-  const fly=l.reduce((n,g)=>n+g.fly,0);if(f==='cis'){assert.equal(rec.length,0,at+': no ship of the line goes to look');assert.ok(fly>=2,at);}else assert.ok(rec.length>=1&&fly>=1,at+': '+l.map(g=>g.role));assert.ok(rec.every(g=>!g.big&&g.n<=4),at);assert.ok(rec.every(g=>g.len<500),at);assert.ok(!l.some(g=>g.role==='reconf'),at);
-  if(f!=='cis'&&st==='defend'&&l.reduce((n,g)=>n+g.n,0)>=20)assert.ok(rec.length>=2,at);
+  const l=app(`voyObTgs(voyAutoOrbat('${f}','${scale}',R.rng(7),{stance:'${st}',target:${target}||undefined})).map(t=>({role:t.role,fl:t.flotilla==='patrol',n:t.ships.length,k:t.ships[0].src,big:R.servesCapital(voyShipDesign(t.ships[0]).info),len:voyShipDesign(t.ships[0]).info.len,fly:t.ships.reduce((n,x)=>n+x.air.filter(q=>q.scout&&R.CRAFT[q.craft].role==='fighter').length,0)}))`),patrol=l.some(g=>g.fl)/* a patrol flotilla looks for the enemy in the place of a group */,rec=l.filter(g=>g.role==='recon'&&!g.fl),at=`${f} ${scale} ${target} ${st}`;
+  const fly=l.reduce((n,g)=>n+g.fly,0);if(f==='cis'){assert.equal(rec.length,0,at+': no ship of the line goes to look');assert.ok(fly>=2,at);}else assert.ok(rec.length+patrol>=1&&fly>=1,at+': '+l.map(g=>g.role));assert.ok(rec.every(g=>!g.big&&g.n<=4),at);assert.ok(rec.every(g=>g.len<500),at);assert.ok(!l.some(g=>g.role==='reconf'),at);
+  if(f!=='cis'&&st==='defend'&&l.reduce((n,g)=>n+g.n,0)>=20)assert.ok(rec.length+patrol*2/* its four to six ships are as many as two groups */>=2,at);
  }
  const line={type:null,roles:['line']},cap=n=>row('A',n,{big:true,doctrine:line}),fr=n=>row('f',n,{len:800,doctrine:line});
  assert.deepEqual(deal([...cap(4),...fr(2)],{stance:'attack'}).filter(g=>g.role==='recon').map(g=>g.k),[['f','f']],'the smallest that are not capital ships are spared');
