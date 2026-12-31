@@ -82,8 +82,8 @@
   "shape": "54297ad5fe1ab605"
  },
  "dh_omni": {
-  "sha256": "42d349ba43b9a031044d564b7f924deadace31a9f2e8a02bb2fbdf2186a8821a",
-  "shape": "64eced37da8cfd66"
+  "sha256": "2d4ac5f74ccb2c49d19097503bde7293ffd048842dfb5b09b97332f00aa53c7e",
+  "shape": "d85010b993481aab"
  },
  "dp20": {
   "sha256": "9e0b54311259992ce97d0ef69800fd2db9c2aa4b2e9ab7990498e51dcfb1cf28",
@@ -184,8 +184,8 @@
   "picture": true
  },
  "lucrehulk": {
-  "sha256": "cda8d075b27141549d640bb003cb625efc86d4e486bb870db4b35752b54453e5",
-  "shape": "0c9c5d04feedc027"
+  "sha256": "53163e16227a7a52ba47b58ebcb69a251a5ee086ce6712e08fd016e3f7f1695c",
+  "shape": "9bdecf20ec2280e3"
  },
  "mc75": {
   "sha256": "0f0d403d1640ff3010cd592840d1fd086a11b538ec06f060dbd663e094fd8603",
@@ -208,20 +208,20 @@
   "shape": "5ae72994b7afff89"
  },
  "mc80_liberty_winged": {
-  "sha256": "e4f7528ee42036cf770895627833386ff2973d162bd289e9f1755336b88c6862",
-  "shape": "08d739b4b38b4c1c"
+  "sha256": "be1ebe24d64ab2551a0c83f94e4ec0006a3161040b88913d22b7fb4fcb678e3d",
+  "shape": "471b1fbc4af23f26"
  },
  "mc80_liberty_wingless": {
-  "sha256": "376ff154fc910485ece00db3f3117ac0a117fa1159ba3d492441b86e31131e04",
-  "shape": "84a4fcef1ef377a7"
+  "sha256": "6c54120213152c02791d94159ee64016b2758ccad95e0b18f79e8506aed91881",
+  "shape": "ad94c97d9f1f998f"
  },
  "mc80home": {
-  "sha256": "21c403f76ddaaa3c03a03181e6e8bab0c2e5cda533a40950c575912fadfecaf7",
-  "shape": "b15da9136b49a722"
+  "sha256": "4ba0792242759bd4496694b76990e546b22e5575f4ee620f0781d625f9a9ca4a",
+  "shape": "be91c01c23a9527a"
  },
  "mc90": {
-  "sha256": "207b4258e5a5529db23b34d1cb818ef7584dd9bf17f8b06f5326956a88b0792f",
-  "shape": "ef02d7806c3ea75b"
+  "sha256": "c53ef388b80426df5ce15a0e329fed0dd97323785b15b6ba22e95cefb16fde89",
+  "shape": "485445c91bd5371d"
  },
  "mon_mothma": {
   "sha256": "41107365610bb26fb89cdc1262d81389253749dd2fbcf77a13b87a4dbcfe0e31",
@@ -234,7 +234,7 @@
  },
  "munificent": {
   "sha256": "c8e2646efd377f1611ef0c3c901a040d10bfc122d3b9c2f3cb1086163a928c0c",
-  "shape": "03fca3ff609aa436"
+  "shape": "cd6da86d40cdef9e"
  },
  "nebula": {
   "sha256": "1e9eb0c4a44ac65df4b4211800f95585266cdf9e20bdc868e5b725d7c133d85f",
@@ -259,7 +259,7 @@
  },
  "providence": {
   "sha256": "7b63f0e2795eae83a44d89db16ae8cd49e60a52ec126913771d7c97df11fb41e",
-  "shape": "abb10f02642aecfb"
+  "shape": "7849964a9c3f7fe0"
  },
  "provocator": {
   "sha256": "13969a88f927dbeabcb91677d5efc8087d12aa990cd8772d579fd405faa8b547",
@@ -271,7 +271,7 @@
  },
  "recusant": {
   "sha256": "239aca70416ca49a8941b0a4f5a476cb317d5bd81d0084d7f7cc9af514097a39",
-  "shape": "74e9aa135701df2e"
+  "shape": "55ef013cd09696f8"
  },
  "republic_sd": {
   "sha256": "074d2529d5371be6e8e6b99bc01352f7da3820442ada6e177f6d81f2f642ed16",

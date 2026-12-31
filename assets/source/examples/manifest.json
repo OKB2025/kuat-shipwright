@@ -309,9 +309,9 @@
   },
   "dh_omni": {
    "file": "assets/source/examples/dh_omni.json.gz",
-   "gzip_sha256": "eb7d398dc340f2c921c6e0ef9971a68f1669dd80ccb08d75b8947b68d9acf02c",
-   "source_sha256": "5445a26827a11b298906b3b3b783aca689ce84f294cd420e682d3900cfd3d570",
-   "source_bytes": 1506703
+   "gzip_sha256": "66499431105b07b1fc5e9bfd71cbf958abe68c24d2d1370abff4e281e2bd6be5",
+   "source_sha256": "6115632fe1bcbfe777bc62beb7ab4b16de3f49858854c8835ad6f65467f0ef5b",
+   "source_bytes": 1506912
   },
   "diamond": {
    "file": "assets/source/examples/diamond.json.gz",
@@ -531,9 +531,9 @@
   },
   "invisible_hand": {
    "file": "assets/source/examples/invisible_hand.json.gz",
-   "gzip_sha256": "049677aa133d2ad91e3a6e4b495a391a8276968355bc49f9a4ec78b9c5816582",
-   "source_sha256": "cc09d6add0e01a396c3acb4cbea68a87c9936f1b939ce196ed64f3372eaf3fbd",
-   "source_bytes": 717655
+   "gzip_sha256": "432b66a5d9078b22d958ac307263840bb90feafd10f2a2d1beedb2d6b8c4a338",
+   "source_sha256": "c5563a708f81755ffcf5a3efd510ce49716ae7bd21498e385d7bfa0b13746079",
+   "source_bytes": 717866
   },
   "j_1": {
    "file": "assets/source/examples/j_1.json.gz",
@@ -657,15 +657,15 @@
   },
   "lucrehulk": {
    "file": "assets/source/examples/lucrehulk.json.gz",
-   "gzip_sha256": "b584461e917f73d4b8be9f37ce76c70949d0fdad680db54df959bd78da0c2657",
-   "source_sha256": "d0db8302cc785449f892bf9024f3f466194936b0e1845e88d6dbd5b8a5561eff",
-   "source_bytes": 1006906
+   "gzip_sha256": "bb41913d14cba4273970d114bd6ab3d588ea8afe4d5881974822daeb2c647701",
+   "source_sha256": "0ef6ed1cc9de887e58de43b322bb185ff19194b040dfc45feeb615b0d5bcc233",
+   "source_bytes": 1007102
   },
   "lucrehulk_transport": {
    "file": "assets/source/examples/lucrehulk_transport.json.gz",
-   "gzip_sha256": "dadb6665929a1dcadcbafc2a508825720633ed2037da7a3fecbedd3a09f290b7",
-   "source_sha256": "0c357eb6869349fbe00e723540559b2572aed4ad6f63cc6e6de5c246ed86d89e",
-   "source_bytes": 824104
+   "gzip_sha256": "bae4469f0025fec67a6d5812993e71f1ca1307e04b98d556b39e22d6ed6bb911",
+   "source_sha256": "aa69c92089ae275e20e2c1908938ff3f4113c50553e3bb9b352f79e032c87442",
+   "source_bytes": 824300
   },
   "marauder": {
    "file": "assets/source/examples/marauder.json.gz",
@@ -711,27 +711,27 @@
   },
   "mc80_liberty_winged": {
    "file": "assets/source/examples/mc80_liberty_winged.json.gz",
-   "gzip_sha256": "bf0656dd5bd852d7b6f72478aa23c6a26c1316e9d963dba42125aac966011a43",
-   "source_sha256": "214831f1c272b4146b17b7b82e8424e364ad72c3b589c52a5e111854e8f15956",
-   "source_bytes": 1738561
+   "gzip_sha256": "e3b30f64b9ca3057005d5b03d59b5c6c882680e520b1420d49851a4264772d81",
+   "source_sha256": "a6923a0a559ee8efc12d3c6b1e5aa6ec14cd9edff81931cd653c564596338b29",
+   "source_bytes": 1773197
   },
   "mc80_liberty_wingless": {
    "file": "assets/source/examples/mc80_liberty_wingless.json.gz",
-   "gzip_sha256": "3ea5997c0ecb560712073c7d9a376e3d32935b739459b5fb71c76b2b144f0bf7",
-   "source_sha256": "99c443a2d007bd26b1f21478d9fdbcbc792a5ef8e3600458e192e835ac2e01ae",
-   "source_bytes": 1558208
+   "gzip_sha256": "b635329555cbdcaae0ed66542f0c6fc37562115964e623ae65704ae7f8f5550c",
+   "source_sha256": "cb3c05502f70a9e0883d5ad6dd1985be6c5f6ac4a05d5f7c231b6b3caadcc5a9",
+   "source_bytes": 1593256
   },
   "mc80home": {
    "file": "assets/source/examples/mc80home.json.gz",
-   "gzip_sha256": "3c0e1247633020d84c37b0a8a41da55d57ea05c80e7b728fa1ddf976eaafa004",
-   "source_sha256": "2979da07ac3e0f7c6be5276cbee1268463f25caab3fbaa97d03593876991a9bf",
-   "source_bytes": 2747419
+   "gzip_sha256": "9df4cdacbb1fa90c5da82142973d72819556b5f4be7fd69366c219c4ae75cba2",
+   "source_sha256": "0b93e1b5593fbbfb81869d5291a628c6851bdc8d97d9027090d04f13d8af8b28",
+   "source_bytes": 2384261
   },
   "mc90": {
    "file": "assets/source/examples/mc90.json.gz",
-   "gzip_sha256": "7c793a7edd2c61222f3f4f74196ab73e5b825193bd97acb5222f9675fed89366",
-   "source_sha256": "89c897664662f51df132efa2683e5b0064b2e4a59e214bda7f080a01e8926a5d",
-   "source_bytes": 1359023
+   "gzip_sha256": "ad48585cc62f37aeef18ea32cdb62817a2690741c34eff5bc658b187ef527cf7",
+   "source_sha256": "986482f7a58bd2e4c0a3682b60ac96c655de42c5cef67cc024d99483e4c08b78",
+   "source_bytes": 1456467
   },
   "mg100_starfortress": {
    "file": "assets/source/examples/mg100_starfortress.json.gz",
@@ -753,9 +753,9 @@
   },
   "munificent": {
    "file": "assets/source/examples/munificent.json.gz",
-   "gzip_sha256": "639288b32eb6274835f3cca1253e9b04c99a925a562e8451f34484914c92619e",
-   "source_sha256": "9abe81475388d2851dd81d338f4eff8beff6efe72b3f46879d6309f7dcdd46d8",
-   "source_bytes": 1117691
+   "gzip_sha256": "376f8c4ccab8f1bd8cdad83f15dae1285d25aa0512d2061d412736f81d35b8a5",
+   "source_sha256": "cfa307866bd835664c2d6bbde2f30c76a9d988fd3bdc7435549784085336ed3d",
+   "source_bytes": 1117911
   },
   "munificent_container": {
    "file": "assets/source/examples/munificent_container.json.gz",
@@ -813,9 +813,9 @@
   },
   "providence": {
    "file": "assets/source/examples/providence.json.gz",
-   "gzip_sha256": "57cda7eef8f278edfe21e953cba9be2d8ea97ec70d3015e3682f50eff0a431d2",
-   "source_sha256": "450b387d47671bc0a18e7bc44790016ec84000cf2094a59cedfe7b2c003012a6",
-   "source_bytes": 579505
+   "gzip_sha256": "40a3a8d0d6eddd284041aa89a0bc7aea119004989b56d3f1207593a5a5f7d3c4",
+   "source_sha256": "ec2f8d32a10c4c588c3bc0ac845ec4cdc3bb69d545ab4c699904b14cb6b32c4c",
+   "source_bytes": 579715
   },
   "provocator": {
    "file": "assets/source/examples/provocator.json.gz",
@@ -831,9 +831,9 @@
   },
   "recusant": {
    "file": "assets/source/examples/recusant.json.gz",
-   "gzip_sha256": "9b46732e0f0f371d53149c12391392491192481cdf631797b8a0ab13e68117ad",
-   "source_sha256": "26189e83204baf83f78572102a2dacb7b11fbb9ff31cfa2adaaccb30befa019f",
-   "source_bytes": 1004970
+   "gzip_sha256": "1d38ac30956787ef3a2a5b07652c617641b55262831e3937de1957a8caf40dc2",
+   "source_sha256": "c980872af47a0d33057c8a559774fd61e813d2df0a75a4ce18554231cbf41f6e",
+   "source_bytes": 1005165
   },
   "republic_sd": {
    "file": "assets/source/examples/republic_sd.json.gz",

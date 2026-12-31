@@ -106,11 +106,23 @@ test('the Katana type: the Dreadnaught as it was, but for the circuit, its heat 
  }
  assert.deepEqual(J(C.circuitMissing([data.designs.dreadnaught_katana.p.circuits])).filter(Boolean),['KATANA']);assert.deepEqual(J(C.circuitMissing([data.designs.dreadnaught_katana.p.circuits,data.designs.katana.p.circuits])).filter(Boolean),[]);
 });
+const CIS_SHIPS=['munificent','recusant','providence','invisible_hand','dh_omni','lucrehulk','lucrehulk_transport'];
 test('a droid crew: the same posts, two in a hundred people, no quarters for the rest; kept with the design, none unless chosen',()=>{
  const of=kind=>{const d=C.deserialize(raw('dreadnaught_vwing'));if(kind)d.crewKind=kind;return d;},a=of(),b=of('droid'),A=C.computeStats(a),B=C.computeStats(b);
  assert.equal(A.crewDroids||0,0);assert.equal(A.crew,B.crew);assert.ok(Math.abs((B.crew-B.crewDroids)/B.crew-.02)<.001);assert.ok(B.crewOfficers<=B.crew-B.crewDroids);assert.equal(A.cost,B.cost);
  assert.equal(C.deserialize(J(C.serialize(b))).crewKind,'droid');assert.equal('crewKind' in J(C.serialize(a)),false);assert.ok((B.habit??1)>=(A.habit??1),"more room for each of the people");
- for(const k of Object.keys(data.designs))assert.ok(!data.blueprints?.[k]?.crewKind,k+': the shipped designs keep their people until the user chooses');
+ // 2026-12-31 09:23 (user「入れて、連合の艦にも載せる」): the Separatist warships are crewed by droids now; every other design keeps its people.
+ for(const f of fs.readdirSync(path.join(root,'assets/source/examples'))){const k=f.replace(/\.json\.gz$/,'');if(k!==f)assert.equal(raw(k).crewKind,CIS_SHIPS.includes(k)?'droid':undefined,k);}
+});
+test('the Separatist warships: one new circuit of one network, a droid crew, a few people; nobody is left without orders',()=>{
+ for(const k of CIS_SHIPS){const d=raw(k),x=d.parts.filter(p=>p.k==='slaveCircuit'),p=data.designs[k].p;assert.equal(x.length,1,k);assert.equal(C.circuitForm(x[0]),'net',k);assert.equal(C.circuitId(x[0]),'CIS',k);
+  assert.deepEqual(J(p.circuits),[{form:'net',id:'CIS',role:'peer'}],k);const posts=p.crewNeed+p.autoCrew;assert.ok(Math.abs(p.circuitCrew-posts*.95)<=1,k+' '+p.circuitCrew+'/'+posts);
+  assert.deepEqual(J(C.circuitMissing([p.circuits])).filter(Boolean),[],k+' sails alone');assert.ok(p.modules.some(m=>m.k==='circuit'),k);}
+});
+test("an automatic fleet is measured by its posts: the Separatists' is no larger for the hands their circuits save",()=>{
+ const {run}=require('./helpers/trial-page.cjs')(root);run(`voy.store[CADRE_KEY]={version:1,list:[]};voyStoreSave=(k,o)=>{voy.store[k]=o;return Promise.resolve(true);};voyEnsureExamples();`);
+ const of=f=>JSON.parse(run(`JSON.stringify((()=>{const l=voyObShips(voyAutoOrbat('${f}','standard',R.rng(7))).map(sh=>voyShipDemand(sh)),n=k=>l.reduce((a,x)=>a+x[k],0);return {ships:l.length,people:n('people'),posts:n('posts'),cap:VOY_SCALES.standard.people};})())`));
+ const c=of('cis'),e=of('empire');assert.ok(c.posts<=c.cap&&c.posts>c.cap*.8,JSON.stringify(c));assert.ok(c.people<c.posts*.7,'far fewer aboard '+JSON.stringify(c));assert.equal(e.people,e.posts,'nothing changes without a circuit');
 });
 test('no slave in a fleet the game puts together itself',()=>{const app=fs.readFileSync(path.join(root,'js/app.js'),'utf8'),f=app.slice(app.indexOf('function voyAutoOrbat('),app.indexOf('function voyAutoOrbat(')+900);assert.equal((f.match(/circuitNeedsMaster/g)||[]).length,2);});
 test('the screens: the setup, the sortie and the missions all ask for the master',()=>{

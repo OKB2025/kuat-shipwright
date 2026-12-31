@@ -44,6 +44,12 @@ test('a small ship and a large one: the small one is wrecked, the large one is m
  const e=pair(profile('imperial'),profile('imperial')),k=crush(e,400);assert.ok(k.a.depth>100&&k.z.depth>100,`${k.a.depth} / ${k.z.depth}`);
  const d=pair(profile('imperial'),profile('dreadnaught')),q=crush(d,400);assert.ok(Math.max(...q.z.sec)>.5&&Math.max(...q.a.sec)<.05,`${Math.max(...q.z.sec)} / ${Math.max(...q.a.sec)}`);
 });
+// 2026-12-31 user「インペリアル級の装甲考えると小型艦の衝突でダメージ受けるのは変では」
+test('small ships that run into an Imperial at 400 m/s break on it: his structure keeps 99.9 of a hundred parts, no section goes, and no metres are told of him; how deep a hull is crushed leaves out the open ways between its bodies',()=>{
+ for(const [k,up] of [['nebulon_b',0],['nebulon_b',105],['raider_ii',0],['marauder',0]]){const o=pair(profile(k),profile('imperial'));o.z.pos[1]=up;/* into the ridge on his deck, or the side of his hull */const K=crush(o,400),inc=C.combatIncoming();assert.ok(K,k);C.hullImpact(inc,o.z,o.a,{a:o.a,z:o.z,point:[0,0,0],n:X,vn:400,ma:1,mz:1});const log=resolve(o.z,inc);
+  assert.ok(left(o.z)>.999,`${k}: ${left(o.z)}`);assert.equal(o.z.secLost.length,0);assert.ok(o.z.mods.filter(m=>m<=0).length<=6);assert.ok(!log.some(t=>/潰れた/.test(t)),log.join(' / '));assert.ok(Math.max(...K.a.sec)>.01,'the small one is crushed');}
+ const o=pair(profile('nebulon_b'),profile('imperial')),K=crush(o,400);assert.ok(K.a.depth<70,'71.4 m with the gap in its keel: '+K.a.depth);
+});
 // ---- held in each other
 const run=(o,secs,opts={})=>{const joins={},hits=[];let t=0;for(;t<secs;t+=.05){for(const u of [o.a,o.z])u.pos=C.add(u.pos,C.mul(u.velocity,.05));opts.each?.(t,joins);hits.push(...C.hullCollide([o.a,o.z],{joins,time:t,dt:.05}).filter(c=>c.vn>C.HULL_HIT.min));}return {joins,hits};};
 test('hulls that have gone in slow down over the depth they go and then hold together, with one blow; engines pull them apart',()=>{
