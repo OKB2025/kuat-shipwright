@@ -166,9 +166,6 @@
  "custom-factions.cjs": {
   "an AI side of a made faction fights with its own craft, doctrine and posture": "the AI seeks the enemy out"
  },
- "deathstar-example.cjs": {
-  "(file)": "Error: ENOENT: no such file or directory, open 'data/examples/deathstar/design.json.gz'"
- },
  "dedicated-aero-core.cjs": {
   "baking a folded panel is pure and fits the complete shape into editable bounds": "all original surface vertices retain their world positions",
   "editable stock designs use actual dedicated kinds and keep their S-foil or solar roles": "設計見本が見つかりません"
