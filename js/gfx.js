@@ -1720,7 +1720,7 @@ float bil(vec3 p){return abs(2.0*v3(p)-1.0);}
 vec2 plates(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0,b=9.0,id=0.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),o=vec2(h2(i+g),h2(i+g+17.0)),r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h2(i+g+5.0);}else b=min(b,d);}return vec2(sqrt(b)-sqrt(a),id);}
 float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec2 g=vec2(float(z),float(y)),r=g+vec2(h2(i+g),h2(i+g+17.0))-f;float kz=h2(i+g+41.0);a=min(a,dot(r,r)*(0.55+3.2*kz*kz));}return 1.0-min(1.0,a*1.15);}
 #if STEPS > 50
-#define WAVE 18
+#define WAVE 32
 #define EXTRA 96
 #define SHADE 6
 #else
