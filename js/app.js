@@ -15875,7 +15875,7 @@ function fxWounds(dt){
    const boom=['reactor','fuel','launcher','magazine'].includes(m.k)&&u.fire?.[si]>=.85;q.push({t:rnd(0,.2),u,mod:m,D:L*(boom?.2:m.k==='weapon'?.05:.04),big:boom,gun:m.k==='weapon'});}
   w.lost=sec;
   // Fires: in air they smoke; now and then something aboard goes up.
-  const f=u.fire||[],hot=f.reduce((a,v)=>a+(v>0?v:0),0);if(hot>0&&!far){w.smoke-=dt;w.pop-=dt*(.4+hot);const at=w.smoke<=0||w.pop<=0?f.reduce((b,v,i)=>v>f[b]?i:b,0):-1;
+  const f=u.fire||[],hot=f.reduce((a,v)=>a+(v>0?v:0),0);if(hot>0&&!far&&(!B.rts||seen>=(w.lit??=seen+hitLag(u)))){w.smoke-=dt;w.pop-=dt*(.4+hot);const at=w.smoke<=0||w.pop<=0?f.reduce((b,v,i)=>v>f[b]?i:b,0):-1;
    if(w.smoke<=0){w.smoke=.22;const p=woundPoint(u,at),air=p?trialAirAt(p.pos):0;if(p&&air>.05)fxPuff({hit:true,pos:p.pos,vel:tv.add(spaceVel(u),p.n,L*.03),max:rnd(3,5),r0:L*.02,r1:L*rnd(.09,.16),heat:.35,fire:.4,cool:.2,drag:.9,rise:1.6*air,k:.5*Math.min(1,air*1.4)});}
    if(w.pop<=0){w.pop=rnd(1.4,3.6);q.push({t:0,u,sec:at,D:L*rnd(.02,.05)});}}}
 }
@@ -15952,9 +15952,9 @@ function hurtStep(dt){
  const B=trial.battle;if(!B?.b?.units||!view||!(dt>0))return;let n=0;for(const q of trial.puffs||[])if(q.hurt)n++;trial.hurtN=n;
  for(const u of B.b.units){if(u.dead||u.absent||u.hidden||!u.sec)continue;const g=wreckGeometry(u.manual?trial.asset?.key:u.key);if(!g?.wreck?.skin||!(u.p.len>=40)||u.p.surface?.walk)continue;
   const pos=u.manual?trial.P:spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(pos,trial.P))>Math.max(4e4,L*HURT.near))continue;let h=hurtOf.get(u);if(!h)hurtOf.set(u,h={due:-Math.random()*.1/* not all in one picture */,lost:u.secLost.length});
-  h.due+=dt;if(h.due>=.1){hurtUnit(u,g,h.due);h.due=0;}const R=u.manual?trial.R:spaceRotU(B.E,u);
+  h.due+=dt;const wait=B.rts&&!h.seen&&(u.hitLog?.length>0||u.fire?.some(v=>v>0)||u.secLost.length>0)&&!(h.seen=performance.now()>=(h.first??=performance.now()+hitLag(u)))/* its first holes and flames as the first bolts are there */;if(!wait&&h.due>=.1){hurtUnit(u,g,h.due);h.due=0;}const R=u.manual?trial.R:spaceRotU(B.E,u);
   if(u.secLost.length>h.lost&&performance.now()>=(h.tear??=performance.now()+(B.rts?hitLag(u):0))){h.tear=null;for(const si of u.secLost.slice(h.lost))hurtTear({u,key:u.manual?trial.asset?.key:u.key,g,p:u.p,burns:burnsOf.get(u),pos,vel:spaceVel(u),R,L,foils:{},seed:Math.random()*1e3},si,h);h.lost=u.secLost.length;}
-  hurtFlames(burnsOf.get(u),g,pos,R,spaceVel(u),L,dt);}
+  if(!wait)hurtFlames(burnsOf.get(u),g,pos,R,spaceVel(u),L,dt);}
 }
 // Section si is gone: fragments of it fly off (Gfx.chunkSteps), one more hangs by its edge from the hole's rim. h: the unit's record (hurtOf) or the scene of its death.
 function hurtTear(d,si,h,most=3){
