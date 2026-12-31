@@ -573,11 +573,10 @@ function isShapeKind(k){return k==='struct'||k==='wing'||k==='solarPanel'||k==='
 function isShapePart(p){return isShapeKind(p?.k);}
 function isRoundPart(p){return isGearPart(p)||p?.k==='traverse'||p?.k==='strut';}
 function isGearPart(p){return p?.k==='actuator'||p?.k==='wheel';}/* what a vehicle stands on; a traverse mount only turns what is set on it */
-function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse'||p?.k==='strut';}
+function isMoverPart(p){return p?.k==='actuator'||p?.k==='traverse'||p?.k==='strut';}/* 2026-12-24: turns the parts that belong to it (Motion); 2026-12-27 a landing strut pushes them out along its axis */
 // 2026-12-31 (user「Bウィングのキャノピー等、Sフォイルの時に回せるようにして欲しい」; docs/foil-turning-parts-2026-12-31.md) A joint that turns by itself in flight. motion.shut: degrees about its axis when the S-foils are folded (the shape is
 // designed with them open); motion.level: it keeps what it carries upright however the craft lies. Any design may have one, and what it moves is chosen as for any other joint.
 const isTurnJoint=p=>p?.k==='actuator'&&!!p.motion&&(p.motion.level===true||Number.isFinite(p.motion.shut));
-/* 2026-12-24: turns the parts that belong to it (Motion); 2026-12-27 a landing strut pushes them out along its axis */
 function isStructuralPart(p){return p?.k==='struct'||isRoundPart(p);}
 function isFaceEditablePart(p){return isStructuralPart(p);}
 function isAeroPart(p){return p?.k==='wing'||p?.k==='solarPanel';}
@@ -26867,7 +26866,7 @@ const Motion=(()=>{
   const links=order.map((m,i)=>{const p=movers[m];return {id:p.id,kind:p.k==='actuator'?'joint':p.k==='strut'?'strut':'mount',parent:parent[m]<0?-1:slot.get(parent[m]),o:p.c.slice(),parts:[p.id,...of[m].map(q=>q.id)],fits:[...own.fit].filter(([,o])=>o===p.id).map(([id])=>id),how:own.how.get(p.id)||null};});
   const kids=links.map(()=>[]);links.forEach((l,i)=>{if(l.parent>=0)kids[l.parent].push(i);});const beyond=i=>[i,...kids[i].flatMap(beyond)],num=(v,d)=>Number.isFinite(v)?v:d,mean=l=>mul(l.reduce(add,[0,0,0]),1/l.length);
   links.forEach((l,i)=>{const p=byId.get(l.id),m=normalizeMotion(p.k,p.motion)||{};
-   if(l.kind==='joint'){l.a=structFrame(p).up.slice();l.lo=num(m.lo,MOTION.joint.lo);l.hi=num(m.hi,MOTION.joint.hi);if(m.land)l.land=m.land;return;}
+   if(l.kind==='joint'){l.a=structFrame(p).up.slice();l.lo=num(m.lo,MOTION.joint.lo);l.hi=num(m.hi,MOTION.joint.hi);if(isTurnJoint(p)){l.turns=m.level===true?'level':'foils';l.shut=num(m.shut,0);l.lo=l.turns==='level'?-180:Math.min(0,l.shut);l.hi=l.turns==='level'?180:Math.max(0,l.shut);}/* 2026-12-31 its way is given by the S-foils or by how the craft lies, not by a range */if(m.land)l.land=m.land;return;}
    if(l.kind==='strut'){l.f=structFrame(p).up.slice();l.d=p.s[0];l.L=p.s[2];l.reach=Math.min(num(m.reach,LANDING.reach*p.s[2]),LANDING.most*p.s[2]);return;}
    const n=structFrame(p).up,aim=id=>{try{return norm(fitFrameOf(fits.get(id)).fw);}catch(e){return null;}},guns=pointed(beyond(i).flatMap(j=>links[j].fits)).map(aim).filter(Boolean),sum=guns.length?mean(guns):[1,0,0];l.f=len(sum)>.5?norm(sum):[1,0,0];
    const up=Math.abs(dot(n,l.f))<.5&&Math.abs(n[1])>=.5?mul(n,Math.sign(n[1])):Math.abs(l.f[1])<.9?[0,1,0]:[1,0,0];l.a=norm(sub(up,mul(l.f,dot(up,l.f))));if(m.turret)turretAxes(l,m.turret,n,l.parent>=0?links[l.parent]:null);l.b=cross(l.f,l.a);
@@ -26898,6 +26897,12 @@ const Motion=(()=>{
   if(out.why&&rolls.length)rollOf(ship,out,box);return out;
  }
  // 2026-12-31 The joints that the S-foils turn or that keep level (isTurnJoint): [{id, o: a point of the axis, a: the axis, shut, level, parts, fits: all that turns with it}]. One that stands on another joint stays with that one.
+ // A new joint for what is chosen ({parts, fits}: ids), fore and aft through the middle of it, small enough to lie inside. The part as it goes into ship.parts, without a number.
+ function turnJoint(ship,set,motion){
+  const P=new Set(set.parts),F=new Set(set.fits),b=[...ship.parts.filter(p=>P.has(p.id)).map(partAABB),...(ship.fits||[]).filter(f=>F.has(f.id)).map(fitAABB)];if(!b.length)return null;
+  const lo=[0,1,2].map(k=>Math.min(...b.map(q=>q[k]))),hi=[0,1,2].map(k=>Math.max(...b.map(q=>q[k+3]))),d=clamp(Math.min(hi[1]-lo[1],hi[2]-lo[2])*.3,.05,20);
+  return {k:'actuator',c:[lo[0]+Math.min(d*.12,(hi[0]-lo[0])/2),(lo[1]+hi[1])/2,(lo[2]+hi[2])/2].map(v=>+v.toFixed(4)+0),s:[d,d,d*.24].map(v=>+v.toFixed(4)),taper:0,form:'cylinder',yaw:0,pitch:0,roll:0,offsetX:0,offsetZ:0,exterior:true,skin:'plain',surfaceNormal:[1,0,0],motion:normalizeMotion('actuator',{...motion,members:{parts:[...P],fits:[...F]}}),...(ship.techGen?{techGen:ship.techGen}:{})};
+ }
  function turners(ship){
   if(!ship?.parts?.some(isTurnJoint))return [];const L=rig(ship)?.links||[],byId=new Map(ship.parts.map(p=>[p.id,p])),out=[];
   L.forEach((l,i)=>{const p=l.kind==='joint'&&l.parent<0?byId.get(l.id):null;if(!isTurnJoint(p))return;const m=normalizeMotion(p.k,p.motion)||{},on=L.filter((q,j)=>{for(let k=j;k>=0;k=L[k].parent)if(k===i)return true;return false;}),parts=on.flatMap(q=>q.parts),fits=on.flatMap(q=>q.fits);
@@ -27365,7 +27370,7 @@ const Motion=(()=>{
  }
  // Why no walker comes of a rig (WALK_WHY): what the rig says itself, a leg with a single hinge, or joints that turn too little.
  const whyNot=rig=>rig?.why||(rig?.legs?.some(l=>l.hinges.length<2)?'knee':'range');
- return Object.freeze({gearState,gearHull,RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,turners,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
+ return Object.freeze({gearState,gearHull,RAD,REST,turn,mat,ap,back,inv,at,hinge,owners,rig,turners,turnJoint,walker,whyNot,step,rolled,pose,hill,settle,strides,footing,sole,limits,wade,place,aim,kick,fall,sink,tumble});
 })();
 // What the joints and mounts among src ({parts, fits}: some of the design's, or copies under their numbers) move by way of the edit group they stand in, as lists to write down where that group does not come along
 // (whole: it does, if all of it is there): a Map from the number of the joint to {parts, fits}.

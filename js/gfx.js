@@ -7131,9 +7131,9 @@ function foilOf(asset,unit,foil){const d=unit.foils?.[foil.id];return !foil.turn
 // Rotate the original fitting geometry about the same hinge as the trial model.
 function meshFoilFitPreview(ship, groups, fraction) {
   const previewFits = new Geo(64), previewRefFits = new Geo(64);
-  for (const {wing, fits} of groups) {
-    const frame = C.foilFrame(ship, wing);
-    const pose = foilTransform({...wing.wing, pivot: frame.pv, sg: frame.sg}, fraction);
+  for (const {wing, turn, fits} of groups) {
+    const frame = wing ? C.foilFrame(ship, wing) : null;
+    const pose = turn ? foilTransform({turn: true, pivot: turn.o, axis: turn.a}, turn.shut) : foilTransform({...wing.wing, pivot: frame.pv, sg: frame.sg}, fraction);
     const batches = [[previewFits, meshFits(ship, null, null, fits)],
                      [previewRefFits, meshReferenceFits(ship, null, fits)]];
     for (const [target, geometry] of batches) {

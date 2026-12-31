@@ -14701,6 +14701,27 @@ Object.assign(root.KS_EN.terms,{
  "係留：{0} / {1} 隻 · 予備の艦載機と部品 {2} t": "Moored: {0} / {1} ships · Spare craft and parts {2} t",
  "係留：{0} / {1} 隻（{2}） · 予備の艦載機と部品 {3} t": "Moored: {0} / {1} ships ({2}) · Spare craft and parts {3} t"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <army-doctrine-2026-12-27> Fortresses, sweeps by air, waves of the line (docs/army-doctrine-2026-12-27.md).
 (function(root){
@@ -14778,6 +14799,27 @@ Object.assign(root.KS_EN.terms,{
  "{0} 倍 · 砲室の幅 {1} · 1 斉射 {2}": "{0}× · Gunhouse {1} Wide · {2} a Volley",
  "球形砲は形を保ったまま大きくできます。威力・質量・費用と受けられる電力は大きさの3乗、乗員は2乗で増え、砲身が長くなる分だけ弾が速く遠くへ届きます。旋回は遅くなり、大きくした砲は全門を同時に撃ちます。": "A ball gun can be made larger with its shape as it is. Its shot, mass, cost and the power it can take grow with the cube of its size, its crew with the square, and its longer barrel throws the bolt faster and farther. It turns more slowly, and a gun made larger fires all its barrels at once."
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // </ball-gun-size-2026-12-27>
 // <planned-vehicle-supplies-2026-12-27> The ground vehicles of the planned load: what they weigh and what is stowed for them (docs/planned-vehicle-supplies-2026-12-27.md).
@@ -14808,6 +14850,27 @@ Object.assign(root.KS_EN.terms,{
  "艦載歩兵大隊（推定）": "Embarked infantry battalion (estimate)",
  "空挺大隊戦闘団 9個の車両": "Vehicles of 9 Airborne Battalion Battlegroups"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // </planned-vehicle-supplies-2026-12-27>
 // <parts-list-presets-2026-12-27> Entries of the parts list that are a part with its settings made (docs/parts-list-presets-2026-12-27.md).
@@ -14928,6 +14991,27 @@ Object.assign(root.KS_EN.terms,{
  "宇宙港・宇宙ステーション": "Spaceport / Space Station",
  "サイズ上限なし。桟橋にドッキング・クランプを付けると船が泊まれる": "No size limit. Ships can berth where its piers have docking clamps"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <asteroid-field-2026-12-27> Asteroid fields in the fleet battle (docs/asteroid-field-2026-12-27.md).
 (function(root){
@@ -14981,6 +15065,27 @@ Object.assign(root.KS_EN.terms,{
  "地帯の砲の充電区画を置ける船内の場所がありません": "There is no room inside the hull for the charge rooms of the districts' guns",
  "地帯の砲の充電区画が船内に収まらないか、既存設備と干渉しています": "The charge rooms of the districts' guns do not fit inside the hull or clash with existing equipment"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <ground-deep-fires-2026-12-27> Fire in depth (docs/ground-deep-fires-2026-12-27.md).
 (function(root){
@@ -15087,6 +15192,27 @@ Object.assign(root.KS_EN.terms,{
  "できます": "Yes",
  "できません": "No"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <railgun-editor-2026-12-27> A gun with shells is set as a laser is (docs/railgun-editor-2026-12-27.md).
 (function(root){
@@ -15137,6 +15263,27 @@ Object.assign(root.KS_EN.terms,{
  "{0} t·m/s（車体が {1} m/s 下がる）": "{0} t·m/s (pushes the vehicle back at {1} m/s)",
  "長さ {0} m・外径 {1} m": "{0} m long, {1} m across"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <ground-spaceport-2026-12-27> A port on the ground and landing pads (docs/ground-spaceport-2026-12-27.md).
 (function(root){
@@ -15425,6 +15572,27 @@ Object.assign(root.KS_EN.terms,{
  "厚さを増やす": "Increase the thickness",
  "厚さを減らす": "Decrease the thickness"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <challenge-fleet-2026-12-28> A friend's fleet from a file (docs/challenge-fleet-2026-12-28.md).
 (function(root){
@@ -16625,6 +16793,27 @@ Object.assign(root.KS_EN.terms,{
  "クワット軍港・係留リング（最大級）": "Kuat Naval Harbor, Mooring Ring (Greatest Ships)",
  "宇宙港・宇宙ステーション": "Spaceport / Space Station"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <reverse-thrust-2026-12-28> the throttle under 0%: astern (user: 逆噴射の後退ができるようにして)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -16676,6 +16865,27 @@ Object.assign(root.KS_EN.terms,{
  "砲の俯仰軸": "Gun Elevation Axis",
  "砲の揺架": "Gun Cradle"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // 2026-12-30 roles, supply and command by the plan, in a siege (docs/plan-to-battle-2026-12-30.md)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -16716,6 +16926,27 @@ Object.assign(root.KS_EN.terms,{
  "補給の揚陸艇はまだ降りていない": "No supply craft are down yet",
  "要塞の倉庫を失った": "The stores of the fortress are lost"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // 2026-12-30 supplies, the post and taking turns in the plan (docs/battle-plan-supply-2026-12-30.md)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -16792,6 +17023,27 @@ Object.assign(root.KS_EN.terms,{
  "補給が降りています": "Supplies are down",
  "補給はまだ": "No supplies yet"
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // 2026-12-30 the ground shield generator has no gate, a gate station stands in a fixed low orbit (docs/shield-gate-2026-12-27.md)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -16828,6 +17080,27 @@ Object.assign(root.KS_EN.terms,{
  "扉は少し外へ出てから、壁に沿って横へ滑ります。開いた時に通れる幅は {0} m（開口の幅 {1} m）です。隣に扉がある時は、枚数を増やして横へ出る長さを短くします。": "The door comes a little out of the wall, then runs aside along it. Open, it leaves {0} m of the opening's {1} m free. With another door beside it, take more leaves and a shorter reach.",
  "高い所の扉から、ロープ {0} 本を使い、1 本につき 1 人ずつ滑り降ります。扉が高いほど、兵員が多いほど時間がかかります。その間、車両は停止し、降りている兵は射撃できません。車両は降ろせません。": "From a door high up they slide down {0} ropes, one at a time on each. The higher it is and the more they are, the longer it takes; meanwhile the vehicle stands still and those on their way down do not fire. No vehicle goes down this way."
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <trial-targets-switch-2026-12-30> The switch of the trial's targets (docs/trial-targets-switch-2026-12-30.md).
 (function(root){
@@ -16994,6 +17267,27 @@ Object.assign(root.KS_EN.messages,{
  "煙突": "Chimney",
  "工場の太い煙突。見た目だけの構造物": "A thick factory chimney. A structure for looks only"
 });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <zone-by-structure-2026-12-30> the zone boxes' entries in the parts list lead to the structure's own zone
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -17115,6 +17409,27 @@ Object.assign(root.KS_EN.messages,{
  "開いている設計": "Open now",
  "任務で作った設計図です。設計そのものは「設計図」の一覧にも保存されます。": "The blueprints made on your duties. The designs themselves are also saved in the list under \"Designs\".",
  });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <planet-picker-2026-12-30> the page that chooses where to fight
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -17182,6 +17497,27 @@ Object.assign(root.KS_EN.messages,{
  "{0}：本修理へ（{1}）": "{0}: full repair ({1})",
  "{0}から出発": "Depart from {0}",
  "場面を飛ばす": "Skip this scene"
+});
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
 });
 })(typeof window!=='undefined'?window:globalThis);
 // <part-settings-2026-12-30> 設定 and 形 of the opened part on the shelf
@@ -17305,6 +17641,27 @@ Object.assign(root.KS_EN.messages,{
  "板の厚さ": "Panel thickness",
  "降り方": "Way down"
 });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <battle-prep-2026-12-30> the preparation of a fleet battle (docs/battle-prep-2026-12-30.md)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -17379,6 +17736,27 @@ Object.assign(root.KS_EN.messages,{
  "艦がありません。「艦隊」で足してください。": "No ships. Add some under \"Fleet\".",
  "指定なし（{0}時間）": "Not set ({0} hours)"
 });
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
+});
 })(typeof window!=='undefined'?window:globalThis);
 // <campaign-screens-2026-12-30> the campaign's records and its base (docs/campaign-screens-2026-12-30.md)
 (function(root){if(!root.KS_EN)return;Object.assign(root.KS_EN.messages,{
@@ -17402,6 +17780,27 @@ Object.assign(root.KS_EN.messages,{
  "発注前": "Not ordered yet",
  "{0}つの任務": "{0} missions",
  "任務で作った設計図": "Designs made in missions"
+});
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
 });
 })(typeof window!=='undefined'?window:globalThis);
 // <results-and-drill-2026-12-31> the page of a result and the ground exercise's (docs/results-and-drill-2026-12-31.md)
@@ -17466,5 +17865,26 @@ Object.assign(root.KS_EN.messages,{
  "制限時間までに要塞を落とせませんでした。": "The fortress did not fall in time.",
  "制限時間までに惑星を焼き切れませんでした。": "The planet was not burned in time.",
  "艦隊なし": "No fleet"
+});
+// 2026-12-31 parts that turn with the S-foils or stay level (docs/foil-turning-parts-2026-12-31.md)
+Object.assign(root.KS_EN.messages,{
+ "回り方": "How It Turns",
+ "範囲を決める": "By a Range",
+ "Sフォイルと連動": "With the S-foils",
+ "Sフォイルを畳んだ時の角度": "Angle with S-foils folded",
+ "畳んだ時": "Folded",
+ "別の関節や旋回台の上にあるため、自動では回りません。機体に直接付いた関節で設定してください。": "It stands on another joint or mount, so it does not turn by itself. Set this on a joint fixed to the craft itself.",
+ "Sフォイルを畳むと、動かす部品がこの角度まで回ります。形は、Sフォイルを開いた状態で作ります。": "When the S-foils fold, what it moves turns to this angle. The shape is designed with the S-foils open.",
+ "このデザインにはSフォイルがまだありません。主翼をSフォイルにすると、一緒に回ります。": "This design has no S-foil yet. Make a wing an S-foil, and it turns with it.",
+ "操縦席が載っているので、公試では操縦席をそのままにして、機体の方が回ります。": "The cockpit rides on it, so in the trial the cockpit stays as it is and the craft turns around it.",
+ "機体がどう傾いても、動かす部品は上を向いたままです。": "However the craft leans, what it moves stays upright.",
+ "操縦席が載っています。角度を入れると、Sフォイルを畳んだ時に、機体の方がその角度だけ横に倒れます。": "The cockpit rides on it. With an angle set, the craft itself lies over by that much when the S-foils are folded.",
+ "開いた姿に戻す": "Back to Open",
+ "畳んだ姿を見る": "Show It Folded",
+ "関節の回り方": "How the joint turns",
+ "回る関節を付ける": "Add a Turning Joint",
+ "回して動かす": "Turn This Part",
+ "部品を選んでください": "Choose a part",
+ "選んだ部品の真ん中に前後の軸の関節を付けて、Sフォイルと連動して回したり、水平に保ったりできます。": "Puts a joint with a fore and aft axis through the middle of what you chose, so that it turns with the S-foils or stays level."
 });
 })(typeof window!=='undefined'?window:globalThis);
