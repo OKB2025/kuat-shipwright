@@ -3,9 +3,9 @@
  "designs": {
   "a_sf_01_b_wing": {
    "file": "assets/source/examples/a_sf_01_b_wing.json.gz",
-   "gzip_sha256": "c78e2551852005db3efc6fba8c586761aca907901a61b9be1d31f25994387668",
-   "source_sha256": "ad6af08daee8f6e840f5ac16f49c61f6f1ef35d0ec90ff59a5a39acc8966d4f9",
-   "source_bytes": 233633
+   "gzip_sha256": "7e858f9d4fb11479b1212d5f98ae524dfaa7da5363c5a0d7c34771b68204fd3a",
+   "source_sha256": "893fe619d980f6760f0b31c19d5b8c54204190427e839d7dd32f15df67f7a62e",
+   "source_bytes": 234113
   },
   "a_wing_remodel": {
    "file": "assets/source/examples/a_wing_remodel.json.gz",
@@ -147,9 +147,9 @@
   },
   "blade_wing": {
    "file": "assets/source/examples/blade_wing.json.gz",
-   "gzip_sha256": "e54114faf51aeaee0b3fdca12d44e88af9cab52a8e9cb1baa3fbc72455b90165",
-   "source_sha256": "c58a5e3fbd361a195923fc0e128e30816bd4245603b73a986b48a9a94f845217",
-   "source_bytes": 632429
+   "gzip_sha256": "12506d45cb20d7ebe867cf8c12f7633f0752cb68fc34849ed1a18fe690cff264",
+   "source_sha256": "986672010500981c9803cecd84878091aa455bddfb2f3b680e291686f920f900",
+   "source_bytes": 632817
   },
   "brahatok": {
    "file": "assets/source/examples/brahatok.json.gz",
@@ -375,9 +375,9 @@
   },
   "endurance": {
    "file": "assets/source/examples/endurance.json.gz",
-   "gzip_sha256": "91f7e59d212ed2bd7783e23a1d5dc1683e899b544f6e9b9b5ec941986204a64d",
-   "source_sha256": "80d080a8011a739eb09dd6a9ccef5eac776ea27a231ee4c24698901590f1c63a",
-   "source_bytes": 953891
+   "gzip_sha256": "aea24c3148715b9a9f19e785bb786e174f7a2f7cfeddb30577e2bd2407967e35",
+   "source_sha256": "2e5939a2df3879bfb200feb152b7593c9579285b9b20d9cde7181176262c8fcd",
+   "source_bytes": 953892
   },
   "enforcer": {
    "file": "assets/source/examples/enforcer.json.gz",
@@ -519,9 +519,9 @@
   },
   "imperial2_new_republic": {
    "file": "assets/source/examples/imperial2_new_republic.json.gz",
-   "gzip_sha256": "d63cc4306e8272b63849d1606445ec84650cf85801cb91ff08c5fe5d1f4d059a",
-   "source_sha256": "859b25fa0212ab5ff018c6ebecd3ccbc052e8e9f50df607ca784a8ecf71b3a75",
-   "source_bytes": 657276
+   "gzip_sha256": "c71b4edec36f3f4432c0aa61b3a3ae5c500128653c265717ce199a101fa912fc",
+   "source_sha256": "f197e3aec3efbbd337e3cc1989d43002bfe3fe762b3cf0538b3de8593d6733bd",
+   "source_bytes": 657277
   },
   "interior_shuttle": {
    "file": "assets/source/examples/interior_shuttle.json.gz",
@@ -723,15 +723,15 @@
   },
   "mc80home": {
    "file": "assets/source/examples/mc80home.json.gz",
-   "gzip_sha256": "3c0e1247633020d84c37b0a8a41da55d57ea05c80e7b728fa1ddf976eaafa004",
-   "source_sha256": "2979da07ac3e0f7c6be5276cbee1268463f25caab3fbaa97d03593876991a9bf",
-   "source_bytes": 2747419
+   "gzip_sha256": "13bda22d7edec783935a245ad820e9334d0913fad5bd8e5abc4b505110c274c3",
+   "source_sha256": "eade997f13a01c41aaa95d58a565e0740fcd9560da6ac009d8c0e518f5bb8b52",
+   "source_bytes": 2747420
   },
   "mc90": {
    "file": "assets/source/examples/mc90.json.gz",
-   "gzip_sha256": "7c793a7edd2c61222f3f4f74196ab73e5b825193bd97acb5222f9675fed89366",
-   "source_sha256": "89c897664662f51df132efa2683e5b0064b2e4a59e214bda7f080a01e8926a5d",
-   "source_bytes": 1359023
+   "gzip_sha256": "c3396287605d65ff43d5ff055ef5cdd15ede4b96ec6c719791debbec60b5d2e5",
+   "source_sha256": "adf0aa9dac9cb24f467ca588e4231a8412efcd9cc21a580f8193941fbfa2c5ba",
+   "source_bytes": 1359024
   },
   "mg100_starfortress": {
    "file": "assets/source/examples/mg100_starfortress.json.gz",
@@ -921,9 +921,9 @@
   },
   "starhawk": {
    "file": "assets/source/examples/starhawk.json.gz",
-   "gzip_sha256": "4710129c542fc93e85c6bb4849bffeeca8900790fa93d38abac720dec42cb497",
-   "source_sha256": "59893285f3490022906f6248beee0527f9e49905fa978c49fdd744a9800f68bb",
-   "source_bytes": 1677586
+   "gzip_sha256": "3af23738517273d98715e69e918ecb27a6f7263fa8d7ec87df0e714c7fb815bd",
+   "source_sha256": "2c326e42dcd3200cefcbfc24d8d1a5a89b43ebca989c3fd620db09fce37a2b5c",
+   "source_bytes": 1677587
   },
   "starspeeder_1000": {
    "file": "assets/source/examples/starspeeder_1000.json.gz",

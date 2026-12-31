@@ -77,6 +77,6 @@ test('setup and battle expose whole-joint formation separately from internal gro
 test('the actual fleet duplication action retains the joint formation and each internal formation',()=>{
  const line=app.split('\n').find(line=>line.includes("else if (d.ob === 'ctgdup' && c)"));assert.ok(line);
  const ob={ctgs:[{id:'c1',name:'Joint',formation:'wedge',tgs:[{id:'t1',formation:'column',ships:[{id:'s1',name:'Ship'}]}]}]};
- const ctx=vm.createContext({ob});vm.runInContext("let i=10;const d={ob:'ctgdup'},c=ob.ctgs[0],fac='rebel',voyUid=()=>String(++i),voyCopyShip=(ob,sh)=>({...sh,id:voyUid()});",ctx);vm.runInContext(line.trim().replace(/^else /,''),ctx);
+ const ctx=vm.createContext({ob,R:{groupName:no=>`第${no}任務群`}});vm.runInContext("let i=10;const d={ob:'ctgdup'},c=ob.ctgs[0],fac='rebel',voyUid=()=>String(++i),voyCopyShip=(ob,sh)=>({...sh,id:voyUid()});",ctx);vm.runInContext(line.trim().replace(/^else /,''),ctx);
  assert.equal(ob.ctgs.length,2);assert.equal(ob.ctgs[1].formation,'wedge');assert.equal(ob.ctgs[1].tgs[0].formation,'column');assert.notEqual(ob.ctgs[1].id,ob.ctgs[0].id);assert.notEqual(ob.ctgs[1].tgs[0].id,ob.ctgs[0].tgs[0].id);
 });
