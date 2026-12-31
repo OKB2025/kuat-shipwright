@@ -1,0 +1,37 @@
+# 画面の確かめだけの一時の手順。ゲームには入れない（main へは出さない）。
+name: 画面の確かめ（一時、40回目の組）
+on:
+  push:
+    branches: ['shots/joint-40']
+permissions:
+  contents: read
+jobs:
+  look:
+    name: 確かめ ${{ matrix.j }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        j: [room, ambush]
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, path: s, sparse-checkout: .github}
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, path: g, ref: claude/joint-round-40}
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chrome chromium
+          which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null
+      - run: |
+          (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"; N=http://127.0.0.1:8765/
+          if [ ${{ matrix.j }} = room ]; then
+            (node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8787 http://127.0.0.1:8765 &)
+            (CODE=LYFSSX3BUXSN node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8788 http://127.0.0.1:8765 &)
+            sleep 2; bad=0
+            ROOMS=8788 GROUP=oddfix timeout 600 node s/.github/ui-shots/two.cjs $N $N || bad=1
+            GROUP=x4 timeout 600 node s/.github/ui-shots/two.cjs $N $N || bad=1
+            exit $bad
+          else sleep 1; KIND=arrive timeout 1300 node s/.github/ui-shots/jb.cjs $N; fi
