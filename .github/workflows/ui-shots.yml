@@ -13,13 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [x4, old, x16, en]
+        j: [map4, map16, oldmap, odd, oddmain]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: g, ref: claude/room-speed-2026-12-31}
-      - if: matrix.j == 'old'
+      - if: startsWith(matrix.j, 'old') || matrix.j == 'oddmain'
         uses: actions/checkout@v7
         with: {persist-credentials: false, path: o, ref: main}
       - uses: actions/setup-node@v7
@@ -29,7 +29,9 @@ jobs:
       - run: |
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           if [ -d o ]; then (python3 -m http.server --directory o 8766 --bind 127.0.0.1 >/dev/null 2>&1 &); OLD=http://127.0.0.1:8766/; fi
+          case ${{ matrix.j }} in odd*) export CODE=LYFSSX3BUXSN;; esac
           (node s/.github/ui-shots/room-server.mjs g/server/online-rooms/worker.js 8787 http://127.0.0.1:8765,http://127.0.0.1:8766 &)
           sleep 2
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          GROUP=${{ matrix.j }} timeout 900 node s/.github/ui-shots/two.cjs http://127.0.0.1:8765/ $OLD
+          A=http://127.0.0.1:8765/; case ${{ matrix.j }} in oddmain) A=$OLD;; esac
+          GROUP=${{ matrix.j }} timeout 900 node s/.github/ui-shots/two.cjs $A $OLD
