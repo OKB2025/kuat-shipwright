@@ -28,3 +28,16 @@ test('a battle room: two like fleets of one faction are 120 km apart, bows to ea
  const i=app.indexOf('function roomApart(w) {');assert.ok(i>0);run(app.slice(i,app.indexOf('\n}',i)+2)+';var ROOM_STAND='+/ROOM_STAND = (\d+)/.exec(app)[1]);
  for(const f of FACTIONS)for(let seed=1;seed<9;seed++){x.o_={region:'kuat',seed,f:[f,f],a:[['victory','victory'],['venator']]};const d=run(`(()=>{const w=made(o_);roomApart(w);const p=mid(of(w,0)),q=mid(of(w,1));return [Math.hypot(q[0]-p[0],q[2]-p[2]),look(w).bows];})()`);assert.ok(Math.abs(d[0]-120000)<1&&d[1]>.7,`${f} ${seed} ${d}`);}
 });
+// Both devices work out the start by themselves. A page from before this says nothing of its rules in the fleet it sends: then the newer page starts the battle as that one does.
+test('a room under way, or whose other player has an older page open, starts by the older rule on both; two new ones by the new',async()=>{
+ const i=app.indexOf('const ROOM_RULES = '),j=app.indexOf('function roomApart(w) {'),end=app.indexOf('\n}',j)+2;assert.ok(i>0&&j>i);const y=vm.createContext({console:{...console,warn(){}},structuredClone,performance,navigator:{language:'ja-JP'}});
+ for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js','js/room.js'])vm.runInContext(read(f),y,{filename:f});y.PREP=x.PREP;const go=s=>vm.runInContext(s,y);
+ go(`var ROOM_STAND=${/ROOM_STAND = (\d+)/.exec(app)[1]},room={},RoomError=Error,D=YardFleetData.designs,des=Object.keys(PREP).map(k=>({key:k,base:k,name:k,src:'example',p:PREP[k],info:D[k].info})),C={EXAMPLE_DOCTRINES:{},cleanDoctrine:d=>d},voy={designs:new Map(des.map(d=>[d.key,d]))},voyEnsureExamples=()=>{},voyExampleKey=k=>!!PREP[k],voyProfileKeys=()=>[],voyConvoyProfileKeys=()=>[],voyProfilesStale=()=>false,voyShipDesign=null,unpackCapped=async t=>t,fleetHash=()=>'',
+  R={...Rts,setCraftDuty(){},setVehicleDuty(){},challengeHead:t=>({data:t}),challengeDesigns:()=>[],challengeIn:raw=>({faction:raw.f,ai:{},formations:[],fleet:Rts.normalizeFleet({ctgs:[{name:'甲',tgs:[{name:'甲1',ships:[{key:'victory',name:'甲'}]}]}]})})};`+app.slice(i,end));
+ const texts=(f,rules)=>rules.map(n=>JSON.stringify({v:1,file:JSON.stringify({f}),region:'kuat',...(n==null?{}:{rules:n})})),start=async(f,rules)=>{y.t_=texts(f,rules);return plain(await go(`roomWorld(t_,'LYFSSX3BUXSN').then(w=>{const l=[0,1].map(s=>[...w.units.values()].find(u=>u.side===s));return [RoomPlay.save(w).hash,l.map(u=>u.yaw)];})`));};
+ for(const f of ['empire','cis']){
+  const old=await start(f,[null,null]),now=await start(f,[2,2]);assert.ok(Math.cos(old[1][0]-old[1][1])>.99,'as before: both face one way');assert.ok(Math.cos(now[1][0]-now[1][1])<-.99,'face to face');
+  for(const r of [[null,2],[2,null],[1,2],[2,'9'],[2,-1]])assert.deepEqual(await start(f,r),old,JSON.stringify(r));assert.deepEqual(await start(f,[2,7]),now,'a page newer than this one comes down to it');
+ }
+ assert.match(app,/JSON\.stringify\(\{v: 1, file: x\.text, doctrine, region: s\.region,[^)]*rules: ROOM_RULES/,'every fleet sent says it');
+});
