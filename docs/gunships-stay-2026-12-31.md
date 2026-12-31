@@ -42,7 +42,11 @@
 - 近づく距離（目標の手前450、750、1,200 m）は8戦ずつで勝ちも損失もほとんど同じだったので、全部の武装が届く450 mにした。
 - 共和国の勝ちが強襲と斬首で32戦全勝になる。弱めるかどうかは決めていない。
 
-## Seen on the film, put right after
+## 動画で見つけて直した事
 
-- A beam stayed in the air where it was fired while the craft flew on: it now stays on the craft (gsRiders).
-- Those who stay were told so up to 5 s after they had left the ground (watchTick), and began again from the ground: they now go on from where they are, height and heading too (L.watch.from). The figures above were measured before this; eight of those battles (assault and behead v. the imperial army) again after it: all won again, 226 craft lost before, 229 after.
+- ビーム砲の光が、撃った場所の空中に残り、艇だけが先へ飛んでいた。光も艇と一緒に動く（`gsRiders`）。
+- 残る艇は、地面を離れてから最大5秒後に残ると決まり、地面からやり直していた。今は、その時の場所、高さ、向きから続ける（`L.watch.from`）。上の数字はこの直しの前に測った。直した後に、相手が帝国陸軍の強襲と斬首の8戦を測り直し、前も後も全勝、落ちた艇は合わせて226機と229機だった。
+
+## この後
+
+残った艇の飛び方（上の3と4）は、docs/gunships-care-2026-12-31.md で作り直した。上の表の数字は作り直す前のもの。

@@ -40866,23 +40866,23 @@ function craftFire(b, sd, L, dt) {
  });
 }
 // What the guns of one of these can do in a second to a craft of that size that flies low past them: the chance that one of its weapons' guns shoots it down, by distance (AA_AT), with the reckoning of every shot at the sky (skyShot).
-const AA_AT = Object.freeze([150, 300, 600, 900, 1200, 1600, 2000, 2600, 3400, 4600]), AA_OF = new WeakMap();
+const AA_AT = Object.freeze([150, 300, 600, 900, 1200, 1600, 2000, 2600, 3400, 4600]), AA_FAR = 4600 ** 2, AA_OF = new WeakMap();
 function aaOf(w, dims) {
  let q = AA_OF.get(w);if (!q) AA_OF.set(w, q = new Map());const k = dims.join();let a = q.get(k);if (a) return a;const r = skyRow(w), m = {size: dims, a: 1};
  a = !r ? null : AA_AT.map(d => { if (d > r.range) return 0;m.at = t => [d, (t - 100) * GUNSHIP.v, CRAFT_WAY.low];const rate = w.row.ammo ? w.rof : (r.bolts || 1) / Math.max(.02, r.cycle || 1), h = C.craftFieldHits({s: 0, max: 0}, skyTT(r, d), !!w.ammo);return rate * skyShot(w, [0, 0, 3], m, 100, d) / Math.max(1, h); });if (a && !a.some(v => v > 0)) a = null;q.set(k, a);return a;
 }
 const aaAt = (a, d) => { if (d <= AA_AT[0]) return a[0];for (let i = 1; i < AA_AT.length; i++) if (d <= AA_AT[i]) return a[i - 1] + (a[i] - a[i - 1]) * (d - AA_AT[i - 1]) / (AA_AT[i] - AA_AT[i - 1]);return 0; };
-// Those a side knows of that can shoot at craft, where it saw them last: {p, h, arms: [[table, guns]]}; the same for everybody in a second.
+// Those a side knows of that can shoot at craft, where it saw them last: {p, h, all: what its guns do together by distance}; the same for everybody in a second.
 const AA_KNOWN = new WeakMap();
 function aaKnown(b, sd, dims) {
  let K = AA_KNOWN.get(sd);if (K?.t !== b.time) AA_KNOWN.set(sd, K = {t: b.time, of: new Map()});const k = dims.join();let l = K.of.get(k);if (l) return l;K.of.set(k, l = []);
- for (const [id, q] of sd.seen) { if (q.over || !sd.vis.has(id) && b.time - q.t > GUNSHIP.know) continue;const u = b.units.find(x => x.id === id);if (!u || !(u.n > 0) || !u.prof?.weapons || hushed(b, u)) continue;const arms = u.prof.weapons.map((w, i) => [aaOf(w, dims), gunsUp(u, i) * (1 - u.sup * .6)]).filter(([a, n]) => a && n > 0);if (arms.length) l.push({p: sd.vis.has(id) ? u.pos : q.pos, h: (u.prof.dims?.[2] || 4) * .75, arms}); }
+ for (const [id, q] of sd.seen) { if (q.over || !sd.vis.has(id) && b.time - q.t > GUNSHIP.know) continue;const u = b.units.find(x => x.id === id);if (!u || !(u.n > 0) || !u.prof?.weapons || hushed(b, u)) continue;const arms = u.prof.weapons.map((w, i) => [aaOf(w, dims), gunsUp(u, i) * (1 - u.sup * .6)]).filter(([a, n]) => a && n > 0);if (arms.length) l.push({p: sd.vis.has(id) ? u.pos : q.pos, h: (u.prof.dims?.[2] || 4) * .75, all: AA_AT.map((_, i) => arms.reduce((n, [a, g]) => n + a[i] * g, 0))}); }
  return l;
 }
 // The chance a second to be shot down there, z m over the ground.
 function dread(b, sd, dims, x, y, z) {
  const l = aaKnown(b, sd, dims);if (!l.length) return 0;const P = [x, y, groundAt(b, x, y) + z];let n = 0;
- for (const q of l) { const d = hyp(q.p[0] - x, q.p[1] - y);if (d > AA_AT.at(-1)) continue;let r = 0;for (const [a, g] of q.arms) r += aaAt(a, d) * g;if (r > 2e-4 && skyFree(b, [...q.p, groundAt(b, ...q.p) + q.h], P, d)) n += r; }return n;
+ for (const q of l) { const u = q.p[0] - x, v = q.p[1] - y, d2 = u * u + v * v;if (d2 > AA_FAR) continue;const d = Math.sqrt(d2), r = aaAt(q.all, d);if (r > 2e-4 && skyFree(b, [...q.p, groundAt(b, ...q.p) + q.h], P, d)) n += r; }return n;
 }
 // Whom a craft belongs to: the platoon it brought down (bird, birdLoads), or the vehicles (c.for).
 const crewOf = (b, sd, no) => { const c = sd.lift.craft[no];return b.units.filter(u => u.side === sd.id && u.n + u.pending > 0 && (u.bird === no || c.for === u.id)); };
@@ -41459,12 +41459,13 @@ function landingSpot(b, sd, dims, busy, near = null/* 2026-12-26 a team is set d
   // order, i); a wave of 54 craft took 1 to 3 s at one go. What a place is worth is the same for every craft of a wave (memo): only what stands on it changes.
   const key = `${near.at},${near.lo},${near.hi}`;let cells = memo?.get(key);
   if (!cells) { cells = [];const seen = [...sd.vis].map(id => id !== near.on/* it is this one that they come for */ && b.units.find(q => q.id === id)).filter(Boolean);
-   const step = m.free ? Math.max(25, near.hi / 40) : 25, [xa, ya, xz, yz] = m.free ? [near.at[0] - near.hi, near.at[1] - near.hi, near.at[0] + near.hi, near.at[1] + near.hi] : [40, 40, MAP.W - 40, MAP.H - 40];for (let y = ya, i = 0; y <= yz; y += step) for (let x = xa; x <= xz; x += step, i++) { const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;for (const e of seen) if (hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400;cells.push({x, y, i, least: s, s: null}); }
+   const step = m.free ? Math.max(25, near.hi / (near.shy ? 24 : 40)) : 25, [xa, ya, xz, yz] = m.free ? [near.at[0] - near.hi, near.at[1] - near.hi, near.at[0] + near.hi, near.at[1] + near.hi] : [40, 40, MAP.W - 40, MAP.H - 40];for (let y = ya, i = 0; y <= yz; y += step) for (let x = xa; x <= xz; x += step, i++) { const d = hyp(x - near.at[0], y - near.at[1]);if (d < near.lo || d > near.hi || m.objectives.some(o => o.owner !== sd.id && hyp(o.pos[0] - x, o.pos[1] - y) < near.lo)) continue;let s = d * .3;for (const e of seen) if (hyp(e.pos[0] - x, e.pos[1] - y) < 500) s += 400;cells.push({x, y, i, least: s, s: null}); }
    cells.sort((p, q) => p.least - q.least || p.i - q.i);memo?.set(key, cells); }
+  const fears = new Map(), fear = (x, y) => { const i = Math.round(x / 70), j = Math.round(y / 70), k = i * 4096 + j;let n = fears.get(k);if (n === undefined) fears.set(k, n = dread(b, sd, dims, i * 70, j * 70, 3) + dread(b, sd, dims, i * 70, j * 70, CRAFT_WAY.low) * .5);return n; }/* every 70 m: each is weighed against all the guns they know of */;
   const worse = (s, i) => best && (s > best.s || s === best.s && i > best.i), taken = busy.map(q => [q.at[0], q.at[1], r + hyp(q.dims[0], q.dims[1]) / 2 + FLIGHT.margin]), ramps = busy.map(q => ({at: q.at, x: q.at[0] + Math.cos(q.heading) * (q.dims[0] / 2 + 35), y: q.at[1] + Math.sin(q.heading) * (q.dims[0] / 2 + 35), far: (hyp(q.dims[0], q.dims[1]) / 2 + 35) ** 2}))/* the 70 m before a ramp, as ahead has them */;
   for (const q of cells) {
    const {x, y, i} = q;if (best && q.least > best.s) break;if (worse(q.s ?? q.least, i) || taken.some(t => (t[0] - x) * (t[0] - x) + (t[1] - y) * (t[1] - y) < t[2] * t[2])) continue;
-   if (q.s == null) { q.s = q.least;for (const o of ob) if (los(b, o.pos, [x, y], 22, 9)) q.s += 400;if (near.shy) { const n = dread(b, sd, dims, x, y, 3) + dread(b, sd, dims, x, y, CRAFT_WAY.low) * .5;q.s += Math.min(4000, n * 6e4); } }if (worse(q.s, i)) continue;const s = q.s;
+   if (q.s == null) { q.s = q.least;for (const o of ob) if (los(b, o.pos, [x, y], 22, 9)) q.s += 400;if (near.shy) { const n = fear(x, y);q.s += Math.min(4000, n * 6e4); } }if (worse(q.s, i)) continue;const s = q.s;
    if (ramps.some(q => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) < (r + 35) * (r + 35))) continue;const a = face(x, y), fx = x + Math.cos(a) * (dims[0] / 2 + 35), fy = y + Math.sin(a) * (dims[0] / 2 + 35);if (ramps.some(q => (fx - q.at[0]) * (fx - q.at[0]) + (fy - q.at[1]) * (fy - q.at[1]) < q.far) || !ground(x, y, a, LAND.level) || b.units.some(u => onField(u) && hyp(u.pos[0] - x, u.pos[1] - y) < r + 8)) continue;best = {s, i, at: [x, y], heading: a}; }
   if (best) { delete best.i;return best; }if (near.only) return null;
  }

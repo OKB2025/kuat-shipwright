@@ -13,7 +13,7 @@ test('one that comes low goes back the way it came, and turns on the spot first;
 });
 
 test('it comes down farther off, and an army that does not fight so where it did', () => {
- const near = (b, side) => { const g = b.map.objectives[b.goal.obj].pos, l = [];for (let i = 0; i < 260; i++) { G.step(b, 1);for (const q of b.landers) if (q.side === side && !q.via && !q.pick && !l.includes(q)) l.push(q); }return l.map(q => hyp(q.at[0] - g[0], q.at[1] - g[1])).sort((p, q) => p - q); };
+ const near = (b, side) => { const g = b.map.objectives[b.goal.obj].pos, l = new Map(), on = new Set();for (let i = 0; i < 260; i++) { G.step(b, 1);for (const q of b.landers) { if (q.via && !q.turned) on.add(q.id);if (q.side === side && !on.has(q.id) && !q.pick && b.time < q.t1) l.set(q.id, hyp(q.at[0] - g[0], q.at[1] - g[1])); } }return [...l.values()].sort((p, q) => p - q); };/* where it comes down from its ship; not those that fly on from there (docs/gunships-care-2026-12-31.md) */
  const r = clash('republic', 'empire'), d = near(r, 0);assert.ok(d.length > 20, String(d.length));assert.ok(d[0] >= r.map.plan.R * .75 * 1.3 - 1, `${d[0]} of ${r.map.plan.R}`);
 });
 

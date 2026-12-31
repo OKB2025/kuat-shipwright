@@ -24,8 +24,8 @@ test('a new order while they wait for their gunships is the one that counts',()=
  assert.deepEqual({...q,far:q.far<1},{lift:true,far:true,n:144,trip:false,now:false,order:'hold'});
 });
 test('the Republic under the AI flies from one objective to the next, also where the battle has no mission; it hardly ever runs',()=>{
- const q=js(`const b=clash('republic','cis');let run_=0,walk=0;while(b.time<2400&&!b.result){Ground.step(b,1);for(const u of menOf(b))if(u.n>0&&u.landed){const v=goOf(u);if(v>1.6)run_+=u.n*v;else walk+=u.n*v;}}return {hops:b.log.filter(l=>/次の目標へ飛ぶ/.test(l.text)).length,run:run_,walk};`);
- assert.ok(q.hops>5,JSON.stringify(q));assert.ok(q.run<q.walk,JSON.stringify(q));
+ const q=js(`const b=clash('republic','cis');let run_=0,walk=0;while(b.time<2400&&!b.result){Ground.step(b,1);if(!b.sides[0].in/* 2026-12-31 not in the blow itself, where they do run: it comes within these minutes now that the platoons fly on */)for(const u of menOf(b))if(u.n>0&&u.landed){const v=goOf(u);if(v>1.6)run_+=u.n*v;else walk+=u.n*v;}}return {hops:b.log.filter(l=>/次の目標へ飛ぶ/.test(l.text)).length,run:run_,walk,men:menOf(b).reduce((n,u)=>n+u.n0,0)};`);
+ assert.ok(q.hops>5,JSON.stringify(q));assert.ok(q.run<q.men*600,JSON.stringify(q)/* 2026-12-31 m each in the whole battle: beside what they walk it was before, but now they fly most of that */);
 });
 test('stormtroopers come down inside their AT-ATs and stay in them; most of the seats on the way are taken',()=>{
  const q=js(`const b=clash('empire','cis','assault');let ride=0,foot=0,most=0;while(b.time<1500&&!b.result){Ground.step(b,1);const M=menOf(b).filter(u=>u.n>0&&u.landed),in_=M.filter(u=>u.in);most=Math.max(most,in_.reduce((n,u)=>n+u.n,0));}return {most,seats:b.units.filter(u=>u.side===0&&u.key==='atat').reduce((n,u)=>n+u.n0*40,0)};`);
@@ -103,10 +103,10 @@ test('the MTTs that were down before any droids go with the droids\' lines, not 
 });
 
 test('by a plan too, those flown from place to place wait for the rest no longer than they should, and the reserve is not waited for (2026-12-31)',()=>{
- const q=js(`const G=Ground,b=clash('republic','cis'),sd=b.sides[0];while(b.time<900)G.step(b,1);const bn=u=>u.src.tag+'/'+u.src.ri+'/'+(u.bn??u.src.bi),o=b.map.objectives[0],own=()=>b.units.filter(u=>u.side===0&&u.src&&u.n>0),tags=[...new Set(own().map(bn))];sd.tasks=Object.fromEntries(tags.map((k,i)=>[k,i===tags.length-1?{act:'stay'}:{act:'go',obj:0}]));const away=()=>{for(const u of b.units)if(u.side===1){u.pos=[o.pos[0]+9000,o.pos[1]+9000];u.order={type:"hold"};}};
+ const q=js(`const G=Ground,b=clash('republic','cis'),sd=b.sides[0];while(b.time<900)G.step(b,1);const bn=u=>u.src.tag+'/'+u.src.ri+'/'+(u.bn??u.src.bi),ob=b.map.objectives.findIndex(o=>o.owner!==0)/* 2026-12-31 the first has fallen by then */,o=b.map.objectives[ob],own=()=>b.units.filter(u=>u.side===0&&u.src&&u.n>0),tags=[...new Set(own().map(bn))];sd.tasks=Object.fromEntries(tags.map((k,i)=>[k,i===tags.length-1?{act:'stay'}:{act:'go',obj:ob}]));const away=()=>{for(const u of b.units)if(u.side===1){u.pos=[o.pos[0]+9000,o.pos[1]+9000];u.order={type:"hold"};}};
 const D=b.map.plan.R,put=()=>own().forEach((u,i)=>{const r=D*(bn(u)===tags.at(-1)?6:i%4?1:3);u.pos=[o.pos[0]+Math.cos(i)*r,o.pos[1]+Math.sin(i)*r];u.path=null;for(const c of u.line||[]){c.x=u.pos[0];c.y=u.pos[1];}}),go=n=>{for(let i=0;i<n;i++){put();away();G.step(b,1);}return own().filter(u=>u.order.type==='capture'||u.lift/* 2026-12-31 on his way to a craft that takes him there */).length;};
-  go(6);const f=()=>sd.forces?.o0||{},half=f().half??null,first=go(6),kept=f().half===half;if(half!=null)f().half-=2401;return {half,first,kept,last:go(6),n:own().length,blow:f().blow??null};`);
- assert.ok(q.half>0,'the clock runs');assert.equal(q.kept,true,'and is not started again every second');assert.ok(q.first<q.n/2,`${q.first} of ${q.n} go before the time`);assert.ok(q.last>q.n*.75,`${q.last} of ${q.n} go when it is over`);assert.equal(q.blow,0);
+  go(6);const f=()=>sd.forces?.['o'+ob]||{},half=f().half??null,first=go(6),kept=f().half===half;if(half!=null)f().half-=2401;return {half,first,kept,last:go(6),n:own().length,blow:f().blow??null,ob};`);
+ assert.ok(q.half>0,'the clock runs');assert.equal(q.kept,true,'and is not started again every second');assert.ok(q.first<q.n/2,`${q.first} of ${q.n} go before the time`);assert.ok(q.last>q.n*.75,`${q.last} of ${q.n} go when it is over`);assert.equal(q.blow,q.ob);
 });
 
 test('in a planet\'s assault the men of a ship get into the walkers of their own battalion on the long way, and out of them before the place (2026-12-31)',()=>{
