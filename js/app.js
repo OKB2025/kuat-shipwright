@@ -26070,7 +26070,8 @@ function msTrimOb(ob, maxTgs = Infinity, maxShips = Infinity) {
 // of crews and stores that balances the custom battle.
 // 2026-12-31 (docs/mission-planet-assault-2026-12-31.md): a navy whose standard ships sail with no troops at all could take no planet, so its ships are given what they land with in a siege.
 function msStartFleet(faction) { const ob = voyAutoOrbat(faction, 'standard', Math.random, {target: 1e12, groups: MS_RULES.startTgs}), L = voyObTgs(ob);
- if (!L.some(t => t.ships.some(x => x.ground?.length))) for (const t of L.slice(0, 2)) voySiegeFit(t.ships, faction, 2)/* ★ the two first of its groups, each with what a fortress of the middle size takes */;return ob; }
+ if (!L.some(t => t.ships.some(x => x.ground?.length))) { const worth = t => { const q = structuredClone(t.ships);voySiegeFit(q, faction, 2);return Math.min(2500, q.reduce((n, x) => n + msTroops(x.ground), 0)); }, v = new Map(L.map(t => [t, worth(t)]));
+  for (const t of [...L].sort((a, b) => v.get(b) - v.get(a)).slice(0, 2)) voySiegeFit(t.ships, faction, 2); }/* ★ the two of its groups that land the most, up to what a fortress of the middle size takes, the first of them before the others (2026-12-31 it was the two first: a flagship that sails alone and an escort of frigates carry too few) */;return ob; }
 // The mission is kept in this browser compressed (pack: 'z1:' deflate, or 'j1:' JSON where the browser cannot
 // compress): a Separatist fleet's droid regiments alone come to megabytes of JSON. Reading it back is asynchronous, so
 // the title's 続きから waits for it (msLoad returns null until then and the title is drawn again when it is in).
