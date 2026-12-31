@@ -1694,10 +1694,10 @@ const STRIKE_PLUME = `// What is thrown up, at q (x, z along the ground, y up, i
 #define VU 0.105
 float tt(){return max(0.25,uT-0.7);}
 vec3 vel(vec3 q){float t=tt();return (q+vec3(0.0,0.5*GR*t*t/(1.0+0.35*max(0.0,q.y)),0.0))/(t*VU);}
-// How much left with the speed u: a cone that opens outward (the curtain, cut at another speed on every side), and jets in the middle, each as fast as it is.
-float left(vec3 u,out float a,out float s,out vec3 d,out float e1,out float e2){s=length(u);d=u/max(1e-4,s);a=acos(clamp(d.y,-1.0,1.0));e1=0.5;e2=0.5;if(s>2.30||a>1.40||(a>0.62&&s>1.55))return 0.0;e1=v3(d*2.7+uQ);if(s>1.57+0.75*e1&&s>0.72+0.90*e1*e1)return 0.0;e2=v3(d*8.0+s*vec3(2.9,3.6,-2.4)+uQ*2.0);
- float ac=0.80+0.42*(e1-0.5)+0.16*(e2-0.5),wc=0.24+0.20*e1,cm=0.36+0.85*e1*e1+0.60*(e2-0.4),jm=(0.22+0.75*e1+1.7*(e2-0.36))*mix(1.0,0.55,smoothstep(0.10,0.62,a))+0.26*smoothstep(0.50,0.10,a+0.9*(e2-0.5));
- float c=smoothstep(wc,wc*0.35,abs(a-ac))*smoothstep(cm,cm*0.62,s)*smoothstep(0.03,0.12,s),j=smoothstep(jm,jm*0.66,s)*smoothstep(0.80,0.42,a),f=smoothstep(ac,ac-0.25,a)*smoothstep(0.66,0.24,s+0.35*(e2-0.5));
+// How much left with the speed u: a cone that opens outward (the curtain, cut at another speed on every side), and jets in the middle, each with its own speed and its own moment: the fastest break out last and overtake the others.
+float left(vec3 u,out float a,out float s,out vec3 d,out float e1,out float e2){s=length(u);d=u/max(1e-4,s);a=acos(clamp(d.y,-1.0,1.0));e1=0.5;e2=0.5;if(s>2.10||a>1.40||(a>0.62&&s>1.55))return 0.0;e1=v3(d*2.7+uQ);if(s>1.85+0.20*e1&&s>0.72+0.90*e1*e1)return 0.0;e2=v3(d*8.0+s*vec3(0.8,1.0,-0.7)+uQ*2.0);
+ float ac=0.80+0.42*(e1-0.5)+0.16*(e2-0.5),wc=0.24+0.20*e1,cm=0.36+0.85*e1*e1+0.60*(e2-0.4),jm=(0.02+0.65*e1+2.7*(e2-0.42))*mix(1.0,0.55,smoothstep(0.10,0.62,a))+0.75*smoothstep(0.46,0.02,a+1.1*(e2-0.5))*e2;jm=max(0.05,jm);jm=1.85*jm/(1.0+0.55*jm);
+ float c=smoothstep(wc,wc*0.35,abs(a-ac))*smoothstep(cm,cm*0.62,s)*smoothstep(0.03,0.12,s),sj=s*tt()/max(0.6,tt()-6.0*smoothstep(0.40,0.70,e2)),j=smoothstep(jm,jm*0.58,sj)*smoothstep(0.80,0.42,a),f=smoothstep(ac,ac-0.25,a)*smoothstep(0.66,0.24,s+0.35*(e2-0.5));
  return max(c,max(j,f*0.8));}
 float thick(vec3 q){if(q.y<-0.03)return 0.0;float a,s,e1,e2;vec3 d;return left(vel(q),a,s,d,e1,e2);}
 // How dense it still is: the same matter in more and more room.
@@ -1731,11 +1731,11 @@ float lumps(vec2 x){vec2 i=floor(x),f=fract(x);float a=9.0;for(int y=-1;y<=1;y++
 ${STRIKE_PLUME}// The same with its small parts. It is torn as it flies: threads along the way of the flight, finer and finer beside the whole, and between them it opens. n: the threads here, hot: what still glows.
 float mass(vec3 q,out float n,out float hot,out float s){n=0.5;hot=0.0;s=9.0;if(q.y<-0.03)return 0.0;float a,e1,e2;vec3 d;float t=tt(),m=left(vel(q),a,s,d,e1,e2);if(m<0.004)return 0.0;
  float L=max(0.0,0.62*log2(t/2.2)),i=floor(L),f=L-i,F=5.0*exp2(i),open,pw;vec3 p=d*(0.85+0.62*s)+uQ*0.37;
- vec3 z=d*s+uQ*0.61;open=smoothstep(3.0,75.0,t),pw=mix(0.58,0.22,smoothstep(8.0,40.0,t)); n=mix(pw*v3(p*F)+(1.0-pw)*v3(z*F*1.5),pw*v3(p*F*2.0)+(1.0-pw)*v3(z*F*3.0),f);
+ vec3 z=d*s+uQ*0.61;open=smoothstep(3.0,72.0,t),pw=mix(0.58,0.22,smoothstep(8.0,40.0,t)); n=mix(pw*v3(p*F)+(1.0-pw)*v3(z*F*1.5),pw*v3(p*F*2.0)+(1.0-pw)*v3(z*F*3.0),f);
 #if STEPS > 50
  n=0.80*n+0.20*mix(v3(p*F*7.0),v3(p*F*14.0),f);
 #endif
- float th=mix(0.12,0.54,open)+0.14*open*smoothstep(0.2,1.0,s),w=mix(0.34,0.20,open);
+ float th=mix(0.12,0.54,open)+0.16*smoothstep(6.0,40.0,t)*smoothstep(0.35,1.2,s),w=mix(0.34,0.20,open);
 #if STEPS < 50
  w*=1.25;
 #endif
