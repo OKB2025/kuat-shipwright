@@ -1,8 +1,8 @@
 # 画面の写真を撮るだけの一時の手順。ゲームには入れない（main へは出さない）。
-name: 画面の写真（一時、ガンシップが残る）
+name: 艦を戦場の上に置いた時の重さ（一時）
 on:
   push:
-    branches: ['shots/laat-stay']
+    branches: ['shots/ship-over-field']
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        g: [leap]
+        g: [load]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
@@ -27,4 +27,4 @@ jobs:
           cd g && git -c user.name=x -c user.email=x@x merge -q -X theirs origin/claude/gunships-stay-2026-12-31 -m film && sed -i 's/window\.__yard = {/window.__gd=s=>eval(s);window.__yard = {/' js/app.js && grep -c 'window.__gd=s' js/app.js && node scripts/update-asset-manifest.cjs | tail -1 && cd ..
           (python3 -m http.server --directory g 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" GROUP=after ONLY=${{ matrix.g }} node s/.github/ui-shots/laat.cjs http://127.0.0.1:8765/
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node s/.github/ui-shots/laat.cjs http://127.0.0.1:8765/
