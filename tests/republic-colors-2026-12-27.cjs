@@ -42,7 +42,7 @@ test('the Republic is offered them in the fleet battles, in its automatic fleets
   assert.equal(run(`voyFactionDesign(voyDesign('${k}'),'republic').key`),k);}
  for(const [of] of Object.values(OF))assert.equal(run(`voyServes(voyDesign('${of}'),'republic')`),false,of);assert.equal(run(`voyServes(voyDesign('dreadnaught'),'republic')`),false,'the grey Dreadnought is the Empire\'s');
  const keys=run(`voyObShips(voyAutoOrbat('republic','decisive',R.rng(7))).map(s=>s.key)`);for(const k of KEYS)assert.ok(keys.includes(k),k+' sails in a great fleet');assert.ok(keys.includes('venator'));
- for(const scale of ['small','standard','large'])assert.ok(run(`voyObShips(voyAutoOrbat('republic','${scale}',R.rng(7))).map(s=>s.key)`).some(k=>KEYS.includes(k)),scale);
+ for(const scale of ['standard','large']/* 2026-12-30 a small fleet comes to one group of Venators and its scouts (docs/auto-fleet-strength-2026-12-30.md) */)assert.ok(run(`voyObShips(voyAutoOrbat('republic','${scale}',R.rng(7))).map(s=>s.key)`).some(k=>KEYS.includes(k)),scale);
  // the enemies a patrol really meets (patrolPickGroup)
  assert.ok(run(`PATROL_FOES.republic`).every(k=>k!=='dreadnaught'));for(const k of KEYS)assert.ok(run(`PATROL_FOES.republic`).includes(k),k);
  const ground=run(`voyAutoLoad(voyDesign('imperator'),'republic').ground`);assert.ok(ground.length>0,'it lands a force');
