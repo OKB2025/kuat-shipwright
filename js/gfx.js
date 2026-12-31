@@ -1759,12 +1759,12 @@ void main(){
  // The crown: a ring of ground splashed up and outward round the ball, lit from within.
  float rc=0.13+0.52*(1.0-exp(-uT/8.0)),hc=0.17*(1.0-exp(-uT/1.2))*exp(-uT*uT/70.0),young=uT<16.0?1.0:0.0;
  // The volume, between the two ends of the ball it lies in.
- float R0=room(),den=thin(),br0=max(R0,young*0.92),bc0=max(0.62*R0,0.05);vec3 bc=uN*(1.0+bc0*uK),oc=o-bc;float bb=dot(oc,rd),bh=bb*bb-dot(oc,oc)+br0*br0*uK*uK;
+ float R0=room(),den=thin(),br0=max(R0,young*0.92),bc0=max(0.50*R0,0.05);vec3 bc=uN*(1.0+bc0*uK),oc=o-bc;float bb=dot(oc,rd),bh=bb*bb-dot(oc,oc)+br0*br0*uK*uK;
  if(bh>0.0&&al<0.97&&uT<104.0){float s=sqrt(bh),t0=max(0.0,-bb-s),t1=min(-bb+s,tp);if(t1>t0){float dt=(t1-t0)/float(STEPS),t=t0+dt*h2(gl_FragCoord.xy*0.71),first=1.0;
   // From yellow over red to dark, the thin parts first.
   float heat=exp(-max(0.0,uT-2.0)/16.0),sl=0.20*min(1.0,R0),day0=smoothstep(-0.10,0.10,dot(uSun,uN)+0.06);
   for(int i=0;i<EXTRA;i++){if(al>0.98||t>t1)break;vec3 w=o+rd*t,d=w-uN;vec3 q=vec3(dot(d,uA),length(w)-1.0,dot(d,uB))/uK;float n=0.5,hot=0.0,sp0=9.0,k=uT>0.95?mass(q,n,hot,sp0):0.0,ck=0.0,r=length(q.xz);
-   k*=smoothstep(1.0,0.88,length(q-vec3(0.0,bc0,0.0))/br0);
+   k*=smoothstep(1.0,0.84,length(q-vec3(0.0,bc0,0.0))/br0)*smoothstep(2.9,1.8,r);
    if(young>0.5&&q.y<0.30){float rw=rc+q.y*0.60;vec2 az=q.xz/max(1e-4,r);float sp=v2(az*17.0+uQ)*0.5+v2(az*43.0)*0.5;ck=clamp((0.040-abs(r-rw-0.05*(sp-0.5)))*30.0,0.0,1.0)*smoothstep(1.0,0.75,q.y/max(1e-3,hc*(0.55+0.9*sp)));}
    if(max(k,ck)>0.01&&first>0.5){first=0.0;t-=dt*0.7;dt*=0.5;continue;}
    if(k+ck>0.004){
