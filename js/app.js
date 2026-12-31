@@ -27441,6 +27441,7 @@ function gsCount() {
   let g = gs.figs.get(u.id); if (!u.landed && !u.sealed && !g) continue; if (u.in) { gs.rides?.set(u.id, u.in); if (g) { g.list = []; g.at = [...u.pos]; } continue; }/* 2026-12-26 aboard a vehicle */ if (!g) gs.figs.set(u.id, g = {u, list: [], at: [...u.pos], h: u.heading, v: 0, n: u.kind === 'fort' ? 1 : null, shape: u.kind === 'inf' ? u.droid ? 'droid' : 'trooper' : gsShape(u), dims: u.kind === 'inf' ? [.5, .6, u.droid ? 1.93 : 1.83] : u.kind === 'fort' ? GS_FORTS[gsFortKey(u)]?.[1] || [14, 14, 6] : GS_DIMS[u.key] || u.prof.dims || R.VEHICLES[u.key]?.dims || [6, 3, 3], vmax: u.kind === 'inf' ? u.P.speed : u.kind === 'fort' ? 0 : u.prof.speedMs || u.prof.speed / 3.6}); if (gs.soldiers && u.kind === 'inf' && !g.army) g.army = gsArmy(u);
   if (u.line) { gsCars(g); continue; }
   const want = u.kind === 'inf' ? Math.ceil(u.n / per - 1e-9) : u.kind === 'fort' ? u.n > 0 ? 1 : 0 : u.n, lost = g.lost ?? 0; let fell = g.army && g.per && g.per !== per ? Math.round(((g.men ?? u.n) - u.n) / per) : Infinity;/* of those that go when the share changes, only as many fall as were lost */
+  if (u.kind === 'inf' && u.hop && !(u.n > 0) && u.aboard > 0) { for (const f of g.list) if (!f.aboard) { f.gone = trial.t; f.quiet = true; gs.dead.push(f); } g.list = []; }/* 2026-12-31 they have got into the craft that takes them on: nobody falls */
   while (g.list.length > want) { const cut = g.army ? gsFelled(g) : null, k = cut ? cut.i : u.kind === 'inf' ? Math.floor(Math.random() * g.list.length) : 0, f = g.list.splice(k, 1)[0]; if (fell-- > 0) { gsFall(g, f); if (cut) f.gone += cut.wait; } else { f.gone = trial.t; f.quiet = true; gs.dead.push(f); } }
   // (soldiers fall one by one as the count goes down, and the ranks close up behind them)
   if (g.list.length < want) { const out = gsExit(u); while (g.list.length < want) { const f = gsNew(g, g.list.length, out); g.list.push(f); if (out?.n > 0) out.n++; } gs.rides?.delete(u.id); }
@@ -27527,11 +27528,13 @@ function gsMove(dt) {
   const u = g.u, dx = u.pos[0] - g.at[0], dy = u.pos[1] - g.at[1], d = Math.hypot(dx, dy);
   // The unit's middle, moved by Core once a second, glides after it; its front turns the way it goes.
   if (d > 200) g.at = [...u.pos]; else if (d > 1e-3) { const s = Math.min(d, Math.max(g.vmax * 1.15, d * .8) * dt); g.at[0] += dx / d * s; g.at[1] += dy / d * s; g.v = s / Math.max(1e-6, dt); } else g.v = 0;
-  const foe = u.kind !== 'fort' && !u.moving && u.target && b.units.find(x => x.id === u.target), to = d > 1.5 ? Math.atan2(dy, dx) : foe ? Math.atan2(foe.pos[1] - g.at[1], foe.pos[0] - g.at[0]) : u.heading; g.h += C.clamp(gsWrap(to - g.h), -.9 * dt, .9 * dt); const c = Math.cos(g.h), s = Math.sin(g.h), hide = g.army && gsHides(g);
+  const foe = u.kind !== 'fort' && !u.moving && u.target && b.units.find(x => x.id === u.target), to = d > 1.5 ? Math.atan2(dy, dx) : foe ? Math.atan2(foe.pos[1] - g.at[1], foe.pos[0] - g.at[0]) : u.heading; g.h += C.clamp(gsWrap(to - g.h), -.9 * dt, .9 * dt); const c = Math.cos(g.h), s = Math.sin(g.h), hide = g.army && gsHides(g), board = gsBoards(u);
   g.list.forEach((f, i) => {
+   if (f.aboard) { if (board) return; f.aboard = false; } f.boards = false;
    const q = g.army ? gsRank(g, i) : gsSlot(u, i, g.dims); let tx = g.at[0] + (q[0] + f.jx) * c - (q[1] + f.jy) * s, ty = g.at[1] + (q[0] + f.jx) * s + (q[1] + f.jy) * c, dir = g.h; if (u.kind === 'fort') { f.x = u.pos[0]; f.y = u.pos[1]; f.h = u.heading; return; }
    if (hide && !f.from) { const h = gsBehind(hide, i); if (h) [tx, ty, dir] = h; } if (f.from) { const r = gsRampWay(f, tx, ty); if (r) { [tx, ty] = r; dir = gsFromH(f.from); } }
-   if (g.army === 'jedi' && !f.from) { const p = gsBlade(g, f); if (p) [tx, ty, dir] = p; }
+   if (board && !f.from) { const p = gsBoardWay(f, board); if (!p) return; [tx, ty] = p; f.boards = board.L || true; }
+   if (g.army === 'jedi' && !f.from && !f.boards) { const p = gsBlade(g, f); if (p) [tx, ty, dir] = p; }
    if (f.walk) gsWalk(f, tx, ty, dir, dt); else gsGo(f, tx, ty, dir, dt);
   });
  }
@@ -27553,12 +27556,23 @@ function gsPlatoon(g, dt) {
 function gsSettle() { for (const f of gs.cars.values()) { f.x = f.car.x; f.y = f.car.y; f.h = f.car.h; f.v = 0; f.hy = f.from = null; f.walk = f.stands = f.asset = f.rig = null; } }
 // 2026-12-27 A ship on its legs has a ramp on each side: a man or a vehicle comes out of one of them (L.exits), which has its own place (at: the middle of the hinge) and its own way (h).
 const gsFromAt = F => F.at || F.l.at, gsFromH = F => F.h ?? F.l.heading;
+// 2026-12-31 The craft that takes a unit on (Ground: u.lift): once its ramp is down and they are close, the men run up to it and in. {l, L}, null: none.
+const GS_BOARD = {near: 62/* m */, run: 4/* m/s, both ★ */};
+function gsBoards(u) {
+ if (u.kind !== 'inf' || !u.lift) return null; const l = (gs.b.landers || []).find(q => q.id === u.lift && q.pick && !q.left && q.lost == null); if (!l || l.exits || gs.time < l.t2 || l.pick.some(q => q.u === u.id && (q.up || q.part))) return null;
+ return Math.hypot(u.pos[0] - l.at[0], u.pos[1] - l.at[1]) < GS_BOARD.near + l.dims[0] / 2 ? {l, L: gs.landers.get(l.id)} : null;
+}
+// Before the ramp first, then up it; aboard once inside.
+function gsBoardWay(f, B) {
+ const {l, L} = B, c = Math.cos(l.heading), s = Math.sin(l.heading), x = f.x - l.at[0], y = f.y - l.at[1], a = x * c + y * s, b = -x * s + y * c, end = l.dims[0] / 2 + 3, wide = Math.min(5, (L?.wide || 6) * .6) / 2, side = (f.seed - .5) * 2 * wide * .7; if (a < l.dims[0] * .28 && Math.abs(b) < wide + .5) { f.aboard = true; return null; }
+ const go = Math.abs(b - side) > wide ? end + 4 : a > end ? end - 3 : 0; return [l.at[0] + go * c - side * s, l.at[1] + go * s + side * c];
+}
 // Out of the hold: straight down the ramp, then to its place.
 function gsRampWay(f, tx, ty) { const l = f.from.l, o = gsFromAt(f.from), h = gsFromH(f.from), c = Math.cos(h), s = Math.sin(h), a = (f.x - o[0]) * c + (f.y - o[1]) * s, end = f.from.foot + f.g.dims[0] * .6; if (a >= end || gs.time > l.t3 + 60) { f.from = null; if (f.man && f.seed < .3) { f.hop = trial.t; f.wait = .9; f.v = 0; }/* some jump the last step */ return null; } const side = f.g.dims[0] > 4 && !f.from.at ? 0 : C.clamp(-(f.x - o[0]) * s + (f.y - o[1]) * c, -f.from.wide * .4, f.from.wide * .4), go = a + 30; return [o[0] + go * c - side * s, o[1] + go * s + side * c]; }
 // A light figure: it runs at its own pace and turns as fast as it may.
 function gsGo(f, tx, ty, dir, dt) {
  const g = f.g, inf = g.u.kind === 'inf', dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy); if (f.wait > 0) { f.wait -= dt; return; } if (f.rope) { gsRopeAt(f); f.v = 0; return; } if (d > 260) { f.x = tx; f.y = ty; f.hy = null; return; }
- const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = (gsWalks(g) ? Math.min(g.vmax, 1.5)/* 2026-12-30 men who are not in a hurry (Ground's strideOf) come up at a brisk walk */ : Math.max(g.vmax, inf ? 1.4 : .5)) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
+ const stop = inf ? 1.2 : Math.max(2, g.dims[0] * .25), go = d > stop, to = go ? Math.atan2(dy, dx) : dir, turn = inf ? 5 : (g.u.prof?.turn || 40) * Math.PI / 180, e = gsWrap(to - f.h); f.h += C.clamp(e, -turn * dt, turn * dt); const top = (f.boards ? Math.max(g.vmax, GS_BOARD.run) : gsWalks(g) ? Math.min(g.vmax, 1.5)/* 2026-12-30 men who are not in a hurry (Ground's strideOf) come up at a brisk walk */ : Math.max(g.vmax, inf ? 1.4 : .5)) * (d > 25 ? 1.35 : 1.1), v = go ? Math.min(top, d / 1.2 + .3) * (inf ? Math.max(.2, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) : 0;
  f.v += C.clamp(v - f.v, -dt * (inf ? 6 : 2), dt * (inf ? 4 : 1.5)); const s = Math.min(f.v * dt, d); f.x += Math.cos(f.h) * s; f.y += Math.sin(f.h) * s; const st = f.man ? gsStride(f) : Gfx.figureStep?.(g.shape, g.dims[2], Math.max(.25, Math.min(1, f.v / top))) || g.dims[2] * 1.2; f.ph += 2 * Math.PI * s / st;
 }
 // ---- the designs' own legs ----
@@ -27904,7 +27918,7 @@ function gsMusterSight(eye) { const v = view.canvas; return {eye, VP: view.matri
 function gsManPut(f, g, V) {
  if (f.inside) { if (f.wait > 0) return; f.inside = false; }/* 2026-12-30 its carrier's door is not down yet */
  const hung = f.rope ? gsRopeAt(f) : null; if (hung != null) f.hy = hung; const P0 = gsAt(f.x, f.y, f.hy ?? 0), d = tv.len(tv.sub(P0, V.eye)), far = d > 620; if (gsSpeck(P0, d, 1.9 * GS.men[gsPhone() ? 1 : 0], g)) return; gsBear(f, V.dt); const q = tv.sub(P0, trial.P), m = V.VP, w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15], e = w + 6; if (f.hy != null && (w < -3 || Math.abs(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) > e * 1.1 || Math.abs(m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) > e * 1.1)) return;
- if (hung != null) { f.N = null; f.sx = null; } else if (f.hy == null || f.sx == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
+ if (hung != null) { f.N = null; f.sx = null; } else if (f.hy == null || f.sx == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .15 || f.from || d < 260 && !f.N) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : f.boards?.l ? gsRampAt(f.boards, f.x, f.y) : null; f.N = null; if (r != null && r > h) h = r; else if (d < 260) { const s = .6; f.N = tv.norm([(gsGround(f.x - s, f.y) - gsGround(f.x + s, f.y)) / (2 * s), 1, (gsGround(f.x, f.y - s) - gsGround(f.x, f.y + s)) / (2 * s)]); } f.hy = h; }
  const P = gsAt(f.x, f.y, f.hy), up = tv.norm(P), l = f.lv = Gfx.soldierLevel(f.man, d, V.focal, f.lv, gs.coarse), fac = gsFac(gs.b.sides[g.u.side].faction); gsPut(f.man + ':' + l, P, [Math.cos(f.h), 0, Math.sin(f.h)], f.N || up, [Gfx.SOLDIERS[f.man].size * (.97 + .06 * f.seed), f.el, f.top == null ? 0 : Gfx.poseHips(f.row) - Gfx.poseHips(f.top)], g.u.men === 'commando' ? GS_COMMANDO_MARK : GS_MARK[fac] || [.60, .60, .55], f.row, f.was ?? f.row, f.part < 0 ? -f.mix : f.part > 0 && f.mix > 0 ? 1 + f.mix : f.mix, f.top == null ? 0 : f.top + 1, f.fade);
 }
 // Where pictures take too long, men are drawn coarser first, then fewer (never fewer than the light figures would be); with time to spare it goes back, and a device that is held at 30 pictures a second tries again now and then.
@@ -27941,11 +27955,11 @@ function gsSpeck(P, d, L, g, col) {
  if (!(d > GS.speck) || !gs.specks) return false; const px = L * gs.focal / d; if (px >= 2.2) return false; if (px >= .02) gs.specks.push(tv.sub(P, trial.P), L, px, d, col || GS_SPECK[gsFac(gs.b.sides[g.u.side].faction)] || [214, 222, 232]); return true;
 }
 // The height of the ground a figure stands on, and a vehicle's lean on a slope; asked again only when it has moved.
-function gsSeat(f, g, far) { if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .5 || f.from) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : null; if (r != null) h = Math.max(h, r); if (g.u.kind !== 'inf' && !far) { const e = Math.max(1.5, g.dims[0] * .4), gx = (gsGround(f.x + e, f.y) - gsGround(f.x - e, f.y)) / (2 * e), gz = (gsGround(f.x, f.y + e) - gsGround(f.x, f.y - e)) / (2 * e); f.up = r == null ? tv.norm([-gx, 1, -gz]) : null; } f.hy = h; } }
+function gsSeat(f, g, far) { if (f.hy == null || f.far !== far || far && gs.moved || Math.abs(f.x - f.sx) + Math.abs(f.y - f.sy) > .5 || f.from || f.boards) { f.far = far; f.sx = f.x; f.sy = f.y; let h = gsGround(f.x, f.y, far); const r = f.from ? gsRampAt(f.from, f.x, f.y) : f.boards?.l ? gsRampAt(f.boards, f.x, f.y) : null; if (r != null) h = Math.max(h, r); if (g.u.kind !== 'inf' && !far) { const e = Math.max(1.5, g.dims[0] * .4), gx = (gsGround(f.x + e, f.y) - gsGround(f.x - e, f.y)) / (2 * e), gz = (gsGround(f.x, f.y + e) - gsGround(f.x, f.y - e)) / (2 * e); f.up = r == null ? tv.norm([-gx, 1, -gz]) : null; } f.hy = h; } }
 function gsFigures() {
  gs.specks = []; gs.focal = (view.canvas.height || 1080) / (2 * Math.tan((view.cam.fov || .72) / 2)); for (const B of Object.values(gs.buf)) B.n = 0; const b = gs.b, eye = tv.add(trial.P, view.eye()), units = [], hide = u => !gdUnitVisible(b, u);
  const men = gs.soldiers && gsMusterSight(eye), put = (f, g) => {
-  if (f.man) { gsManPut(f, g, men); return; }
+  if (f.aboard) return; if (f.man) { gsManPut(f, g, men); return; }
   const inf = g.u.kind === 'inf', p0 = gsAt(f.x, f.y, f.hy ?? 0), off = tv.len(tv.sub(p0, eye)), far = off > 620; if (gsSpeck(p0, off, Math.max(...g.dims), g, f.wreck ? [90, 84, 78] : null)) return; gsSeat(f, g, far);
   const P = gsAt(f.x, f.y, f.hy), up = f.up || tv.norm(P), kneel = inf && !f.gone && f.v < .25 && (g.u.dig > .3 || g.u.sup > .3) ? 1 : 0, col = (inf ? GS_SKIN : GS_HULL)[gsFac(b.sides[g.u.side].faction)] || (inf ? [.55, .60, .66] : [.56, .58, .58]), k = f.wreck ? .3 : 1; gsPut(g.shape, P, [Math.cos(f.h), 0, Math.sin(f.h)], up, [g.dims[0], g.dims[2], g.dims[1]], col.map(v => v * k), f.ph, Math.min(1, f.v / Math.max(.8, g.vmax)), kneel, f.fall, f.fade);
  };

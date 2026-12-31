@@ -31,6 +31,11 @@ test('the figures follow each unit’s strength: they stand by it, and as many f
  const n=g.list.length;inf.n=Math.floor(inf.n/2);veh.n-=1;run('gsCount()');assert.ok(Math.abs(g.list.length-n/2)<=1);assert.equal(v.list.length,veh.n);const dead=run('gs.dead');assert.equal(dead.length,n-g.list.length+1);
  trial.t=(trial.t||0)+2;run('gsMove(.1)');assert.ok(dead.filter(f=>!f.wreck).every(f=>f.fall===1),'the fallen lie');trial.t+=300;run('gsMove(.1)');assert.equal(run('gs.dead').length,0,'and are gone in time');run('gsClose()');
 });
+test('2026-12-31 those whom a craft takes on run up its ramp, and nobody falls when they are gone (docs/gunships-care-2026-12-31.md)',()=>{
+ const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount()');const inf=b.units.find(u=>u.side===0&&u.kind==='inf'),g=run('gs').figs.get(inf.id),T=run('gs.time'),l={id:'l9',side:0,key:'chi',dims:[18,19,6],at:[inf.pos[0]+40,inf.pos[1]],heading:Math.PI,t0:T-60,t1:T-20,t2:T-10,t3:T+60,t4:T+90,lost:null,cargo:[],pick:[{u:inf.id,a:T,e:T+20}]};
+ b.landers.push(l);inf.lift='l9';const n=g.list.length,dead=run('gs.dead').length;run('gsMove(.1)');assert.ok(g.list.every(f=>f.boards));for(let i=0;i<400;i++)run('gsMove(.1)');assert.ok(g.list.filter(f=>f.aboard).length>n*.9,`${g.list.filter(f=>f.aboard).length} of ${n}`);
+ inf.lift=null;run('gsMove(.1)');assert.ok(!g.list.some(f=>f.aboard),'it is called off: they get out again');inf.lift='l9';for(let i=0;i<200;i++)run('gsMove(.1)');inf.hop=true;inf.aboard=inf.n;inf.pending=inf.n;inf.n=0;inf.landed=false;run('gsCount()');assert.equal(g.list.length,0);assert.ok(run('gs.dead').slice(dead).every(f=>f.quiet),'nobody falls');run('gsClose()');
+});
 test('light figures run after their unit without jumping, and the picture holds as many as there are',()=>{
  const b=x.b=battle(8);run('GD.start(b);gsOpen(b);gsCount()');const inf=b.units.find(u=>u.side===0&&u.kind==='inf'),g=run('gs').figs.get(inf.id),a=[...inf.pos];inf.pos=[a[0]+60,a[1]-40];let most=0,was=g.list.map(f=>[f.x,f.y]);
  for(let i=0;i<600;i++){run('gsMove(.1)');g.list.forEach((f,j)=>{most=Math.max(most,Math.hypot(f.x-was[j][0],f.y-was[j][1])/.1);was[j]=[f.x,f.y];});}
