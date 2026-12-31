@@ -39,9 +39,9 @@ function station(){
 }
 test('a superlaser\'s ship shot spends 2 of its 53 ZT, 98% of that as the beam, and keeps the rest of its charge through the cool-down',()=>{
  const u=station(),w=u.p.sw[0],x=u.sw[0],E=C.swEnergyTT(w),shot=C.swShipShotTT(w),t=target('ship',[400000,0,0]);near(shot,E*2/53);assert.equal(C.superweaponCommand(u,{indexes:[0]}).queued,1);
- let out=0,slices=[];for(let i=0;i<24&&x.st!=='cool';i++)for(const sh of step(u,.25,[u,t])){out+=sh.energyTT;slices.push(sh.energyTT);}
+ const n=C.SW_COMBAT.slaser.beamT/.25/* steps of a quarter second in the beam: 24 before 2026-12-30, when it lasted 6 s */;let out=0,slices=[];for(let i=0;i<n&&x.st!=='cool';i++)for(const sh of step(u,.25,[u,t])){out+=sh.energyTT;slices.push(sh.energyTT);}
  assert.equal(x.st,'cool');near(out,shot*.98,1e-6);near(x.storedJ,(E-shot)*C.TT,1e-6);
- const even=shot*.98/24;assert.ok(Math.max(...slices)<=even*1.001,`no slice larger than the even share: ${Math.max(...slices)} against ${even}`);
+ const even=shot*.98/n;assert.ok(Math.max(...slices)<=even*1.001,`no slice larger than the even share: ${Math.max(...slices)} against ${even}`);
  // through the cool-down the charge reads what the store holds, and charging never fills past the capacity
  C.swCoolDone(u,w,x);assert.equal(x.st,'charge');near(x.c,51/53,1e-6);
  const need=E*C.TT-x.storedJ,rated=w.chargeW*w.efficiency;near(need/rated,86400*2/53,1e-6);/* about 54 minutes at the rated charging power */

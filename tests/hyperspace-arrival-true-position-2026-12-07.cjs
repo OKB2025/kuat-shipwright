@@ -36,14 +36,14 @@ test('a known convoy whose estimate is right bounds the stop and causes no emerg
 });
 test('a known convoy held to be deeper in than it is: the ship meets it at its true place and stops there in an emergency (Q-7)',()=>{
  const r=arrive(1e6);assert.ok(Math.abs(r.o.min-(1e6+R.HYPER_SPACE.shortOf))<1,'the side holds it at 1,000 km, so the stop may be chosen down to there: '+r.o.min);
- assert.ok(Math.abs(r.t-2e6)<2000,'stops among the convoy at its true place, not at the chosen stop past it: '+r.t);
+ assert.ok(Math.abs(r.t-2e6)<2000,'stops at the convoy\'s true place (its line runs through his hull: they collide), not at the chosen stop past it: '+r.t);
  assert.equal(r.u.emergencyStop,r.w.time);assert.equal(r.g.emergencyStop?.by,r.e.id);assert.ok(Math.abs(r.heat.qJ/r.heat.capacityJ-R.HYPER_SPACE.heat)<1e-9,'heat at '+R.HYPER_SPACE.heat);
- assert.ok(C.len(r.u.velocity)>0);assert.ok(r.w.events.some(v=>/緊急離脱し、急減速/.test(v.text)))/* 2026-12-28 the proofread wording (#337; it was 緊急停止) */;
+ assert.equal(C.len(r.u.velocity),0);assert.equal(r.u.shield,0,'its shield is gone');assert.ok(r.w.events.some(v=>/緊急離脱し、急減速/.test(v.text)))/* 2026-12-28 the proofread wording (#337; it was 緊急停止) */;
 });
 test('a known convoy held to be further out than it is (beyond the true place) does not stop a group that stops short of the estimate',()=>{
  const r=arrive(3e6);assert.ok(r.t>=3e6,'stops short of where the side holds it: '+r.t);assert.equal(r.u.emergencyStop,undefined);
 });
-test('a convoy the side does not know of stops the ship among it (unchanged)',()=>{
+test('a convoy the side does not know of stops the ship at it',()=>{
  const r=arrive(null);assert.equal(r.o.min<1e6,true,'an unknown convoy does not bound the stop: '+r.o.min);
- assert.ok(Math.abs(r.t-2e6)<2000,'stops among the convoy: '+r.t);assert.equal(r.u.emergencyStop,r.w.time);
+ assert.ok(Math.abs(r.t-2e6)<2000,'stops at the convoy (its line runs through his hull): '+r.t);assert.equal(r.u.emergencyStop,r.w.time);
 });
