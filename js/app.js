@@ -11296,7 +11296,7 @@ function trialFoilDeployments(){const q=trial.spectate?null:trial.pod,d=unitFoil
 // back by that. The horizon, the lean, the helm and the view that goes with the craft are all of that frame, so nothing changes for a craft without such a seat (n 0). A hull that is laid anew (trialPodLay: a start, an arrival, another craft) is put so at once.
 // ★ turn: rad/s at which the hull goes round at most; level: °/s at which what keeps level follows.
 const TRIAL_POD={turn:3,level:360,rays:30};
-function trialPodSeat(){const g=trial.asset?.geometry,id=g?.eyes?.craft?g.eyes.cockpit?.foilId:null;const f=id==null?null:g.foils?.find(q=>q.id===id&&q.turn);return f&&Math.abs(f.axis[0])>.9?f:null;}
+function trialPodSeat(){return trial.asset?.geometry?.foils?.find(f=>f.lay)||null;}
 function trialPodLay(){trial.pod=null;}
 const trialRollR=(R,n)=>{const c=Math.cos(n),s=Math.sin(n),u=trialCol(R,1),r=trialCol(R,2);return [...trialCol(R,0),...tv.add(tv.scale(u,c),r,s),...tv.add(tv.scale(r,c),u,-s)];};
 const trialSeatR=()=>trial.pod?.n?trialRollR(trial.R,trial.pod.n):trial.R;
@@ -11305,7 +11305,7 @@ const turnToward=(a,b,most)=>{const d=((b-a)%360+540)%360-180;return a+C.clamp(d
 function trialPodStep(dt){
  const F=trial.spectate?null:trial.asset?.geometry?.foils,T=F?.filter(f=>f.turn);if(!T?.length||!Gfx.shutAngle){trial.pod=null;return;}
  const ds=unitFoilDeployments(trialFoilUnit())||{},seat=trialPodSeat(),q=trial.pod?.asset===trial.asset?trial.pod:null,p=trial.pod=q||{asset:trial.asset,n:0,at:{}};
- if(seat){const held=trial.ground||trial.land||trial.landFold||trial.walk,to=held?0:Gfx.shutAngle(seat,F,ds)*Math.sign(seat.axis[0])*Math.PI/180,d=q?C.clamp(to-p.n,-TRIAL_POD.turn*dt,TRIAL_POD.turn*dt):to-p.n;if(d){trial.R=trialRollR(trial.R,-d);p.n+=d;}}
+ if(seat){const held=trial.ground||trial.land||trial.landFold||trial.walk,to=held?0:Gfx.layAngle(F,ds)*Math.PI/180,d=q?C.clamp(to-p.n,-TRIAL_POD.turn*dt,TRIAL_POD.turn*dt):to-p.n;if(d){trial.R=trialRollR(trial.R,-d);p.n+=d;}}
  for(const f of T)p.at[f.id]=f.level?q?turnToward(p.at[f.id]||0,Gfx.levelAngle(f,trial.R,trialUp(),p.at[f.id]||0),TRIAL_POD.level*dt):Gfx.levelAngle(f,trial.R,trialUp()):Gfx.shutAngle(f,F,ds);
  const me=trial.battle?.me;if(me)C.unitTurned?.(me,p.at);
 }
@@ -15483,8 +15483,8 @@ function craftFlyUnit(B,u,a,dt){
 }
 // 2026-12-31 What turns with the S-foils of another ship or craft of the battle, or keeps level in it, as trialPodStep has it for the one that is flown; its hull lies as the battle lays it. a.pods: degrees, by the joint.
 function spacePodStep(u,a,dt){
- const F=(flightAsset(u.key)?.geometry||view?.fleetCache?.get(u.key))?.foils;if(!F?.some(f=>f.turn)||!Gfx.shutAngle){if(a.pods)delete a.pods;return;}
- const E=trial.battle.E,was=a.pods,R=spaceRotU(E,u),up=trialCol(E,1);a.pods=null;const ds=unitFoilDeployments(u),at={};
+ const F=(flightAsset(u.key)?.geometry||view?.fleetCache?.get(u.key))?.foils;if(!F?.some(f=>f.turn)||!Gfx.shutAngle){if(a.pods){delete a.pods;delete a.lay;}return;}
+ const E=trial.battle.E,was=a.pods;a.pods=null;const ds=unitFoilDeployments(u),at={},lay=Gfx.layAngle(F,ds)*Math.PI/180;a.lay=was?(a.lay||0)+C.clamp(lay-(a.lay||0),-TRIAL_POD.turn*dt,TRIAL_POD.turn*dt):lay;/* it lies over round its pilot as one's own does */const R=spaceRotU(E,u),up=trialCol(E,1);
  for(const f of F)if(f.turn){const w=was?.[f.id];if(!f.level)at[f.id]=Gfx.shutAngle(f,F,ds);else{const to=Gfx.levelAngle(f,R,up,w||0);at[f.id]=Number.isFinite(w)?turnToward(w,to,TRIAL_POD.level*Math.max(0,dt)):to;}}a.pods=at;C.unitTurned?.(u,at);
 }
 function spaceAttStep(dt){
@@ -15497,9 +15497,9 @@ function spaceAttStep(dt){
 }
 function spaceRotU(E,u,level=false/* without the lean a craft is drawn with: where the battle itself is held up by it */){
  if((u.sling||u.docked?.hung)&&!u.manual&&typeof trialSlingPose==='function'){const q=trialSlingPose(u);if(q)return q.R;}
- const R=spaceRot(E,u.yaw),a=spaceAtt.get(u);if(a?.F&&!u.manual&&!level)return [...trialApply(E,trialCol(a.F,0)),...trialApply(E,trialCol(a.F,1)),...trialApply(E,trialCol(a.F,2))];/* 2026-12-30 a craft: craftFlyUnit */if(!a||Math.abs(a.p)+Math.abs(a.r)<1e-4)return R;
+ const R=spaceRot(E,u.yaw),a=spaceAtt.get(u),lie=q=>a?.lay&&!u.manual&&!level?trialRollR(q,-a.lay):q;/* 2026-12-31 spacePodStep */if(a?.F&&!u.manual&&!level)return lie([...trialApply(E,trialCol(a.F,0)),...trialApply(E,trialCol(a.F,1)),...trialApply(E,trialCol(a.F,2))]);/* 2026-12-30 a craft: craftFlyUnit */if(!a||Math.abs(a.p)+Math.abs(a.r)<1e-4)return lie(R);
  const f=trialCol(R,0),up=trialCol(R,1),sd=trialCol(R,2),cp=Math.cos(a.p),sp=Math.sin(a.p),f1=tv.add(tv.scale(f,cp),up,sp),u1=tv.add(tv.scale(up,cp),f,-sp),cr=Math.cos(a.r),sr=Math.sin(a.r);
- return [...f1,...tv.add(tv.scale(u1,cr),sd,sr),...tv.add(tv.scale(sd,cr),u1,-sr)];
+ return lie([...f1,...tv.add(tv.scale(u1,cr),sd,sr),...tv.add(tv.scale(sd,cr),u1,-sr)]);
 }
 // Points on a design's skin where fires show, by hull section (stern to bow),
 // sampled once from its geometry (relative to the model's centre).
@@ -24086,7 +24086,7 @@ function voyCraftDraw(B, cand) {
  for (const {q, mk, pri, px} of cand) { if (left[pri] <= 0 || !fleet.assets.has(mk)) continue;
   left[pri]--;if (px >= 7) q.model = mk;const asset=fleet.assets.get(mk),s=trial.rts?.w?.squads.get(q.sq),F=asset.geometry?.foils,out=!F?.length?null:q.parked?{land:0,foil:0}/* 2026-12-27 folded on the deck */:s?R.foldShare(trial.rts.w,s,q.k||0,trial.rts.w.time+(trial.rts.w.acc||0)):{land:1,foil:1}/* 2026-12-28 folded through the hatch, landing wings too */;
   const turned=craftMountStep(q,asset,trial.paused?0:B.mountDt||0);
-  const foils=out?Object.fromEntries(F.filter(f=>!f.turn||q.parked&&f.level).map(f=>[f.id,f.turn?0/* 2026-12-31 upright on the deck; in flight as it lies (Gfx.foilOf) */:f.land?out.land:out.foil])):undefined,fold=out&&R.CRAFT[q.craft||s?.craft]?.foldAt,rot=trialFrame(q.h,q.up||[0,1,0]),at=fold?tv.add(q.pos,trialApply(rot,fold),-(1-(F.some(f=>f.land)?out.land:out.foil)))/* its place is the middle of its folded box */:q.pos;
+  const face=trialFrame(q.h,q.up||[0,1,0]),lay=out&&F.find(f=>f.lay)?.lay*(1-out.foil)||0,rot=lay?trialRollR(face,-lay*Math.PI/180):face/* 2026-12-31 it lies over round its pilot (Core layOver) */,foils=out?Object.fromEntries(F.filter(f=>!f.turn||q.parked&&f.level).map(f=>[f.id,f.turn?Gfx.levelAngle(f,rot,trialCol(face,1))/* upright on the deck, however its carrier lies; in flight Gfx.foilOf */:f.land?out.land:out.foil])):undefined,fold=out&&R.CRAFT[q.craft||s?.craft]?.foldAt,at=fold?tv.add(q.pos,trialApply(face,fold),-(1-(F.some(f=>f.land)?out.land:out.foil)))/* its place is the middle of its folded box */:q.pos;
   B.cfDraw.push({key: mk, pos: tv.sub(at, P), rot, vel: q.parked || q.sq === B.followSq ? null : q.vel, glow: q.parked ? 0 : .85, hatchOpen: 0, dead: false,...(foils?{foils}:{}),...(turned?{id:'q'+q.sq+':'+(q.cid??q.id??0),links:trialRigLinks(turned)}:{})}); }
  B.cfN = B.cfDraw.length;
 }

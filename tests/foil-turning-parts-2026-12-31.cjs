@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),{x,run}=require('./helpers/trial-page.cjs')(root),C=run('Core'),G=run('Gfx'),plain=v=>JSON.parse(JSON.stringify(v,(k,q)=>k[0]==='_'?undefined:q)),near=(a,b,e=1e-6,m='')=>assert.ok(a.length===b.length&&[...a].every((v,i)=>Math.abs(v-b[i])<=e),`${m} ${[...a].map(v=>+v.toFixed(4))} ≠ ${[...b].map(v=>+v.toFixed(4))}`);
 const example=k=>{const s=C.deserialize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'design.json.gz')))));C.remount(s,{keepFitPose:true});C.syncCompartments(s);return s;},joint=s=>s.parts.find(C.isTurnJoint),R=Math.PI/180;
-const PODS={a_sf_01_b_wing:[[64,66],[4.72,2.34,16.9]],blade_wing:[[61],[8.46,2.68,16.96]]},cache={},craft=k=>cache[k]||(cache[k]={s:example(k),g:G.fleetGeometry(example(k),{trial:true})});
+const PODS={a_sf_01_b_wing:[[64,66],[4.72,16.9,2.34]],blade_wing:[[61],[8.46,16.96,2.68]]},cache={},craft=k=>cache[k]||(cache[k]={s:example(k),g:G.fleetGeometry(example(k),{trial:true})});
 // A design of nobody's: a hull, one S-foil on each side, an ear with a gun on each side of the top and a mast.
 function own(){
  const s=C.newShip({...C.HULLS.block,L:8,W:3,H:2.4},'Own','craft');s.zoning='parts';s.zoningVersion=1;const h=C.ensurePrimaryHull(s,{newDesign:true});h.c=[4,1.2,0];s.groups=[];const add=(c,size,more={})=>{const p={id:s.nextId++,k:'struct',c,s:size,form:'box',taper:0,exterior:true,...more};s.parts.push(p);return p;},of={};
@@ -14,7 +14,7 @@ const set=(s,ids,fits,motion)=>{const p={...C.Motion.turnJoint(s,{parts:ids,fits
 
 test('what a joint is told is kept, mirrored and saved; one without it stays what it was',()=>{
  assert.deepEqual(plain(C.normalizeMotion('actuator',{shut:200,level:true,lo:-20})),{lo:-20,shut:180,level:true});assert.equal(C.normalizeMotion('actuator',{level:false})?.level,undefined);assert.equal(C.normalizeMotion('traverse',{shut:20,level:true})?.shut,undefined);
- const s=own(),j=set(s,[s._of.ears[0].id],[s._of.guns[0].id],{shut:70}),q=structuredClone(plain(j));C.mirrorMotion(q,s,'tw',2);assert.equal(q.motion.shut,-70);assert.deepEqual(q.motion.members,{parts:[s._of.ears[1].id],fits:[s._of.guns[1].id]});
+ const s=own(),j=set(s,[s._of.ears[0].id],[s._of.guns[0].id],{shut:70}),q=structuredClone(plain(j));C.mirrorMotion(q,s,'tw',2);assert.equal(q.motion.shut,-70);assert.deepEqual(plain(q.motion.members),{parts:[s._of.ears[1].id],fits:[s._of.guns[1].id]});
  const back=C.deserialize(JSON.parse(JSON.stringify(C.serialize(s))));assert.deepEqual(plain(joint(back).motion),plain(j.motion));assert.deepEqual([C.isTurnJoint({k:'actuator',motion:{hi:30}}),C.isTurnJoint({k:'actuator'}),C.isTurnJoint({k:'actuator',motion:{shut:0}})],[false,false,true]);
  assert.equal(C.Motion.turners(own()).length,0);
 });
