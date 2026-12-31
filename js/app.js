@@ -28372,7 +28372,7 @@ const GD_DOING = {move: '移動中', form: '隊形調整中', join: '小隊に�
 const GD_TEAM = {wait: '予備', next: '交代待ち', out: '後ろで補給', guard: '段列を護衛', post: '指揮所', cover: '撤退を援護', leave: '撤退中'}, gdPct = v => Math.round(100 * v);
 const gdDepth = (b, u) => { const q = GD.depthUnit?.(b, u);if (!q) return '';if (q.stock != null) return q.back ? `集積所へ（${Math.max(1, Math.ceil(q.back / 60))}分で戻る）` : `積み荷 ${gdPct(q.stock)}%`;return [q.deaf ? '命令が届かない' : GD_TEAM[q.st] || '', q.charge != null ? `蓄電 ${gdPct(q.charge)}%` : '', q.rounds != null && q.rounds < .995 ? `弾 ${gdPct(q.rounds)}%` : ''].filter(Boolean).join(' · '); };
 // 2026-12-28 The gunship that a platoon has to itself (docs/republic-platoon-gunships-2026-12-28.md).
-const GD_BIRD = {ready: '艦で待機', back: '帰艦中', fly: '飛行中', down: '着陸中'}, gdBird = (b, u) => { const q = u.flies && u.n + u.pending > 0 ? GD.birdOf(b, u) : null;return q ? `乗機 ${q.no}番機（${GD_BIRD[q.state]}）` : ''; };
+const GD_BIRD = {ready: '艦で待機', back: '帰艦中', fly: '飛行中', down: '着陸中', cover: '上空で援護中', near: '近くで待機'}, gdBird = (b, u) => { const q = u.flies && u.n + u.pending > 0 ? GD.birdOf(b, u) : null;return !q && u.afoot && u.landed && u.n > 0 ? '乗機なし・徒歩' : q ? `乗機 ${q.no}番機（${GD_BIRD[q.state]}）` : ''; };
 const gdDoes = (b, u) => u.kind === 'fort' ? '' : GD_DOING[b.map.land ? GD.doing(b, u) : !u.landed || !(u.n > 0) ? 'land' : u.moving ? 'move' : u.order.type === 'attack' ? 'fight' : 'hold'];
 // 2026-12-26 a gun position or a fortress is one thing with a strength of its own; any other unit counts its men or vehicles.
 // 2026-12-27 The chosen vehicles whose beam can be for the ground or for the sky (Ground SKYFIRE), and how one stands.

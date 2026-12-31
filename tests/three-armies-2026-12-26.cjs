@@ -59,7 +59,7 @@ test('the Separatists: ranks that dress, volleys all at once, disorder when the 
 });
 
 test('the Republic: teams that are not seen until they fire, at several places at once, that break off when hurt', () => {
- const b = clash('republic', 'cis', 15, 2, {guard: .4}/* 2026-12-31 .2: with the gunships that stay it was over before the teams were at two places. 2026-12-27 .6 of one regiment as before: the Separatists have 2.9 of them now */);let places = 0, n = 0, away = 0;
+ const b = clash('republic', 'cis', 15, 2, {guard: .6}/* 2026-12-31 .6 as at first: with the platoons that fly on it was over too soon with .4. 2026-12-27 .6 of one regiment: the Separatists have 2.9 of them now */);let places = 0, n = 0, away = 0;
  play(b, b => { if (b.time % 20 || b.time < 200) return;const us = mine(b, 0);if (us.length < 6) return;n++;const near = b.map.objectives.filter(o => us.some(u => u.men === 'commando' && hyp(u.pos[0] - o.pos[0], u.pos[1] - o.pos[1]) < 620)).length;if (near >= 2) places++;if (us.some(u => u.rest > b.time)) away++; });
  assert.ok(places / n > .3, `at two objectives or more ${(places / n).toFixed(2)} of the time`);assert.ok(away > 0, 'hurt ones break off');
  // Sight: a commando team in the open that keeps still and quiet is made out from .4 of the distance.
