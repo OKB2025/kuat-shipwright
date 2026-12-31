@@ -87,7 +87,7 @@ test('tutorial profile failure returns to the title before creating a battle',as
 });
 
 test('mission profile failure cannot advance campaign time, positions or create a world',async()=>{
- const {run}=setup();run(`const foe={id:'foe',sys:'battle',faction:'empire'},tg={id:'tg',ships:[{key:'venator'}]},enemy={ctgs:[{tgs:[{ships:[{key:'munificent'}]}]}]},MS={foes:[foe],ob:{ctgs:[{tgs:[tg]}]}},msUI={foe:'foe'};
+ const {run}=setup();run(`const foe={id:'foe',sys:'battle',faction:'empire'},tg={id:'tg',ships:[{key:'venator'}]},enemy={ctgs:[{tgs:[{ships:[{key:'munificent'}]}]}]},MS={foes:[foe],ob:{ctgs:[{tgs:[tg]}]}},msUI={foe:'foe'},voyCircuitWhy=()=>''/* 2026-12-31 asked why ships cannot sail (slave circuits) */;
  const msSortieTgs=()=>[tg],msReadyShips=t=>t.ships,msSortiePlan=()=>({next:'battle'}),msSortieEta=()=>10,msAt=()=> 'battle',msFoeOrbat=()=>enemy,voyObShips=ob=>ob.ctgs.flatMap(c=>c.tgs.flatMap(t=>t.ships));
  const msAdvance=()=>advanced++;R.createWorld=()=>worlds.push(1);`);
  run(section('async function msBattleGo()','function msBattleSheet(el)'/* 2026-12-31 the comment there no longer names the result, which has a page of its own (docs/results-and-drill-2026-12-31.md) */));run('const launch=msBattleGo()');assert.equal(run('advanced'),0);assert.equal(run('worlds.length'),0);
