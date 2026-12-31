@@ -14266,8 +14266,9 @@ const trialTunnelLeft=j=>j.end!=null?j.end-j.t:Infinity;
 // them. It went by the time into the burst: they were streaks at a twentieth of light speed.
 const STREAK_FROM=.4;
 function streakAt(v){return STREAK*C.clamp((v/LIGHT-STREAK_FROM)/(SUBLIGHT/LIGHT-STREAK_FROM),0,1)**1.5;}
+/* a followed ship's in its burst: its calculation goes by steps of a quarter of a second, the picture and the number between them */const voyBurstV=b=>C.hyperspaceBurstSpeed(C.clamp((b.t+(trial.battle?.acc||0))/Math.max(.001,b.duration),0,1)*JUMP.enter);
 function trialStreak(){
- const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?streakAt(C.hyperspaceBurstSpeed(b.t/Math.max(.001,b.duration)*JUMP.enter)):trial.battle?.halt?streakAt(trial.vf||0):0;}
+ const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?streakAt(voyBurstV(b)):trial.battle?.halt?streakAt(trial.vf||0):0;}
  if(j.phase==='enter')return streakAt(j.follow&&!j.burst?C.hyperspaceBurstSpeed(j.t):trial.vf||0);
  if(j.phase==='tunnel')return STREAK+2.5*Math.max(0,Math.min(j.t,trialTunnelLeft(j),.4));
  if(j.phase==='exit')return streakAt(C.hyperspaceBurstSpeed((1-j.t/trialExitSecs(j))*JUMP.enter));/* the burst backwards, in the moment the way out of it takes */
@@ -24714,7 +24715,7 @@ function voySpectateHyperText(f) {
   if (j.phase === 'tunnel' && !j.arrived) { const tr = g?.transit; return {phase: 'tunnel', text: `ハイパースペース航行中${d ? ' · ' + d + 'まで' : ''}${tr ? ' ' + voyClock(Math.max(0, tr.t1 - w.time)) : ''}`}; }
   return {phase: j.phase, text: trialHyperText(j, d, Infinity)};
  }
- if(f?.hyperBurst)return {phase:'enter',text:`ハイパードライブ加速 · 光速の ${(tv.len(f.velocity||[0,0,0])/LIGHT*100).toFixed(1)}% — ハイパースペースへ突入`};
+ if(f?.hyperBurst)return {phase:'enter',text:`ハイパードライブ加速 · 光速の ${((typeof voyBurstV==='function'?voyBurstV(f.hyperBurst):tv.len(f.velocity||[0,0,0]))/LIGHT*100).toFixed(1)}% — ハイパースペースへ突入`};
  if (f && f.side === 0 && f.jump && g?.spool) { const sp = g.spool; const left = Math.max(0, sp.need - sp.t), charging = left <= 0 && sp.readiness?.reason === 'hyper-charging', chargeLeft = charging ? Math.max(0, ...g.units.map(id => w.units.get(id)).filter(u => R.alive(u) && u.sys != null).map(u => C.hyperChargeLeftS(u))) : 0; if (left <= 0 && sp.readiness?.reason === 'interdicted') return {phase: 'spool', text: `重力井戸から離脱中 · ${S[sp.dest]?.name || ''}へ`};/* 2026-12-27 */ if (left <= 0 && sp.readiness?.reason === 'jump-exclusion') return {phase: 'spool', text: `ジャンプ禁止圏から離脱中 · ${S[sp.dest]?.name || ''}へ`};/* 2026-12-09 #97 B (regression review): it said 充填中 · あと 0 秒 */ return {phase: 'spool', text: charging ? `ハイパードライブ充電 ${voyGroupChargePct(w, g)}% · ${S[sp.dest]?.name || ''}へ あと約 ${Number.isFinite(chargeLeft) ? trialDurText(chargeLeft) : '—'}` : `ハイパードライブ充填中 · ${S[sp.dest]?.name || ''}へ あと ${Math.ceil(left)} 秒${sp.blocked ? '（給電待ち）' : ''}`}; }
  return null;
 }
