@@ -1130,6 +1130,27 @@
     "jsonSha256": "03cc0dbcc51b8fc89398ccf86efbe48687ccf5ae24e5491e66bd0d0970364b88"
    }
   },
+  "dreadnaught_katana": {
+   "combat": {
+    "sha256": "52cbc0f809289e60d3d7c852ecce058bcb31d9ac18768e8b159518912f9a705d"
+   },
+   "design": {
+    "sha256": "dce1291484ca1b7ab232b8eac6bb25389cb6b15e9cc136a803fc43626d6efeef",
+    "jsonSha256": "6473f68529c7ff379fccf4bf2c0258f3ef43f4e2a52e1846e81270208b53e59f",
+    "blueprintSha256": "a36edaf77bad82d0c861ceaf0347afb80071cb4139f8ed4aa8d38cb48199637e"
+   },
+   "prepared": {
+    "sha256": "2ce0033f551d0acb72abe7b53055a4414d1db4e7b85323ab2c81e462bd1b70f2",
+    "jsonSha256": "efb2b94ec17d9144dec2e2650e8e1bd277b989c2214400d5fe2950a19108a8d1"
+   },
+   "listing": {
+    "name": "Dreadnought-class Heavy Cruiser (Katana Fleet)",
+    "faction": "republic",
+    "len": 600,
+    "cls": "スター・フリゲート",
+    "craft": false
+   }
+  },
   "dreadnaught_vwing": {
    "combat": {
     "sha256": "0e0cee11413b4ed388fa99cf68ae4f74933d7240bd3372169422018802fb16a7"
@@ -1837,6 +1858,27 @@
    },
    "craft": {
     "sha256": "0233cf2ff56e4a36e41a6bcb2f76f6104647f730753a74ae9de4fa60b352429e"
+   }
+  },
+  "katana": {
+   "combat": {
+    "sha256": "842cb9ee898a34e284861cc281cf33c409368d3bc7e3207edfb10eca1d4c05cc"
+   },
+   "design": {
+    "sha256": "02383b479b603963ab97777561993198b904f3545543faf21a80fef9433b5e14",
+    "jsonSha256": "336fdd0ad183cc062e263c726aecf8bc2277f626171904f3913675ca278c65b4",
+    "blueprintSha256": "5d531cdc763d7a02f0ba183124a33759fe1d7fc0dbe3521fea9f8b8b8f8d7ea7"
+   },
+   "prepared": {
+    "sha256": "7b316fbbeacd49b9b930e4b56d81add59fa7c2d0e25781d1df16497d180fd28a",
+    "jsonSha256": "c980e5d06cee3d27ba3204663a3d05df885422edbe208ee5211511bef2966047"
+   },
+   "listing": {
+    "name": "Katana (Dreadnought-class, Katana Fleet Flagship)",
+    "faction": "republic",
+    "len": 600,
+    "cls": "スター・フリゲート",
+    "craft": false
    }
   },
   "kontos": {
@@ -3946,6 +3988,7 @@
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
+  "dreadnaught_katana": "5fb47f71b6238f38",
   "dreadnaught_vwing": "517c8f632646b2b1",
   "endurance": "961c991863864e37",
   "enforcer": "01e6b122961860ec",
@@ -3964,6 +4007,7 @@
   "imperial2_new_republic": "8b1a5fd7688e0c5d",
   "invisible_hand": "a6b9875ee5fd6699",
   "jtype327": "c3137dc19e107932",
+  "katana": "4a4c996ebc55fafc",
   "kontos": "ea3ffb5fe8ff2a08",
   "kuat_harbor_control": "f2bfcfbe1408a010",
   "kuat_harbor_tier_l": "a5741f6ac661e272",
