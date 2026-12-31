@@ -14262,14 +14262,16 @@ function trialJump(dest){
 // Seconds left in the tunnel (known for a flight; for a ship followed in a
 // fleet battle, set once its group reaches the far end).
 const trialTunnelLeft=j=>j.end!=null?j.end-j.t:Infinity;
-// How far the stars are stretched (the angle added at each streak's outer
-// end): none on the way up to sublight, growing to STREAK by the tunnel and a
-// little more as it closes over them; the same in reverse coming out.
+// How far the stars are stretched (the angle added at each streak's outer end). 2026-12-31 (user「星が伸びる演出にするのが速度に対して早すぎるのでは？」, docs/jump-blocked-2026-12-30.md) By the speed
+// alone, for whoever is looked at and either way: points up to STREAK_FROM (★, a share of light speed), STREAK at half light speed, where the tunnel opens, a little more as it closes over
+// them. It went by the time into the burst: they were streaks at a twentieth of light speed.
+const STREAK_FROM=.4;
+function streakAt(v){return STREAK*C.clamp((v/LIGHT-STREAK_FROM)/(SUBLIGHT/LIGHT-STREAK_FROM),0,1)**1.5;}
 function trialStreak(){
- const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?STREAK*C.clamp(b.t/Math.max(.001,b.duration),0,1)**2.5:trial.battle?.halt?STREAK*C.clamp(trial.vf/SUBLIGHT,0,1)**2.2/* halted in the burst: they draw in as it slows (voyGlide) */:0;}
- if(j.phase==='enter')return STREAK*C.clamp(j.t/(j.burst?.duration??JUMP.enter),0,1)**2.5;
+ const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?streakAt(C.hyperspaceBurstSpeed(b.t/Math.max(.001,b.duration)*JUMP.enter)):trial.battle?.halt?streakAt(trial.vf||0):0;}
+ if(j.phase==='enter')return streakAt(j.follow&&!j.burst?C.hyperspaceBurstSpeed(j.t):trial.vf||0);
  if(j.phase==='tunnel')return STREAK+2.5*Math.max(0,Math.min(j.t,trialTunnelLeft(j),.4));
- if(j.phase==='exit')return STREAK*Math.max(0,1-j.t/trialExitSecs(j))**2.5;
+ if(j.phase==='exit')return streakAt(C.hyperspaceBurstSpeed((1-j.t/trialExitSecs(j))*JUMP.enter));/* the burst backwards, in the moment the way out of it takes */
  return 0;}
 // The tunnel fades in over the stretched stars and out over the new system's.
 function trialTunnelK(j){return j?.phase==='tunnel'?C.clamp(Math.min(j.t/.35,trialTunnelLeft(j)/JUMP.close),0,1):0;}

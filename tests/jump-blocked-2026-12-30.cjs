@@ -125,3 +125,19 @@ test('what a ship suffers under fire is shown as the first bolt fired at it is t
  const app=require('node:fs').readFileSync(path.join(root,'js/app.js'),'utf8'),vm=require('node:vm'),i=app.indexOf('function hitLag(u){'),j=app.indexOf('\n}',i)+2,u={id:'e',pos:[0,0,0],p:{len:1600}},near={id:'a',pos:[5500,0,0],p:{len:400},firingAt:'e'},far={id:'b',pos:[0,0,40000],p:{len:400},firingAt:'e'},idle={id:'c',pos:[900,0,0],p:{len:100},firingAt:null},w={time:9},trial={rts:{w},battle:{rts:true,b:{units:[u,near,far,idle]}}},cx=vm.createContext({trial,Math,Number,Infinity,R,C:{len:C.len,sub:C.sub,fleetBoltMps:()=>4500},TRIAL_GUN:{boltSpeed:4500}});vm.runInContext(app.slice(i,j)+';this.f=hitLag;',cx);
  assert.ok(Math.abs(cx.f(u)-(5000/4500+.1)*1000)<1e-6);near.firingAt=null;assert.equal(cx.f(u),3000,'never long: from far off the fire is a stream');u.lastBump={t:9};assert.equal(cx.f(u),0);u.lastBump={t:8.5};assert.equal(cx.f(u),3000);far.firingAt=null;assert.equal(cx.f(u),0,'nobody fires');near.firingAt='e';trial.battle.rts=false;assert.equal(cx.f(u),0);
 });
+// 2026-12-31 user「敵はシールドつけた状態で置いて」: his shield was full and turned where his bow was; the first salvo from astern met none of it.
+test('he who bars the way stands with his shield up and turned to those he halts, wherever his bow is; one far off keeps his',()=>{
+ for(const yaw of [0,Math.PI/2,Math.PI]){const {w,u,e,g,h,home,other,v,right}=world();put(g,u,other,[0,0,0]);put(h,e,home,at(v,2e6,right,2500));e.yaw=yaw;e.shieldFace=[-v[0],0,-v[2]].map(x=>-x);
+  g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);assert.equal(u.emergencyStop,w.time);assert.equal(C.shieldStowed(e),false);assert.ok(e.shield>0);assert.ok(C.shieldFaceK(e,u.pos)>3.9,'turned to it: '+C.shieldFaceK(e,u.pos));}
+ const {w,u,e,g,h,home,other,v,right}=world();put(g,u,other,[0,0,0]);put(h,e,home,at(v,2e6,right,2500));const far=w.units.get([...w.units.keys()].find(id=>w.units.get(id).side===1&&id!==e.id));if(far){Object.assign(far,{sys:home,pos:at(v,2e6,right,9e5),velocity:[0,0,0],warp:null,shieldFace:[0,1,0]});g.transit={to:home,from:other,path:[other,home]};R.arriveGroup(w,g);assert.deepEqual([...far.shieldFace],[0,1,0]);}
+});
+// 2026-12-31 user「星が伸びる演出にするのが速度に対して早すぎるのでは？」
+test('the stars stretch by the speed alone: points up to four tenths of light speed, their whole length at the half where the tunnel opens; in, out and halted alike',()=>{
+ const app=require('node:fs').readFileSync(path.join(root,'js/app.js'),'utf8'),vm=require('node:vm'),i=app.indexOf('const STREAK_FROM='),j=app.indexOf('// The tunnel fades in over',i),trial={},c=299792458,sub=C.HYPERSPACE_BURST_SPEED_MPS;assert.ok(i>0&&j>i);
+ const cx=vm.createContext({trial,Math,C,LIGHT:c,SUBLIGHT:sub,STREAK:1.9,JUMP:{enter:C.HYPERSPACE_BURST_SECONDS},trialTunnelLeft:()=>Infinity,trialExitSecs:()=>1});vm.runInContext(app.slice(i,j)+';this.f=trialStreak;this.at=streakAt;',cx);
+ for(const v of [0,.052,.176,.39,.4])assert.equal(cx.at(v*c),0,v+' of light speed');assert.ok(cx.at(.45*c)>0&&cx.at(.45*c)<1);assert.equal(cx.at(sub),1.9);
+ trial.jump={phase:'enter',burst:{}};trial.vf=.3*c;assert.equal(cx.f(),0);trial.vf=sub;assert.equal(cx.f(),1.9);
+ trial.jump={phase:'exit',t:0};assert.equal(cx.f(),1.9,'out of the tunnel at its whole length');trial.jump.t=.3;assert.equal(cx.f(),0,'and points again at once');
+ trial.jump=null;const u={hyperBurst:{t:.6*C.HYPERSPACE_BURST_SECONDS,duration:C.HYPERSPACE_BURST_SECONDS}};trial.rts={w:{units:new Map([['a',u]])}};trial.battle={spectate:true,follow:'a'};assert.equal(cx.f(),0);u.hyperBurst.t=u.hyperBurst.duration;assert.equal(cx.f(),1.9);
+ u.hyperBurst=null;trial.battle.halt={};trial.vf=.2*c;assert.equal(cx.f(),0,'halted before that: none at all');
+});
