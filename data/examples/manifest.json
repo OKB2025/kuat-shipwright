@@ -1073,16 +1073,16 @@
   },
   "diamond": {
    "combat": {
-    "sha256": "12ed55dbbf8f570edbd406910557a031f68284dea9d98d162913779408c50f69"
+    "sha256": "3a38334c0abcabb628b9f32e41d176c6a1e0f65d8b0be9337c6d14855d2618d2"
    },
    "design": {
-    "sha256": "03a96d2fc393ea63875d3169fd20cd3aead8efe5397ec390cd263bf8320d9068",
-    "jsonSha256": "6741fbed0dedcb251b56b00bd077ca4bf66a77d69a822b8f08bf26f911aaeacb",
-    "blueprintSha256": "9973be642f35f528cb990520b805d4b3c1bf801f4990ded425d6d07dca6171d9"
+    "sha256": "02fafec63351f4aa3812ee6d587ce1c8081c8b66e90b909041794c97f4455b95",
+    "jsonSha256": "e092a8d7a40f72fd46d9ade702b694bcd982265b0af6763465c8e49aea9b13f4",
+    "blueprintSha256": "1bff2d8332bc0a4a3dffe41c5dad7f3d469268bf5009abf4d5be76416c3f2d81"
    },
    "prepared": {
-    "sha256": "5c6ae569d78dcbdd8f5c8b8987164c859e2d18e199f4d57146e50561bd34215b",
-    "jsonSha256": "ca46caf638009df2fe65a6954b8781c3bd71477aab75edf041eb76c3e1fb46a5"
+    "sha256": "7d5339340f0110a05c5ed9b6c3aae9238ddf34e4d6bc26e37f403435c34cb422",
+    "jsonSha256": "74b1611e261dcba4eeb4d4965eb4c48e9937c8397d6f7e7708eded8523c6372c"
    },
    "listing": {
     "name": "Diamond-class Cruiser",
@@ -1268,16 +1268,16 @@
   },
   "endurance": {
    "combat": {
-    "sha256": "036929f14d5d162a7ea4e0f707976c06a59c8695793f215d2c9021440edbaa41"
+    "sha256": "348977d71f306f5c0b181b13518337b4fbdf3a644a2c4821b20a0000a555e751"
    },
    "design": {
-    "sha256": "f94d8ac12effa1c00a86453077a62c749aa1efa58a23d7fd481bacb1ca881e17",
-    "jsonSha256": "dd424b679da7ca065213227568f4d9c5d7d6e0bdcce8c509818e4ee6bce7be42",
-    "blueprintSha256": "fbfb5a86942c58a7e557b8aff079783c8773c28de215c85c24cbae16467d7c9b"
+    "sha256": "550c1dd1b39a28d51667547481ab51895e0f8b3661639df9616c6d5081586c76",
+    "jsonSha256": "4eacbfd68e00cefb53ac72e1db7a5b978887a5fd750454c14d2c5133c067b244",
+    "blueprintSha256": "18d7256c6c8f6c4b03e7df378dd724518a70afb532d7491842778b1050217e84"
    },
    "prepared": {
-    "sha256": "688a6aca10c6ef8081896f037eb43e9eef49b9d257c57728f7f2b18d3e8d9b51",
-    "jsonSha256": "e145f4c6ad8fbadb374ab63764471979d88adbc048c0d5ab7e78ab4b665b79a3"
+    "sha256": "b5fba7563346579c1d928e8d034304b7b750f6711c40893bb7e4fe32e04fa953",
+    "jsonSha256": "6ab41da6e78937b941130a0b49693726598d584ddbeb9466d55ba2a416412e77"
    },
    "listing": {
     "name": "Endurance-class Fleet Carrier",
