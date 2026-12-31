@@ -96,6 +96,14 @@ test('2026-12-31 a ship finds its berth at the port of the yard and lies there',
  const r = R.orderDock(w, u.id, h.id);assert.ok(r?.ok ?? r, JSON.stringify(r));run(w, 900, () => u.moored?.phase === 'held');assert.equal(u.moored?.phase, 'held');assert.ok(!u.dead);
 });
 
+test('2026-12-31 with no enemy left all go at one dock, a player\'s mission apart; one who keeps far away keeps nobody from it', () => {
+ const f = () => [ship('imperial2', 1, {tg: 1}), ship('imperial', 2, {tg: 2}), ship('victory', 3, {tg: 3})], w = world('raze', f(), [ship('nebulon_b', 1)], {aiA: true}), e = own(w, 1)[0], l = [...w.groups.values()].filter(g => g.side === 0 && g.units.length);
+ e.pos = [2e6, 0, 0];run(w, 30);assert.equal(yard(w).alone, true);const at = new Set(l.map(g => g.strike).filter(Boolean));assert.equal(at.size, 1, [...at].join());assert.ok(l.length < 2 || l.filter(g => g.strike).length >= 2);
+});
+test('2026-12-31 the ships stand clear of a dock, by its size; a captured one fills their gas', () => {
+ const w = world('take', [troopShip(1), troopShip(2)], [], {aiA: true}), t = docks(w).find(d => d.yard.kind === 'pier') || docks(w)[0];run(w, 12);t.side = 0;const u = own(w, 0)[0];u.pos = [t.pos[0] + 12000, t.pos[1], t.pos[2]];u.laserGas = 0;run(w, 21);assert.ok(u.laserGas > 0);
+ const v = world('raze', [ship('imperial2', 1)], [], {aiA: true}), x = own(v, 0)[0];run(v, 400, () => x.firingAt);if (x.firingAt) { const d = v.units.get(x.firingAt);run(v, 120, () => d.dead);assert.ok(hyp(...x.pos.map((q, k) => q - d.pos[k])) > d.p.len * .5 + 1000); }
+});
 test('a field of a dock covers one side: it turns to the enemy', () => {
  const w = world('raze', [ship('imperial2', 1)], [], {aiA: true}), u = docks(w).find(u => u.shieldMax > 0);run(w, 40);assert.ok(Array.isArray(plain(u.shieldFace ?? [0, 0, 0])));
 });
