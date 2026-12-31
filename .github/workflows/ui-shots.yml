@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [enter]
+        kind: [enter, side, leave, arrive]
     steps:
       - uses: actions/checkout@v7
         with:
