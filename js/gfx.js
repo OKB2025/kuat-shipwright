@@ -6443,7 +6443,7 @@ function meshRayField(g,ship,h,b,open){
   // Halo on the plating along both sides, across both ends and round the corners.
   // A strip that would bridge a step in the plating is left out.
   const W=C.clamp(R*1.6,4,20),rim=(x,v)=>C.openingRimPoint(ship,h,x,v),axis=C.hatchAxes(h).axis;
-  const halo=(ps,ts)=>{if(!ps.every(Boolean))return;const lo=Math.min(...ps.map(p=>p[axis])),hi=Math.max(...ps.map(p=>p[axis]));if(hi-lo<=W*.9)quad(g,ps,h.n,ts.map(t=>[t,0]),RAY_HALO_COL,0);};
+  const halo=(ps,ts)=>{if(!ps.every(Boolean))return;const lo=Math.min(...ps.map(p=>p[axis])),hi=Math.max(...ps.map(p=>p[axis]));if(hi-lo<=Math.max(W*.9,Math.abs(ps[1][l]-ps[0][l])*.6/* 2026-12-31 plating that only slopes along the opening is no step */))quad(g,ps,h.n,ts.map(t=>[t,0]),RAY_HALO_COL,0);};
   if(cornered){const O=C.openingOutline(b);for(const [p0,p1,q1,q0] of outlineStrips(O,outlineGrown(O,W),16))halo([rim(...p0),rim(...p1),rim(...q1),rim(...q0)],[0,0,1,1]);return;}
   for(const s of [-1,1]){
     for(let i=0;i+1<xs.length;i++){const xa=xs[i],xb=xs[i+1],ea=mid+s*full(xa),eb=mid+s*full(xb);halo([rim(xa,ea),rim(xb,eb),rim(xb,eb+s*W),rim(xa,ea+s*W)],[0,0,1,1]);}
