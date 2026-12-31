@@ -5,7 +5,7 @@ const open3=`(q,T)=>{const p=GD.craftWay(q.l,T,()=>0);return GD.terrainAt(b.map,
 const REP={faction:'republic',foe:'empire',foeArmy:'empireArmy'};
 const SC=[
  {name:'back',cap:'撃たれたガンシップは、攻撃をやめて部隊のそばへ戻る',good:22,sets:[4,5,6,7,8,9].map(seed=>({...REP,seed})),pick:`E.filter(e=>e.k==='back'&&!e.L.lost).map(e=>({e,s:Math.min(8,e.shots)*2+Math.min(12,e.hits)})).sort((a,b)=>b.s-a.s)[0]`,from:e=>e.T-14,n:270,r:62,dt:.12,cam:'craft'},
- {name:'leap',cap:'小隊は自分のガンシップで、前へ飛び直す（2倍速）',sets:[{...REP,seed:3}],pick:`E.filter(e=>e.k==='leap'&&e.L.lost==null&&E.some(q=>q.k==='down'&&q.c===e.c&&q.T>e.T&&q.T<e.T+130)).map(e=>({e,s:-e.T}))[0]`,from:e=>e.T1-6,n:330,r:52,dt:.2,cam:'craft'},
+ {name:'leap',cap:'小隊は自分のガンシップで、前へ飛び直す（2倍速）',sets:[{...REP,seed:3}],pick:`E.filter(e=>e.k==='leap'&&e.L.lost==null&&E.some(q=>q.k==='down'&&q.c===e.c&&q.T>e.T&&q.T<e.T+130)).map(e=>({e,s:-e.T}))[0]`,from:e=>e.T1+16,n:270,r:44,dt:.2,cam:'craft'},
  {name:'foot',good:8,cap:'自分のガンシップを撃墜された小隊は、歩いて進む（2倍速）',sets:[4,5,6,7,8,9,10,11,12,13].map(seed=>({...REP,seed})),pick:`E.filter(e=>e.k==='foot'&&e.men>8).map(e=>({e,s:e.fell?10-e.dist/200:0})).sort((a,b)=>b.s-a.s)[0]`,from:e=>e.T-8,n:250,r:40,dt:.2,cam:'foot'}];
 (async()=>{
  const browser=await pw.chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']}),page=await(await browser.newContext({viewport:{width:960,height:540},locale:'ja-JP'})).newPage();
