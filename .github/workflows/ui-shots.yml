@@ -13,12 +13,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        j: [map4, land, map16]
+        j: [oddmain, oddfix]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false, path: s, sparse-checkout: .github}
       - uses: actions/checkout@v7
-        with: {persist-credentials: false, path: g, ref: claude/room-speed-2026-12-31}
+        with: {persist-credentials: false, path: g, ref: claude/start-apart-2026-12-31}
       - if: startsWith(matrix.j, 'old') || matrix.j == 'oddmain'
         uses: actions/checkout@v7
         with: {persist-credentials: false, path: o, ref: main}
