@@ -134,10 +134,21 @@ test('he who bars the way stands with his shield up and turned to those he halts
 // 2026-12-31 user「星が伸びる演出にするのが速度に対して早すぎるのでは？」
 test('the stars stretch by the speed alone: points up to four tenths of light speed, their whole length at the half where the tunnel opens; in, out and halted alike',()=>{
  const app=require('node:fs').readFileSync(path.join(root,'js/app.js'),'utf8'),vm=require('node:vm'),i=app.indexOf('const STREAK_FROM='),j=app.indexOf('// The tunnel fades in over',i),trial={},c=299792458,sub=C.HYPERSPACE_BURST_SPEED_MPS;assert.ok(i>0&&j>i);
- const cx=vm.createContext({trial,Math,C,LIGHT:c,SUBLIGHT:sub,STREAK:1.9,JUMP:{enter:C.HYPERSPACE_BURST_SECONDS},trialTunnelLeft:()=>Infinity,trialExitSecs:()=>1});vm.runInContext(app.slice(i,j)+';this.f=trialStreak;this.at=streakAt;',cx);
+ const cx=vm.createContext({trial,Math,C,R,LIGHT:c,SUBLIGHT:sub,STREAK:1.9,JUMP:{enter:C.HYPERSPACE_BURST_SECONDS},trialTunnelLeft:()=>Infinity,trialExitSecs:()=>1});vm.runInContext(app.slice(i,j)+';this.f=trialStreak;this.at=streakAt;',cx);
  for(const v of [0,.052,.176,.39,.4])assert.equal(cx.at(v*c),0,v+' of light speed');assert.ok(cx.at(.45*c)>0&&cx.at(.45*c)<1);assert.equal(cx.at(sub),1.9);
  trial.jump={phase:'enter',burst:{}};trial.vf=.3*c;assert.equal(cx.f(),0);trial.vf=sub;assert.equal(cx.f(),1.9);
  trial.jump={phase:'exit',t:0};assert.equal(cx.f(),1.9,'out of the tunnel at its whole length');trial.jump.t=.3;assert.equal(cx.f(),0,'and points again at once');
  trial.jump=null;const u={hyperBurst:{t:.6*C.HYPERSPACE_BURST_SECONDS,duration:C.HYPERSPACE_BURST_SECONDS}};trial.rts={w:{units:new Map([['a',u]])}};trial.battle={spectate:true,follow:'a'};assert.equal(cx.f(),0);u.hyperBurst.t=u.hyperBurst.duration;assert.equal(cx.f(),1.9);
  u.hyperBurst=null;trial.battle.halt={};trial.vf=.2*c;assert.equal(cx.f(),0,'halted before that: none at all');
+});
+// 2026-12-31 user「艦が伸びる描写もおかしいのでは」
+test('no ship is drawn longer than it is, at any speed; the burst of a strategic ship is seen from its first metre and is level with the calculation as it enters; the eye falls behind and catches up',()=>{
+ const app=require('node:fs').readFileSync(path.join(root,'js/app.js'),'utf8'),vm=require('node:vm'),cut=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>0&&j>i,a);return app.slice(i,j);};
+ for(const m of app.matchAll(/\bstretch ?: ?([^,}\n]+)/g))assert.ok(/^(1|[\d.]+)$/.test(m[1].trim()),'a drawn unit: '+m[0]);assert.doesNotMatch(app,/dead: ?false, ?stretch[,}]/);
+ const T=C.HYPERSPACE_BURST_SECONDS,sub=C.HYPERSPACE_BURST_SPEED_MPS,trial={battle:{acc:0}},cx=vm.createContext({trial,Math,Number,C,R,SUBLIGHT:sub,JUMP:{enter:T}});vm.runInContext(cut('const burstSeen=','// The eye falls behind')+cut('const RUN_AHEAD=','function trialAhead(')+';this.o={burstSeen,voyBurstV,burstWay,burstGo,trialAheadStep,RUN_AHEAD};',cx);const {o}=cx,b={t:0,duration:T};
+ b.t=R.TICK;assert.equal(o.burstSeen(b),0,'at rest as the calculation has done its first step');let was=0;for(let t=R.TICK;t<T-1e-9;t+=R.TICK)for(let a=0;a<R.TICK-1e-9;a+=1/30){b.t=t;trial.battle.acc=a;const s=o.burstSeen(b);assert.ok(s>=was);was=s;}
+ b.t=T;trial.battle.acc=0;assert.equal(o.burstSeen(b),T);assert.ok(Math.abs(o.voyBurstV(b)/sub-1)<1e-9);
+ const st=C.hyperspaceBurstStart([0,0,0],[1,0,0]),d=C.hyperspaceBurstStep(null,st,T,{});if(!d.blocked)assert.ok(Math.abs(o.burstWay(T)/d.displacement[0]-1)<1e-6,'the calculation\'s way');
+ let g=0;for(let s=0;s<=T;s+=1/30){const w=o.burstGo(s,1600);assert.ok(w>=g&&w<=o.burstWay(s)+1e-6);if(s<.3)assert.ok(w<1600*.5,'it moves off within half its length');g=w;}assert.equal(o.burstGo(T,1600),o.burstWay(T),'with the other before it enters');
+ let most=0;for(let i=1;i<=30;i++){o.trialAheadStep('a',1000,sub*i/30,1/30);assert.ok(trial.ahead.d>=most);most=trial.ahead.d;}assert.ok(Math.abs(most-1000*o.RUN_AHEAD)<1);let last=most;for(let i=0;i<90;i++){o.trialAheadStep('a',1000,0,1/30);assert.ok(trial.ahead.d<=last&&last-trial.ahead.d<most*.08);last=trial.ahead.d;}assert.ok(last<10);
 });
