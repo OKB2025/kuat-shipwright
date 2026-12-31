@@ -12,12 +12,12 @@ const ds=()=>({id:'ds',key:'test-deathstar',pos:[0,0,0],yaw:0,velocity:[0,0,0],p
 const craft=pos=>({id:'x',key:'test-craft',pos,yaw:0,velocity:[0,0,0],p:{len:12,height:3,width:11},info:{mass:10}});
 test('the map follows the outer surface: the trench floor at the equator, the sphere elsewhere',()=>{
  assert.equal(map.nLon,720);assert.equal(map.nLat,720);
- assert.ok(Math.abs(C.hullRadialAt(map,dir(0,90))-76850)<200,'trench floor (80 km − 3.15 km): '+C.hullRadialAt(map,dir(0,90)));
+ assert.ok(Math.abs(C.hullRadialAt(map,dir(0,100))-76850)<200/* 2026-12-31 the Death Star the user sent has a port in its trench at 90 degrees: measured beside it */,'trench floor (80 km − 3.15 km): '+C.hullRadialAt(map,dir(0,100)));
  assert.ok(Math.abs(C.hullRadialAt(map,dir(10,90))-80100)<300,String(C.hullRadialAt(map,dir(10,90))));
 });
 test('a craft inside the equatorial trench touches nothing; the box test alone said it did',()=>{
  C.setHullRadial('test-deathstar',map);try{
-  const d=dir(0,90),inTrench=craft(d.map(v=>v*78500)),a=ds();
+  const d=dir(0,100),inTrench=craft(d.map(v=>v*78500)),a=ds();
   assert.equal(C.hullRefine(a,inTrench,{depth:1,n:[0,1,0],point:[0,0,0]}),null,'no contact in the trench');
   const out=C.hullCollide([a,inTrench],{radial:true});assert.equal(out.length,0,'hullCollide with maps (the trial): no contact');
   assert.ok(C.hullCollide([ds(),craft(d.map(v=>v*78500))]).length>0,'a caller that does not ask for maps (fleet battle, voyage) keeps the box');
