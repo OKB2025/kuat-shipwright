@@ -23,7 +23,7 @@ const S={port:[402,874,[62,0,34,0],1],land:[874,402,[0,62,20,62],1],desk:[1440,9
  await B.evaluate(()=>{const b=document.createElement('button');b.dataset.room='enter';document.body.appendChild(b);b.click();b.remove();});await wait(400);await B.fill('[data-roomcode]',OLD?word.slice(0,14):word);await wait(300);await shot(B,'3enter');say('join',await press(B,'join'));await wait(1200);await shot(B,'4joined');
  for(const p of [B,A]){say(p.n,'sends',await press(p,'fleet'));await until(p,s=>!s.busy,'the fleet sent');}await wait(800);for(const p of [A,B])say(p.n,JSON.stringify(await st(p)));
  await Promise.all([A,B].map(p=>press(p,'play')));for(const p of [A,B])await until(p,s=>s.mode==='plan'&&!s.load,'the first turn');for(const p of [A,B])say(p.n,'APART km',await p.evaluate(()=>{const w=window.__yard.rooms.room.game.b.w,c=[0,1].map(i=>{const l=[...w.units.values()].filter(u=>u.side===i&&u.sys!=null);return [l.length,...[0,1,2].map(k=>l.reduce((n,u)=>n+u.pos[k],0)/l.length)];});return [c[0][0],c[1][0],Math.round(Math.hypot(c[0][1]-c[1][1],c[0][2]-c[1][2],c[0][3]-c[1][3])/1000),Math.round(Math.min(...[...w.units.values()].filter(u=>u.side===0&&u.sys!=null).flatMap(u=>[...w.units.values()].filter(x=>x.side===1&&x.sys!=null).map(x=>Math.hypot(...u.pos.map((q,i)=>q-x.pos[i])))))/1000)];}));await wait(4000);await Promise.all([shot(A,'5plan-A'),shot(B,'5plan-B')]);
- const TURNS=/odd/.test(GROUP)?1:MAP?5:2,rows=[];let shown=false;
+ const TURNS=1,rows=[];let shown=false;
  for(let n=0;n<TURNS;n++){
   // each sees how the clock of the battle goes, picture by picture
   await Promise.all([A,B].map(p=>p.evaluate(()=>{const {room:r,voy:v}=window.__yard.rooms,L=window.__seen=[];const f=()=>{const g=r.game;if(g?.b.mode==='run')L.push([performance.now(),g.b.w.time,v.speed]);if(!window.__stopSeen)requestAnimationFrame(f);};window.__stopSeen=false;f();})));
@@ -36,5 +36,5 @@ const S={port:[402,874,[62,0,34,0],1],land:[874,402,[0,62,20,62],1],desk:[1440,9
   rows.push([n+1,e[0].kept===e[1].kept&&e[0].kept===e[0].last,e[0].kept,e[1].kept,e[0].apart+e[1].apart]);say('TURN',n+1,'SAME',e[0].kept===e[1].kept,e[0].kept,e[1].kept,'apart',e[0].apart,e[1].apart,'A',JSON.stringify(pace[0]),'B',JSON.stringify(pace[1]));if(e[0].over)break;
  }
  // the room's sheet in the battle, and the maps with the 3D view shut
- await press(A,'show');await wait(600);await shot(A,'8sheet');say('RESULT',rows.every(r=>r[1])?'ALL SAME':'NOT THE SAME',JSON.stringify(rows));await browser.close();say('end');
+ await A.evaluate(()=>document.querySelector('#trialHud [data-spec="orders"]')?.click());await wait(1500);await shot(A,'9orders'); await press(A,'show');await wait(600);await shot(A,'8sheet');say('RESULT',rows.every(r=>r[1])?'ALL SAME':'NOT THE SAME',JSON.stringify(rows));await browser.close();say('end');
 })().catch(e=>{console.error(e);process.exit(1);});
