@@ -14265,7 +14265,7 @@ const trialTunnelLeft=j=>j.end!=null?j.end-j.t:Infinity;
 // alone, for whoever is looked at and either way: points up to STREAK_FROM (★, a share of light speed), STREAK at half light speed, where the tunnel opens, a little more as it closes over
 // them. It went by the time into the burst: they were streaks at a twentieth of light speed.
 const STREAK_FROM=.4;
-function streakAt(v){return STREAK*C.clamp((v/LIGHT-STREAK_FROM)/(SUBLIGHT/LIGHT-STREAK_FROM),0,1)**1.5;}
+function streakAt(v){return STREAK*C.clamp((v/LIGHT-STREAK_FROM)/(SUBLIGHT/LIGHT-STREAK_FROM),0,1)**2.2;}/* ★ the power: at 1.5 they filled the picture two pictures after they began */
 /* a followed ship's in its burst: its calculation goes by steps of a quarter of a second, the picture and the number between them */const voyBurstV=b=>C.hyperspaceBurstSpeed(C.clamp((b.t+(trial.battle?.acc||0))/Math.max(.001,b.duration),0,1)*JUMP.enter);
 function trialStreak(){
  const j=trial.jump;if(!j){const u=trial.battle?.spectate&&trial.rts?.w?.units.get(trial.battle.follow),b=u?.hyperBurst;return b?streakAt(voyBurstV(b)):trial.battle?.halt?streakAt(trial.vf||0):0;}
