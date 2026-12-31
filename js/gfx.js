@@ -1697,7 +1697,7 @@ vec3 vel(vec3 q){float t=tt();return (q+vec3(0.0,0.5*GR*t*t/(1.0+0.35*max(0.0,q.
 // How much left with the speed u: a cone that opens outward (the curtain, cut at another speed on every side), and jets in the middle, each with its own speed and its own moment: the fastest break out last and overtake the others.
 float left(vec3 u,out float a,out float s,out vec3 d,out float e1,out float e2){s=length(u);d=u/max(1e-4,s);a=acos(clamp(d.y,-1.0,1.0));e1=0.5;e2=0.5;if(s>2.10||a>1.40||(a>0.62&&s>1.55))return 0.0;e1=v3(d*2.7+uQ);if(s>1.85+0.20*e1&&s>0.72+0.90*e1*e1)return 0.0;e2=v3(d*8.0+s*vec3(0.8,1.0,-0.7)+uQ*2.0);
  float ac=0.80+0.42*(e1-0.5)+0.16*(e2-0.5),wc=0.24+0.20*e1,cm=0.36+0.85*e1*e1+0.60*(e2-0.4),jm=(0.02+0.65*e1+2.7*(e2-0.42))*mix(1.0,0.55,smoothstep(0.10,0.62,a))+0.75*smoothstep(0.46,0.02,a+1.1*(e2-0.5))*e2;jm=max(0.05,jm);jm=1.85*jm/(1.0+0.55*jm);
- float c=smoothstep(wc,wc*0.35,abs(a-ac))*smoothstep(cm,cm*0.62,s)*smoothstep(0.03,0.12,s),sj=s*tt()/max(0.6,tt()-6.0*smoothstep(0.40,0.70,e2)),j=smoothstep(jm,jm*0.58,sj)*smoothstep(0.80,0.42,a),f=smoothstep(ac,ac-0.25,a)*smoothstep(0.66,0.24,s+0.35*(e2-0.5));
+ float c=smoothstep(wc,wc*0.35,abs(a-ac))*smoothstep(1.40,1.16,a)*smoothstep(cm,cm*0.62,s)*smoothstep(0.03,0.12,s),sj=s*tt()/max(0.6,tt()-6.0*smoothstep(0.40,0.70,e2)),j=smoothstep(jm,jm*0.58,sj)*smoothstep(0.80,0.42,a),f=smoothstep(ac,ac-0.25,a)*smoothstep(0.66,0.24,s+0.35*(e2-0.5));
  return max(c,max(j,f*0.8));}
 float thick(vec3 q){if(q.y<-0.03)return 0.0;float a,s,e1,e2;vec3 d;return left(vel(q),a,s,d,e1,e2);}
 // How dense it still is: the same matter in more and more room.
