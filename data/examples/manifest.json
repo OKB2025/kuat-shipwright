@@ -987,6 +987,48 @@
     "craft": false
    }
   },
+  "deathstar": {
+   "combat": {
+    "sha256": "f8488f9aa5982af5540a6644aa5775502500b86fa2b81c0dc75eb1201e4716c7"
+   },
+   "design": {
+    "sha256": "6f6f80bddbfcef84ddb5db9de5bba486d555e787f0da0280b033d51739de2927",
+    "jsonSha256": "128eddb11cec375371885b5d3085772ff5f10ff3fb0da5218cdd4d2caf7c9fac",
+    "blueprintSha256": "14a056bb6425464519b43c781eccced34558770c1cd83b5374f3a4ed16afdc0e"
+   },
+   "prepared": {
+    "sha256": "6ac612d058a7eadfd75582505950ccec8b548968234f3f89d641e8fa5703aa12",
+    "jsonSha256": "a47a78db1c4b9f5c62ed2bd3e8bf4621805f2bf5745aefbbc6e5a0dc8b482e59"
+   },
+   "listing": {
+    "name": "デス・スター（DS-1 軌道戦闘ステーション）",
+    "faction": "empire",
+    "len": 160254.154,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
+  "deathstar_guns": {
+   "combat": {
+    "sha256": "637d7bcbe8bf26be2f26f2b995cd5daefe9eded069c3bae6570b69a682b813bd"
+   },
+   "design": {
+    "sha256": "9f3db12280a878f56c7c61da8bedca4c7c72c5189810eba4c06ef0604a9fe89d",
+    "jsonSha256": "18b480da8c883c0beaf192bba6d5ee274c12e1085ab75ca219945f09f367037b",
+    "blueprintSha256": "5b6f733627f9d9cd6d25de7844c085d153ca365235bf87318562984ebf10c695"
+   },
+   "prepared": {
+    "sha256": "d54823a1504b9446be804dbd9b4196eeaf14e36bcbe2f2e04b864f046e1e9899",
+    "jsonSha256": "1b00fa3697e35821693f83eb8e1a8d558ddb09b7fe54cf4a10ad4dfb74984fa0"
+   },
+   "listing": {
+    "name": "デス・スター（DS-1・地表の砲14万7千門）",
+    "faction": "empire",
+    "len": 160254.154,
+    "cls": "バトルステーション",
+    "craft": false
+   }
+  },
   "defender_cruiser": {
    "combat": {
     "sha256": "c506ad6f305e724e02b76f4b59aecb5630ce1245859e78c3d30bc248ad11f8b1"
@@ -1163,6 +1205,44 @@
    "battle": {
     "sha256": "b1f19bab466292e25fbfc4a85105ac6c5284b7448d8563a0288d7f9ab37cd48a",
     "jsonSha256": "de88d64b7899bf67a7a672656e8ce5d0c56ecaed816efb41a3f94acc379a2d4f"
+   }
+  },
+  "e_wing": {
+   "design": {
+    "sha256": "b6f58758e145f9316c24cdefec160220c3ad8dc5fbe5a789e70079c1ef37f0b5",
+    "jsonSha256": "c0a1fc2a5654b43ebc631f28bbbe754ab089932eb17b48f9e8b220ef0fa68fad",
+    "blueprintSha256": "a665bbbfa57cde1954b94ce79932c58064f926a5173f9d81762528fc89e14ec0"
+   },
+   "listing": {
+    "name": "E-7 E-wing",
+    "faction": "rebel",
+    "len": 11.2,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7b170603f840ea6be6348f7375693df1c436719d2c5acf46d07e4cdc63b97510"
+   }
+  },
+  "endurance": {
+   "combat": {
+    "sha256": "036929f14d5d162a7ea4e0f707976c06a59c8695793f215d2c9021440edbaa41"
+   },
+   "design": {
+    "sha256": "f94d8ac12effa1c00a86453077a62c749aa1efa58a23d7fd481bacb1ca881e17",
+    "jsonSha256": "dd424b679da7ca065213227568f4d9c5d7d6e0bdcce8c509818e4ee6bce7be42",
+    "blueprintSha256": "fbfb5a86942c58a7e557b8aff079783c8773c28de215c85c24cbae16467d7c9b"
+   },
+   "prepared": {
+    "sha256": "688a6aca10c6ef8081896f037eb43e9eef49b9d257c57728f7f2b18d3e8d9b51",
+    "jsonSha256": "e145f4c6ad8fbadb374ab63764471979d88adbc048c0d5ab7e78ab4b665b79a3"
+   },
+   "listing": {
+    "name": "Endurance-class Fleet Carrier",
+    "faction": "rebel",
+    "len": 1280.978,
+    "cls": "軽スター・デストロイヤー",
+    "craft": false
    }
   },
   "enforcer": {
@@ -2275,6 +2355,23 @@
     "craft": false
    }
   },
+  "mg100_starfortress": {
+   "design": {
+    "sha256": "d9703f5dc1e42bacd34c8576a485cdda8a93180c6c923fbcc4f5fda9031f3f8d",
+    "jsonSha256": "e5d7ff4fb15427d5a83f0dba7210b77d916da73bbfa799c65ace8ecf3ff6899a",
+    "blueprintSha256": "f36ea7dbdde6ee0753d6b96b6af875328b206a0f6559359ba67f8667501cfcb9"
+   },
+   "listing": {
+    "name": "MG-100 StarFortress SF-17",
+    "faction": "rebel",
+    "len": 29.71,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7593ccced569eb52c8e96991e1f74c041cc746b05a61d1975f6403bd798d0d47"
+   }
+  },
   "mon_mothma": {
    "combat": {
     "sha256": "d9569c2ef4456a4b8d6e3c64b7a63c36c7193039a08add140848434907e5853c"
@@ -3007,6 +3104,40 @@
     "jsonSha256": "cb8e7dab24fc6ebf0d852ba7ae87044205dfb44a63b6bf5ffb5e763946ba6e65"
    }
   },
+  "t70_x_wing": {
+   "design": {
+    "sha256": "aefc91ed52692cdae9741601608c140b32dc1c1ca95c3b6c6257a2805ac0cb22",
+    "jsonSha256": "e01583c39425da30be144240e08a0ef8d7dcb3a1eb13406c89e17bd66f1da7a5",
+    "blueprintSha256": "071571ce8afafa7100611c065d9d9b53821f708f59a01c1b157e732f96421f47"
+   },
+   "listing": {
+    "name": "T-70 X-wing",
+    "faction": "rebel",
+    "len": 12.468,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "7a11777fdaad90d42072a91cc1e8fa62fca8347eb31ada29e41e7b354fd77cb5"
+   }
+  },
+  "t85_x_wing": {
+   "design": {
+    "sha256": "089c060f9e90ae316d470e202bb37b92d3dea2f81af65d042d0e128da6e6dd82",
+    "jsonSha256": "2811d50c1493b36f9a2367b86026302a9e4af961819b7b544850fb66b913d257",
+    "blueprintSha256": "1b1422024658a6fe50bbc7bed500fbe2c0efe3ff233fa5cdfeba86b45d809fd0"
+   },
+   "listing": {
+    "name": "T-85 X-wing",
+    "faction": "rebel",
+    "len": 15.66,
+    "cls": "スターファイター",
+    "craft": true
+   },
+   "craft": {
+    "sha256": "1a4ef0a46c84aaaf1c47c18084e9606dd31f01c02194cf36c57be3e810ea0e3c"
+   }
+  },
   "tector": {
    "combat": {
     "sha256": "7c5b50f40ef4fd4f45339a7e8d265dc242ec35661c524c553b43b3f1a732a5bf"
@@ -3214,6 +3345,27 @@
    },
    "craft": {
     "sha256": "14772b4ebafe849e76699c6862f5e1304172fbba6828a4472ac1d4a259f576af"
+   }
+  },
+  "turbulent": {
+   "combat": {
+    "sha256": "060522c153556282a4ad9a9e6184a04e5d2c98f523b1d5b1b063e4d201c9d250"
+   },
+   "design": {
+    "sha256": "55cc3db3e1f2e5104340fa0cc4f070a07a7ccbf438c91e47ad7b8e3c959e9bfa",
+    "jsonSha256": "cb151e0b1802acc9eb5b5c698773043643a7c33340402c5114d4193f38827680",
+    "blueprintSha256": "27a183a8cd9a1f22d12cd87f766eafe6dbe42beab1d2a21986a30b75fdc8e171"
+   },
+   "prepared": {
+    "sha256": "e593a94075302e2df71b19c9fde1fb504a1f885cf68ebc4f5842574d308a1916",
+    "jsonSha256": "4bdfe9c4ddc6d1229d58867f2a6c77a5ebe491d56e8ebaaf415f9c320ecd5292"
+   },
+   "listing": {
+    "name": "タービュレント級スター・デストロイヤー",
+    "faction": "empire",
+    "len": 1402.979,
+    "cls": "スター・デストロイヤー",
+    "craft": false
    }
   },
   "tx_130": {
@@ -3787,12 +3939,15 @@
   "consular": "78cbc7ba9d271025",
   "container_transport": "fa9ed0a055fd6e47",
   "cr90": "1c8b92f836c6901a",
+  "deathstar": "044bb4ac29fe621f",
+  "deathstar_guns": "7b4b772bf771b120",
   "defender_cruiser": "54297ad5fe1ab605",
   "dh_omni": "64eced37da8cfd66",
   "dominator": "75a7d3efb646c71d",
   "dp20": "24b21446e66d48b9",
   "dreadnaught": "bd0435fadff03d5e",
   "dreadnaught_vwing": "517c8f632646b2b1",
+  "endurance": "961c991863864e37",
   "enforcer": "01e6b122961860ec",
   "freighter_spacecraft": "4afd51b5454173cc",
   "gladiator": "939d5fc98bb8f045",
@@ -3852,6 +4007,7 @@
   "tector": "65f1e70e24a51f0a",
   "tector_republic": "094e5673e22883fd",
   "ton_falk": "78ed2a646081e8e3",
+  "turbulent": "f20ea0ba467062fa",
   "venator": "6c3f350c24c2d5de",
   "victory": "4d3c8c28fbefb36c",
   "victory_republic": "0c79bcff972c8d12",
