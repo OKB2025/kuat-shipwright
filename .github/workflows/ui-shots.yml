@@ -2,7 +2,7 @@
 name: 画面の写真（一時、出入りを阻まれた艦）
 on:
   push:
-    branches: ['shots/jump-blocked']
+    branches: ['shots/jump-side']
 permissions:
   contents: read
 concurrency:
