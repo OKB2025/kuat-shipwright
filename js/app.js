@@ -2146,7 +2146,7 @@ function designPace(text,guns,care=0){const held=Math.round(PACE_PAGE+text/1e6*P
  return {held,care,ms:Math.round(care?Math.min(within(limit),within(LIMIT_START)*(care>1?.6:.8)):within(limit)),since:Date.now(),most:held,rest:care?care>1?2500:1200:held+PACE_LEAST*PACE_WASTE>limit?900/* heavier than the device bears even in the shortest stretches */:600/* ms before each change, for what the page and the Worker let go of */};}
 // 2026-12-30 (docs/fleet-own-design-2026-12-30.md) The same for a design of the player's own that is made for a battle: nothing for one that is light, or where there is room.
 const MAKE_TEXT=3e5/* ★ letters */,MAKE_GUNS=150;
-function fleetPace(ask){if(!heavyPage())return null;if(!ask.design)return {rest:600};/* 2026-12-31 a bundled ship, and the figures of one (YardEngineClient exampleApart, figuresApart) */const guns=ask.design.fits?.length||0,text=JSON.stringify(ask.design).length;return text<MAKE_TEXT&&guns<MAKE_GUNS?null:designPace(text,guns,designCare(ask.design));}
+function fleetPace(ask){if(!heavyPage())return null;if(!ask.design)return {rest:600};/* 2026-12-31 a bundled ship, and the figures of one (YardEngineClient exampleApart, readApart) */const guns=ask.design.fits?.length||0,text=JSON.stringify(ask.design).length;return text<MAKE_TEXT&&guns<MAKE_GUNS?null:designPace(text,guns,designCare(ask.design));}
 // How high this work has gone by that estimate: what the design takes, and what the Worker that is at it has let lie since it began (paceAnew: another one goes on). A light design that is done in a moment says nothing about the device.
 function paceLoad(){const p=typeof eng!=='undefined'&&eng.pace;if(!p?.since)return 0;return p.most=Math.max(p.most,Math.round(p.held+C.clamp(Date.now()-p.since,0,p.ms)*PACE_WASTE));}
 function paceAnew(){if(eng.pace?.since){paceLoad();eng.pace.since=Date.now();}}
@@ -27443,13 +27443,15 @@ async function gsSiteModel(k) {
  const q = GS_SITE_MODELS[k];if (!gsSiteKept.has(k)) gsSiteKept.set(k, (async () => { const blob = await KSAssetCache.getBlob(new URL(q.url, document.baseURI).href, q.sha256);return YardEngineClient.request('fleet', {design: JSON.parse(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()), picture: true}); })().catch(e => { gsSiteKept.delete(k);throw e; }));
  const r = await gsSiteKept.get(k), key = 'gs:site:' + k;gsSiteKept.delete(k);if (view) view.loadFleet(key, r.geometry);return {key, design: r.design, geometry: r.geometry, p: null, stats: null};
 }
-const gsKept = new Map(), gsAsk = k => { const craft = R.CRAFT[k]?.blueprint; return YardEngineClient.request('fleet', {...(craft ? {design: craft}/* a craft of the player's own */ : {key: k}), picture: true}); };
+const gsKept = new Map(), gsAsk = (k, ahead) => { const craft = R.CRAFT[k]?.blueprint; return YardEngineClient.request('fleet', {...(craft ? {design: craft}/* a craft of the player's own */ : {key: k}), picture: true, ...(ahead ? {ahead} : {})}); };
 // 2026-12-26 The models a coming landing needs are asked for while the fleets fight and kept until that battle is left (on: is it still that battle?).
-const gsCool = () => gsKept.clear();
-async function gsWarm(keys, on) { gsCool(); const jobs = [], mine = []; for (const k of keys) { if (fleet.assets.get(k)?.geometry || gsKept.has(k)) continue; const p = gsAsk(k); gsKept.set(k, p); mine.push([k, p]); jobs.push(p.catch(e => { if (gsKept.get(k) === p) gsKept.delete(k); console.warn('ground battle: no model', k, e?.message || e); })); } await Promise.all(jobs); if (!on()) for (const [k, p] of mine) if (gsKept.get(k) === p) gsKept.delete(k); }
+// 2026-12-31 On a phone they wait until no ship of the battle is made; once the landing begins they wait for nothing, and those of a battle that was left are not made (js/engine.js request, `ahead`).
+let gsAhead = null; const gsNeeded = () => { if (gsAhead && !gsAhead.begun) { gsAhead.begun = true; gsAhead.go(); } };
+const gsCool = () => { gsKept.clear(); if (gsAhead) { gsAhead.left = !gsAhead.begun; gsAhead.go(); gsAhead = null; } };
+async function gsWarm(keys, on) { gsCool(); const ahead = gsAhead = {}; ahead.needed = new Promise(y => { ahead.go = y; }); const jobs = [], mine = []; for (const k of keys) { if (fleet.assets.get(k)?.geometry || gsKept.has(k)) continue; const p = gsAsk(k, ahead); gsKept.set(k, p); mine.push([k, p]); jobs.push(p.catch(e => { if (gsKept.get(k) === p) gsKept.delete(k); console.warn('ground battle: no model', k, e?.message || e); })); } await Promise.all(jobs); if (!on()) for (const [k, p] of mine) if (gsKept.get(k) === p) gsKept.delete(k); }
 async function gsModel(k) {
  const own = fleet.assets.get(k), craft = R.CRAFT[k]?.blueprint; if (own?.geometry) return own; if (!craft && !fleetExampleData(k) && !Object.hasOwn(YardFleetData.blueprints || {}, k)) return fleetAsset(k, {lite: true});
- const r = await (gsKept.get(k) || gsAsk(k)), key = 'gs:' + k; if (view) view.loadFleet(key, r.geometry); return {key, design: r.design, geometry: r.geometry, p: null, stats: null};
+ gsNeeded(); const r = await (gsKept.get(k) || gsAsk(k)), key = 'gs:' + k; if (view) view.loadFleet(key, r.geometry); return {key, design: r.design, geometry: r.geometry, p: null, stats: null};
 }
 function gsModels() {
  const b = gs.b, want = new Set(); for (const u of b.units) if (u.prof?.ref) want.add(u.prof.ref); for (const s of b.sides) for (const c of s.lift?.craft || []) if (gsCraft(c)) want.add(gsCraft(c)); for (const k of Object.values(b.support?.craft || {})) if (gsPlane(k)) want.add(gsPlane(k));
