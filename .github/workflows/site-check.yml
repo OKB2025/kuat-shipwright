@@ -1,0 +1,33 @@
+name: 公開したサイトの照合（一時）
+on:
+  push:
+    branches: ['shots/site-check']
+permissions:
+  contents: read
+jobs:
+  check:
+    name: 照合
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            js
+            data
+            assets/licenses
+            scripts
+      - run: |
+          node scripts/build-site.cjs "$RUNNER_TEMP/site"
+          git rev-parse HEAD
+          cat > "$RUNNER_TEMP/c.cjs" <<'J'
+          const fs=require('fs'),path=require('path'),c=require('crypto'),root=process.argv[2],U='https://okb2025.github.io/kuat-shipwright/';
+          const all=[];(function w(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);e.isDirectory()?w(p):all.push(path.relative(root,p));}})(root);
+          const sha=b=>c.createHash('sha256').update(b).digest('hex'),bad=[];let n=0,size=0,i=0;
+          const get=async f=>{for(let k=0;;k++){try{const r=await fetch(U+f.split('/').map(encodeURIComponent).join('/'),{cache:'no-store'});return [r.status,Buffer.from(await r.arrayBuffer())];}catch(e){if(k>2)return [String(e),Buffer.alloc(0)];}}};
+          (async()=>{const list=all.filter(f=>f!=='.nojekyll');await Promise.all(Array.from({length:12},async()=>{while(i<list.length){const f=list[i++],[s,b]=await get(f);if(s!==200||sha(b)!==sha(fs.readFileSync(path.join(root,f))))bad.push(s+' '+f+' '+b.length);else{n++;size+=b.length;}}}));
+          console.log('SAME',n,'of',list.length,'files',(size/1e6).toFixed(1),'MB');console.log('BAD',bad.length,bad.slice(0,20).join(' | '));
+          for(const f of ['','CLAUDE.md','docs/ci-all-tests.md','data/user-examples.js','data/examples/imperial/combat.json','tests/known-failures.json'])console.log('ASK',f||'(start page)',(await get(f))[0]);})();
+          J
+          node "$RUNNER_TEMP/c.cjs" "$RUNNER_TEMP/site"
