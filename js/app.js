@@ -24559,8 +24559,8 @@ function voySpectateStep(dt) {
   if (w.time > t0) { const shots = []; for (const u of R.systemUnits(w, sys)) { const x = voyShotOf(u, t0); if (x) shots.push(x); } for (const x of w.swShots || []) if (x.sys === sys && x.t > t0) shots.push({...x, sw: true}); spaceShots(shots); skyShotFx(w, sys, t0); }
   spaceBumps(R.systemUnits(w, sys).map(u => u.lastBump));voyBoardFx(w, sys, dt);
   const log = w.battles.get(sys)?.log || [];let li = log.length;while (li > 0 && log[li - 1].n > B.seen) li--;
-  for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;const text = line.replace(/^[^：]*：/, ''), who = u ? {...u, manual: false} : null, now = performance.now(), at = Math.max(u ? now + hitLag(u) : now, B.told?.at(-1)?.at || 0);if (at > now + 1) (B.told ||= []).push({at, text, who});else spaceLog(text, who); }
-  while (B.told?.length && performance.now() >= B.told[0].at) { const q = B.told.shift();spaceLog(q.text, q.who); }/* told as it is seen to happen (hitLag) */
+  for (; li < log.length; li++) { const e = log[li], u = w.units.get(e.id);B.seen = e.n;const line = voyLogText(e);if (line == null) continue;const text = line.replace(/^[^：]*：/, ''), who = u ? {...u, manual: false} : null, now = performance.now(), at = Math.max(u ? now + hitLag(u) : now, ...(B.told || []).filter(q => q.id === e.id).map(q => q.at));if (at > now + 1) (B.told ||= []).push({at, id: e.id, text, who});else spaceLog(text, who); }
+  if (B.told?.length) { const now = performance.now(), due = B.told.filter(q => now >= q.at);if (due.length) { B.told = B.told.filter(q => now < q.at);for (const q of due.sort((a, b) => a.at - b.at)) spaceLog(q.text, q.who); } }/* told as it is seen to happen (hitLag), each ship's lines in their order */
  }
  voyRideSound(B);
  // Ships coming out of hyperspace, timed on the screen's clock.
