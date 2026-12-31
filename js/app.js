@@ -13801,7 +13801,11 @@ const trialDockKey=s=>trial.rts?.w?R.dockKey?.(trial.rts.w,trial.rts.sys)||null:
 // 2026-12-30 (docs/yard-targets-2026-12-30.md) What a battle for these docks has done to them so far, for the picture (Rts.yardLook).
 // Marked in the view of a battle: the docks and ships on the slips that somebody goes for, that are being boarded, or that have changed hands.
 function yardMarked(u){const w=trial.rts?.w;if(!w?.siege?.yard)return false;if(u.boarding||u.yard&&u.side===w.siege.attacker||w.siege.yard.storm?.[u.id]?.on)return true;for(const g of w.groups.values())if(g.strike===u.id&&(g.side===0||g.sys===w.siege.sys&&w.sides[1]&&w.siege.defender===0))return true;return false;}
-function trialDockLook(){const q=typeof trial!=='undefined'&&trial?.rts;return q?.w?.siege?.yard&&Rts.yardLook?Rts.yardLook(q.w,q.sys):null;}
+// How torn a dock is follows what the battle has done to it in YARD_BURST.tear s; one that goes as a whole does so part by part, where its blasts are.
+function trialDockLook(){const q=typeof trial!=='undefined'&&trial?.rts,m=q?.w?.siege?.yard&&Rts.yardLook?Rts.yardLook(q.w,q.sys):null;if(!m)return null;
+ const K=trial.dockTorn?.w===q.w&&trial.dockTorn.sys===q.sys?trial.dockTorn:trial.dockTorn={w:q.w,sys:q.sys,t:q.w.time,m:new Map(),first:true},now=q.w.time,dt=Math.max(0,now-K.t);K.t=now;
+ for(const [i,l] of m){let c=K.m.get(i);if(!c)K.m.set(i,c=K.first?[...l.lost]:l.lost.map(()=>0));const g=trial.yardGone?.get(i);let held=0;l.lost.forEach((x,j)=>{const wait=g?g.t+g.wait[j]:-1;if(c[j]<x&&now>=wait)c[j]=Math.min(x,c[j]+Math.min(dt,now-wait)/YARD_BURST.tear);if(c[j]<x)held++;});if(held)m.set(i,{...l,lost:[...c],dark:l.dark&&held<3});}
+ K.first=false;return m;}
 const trialDocks=s=>typeof Yards!=='undefined'&&s&&!s.noBody&&!trialYardR(s)&&Yards.of(s.gal||s.key)?trialDockKey(s):null,trialYardName=Y=>Y?.docks?'造船ドック':'造船リング';
 // 2026-12-28 The naval harbour and the yard in it, which are there only where the campaign has its home (Rts.ringBerth, Gfx.YARD_PORT): what Gfx.yardOf is told of them.
 function trialPort(){const w=trial.rts?.w,q=w?.sector?.systems?.[trial.rts.sys]?.berth?w.port:null;return q?{port:q.war?'war':'peace',portHeld:q.held}:null;}
@@ -15730,14 +15734,17 @@ function spaceBump(me){
  if(b.vn>C.HULL_HIT.min){trial.hitFlash=Math.min(1,(trial.hitFlash||0)+C.clamp(b.vn/60,.15,.8));if(performance.now()-(trial.bumpToast||0)>2500){trial.bumpToast=performance.now();toast(`衝突（相対速度 ${Math.round(b.vn)} m/s）`);}}
 }
 // 2026-12-30 A dock that is lost bursts in several places, and stays where it is, torn and dark (Gfx drawDocks); a ship on its slip goes up there.
+// 2026-12-31 The blasts run along it from one part to the next, on both its sides, and each part is torn in its own fire (trialDockLook): not all of it in one picture.
+const YARD_BURST=Object.freeze({step:.42/* s from a part to the next */,tear:.9/* s in which one is torn */,size:.3});
 function yardBurst(u){
- const B=trial.battle,R=spaceRotU(B.E,u),at=spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(at,trial.P))>4e5)return;const v=[0,0,0];if(!u.yard){fxGreat(at,v,L,{k:.8});return;}
- for(let i=0;i<5;i++)fxGreat(tv.add(tv.add(at,trialCol(R,0),L*(-.4+.2*i)),trialCol(R,2),L*(Math.random()-.5)*.5),v,L*.16,{k:.9});sndAt('ship_destroyed',at,{near:Math.max(1500,L*2),far:Math.max(6e4,L*20)});
+ const B=trial.battle,R=spaceRotU(B.E,u),at=spaceWorld(u),L=u.p.len;if(tv.len(tv.sub(at,trial.P))>4e5)return;const v=[0,0,0];if(!u.yard){const Y=trial.rts.w.siege?.yard,s=Y?.slips.find(x=>x.unit===u.id),h=s&&trial.rts.w.units.get(s.dock),g=h?.dead&&trial.yardGone?.get(h.yard.i);if(g)(trial.booms||(trial.booms=[])).push({t:Math.max(.01,g.t+g.wait[s.part]-trial.rts.w.time+rnd(.1,.4)),pos:at,vel:v,L,great:.8});else fxGreat(at,v,L,{k:.8});return;}
+ const W=Math.min(L,u.p.width||L*.4),from=Math.floor(Math.random()*5),wait=[0,1,2,3,4].map(i=>Math.abs(i-from)*YARD_BURST.step),q=trial.booms||(trial.booms=[]);(trial.yardGone||(trial.yardGone=new Map())).set(u.yard.i,{t:trial.rts.w.time,wait});
+ for(let i=0;i<5;i++)for(const z of [-1,1])q.push({t:wait[i]+(z>0?.12:0)+.01,pos:tv.add(tv.add(at,trialCol(R,0),L*(-.4+.2*i+rnd(-.05,.05))),trialCol(R,2),z*W*rnd(.18,.36)),vel:v,L:Math.max(W,L*.35)*YARD_BURST.size*rnd(.8,1.2),great:.9});sndAt('ship_destroyed',at,{near:Math.max(1500,L*2),far:Math.max(6e4,L*20)});
 }
 // A ship killed since the last frame (also ones scuttled from the maps) leaves its wreck.
 function spaceDeaths(){
  const B=trial.battle;if(!B)return;const seen=B.deadSeen||(B.deadSeen=new Set());const list=B.rts?[...voy.w.units.values()].filter(u=>u.sys===trial.rts.sys||u.manual):B.b.units;
- for(const u of list){if(!u.dead||seen.has(u.id))continue;seen.add(u.id);if(u.yard||u.slip?.st==='in'){if(B.started)yardBurst(u);continue;}if(B.started&&!deathBegin(u))spaceWreck(u);}
+ for(const u of B.rts&&trial.rts?.w.siege?.yard?list.sort((a,b)=>!!b.yard-!!a.yard)/* a dock before what lies in it */:list){if(!u.dead||seen.has(u.id))continue;seen.add(u.id);if(u.yard||u.slip?.st==='in'){if(B.started)yardBurst(u);continue;}if(B.started&&!deathBegin(u))spaceWreck(u);}
  B.started=true;
 }
 // Fire and debris age in every mode (flight, battle or a fleet battle watched in 3D).
@@ -15944,7 +15951,7 @@ function fxGreat(pos,vel,L,{k=1,fire=1/* of its own fireball, where another goes
 function fxLight(pos,vel,R,T){trial.blasts=[...(trial.blasts||[]).filter(b=>b.t<b.T*3),{pos,vel,t:0,T,R}].sort((a,b)=>b.R-a.R).slice(0,6);}
 function fxGreatStep(dt){
  const move=l=>l?.length?l.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<q.T*(q.kind==null?3:1);}):l||[];trial.shocks=move(trial.shocks);trial.blasts=move(trial.blasts);if(trial.scraps?.length)trial.scraps=trial.scraps.filter(q=>{q.t+=dt;q.pos=tv.add(q.pos,q.vel,dt);return q.t<9;});
- if(trial.booms?.length)trial.booms=trial.booms.filter(b=>{b.t-=dt;b.pos=tv.add(b.pos,b.vel,dt);if(b.t>0)return true;fxBlast(b.pos,b.vel,b.L*1.7,{small:true});if(b.flash){(trial.shocks||(trial.shocks=[])).push({kind:0,pos:b.pos,vel:b.vel,t:0,T:b.flash,R:b.L*3.2,seed:Math.random()});fxLight(b.pos,b.vel,b.L*4,b.flash);}else trial.fx.push({pos:b.pos,vel:b.vel,life:.2,max:.2,size:b.L*2,col:[255,240,205]});sndAt(b.L>60?'wreck_boom':'explosion_small',b.pos,{gain:.6,near:Math.max(300,b.L*6),far:Math.max(9e3,b.L*150)});return false;});
+ if(trial.booms?.length)trial.booms=trial.booms.filter(b=>{b.t-=dt;b.pos=tv.add(b.pos,b.vel,dt);if(b.t>0)return true;if(b.great){fxGreat(b.pos,b.vel,b.L,{k:b.great,chain:3});return false;}fxBlast(b.pos,b.vel,b.L*1.7,{small:true});if(b.flash){(trial.shocks||(trial.shocks=[])).push({kind:0,pos:b.pos,vel:b.vel,t:0,T:b.flash,R:b.L*3.2,seed:Math.random()});fxLight(b.pos,b.vel,b.L*4,b.flash);}else trial.fx.push({pos:b.pos,vel:b.vel,life:.2,max:.2,size:b.L*2,col:[255,240,205]});sndAt(b.L>60?'wreck_boom':'explosion_small',b.pos,{gain:.6,near:Math.max(300,b.L*6),far:Math.max(9e3,b.L*150)});return false;});
 }
 // What of it the renderer draws: the shells and rings behind the fire, the flashes before it.
 function fxGreatDraw(){

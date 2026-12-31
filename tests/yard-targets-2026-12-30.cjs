@@ -112,3 +112,11 @@ test('the same seed is the same battle, and every line has its English', () => {
  const go = () => { const w = world('raze', [troopShip(1), ship('imperial2', 2)], [ship('nebula', 1)], {aiA: true, aiB: true, seed: 3});run(w, 45);return plain([...w.units.values()].map(u => [u.name, u.pos, u.shield, u.side])); };assert.deepEqual(go(), go());
  const J = /[\u3040-\u30ff\u3400-\u9fff]/;for (const aim of ['raze', 'take', 'ships', 'berth']) { const w = world(aim, [troopShip(1)], [ship('nebulon_b', 1)]);for (const t of texts(w)) assert.ok(!J.test(T(t)), T(t)); }for (const g of R.YARD_GOALS) for (const k of ['name', 'attack', 'defend']) assert.ok(!J.test(T(g[k])), g[k]);
 });
+test('2026-12-31 on the screen a dock is torn part by part, where its blasts are; one torn before the battle was looked at stays as it is', () => {
+ const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), cut = (a, b) => { const i = app.indexOf(a);assert.ok(i >= 0, a);return app.slice(i, app.indexOf(b, i)); };
+ const looks = new Map([[1, {lost: [1, 0, 0, 0, 0], dark: false}]]), trial = {rts: {w: {time: 100, siege: {yard: {}}}, sys: 0}};
+ const {look, B} = new Function('trial', 'Rts', cut('const YARD_BURST=', '\n') + cut('function trialDockLook()', '\nfunction ') + '\nreturn {look:trialDockLook,B:YARD_BURST};')(trial, {yardLook: () => new Map([...looks].map(([k, v]) => [k, {...v, lost: [...v.lost]}]))});
+ assert.deepEqual(look().get(1).lost, [1, 0, 0, 0, 0]);looks.set(2, {lost: [1, 1, 1, 1, 1], dark: true});trial.yardGone = new Map([[2, {t: 100, wait: [0, 1, 2, 3, 4].map(k => k * B.step)}]]);
+ let was = look().get(2);assert.equal(was.dark, false);for (let t = 100; t < 104; t += .05) { trial.rts.w.time = t;const x = look().get(2);x.lost.forEach((q, i) => { assert.ok(q >= was.lost[i] && q - was.lost[i] < .1);assert.ok(i === 0 || q <= x.lost[i - 1] + 1e-9); });was = x; }
+ assert.deepEqual(was.lost, [1, 1, 1, 1, 1]);assert.equal(was.dark, true);
+});
