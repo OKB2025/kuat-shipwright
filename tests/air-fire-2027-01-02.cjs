@@ -274,3 +274,19 @@ test('a loaded interceptor cannot shoot through its tail or spend torpedoes on a
  const m=C.fleetAirShot(b,u,v,['cmsl'],.25);assert.equal(m.target,v.id);
  assert.equal(C.fleetAirShot(b,u,v,['cmsl'],.25),null);assert.equal(b.missiles.length,1);
 });
+test('dogfighting craft share the drive checks only for one step and keep their own motion',()=>{
+ const {w}=scene(3),[s]=w.squads.values();
+ R.step(w,.25);
+ const drive=s.drive,p={...drive.p,cls:{...drive.p.cls,craft:true}};
+ const views=[30,-70].map(v=>Object.assign(Object.create(drive),{
+  p,pos:[0,0,0],velocity:[250,0,v],att:{f:[1,0,0],up:[0,1,0]},yaw:0
+ }));
+ const motion={acc:50,acc0:50,turn:1,nominalTurn:.5};
+ const fly=(u,m)=>C.craftFightStep(u,null,{},.25,m,null,null,{point:[500,0,500],speed:300});
+ for(const online of [true,false,true]){
+  drive.ht={...drive.ht,online};
+  const squadControls=C.craftFightControls(views[0]);
+  assert.equal(squadControls.inertiaLive,online);
+  for(const u of views)assert.deepEqual(fly(u,{...motion,squadControls}),fly(u,motion));
+ }
+});
