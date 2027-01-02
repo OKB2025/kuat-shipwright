@@ -17649,7 +17649,7 @@ function resolvePlanetG0(radiusM,kind=2,airId=null){
  if(rel!=null&&rel!==1)return GRAVITY.g0*rel;
  if(!(Number.isFinite(radiusM)&&radiusM>0))return GRAVITY.g0;
  const rho=Object.hasOwn(PLANET_DENSITY,kind)?PLANET_DENSITY[kind]:PLANET_DENSITY[2];
- const mass=(4/3)*Math.PI*radiusM**3*rho;
+ const mass=(4/3)*Math.PI*Math.pow(radiusM,3)*rho;
  const g=NEWTON_G*mass/(radiusM*radiusM);
  return Number.isFinite(g)&&g>0?g:GRAVITY.g0;
 }
