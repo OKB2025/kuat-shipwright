@@ -19675,7 +19675,7 @@ function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys,sector,contacts){
   if(!(m.n>1e-9)){m.n=0;continue;}const tt=m.n*m.tt*DMG,inc=incoming.get(t.id),prox=craftRoundProx(t,m)/* 2026-11-24 user: 「近接信管なんだから当たる前に爆発するべきでは？」: the fuse fires as the round comes within its reach, before it can touch a craft smaller than that reach, so every fused round bursts beside it (was: only those whose path passed outside the body) */;if(prox){const lg=log();lg.prox=(lg.prox||0)+m.n;}
   if(inc&&prox)craftProxBlastAdd(inc,t,m,from);else if(inc){if(m.ion){combatAdd(inc,t,from,{ionDirect:tt},m.aim||null,m.from);inc.ionHits=(inc.ionHits||0)+m.n;if(typeof m.aim==='string'&&m.aim!=='auto')(inc.ionRounds||(inc.ionRounds=[])).push({n:m.n,tt:m.n>0?tt/m.n:0/* each round's energy as it is booked in ionDirect */,aim:m.aim,...(m.aimRange>0?{aimRange:m.aimRange}:{})});}else combatBlastAdd(inc,m.n*DMG/* 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the battle's damage scale counts as for the guns, the ion rounds, the craft's stores, a
    proximity burst (combatResolve) and the strategic map's warheads: it was left out here, so a ship's warhead in the space battle (DMG .7) struck 1/.7 times as hard */,m.tt,m.from,typeof m.aim==='string'?m.aim:null,m.aimRange,at);}
-  if(t._slot)t._slot.hitBy=m.sq;log().hit+=m.n;m.hit=m.n;if(at)m.hitAt=at;/* for its picture (hitRound) */m.n=0;
+  if(t._slot&&tt>(t._slot.top||0)){t._slot.top=tt;t._slot.hitBy=m.sq;}log().hit+=m.n;m.hit=m.n;if(at)m.hitAt=at;/* for its picture (hitRound) */m.n=0;
  }
  b.missiles=b.missiles.filter(m=>m.n>1e-9&&m.life>0);
 }
@@ -35538,6 +35538,41 @@ function overShip(s, dt) {
  s.runOn = null;return true;
 }
 function sendHome(s) { s.state = 'return';if (s.ops?.k !== 'launch') s.ops = null;leaveRun(s); }
+function formationFire(w,sq,dt,volley,volleyDamage,arc=squadFireArc){
+ // A squadron fires at one nearby enemy that its own guns can bear on. Cell lists keep the existing 4.5 km
+ // neighbourhood; at most 64 candidates per attacker are sampled, rotating through dense cells each tick.
+ // Firing/heat/visual markers belong to the attacker; kill credit belongs to the damage received by its victim.
+ const air = sq.filter(s => (s.state === 'out'||s.state==='return'&&['spool','wait'].includes(s.follow?.phase)) && s.n > 0).concat(sq.landers || []), N = air.length, DFC = 1500, cells = new Map(), near = new Map(), bySq = new Map(), key = (i, j, k) => ((i & 1023) << 20) | ((j & 1023) << 10) | (k & 1023);
+ const bodies=air.map((s,i)=>{const t=airTarget(s,null,dt,w.time);t.index=i;return t;});
+ const P = new Float64Array(N * 3), side = new Int8Array(N), soft = new Float64Array(N), cellOf = new Int32Array(N), loss = new Float64Array(N), pdL = new Float64Array(N), pdTop = new Float64Array(N), pdBy = new Array(N).fill(null), dfBy = new Array(N).fill(null), dfTop = new Float64Array(N), val = new Float64Array(N), previous = air.map(s=>s.dfFoe);
+ for (let n = 0; n < N; n++) { const s = air[n], c = CRAFT[s.craft], x = s.pos[0], y = s.pos[1], z = s.pos[2], kk = key(Math.floor(x / DFC), Math.floor(y / DFC), Math.floor(z / DFC));P[n * 3] = x;P[n * 3 + 1] = y;P[n * 3 + 2] = z;side[n] = s.side;soft[n] = 1 / c.armor;cellOf[n] = kk;val[n] = s.state==='out'&&!s.lander&&(!s.ind||s.indRun||s.indJoin!=null)?s.n * (c.aa>0?C.squadFireK(s):0) * squadLaserK(s,'aa') * (s.weaponPowerK??1):0;let e = cells.get(kk);if(!e)cells.set(kk,e=[]);e.push(n);bySq.set(s.id,n);if(!s.ind)s.dfFoe=null; }
+ for (let n = 0; n < N; n++) {
+  if(!(val[n]>0))continue;
+  const s=air[n],i=Math.floor(P[n*3]/DFC),j=Math.floor(P[n*3+1]/DFC),k=Math.floor(P[n*3+2]/DFC),nk=cellOf[n]+':'+side[n];let candidates=near.get(nk);
+  if(!candidates){candidates=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){const q=cells.get(key(i+a,j+b,k+c));if(q)for(const t of q)if(side[t]!==side[n])candidates.push(t);}near.set(nk,candidates);}
+  let target=-1,gate=0,score=-1,checked=0;const prior=bySq.get(previous[n]);
+  const consider=t=>{const dx=P[t*3]-P[n*3],dy=P[t*3+1]-P[n*3+1],dz=P[t*3+2]-P[n*3+2],d2=dx*dx+dy*dy+dz*dz;
+   const g=arc(s,air[t].pos,'aa',Math.sqrt(d2));checked++;if(!(g>0))return;const v=g/Math.max(1,d2);if(v>score){target=t;gate=g;score=v;}};
+  if(prior!=null&&side[prior]!==side[n]&&Math.abs(Math.floor(P[prior*3]/DFC)-i)<=1&&Math.abs(Math.floor(P[prior*3+1]/DFC)-j)<=1&&Math.abs(Math.floor(P[prior*3+2]/DFC)-k)<=1)consider(prior);
+  if(target<0&&candidates.length){const count=Math.min(64-checked,candidates.length),offset=(Math.floor(w.time/TICK)+n*17)%candidates.length;for(let a=0;a<count;a++){const t=candidates[(offset+Math.floor(a*candidates.length/count))%candidates.length];if(t!==prior)consider(t);}}
+  if(target<0)continue;
+  const victim=air[target];
+  // Older profiles can carry only an AA rating, with no physical
+  // barrel or shot energy. Keep their aggregate damage and kill credit.
+  if(victim.lander||!craftLaserArcs(CRAFT[s.craft]).some(a=>a.aa>0&&!C.isShellMode(a.fire?.mode)&&airGun(a))){
+   const amount=squadAirRate(s,bodies[target],gate)*val[n]*soft[target]*dt;
+   if(!(amount>0))continue;
+   loss[target]+=amount;if(amount>dfTop[target]){dfTop[target]=amount;dfBy[target]=s.id;}
+  }else{
+   const ids=squadSlots(victim),id=ids[(Math.floor(w.time/TICK)+n)%ids.length];
+   const q=victim.ind?.find(x=>x.id===id)||{id,pos:victim.pos,vel:victim.vel,f:victim.h};
+   if(!airGunVolley(w,s,s,victim,q,bodies[target],gate,dt,val[n],volley,volleyDamage))continue;
+  }
+  s.dogfight=w.time;s.dfFoe=victim.id;
+ }
+
+ return {air,N,bodies,soft,loss,pdL,pdTop,pdBy,dfBy};
+}
 function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
  const landers = landersOf(w, sys), sq = [];for (const s of w.squads.values()) if (s.sys === sys) { if (s.state !== 'lost' && s.state !== 'stranded') sq.push(s); else if (s.ind || s.indRun) { indOff(s); }/* 2026-12-03 lost with its carrier while in pieces */ }
  if (!sq.length && !landers.length) return;
@@ -35575,6 +35610,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
   const ready = list.filter(s => s.state === 'docked' && !(s.t > 0) && s.n > 0 && !s.followParent && !s.followSplit && !CRAFT[s.craft]?.stay && (wing.order?.type!=='auto'||here||home.base||CRAFT[s.craft]?.role!=='transport') && !s.keep/* 2026-12-26 it waits for the landing of a siege */ && !s.landing/* 2026-12-26 it lands troops (Ground.orderLanding) */);
   // 2026-12-30 A strike ordered by itself (自動) waits aboard while its target is further off than its craft can go and come back (squadReachM). A strike the player orders goes at once, as before.
+  if(o.waitReach&&!all.length){for(const s of ready)s.wait='reach';wing.phase='docked';continue;}
   if (ready.length && !all.length && !here && !home.base && wing.order?.type === 'auto' && o.type === 'strike') { const t = byId.get(o.target);if (t && len(sub(t.pos, home.pos)) > Math.min(STRIKE_REACH.wait, ...ready.map(squadReachM))) { for (const s of ready) s.wait = 'reach';wing.phase = 'docked';continue; } }
   if (ready.length && !all.length && wing.phase !== 'form') { wing.phase = 'form'; wing.formT = w.time; }
   for (const s of standFirst(w, home, liftFirst(w, ready))) { if (askLater(w, home, s)) continue; if (airCtlRoom(w, home) + (lifting(w, s) ? 1 : 0) < 1) { s.wait = 'ctl'; continue; } s.wait = null; launchSquad(w, home, s, hk);/* 2026-12-28 its deck holds it, its mouth is busy, or it is lifting off: another squadron may still go, by another mouth */ }
@@ -35606,7 +35642,8 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
     // At a ship slower than .chase of the wing's speed the wing lays its turn onto the ship itself, as at one at rest (strikeLine). A faster ship outruns the wing
     // while it turns: there the wing turns in at the ship as soon as it is on the side ordered (too close, it flies on out first), and after
     // .patience s times how many times faster than the ship it is, counted within .from, it goes in from the side it is on: it cannot get round.
-    const near = len(sub(t.pos, c)), meet = norm(sub(onWay(t.pos), c)), chase = under && len(V) > cruise * C.AIR_LEAD.chase, nose = dot(chase ? hd : norm(lead.h), meet), mk = t.id + '/' + (o.approach || 'bow');
+    // A bow pass must line up before crossing. In pursuit keep the exit line, except for vertical passes that need to aim down or up.
+    const near = len(sub(t.pos, c)), meet = norm(sub(onWay(t.pos), c)), chase = under && ap[0] <= 0 && len(V) > cruise * C.AIR_LEAD.chase, nose = dot(chase ? hd : norm(lead.h), meet), mk = t.id + '/' + (o.approach || 'bow');
     // wing.goAt: the seconds it has made at this ship from this side within .from; afresh after any step spent on something else (another order, a recall, a run).
     const g = chase ? wing.goAt?.mark === mk && w.time - wing.goAt.at <= dt * 1.5 ? wing.goAt : {mark: mk, s: 0} : null;if (g) { g.at = w.time;if (near < C.AIR_LEAD.from) g.s += dt; }wing.goAt = g;
     if (chase || wing.engaged || wing.lineTo !== mk || w.time - wing.lineAt > dt * 1.5/* as goAt: afresh after any step spent on something else */) { wing.lineBy = null;wing.lineTo = mk;wing.lineT = null;wing.lineOut = false; }wing.lineAt = w.time;
@@ -35621,7 +35658,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
     if (home?.base && !direct && near <= AIR_BASE.slant * 1.6 && near > C.AIR_LEAD.from) { goal = onWay(t.pos);pace = null; }/* and from there straight at it */
     if (direct) {
     const across=(()=>{const d=sub(onWay(t.pos),c),l=hyp(d[0],d[2])||1,q=[d[0]/l*cruise-V[0],0,d[2]/l*cruise-V[2]];return len(q)>1?shipFrame(t,norm(q)):null;})()/* over it the way the wing comes at it, seen from the ship (a run laid along or across the hull needed a turn a Y-wing at 3 km/s takes 20 s over, and the ship was gone) */,sh=C.hullShape(t.p),v=across||(ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]]),side=ap[1]?Math.sign(ap[1])*((c[1]-t.pos[1])*ap[1]<0?-1:1)/* it could not get round to the side ordered: it passes on the side it is on */:c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
-    wing.phase = 'run';wing.lineBy=wing.lineTo=null;wing.lineOut=false;wing.goAt=null;wing.attackRun={target:t.id,...(across?{across:true,aim:!chase,dive:!chase&&!!ap[1]}:null),dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!!across||!ap[1],until:0};wing.attackRun.until=w.time+(ap[1]&&!across?Math.max(RULES.runLineMinS,(len(sub(t.pos,c))+wing.attackRun.extent+wing.attackRun.clear)/Math.max(100,speed)*3+6):Math.max(12,(under?Math.min(C.AIR_LEAD.ahead,C.meetTime(sub(t.pos,c),V,cruise)):len(sub(t.pos,c))/Math.max(100,speed))*3+6+Math.acos(clamp(nose,-1,1))/.07/* the turn onto it: some 4 degrees a second */)/* a level run is lined up from the start: this is the limit of the run itself, as before (physics review 2026-12-04) */);/* 2026-12-04 the time to line up from above or below. It was len/speed*3+6, least 12 s, as a level run's limit still is: a squadron slows to turn onto its entry, so the time it needs does not fall with its cruise speed (measured about 45 s against an Imperial I for craft of 880 to 1,740 m/s), and X-wings, A-wings and TIE/ln ran out of time on every such run and stayed one formation (docs/benchmarks/strategic-movement-2026-12-03/README.md) */
+    wing.phase = 'run';wing.lineBy=wing.lineTo=null;wing.lineOut=false;wing.goAt=null;wing.attackRun={target:t.id,...(across?{across:true,aim:!chase||!!ap[1],dive:!chase&&!!ap[1]}:null),dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!!across||!ap[1],until:0};wing.attackRun.until=w.time+(ap[1]&&!across?Math.max(RULES.runLineMinS,(len(sub(t.pos,c))+wing.attackRun.extent+wing.attackRun.clear)/Math.max(100,speed)*3+6):Math.max(12,(under?Math.min(C.AIR_LEAD.ahead,C.meetTime(sub(t.pos,c),V,cruise)):len(sub(t.pos,c))/Math.max(100,speed))*3+6+Math.acos(clamp(nose,-1,1))/.07/* the turn onto it: some 4 degrees a second */)/* a level run is lined up from the start: this is the limit of the run itself, as before (physics review 2026-12-04) */);/* 2026-12-04 the time to line up from above or below. It was len/speed*3+6, least 12 s, as a level run's limit still is: a squadron slows to turn onto its entry, so the time it needs does not fall with its cruise speed (measured about 45 s against an Imperial I for craft of 880 to 1,740 m/s), and X-wings, A-wings and TIE/ln ran out of time on every such run and stayed one formation (docs/benchmarks/strategic-movement-2026-12-03/README.md) */
     for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null;s.indB=null;s.relB=null;s.runNo=(s.runNo||0)+1; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=onWay(runGoal(t,ap,r.side,r));tight=.45;runOn=t;
@@ -35643,8 +35680,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
     for (const s of out) { const aimK = o.aim && o.aim !== 'auto' || !s.ldg?.length ? aimW : C.airFocus(w, s.side + ':' + t.id, s.id, t, aimW)/* 2026-12-27 a squadron with stores: the main guns or the engines, in turn, as in the fleet battle */, dd = len(sub(t.pos, s.pos)),gate=r.lineReady&&dd<Math.max(3000,t.p.len*.6+2200)?squadFireArc(s,t,'gun'):0;
      if (r.lineReady && !r.late && (!s.ind || s.indJoin != null) && alive(t) && dd < Math.max(3000, t.p.len * .6 + 2200) * RULES.runBreakK && sq.reduce((n, q) => n + (q.ind && q !== s ? q.ind.length : 0), 0) + s.n <= RULES.airFightMax) squadBreak(w, s, t.id);/* 2026-12-03 stage 3 b-2: lined up on its run, craft by craft (indFly) until it has broken away */
      if (s.ind && s.indRun === t.id) { runCraft(w, sys, s, t, r, aimK, inc, dt); continue; }/* 2026-12-03 stage 3 b-3: each craft releases, strafes and drops by itself */
-     const releaseRange=Math.min(Math.max(3000,t.p.len*.6),...(s.ldg||[]).filter((x,i)=>!x.bomb&&(s.ammo[i]||0)>0).map(x=>C.ORDNANCE[x.kind]?.range||Infinity));
-     if (!s.fired && dd <= releaseRange && roundsCatch(s, t, s.pos, s.vel)) { s.fired = true; squadRelease(w, sys, s, t, false, aimK); }
+     if (!s.fired && roundsCatch(s, t, s, dd, under)) { s.fired = true; squadRelease(w, sys, s, t, false, aimK); }
      if(!(gate>0))s.strafeT=null;
      const merged=r.lineReady&&!s.runShot?compositeWaits(w,s,t):null;if(merged&&squadComposite(w,sys,s,t,merged,s.pos,s.h,s.vel,s.n,aimK,inc,dt))s.runShot=true;/* 2026-12-27 */
      if (r.lineReady&&!merged&&!s.runShot && gate>0 && dd < Math.max(3000,t.p.len*.6+2200)) { const energy=squadShells(w,us,s,t,s.pos,squadWeaponEnergy(s,t,C.CRAFT_HEAT.strafeS,{aim:runAim(w,s,r)}),s.n),factor=s.n*RULES.damage*C.squadFireK(s)*(s.drive?.pw?1:0),gun=energy.gun*factor,ion=energy.ion*factor,tt=gun+ion,x=inc.get(t.id);
@@ -35695,36 +35731,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
  const volley=flight.contacts||new Map(),volleyDamage=inc;
  airFight(w,sys,sq,dt,volley,volleyDamage);/* 2026-12-03 stage 3 b: the squadrons in an air fight, craft by craft; their guns are not in the squadrons' fire below */
  sq.landers = landers.filter(q => q.l.lost == null);/* 2026-12-28 the landing craft on their way: shot at as any craft; their own guns are kept out of it */
- // A squadron fires at one nearby enemy that its own guns can bear on. Cell lists keep the existing 4.5 km
- // neighbourhood; at most 64 candidates per attacker are sampled, rotating through dense cells each tick.
- // Firing/heat/visual markers belong to the attacker; kill credit belongs to the damage received by its victim.
- const air = sq.filter(s => (s.state === 'out'||s.state==='return'&&['spool','wait'].includes(s.follow?.phase)) && s.n > 0).concat(sq.landers || []), N = air.length, DFC = 1500, cells = new Map(), near = new Map(), bySq = new Map(), key = (i, j, k) => ((i & 1023) << 20) | ((j & 1023) << 10) | (k & 1023);
- const bodies=air.map((s,i)=>{const t=airTarget(s,null,dt,w.time);t.index=i;return t;});
- const P = new Float64Array(N * 3), side = new Int8Array(N), soft = new Float64Array(N), cellOf = new Int32Array(N), loss = new Float64Array(N), pdL = new Float64Array(N), pdTop = new Float64Array(N), pdBy = new Array(N).fill(null), dfBy = new Array(N).fill(null), dfTop = new Float64Array(N), val = new Float64Array(N), previous = air.map(s=>s.dfFoe);
- for (let n = 0; n < N; n++) { const s = air[n], c = CRAFT[s.craft], x = s.pos[0], y = s.pos[1], z = s.pos[2], kk = key(Math.floor(x / DFC), Math.floor(y / DFC), Math.floor(z / DFC));P[n * 3] = x;P[n * 3 + 1] = y;P[n * 3 + 2] = z;side[n] = s.side;soft[n] = 1 / c.armor;cellOf[n] = kk;val[n] = s.state==='out'&&!s.lander&&(!s.ind||s.indRun||s.indJoin!=null)?s.n * (c.aa>0?C.squadFireK(s):0) * squadLaserK(s,'aa') * (s.weaponPowerK??1):0;let e = cells.get(kk);if(!e)cells.set(kk,e=[]);e.push(n);bySq.set(s.id,n);if(!s.ind)s.dfFoe=null; }
- for (let n = 0; n < N; n++) {
-  if(!(val[n]>0))continue;
-  const s=air[n],i=Math.floor(P[n*3]/DFC),j=Math.floor(P[n*3+1]/DFC),k=Math.floor(P[n*3+2]/DFC),nk=cellOf[n]+':'+side[n];let candidates=near.get(nk);
-  if(!candidates){candidates=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){const q=cells.get(key(i+a,j+b,k+c));if(q)for(const t of q)if(side[t]!==side[n])candidates.push(t);}near.set(nk,candidates);}
-  let target=-1,gate=0,score=-1,checked=0;const prior=bySq.get(previous[n]);
-  const consider=t=>{const dx=P[t*3]-P[n*3],dy=P[t*3+1]-P[n*3+1],dz=P[t*3+2]-P[n*3+2],d2=dx*dx+dy*dy+dz*dz;
-   const g=squadFireArc(s,air[t].pos,'aa',Math.sqrt(d2));checked++;if(!(g>0))return;const v=g/Math.max(1,d2);if(v>score){target=t;gate=g;score=v;}};
-  if(prior!=null&&side[prior]!==side[n]&&Math.abs(Math.floor(P[prior*3]/DFC)-i)<=1&&Math.abs(Math.floor(P[prior*3+1]/DFC)-j)<=1&&Math.abs(Math.floor(P[prior*3+2]/DFC)-k)<=1)consider(prior);
-  if(target<0&&candidates.length){const count=Math.min(64-checked,candidates.length),offset=(Math.floor(w.time/TICK)+n*17)%candidates.length;for(let a=0;a<count;a++){const t=candidates[(offset+Math.floor(a*candidates.length/count))%candidates.length];if(t!==prior)consider(t);}}
-  if(target<0)continue;
-  const victim=air[target];
-  if(victim.lander){
-   const amount=squadAirRate(s,bodies[target],gate)*val[n]*soft[target]*dt;
-   if(!(amount>0))continue;
-   loss[target]+=amount;if(amount>dfTop[target]){dfTop[target]=amount;dfBy[target]=s.id;}
-  }else{
-   const ids=squadSlots(victim),id=ids[(Math.floor(w.time/TICK)+n)%ids.length];
-   const q=victim.ind?.find(x=>x.id===id)||{id,pos:victim.pos,vel:victim.vel,f:victim.h};
-   if(!airGunVolley(w,s,s,victim,q,bodies[target],gate,dt,val[n],volley,volleyDamage))continue;
-  }
-  s.dogfight=w.time;s.dfFoe=victim.id;
- }
-
+ const {air,N,bodies,soft,loss,pdL,pdTop,pdBy,dfBy}=formationFire(w,sq,dt,volley,volleyDamage);
  // v25 each squadron's stored heat: up while it fights (S-foils open in battle), down off the trigger; O(squadrons)
  { const bat = w.battles.has(sys); for (let n = 0; n < N; n++) { const s = air[n]; if (s.lander) continue; C.squadHeatStep(s, CRAFT[s.craft]?.heat, (s.dogfight === w.time && squadLaserK(s,'aa')>0) || (s.strafeT > w.time && squadLaserK(s)>0), bat && !(s.ops?.k === 'launch' && CRAFT[s.craft]?.fold)/* 2026-12-28 closed in the hatch */, dt); } }
  // Missiles have already drawn from this step's banks. Aircraft get the
@@ -35781,10 +35788,30 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
  HULLS = null;
  if(volley.size)finishContacts(w,sys,volley,volleyDamage,dt);
 }
-// 2026-12-27 Whether every guided round the squadron still has to let go would catch the ship from here before it is spent (one going away as fast as it flies: not
-// yet, or never). This constant-speed estimate is only a launch gate. Core advances the actual projectile.
-function roundsCatch(s, t, pos, vel) {
- return !(s.ldg || []).some((x, i) => { if (x.bomb || !((s.ammo[i] || 0) > 0)) return false;const o = C.ORDNANCE[x.kind], sp = Math.max(o.speed, len(vel || [0, 0, 0])), k = C.meetTime(sub(t.pos, pos), t.velocity || [0, 0, 0], sp);return !(k <= 20 && k * sp <= (o.range || sp * 20)); });
+// A moving ship may already be out of the turning envelope by 3 km.
+// Test the same inherited velocity and heading used by releaseStores.
+// Keep the short approach for slow targets and the time estimate for
+// rounds without a Core flight model. Bombs have their own drop gate.
+function roundsCatch(s, t, from, distance, under) {
+ if (distance > Math.max(under ? C.ORDNANCE.cmsl.range : 3000, t.p.len * .6)) return false;
+ const ammo = from === s ? s.ammo : s.flightSlots?.[from.id]?.ammo || s.ammo;
+ let last, launcher;
+ for (let i = 0; i < (s.ldg?.length || 0); i++) {
+  const x = s.ldg[i];
+  if (x.bomb || !(ammo[i] > 0) || (last && last.kind === x.kind && last.ion === x.ion)) continue;
+  last = x;
+  const o = C.ORDNANCE[x.kind];
+  if (o.range && distance > o.range) return false;
+  if (under) {
+   launcher ??= {pos:from.pos, velocity:from.vel, att:{f:from.f || s.h}};
+   const meets = C.roundReleaseMeets(launcher, t, x.kind, !!x.ion, o.range || Infinity);
+   if (meets === false) return false;
+   if (meets) continue;
+  }
+  const sp = Math.max(o.speed, len(from.vel || [0, 0, 0])), k = C.meetTime(sub(t.pos, from.pos), t.velocity || [0, 0, 0], sp);
+  if (!(k <= 20 && k * sp <= (o.range || sp * 20))) return false;
+ }
+ return true;
 }
 // v22 A squadron releases its stores at a ship: guided rounds (bombs false) at stand-off range, bombs (true) as it
 // passes. Each craft lets go of its salvo from every station that still has rounds; they fly as one missile salvo
@@ -35926,9 +35953,9 @@ function squadComposite(w, sys, s, t, c, pos, h, vel, n, aimK, inc, dt) {
  (w.craftBeams || (w.craftBeams = [])).push({sys, t: w.time, sq: s.id, to: t.id, n, pos: [...pos], end: add(pos, scale(dir, d))});return true;
 }
 function runCraft(w, sys, s, t, r, aimK, inc, dt = 1) {
- const near = Math.max(3000, t.p.len * .6 + 2200), releaseRange = Math.min(Math.max(3000, t.p.len * .6), ...(s.ldg || []).filter((x, i) => !x.bomb && ((s.ammo[i] || 0) > 0)).map(x => C.ORDNANCE[x.kind]?.range || Infinity));let bears = false;
+ const near = Math.max(3000, t.p.len * .6 + 2200), under = len(t.velocity || [0, 0, 0]) > C.AIR_LEAD.under;let bears = false;
  for (const q of s.ind) { const dd = len(sub(t.pos, q.pos));
-  if (!q.rel && dd <= releaseRange && roundsCatch(s, t, q.pos, q.vel)) { q.rel = true; s.fired = true; craftRelease(w, sys, s, q, t, false, aimK); }
+  if (!q.rel && roundsCatch(s, t, q, dd, under)) { q.rel = true; s.fired = true; craftRelease(w, sys, s, q, t, false, aimK); }
   const merged = r.lineReady && !q.shot ? compositeWaits(w, s, t) : null;if (merged && squadComposite(w, sys, s, t, merged, q.pos, q.f, q.vel, 1, aimK, inc, dt)) { q.shot = true;s.runShot = true; }
   if (r.lineReady && dd < near && !merged) { const v = Object.create(s);v.pos = q.pos;v.h = q.f;v.vel = q.vel;
    if (squadFireArc(v, t, 'gun') > 0) { bears = true;
@@ -36050,8 +36077,8 @@ function airGunVolley(w,view,state,victim,q,body,gate,dt,power,targets,damage){
   if(!v)return false;
   targets.set(id,v);damage.set(id,C.combatIncoming());
  }
- v._slot.hitBy=view.id;
  const g=cycle.gun*RULES.damage,j=cycle.ion*RULES.damage;
+ if(g+j>(v._slot.top||0)){v._slot.top=g+j;v._slot.hitBy=view.id;}
  C.combatAdd(damage.get(id),v,view.pos,{sf:g+C.COMBAT.ionShield*j,hull:g+C.COMBAT.ionHull*j,ion:j,shot:(g+j)/cycle.hits},null,view.id);
  return true;
 }
@@ -38332,7 +38359,7 @@ function planFleetAir(w,sys,side,carriers) {
   const margin=ctl.cap-cap;
   const canTask=s=>s.state==='out'||lifting(w,s)||freeNow>margin;
   function assign(s,key,order) {
-   if(order.type!=='standby'&&s.state==='docked'&&!lifting(w,s)){
+   if(order.type!=='standby'&&!order.waitReach&&s.state==='docked'&&!lifting(w,s)){
     if(freeNow>(order.relieves?0:margin))freeNow--;
     else {key='hold';order=deckHold('hold');}
    }
@@ -38343,6 +38370,9 @@ function planFleetAir(w,sys,side,carriers) {
   for(const x of wings){
    groups.set(x.id,new Map());
    const bombers=[];
+   // A wing handed to automatic command in flight finishes its existing
+   // strike. Never infer a fighter's mission from a mixed wing's display.
+   const priorStrike=x.sections?.strike||(!x.sections&&x.auto?.type==='strike'?x:null);
    for(const id of x.squads){
     const s=w.squads.get(id);if(!s)continue;
     const c=CRAFT[s.craft];
@@ -38350,11 +38380,13 @@ function planFleetAir(w,sys,side,carriers) {
      assign(s,'hold',deckHold('hold'));continue;
     }
     if(c.role==='interceptor'||c.duty==='interceptor')alerts.push(s);
-    else if(c.role==='bomber'||c.duty==='heavy'||aim?.all)bombers.push(s);
+    else if(c.role==='bomber'||c.duty==='heavy'||aim?.all||
+     s.state==='out'&&priorStrike?.auto?.type==='strike'&&priorStrike.squads.includes(id)&&
+     ['go','run','egress'].includes(priorStrike.phase))bombers.push(s);
     else fighters.push(s);
    }
    if(!bombers.length)continue;
-   const strike=x.sections?.strike || {id:x.id,no:x.no,auto:null,phase:'docked'};
+   const strike=x.sections?.strike || {id:x.id,no:x.no,auto:priorStrike?.auto,phase:priorStrike?.phase||'docked'};
    const before=strike.auto?.target;
    strikeMission(w,strike,home,bombers,ships,foes);
    if(before&&before!==strike.auto?.target){
@@ -38363,7 +38395,12 @@ function planFleetAir(w,sys,side,carriers) {
    }
    const o=strike.auto,t=o?.type==='strike'&&w.units.get(o.target);
    for(const s of bombers){
-    if(t&&(s.state==='out'||s.state==='docked'&&!(s.t>0)&&len(sub(t.pos,home.pos))<=Math.min(STRIKE_REACH.wait,squadReachM(s))))attack.push({s,o,x});
+    const ready=s.state==='docked'&&!(s.t>0);
+    if(t&&ready&&len(sub(t.pos,home.pos))>Math.min(STRIKE_REACH.wait,squadReachM(s))){
+     // Keep the pending order visible without using a control slot or
+     // sending its escort out alone. Reassess at the next fleet plan.
+     assign(s,'reach',{...o,waitReach:true});
+    }else if((t||o?.waiting)&&(s.state==='out'||ready))attack.push({s,o,x});
     else assign(s,'hold',deckHold('hold'));
    }
   }
@@ -38387,7 +38424,7 @@ function planFleetAir(w,sys,side,carriers) {
    const {s,o,x}=attack[i];
    if(i>=count){assign(s,'hold',deckHold('hold'));continue;}
    assign(s,'strike',o);
-   if(!own.includes(x))own.push(x);
+   if(o.type==='strike'&&!own.includes(x))own.push(x);
   }
   strikes.push(...own);
   decks.push({home,wings,groups,assign,canTask,fighters,alerts,own,slots:slots-count,count,cap});
@@ -38425,6 +38462,8 @@ function planFleetAir(w,sys,side,carriers) {
    const convoy=landing.find(a=>a.side===side&&!covered.has(a.id));
    const meet=convoy&&landerMeet(convoy,home.pos,sqCruise(s));
    if(meet){covered.add(convoy.id);assign(s,'convoy',{type:'cap',point:meet,radius:12000,convoy:convoy.id,airMission:'landers-escort'});}
+   else if(!aim?.guard&&s.state==='docked'&&len(sub(point,home.pos))+DECK_ALERT.screenM>Math.min(STRIKE_REACH.wait,squadReachM(s)))
+    assign(s,'hold',deckHold('hold'));
    else onWatch(s,'screen',{type:'cap',point:aim?.guard?home.pos.slice():point,radius:DECK_ALERT.screenM,airMission:'screen'});
   }
   const spares=[];
@@ -38487,7 +38526,8 @@ function doctrineWings(w,sys,only=null) {
  for(const x of w.wings.values()){
   if(x.order?.type!=='auto'||x.raid||x.recall||only!=null&&x.side!==only)continue;
   const home=homeOf(w,x.home);if(!home||home.sys!==sys)continue;
-  if(!alive(home)||home.out||home.jump||home.warp||!engaged(w,x.side,sys)){x.auto=null;x.sections=null;continue;}
+  // An explicit aiWing plan can precede the first battle tick in a sensorless scenario. Live radar orders still need contact.
+  if(!alive(home)||home.out||home.jump||home.warp||((only==null||sensorsOn(w))&&!engaged(w,x.side,sys))){x.auto=null;x.sections=null;continue;}
   if(home.base){baseWing(w,x,home);continue;}
   if(!sides.has(x.side))sides.set(x.side,new Map());
   const decks=sides.get(x.side);if(!decks.has(home))decks.set(home,[]);

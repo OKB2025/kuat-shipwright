@@ -42,7 +42,11 @@ test('missiles and bombs strike the hull, craft lasers meet the field unless fir
  assert.match(src,/amt=inside\?\{sf:0,hull:0,direct:\(gun\+msl\+fd\)\*hd,beamIn:\(gun\+fd\)\*hd(?:\/\*[^]*?\*\/)?,ion:0,ionDirect:\(ion\+imsl\+iord\)\*hd\}:/,'from inside the field every kind of fire, the craft lasers too, strikes the ship itself');
  assert.match(src,/if\(amount\.air>0\)combatAdd\(incoming,target,u\.pos,\{sf:amount\.air,hull:amount\.air,shot:FLEET_AIR_GUN_BOLT\},aim,u\.id\)/,'the craft lasers reach the field as shield fire (sf), not as a direct strike');
  assert.match(src,/combatBlastAdd\(incoming\.get\(t\.id\),ord\*hd\/oShot/);
- assert.match(src,/amt = m\.ion \? \{ionDirect: tt\} : \{blastRounds: m\.n \* DMG/);
+ // Both battle hosts now book arriving rounds inside fleetMissilesFly.
+ const flight=src.slice(src.indexOf('function fleetMissilesFly('),src.indexOf('function fleetAirMark('));
+ assert.match(flight,/const tt=m\.n\*m\.tt\*DMG/);
+ assert.match(flight,/if\(m\.ion\)\{combatAdd\(inc,t,from,\{ionDirect:tt\}/);
+ assert.match(flight,/else combatBlastAdd\(inc,m\.n\*DMG/);
  /* 2026-11-26: the call is now made through the ion rule (ION_RULE): aimed rounds first, the rest after; still without the field. Was /if\(o\.ionDirect>0\)ionOverloadJ\(u,o\.ionDirect\*TT/ */assert.match(src,/if\(o\.ionDirect>0&&!u\.dead\)\{const rest=o\.ionRounds\?\.length\?combatIonRounds\(ctx,u,o,o\.ionDirect\*TT\):o\.ionDirect\*TT;if\(rest>0\)ionOverloadJ\(u,rest,\{kind:'ion-ordnance'\},ctx\);\}/);
  // 2026-12-04 pattern changed (user「古い判定、誤った判定を全て作り直して」, physics review): a flown ship's own guns inside the target's field strike the ship as
  // a craft's do (inField). Was /if\(kind==='bolt'&&trial\.craft\)kind='direct';/
