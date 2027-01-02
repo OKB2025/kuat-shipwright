@@ -6716,7 +6716,7 @@ function surfaceWeaponHeatSource(H,mi){
 // the crew ratio is a whole-ship value that the mount loop cannot change, so it
 // is taken once, where the first mount would have computed it.
 function surfaceMountState(u,m,shared=null){
- const mi=m.module,health=mi<0?1:clamp(u.mods?.[mi]??1,0,1),powered=powerFactor(u,'weapon',mi),capacitorK=surfaceCapacitorFactor(u,m),effectiveCapacity=Math.max(0,m.capacity*capacitorK),H=heatProfile(u.p),h=u.ht,si=surfaceWeaponHeatSource(H,mi),heat=si>=0&&h?h.md[si]>=2?0:clamp(h.lm?.[si]??1,0,1):heatLim(u,'weapon'),crew=shared?shared.crew??=clamp(fleetCrewRatio(u),0,1):clamp(fleetCrewRatio(u),0,1),bank=Math.min(effectiveCapacity,surfaceBanks(u)[m.id]||0);let state='稼働';if(!(health>0))state='破壊';else if(!(capacitorK>0))state='蓄電設備破壊';else if(!(powered>0))state=u.gridState?.local?.[mi]>0||u.gridState?.domains?.[u.p.modules?.[mi]?.domain]?.trip>0?'イオン遮断':'給電停止';else if(!(heat>0))state='過熱';else if(!(crew>0))state='要員不足';else if(shellsLeft(u,m)<1)state='弾切れ';else if(gunHot(u,m))state='砲身過熱'/* 2026-12-30 no air to cool it */;else if(!(bank>0)||bank+weaponEnergyEpsilon(m.boltTT)<Math.max(0,m.boltTT||0))state='再充電中';return {health,powered,capacitorK,effectiveCapacity,heat,crewK:crew,bank,state,operable:shellsLeft(u,m)<1||gunHot(u,m)?0:health*powered*heat*crew*(capacitorK>0?1:0)};
+ const mi=m.module,health=mi<0?1:clamp(u.mods?.[mi]??1,0,1),powered=powerFactor(u,'weapon',mi,shared?.domainStatus),capacitorK=surfaceCapacitorFactor(u,m),effectiveCapacity=Math.max(0,m.capacity*capacitorK),H=heatProfile(u.p),h=u.ht,si=surfaceWeaponHeatSource(H,mi),heat=si>=0&&h?h.md[si]>=2?0:clamp(h.lm?.[si]??1,0,1):heatLim(u,'weapon'),crew=shared?shared.crew??=clamp(fleetCrewRatio(u),0,1):clamp(fleetCrewRatio(u),0,1),bank=Math.min(effectiveCapacity,surfaceBanks(u)[m.id]||0);let state='稼働';if(!(health>0))state='破壊';else if(!(capacitorK>0))state='蓄電設備破壊';else if(!(powered>0))state=u.gridState?.local?.[mi]>0||u.gridState?.domains?.[u.p.modules?.[mi]?.domain]?.trip>0?'イオン遮断':'給電停止';else if(!(heat>0))state='過熱';else if(!(crew>0))state='要員不足';else if(shellsLeft(u,m)<1)state='弾切れ';else if(gunHot(u,m))state='砲身過熱'/* 2026-12-30 no air to cool it */;else if(!(bank>0)||bank+weaponEnergyEpsilon(m.boltTT)<Math.max(0,m.boltTT||0))state='再充電中';return {health,powered,capacitorK,effectiveCapacity,heat,crewK:crew,bank,state,operable:shellsLeft(u,m)<1||gunHot(u,m)?0:health*powered*heat*crew*(capacitorK>0?1:0)};
 }
 function surfaceBatteryStatus(u){
  if(!u?.p?.surface)return null;const mounts=u.p.surface.mounts||[],rows=[],shared={},plates=combatPlates(u.p).byPatch;
@@ -6726,15 +6726,15 @@ function surfaceBatteryStatus(u){
 // Collision triangles of a profile: an explicit shell (older profiles, test
 // fixtures) or the exposed patches' triangles concatenated in patch order, which
 // is exactly the array fleet profiles used to carry. Derived once per surface.
-const surfaceShellCache=new WeakMap();
+const surfaceShellCache=new WeakMap(),shellTrees=new WeakMap();
 function surfaceShell(surface){
  if(!surface)return null;if(surface.shell)return surface.shell;const patches=surface.patches;if(!Array.isArray(patches))return null;
- const old=surfaceShellCache.get(surface);if(old?.patches===patches&&old.count===patches.length)return old.shell;
+ const old=surfaceShellCache.get(patches);if(old?.patches===patches&&old.count===patches.length)return old.shell;
  // Faces that lie one after the other in one block (packFaces): the block is the shell, and no second list is made of them.
  const T=patches.filter(q=>q.exposed&&q.triangles).map(q=>q.triangles),t0=T[0];let end=t0?.byteOffset;
  const shell=ArrayBuffer.isView(t0)&&T.every(t=>{const next=t.constructor===t0.constructor&&t.buffer===t0.buffer&&t.byteOffset===end;end+=t.byteLength;return next;})?new t0.constructor(t0.buffer,t0.byteOffset,(end-t0.byteOffset)/t0.BYTES_PER_ELEMENT):[];
  if(Array.isArray(shell))for(const t of T)for(const v of t)shell.push(v);
- surfaceShellCache.set(surface,{patches,count:patches.length,shell});return shell;
+ surfaceShellCache.set(patches,{patches,count:patches.length,shell});return shell;
 }
 // 2026-12-30 (user「3. 座標の小数精度を適正化」, docs/memory-2026-12-30.md) A profile whose faces' triangles lie in one block of doubles, each face with its part of it: the open faces first, in their order, which is what surfaceShell
 // wants, then the rest. A list that comes out of a message to the page holds each number as an object of its own in Chrome (16 bytes with its place in the list), and the shell was a second list of them all; in the block a number takes 8 bytes, once.
@@ -6747,7 +6747,13 @@ function packFaces(p,transfer){
 }
 function surfaceShellBVH(p){
  const surface=p?.surface,shell=surfaceShell(surface);if(!shell?.length)return null;const old=surfaceCollisionCache.get(surface);if(old?.source===shell&&old.length===shell.length)return old.bvh;
- const bvh=surfaceTree(shell);surfaceCollisionCache.set(surface,{source:shell,length:shell.length,bvh});return bvh;
+ let bvh=shellTrees.get(shell);
+ if(!bvh||bvh.length!==shell.length){
+  bvh={length:shell.length,tree:surfaceTree(shell)};
+  shellTrees.set(shell,bvh);
+ }
+ surfaceCollisionCache.set(surface,{source:shell,length:shell.length,bvh:bvh.tree});
+ return bvh.tree;
 }
 // Keep the original triangle coordinates. Node bounds are conservative even
 // when their Float32 storage rounds a coordinate towards the inside.
@@ -6782,6 +6788,20 @@ function surfaceMeet(p,shell,o,d){const t=surfaceCachedRay(shell,o,d);return sur
 // The first shot or fire-arc query of a battle otherwise builds each hull's
 // collision tree mid-battle (about a second for a capital ship). Building it
 // at battle start fills the same cache with the same tree; results are unchanged.
+// Warm only the participating hulls, once per surface. A collision tree can
+// be shared across identical meshes, but fittings and their bounds belong to
+// the surface. Never share damage, ammunition or orders between sister ships.
+function fleetWarmHulls(units){
+ const seen=new Set();
+ for(const u of units){
+  const p=u?.p,S=p?.surface;
+  if(!S||seen.has(S)||p.cls?.craft||p.legs)continue;
+  seen.add(S);
+  const tree=surfaceShellBVH(p);
+  if(!tree)continue;
+  surfaceReach(p,tree); // silhouette columns stay on the incremental warmHull path
+ }
+}
 function fleetPrepareCollision(units){let built=0;for(const u of units||[])if(surfaceShellBVH(u?.p)){built++;if(!u.p.cls?.craft&&!u.p.legs){hullCrushShape(u.p);surfacePlatedSkin(u.p.surface.patches);surfaceSolids(u.p);}/* 2026-12-27 what a blow of two hulls meets */if(u.p.hf&&!u.p.cls?.craft)hullSkin(u.p);/* 2026-12-26 the columns the hit chance draws the ship's outline from */}return built;}
 function surfaceRayBox(B,k,o,d,inv,maxT){
  let near=0,far=maxT;for(let a=0;a<3;a++){
@@ -6864,6 +6884,7 @@ function surfaceMountArcRaw(u,t,m,d,query){
  if(m.embedded&&m.casemate&&!surfaceBatteryInArc({normal:m.normal||m.dir,v:m.v},dir,m.trenchArc?TRENCH_BATTERY_ARC.yawDeg:65))return 0;
  if(m.fixed){const fixed=norm(on?Motion.ap(on.R,m.dir):m.dir||[1,0,0]),gate=Math.cos(craftFixedConeDeg(m.rule?.nozzle)*Math.PI/180)/* 2026-11-30 a tracking nozzle holds its target over a wider cone */;if(dot(fixed,dir)<gate){const X=q.axes,toW=v=>X?add(add(mul(X.f,v[0]),mul(X.up,v[1])),mul(X.z,v[2])):[v[0]*q.c-v[2]*q.s,v[1],v[0]*q.s+v[2]*q.c],world=add(u.pos,toW(origin)),forward=toW(fixed);if(!hullSegment(t,world,surfaceAdd(world,forward,distance+Math.max(t.p.len||1,t.p.width||1)),.98))return 0;}dir=fixed;}
  if(on)return turnedShellFree(u.p,turned,surfaceAdd(origin,dir,.05),dir,Math.max(.1,distance-.1))?1:0;/* it bears whole or not at all: the shares by sector are those of the gun as built */
+ if(m.arcs&&!(m.arcs[q.ix]||m.arcs[q.iz]||m.arcs[q.iy]))return 0;
  const shell=surfaceShellBVH(u.p);if(m.authored){const want=sub([q.x,q.y,q.z],m.authored.elevationPivot);if(!authoredTurretInArc(m.authored,want))return 0;const pose=aimAuthoredTurretAt(m.authored,want);if(shell&&pose.muzzles.some(p=>{const far=Math.max(.1,len(sub([q.x,q.y,q.z],p))-.1),o=surfaceAdd(p,pose.fw,.02);return m.setIn?!setInFree(m.setIn.f,o,pose.fw,(a,v)=>surfaceCollisionRay(shell,a,v,far),m.setIn.F):surfaceCollisionRay(shell,o,pose.fw,far,true)!=null;}))return 0;}else if(shell&&surfaceCollisionRay(shell,surfaceAdd(origin,dir,m.embedded?.001:.05),dir,Math.max(.1,distance-.1),true)!=null)return 0;
  return q.sum>0?(q.ax*(m.arcs[q.ix]||0)+q.az*(m.arcs[q.iz]||0)+q.ay*(m.arcs[q.iy]||0))/q.sum:0;
 }
@@ -6877,9 +6898,33 @@ function openShots(u,t,m,far,q){
 }
 // The share of them that may fire (mountFireGate) and bears.
 function openShare(u,t,m,far,q,prospect=false){let k=0;for(const o of openShots(u,t,m,far,q||surfaceFireQuery(u,t)))k+=o.a*mountFireGate(u,t,m,o.d,prospect);return k;}
-function surfaceCanFire(u,t,d){
- const query=surfaceFireQuery(u,t),shared={};
- for(const m of u.p.surface.mounts){if(pdMount(u,m))continue;if(!u.surfaceBanks)surfaceBanks(u)/* the banks are made at the first question, whatever the gates say, as surfaceFleetFire makes them */;if(m.open){if((m.gun+m.ion)*surfaceMountState(u,m,shared).operable>0&&openShare(u,t,m,d,query,true)>0)return true;continue;}const gate=mountFireGate(u,t,m,d,true);if(!(gate>0))continue;const k=surfaceMountState(u,m,shared).operable*gate;if(!(k>0))continue;const a=surfaceMountArc(u,t,m,d,query);if((m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p))>0)return true;}
+// Exact necessary conditions from surfaceMountArcRaw. A moving muzzle or a
+// distributed battery has to be tested at its actual positions instead.
+function outsideMount(m,q){
+ if(m.trav!=null||m.trenchAggregate||m.open)return false;
+ const a=m.arcs;
+ if(a&&!(a[q.ix]||a[q.iz]||a[q.iy]))return true;
+ const o=m.muzzle||m.center;
+ if(!o)return false;
+ const limit=m.rule?gunReachM(m.rule):GUN_BANDS.long.range;
+ return Math.max(Math.abs(q.x-o[0]),Math.abs(q.y-o[1]),Math.abs(q.z-o[2]))>limit;
+}
+function surfaceCanFire(u,t,d,shared={active:[]}){
+ const query=surfaceFireQuery(u,t),mounts=u.p.surface.mounts;
+ for(let i=0;i<mounts.length;i++){
+  const m=mounts[i];if(pdMount(u,m))continue;
+  if(!u.surfaceBanks)surfaceBanks(u);
+  if(outsideMount(m,query))continue;
+  const gate=m.open?1:mountFireGate(u,t,m,d,true);
+  if(!(gate>0))continue;
+  // Only for the duration of this shooter's synchronous search; a later
+  // search observes fresh damage, heat, crew, ammo and grid state.
+  const k=(shared.active[i]??=surfaceMountState(u,m,shared).operable)*gate;
+  if(!(k>0))continue;
+  if(m.open){if((m.gun+m.ion)*k>0&&openShare(u,t,m,d,query,true)>0)return true;continue;}
+  const a=surfaceMountArc(u,t,m,d,query);
+  if((m.gun+m.ion)*a*k*(m.inputK>0?m.inputK:weaponInputFactor(u.p))>0)return true;
+ }
  return false;
 }
 const ONE_SHOT=[null];
@@ -6979,9 +7024,9 @@ function surfaceRayHitDir(u,from,aim,touch=false){const shell=surfaceShellBVH(u.
 // The box round the ship's skin and the parts that stand out of it, and how far its farthest corner is from the middle (m).
 const surfaceReaches=new WeakMap();
 function surfaceReach(p,shell){
- let R=surfaceReaches.get(shell);if(R)return R;const b=Array.from(shell.B.slice(0,6)),put=q=>{for(let k=0;k<3;k++){b[k]=Math.min(b[k],q[k]);b[k+3]=Math.max(b[k+3],q[k+3]);}};
+ const old=surfaceReaches.get(p.surface);if(old&&old.tree===shell&&old.bare===p.surface.bare)return old.bounds;const b=Array.from(shell.B.slice(0,6)),put=q=>{for(let k=0;k<3;k++){b[k]=Math.min(b[k],q[k]);b[k+3]=Math.max(b[k+3],q[k+3]);}};
  for(const r of p.surface?.bare||[])if(r.r>0){const l=r.r+(r.h||0);put([0,1,2].map(k=>r.c[k]-l).concat([0,1,2].map(k=>r.c[k]+l)));}else{const tree=surfaceBareTree(r);if(tree)put(tree.B);}
- R={b,far:Math.hypot(...[0,1,2].map(k=>Math.max(Math.abs(b[k]),Math.abs(b[k+3]))))};surfaceReaches.set(shell,R);return R;
+ const bounds={b,far:Math.hypot(...[0,1,2].map(k=>Math.max(Math.abs(b[k]),Math.abs(b[k+3]))))};surfaceReaches.set(p.surface,{tree:shell,bare:p.surface.bare,bounds});return bounds;
 }
 // Whether a place lies within the ship's skin: by three ways out of it, each to the first face it meets. A way that meets a part without a skin first tells nothing (the skin is open there).
 const SKIN_WAYS=[[.013,.999,.031],[-.021,-.999,.017],[.027,.011,.999],[-.017,.023,-.999],[.999,.019,-.029],[-.999,-.013,.021]].map(norm)/* a little off the axes, along which ships have edges */;
@@ -8659,7 +8704,16 @@ function engineOperatingVolume(spec){
 function engineConversionMass(value){const mass=typeof value==='number'?value:value?.conversionMassKg;return Number.isFinite(mass)&&mass>0?mass:ENGINE_CONVERSION.referenceLargeMassKg;}
 /* 2026-12-21 #170: a drive profile's own watts per newton against the standard one (old-type 1/0.7); migrated legacy profiles keep 1, as before */
 function driveProfileFactor(id){const q=DRIVE_PROFILES[id];return q&&!q.legacy&&Number.isFinite(q.wattsPerNewton)&&q.wattsPerNewton>0?q.wattsPerNewton/DRIVE_PROFILES.standard.wattsPerNewton:1;}
-function engineConversionCoefficient(value,profileId){const mass=engineConversionMass(value);return driveProfileFactor(profileId??value?.driveProfileId)*Math.exp(Math.log(ENGINE_CONVERSION.referenceLargeWattsPerNewton)+ENGINE_CONVERSION.massExponent*(Math.log(mass)-Math.log(ENGINE_CONVERSION.referenceLargeMassKg)));}
+// All the drives of a ship use the same conversion mass.
+let lastConversionMass, lastConversionBase;
+function engineConversionCoefficient(value,profileId){
+ const mass=engineConversionMass(value);
+ if(mass!==lastConversionMass){
+  lastConversionBase=Math.exp(Math.log(ENGINE_CONVERSION.referenceLargeWattsPerNewton)+ENGINE_CONVERSION.massExponent*(Math.log(mass)-Math.log(ENGINE_CONVERSION.referenceLargeMassKg)));
+  lastConversionMass=mass;
+ }
+ return driveProfileFactor(profileId??value?.driveProfileId)*lastConversionBase;
+}
 function enginePowerPerKgG(value){return engineConversionCoefficient(value)*G0;}
 function engineConversionFields(spec,massKg){return {conversionModelVersion:ENGINE_CONVERSION_MODEL_VERSION,conversionMassKg:engineConversionMass(Number.isFinite(massKg)&&massKg>0?massKg:spec)};}
 function engineConversionCurrent(model){return model?.conversionModelVersion===ENGINE_CONVERSION_MODEL_VERSION&&model.conversionMassKg===model.massKg&&(model.cores||model.engines||[]).every(s=>s.conversionModelVersion===ENGINE_CONVERSION_MODEL_VERSION&&s.conversionMassKg===model.massKg);}
@@ -8688,7 +8742,7 @@ function engineInputForUsefulPower(spec,capacityW){
  if(!Number.isFinite(capacityW)||capacityW<=0)return 0;
  if(capacityW>=maximum.usefulPropulsionW)return maximum.actualInputW;
  // the input whose useful share meets capacityW (efficiency falls with load): bisection between 0 and the maximum
- let lo=0,hi=maximum.actualInputW;for(let i=0;i<48;i++){const mid=(lo+hi)/2;if(engineOperatingPoint(spec,mid).usefulPropulsionW<capacityW)lo=mid;else hi=mid;}return hi;
+ let lo=0,hi=maximum.actualInputW;for(let i=0;i<48;i++){const mid=(lo+hi)/2;if(mid*(1-engineWasteFraction(mid/maximum.normalInputW))<capacityW)lo=mid;else hi=mid;}return hi;
 }
 function engineHeatForInput(specs,receivedInputW){
  const unique=new Map();for(const s of specs||[])if(s&&!unique.has(s.machineryId??s.id))unique.set(s.machineryId??s.id,s);
@@ -9013,9 +9067,16 @@ function engineFeedCapacity(p,available){const legacyGenerated=Number.isFinite(p
 // Connected reactor output is a shared budget. Per-owner potential is not
 // additive; nominal shares are used only for healthy planning and heat labels.
 function connectedEngineSupply(specs,sources,links=[]){
- const owners=[...new Map((specs||[]).map(s=>[s.machineryId??s.id,s])).values()],out=new Map(owners.map(s=>[s.machineryId??s.id,{availableInputW:0,nominalInputW:0,sourceIds:[]}])),edges=new Map();
- for(const l of links||[])if(l.ok!==false&&l.cap!==0&&l.from&&l.to){const a=edges.get(l.from)||[];a.push(l.to);edges.set(l.from,a);}
- for(const source of sources||[]){const W=Number.isFinite(source.powerW)?Math.max(0,source.powerW):0;if(!(W>0))continue;const reached=new Set([source.id]);for(let pass=0;pass<edges.size+1;pass++){let changed=false;for(const id of [...reached])for(const to of edges.get(id)||[])if(!reached.has(to)){reached.add(to);changed=true;}if(!changed)break;}
+ const owners=[...new Map((specs||[]).map(s=>[s.machineryId??s.id,s])).values()],out=new Map(owners.map(s=>[s.machineryId??s.id,{availableInputW:0,nominalInputW:0,sourceIds:[]}])),graph=links?.length?powerTopology(links):null;
+ for(const source of sources||[]){
+  const W=Number.isFinite(source.powerW)?Math.max(0,source.powerW):0;if(!(W>0))continue;
+  let reached=graph?.reach.get(source.id);
+  if(graph&&!reached){
+   reached=new Set([source.id]);
+   for(const id of reached)for(const to of graph.outgoing.get(id)||[])reached.add(to);
+   // Keep the cache bounded even for edited or synthetic source identifiers.
+   if(graph.reach.size<8)graph.reach.set(source.id,reached);
+  }
   const rows=owners.filter(s=>s.valid!==false&&engineOperatingVolume(s)>0&&(links?.length?reached.has(s.powerNode||'p'+s.id):(s.domain||'main')===(source.domain||'main'))),total=rows.reduce((n,s)=>n+engineOperatingVolume(s),0);
   for(const s of rows){const q=out.get(s.machineryId??s.id);q.availableInputW+=W;q.nominalInputW+=W*engineOperatingVolume(s)/total;q.sourceIds.push(source.id);}
  }return out;
@@ -13630,11 +13691,11 @@ function fleetFireDistance(u,t,d=len(sub(t.pos,u.pos))){if(!Number.isFinite(d))r
 const FIELD_OPEN=Object.freeze({cos:.42/* ★ 65 degrees: what comes from 75 on goes past it (4 cos under 1), and the enemy makes way while the field turns. At .26 one that ran past at 1.5 km drew the field 75 degrees off another, and the ship was lost at once with its field full */});
 function fieldLeftOpen(u,target,at){if(!(u.shield>0)||!at.length)return 0;const d=sub(target.pos,u.pos),l=len(d)||1;let n=0;for(const e of at)if(e!==target&&e.id!==target.id){const r=sub(e.pos,u.pos),k=len(r)||1;if(dot(d,r)/(l*k)<FIELD_OPEN.cos)n++;}return n;}
 function fleetTargetCandidates(u,pool,reach,priority,requireGun=true){if(u.docked?.hung)return []/* 2026-12-26 a craft or a walker under a clamp does not fight */;
- const cy=Math.cos(u.yaw||0),sy=Math.sin(u.yaw||0),nose=unitFrame(u)?.f||[cy,0,sy]/* 2026-12-04 G-4: a craft's nose, climbing or diving */,half=fleetReach(u.p,{spread:true}),rows=[],armed=new Map(),at=craftUnit(u)?[]:pool.filter(e=>e.firingAt===u.id&&!craftUnit(e)&&((e.gunFiredTT||0)>0||!e.out&&fleetFireDistance(e,u)<=fleetReach(e.p,{spread:true})))/* or lays its guns on it from where they reach: one that still turned at 3 km was not counted, and fired the moment the field swung off it */;let control;
- for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;if(control===undefined&&!u.p.surface?.mounts)control=fleetSystems(u).fire/* P0 2026-12-20: the shooter's fire control is the same for every target in this pass */;const surface=!!u.p.surface?.mounts,bears=surface?surfaceCanFire(u,target,fire):fleetFire(u,target,fire,control,true).cost>0;if(requireGun&&!bears)continue;
+ const cy=Math.cos(u.yaw||0),sy=Math.sin(u.yaw||0),nose=unitFrame(u)?.f||[cy,0,sy]/* 2026-12-04 G-4: a craft's nose, climbing or diving */,half=fleetReach(u.p,{spread:true}),rows=[],shared=u.p.surface?.mounts?{active:[],domainStatus:new Map()}:null,at=craftUnit(u)?[]:pool.filter(e=>e.firingAt===u.id&&!craftUnit(e)&&((e.gunFiredTT||0)>0||!e.out&&fleetFireDistance(e,u)<=fleetReach(e.p,{spread:true})))/* or lays its guns on it from where they reach: one that still turned at 3 km was not counted, and fired the moment the field swung off it */;let control;
+ for(const target of pool){const d=sub(target.pos,u.pos),distance=len(d);if(distance-len(hullHalf(target.p))*1.5>reach)continue;const fire=fleetFireDistance(u,target,distance)/* G-6 */;if(fire>reach)continue;if(control===undefined&&!u.p.surface?.mounts)control=fleetSystems(u).fire/* P0 2026-12-20: the shooter's fire control is the same for every target in this pass */;const surface=!!u.p.surface?.mounts,bears=surface?surfaceCanFire(u,target,fire,shared):fleetFire(u,target,fire,control,true).cost>0;if(requireGun&&!bears)continue;
   // P0 2026-12-20: the cost sorts the rows; the hit chances are worked out only for the row that is read (the target fired at), by the same call as before.
-  const prospect=gunProspect/* 2026-12-26 the fire read later is asked under the same prospect as the sorting */;let full=null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,far:fire>half/* 2026-12-29 beyond the R of its guns: after every enemy inside it, but for one that would leave its field open to another's fire */,get F(){return full||(full=surface?withGunProspect(prospect,()=>fleetFire(u,target,fire,control)):fleetFire(u,target,fire,control));},ahead:f>=0,open:fieldLeftOpen(u,target,at),score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};armed.set(row,row.armed=bears);rows.push(row);}
- rows.sort((a,b)=>(b.target===priority)-(a.target===priority)||(armed.get(b)-armed.get(a))||(a.open-b.open)||(a.far-b.far)||(b.ahead-a.ahead)||a.score-b.score);return rows;
+  const prospect=gunProspect/* 2026-12-26 the fire read later is asked under the same prospect as the sorting */;let full=null;const f=distance>1e-6?dot(d,nose)/distance:1;const row={target,distance,fire,far:fire>half/* 2026-12-29 beyond the R of its guns: after every enemy inside it, but for one that would leave its field open to another's fire */,get F(){return full||(full=surface?withGunProspect(prospect,()=>fleetFire(u,target,fire,control)):fleetFire(u,target,fire,control));},ahead:f>=0,open:fieldLeftOpen(u,target,at),score:distance*(1+4*(1-f))*(u.firingAt===target.id? .9:1)};row.armed=bears;rows.push(row);}
+ rows.sort((a,b)=>(b.target===priority)-(a.target===priority)||(b.armed-a.armed)||(a.open-b.open)||(a.far-b.far)||(b.ahead-a.ahead)||a.score-b.score);return rows;
 }
 // The longest reach among the bands a ship actually carries.
 // o.spread: the guns' own reach, ignoring the eye range (Q-9), for the spread and how far a bolt flies (physics review of J12-a).
@@ -14000,12 +14061,17 @@ function powerDomainWatts(u,id,physicalOnly=false){
  return sources.reduce((a,s)=>a+s.P*(s.moduleIndex>=0?Math.max(0,u.mods?.[s.moduleIndex]??1)*reactorFeedK(u,mods[s.moduleIndex]):1)*(physicalOnly||!(u.gridState?.local?.[s.moduleIndex]>0)?1:0),0);
 }
 const POWER_CUT_KINDS=['weapon','shield','engine','superweapon','well'],POWER_FREE_KINDS=['reactor','hull','quarters','other'];
-function powerFactor(u,kind,moduleIndex){
+function powerFactor(u,kind,moduleIndex,domainStatus=null){
  if(!u||u.dead||u.ht?.online===false)return 0;kind={weapons:'weapon',shields:'shield',engines:'engine'}[kind]||kind;
  const g=u.p?.grid;if(g&&!(g.P>0))return 0;const st=u.gridState,mods=u.p?.modules||[],ds=g?.domains||[];
  // P0 2026-12-20: a domain's live watts are looked up once per call (the same for every module on it), and the modules are walked in place;
  // the sums run in the same order as before, so the factor is the same to the last bit.
- let up=null;const domainUp=name=>{if(!up)up=new Map();let v=up.get(name);if(v===undefined){v=powerDomainWatts(u,name)>0;up.set(name,v);}return v;};
+ let up=domainStatus;
+ const domainUp=name=>{
+  if(!up&&Number.isInteger(moduleIndex)&&moduleIndex>=0)return powerDomainWatts(u,name)>0;
+  if(!up)up=new Map();
+  let v=up.get(name);if(v===undefined){v=powerDomainWatts(u,name)>0;up.set(name,v);}return v;
+ };
  const available=(m,i)=>{const name=m?.domain||'main',d=st?.domains?.[name],rated=ds.find(d=>d.id===name);if(d?.trip>0||st?.local?.[i]>0||rated&&!domainUp(name))return 0;if(m?.powerConnected===false&&(POWER_CUT_KINDS.includes(m.k)||m.k==='quarters'&&m.part!=null||u.p.energyModel?.version===1&&!POWER_FREE_KINDS.includes(m.k)))return 0;return 1;};
  if(Number.isInteger(moduleIndex)&&moduleIndex>=0)return available(mods[moduleIndex],moduleIndex);
  if(kind==='reactor'&&ds.length){const physical=ds.reduce((a,d)=>a+powerDomainWatts(u,d.id,true),0);return physical>0?ds.reduce((a,d)=>a+powerDomainWatts(u,d.id),0)/physical:0;}
@@ -14336,7 +14402,10 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  if(!t&&u?.gunDoor)gunDoorReady(u,null,false,dt)/* 2026-12-30 nothing to fire at: they close */;
  const mainShare=clamp(Number(u?._mainFeedShare)||0,0,1),mainRaw=raw*mainShare;raw-=mainRaw;if(u)delete u._mainFeedShare;/* 2026-12-19 #156 the main guns' feed (mainFeedFire): paid from the charging zones below, not asked of the plant */
  const p=u.p,g=p.grid,mode=FLIGHT_POWER_POLICY.id;u.mode=mode;u._accUsed=0;/* the mover of this tick writes what it used; a ship whose mover does not run used none */
- const weapons=(p.modules||[]).map((m,i)=>({m,i})).filter(x=>x.m.k==='weapon'),physical=weapons.length?weapons.reduce((a,{m,i})=>a+(m.share||0)*Math.max(0,u.mods?.[i]??1),0):1,cap=(p.wCap||0)*physical,nominalShield=g?g.Ds*s.shield:0;
+ const modules=p.modules||[],weapons=modulesOfKind(modules,'weapon');
+ let physical=weapons.length?0:1;
+ for(const i of weapons)physical+=(modules[i].share||0)*Math.max(0,u.mods?.[i]??1);
+ const cap=(p.wCap||0)*physical,nominalShield=g?g.Ds*s.shield:0;
  u.gunFiredTT=0/* TT the guns fired this step (laser gas, P-9 B) */;if(!g){u.load=0;u.engF=0;u.shF=0;u.pw=null;u.propulsion=solveShipPropulsion(p.propulsion||{engines:[],massKg:0},{throttle:0});return 0;}
  // 2026-12-08 stowed (the physical scale): the share that holds the wake's resistance is read off the last solve, as the rule this
  // replaced did (the engines' curve is not straight at low input: the rated slope gave 1.19 of the need at the Dreadnought's cruise),
@@ -14477,21 +14546,70 @@ function powerSplit(P,fixed,want,mode){
 // A single electrical ledger serves all consumers. Directed paths and source
 // limits are consumed once, including a trunk shared by several engines.
 const connectedPowerTopology=new WeakMap();
+// Keep only the connectivity. Capacity, source health, efficiency and remaining
+// budgets are sampled by the caller. Also handle a cable edited in place.
+function powerTopology(links){
+ let t=connectedPowerTopology.get(links);
+ if(t&&t.snapshot.length===links.length){
+  let same=true;
+  for(let i=0;i<links.length;i++){
+   const a=links[i],b=t.snapshot[i];
+   if(a!==b.edge||a.to!==b.to||a.from!==b.from||a.ok!==b.ok||a.capacityGroup!==b.group||(a.cap===0)!==b.cut){same=false;break;}
+  }
+  if(same)return t;
+ }
+ const incoming=new Map(),outgoing=new Map(),edges=[],groups=[],groupIds=new Map(),edgeGroups=[];
+ const snapshot=links.map(l=>({edge:l,to:l.to,from:l.from,ok:l.ok,group:l.capacityGroup,cut:l.cap===0}));
+ for(const l of links){
+  if(l.ok===false||!l.from||!l.to)continue;
+  const i=edges.length;edges.push(l);
+  if(!incoming.has(l.to))incoming.set(l.to,[]);
+  incoming.get(l.to).push(i);
+  if(l.cap!==0){
+   if(!outgoing.has(l.from))outgoing.set(l.from,[]);
+   outgoing.get(l.from).push(l.to);
+  }
+  let gi=-1;
+  if(l.capacityGroup!=null){
+   if(!groupIds.has(l.capacityGroup)){groupIds.set(l.capacityGroup,groups.length);groups.push([]);}
+   gi=groupIds.get(l.capacityGroup);groups[gi].push(i);
+  }
+  edgeGroups.push(gi);
+ }
+ t={snapshot,incoming,outgoing,edges,groups,edgeGroups,reach:new Map(),direct:[],spare:null};
+ connectedPowerTopology.set(links,t);
+ return t;
+}
+function powerScratch(n,g){
+ return {left:new Float64Array(n),efficiencies:new Float64Array(n),groupLeft:new Float64Array(g),
+  edgeInput:new Float64Array(n),edgeOutput:new Float64Array(n),edgeHeat:new Float64Array(n),
+  edgeDemand:new Float64Array(n),groupDemand:new Float64Array(g),offers:[]};
+}
 function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',engineBudgetFraction=null,weaponBudgetW=null}={}){
  const positive=v=>Number.isFinite(v)&&v>0?v:0,M=POWER_MODES[mode]||POWER_MODES.balanced,engineFraction=engineBudgetFraction==null?null:Number.isFinite(engineBudgetFraction)?clamp(engineBudgetFraction,0,1):0;
- const source=sources.map(s=>({...s,powerW:positive(s.powerW),limit:Math.min(positive(s.powerW)*M.max,Number.isFinite(s.maxPowerW)?Math.max(0,s.maxPowerW):Infinity),left:Math.min(positive(s.powerW)*M.max,Number.isFinite(s.maxPowerW)?Math.max(0,s.maxPowerW):Infinity),used:0})),granted=Object.fromEntries(loads.map(l=>[l.id,0])),funding=Object.fromEntries(loads.map(l=>[l.id,Object.create(null)])),sourceFunding=Object.fromEntries(loads.map(l=>[l.id,Object.create(null)])),domain=Object.create(null),sourceAt=new Map();
- for(let i=0;i<source.length;i++){const s=source[i];s.engineLimit=engineFraction==null?null:s.limit*engineFraction;s.engineLeft=s.engineLimit;s.engineUsed=0;if(!sourceAt.has(s.id))sourceAt.set(s.id,[]);sourceAt.get(s.id).push(i);domain[s.domain||'main']=(domain[s.domain||'main']||0)+s.left;}
- let topology=connectedPowerTopology.get(links);
- if(!topology){
-  const incoming=new Map(),edges=[],groups=[],groupIds=new Map(),edgeGroups=[];
-  for(const l of links){
-   if(l.ok===false||!l.from||!l.to)continue;
-   const i=edges.length;edges.push(l);if(!incoming.has(l.to))incoming.set(l.to,[]);incoming.get(l.to).push(i);
-   let gi=-1;if(l.capacityGroup!=null){if(!groupIds.has(l.capacityGroup)){groupIds.set(l.capacityGroup,groups.length);groups.push([]);}gi=groupIds.get(l.capacityGroup);groups[gi].push(i);}edgeGroups.push(gi);
+ const source=sources.map(s=>({...s,powerW:positive(s.powerW),limit:Math.min(positive(s.powerW)*M.max,Number.isFinite(s.maxPowerW)?Math.max(0,s.maxPowerW):Infinity),left:Math.min(positive(s.powerW)*M.max,Number.isFinite(s.maxPowerW)?Math.max(0,s.maxPowerW):Infinity),used:0})),granted={},funding={},sourceFunding={},domain=Object.create(null),sourceAt=new Map();
+ for(const l of loads){
+  const id=l.id;
+  if(id==='__proto__'){
+   for(const o of [granted,funding,sourceFunding])Object.defineProperty(o,id,{writable:true,enumerable:true,configurable:true,value:0});
   }
-  topology={incoming,edges,groups,edgeGroups};connectedPowerTopology.set(links,topology);
+  granted[id]=0;funding[id]=Object.create(null);sourceFunding[id]=Object.create(null);
  }
- const {incoming,edges,groups,edgeGroups}=topology,left=edges.map(l=>l.cap==null?Infinity:positive(l.cap)),efficiencies=edges.map(l=>l.efficiency==null?1:Number.isFinite(l.efficiency)&&l.efficiency>0&&l.efficiency<=1?l.efficiency:0),groupLeft=groups.map(indices=>Math.min(...indices.map(i=>edges[i].groupCap==null?left[i]:positive(edges[i].groupCap)))),edgeInput=new Float64Array(edges.length),edgeOutput=new Float64Array(edges.length),edgeHeat=new Float64Array(edges.length),edgeByKind=edges.map(()=>Object.create(null)),edgeByConsumer=edges.map(()=>Object.create(null)),P=source.reduce((a,s)=>a+s.powerW,0);
+ for(let i=0;i<source.length;i++){const s=source[i];s.engineLimit=engineFraction==null?null:s.limit*engineFraction;s.engineLeft=s.engineLimit;s.engineUsed=0;if(!sourceAt.has(s.id))sourceAt.set(s.id,[]);sourceAt.get(s.id).push(i);domain[s.domain||'main']=(domain[s.domain||'main']||0)+s.left;}
+ const topology=powerTopology(links),{incoming,edges,groups,edgeGroups}=topology;
+ // Scratch belongs to this invocation until the ledger is complete. A nested solve
+ // gets its own arrays. Nothing returned below aliases these running totals.
+ const work=topology.spare||powerScratch(edges.length,groups.length);
+ topology.spare=null;
+ const {left,efficiencies,groupLeft,edgeInput,edgeOutput,edgeHeat,edgeDemand,groupDemand,offers}=work;
+ edgeInput.fill(0);edgeOutput.fill(0);edgeHeat.fill(0);groupLeft.fill(Infinity);
+ for(let i=0;i<edges.length;i++){
+  const l=edges[i],gi=edgeGroups[i];
+  left[i]=l.cap==null?Infinity:positive(l.cap);
+  efficiencies[i]=l.efficiency==null?1:Number.isFinite(l.efficiency)&&l.efficiency>0&&l.efficiency<=1?l.efficiency:0;
+  if(gi>=0)groupLeft[gi]=Math.min(groupLeft[gi],l.groupCap==null?left[i]:positive(l.groupCap));
+ }
+ const edgeByKind=new Array(edges.length),edgeByConsumer=new Array(edges.length),sourceDemand=new Float64Array(source.length),P=source.reduce((a,s)=>a+s.powerW,0);
  // Requests and grants are received watts. Each upstream edge and source
  // supplies the larger input needed to cover all downstream electrical loss.
  const available=(s,kind)=>kind==='engines'&&s.engineLeft!=null?Math.min(s.left,s.engineLeft):s.left;
@@ -14499,6 +14617,20 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
   let si=-1,path=[];
   if(!links.length)si=source.findIndex(s=>available(s,load.kind)>epsilon&&(s.domain||'main')===(load.domain||'main'));
   else if(load.port){
+   const feeds=incoming.get(load.port);
+   if(source.length===1&&feeds?.length===1&&load.port!==source[0].id){
+    const e=feeds[0],gi=edgeGroups[e],eff=efficiencies[e];
+    if(!(left[e]>epsilon)||!(eff>0)||gi>=0&&!(groupLeft[gi]>epsilon))return null;
+    if(edges[e].from===source[0].id){
+     if(!(available(source[0],load.kind)>epsilon))return null;
+     let r=topology.direct[e];
+     if(!r||r.eff!==eff){
+      const scale=1/eff;if(!Number.isFinite(scale))return null;
+      topology.direct[e]=r={si:0,eff,flow:[{e,inputScale:scale,outputScale:1}],sourceScale:scale,groupScales:gi<0?NO_MODULES:[[gi,scale]]};
+     }
+     return r;
+    }
+   }
    const queue=[load.port],seen=new Set(queue),previous=new Map();
    for(let q=0;q<queue.length&&si<0;q++){
     const node=queue[q],ids=sourceAt.get(node)||[];si=ids.find(i=>available(source[i],load.kind)>epsilon)??-1;
@@ -14523,11 +14655,11 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
   // Proportional rounds spend source, conductor and shared circuit budgets
   // in sent watts. A shared group is charged only once per actual path.
   for(let round=0;round<Math.max(16,source.length+edges.length);round++){
-   const offers=[],edgeDemand=new Float64Array(edges.length),groupDemand=new Float64Array(groups.length),sourceDemand=new Float64Array(source.length);
+   offers.length=0;edgeDemand.fill(0);groupDemand.fill(0);sourceDemand.fill(0);
    for(const l of selected){
     const need=Math.max(0,positive(stage<2?l.upToW?.[stage]:l.requestedInputW)-(granted[l.id]||0)),r=need>total*1e-12&&kindLeft>total*1e-12?route(l,Math.max(1e-12,total*1e-12)):null;
     if(!r||!Number.isFinite(need*r.sourceScale))continue;
-    offers.push({l,need,...r});
+    offers.push({l,need,si:r.si,sourceScale:r.sourceScale,flow:r.flow,groupScales:r.groupScales,fed:0});
    }
    // All engines share each reactor's sent-watt budget. Physical allocation
    // weights divide it without multiplying a throttle command by engine count.
@@ -14555,7 +14687,7 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
     for(const f of r.flow){
      const inputW=r.fed*f.inputScale,outputW=r.fed*f.outputScale,heatW=Math.max(0,inputW-outputW),e=f.e;
      left[e]=Math.max(0,left[e]-inputW);edgeInput[e]+=inputW;edgeOutput[e]+=outputW;edgeHeat[e]+=heatW;
-     if(heatW>0){edgeByKind[e][r.l.kind]=(edgeByKind[e][r.l.kind]||0)+heatW;edgeByConsumer[e][r.l.id]=(edgeByConsumer[e][r.l.id]||0)+heatW;}
+     if(heatW>0){edgeByKind[e]??=Object.create(null);edgeByConsumer[e]??=Object.create(null);edgeByKind[e][r.l.kind]=(edgeByKind[e][r.l.kind]||0)+heatW;edgeByConsumer[e][r.l.id]=(edgeByConsumer[e][r.l.id]||0)+heatW;}
     }
     for(const [gi,scale]of r.groupScales)groupLeft[gi]=Math.max(0,groupLeft[gi]-r.fed*scale);
     granted[r.l.id]=(granted[r.l.id]||0)+r.fed;funding[r.l.id][s.id]=(funding[r.l.id][s.id]||0)+r.fed;sourceFunding[r.l.id][s.id]=(sourceFunding[r.l.id][s.id]||0)+sent;moved+=r.fed;
@@ -14564,7 +14696,12 @@ function allocateConnectedPower({sources=[],links=[],loads=[],mode='balanced',en
   }
  }
  const byKind={engines:0,shields:0,weapons:0,fixed:0,cooling:0};for(const l of loads)byKind[l.kind]=(byKind[l.kind]||0)+(granted[l.id]||0);
- const delivered=Object.values(byKind).reduce((a,b)=>a+b,0),draw=source.reduce((n,s)=>n+s.used,0),feedLossW=edgeHeat.reduce((a,b)=>a+b,0),edgeLosses=edges.flatMap((l,i)=>edgeHeat[i]>0?[{edgeIndex:i,routeId:l.routeId??null,from:l.from,to:l.to,efficiency:efficiencies[i],inputW:edgeInput[i],outputW:edgeOutput[i],heatW:edgeHeat[i],byKind:edgeByKind[i],byConsumer:edgeByConsumer[i]}]:[]);
+ const delivered=Object.values(byKind).reduce((a,b)=>a+b,0),draw=source.reduce((n,s)=>n+s.used,0),feedLossW=edgeHeat.reduce((a,b)=>a+b,0),edgeLosses=[];
+ for(let i=0;i<edges.length;i++)if(edgeHeat[i]>0){
+  const l=edges[i];
+  edgeLosses.push({edgeIndex:i,routeId:l.routeId??null,from:l.from,to:l.to,efficiency:efficiencies[i],inputW:edgeInput[i],outputW:edgeOutput[i],heatW:edgeHeat[i],byKind:edgeByKind[i],byConsumer:edgeByConsumer[i]});
+ }
+ offers.length=0;topology.spare=work;
  return {...byKind,granted,funding,sourceFunding,delivered,feedLossW,edgeLosses,consumers:loads.map(l=>({id:l.id,kind:l.kind,grantedInputW:granted[l.id]||0,sourceInputW:Object.values(sourceFunding[l.id]||{}).reduce((a,b)=>a+b,0)})),P,draw,load:P>0?draw/P:0,short:byKind.fixed<loads.filter(l=>l.kind==='fixed').reduce((a,l)=>a+positive(l.requestedInputW),0),sources:source.map(s=>({id:s.id,moduleIndex:s.moduleIndex,reactor:s.reactor,domain:s.domain||'main',availableW:s.limit,drawW:s.used})),...(engineFraction!=null?{engineBudgets:source.map(s=>({sourceId:s.id,limitW:s.engineLimit,drawW:s.engineUsed,remainingW:s.engineLeft}))}:{}),domains:Object.entries(domain).map(([id,availableW])=>({id,availableW,drawW:source.filter(s=>(s.domain||'main')===id).reduce((a,s)=>a+s.used,0)}))};
 }
 function reactorSupplySpecs(specs,sources=[],links=[],mode='propulsion',massKg){
@@ -14599,12 +14736,25 @@ function reactorSupplyProfile(p,refresh=false){
  descriptor.sourceBudgetKey=sourceBudgetKey;
  return {...p,propulsion:descriptor,grid:{...p.grid,powerPaths:links,De:base.reduce((n,c)=>n+c.ratedInputW,0)},motionResistance:previous.conversionModelVersion===ENGINE_CONVERSION_MODEL_VERSION?p.motionResistance:undefined};
 }
+// Only a numerical operating point is shared. Each solve still applies the
+// current limits and the actual grant. Never return a cached object to callers.
+const corePoints=new WeakMap();
+function coreOperatingPoint(original,c,input){
+ const normal=engineOperatingVolume(c)*PROPULSION.referenceInputDensity,k=engineShaftCoefficient(c),prev=corePoints.get(original);
+ if(prev&&Object.is(prev.input,input)&&Object.is(prev.normal,normal)&&Object.is(prev.k,k)&&prev.valid===c.valid&&prev.heat===ENGINE_HEAT_CURVE.k&&prev.max===ENGINE_HEAT_CURVE.max)return prev.point;
+ const point=engineOperatingPoint(c,input);
+ corePoints.set(original,{input,normal,k,valid:c.valid,heat:ENGINE_HEAT_CURVE.k,max:ENGINE_HEAT_CURVE.max,point});
+ return point;
+}
 function solveCorePropulsion(profile,context={}){
- const state=id=>context.states instanceof Map?context.states.get(id)||{}:context.states?.[id]||{},finiteMass=Number.isFinite(profile.massKg)&&profile.massKg>0,cores=reactorSupplySpecs(profile.cores||[],context.sources||[],context.links||[],context.mode||'balanced',profile.massKg),outlets=profile.engines||[],outletCaps=new Map(),coreStates=Object.create(null);
- for(const e of outlets){const st=state(e.id),healthy=e.available!==false&&e.connected!==false&&e.outletAvailable!==false&&st.available!==false&&st.connected!==false&&st.outletAvailable!==false,damage=Number.isFinite(st.nozzleDamageLimit)?clamp(st.nozzleDamageLimit,0,1):Number.isFinite(st.damageLimit)?clamp(st.damageLimit,0,1):1,shaft=Number.isFinite(st.shaftDamageLimit)?clamp(st.shaftDamageLimit,0,1):1,cap=Number.isFinite(st.shaftCapacityW)?Math.max(0,st.shaftCapacityW):Math.max(0,e.shaftCapacityW||0);outletCaps.set(e.id,healthy?cap*damage*shaft:0);}
- for(const c of cores){const st=state(c.id),capacity=outlets.filter(e=>e.machineryId===c.id).reduce((n,e)=>n+(outletCaps.get(e.id)||0),0);coreStates[c.id]={available:finiteMass&&c.available!==false&&st.available!==false,connected:c.connected!==false&&st.connected!==false,outletAvailable:capacity>0,pathCapacityW:Number.isFinite(c.pathCapacityW)?Math.max(0,c.pathCapacityW):0,usefulPowerCapacityW:capacity,thermalLimit:st.thermalLimit,damageLimit:st.coreDamageLimit??st.damageLimit};}
+ const state=id=>context.states instanceof Map?context.states.get(id)||{}:context.states?.[id]||{},finiteMass=Number.isFinite(profile.massKg)&&profile.massKg>0,cores=reactorSupplySpecs(profile.cores||[],context.sources||[],context.links||[],context.mode||'balanced',profile.massKg),outlets=profile.engines||[],outletCaps=new Map(),coreStates=Object.create(null),outletsByCore=new Map();
+ for(const e of outlets){const st=state(e.id),healthy=e.available!==false&&e.connected!==false&&e.outletAvailable!==false&&st.available!==false&&st.connected!==false&&st.outletAvailable!==false,damage=Number.isFinite(st.nozzleDamageLimit)?clamp(st.nozzleDamageLimit,0,1):Number.isFinite(st.damageLimit)?clamp(st.damageLimit,0,1):1,shaft=Number.isFinite(st.shaftDamageLimit)?clamp(st.shaftDamageLimit,0,1):1,cap=Number.isFinite(st.shaftCapacityW)?Math.max(0,st.shaftCapacityW):Math.max(0,e.shaftCapacityW||0);outletCaps.set(e.id,healthy?cap*damage*shaft:0);
+  if(!outletsByCore.has(e.machineryId))outletsByCore.set(e.machineryId,[]);
+  outletsByCore.get(e.machineryId).push(e);}
+ for(const c of cores){const st=state(c.id),capacity=(outletsByCore.get(c.id)||NO_MODULES).reduce((n,e)=>n+(outletCaps.get(e.id)||0),0);coreStates[c.id]={available:finiteMass&&c.available!==false&&st.available!==false,connected:c.connected!==false&&st.connected!==false,outletAvailable:capacity>0,pathCapacityW:Number.isFinite(c.pathCapacityW)?Math.max(0,c.pathCapacityW):0,usefulPowerCapacityW:capacity,thermalLimit:st.thermalLimit,damageLimit:st.coreDamageLimit??st.damageLimit};}
  const requests=buildPropulsionRequests(cores,coreStates,context.throttle??1),forceBudget=limitPropulsionRequests(requests,propulsionForceLimit(profile)),loads=[...(context.otherLoads||[]),...requests.map(r=>({id:'engine:'+r.id,kind:'engines',port:r.spec.powerNode||'p'+r.id,domain:r.spec.domain||'main',requestedInputW:r.requestedInputW,allocationWeight:engineOperatingVolume(r.spec)}))],power=allocateConnectedPower({sources:context.sources||[],links:context.links||[],loads,engineBudgetFraction:context.throttle??1,weaponBudgetW:context.weaponBudgetW,mode:context.mode||'balanced'}),coreResults=[],engines=[];let totalRequestedInputW=0,totalActualInputW=0,totalThrustN=0,wasteHeatW=0,usefulPropulsionW=0,forceVector=[0,0,0];
- for(const r of requests){const c=r.spec,input=power.granted['engine:'+r.id]||0,point=engineOperatingPoint(c,input),shaft=point.usefulPropulsionW,rows=outlets.filter(e=>e.machineryId===c.id),capacity=rows.reduce((n,e)=>n+(outletCaps.get(e.id)||0),0),heat=point.wasteHeatW;totalRequestedInputW+=r.requestedInputW;totalActualInputW+=point.actualInputW;usefulPropulsionW+=shaft;wasteHeatW+=heat;coreResults.push({id:c.id,heatNode:c.heatNode,requestedInputW:r.requestedInputW,actualInputW:point.actualInputW,wasteHeatW:heat,usefulPropulsionW:shaft,shaftPowerW:shaft,shaftOutputW:shaft,efficiency:point.efficiency,wasteFraction:point.wasteFraction,loadFactor:point.loadFactor,reasons:[...(r.reasons||[]),...(input+r.requestedInputW*1e-12<r.requestedInputW?['power-shortage']:[])]});
+ for(let i=0;i<requests.length;i++){
+  const r=requests[i],c=r.spec,input=power.granted['engine:'+r.id]||0,point=coreOperatingPoint(profile.cores[i],c,input),shaft=point.usefulPropulsionW,rows=outletsByCore.get(c.id)||NO_MODULES,capacity=rows.reduce((n,e)=>n+(outletCaps.get(e.id)||0),0),heat=point.wasteHeatW;totalRequestedInputW+=r.requestedInputW;totalActualInputW+=point.actualInputW;usefulPropulsionW+=shaft;wasteHeatW+=heat;coreResults.push({id:c.id,heatNode:c.heatNode,requestedInputW:r.requestedInputW,actualInputW:point.actualInputW,wasteHeatW:heat,usefulPropulsionW:shaft,shaftPowerW:shaft,shaftOutputW:shaft,efficiency:point.efficiency,wasteFraction:point.wasteFraction,loadFactor:point.loadFactor,reasons:[...(r.reasons||[]),...(input+r.requestedInputW*1e-12<r.requestedInputW?['power-shortage']:[])]});
   for(const e of rows){const cap=outletCaps.get(e.id)||0,share=capacity>0?cap/capacity:0,received=shaft*share,actualInputW=point.actualInputW*share,actualThrustN=received/(point.shaftWattsPerNewton||1),direction=Array.isArray(e.direction)&&len(e.direction)>0?norm(e.direction):[0,0,0];totalThrustN+=actualThrustN;forceVector=add(forceVector,mul(direction,actualThrustN));engines.push({id:e.id,machineryId:c.id,coreId:c.id,requestedInputW:r.requestedInputW*share,actualInputW,shaftPowerW:received,shaftReceivedW:received,actualThrustN,wasteHeatW:heat*share,efficiency:point.efficiency,loadFactor:point.loadFactor,direction,reasons:[...(!cap?['drive-path-blocked']:[]),...(input+r.requestedInputW*1e-12<r.requestedInputW?['power-shortage']:[])]});}}
  const accelerationVector=finiteMass?mul(forceVector,1/profile.massKg):[0,0,0],freeAccelerationMps2=len(accelerationVector),ratedThrustN=profile.inputModelVersion===ENGINE_INPUT_MODEL_VERSION?profile.ratedThrustN||0:cores.reduce((n,c)=>n+c.ratedThrustN,0),actual=freeAccelerationMps2;
  return {version:2,...(Number.isFinite(profile.accelerationLimitMps2)?{accelerationLimitMps2:Math.max(0,profile.accelerationLimitMps2)}:{}),...(Number.isFinite(profile.structuralAccelerationLimitMps2)?{structuralAccelerationLimitMps2:Math.max(0,profile.structuralAccelerationLimitMps2),inertialFactor:Number.isFinite(profile.inertialFactor)?clamp(profile.inertialFactor,0,1):1}:{}),cores:coreResults,engines,totalRequestedInputW,totalActualInputW,totalThrustN,wasteHeatW,usefulPropulsionW,forceVector,accelerationVector,freeAccelerationMps2,valid:finiteMass,ratedInputW:cores.reduce((n,c)=>n+c.ratedInputW,0),ratedThrustN,ratedAccelMps2:profile.ratedAccelMps2||0,actualInputW:totalActualInputW,actualThrustN:totalThrustN,actualAccelMps2:actual,accelerationMps2:actual,cappedAccelerationMps2:actual,structuralForceLimitN:forceBudget.forceLimitN,structuralInputLimited:forceBudget.inputLimited,outputRatio:ratedThrustN>0?clamp(totalThrustN/ratedThrustN,0,1):0,power};
@@ -14664,7 +14814,7 @@ const WEAPON_FEED_WEIGHT=new WeakMap();
 function weaponFeedWeightK(mods){if(!Array.isArray(mods))return 0;if(WEAPON_FEED_WEIGHT.has(mods))return WEAPON_FEED_WEIGHT.get(mods);let J=0,W=0;for(const m of mods)if(m.k==='weapon'&&m.weaponFeedJ>0){J+=m.weaponFeedJ;W+=Math.max(0,m.weaponPowerW||0);}const k=J>0&&W>0?W/J:0;WEAPON_FEED_WEIGHT.set(mods,k);return k;}
 function shipPowerLoads(u,want={}){
  const p=u.p,g=p.grid||{},mods=p.modules||[],loads=[],add=(kind,total,rows)=>{if(!(total>0))return;const all=rows.reduce((a,r)=>a+Math.max(0,r.weight||0),0);if(!rows.length){loads.push({id:kind,kind,domain:'main',requestedInputW:total});return;}for(const r of rows)loads.push({id:kind+':'+r.id,kind,port:r.port,domain:r.domain||'main',requestedInputW:total*Math.max(0,r.weight||0)/Math.max(1e-30,all)});};
- const feedK=weaponFeedWeightK(mods),rows=kind=>mods.map((m,i)=>({m,i})).filter(x=>x.m.k===kind).map(({m,i})=>({id:i,port:m.port||(m.part!=null?'p'+m.part:m.fit!=null?'f'+m.fit:null),domain:m.domain||'main',weight:Math.max(0,kind==='weapon'&&m.weaponFeedJ>0&&feedK>0?m.weaponFeedJ*feedK/* stage 1b: a fed gun by the input of its volley */:kind==='weapon'&&Number.isFinite(m.weaponPowerW)?m.weaponPowerW:(m.share??m.size??1))*(powerFactor(u,kind,i)>0?1:0)}));
+ const domainsUp=new Map(),feedK=weaponFeedWeightK(mods),rows=kind=>modulesOfKind(mods,kind).map(i=>{const m=mods[i];return {id:i,port:m.port||(m.part!=null?'p'+m.part:m.fit!=null?'f'+m.fit:null),domain:m.domain||'main',weight:Math.max(0,kind==='weapon'&&m.weaponFeedJ>0&&feedK>0?m.weaponFeedJ*feedK/* stage 1b: a fed gun by the input of its volley */:kind==='weapon'&&Number.isFinite(m.weaponPowerW)?m.weaponPowerW:(m.share??m.size??1))*(powerFactor(u,kind,i,domainsUp)>0?1:0)};});
  const H=heatProfile(p),demand=coolingDemandW(u,H,want),coolers=(H?.dis||[]).map((d,j)=>({d,W:demand[j]})).filter(({d,W})=>d.power>0&&d.m>=0&&W>0),cooling=coolers.reduce((n,c)=>n+c.W,0),coolingRows=coolers.map(({d,W})=>({id:d.id||d.m,port:d.id||mods[d.m]?.port||(mods[d.m]?.part!=null?'p'+mods[d.m].part:null),domain:mods[d.m]?.domain||'main',weight:W}));
  {// 2026-12-05 physics review: every fixed row asks for its whole share; what the idle thrusters do not draw is taken from the
   // services' common row ('hotel', where the thrusters are counted), and from the other rows only if that row is too small.
@@ -14797,7 +14947,7 @@ function allocateShipPower(u,s={},want={},dt=0,mode='balanced'){
  for(const loss of power.edgeLosses||[])for(const id in loss.byConsumer){const heatW=loss.byConsumer[id],rows=heatW>0?feedLosses.get(id):null;if(rows)rows.push({routeId:loss.routeId,heatW});}
  const got={engines:power.engines,shields:power.shields,weapons:power.weapons,draw:power.draw,load:power.load,fixedGranted:power.fixed,coolingGranted:power.cooling,coolingInputs:coolingLoads.map(l=>({id:l.port||l.id,W:power.granted[l.id]||0,sourceInputs:(power.sourceFunding||power.funding)[l.id],feedLosses:feedLosses.get(l.id)})),propulsion,domains:power.domains};
  const cooling=coolingPowerReserve(u,got,g,dt,P);propulsion.motionScale=Number.isFinite(want.motionScale)&&want.motionScale>0?want.motionScale:FLEET_RULES.accelScale;propulsion.throttleAsked=Math.max(0,want.throttle??u.maneuver??0);u.propulsion=propulsion;u.engF=propulsion.outputRatio;u.shF=g.Ds>0?got.shields/(g.Ds*Math.max(1e-30,s.shield??1)):0;u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.pw={policy:FLIGHT_POWER_POLICY.id/* the flight policy's record (the shield step reads it); craft and ships share this order (2026-12-16 J12-c-0 第2弾, user「全部『兵装が先』」); CRAFT_FLIGHT_POWER_POLICY stays registered only so an old saved mode still reads */,policyVersion:FLIGHT_POWER_POLICY.version,requestedShieldRechargeW:want.requestedShieldRechargeW,shieldHeadroomFraction:want.shieldHeadroomFraction,requestedWeaponChargeW:want.requestedWeaponChargeW,requestedWeaponFireW:want.requestedWeaponFireW,activeWeaponFire:want.activeWeaponFire,activeCombatPower:want.activeCombatPower,P,fixed:power.fixed+cooling.draw,fixedFed:(ask=>ask>0?clamp((power.fixed-(u.p.gravityWell?wellGrantW(power.granted):0))/ask,0,1):1)(otherLoads.reduce((n,l)=>n+(l.kind==='fixed'&&!l.id.startsWith('fixed:well:')/* a gravity well is not one of the services */?Math.max(0,l.requestedInputW||0):0),0))/* 2026-12-26 the share of what the services and the thrusters asked for that they got */,coolingReserved:cooling.reserved,cooling:cooling.draw,coolingSource:cooling.sourceDraw??cooling.draw,drawNonCooling:got.draw,draw:got.draw+(cooling.sourceDraw??cooling.draw),eng:got.engines,sh:got.shields,wpn:got.weapons,wantEng:propulsion.totalRequestedInputW,wantSh:want.shields||0,wantWpn:want.weapons||0,domains:power.domains};
- if(dt>0){const c=h?.cooling,sourceJ=(got.coolingInputs||[]).reduce((n,q)=>n+reactorSourceEnergyJ(power.sources,Object.fromEntries(Object.entries(q.sourceInputs||{}).map(([id,W])=>[id,W*dt]))),0);if(sourceJ>0){const f=shipFuelState(u),previous=f.reservations.cooling;shipFuelReserveGeneration(u,'cooling',(previous?.generatedElectricalJ||0)+sourceJ,(previous?.reactorConversionHeatJ||0)+sourceJ*plantWasteK(p));}}
+ if(dt>0){const sourceJ=coolingSourceEnergy(power.sources,got.coolingInputs,dt);if(sourceJ>0){const f=shipFuelState(u),previous=f.reservations.cooling;shipFuelReserveGeneration(u,'cooling',(previous?.generatedElectricalJ||0)+sourceJ,(previous?.reactorConversionHeatJ||0)+sourceJ*plantWasteK(p));}}
  u.pw.weaponInputs=Object.fromEntries(otherLoads.filter(l=>l.kind==='weapons').map(l=>[l.id.slice('weapons:'.length),power.granted[l.id]||0]));u.pw.weaponInputRemainingJ=Object.fromEntries(Object.entries(u.pw.weaponInputs).map(([mi,W])=>[mi,W*Math.max(0,dt)]));
  if(!want.deferHeat)heatAccrue(u,got,cooling.fixed,dt);return {got,P,propulsion,cooling};
 }
@@ -15907,10 +16057,10 @@ function fleetArc(u,target,rates){const dx=target.pos[0]-u.pos[0],dy=target.pos[
 const FLEET_SYS_KINDS=['reactor','shield','engine','weapon','launcher','hangar','battery','fire','automation','circuit','sensor','hyper'],fleetSysIndex=new WeakMap();
 function fleetSysIdx(mods){let x=fleetSysIndex.get(mods);if(x)return x;x={kinds:FLEET_SYS_KINDS.map(k=>{const idx=[],sh=[];mods.forEach((m,i)=>{if(m.k===k){idx.push(i);sh.push(m.share);}});return {k,idx:Int32Array.from(idx),sh:Float64Array.from(sh)};}),bridge:Int32Array.from(mods.flatMap((m,i)=>m.k==='bridge'?[i]:[]))};fleetSysIndex.set(mods,x);return x;}
 function fleetSystems(u,opts){
- const mods=u.p.modules||[],um=u.mods||[],X=fleetSysIdx(mods),out={};
+ const mods=u.p.modules||[],um=u.mods||[],X=fleetSysIdx(mods),out={},domainsUp=new Map();
  for(const {k,idx,sh} of X.kinds){if(!idx.length){out[k]=1;continue;}let s=0;for(let j=0;j<idx.length;j++){const v=um[idx[j]];if(v>0)s+=sh[j]*v;}out[k]=clamp(s,0,1);}
  let br=!X.bridge.length;for(let j=0;j<X.bridge.length&&!br;j++)if(um[X.bridge[j]]>0)br=true;
- /* opts.skipPower: what stands, as if the plant were running (for a disabling reason other than power loss) */if(!opts?.skipPower)for(const k of FLEET_SYS_KINDS)if(k!=='reactor')out[k]*=powerFactor(u,k);/* 2026-11-26 the ion rounds' cut of the fixed loads went with the ion rule (ION_RULE) *//* v30 ion warheads: the guns', the shield's and the engines' power is cut where it is delivered (ionPowerCut); the systems on fixed loads (launchers, hangars, batteries, fire control, automation, sensors, hyperdrive) work that share less while the cut lasts (user decision 2026-11-19「固定負荷も切る」) */
+ /* opts.skipPower: what stands, as if the plant were running (for a disabling reason other than power loss) */if(!opts?.skipPower)for(const k of FLEET_SYS_KINDS)if(k!=='reactor')out[k]*=powerFactor(u,k,undefined,domainsUp);/* 2026-11-26 the ion rounds' cut of the fixed loads went with the ion rule (ION_RULE) *//* v30 ion warheads: the guns', the shield's and the engines' power is cut where it is delivered (ionPowerCut); the systems on fixed loads (launchers, hangars, batteries, fire control, automation, sensors, hyperdrive) work that share less while the cut lasts (user decision 2026-11-19「固定負荷も切る」) */
  if(!opts?.skipPower&&u.p.grid?.domains?.length){const domains=u.p.grid.domains,total=domains.reduce((a,d)=>a+(d.P||0),0);out.reactor=total>0?clamp(domains.reduce((a,d)=>a+powerDomainWatts(u,d.id,true),0)/total,0,1):0;}
  out.bridge=br;out.hasReactor=X.kinds[0].idx.length>0;out.hasBridge=X.bridge.length>0;if(out.hasBridge&&!br)out.fire=0;/* v30 no directed fire without a bridge */return out;
 }
@@ -26192,6 +26342,20 @@ function shipFuelAccrueGeneration(u,generatedElectricalJ,reactorConversionHeatJ,
  if(f.capacityKnown){f.remainingKg=Math.max(0,f.capacityJ-f.fuelEnergyJ)/f.specificEnergyJPerKg;f.overdrawJ=Math.max(0,f.fuelEnergyJ-f.capacityJ);}
  return f.last={kind,generatedElectricalJ:generatedJ,reactorConversionHeatJ:heatJ,fuelEnergyJ:fuelJ,consumedKg:f.specificEnergyJPerKg>0?fuelJ/f.specificEnergyJPerKg:0,overdrawJ:f.overdrawJ};
 }
+// Convert each port to joules separately, preserving both summation orders.
+function coolingSourceEnergy(sources,inputs,dt){
+ const byId=new Map(sources.map(s=>[s.id,s]));
+ let total=0;
+ for(const q of inputs){
+  let port=0;
+  for(const id in q.sourceInputs){
+   const J=q.sourceInputs[id]*dt;
+   if(Number.isFinite(J)&&J>0&&byId.get(id)?.reactor!==false)port+=J;
+  }
+  total+=port;
+ }
+ return total;
+}
 function reactorSourceEnergyJ(sources,sourceFundingJ){
  const byId=new Map((sources||[]).map(s=>[s.id,s]));let generatedElectricalJ=0;
  for(const [id,J]of Object.entries(sourceFundingJ||{}))if(Number.isFinite(J)&&J>0&&byId.get(id)?.reactor!==false)generatedElectricalJ+=J;
@@ -26441,8 +26605,8 @@ function heatConverterCaps(u,H){
 }
 // The rejection the converters give when their cooling is powered (W): heatConverterCaps with the cooling power factor, not the
 // reservation of the last heat solve (that follows the heat made). Offline: 0.
-function heatDeliverableRejectionW(u){const H=heatProfile(u?.p),h=u?.ht;if(!H||h&&h.online===false)return 0;const {cap}=heatConverterCaps(u,H);
- return H.dis.reduce((n,d,i)=>n+cap[i]*(d.power>0?(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal')):1),0);}
+function heatDeliverableRejectionW(u){const H=heatProfile(u?.p),h=u?.ht;if(!H||h&&h.online===false)return 0;const {cap}=heatConverterCaps(u,H),domainsUp=new Map();
+ return H.dis.reduce((n,d,i)=>n+cap[i]*(d.power>0?(d.m>=0?powerFactor(u,'cooling',d.m,domainsUp):powerFactor(u,'source-terminal')):1),0);}
 // 2026-12-11 #100 b (user「直して」): the rejection the next heat solve will give, read between solves. The solve powers each converter by
 // the cooling reserved over its interval (h.cooling.reserveByNodeJ / reserveJ over h.elapsed), so the governor and balanced running read
 // the same figure instead of h.cap, the last solve's: heat is solved every HEAT.dt, and after a coast h.cap still held the coast's small
@@ -26454,9 +26618,9 @@ function heatReservedRejectionW(u,stepS=0,stepOnly=false){
  const el=Math.max(0,h.elapsed||0)+Math.max(0,stepS||0)/* a step whose reservation is booked and not yet counted in h.elapsed (heatRunThrottle, inside the power step) */,c=h.cooling;
  // stepOnly: the reservation of the step just made (c.stepW, c.stepByNodeW), for comparing that step's heat; the solve itself takes the interval's mean.
  const step=stepOnly&&c&&Number.isFinite(c.stepW);if(!step&&(!(el>0)||!c||!(c.reserveJ>0)))return h.cap??swRatedRejectionW(u);
- const {cap}=heatConverterCaps(u,H),rated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=step?Math.max(0,c.stepW):Math.max(0,c.reserveJ||0)/el,reserve=step?c.stepByNodeW:c.reserveByNodeJ,per=step?1:el;
+ const {cap}=heatConverterCaps(u,H),domainsUp=new Map(),rated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=step?Math.max(0,c.stepW):Math.max(0,c.reserveJ||0)/el,reserve=step?c.stepByNodeW:c.reserveByNodeJ,per=step?1:el;
  return H.dis.reduce((n,d,i)=>{if(!(d.power>0))return n+cap[i];const node=heatCoolingNode(u,d),local=reserve&&node&&(Object.hasOwn(reserve,node)||!Object.hasOwn(reserve,'cooling'))?Math.max(0,reserve[node]||0)/per:null;
-  return n+cap[i]*(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,rated):local/d.power,0,1);},0);
+  return n+cap[i]*(d.m>=0?powerFactor(u,'cooling',d.m,domainsUp):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,rated):local/d.power,0,1);},0);
 }
 function heatTick(ctx,u,dt,interval=null){
  if(interval==null)gunsCoolStep(u,dt,ctx?.time,!!ctx?.calm);
@@ -26472,9 +26636,9 @@ function heatTick(ctx,u,dt,interval=null){
  const n=H.src.length,mods=u.mods||[],gen=new Array(n).fill(0),weights={};for(const s of H.src)weights[s.k]=(weights[s.k]||0)+Math.max(0,s.sh??1);
  for(let i=0;i<n;i++){const s=H.src[i],local=s.k==='engine'?h.engineE:s.k==='reactor'?h.reactorE:s.k==='feed'?h.feedE:null;gen[i]=s.k==='sw'?Math.max(0,h.esw[s.sw]||0)/T:Math.max(0,local?.[i]||0)/T+Math.max(0,h.e[s.k]||0)/T*Math.max(0,s.sh??1)/Math.max(1e-30,weights[s.k]);}
  const allPending=Object.values(h.e).reduce((a,J)=>a+Math.max(0,J||0),0)+[h.engineE,h.reactorE,h.feedE,h.esw].reduce((a,row)=>a+row.reduce((b,J)=>b+Math.max(0,J||0),0),0),assigned=gen.reduce((a,W)=>a+W,0)*T,unassigned=Math.max(0,allPending-assigned);
- const {em,fd,cap}=heatConverterCaps(u,H);
+ const {em,fd,cap}=heatConverterCaps(u,H),domainsUp=new Map();
  const cooling=h.cooling,coolingRated=coolingDemandW(u,H).reduce((a,W)=>a+W,0),reservedW=cooling?Math.max(0,cooling.reserveJ||0)/T:0,coolingNode=d=>heatCoolingNode(u,d)/* one rule with heatReservedRejectionW */;
- for(let i=0;i<H.dis.length;i++){const d=H.dis[i];if(d.power>0){const node=coolingNode(d),reserve=cooling?.reserveByNodeJ,local=reserve&&node&&(Object.hasOwn(reserve,node)||!Object.hasOwn(reserve,'cooling'))?Math.max(0,reserve[node]||0)/T:null;cap[i]*=(h.online?1:0)*(d.m>=0?powerFactor(u,'cooling',d.m):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,coolingRated):local/d.power,0,1);}}
+ for(let i=0;i<H.dis.length;i++){const d=H.dis[i];if(d.power>0){const node=coolingNode(d),reserve=cooling?.reserveByNodeJ,local=reserve&&node&&(Object.hasOwn(reserve,node)||!Object.hasOwn(reserve,'cooling'))?Math.max(0,reserve[node]||0)/T:null;cap[i]*=(h.online?1:0)*(d.m>=0?powerFactor(u,'cooling',d.m,domainsUp):powerFactor(u,'source-terminal'))*clamp(local==null?reservedW/Math.max(1e-30,coolingRated):local/d.power,0,1);}}
  // Heat moves inside the ship for free in this aggregate model, but only final
  // exterior rejection (r.used) reduces Q. What the sources make now goes through
  // their finite installed paths; the common stored heat (offered at qJ/drainS)
@@ -28322,7 +28486,7 @@ for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIG
 deriveAntiAir();
 initializePlacementCapabilities();
 takeOutShapeGuns();
-return {realBolt,SKY_SHOT,skyShotScale,skyShotAim,skyShotGuns,skyShotKey,skyShotSpread,skyShotFall,skyShotFire,PD_STORE,pdStoreTT,pdStoreM3,mooringTop,gateFigures,gateHas,gateLeaves,MOOR,mooringList,mooringSeat,mooringClear,GATE,gateDeviceW,gatePowerW,gateFaces,gateDoor,doorAt,doorStop,dishFocus,dishParameters,gateFits,gateMouth,gateDevices,planetShieldNew,PLANET_SHIELD,planetShieldSource,planetShieldStrike,planetShieldNeed,planetShieldRefill,planetShieldLower,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldGap,planetShieldUp,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,mooringPlan,portMoorSeats,portTakes,portMoorArrive,portMoorStep,PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,craftHitChance,CRAFT_FIELD,craftFieldHit,craftFieldHits,hatchGunFire,RAIL_COOL,RAIL_KICK,gunChargeShare,gunBarrelStep,gunSteadyShare,RAIL_VACUUM,railAir,railWorth,railBackS,shotHeatStep,shotHeatLock,shotHeatRoom,shotHeatWait,gunsCoolStep,gunShotHeat,gunHot,gunHotWait,gunShotRoom,rockStep,rockAim,rockPace,shellCharge,kickShare,shellThrow,LOB_MOUNT,SHELL_AIR,shellCd,shellDrag,shellBySize,shellFly,shellReach,shellSpeed,shellLay,shellStrike,surfaceKeep,DECK_OPS,DECK_RUN,deckRun,deckClimb,deckBays,deckIn,deckOut,deckDir,bayTurn,deckRows,deckPlace,deckWay,deckLanes,mouthSize,mouthUp,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,fleetPdMounted,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,packFaces,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {realBolt,SKY_SHOT,skyShotScale,skyShotAim,skyShotGuns,skyShotKey,skyShotSpread,skyShotFall,skyShotFire,PD_STORE,pdStoreTT,pdStoreM3,mooringTop,gateFigures,gateHas,gateLeaves,MOOR,mooringList,mooringSeat,mooringClear,GATE,gateDeviceW,gatePowerW,gateFaces,gateDoor,doorAt,doorStop,dishFocus,dishParameters,gateFits,gateMouth,gateDevices,planetShieldNew,PLANET_SHIELD,planetShieldSource,planetShieldStrike,planetShieldNeed,planetShieldRefill,planetShieldLower,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldGap,planetShieldUp,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,mooringPlan,portMoorSeats,portTakes,portMoorArrive,portMoorStep,PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,craftHitChance,CRAFT_FIELD,craftFieldHit,craftFieldHits,hatchGunFire,RAIL_COOL,RAIL_KICK,gunChargeShare,gunBarrelStep,gunSteadyShare,RAIL_VACUUM,railAir,railWorth,railBackS,shotHeatStep,shotHeatLock,shotHeatRoom,shotHeatWait,gunsCoolStep,gunShotHeat,gunHot,gunHotWait,gunShotRoom,rockStep,rockAim,rockPace,shellCharge,kickShare,shellThrow,LOB_MOUNT,SHELL_AIR,shellCd,shellDrag,shellBySize,shellFly,shellReach,shellSpeed,shellLay,shellStrike,surfaceKeep,DECK_OPS,DECK_RUN,deckRun,deckClimb,deckBays,deckIn,deckOut,deckDir,bayTurn,deckRows,deckPlace,deckWay,deckLanes,mouthSize,mouthUp,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,fleetPdMounted,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,packFaces,fleetWarmHulls,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  ASTERN, asternShare, asternLimit, goesAstern, gunReachM, gunRulesSpread, gunsFar, gunsFarAnew, farRounds, GUN_REACH, GUN_TRACK_S, fleetGroupFight, fightLosing, fightOpens, backingYaw, sideThrustAccel, sideWay, sideStep, sideLeft,
  withHeldTexts, gunsFed, cleanHatchChamfer, setHatchChamfer, hatchChamferAxes, chamferedOpening, openingChamfered, openingEdge, openingOutline, openingFaces, openingFill, openingSquare,hangarLinks,SCALED_GUN_KEYS,BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
@@ -30467,6 +30631,7 @@ function createWorld(opts) {
  skyShieldInit(w);/* 2026-12-27 */doorInit(w);/* 2026-12-28 */
  if (w.siege) siegeStart(w);
  if (w.skyShields) skyShieldClear(w);
+ C.fleetWarmHulls(w.units.values());
  if (w.rockOpt) for (const x of sector.systems) rocksOf(w, x.id);/* at once, with the ships where they start: not when somebody first looks */
  return w;
 }
