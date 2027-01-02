@@ -16903,9 +16903,16 @@ function spaceMountById(mounts,id){let x=spaceMountIndex.get(mounts);if(!x||x.le
 const spaceSkyPlace=(id,pos)=>({id,sky:true,pos,yaw:0,p:{len:0,width:0,height:0},mods:[]});
 function spaceSkyMark(u){const g=u.groundFire,W=trial.rts?.w;if(g&&u.fireMission&&W&&W.time-g.t<20)return spaceSkyPlace('ground',g.at);/* 2026-12-28 the place on the ground it fires at (Ground.askTick) */return typeof u.firingAt==='string'&&u.firingAt.startsWith('sky:')&&u._skyAim?.at?spaceSkyPlace(u.firingAt,u._skyAim.at):undefined;}
 function spaceAimWorld(a,t){const w=spaceWorld(t);return t.p?.hf&&C.hullAim?hullAimAt(t,w,t.manual&&trial.R||spaceRotU(trial.battle.E,t),spaceWorld(a)):w;}
+const spaceFlakAim=new WeakMap();
 function spaceSurfaceTurrets(a,target){
  if(!a.p?.surface)return undefined;const asset=a.key===trial.asset?.key?trial.asset:(typeof flightAsset==='function'?flightAsset(a.key):fleet.assets.get(a.key));if(!asset?.geometry?.turrets)return undefined;
- return asset.geometry.turrets.filter(t=>t.mesh).flatMap(rest=>{const mount=spaceMountById(a.p.surface.mounts,rest.id),shut=rest.setIn&&!(Gfx.gunDoorOpening(a,asset.geometry.gunDoors?.find(d=>d.id===rest.id)||{n:rest.mount})>=.75)/* 2026-12-30 behind its door it looks straight out */,p=mount&&!shut?spaceSurfaceTurretPose(a,target,rest,mount,asset):rest.authored?{mesh:rest.mesh,pivot:rest.pivot,restPivot:rest.authored.elevationPivot,rot:[1,0,0,0,1,0,0,0,1],bodyMesh:rest.bodyMesh,bodyPivot:rest.bodyPivot,bodyRestPivot:rest.authored.yawPivot,bodyRot:[1,0,0,0,1,0,0,0,1],...(rest.baseMesh?{baseMesh:rest.baseMesh,basePivot:rest.basePivot,baseRot:[1,0,0,0,1,0,0,0,1]}:{})}:{mesh:rest.mesh,pivot:rest.pivot,rot:[1,0,0,0,1,0,0,0,1]};return p.authored||p.bodyMesh||p.baseMesh||rest.authored?[...(p.baseMesh?[{mesh:p.baseMesh,pivot:p.basePivot,restPivot:p.bodyRestPivot,rot:p.baseRot}]:[]),...(p.bodyMesh?[{mesh:p.bodyMesh,pivot:p.bodyPivot,restPivot:p.bodyRestPivot,rot:p.bodyRot}]:[]),{mesh:p.mesh,pivot:p.pivot,restPivot:p.restPivot,rot:p.rot}]:[p];});
+ const shot=a.flakLast;
+ let flak=shot&&spaceFlakAim.get(shot);
+ if(shot&&!flak){
+  flak=new Map();spaceFlakAim.set(shot,flak);
+  for(const c of shot.cells)flak.set(c.fit,{pos:c.to,velocity:[0,0,0],p:{}});
+ }
+ return asset.geometry.turrets.filter(t=>t.mesh).flatMap(rest=>{const mount=spaceMountById(a.p.surface.mounts,rest.id),shut=rest.setIn&&!(Gfx.gunDoorOpening(a,asset.geometry.gunDoors?.find(d=>d.id===rest.id)||{n:rest.mount})>=.75)/* 2026-12-30 behind its door it looks straight out */,p=mount&&!shut?spaceSurfaceTurretPose(a,flak?.get(rest.id)||target,rest,mount,asset):rest.authored?{mesh:rest.mesh,pivot:rest.pivot,restPivot:rest.authored.elevationPivot,rot:[1,0,0,0,1,0,0,0,1],bodyMesh:rest.bodyMesh,bodyPivot:rest.bodyPivot,bodyRestPivot:rest.authored.yawPivot,bodyRot:[1,0,0,0,1,0,0,0,1],...(rest.baseMesh?{baseMesh:rest.baseMesh,basePivot:rest.basePivot,baseRot:[1,0,0,0,1,0,0,0,1]}:{})}:{mesh:rest.mesh,pivot:rest.pivot,rot:[1,0,0,0,1,0,0,0,1]};return p.authored||p.bodyMesh||p.baseMesh||rest.authored?[...(p.baseMesh?[{mesh:p.baseMesh,pivot:p.basePivot,restPivot:p.bodyRestPivot,rot:p.baseRot}]:[]),...(p.bodyMesh?[{mesh:p.bodyMesh,pivot:p.bodyPivot,restPivot:p.bodyRestPivot,rot:p.bodyRot}]:[]),{mesh:p.mesh,pivot:p.pivot,restPivot:p.restPivot,rot:p.rot}]:[p];});
 }
 function spaceShotEmitter(a,t,index,ion=false,sourceFit,sourceMuzzle){
  if(!a.p?.surface)return {pos:spaceHullPoint(a,.4),fixed:false};
@@ -20628,7 +20635,7 @@ function voyBattleWingListHTML(wings,w){
  const groups=new Map();for(const x of wings){const key=x.home+':'+(x.groupNo||1);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
  return [...groups.values()].map(rows=>{const first=rows[0],home=R.homeOf(w,first.home),gn=first.groupNo||1;return `<li class="vs-airgroup"><b>${esc(home?.name||'')} 第${gn}飛行団</b></li>`+rows.sort((a,b)=>(a.no||1)-(b.no||1)).map(x=>{
   const sq=x.squads.map(id=>w.squads.get(id)).filter(Boolean),n=sq.reduce((a,q)=>a+q.n,0),n0=sq.reduce((a,q)=>a+q.n0,0),out=sq.filter(q=>q.state==='out').length,wait=sq.filter(q=>q.state==='docked'&&q.wait==='ctl').length,reachWait=sq.filter(q=>q.state==='docked'&&q.wait==='reach').length,hatchWait=sq.filter(q=>q.state==='docked'&&q.wait==='hatch').length,deckWait=sq.filter(q=>q.state==='docked'&&q.wait==='deck').length/* 2026-12-07 #68: squadrons waiting for craft to come up to the operations deck (Rts.launchSquad s.wait='deck') */;
-  return `<li class="${voy.sel.wing===x.id?'on':''}"><button type="button" data-vwsel="${x.id}"><b>${esc(x.name)}</b><small>${esc(voyWingStateText(x))}</small><span>${esc(voyWingOrderText(x))} · ${Math.round(n)} / ${n0} 機 · 発艦 ${out}/${sq.length} 中隊${wait?` · 管制容量待ち ${wait}`:''}${reachWait?` · 届く距離まで待機 ${reachWait}`:''}${deckWait?` · 甲板待ち ${deckWait}`:''}${hatchWait?` · ハッチ使用中 ${hatchWait}`:''}</span><span>${sq.map(q=>`${esc(q.name)} ${Math.round(q.n)}機`).join('・')}</span>${voyWingFollowText(x)?`<span>${esc(voyWingFollowText(x))}</span>`:''}</button>${voyWingMissionButtons(x)}</li>`;
+  return `<li class="${voy.sel.wing===x.id?'on':''}"><button type="button" data-vwsel="${x.id}"><b>${esc(x.name)}</b><small>${esc(voyWingStateText(x))}</small><span>${esc(voyWingOrderText(x))} · ${Math.round(n)} / ${n0} 機 · 発艦 ${out}/${sq.length} 中隊${wait?` · 管制容量待ち ${wait}`:''}${reachWait?` · 届く距離まで待機 ${reachWait}`:''}${deckWait?` · 甲板待ち ${deckWait}`:''}${hatchWait?` · ハッチ使用中 ${hatchWait}`:''}</span><span>${sq.map(q=>`${esc(q.name)} ${Math.round(q.n)}機${!x.raid&&x.sections?.[q.section]?` <small>${esc(voyWingOrderText(x.sections[q.section]))}</small>`:''}`).join('・')}</span>${voyWingFollowText(x)?`<span>${esc(voyWingFollowText(x))}</span>`:''}</button>${voyWingMissionButtons(x)}</li>`;
  }).join('');}).join('')||'<li class="muted">この星系に飛行隊はいません</li>';
 }
 function voyWingMissionButtons(x){
@@ -22591,7 +22598,7 @@ function voyTacSide() {
    const hm = w.units.get(wsel.home), waitN = wsel.squads.filter(id => w.squads.get(id)?.wait === 'ctl' && w.squads.get(id)?.state === 'docked').length, deckN = wsel.squads.filter(id => w.squads.get(id)?.wait === 'deck' && w.squads.get(id)?.state === 'docked').length, reachN = wsel.squads.filter(id => w.squads.get(id)?.wait === 'reach' && w.squads.get(id)?.state === 'docked').length;
    const follow=voyWingFollowText(wsel);if(follow)body+=`<div class="vs-card" data-vfollow><p class="vs-state">${esc(follow)}</p></div>`;
    body += `<div class="vs-card"><div class="vs-head"><h3>${esc(wsel.name)}</h3><span>${esc(voyWingStateText(wsel))}</span></div><p class="vs-state">${esc(voyWingOrderText(wsel))}</p>${(() => { const sq = wsel.squads.map(id => w.squads.get(id)).filter(q => q && q.state === 'out' && q.n > 0); if (!sq.length) return ''; const hq = Math.max(...sq.map(q => q.heat || 0)); return `<p class="vs-sub">中隊別蓄熱率の最大値 ${Math.round(hq * 100)}%</p>${hq >= C.CRAFT_HEAT.throttleAt ? '<p class="note warn">蓄熱率が70%以上の中隊があります。熱損傷で低下した出力上限は、修理が完了するまで回復しません。</p>' : ''}`; })()}${hm && R.alive(hm) && hm.sys === sys ? `<p class="vs-sub">母艦の航空管制 ${esc(voyCtlText(w, hm))}${waitN ? ` · ${waitN} 中隊が管制容量待ち` : ''}${reachN ? ` · ${reachN} 中隊が敵に届く距離まで待機` : ''}${deckN ? ` · ${deckN} 中隊が甲板待ち（運用甲板に機体が上がるのを待っています）` : ''}</p>` : ''}${wsel.raid ? `<div class="vs-acts">${wsel.raid.recall ? '' : `<button type="button" class="btn sm" data-vraidback="${wsel.id}">帰還させる</button>`}</div>` : `<div class="vs-acts">${[['auto', '自動'], ['standby', '待機・帰還']].map(([k, n]) => `<button type="button" class="btn sm${o.type === k ? ' on' : ''}" data-vwing="${k}">${n}</button>`).join('')}<button type="button" class="btn sm${voy.cmd?.type === 'strike' ? ' on' : ''}" data-vact="cmd:strike">攻撃</button><button type="button" class="btn sm${voy.cmd?.type === 'cap' ? ' on' : ''}" data-vact="cmd:cap">制空</button><button type="button" class="btn sm${voy.cmd?.type === 'escort' ? ' on' : ''}" data-vact="cmd:escort">直掩</button></div>${R.wingHyper(w, wsel) != null ? '<p class="note">この飛行隊は全機ハイパードライブ搭載です。作戦図で星系をタップすると、別の星系への航空攻撃に出せます。</p>' : ''}`}
-   ${o.type === 'strike' && t ? `<p class="vs-sub">進入方向（${esc(t.name)} から見て）</p><div class="vs-acts">${Object.entries(R.APPROACH_NAME).map(([k, n]) => `<button type="button" class="btn sm${o.approach === k ? ' on' : ''}" data-vappr="${k}">${n}</button>`).join('')}</div><p class="note">対空火力が最も弱いのは「${esc(R.APPROACH_NAME[voyWeakArc(t)])}」方向です。</p>` : ''}<p class="note">艦載機はすべて飛行隊単位で発艦・集合・進撃・攻撃・帰還します。地図の飛行隊の印をタップしても選べます。</p></div>`; }
+   ${o.type === 'strike' && t ? `<p class="vs-sub">進入方向（${esc(t.name)} から見て）</p><div class="vs-acts">${Object.entries(R.APPROACH_NAME).map(([k, n]) => `<button type="button" class="btn sm${o.approach === k ? ' on' : ''}" data-vappr="${k}">${n}</button>`).join('')}</div><p class="note">対空火力が最も弱いのは「${esc(R.APPROACH_NAME[voyWeakArc(t)])}」方向です。</p>` : ''}<p class="note">自動時は中隊ごとに任務を割り振り、迎撃隊は敵機の接近まで甲板で待機します。手動命令は飛行隊全体に適用されます。</p></div>`; }
   // v23 each carrier's air control in use (R.airCtlOf): squadrons out / squadrons it can direct at once
   const ctl = [...new Set(wings.map(x => x.home))].map(id => w.units.get(id)).filter(u => u && R.alive(u) && u.sys === sys).map(u => voyCtlText(w, u, true)).join('・');
   body += `<div class="vs-card vs-list"><h3>飛行隊</h3>${ctl ? `<p class="vs-sub">航空管制 ${esc(ctl)}</p>` : ''}<ul>${voyBattleWingListHTML(wings,w)}</ul></div>`;
@@ -22613,6 +22620,10 @@ function voyWingOrderText(x) {
  if(x.raid){const r=x.raid,t=r.order&&w.units.get(r.order.target);return `星系間攻撃：${w.sector.systems[r.to]?.name||''}（${VOY_RAID_PHASE[r.phase]||''}${r.phase==='strike'&&t?'・'+name(t.id):''}${r.recall?'・帰還命令':''}）`;}
  if(o.type==='auto'){
   const a=x.auto;
+  if(a?.relieves)return '自動：交代機が進出中';
+  if(a?.airMission==='reserve')return '自動：迎撃機を甲板待機';
+  if(a?.airMission==='screen')return '自動：中間空域を制空';
+  if(a?.airMission==='hold'||!a&&x.sections)return '自動：艦内待機';
   if(a?.airMission==='intercept')return `自動：${voyFoeAirText(a.airTarget)||'敵攻撃隊'}を迎撃`;
   if(a?.airMission==='landers')return '自動：降下中の揚陸艇を迎撃';
   if(a?.airMission==='landers-escort')return '自動：揚陸艇を護衛';
@@ -24180,8 +24191,9 @@ function craftSqFrame(st, c0, v, h, up, S, d, ct, cdt, alt) {
  return {c, vC, aC: st.aC || [0, 0, 0], F, fw: trialCol(F, 0), uv: trialCol(F, 1), rt: trialCol(F, 2)};
 }
 // One craft's manoeuvre about its formation place [ahead, up, starboard] (m), on the cosmetic clock ct.
-function craftMan(q, S, k, id, d, st, ct, cdt) {
- const out = [0, 0, 0], seed = (id * 2.399 + (st.seed || 0)) % 6.283, pair = k >> 1, pseed = (pair * 2.399 + (st.seed || 0)) % 6.283;
+function craftMan(q, S, k, id, d, st, ct, cdt, out) {
+ out[0]=out[1]=out[2]=0;
+ const seed = (id * 2.399 + (st.seed || 0)) % 6.283, pair = k >> 1, pseed = (pair * 2.399 + (st.seed || 0)) % 6.283;
  // station keeping: a slow drift in its place
  out[0] += Math.sin(ct * .37 + seed) * d * .08;out[1] += Math.sin(ct * .51 + seed * 1.7) * d * .07;out[2] += Math.sin(ct * .29 + seed * 2.3) * d * .08;
  const fk = st.fightK * (1 - .7 * st.runK);
@@ -24336,17 +24348,28 @@ function hatchFire(B, w, hulls, cf, fdt, eye) {
 }
 // The craft's attitude from how it moves on screen: nose along its path (the squadron's heading at screen pace plus
 // its own manoeuvre), banked into the turn (the sideways pull against a little "lift"), then any roll.
-function craftAttitude(q, p, fr, S, cdt, ct, fk) {
- const dW = tv.sub(p, fr.c);
+function craftAttitude(q, p, fr, S, cdt, ct, fk, ease) {
  if (cdt > 1e-5) {
-  if (q.dW && tv.len(tv.sub(dW, q.dW)) < 900) { const vm = tv.scale(tv.sub(dW, q.dW), 1 / cdt), k1 = 1 - Math.exp(-cdt / .08), vN = q.vm ? tv.add(q.vm, tv.sub(vm, q.vm), k1) : vm, am = q.vm ? tv.scale(tv.sub(vN, q.vm), 1 / cdt) : [0, 0, 0]; q.am = q.am ? tv.add(q.am, tv.sub(am, q.am), 1 - Math.exp(-cdt / .1)) : am; q.vm = vN; }
-  else { q.vm = [0, 0, 0]; q.am = [0, 0, 0]; }
-  q.dW = dW;
-  const vv = tv.add(fr.vC, q.vm), sp = tv.len(vv), h = sp > 15 ? tv.scale(vv, 1 / sp) : fr.fw, aa = tv.add(fr.aC, q.am), aL = tv.add(aa, h, -tv.dot(aa, h)), G = 170 / Math.max(.12, S.bank || .5);
+  // These three vectors are private to the slot. Positions and velocities
+  // published to the rest of the view are still distinct frame snapshots.
+  const last=q.dW,delta=last||[0,0,0],v=q.vm||[0,0,0],acc=q.am||[0,0,0];
+  const x=p[0]-fr.c[0],y=p[1]-fr.c[1],z=p[2]-fr.c[2];
+  if(last&&Math.hypot(x-last[0],y-last[1],z-last[2])<900){
+   for(let j=0;j<3;j++){
+    const vm=((p[j]-fr.c[j])-last[j])*ease.inv;
+    const next=q.vm?v[j]+(vm-v[j])*ease.speed:vm;
+    const am=q.vm?(next-v[j])*ease.inv:0;
+    acc[j]=q.am?acc[j]+(am-acc[j])*ease.acc:am;
+    v[j]=next;
+   }
+  }else{v[0]=v[1]=v[2]=0;acc[0]=acc[1]=acc[2]=0;}
+  delta[0]=x;delta[1]=y;delta[2]=z;
+  q.dW=delta;q.vm=v;q.am=acc;
+  const vv = tv.add(fr.vC, q.vm), sp = tv.len(vv), h = sp > 15 ? tv.scale(vv, 1 / sp) : fr.fw, aa = tv.add(fr.aC, q.am), aL = tv.add(aa, h, -tv.dot(aa, h)), G = ease.bank;
   let up = tv.add(tv.scale(fr.uv, G), aL);up = tv.add(up, h, -tv.dot(up, h));if (tv.len(up) < 1e-3) up = fr.uv;up = tv.norm(up);
   // no more than 80° of bank against the squadron's up
   const cu = tv.dot(up, fr.uv);if (cu < .17) { const side = tv.norm(tv.add(up, fr.uv, -cu)); up = tv.norm(tv.add(tv.scale(fr.uv, .17), side, .985)); up = tv.norm(tv.add(up, h, -tv.dot(up, h))); }
-  q.upS = q.upS ? tv.norm(tv.add(q.upS, tv.sub(up, q.upS), 1 - Math.exp(-cdt / .09))) : up;q.upS = tv.norm(tv.add(q.upS, h, -tv.dot(q.upS, h)));q.hd = h;
+  q.upS = q.upS ? tv.norm(tv.add(q.upS, tv.sub(up, q.upS), ease.up)) : up;q.upS = tv.norm(tv.add(q.upS, h, -tv.dot(q.upS, h)));q.hd = h;
  }
  const h = q.hd || fr.fw;let up = q.upS || fr.uv;const ra = craftRollAngle(q, S, ct, cdt > 1e-5 ? fk : null);if (ra) up = trialRot(up, h, ra);
  q.h = h;q.up = up;
@@ -24357,6 +24380,11 @@ function craftQ(cf, key, s, id, c, onDown) { return {id: key, kind: 'craft', cra
 // tightened by what it is doing, with its manoeuvre, kept off the hull it strafes, and its attitude.
 function craftLayout(cf, st, a) {
  const {c, S, d, fr, ct, cdt, slots, mk, models, eye, focal, cand, out, team, glow, pri, run, vel} = a, L = c.dims?.[0] || 10, span = c.dims?.[1] || 10, list = [];
+ // Most squadrons have slots and individually flown craft in the same
+ // order. Build a lookup only if attrition or reordering breaks that order.
+ const individual=Array.isArray(a.ind)?a.ind:null;
+ let lookup=individual?null:a.ind,up0=null,ease=null;
+ const offset=[0,0,0];
  const spread = 1 + .85 * st.fightK - .25 * st.runK, k1 = 1 - Math.exp(-Math.max(cdt, 0) * 1.1), fk = st.fightK;
  for (let i = 0; i < slots.length; i++) {
   const id = slots[i];let q = st.qs.get(id);if (!q) st.qs.set(id, q = a.make(id));
@@ -24365,23 +24393,31 @@ function craftLayout(cf, st, a) {
   // 2026-12-03 Strategic movement, stage 3 b: a squadron in an air fight flies craft by craft (Rts airFight, s.ind). Each craft is drawn
   // where the battle has it and as it points there (eased between the battle's steps), not on a manoeuvre made up about its place in
   // the formation. Its place in the formation's frame is kept as it goes, so that it eases back into the formation afterwards.
-  const real = a.ind?.get(id);let p, rl = null;/* what holds it to the deck and the mouth; none for one that fights by itself */
+  let real=individual?.[i];
+  if(real?.id!==id){
+   if(individual&&!lookup){lookup=new Map();for(const x of individual)lookup.set(x.id,x);}
+   real=lookup?.get(id);
+  }
+  let p, rl = null;/* what holds it to the deck and the mouth; none for one that fights by itself */
   if (real) {
    if (q.rt !== a.time) { const f = a.dir(real.f), on = q.rf && a.time > q.rt && a.time - q.rt < a.T * 1.5;q.f0 = on ? q.rf : f;q.rf = f;q.r0 = q.r1 && a.time > q.rt && a.time - q.rt < a.T * 1.5 ? q.r1 : [real.pos[0] - real.vel[0] * a.T, real.pos[1] - real.vel[1] * a.T, real.pos[2] - real.vel[2] * a.T]; q.r1 = real.pos.slice(); q.rt = a.time; }
    p = a.world([q.r0[0] + (q.r1[0] - q.r0[0]) * a.k, q.r0[1] + (q.r1[1] - q.r0[1]) * a.k, q.r0[2] + (q.r1[2] - q.r0[2]) * a.k]);
    const dW = tv.sub(p, fr.c);o[0] = tv.dot(dW, fr.fw) / spread;o[1] = tv.dot(dW, fr.uv) / spread;o[2] = tv.dot(dW, fr.rt) / spread;q.set = false;q.dW = null;q.vm = null;
    // 2026-12-30 its bow between the last two steps, as its place, and its lift vector rolled into the turn (craftFlyStep): both stood still for a step and then jumped
-   const at = a.time + a.k * a.T, fly = q.fly || (q.fly = q.h && q.up ? {f: q.h, up: q.up, w: [0, 0, 0], spin: 0} : {}), v = a.dir(real.vel);craftFlyStep(fly, {f: tv.norm(tv.add(q.f0, tv.sub(q.rf, q.f0), a.k)), w: tv.scale(tv.sub(q.rf, q.f0), 1 / a.T), v: tv.len(v), up0: a.dir([0, 1, 0]), up: a.dir(real.up), len: L, heavy: c.role === 'transport', spin: real.st?.barrel > 0 ? C.CRAFT_DOGFIGHT.roll * (real.st.barrelDir || 1) : 0}, C.clamp(at - (q.flyAt ?? at), 0, .5));q.flyAt = at;
+   const at = a.time + a.k * a.T, fly = q.fly || (q.fly = q.h && q.up ? {f: q.h, up: q.up, w: [0, 0, 0], spin: 0} : {}), v = a.dir(real.vel), df=tv.sub(q.rf,q.f0);
+   up0??=a.dir([0,1,0]);
+   craftFlyStep(fly, {f: tv.norm(tv.add(q.f0, df, a.k)), w: tv.scale(df, 1 / a.T), v: tv.len(v), up0, up: a.dir(real.up), len: L, heavy: c.role === 'transport', spin: real.st?.barrel > 0 ? C.CRAFT_DOGFIGHT.roll * (real.st.barrelDir || 1) : 0}, C.clamp(at - (q.flyAt ?? at), 0, .5));q.flyAt = at;
    q.h = fly.f;q.up = fly.up;q.hd = q.h;q.upS = q.up;q.pos = p;q.vel = v;
   } else {
   if (q.rt != null) { q.rt = null; q.r1 = null; q.rf = q.f0 = q.fly = q.flyAt = null; }
-  const m = craftMan(q, S, i, id, d, st, ct, cdt), ox = o[0] * spread + m[0], oy = o[1] * spread + m[1], oz = o[2] * spread + m[2];
+  const m = craftMan(q, S, i, id, d, st, ct, cdt, offset), ox = o[0] * spread + m[0], oy = o[1] * spread + m[1], oz = o[2] * spread + m[2];
   p = [fr.c[0] + fr.fw[0] * ox + fr.uv[0] * oy + fr.rt[0] * oz, fr.c[1] + fr.fw[1] * ox + fr.uv[1] * oy + fr.rt[1] * oz, fr.c[2] + fr.fw[2] * ox + fr.uv[2] * oy + fr.rt[2] * oz];
   rl = a.rail ? a.rail(i) : null;if (rl?.hide) continue;
   if (rl && rl.k > 0) p = rl.k >= 1 ? rl.p : tv.add(p, tv.sub(rl.p, p), rl.k);
   else if (run && st.runK > .02) p = craftSkim(p, run, span, i);
   if (a.near?.length) p = craftClear(p, a.near, rl ? a.home : null, span * .6 + 4);
-  craftAttitude(q, p, fr, S, cdt, ct, fk);if (rl?.h) { const j = rl.k < 1 && q.h ? rl.k : 1;q.h = j < 1 ? tv.norm(tv.add(tv.scale(q.h, 1 - j), rl.h, j)) : rl.h;q.up = j < 1 ? trialFrame(q.h, tv.add(tv.scale(q.up, 1 - j), rl.up, j)).slice(3, 6) : rl.up;q.hd = q.h;q.upS = q.up; }/* 2026-12-27 on the deck and through the mouth */
+  ease??={inv:cdt>1e-5?1/cdt:0,speed:1-Math.exp(-cdt/.08),acc:1-Math.exp(-cdt/.1),up:1-Math.exp(-cdt/.09),bank:170/Math.max(.12,S.bank||.5)};
+  craftAttitude(q, p, fr, S, cdt, ct, fk, ease);if (rl?.h) { const j = rl.k < 1 && q.h ? rl.k : 1;q.h = j < 1 ? tv.norm(tv.add(tv.scale(q.h, 1 - j), rl.h, j)) : rl.h;q.up = j < 1 ? trialFrame(q.h, tv.add(tv.scale(q.up, 1 - j), rl.up, j)).slice(3, 6) : rl.up;q.hd = q.h;q.upS = q.up; }/* 2026-12-27 on the deck and through the mouth */
   q.pos = p;q.vel = q.vm && cdt > 1e-5 ? tv.add(vel, q.vm) : vel;
   }
   q.alive = true;q.team = team;q.glow = glow;q.model = null;q.f = cf.f;q.far = false;q.inside = !!rl?.inside;if (!rl?.inside) out.push(q);/* 2026-12-27 aboard yet, or aboard again: nothing to aim at */list.push(q);
@@ -24425,8 +24461,9 @@ function voyPilotThreats() {
   const fr = craftSqFrame(st, c0, v, h, up, S, d, ct, cdt, trialApply(B.E, [1, 0, 0])), models = !!mk && (isSel || dS < L * focal / 2.2 + 600);
   if (mk) voyCraftWant(mk, dS);
   // v23 the hulls near it (each craft keeps out of them) and, on a hatch's rails, its carrier's mouth
-  const reach = d * 16 + 500, near = hulls.filter(x => Math.hypot(x.c[0] - c0[0], x.c[1] - c0[1], x.c[2] - c0[2]) < x.H.R + reach);
-  const list = craftLayout(cf, st, {c, S, d, fr, ct, cdt, slots: R.squadSlots(s), mk, models, eye, focal, cand, out, team, glow, pri: isSel ? 0 : 1, wingLead: wingLead.get(s.wing) === s, run: st.run, vel: v, near, home, rail: rails ? craftRail(w, s, home) : home && R.alive(home) && home.sys === s.sys ? craftRail(w, s, home, s.off) : null, ind: s.ind?.length ? new Map(s.ind.map(x => [x.id, x])) : null, world, dir: x => trialApply(B.E, x), time: w.time, T: R.TICK || .25, k: C.clamp((w.acc || 0) / (R.TICK || .25), 0, 1),
+  const slots=R.squadSlots(s),allReal=s.ind?.length===slots.length&&slots.every((id,i)=>s.ind[i].id===id);
+  const reach = d * 16 + 500, near = allReal?null:hulls.filter(x => Math.hypot(x.c[0] - c0[0], x.c[1] - c0[1], x.c[2] - c0[2]) < x.H.R + reach);
+  const list = craftLayout(cf, st, {c, S, d, fr, ct, cdt, slots, mk, models, eye, focal, cand, out, team, glow, pri: isSel ? 0 : 1, wingLead: wingLead.get(s.wing) === s, run: st.run, vel: v, near, home, rail: rails ? craftRail(w, s, home) : home && R.alive(home) && home.sys === s.sys ? craftRail(w, s, home, s.off) : null, ind: s.ind?.length ? s.ind : null, world, dir: x => trialApply(B.E, x), time: w.time, T: R.TICK || .25, k: C.clamp((w.acc || 0) / (R.TICK || .25), 0, 1),
    make: id => craftQ(cf, s.id + ':' + id, s, id, c, () => { cf.done.add(s.id + ':' + id); R.craftDown(w, sys, s, id, 'pd', me.id); })});
   st.fr = fr;
   // Craft gone since the last frame: shot down where they flew (or landed, or out of sight).
@@ -24559,7 +24596,14 @@ function voyCompositeFx(B, w, sys, cf) {
 }
 function voyCraftFire(B, w, sys, cf, fdt, eye) {
  if (trial.paused) return;
- const jobs = {df: [], runs: [], pd: []};
+ const jobs = {df: [], runs: [], pd: [], flak: []};
+ if(cf.flakT!==w.time){
+  cf.flakT=w.time;
+  for(const u of R.systemUnits(w,sys)){
+   const shot=u.flakLast;
+   if(shot?.at===w.time)jobs.flak.push({shot,col:voyBoltCol(w,u.side)});
+  }
+ }
  for (const [sid, st] of cf.sq) {
   const m = st.list;if (!m.length || st.f !== cf.f) continue;const s = w.squads.get(sid);if (!s || s.state !== 'out') continue;
   if (s.dogfight === w.time && s.dfFoe != null) { const fm = cf.sq.get(s.dfFoe)?.list || cf.lift?.get(s.dfFoe) && [cf.lift.get(s.dfFoe)];if (fm?.length) jobs.df.push({s, m, fm, c: R.CRAFT[s.craft], col: voyBoltCol(w, s.side), gun: craftGun(w, s)}); }
@@ -24707,8 +24751,20 @@ function craftFx(B, cf, fdt, eye, jobs) {
   if (fire !== false) { const at = spaceWorld(u), radius = Math.max(u.p.len || 0, u.p.width || 0, u.p.height || 0) * .5;for (const a of m) guns(a, c, at, uv, col, {sp: 4800, miss: 6, len: 14, size: 2, hit: u}, gun, 'gun', s, radius); } }
  for (const {u, m, col} of jobs.pd) { const at = spaceWorld(u);if (!near(at)) continue; const k = noise(1, Math.min(14, 1 + Math.sqrt(Math.max(0, u.p.aa || 0)) * .9)), o = {sp: 3600, miss: 90, len: 34, size: 3, base: spaceVel(u), over: .25};
   for (let i = 0; i < k; i++) { const t = pick(m); shoot(spaceHullPoint(u, .4), t.pos, t.vel, col, o); pew(t.pos, 'point_defense', .35); } }
+ // One tracer per firing turret, inside the same per-frame effects budget.
+ // The battle has already rolled the bursts. Misses fly through.
+ for(const {shot,col} of jobs.flak||[])for(const cell of shot.cells){
+  if(budget<=0||bolts.length>=1100)break;
+  const from=spaceWorldPos(cell.from),to=spaceWorldPos(cell.to);
+  if(!near(from)&&!near(to))continue;
+  const way=tv.sub(to,from),distance=tv.len(way),speed=cell.speed||3400;
+  if(!(distance>1))continue;
+  budget--;bolts.push({pos:from,vel:tv.scale(way,speed/distance),life:distance/speed+(cell.bursts?0:.25),
+   len:70,size:5,col,burst:cell.bursts?to:null});
+ }
  // the bolts: lasers flash where they strike a ship; torpedoes and bombs burst on it
  for (const b of bolts) { const prev = b.pos;b.pos = tv.add(b.pos, b.vel, fdt);b.life -= fdt;const impact = b.hit && craftBoltHullHit(b.hit, prev, b.pos);
+  if(b.burst&&b.life<=0)trial.fx.push({pos:b.burst,vel:[0,0,0],life:.24,max:.24,size:C.FLAK.radius,col:b.col});
   if (impact) { b.life = 0;const sh = b.hit.shield > 0, L = b.torp ? 26 : 7, hv = spaceVel(b.hit); trial.fx.push({pos: impact, vel: hv, life: b.torp ? .7 : .25, max: b.torp ? .7 : .25, size: L * (b.torp ? 2 : 1.4), col: sh ? [130, 195, 255] : [255, 190, 110]}); } }
  trial.cbolts = bolts.filter(b => b.life > 0);
  craftOrdStep(cf, fdt, eye);

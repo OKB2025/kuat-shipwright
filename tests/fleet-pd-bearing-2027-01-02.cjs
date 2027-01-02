@@ -284,3 +284,24 @@ test('missiles and aircraft draw on one budget even across repeated assignments'
  for(let i=0;i<50;i++)C.fleetPdMounted(u,[t],'team',0,.25,step,null,()=>air++,true);
  assert.equal(missiles,1);assert.ok(air<50);assert.ok(u.pointDefenseLastFire.spentTT<=.25+1e-12);
 });
+
+test('a PD allocation reconciles damaged banks, charges only paid mounts and preserves the ship salvo',()=>{
+ const {u}=fixture([{}, {}, {}, {}]),step={},main={spent:12,cells:[{fit:91,energy:12}]};
+ u.surfaceLastFire=main;
+ u.surfaceBanks={2:.25,3:.25,4:.25,5:3};
+ u.p.surface.mounts[3].housingCapacity=1;u.mods[4]=0;u.laserGas=.025;
+ const before=u.surfaceReleasedTT||0;
+ C.fundAutomaticPointDefense(u,[1000,0,0],.25,step,C.POINT_DEFENSE.output);
+ const paid=u.pointDefenseLastFire;
+ assert.equal(u.surfaceLastFire,main);
+ assert.deepEqual(Array.from(paid.cells,c=>c.fit),[2,3]);
+ assert.equal(paid.spentTT,.025);
+ assert.equal(u.surfaceBanks[4],.25);
+ assert.equal(u.surfaceBanks[5],0);
+ assert.equal(u.surfaceReleasedTT-before,3);
+ assert.equal(u.laserGas,0);
+ assert.equal(u.energy,u.surfaceBanks[2]+u.surfaceBanks[3]+u.surfaceBanks[4]);
+ const banks={...u.surfaceBanks};
+ C.fundAutomaticPointDefense(u,[1000,0,0],.25,step,C.POINT_DEFENSE.output);
+ assert.deepEqual({...u.surfaceBanks},banks);
+});

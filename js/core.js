@@ -6704,7 +6704,19 @@ function shellsNeedT(u){let t=0;if(u?.surfaceShells)for(const m of shellRows(u))
 function surfaceMountEnergy(u,id){return surfaceBanks(u)[id]||0;}
 function surfaceManualCharge(u,inputW,dt){surfacePowerStep(u,null,null,0,dt,inputW,1,true);return u.surfaceLastFire?.charged||0;}
 const weaponEnergyEpsilon=energy=>Math.max(Number.MIN_VALUE,Math.abs(energy||0)*1e-12);
-function surfaceSpend(u,id,outputTT){syncPowerLossDisabled(u);surfaceCapacitorSync(u);const m=u.p?.surface?.mounts?.find(m=>m.id===id),banks=surfaceBanks(u);if(u.out||u.dead||!m||!(outputTT>0)||!Number.isFinite(outputTT)||!(surfaceMountState(u,m).operable>0)||(banks[id]||0)+weaponEnergyEpsilon(outputTT)<outputTT)return {ok:false,spent:0,bank:banks[id]||0};banks[id]=Math.max(0,banks[id]-outputTT);if(m.shells>=0&&m.volleyTT>0){shellsSpend(u,m,outputTT/m.volleyTT);gunShotHeat(u,m,outputTT/m.volleyTT);}u.energy=surfaceBankSum(u,banks);const total=m.gun+m.ion,gun=total>0?outputTT*m.gun/total:0,ion=total>0?outputTT*m.ion/total:0;u.surfaceLastFire={manual:true,spent:outputTT,gun,ion,cells:[{fit:id,module:m.module,energy:outputTT,gun,ion}]};return {ok:true,spent:outputTT,bank:banks[id]};}
+function surfaceDebit(u,m,banks,outputTT){
+ const id=m.id;
+ if(!(outputTT>0)||!Number.isFinite(outputTT)||(banks[id]||0)+weaponEnergyEpsilon(outputTT)<outputTT)return false;
+ banks[id]=Math.max(0,banks[id]-outputTT);
+ if(m.shells>=0&&m.volleyTT>0){shellsSpend(u,m,outputTT/m.volleyTT);gunShotHeat(u,m,outputTT/m.volleyTT);}
+ return true;
+}
+function surfaceSpend(u,id,outputTT){
+ syncPowerLossDisabled(u);surfaceCapacitorSync(u);
+ const m=u.p?.surface?.mounts?.find(m=>m.id===id),banks=surfaceBanks(u);
+ if(u.out||u.dead||!m||!(outputTT>0)||!Number.isFinite(outputTT)||!(surfaceMountState(u,m).operable>0)||!surfaceDebit(u,m,banks,outputTT))return {ok:false,spent:0,bank:banks[id]||0};
+ u.energy=surfaceBankSum(u,banks);
+ const total=m.gun+m.ion,gun=total>0?outputTT*m.gun/total:0,ion=total>0?outputTT*m.ion/total:0;u.surfaceLastFire={manual:true,spent:outputTT,gun,ion,cells:[{fit:id,module:m.module,energy:outputTT,gun,ion}]};return {ok:true,spent:outputTT,bank:banks[id]};}
 // First weapon heat source holding each module (as src.findIndex), per profile.
 const surfaceWeaponHeatIndex=new WeakMap();
 function surfaceWeaponHeatSource(H,mi){
@@ -6965,7 +6977,7 @@ function shipHeatFill(u){const h=heatProfile(u?.p)?heatOf(u):null;return h&&h.ca
 // What a flown ship's gun may hold in a frame: a volley, the frame's volleys of a gun faster than a frame, and, while it fires (u._tapGuns, set by the page), what the plant gives between two of its bolts.
 function surfaceTrialRoom(u,m,capacity,dt){if(!m.heat)return capacity;const n=Math.max(1,Math.ceil(dt/Math.max(1e-6,m.cycle||1)));return Math.max(capacity*n,capacity>0&&u._tapGuns?.has(m.id)?capacity+(Math.max(0,u.p.grid?.P||0)+(m.main?mainStoreFeedW(mainStoreCapTT(u)):0))*Math.max(dt,TAP.boltGapS)/TT:0);}
 const TAP=Object.freeze({boltGapS:.1/* ★ s: a mount's bolts leave no closer together than this past its rated pace; a bolt then stands for the shots of the gap */});
-function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false,bankUp=false/* 2026-12-27 a salvo ship between two volleys: the guns that bear lay up their charge */){
+function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false,bankUp=false/* 2026-12-27 a salvo ship between two volleys: the guns that bear lay up their charge */,spare=null){
  const ownPD=m=>pdStoreTT(u,m)>0/* 2026-12-28 its own store (was, 2026-12-17 R24: the volleys of a step, which the request below never filled) */;
  if(!manual&&u.surfaceRoom){const keep=(u.p.surface.mounts||[]).filter(m=>ownPD(m)||m.heat&&t&&volleyMode(u)==='salvo').map(m=>[m.id,u.surfaceRoom[m.id]]).filter(([,v])=>v>0);u.surfaceRoom=keep.length?Object.fromEntries(keep):null;}/* the trial's frame room ends with it (regression review 2026-11-29) */surfaceCapacitorSync(u);
  const mounts=u.p.surface.mounts||[],banks=surfaceBanks(u),factor=weaponInputFactor(u.p),shared={},state=mounts.map(m=>surfaceMountState(u,m,shared)),domain=m=>u.p.modules?.[m.module]?.domain||'main',domains=u.p.grid?.domains||[{id:'main',P:u.p.grid?.P||0}],hot=shipHeatFill(u),
@@ -6981,6 +6993,7 @@ function surfacePowerStep(u,s,t,raw,dt,chargingW,volley=1,manual=false,bankUp=fa
  // and repeated calls consume the same finite joule ledger.
  const grants=u.pw?.weaponInputs,moduleLimits=grants?new Map(Object.entries(u.pw.weaponInputRemainingJ||(u.pw.weaponInputRemainingJ=Object.fromEntries(Object.entries(grants).map(([id,W])=>[id,Number.isFinite(W)?Math.max(0,W)*Math.max(0,dt):0])))).map(([id,J])=>[+id,Number.isFinite(J)?Math.max(0,J)/TT:0])):null;
  const firing=t&&(raw>0||bankUp)&&dt>0,d0=firing?len(sub(t.pos,u.pos)):0,open=firing&&mounts.some(m=>m.open),far0=open?fleetFireDistance(u,t,d0):0,query0=open?surfaceFireQuery(u,t):null,share=mounts.map((m,i)=>firing&&(volley>0||bankUp)?clamp(m.open?pdMount(u,m)?0:openShare(u,t,m,far0,query0)*state[i].operable:mountFireGate(u,t,m,d0)/* stage 2 */*(pdMount(u,m)?0:1)/* Q-3 */*surfaceMountArc(u,t,m,d0)*state[i].operable*(m.setIn?u._gunDoorReady??1:1)/* 2026-12-30 its door */,0,1):0);
+ if(spare)Object.assign(spare,{mounts,state,share,banks,primary:t,d0});
  // A fed gun that bears on the target may take this step's charge on top of the volley it keeps, and fires it all.
  // The trial's flown ship (manual) fires from its banks frame by frame: a fed gun faster than a frame keeps a frame's volleys.
  const pdRoom=i=>pdStoreTT(u,mounts[i])*state[i].capacitorK,baseRoom=i=>manual&&mounts[i].heat?Math.max(pdRoom(i),surfaceTrialRoom(u,mounts[i],state[i].effectiveCapacity,dt)):Math.max(state[i].effectiveCapacity,pdRoom(i));
@@ -11804,11 +11817,19 @@ const GUN_LOCK=Object.freeze({acquireS:2/* ★ seconds a lock takes before direc
 function gunLockDrop(u){if(u?.gunLock)delete u.gunLock;if(u?.gunLocks)delete u.gunLocks;}
 // The target is told who locks it. The lock of a ship that does not fire at it does not take the place of a fresh one of another ship (which may be firing).
 function gunLockWarn(u,x,time,fires=true){const W=x.gunWarn;if(fires||!W||W.from===u.id||!(time-W.at<GUN_LOCK.acquireS))x.gunWarn={from:u.id,at:time};/* physics review 2026-12-06: its own field, so it never overwrites a missile's radar lock (u.lockWarn: passive guidance, lockLog) */}
-function gunLockStep(u,t,time,ok=true,seen=null){
+function gunLockStep(u,t,time,ok=true,seen=null,air=null){
  if(u?.handLocks)delete u.handLocks/* what the player's automatic guns held while the ship was flown (js/app.js trialLockFoes) */;
  if(!u||craftUnit(u)||u.manual||!Number.isFinite(time)){gunLockDrop(u);return false;}
  const had=new Map();for(const L of [u.gunLock,...(u.gunLocks||[])])if(L&&time>=L.at&&time-L.at<=GUN_LOCK.acquireS+1e-9/* one that was not kept up for as long as a lock takes begins anew: the map steps a ship only while its system has a battle (review 2026-12-25) */)had.set(L.target,L);const first=t&&ok?t:null,lock=x=>({target:x.id,since:had.get(x.id)?.since??time,at:time})/* new objects: fleetCommit's working copy shares the plan's (Opus review 2026-12-06) */;
- const room=Math.max(0,shipTrackSlots(u)-(first?1:0)),others=room&&seen?seen.filter(x=>x!==first&&!craftUnit(x)):[],more=[...others.filter(x=>had.has(x.id)),...others.filter(x=>!had.has(x.id))].slice(0,room);
+ const slots=shipTrackSlots(u),room=Math.max(0,slots-(first?1:0)),others=room&&seen?seen.filter(x=>x!==first&&!craftUnit(x)):[],more=[...others.filter(x=>had.has(x.id)),...others.filter(x=>!had.has(x.id))].slice(0,room);
+ // The same channels serve spare turrets. Keep ship locks first, even a
+ // secondary ship lock. Air targets always need a real slot, even up close.
+ if(air?.length&&more.length<room){
+  for(const keep of [true,false])for(const row of air){
+   if(more.length>=room)break;
+   if(had.has(row.t.id)===keep&&row.clear())more.push(row.t);
+  }
+ }
  gunLockDrop(u);if(first){u.gunLock=lock(first);gunLockWarn(u,first,time);}if(more.length){u.gunLocks=more.map(lock);for(const x of more)gunLockWarn(u,x,time,false);}
  return !!first&&time-u.gunLock.since>=GUN_LOCK.acquireS-1e-9;
 }
@@ -13414,10 +13435,15 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1,out=null,plan=null){
  let budget=automaticPointDefenseBudgets.get(u);if(!budget||budget.step!==step){budget={step,mounts:new Map(),legacyRemaining:null};automaticPointDefenseBudgets.set(u,budget);u.pointDefenseLastFire=budget.ledger={spentTT:0,outputJ:0,inputEquivalentJ:0,cells:[]};}
  const mounts=u.p?.surface?.mounts||[],target={pos:point,p:{}},distance=len(sub(point,u.pos)),factor=weaponInputFactor(u.p);let wanted=0,spent=0,full=0;const cells=[];
  if(mounts.length){
+  // Only the banks change during this call. On the first attempted payment,
+  // reconcile capacitor damage and released heat. Recompute the ship total
+  // in mount order after the last payment. Preserve the main salvo ledger.
+  let banks=null;
+  const shared={};
   for(const m of plan?.order||mounts){
    const module=u.p.modules?.[m.module];if(!(m.pd===true||module?.pd===true||m.dualPurpose)||m.missile||m.ion>0||!(m.gun>0))continue;
    const reserved=m.dualPurpose?(u.dualDefense?u.dualWeights?.[m.aaTier??0]??1:0):1;if(!(reserved>0))continue;
-   const state=surfaceMountState(u,m);if(!(state.operable>0))continue;
+   const state=surfaceMountState(u,m,shared);if(!(state.operable>0))continue;
    // The turn-based model represents incoming aircraft/rounds at their source
    // ship. It already abstracts interception range, so use its bearing arcs.
    const assignment=plan?.assigned.get(m);
@@ -13425,10 +13451,12 @@ function fundAutomaticPointDefense(u,point,dt,step,share=1,out=null,plan=null){
    const request=rate*dt*arc*Math.min(1,share);wanted+=request;
    if(!budget.mounts.has(m.id)){budget.mounts.set(m.id,own>0?Math.min(rate*dt,own*dt/PD_STORE.burstS*state.operable*reserved)/* its store gives a volley every volleyS */:rate*dt);}
    const bank=pdAvailableBank(u,m,state)/* 2026-12-17 R24: a fast point-defence gun fires the step's volleys it keeps (surfacePowerStep) */,amount=Math.min(request,budget.mounts.get(m.id),bank,gasLeft-spent/* F2: no more than the gas left */);if(!(amount>0)||bank+weaponEnergyEpsilon(m.boltTT)<Math.max(0,m.boltTT||0))continue;
-   const previous=u.surfaceLastFire,result=surfaceSpend(u,m.id,amount);u.surfaceLastFire=previous;if(!result.ok)continue;
-   if(assignment)assignment.spent=result.spent;
-   budget.mounts.set(m.id,Math.max(0,budget.mounts.get(m.id)-result.spent));spent+=result.spent;cells.push({fit:m.id,module:m.module,spentTT:result.spent});
+   if(!banks){surfaceCapacitorSync(u);banks=surfaceBanks(u);}
+   if(!surfaceDebit(u,m,banks,amount))continue;
+   if(assignment)assignment.spent=amount;
+   budget.mounts.set(m.id,Math.max(0,budget.mounts.get(m.id)-amount));spent+=amount;cells.push({fit:m.id,module:m.module,spentTT:amount});
   }
+  if(spent>0)u.energy=surfaceBankSum(u,banks);
  }else{
   // Old aggregate snapshots can pay only from explicitly known PD output or
   // typed PD module watts. Never price PD using unrelated heavy-gun demand.
@@ -14398,7 +14426,7 @@ function gunDoorStep(u,t,F,raw,dt){
  let set=0,all=0,open=0;q.w.forEach((w,i)=>{all+=w*D.all[i];set+=w*D.arcs[i];open+=w*D.arcs[i]*q.r[i];});if(!(set>0)||open>=set)return {F,raw};u._gunDoorReady=open/set;const k=clamp(1-(set-open)/all,0,1);
  if(F.runtime&&k>1e-9)return {F,raw:raw*k}/* its mounts are held one by one (surfacePowerStep) */;return {F:{...F,gun:F.gun*k,ion:F.ion*k,cost:F.cost*k,...(F.main?{main:Object.fromEntries(Object.entries(F.main).map(([n,v])=>[n,v*k]))}:{})},raw:raw*k};
 }
-function fleetPowerStep(u,s,t,raw,dt,volley=1){
+function fleetPowerStep(u,s,t,raw,dt,volley=1,spare=null){
  if(!t&&u?.gunDoor)gunDoorReady(u,null,false,dt)/* 2026-12-30 nothing to fire at: they close */;
  const mainShare=clamp(Number(u?._mainFeedShare)||0,0,1),mainRaw=raw*mainShare;raw-=mainRaw;if(u)delete u._mainFeedShare;/* 2026-12-19 #156 the main guns' feed (mainFeedFire): paid from the charging zones below, not asked of the plant */
  const p=u.p,g=p.grid,mode=FLIGHT_POWER_POLICY.id;u.mode=mode;u._accUsed=0;/* the mover of this tick writes what it used; a ship whose mover does not run used none */
@@ -14434,7 +14462,7 @@ function fleetPowerStep(u,s,t,raw,dt,volley=1){
  // the order of supply (hotel, cooling, shields, guns, engines), the spare rejection and the thermal governor still bound it.
  const want={throttle,motionScale:motionScaleOf(u),coolingThrottle:man/* 2026-12-11 #100 b: cooling for the throttle ordered (coolingDemandW) */,shields:u.out?0:nominalShield*heatLim(u,'shield'),shieldGovernor:gov.shield,weapons:u.out?0:Math.min(fedFire?Math.max(g.Dw*s.weapon,s.weapon>0?(g.P||0)*powerFactor(u,'weapon'):0)/* what is left of the guns pours out all of it (physics review 2026-12-27): each mount carries its own damage */:g.Dw*s.weapon,fedFire&&(p.surface?.mounts||bankUp)?Infinity:TT*(raw+(Math.max(0,cap-(u.energy||0))*weaponInputFactor(p)+pdStoreAskTT(u,dt))/* physics review 2026-11-25: the bank's room in input terms, the plant's efficiency included *//Math.max(1e-9,dt)),plantHeatW/gunHeatPerW(u))*heatLim(u,'weapon')*gov.weapon,weaponFireW:u.out?0:bankUp?1e40:Math.max(0,raw)*TT*gov.weapon,weaponTarget:t,weaponVolley:bankUp?1:volley,weaponBankTT:bankUp||raw>0&&p.gunTap===1&&volleyMode(u)==='salvo'?salvoBankTT(u):0,deferHeat:true};
  const {got,P,cooling}=allocateShipPower(u,s,want,dt,mode);if(u.propulsion)u._engineHeatLast={x:want.throttle,wasteW:Math.max(0,u.propulsion.wasteHeatW||0),inputW:Math.max(0,u.propulsion.actualInputW||0)};let surfaceFire=null;
- if(u.pw)u.pw.mainFedHeatW=0;if(p.surface?.mounts&&typeof surfacePowerStep==='function'){u._weaponHeatW=weaponHeatW;surfaceFire=surfacePowerStep(u,s,t,raw,dt,got.weapons,volley,false,bankUp);delete u._weaponHeatW;const accepted=dt>0?(u.surfaceLastFire?.charged||0)*weaponInputFactor(p)*TT/dt:0;got.draw-=Math.max(0,got.weapons-accepted);got.weapons=Math.min(got.weapons,accepted);got.load=P>0?got.draw/P:0;}
+ if(u.pw)u.pw.mainFedHeatW=0;if(p.surface?.mounts&&typeof surfacePowerStep==='function'){u._weaponHeatW=weaponHeatW;surfaceFire=surfacePowerStep(u,s,t,raw,dt,got.weapons,volley,false,bankUp,spare);delete u._weaponHeatW;const accepted=dt>0?(u.surfaceLastFire?.charged||0)*weaponInputFactor(p)*TT/dt:0;got.draw-=Math.max(0,got.weapons-accepted);got.weapons=Math.min(got.weapons,accepted);got.load=P>0?got.draw/P:0;}
  heatAccrue(u,got,cooling.fixed,dt);u.load=P>0?(got.draw+(cooling.sourceDraw??cooling.draw))/P:0;u.shF=nominalShield>0?got.shields/nominalShield:0;u.pw.drawNonCooling=got.draw;u.pw.draw=got.draw+(cooling.sourceDraw??cooling.draw);u.pw.wpn=got.weapons;
  u._mainFeedPending=surfaceFire==null&&mainRaw>0&&dt>0&&(u.mainStore||0)>0;if(surfaceFire==null&&mainRaw>0&&dt>0){const est=Math.min(mainRaw*mainFeedHeatK(u)*dt,Math.max(0,u.mainStore||0),mainFeedHeatRoomTT(u,dt,got.weapons,weaponHeatW));u.pw.mainFedHeatW=est>0?est*TT/dt*(p.weaponWaste??HEAT.waste.weapon):0;}/* #156 physics review (2nd): the shared-bank feed (paid below) books its heat before the hyperdrive and the store charge take theirs; at most this */
  {const jw=hyperChargeStep(u,P,u.pw.draw,dt);u.pw.hyper=jw;if(P>0)u.load+=jw/P;}
@@ -16135,7 +16163,7 @@ function fleetLossText(u){if(!u||u.dead||u.out||craftUnit(u))return '';const L=f
 // The battle's news of it, once as each state is reached (a ship repaired at a dock can come to it again).
 function fleetLossNews(b,time){for(const u of b.units||[]){if(u.dead||u.absent||craftUnit(u))continue;const t=fleetLossText(u);if(t===(u.lossText||'')||u.out)continue;const L=fleetLoss(u);if(t&&(!u.lossText||L.neutral))b.events.push({time,text:`${u.name}：${t}`,id:u.id});u.lossText=t;}}
 function fleetFrame(b,shots=[]){return {time:b.time,missiles:(b.missiles||[]).map(m=>[m.pos[0],m.pos[1],m.pos[2],m.team,m.n])/* v28 salvos in flight, for a replay to draw: x, y, z, team, rounds */,units:b.units.map(u=>({id:u.id,pos:[...u.pos],yaw:u.yaw,hull:fleetIntegrity(u),shield:u.shield,shieldMax:u.shieldMax,bank:u.bank||0,bankMax:u.bankMax||0,armor:u.armor,energy:u.energy,load:u.load,mode:u.mode,crew:u.crew,air:u.air,ordPool:u.ordPool||0,launched:u.launched,hatchOpen:u.hatchOpen||0,hatchTarget:u.hatchTarget||0,dead:u.dead,out:u.out,fate:u.fate,autoPointDefense:automaticPointDefenseEnabled(u),mods:u.mods?u.mods.slice():[],ammo:u.ammo?u.ammo.slice():[],fire:u.fire?u.fire.slice():[],sec:u.sec?u.sec.map(x=>x.s/x.max):[],velocity:[...u.velocity]})),shots};}
-function fleetRandom(b){let t=(b.seed=(b.seed+0x6D2B79F5)|0);t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;}
+function fleetRandom(b){if(b.rand)return b.rand();let t=(b.seed=(b.seed+0x6D2B79F5)|0);t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;}
 // ---------- combat damage (v14) ----------
 // A ship has no hit-point pool. Fire that gets past the shields loads the
 // armour of the zone it lands on (one of the six faces of one of the five hull
@@ -19261,6 +19289,66 @@ function antiAirTrack(x){const mods=x.p?.modules||[];let all=0,up=0;for(let i=0;
 // The guns' fire at craft (the bursts): a ship that carries tracking sensors lays it through them, so it goes with the share of
 // them still working; a ship that carries none fires at craft with the channels it fights ships with, as it is.
 function antiAirGunTrack(x){return (x.p?.modules||[]).some(trackingSensor)?antiAirTrack(x):1;}
+function flakMount(u,m){
+ return m.rule?.kind==='turbolaser'&&m.gun>0&&m.boltTT>0&&!m.fixed&&!m.missile&&!(m.ion>0)&&!m.cool&&!pdMount(u,m);
+}
+function flakAvailable(u){
+ return !craftUnit(u)&&u.order?.laser!=='off'&&u.p.surface?.mounts?.some(m=>flakMount(u,m))&&antiAirGunTrack(u)>0;
+}
+// Spare turrets fire after the primary battery has drawn its charge. Keep this
+// ledger separate: the ship salvo, its hit roll and its tracers read .cells.
+function spareFlak(u,spare,rows,time,dt,control,rand){
+ const {mounts,state,share,banks}=spare,track=antiAirGunTrack(u);
+ if(!(track>0)||!rows.length||!(dt>0))return null;
+ const gas=laserGasStart(u),rate=laserGasRateTTs(u.p);
+ if(gas&&!(u.laserGas>0))return null;
+ let left=Math.min(u.gasCapTT??Infinity,gas&&rate>0?u.laserGas*rate:Infinity)-(u.gunFiredTT||0);
+ if(!(left>0))return null;
+ const guns=[],primary=spare.primary,query=primary&&surfaceFireQuery(u,primary);
+ for(let i=0;i<mounts.length;i++){
+  const m=mounts[i];
+  if(share[i]>0||!(state[i].operable>0)||!flakMount(u,m)||m.setIn&&!(u._gunDoorReady>0))continue;
+  // A turret waiting for its ship lock must still have its charge when it acquires.
+  if(primary&&surfaceMountArc(u,primary,m,spare.d0,query)>0)continue;
+  guns.push(m);
+ }
+ if(!guns.length)return null;
+ const cells=[],quality=fleetCrewEff(u)*track;
+ let spent=0,input=0,bursts=0,remaining=guns.length;
+ for(const row of rows){
+  if(!remaining||!(left>0))break;
+  const {t,d}=row;
+  if(!gunLockHeld(u,t)||!row.clear())continue;
+  const q=surfaceFireQuery(u,t);
+  if(!q.sum)continue;
+  for(let i=0;i<guns.length;i++){
+   const m=guns[i];if(!m)continue;
+   const r=m.rule,reach=gunReachM(r),have=Math.min(left,banks[m.id]||0);
+   if(have+weaponEnergyEpsilon(m.boltTT)<m.boltTT)continue;
+   const muzzle=mountMuzzleAt(u,m,q),dist=Math.hypot(q.x-muzzle[0],q.y-muzzle[1],q.z-muzzle[2]);
+   if(dist>reach||mountDirected(u,m)===false||!mountFireGate(u,t,m,d)||!(surfaceMountArc(u,t,m,d,q)>0))continue;
+   const count=Math.floor(Math.min(have,m.volleyTT||m.boltTT)/m.boltTT+1e-9);
+   if(!count)continue;
+   const from=add(u.pos,bodyToWorld(u,muzzle)),shooter={pos:from,p:u.p,aim:u.aim};
+   const chance=quality*gunHitChance(shooter,t,dist,reach,control,gunSpreadRange(r.rangeM,m.band||'mid'),r.boltMps);
+   const n=fleetRoundsDraw(count,clamp(chance,0,1),rand),energy=count*m.boltTT;
+   banks[m.id]=Math.max(0,banks[m.id]-energy);left-=energy;spent+=energy;
+   input+=energy*(m.inputK>0?m.inputK:weaponInputFactor(u.p));
+   guns[i]=null;remaining--;bursts+=n;
+   const air=airBetween(u,t,dist),keep=gunShotShare(r,dist)*(air>0?airShotShare(ruleShotKt(r),air):1);
+   row.energy=(row.energy||0)+n*m.boltTT*keep*FLAK.couple;
+   cells.push({fit:m.id,energy,count,bursts:n,from,to:t.pos.slice(),target:t.id,speed:r.boltMps});
+  }
+ }
+ if(!spent)return null;
+ u.energy=surfaceBankSum(u,banks);u.gunFiredTT+=spent;
+ if(u.pw){
+  u.pw.activeWeaponFire=u.pw.activeCombatPower=true;
+  u.pw.requestedWeaponFireW=Math.max(u.pw.requestedWeaponFireW||0,((u.surfaceLastFire?.spentInput||0)+input)*TT/dt);
+ }
+ u.flakBursts=(u.flakBursts||0)+bursts;
+ return {at:time,spent,bursts,cells};
+}
 // The channels it has for what needs tracking: all of them while any tracking sensor works, none without (the share of the
 // sensors left scales the chance to hit, once: physics review 2026-11-19, it had been taken twice, in the channels as well).
 // 2026-12-06 (user「敵として識別可能なのは枠数の2倍」): how many enemy contacts a ship (or craft) can hold at 識別 or above: twice its tracking slots
@@ -19453,7 +19541,7 @@ function fleetPdStrike(b,m,expected,log){
  if(m.n===1){
   const was=m.pdDisabled;
   m.pdShotAt=(m.pdShotAt||0)+expected;
-  const down=pointDefenseRoundHits(m,expected,()=>fleetRandom(b));
+  const down=Core.pointDefenseRoundHits(m,expected,()=>fleetRandom(b));
   if(!was&&m.pdDisabled){const lg=log();lg.pdDisabled=(lg.pdDisabled||0)+1;}
   if(down){m.downed=(m.downed||0)+1;log().downed+=1;}
  }else{
@@ -19461,8 +19549,7 @@ function fleetPdStrike(b,m,expected,log){
   m.n-=part;m.downed=(m.downed||0)+part;log().downed+=part;
  }
 }
-// Both engines assign and pay once per ship. The caller owns the random
-// stream and decides when to combine contributions from different ships.
+// Allocate and pay once per ship. Accumulate escort contributions before the draw.
 function fleetPdMounted(x,missiles,sideKey,aa,dt,step,sys,apply,air=false,allow=null){
  const plan=fleetPdAssignments(x,missiles,step,sideKey,air,allow);
  if(!plan)return;
@@ -19487,10 +19574,15 @@ function fleetPdMounted(x,missiles,sideKey,aa,dt,step,sys,apply,air=false,allow=
  }
  for(const t of plan.targets)if(t.hits>0)apply(t.m,t.hits);
 }
-function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys){
- const live=new Map(alive.map(u=>[u.id,u])),arrived=[],log=()=>b.missileLog||(b.missileLog={hit:0,downed:0});
+function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys,sector,contacts){
+ const live=sector?.byId||new Map(alive.map(u=>[u.id,u])),arrived=[],log=()=>b.missileLog||(b.missileLog={hit:0,downed:0});
  for(const m of b.missiles){let strikeAt=null/* where its path met a ship's hull (hullStrikeAt) */;
-  if(!(m.n>0))continue;let t=live.get(m.target);if(!t){m.life=0;m.n=0;m.lost='target';continue;}
+  if(sector){
+   m.team=m.side;m.traveled=Math.max(0,m.traveled||0);
+   if(!(m.range>0))m.range=missileRange(m);
+   m.tt??=RULES_MISSILE_TT;
+  }
+  if(!(m.n>0))continue;let t=live.get(m.target)||contacts?.get(m.target);if(!t){m.life=0;m.n=0;m.lost='target';continue;}
   if(!(m.life>0)||m.traveled>=m.range){m.life=0;m.n=0;m.lost='spent';continue;}
   // v30 A round released as a falling bomb (m.ballistic: the dive bomber's): no motor and no guidance. It keeps the velocity it was
   // let go with and the planet's gravity works on it (b.planetNow); it strikes if its path passes within the target's reach.
@@ -19500,28 +19592,29 @@ function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys){
   const from=m.pos,flightDt=Math.min(dt,m.life);
   if(m.pdDisabled){/* 2026-11-27 user「推進剤が爆発して弾頭だけ飛んでくる」: point defence's first hit blew its propellant; the warhead coasts at the speed it had (no thrust, no guidance) */}
   else if(m.profile){const P=m.profile;if(P.torp)m.s=Math.max(Math.sqrt(2*P.dec*Math.max(0,m.range-m.traveled)),Math.min(m.range-m.traveled,P.dec*flightDt*flightDt)/Math.max(1e-6,flightDt))/* even deceleration to a stop at the reach: v = √(2·a·left) */;else if(m.traveled<ROUND_TRIAL.boost*m.range)m.s=Math.min(P.top,m.s+MISSILE_FLIGHT.accel*flightDt);else{if(P.dec==null){const left=Math.max(1,m.range-m.traveled),end=ROUND_TRIAL.endSpeed*m.s;P.dec=Math.max(0,(m.s*m.s-end*end)/(2*left));P.end=end;}m.s=Math.max(P.end,m.s-P.dec*flightDt);}}
+  else if(m.top)m.s=m.top;
   else if(m.rd)roundThrustStep(m,flightDt)/* 2026-11-27 a designed round: its main propellant, not a fixed top speed */;
   else if(m.inertial){/* torpedo: no motor; it loses speed in advance() and on turning below */}
   else m.s=Math.min(roundSpeed(m),m.s+MISSILE_FLIGHT.accel*flightDt);
   // 2026-11-24 a ship's missile: radar-guided while its ship lives and holds a tracking slot (to the end at a ship; at a craft it hands
   // over to heat at SHIP_MSL_GUIDE.heatRange); heat-seeking, it locks what its seeker picks (heatSeekerPick), which may not be its target.
   if(m.shipGuide&&!m.unguided){const lg=()=>b.lockLog||(b.lockLog={warned:0,broken:0,guidedLost:0});
-   if(m.shipGuide==='radar'){const L=live.get(m.from);if(!L||!(shipTrackSlots(L)>0)||!shipTrackKeep(b,L).has(m.target)/* its slot went to anti-air work or the slots are fewer than its targets */){if(len(sub(t.pos,m.pos))<=SHIP_MSL_GUIDE.heatRange){m.shipGuide='heat';m.heatPicked=false;lg().radarToHeat=(lg().radarToHeat||0)+m.n;}else{m.unguided=true;lg().radarLost=(lg().radarLost||0)+m.n;}}/* 2026-11-24 user「艦の発射機のミサイルは同一、誘導が10km範囲で切れると熱源に変わる」: one missile; radar guidance lost within the seeker's 10 km turns it heat-seeking, farther out it flies on unguided */
+   if(m.shipGuide==='radar'){const L=live.get(m.from)||contacts?.get(m.from);if(!L||!(shipTrackSlots(L)>0)||!shipTrackKeep(b,L).has(m.target)/* its slot went to anti-air work or the slots are fewer than its targets */){if(len(sub(t.pos,m.pos))<=SHIP_MSL_GUIDE.heatRange){m.shipGuide='heat';m.heatPicked=false;lg().radarToHeat=(lg().radarToHeat||0)+m.n;}else{m.unguided=true;lg().radarLost=(lg().radarLost||0)+m.n;}}/* 2026-11-24 user「艦の発射機のミサイルは同一、誘導が10km範囲で切れると熱源に変わる」: one missile; radar guidance lost within the seeker's 10 km turns it heat-seeking, farther out it flies on unguided */
     else if(craftUnit(t)&&len(sub(t.pos,m.pos))<=SHIP_MSL_GUIDE.heatRange){m.shipGuide='heat';m.heatPicked=false;}}
    if(m.shipGuide==='heat'&&!m.heatPicked&&!m.unguided){m.heatPicked=true;const pick=heatSeekerPick(b,m,alive,t);if(!pick){m.unguided=true;lg().heatNoLock=(lg().heatNoLock||0)+m.n;}else if(pick.id!==m.target){lg().heatOther=(lg().heatOther||0)+m.n;m.target=pick.id;t=pick;}}}
-  if(m.seekMode==='passive'&&!m.unguided&&!m.ballistic){const L=live.get(m.from),w=L?.lockWarn;if(!w||w.from!==m.target||b.time-w.at>MISSILE_SEEK.warnS){m.unguided=true;const lg=b.lockLog||(b.lockLog={warned:0,broken:0,guidedLost:0});lg.passiveLost=(lg.passiveLost||0)+m.n;}}
-  if(m.semiActive&&!m.unguided){const L=live.get(m.from);if(L&&lockBreakOn()&&L._lockBreakT!==b.time){L._lockBreakT=b.time;craftLockBreak(b,L);}/* physics review 2026-11-28: a craft guiding a radar round judges every tick whether to drop its lock for a passive round coming at it (it was judged only in the air step, every 3 s, and only by craft with stores left) */if(!L||!craftInSight(L,t)||lockBreakOn()&&L.lockOff>b.time/* 2026-11-28 its launcher dropped its lock */){m.unguided=true;const lg=b.lockLog||(b.lockLog={warned:0,broken:0,guidedLost:0});lg.guidedLost+=m.n;}else if(lockBreakOn()&&craftUnit(t))t.lockWarn={from:L.id,at:b.time}/* 2026-11-28 guiding it, its launcher lights the target */;}
+  if(m.seekMode==='passive'&&!m.unguided&&!m.ballistic){const L=live.get(m.from)||contacts?.get(m.from),w=L?.lockWarn;if(!w||w.from!==m.target||b.time-w.at>MISSILE_SEEK.warnS){m.unguided=true;const lg=b.lockLog||(b.lockLog={warned:0,broken:0,guidedLost:0});lg.passiveLost=(lg.passiveLost||0)+m.n;}}
+  if(m.semiActive&&!m.unguided){const L=live.get(m.from)||contacts?.get(m.from);if(L&&lockBreakOn()&&L._lockBreakT!==b.time){L._lockBreakT=b.time;craftLockBreak(b,L);}/* physics review 2026-11-28: a craft guiding a radar round judges every tick whether to drop its lock for a passive round coming at it (it was judged only in the air step, every 3 s, and only by craft with stores left) */if(!L||!craftInSight(L,t)||lockBreakOn()&&L.lockOff>b.time/* 2026-11-28 its launcher dropped its lock */){m.unguided=true;const lg=b.lockLog||(b.lockLog={warned:0,broken:0,guidedLost:0});lg.guidedLost+=m.n;}else if(lockBreakOn()&&craftUnit(t))t.lockWarn={from:L.id,at:b.time}/* 2026-11-28 guiding it, its launcher lights the target */;}
   const advance=(velocity,seconds)=>{const distance=len(velocity)*seconds,travel=Math.min(distance,Math.max(0,m.range-m.traveled));if(distance>0)m.pos=add(m.pos,mul(velocity,seconds*travel/distance));m.traveled=Math.min(m.range,m.traveled+travel);if(m.inertial&&!m.pdDisabled/* 2026-11-27 its propellant blown, the warhead coasts at its speed (physics review: the torpedo's slowing stood for its propellant) */&&travel>0){const was=m.s;m.s*=Math.pow(Math.max(0,1-TORPEDO_FLIGHT.perKm*Math.sqrt(TORPEDO_FLIGHT.refLen/Math.max(.1,m.torpLen||1.3))),travel/1000);roundSustain(m,was);}/* (1−5%·√(1.3/len)) a km, whatever the step (physics review 2026-11-24: was 1−rate·d a step) */;};
   const clear=Math.min(flightDt,Math.max(0,m.launchClearance||0));if(clear>0){m.vel=m.rd&&len(m.vel)>1e-9?mul(norm(m.vel),m.s)/* 2026-11-27 (physics review) a designed round keeps its launch velocity's way (the carrier's velocity with it) */:mul(m.launchDir,m.s);advance(m.vel,clear);m.launchClearance=Math.max(0,m.launchClearance-clear);}
-  const follow=flightDt-clear;if(m.inertial&&craftUnit(t))m.unguided=true/* its seeker sees only a ship's mass */;if(follow>0&&m.traveled<m.range&&m.unguided){m.vel=mul(len(m.vel)>1?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}
-  else if(follow>0&&m.traveled<m.range){const aim=sub(aimPoint(t,null,m.pos)/* #231: the place the guns are laid on (hullAim). It was the middle of the ship's box, open space above the deck of a wedge */,m.pos),r=len(aim);let dir=norm(add(aim,mul(t.velocity||[0,0,0],r/Math.max(300,m.s))));
+  const follow=flightDt-clear;if(m.inertial&&craftUnit(t))m.unguided=true/* its seeker sees only a ship's mass */;if(follow>0&&m.traveled<m.range&&m.unguided){m.vel=mul(len(m.vel)>1e-9?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}
+  else if(follow>0&&m.traveled<m.range){const to=sector?sector.guide(m,t):t,aim=sub(to!==t?to.pos:aimPoint(t,null,m.pos)/* #231: the place the guns are laid on (hullAim). It was the middle of the ship's box, open space above the deck of a wedge */,m.pos),r=len(aim);let dir=norm(add(aim,mul(to.velocity||[0,0,0],r/Math.max(300,m.s))));
    // 2026-11-23 Trial guidance (user: 「魚雷の誘導は単純追尾、ミサイルの誘導は比例誘導 n_c=N'·v_c·λ̇ … で試験環境に実装して」). Opt-in for
    // the Node simulators only (globalThis.KS_GUIDANCE==='pn'; the game never sets it): a torpedo flies pure pursuit (at where the
    // target is), a missile proportional navigation: lateral acceleration N'·Vc·λ̇ square to the line of sight, N' = KS_PN_N (3).
    // Both keep the round's turn limit below (MISSILE_FLIGHT.turn: at most that many rad/s, i.e. turn·speed of lateral acceleration).
-   if(m.inertial&&r>1e-6){/* a torpedo flies proportional navigation at a ship (2026-11-24) */const vm=len(m.vel)>1?m.vel:mul(norm(aim),m.s),vr=sub(t.velocity||[0,0,0],vm),u=mul(aim,1/r),w=mul(cross(aim,vr),1/(r*r)),vc=-dot(vr,u),off=Math.acos(clamp(dot(norm(vm),u),-1,1));if(!(vc>0)||off>TORPEDO_FLIGHT.pnCone){dir=u;/* 2026-11-24 (physics review) off its line or not closing (thrown up out of a cell, or passed), it turns at the target first: N'·Vc·λ̇ is nothing at Vc ≤ 0 */}else{const acc=mul(cross(w,u),TORPEDO_FLIGHT.pnN*vc);dir=norm(add(vm,mul(acc,follow)));}m.guide='pn';}
+   if(m.inertial&&r>1e-6){/* a torpedo flies proportional navigation at a ship (2026-11-24) */const vm=len(m.vel)>1?m.vel:mul(norm(aim),m.s),vr=sub(to.velocity||[0,0,0],vm),u=mul(aim,1/r),w=mul(cross(aim,vr),1/(r*r)),vc=-dot(vr,u),off=Math.acos(clamp(dot(norm(vm),u),-1,1));if(!(vc>0)||off>TORPEDO_FLIGHT.pnCone){dir=u;/* 2026-11-24 (physics review) off its line or not closing (thrown up out of a cell, or passed), it turns at the target first: N'·Vc·λ̇ is nothing at Vc ≤ 0 */}else{const acc=mul(cross(w,u),TORPEDO_FLIGHT.pnN*vc);dir=norm(add(vm,mul(acc,follow)));}m.guide='pn';}
    else if(globalThis.KS_GUIDANCE==='pn'&&r>1e-6){const torp=!!m.torp||isTorpedoRound(m.kind);if(torp){dir=norm(aim);m.guide='pursuit';}else{
-    const vm=len(m.vel)>1?m.vel:mul(norm(aim),m.s),vr=sub(t.velocity||[0,0,0],vm),u=mul(aim,1/r),w=mul(cross(aim,vr),1/(r*r))/* λ̇: the line of sight's angular velocity, rad/s */,vc=-dot(vr,u)/* closing speed */,N=Number.isFinite(globalThis.KS_PN_N)?globalThis.KS_PN_N:3,acc=mul(cross(w,u),N*vc)/* n_c = N'·Vc·λ̇, square to the line of sight */;
+    const vm=len(m.vel)>1?m.vel:mul(norm(aim),m.s),vr=sub(to.velocity||[0,0,0],vm),u=mul(aim,1/r),w=mul(cross(aim,vr),1/(r*r))/* λ̇: the line of sight's angular velocity, rad/s */,vc=-dot(vr,u)/* closing speed */,N=Number.isFinite(globalThis.KS_PN_N)?globalThis.KS_PN_N:3,acc=mul(cross(w,u),N*vc)/* n_c = N'·Vc·λ̇, square to the line of sight */;
     dir=norm(add(vm,mul(acc,follow)));m.guide='pn';m.pnLast={N,vc,losRate:len(w),accel:len(acc)};m.pnMaxG=Math.max(m.pnMaxG||0,len(acc)/9.80665);}}
    // v30 A round turns only so fast (MISSILE_FLIGHT.turn rad/s): a ship cannot get out of its way, a craft that turns hard inside
    // its circle can (user decision 2026-11-19: concussion missiles may be fired at craft).
@@ -19537,20 +19630,30 @@ function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys){
   const stopping=m.inertial&&m.s<TORPEDO_FLIGHT.stopSpeed&&!m.stopped;if(m.inertial&&m.s<TORPEDO_FLIGHT.stopSpeed){m.range=Math.min(m.range,m.traveled);m.stopped=true;}/* it stops where it is; a target its path met in the step it stopped is still struck below (physics review 2026-11-24), and it is spent the next */
   // Expiry is resolved before the strike, including the final capped step.
   if(!m.profile&&(m.traveled>=m.range&&!stopping||!(m.life>0))){m.life=0;m.n=0;m.lost='spent';continue;}
+  if(sector?.flightStop(m,t,from)){
+   if(!(m.n>0))continue;
+   m.life=0;
+  }
   // The strike is judged along the path flown in this step (its closest approach to the target), so a round that would step
   // across the target's reach lands instead of circling it: at 2600 m/s a 0.25 s step is 650 m against a reach of 300 m, and
   // judged at the step's start a third of an MC75's rounds flew past a 600 m ship until their motors ran out (2026-11-18).
-  const seg=sub(m.pos,from),sl=dot(seg,seg),k=sl>0?clamp(dot(sub(t.pos,from),seg)/sl,0,1):0,d=len(sub(t.pos,add(from,mul(seg,k))));
-  if(!(m.launchClearance>0)&&roundTrialFF()&&craftUnit(t)){/* trial friendly-fire risk (KS_MSL_FF): the first other craft whose fuse the path crosses before the target's */const tk=k;let hit=null,best=Infinity;for(const x of alive){if(x===t||x.dead||!craftUnit(x)||x.id===m.from)continue;/* never its own launcher: the first 4v4 runs had craft flying into their own torpedo, which launches only ROUND_TRIAL.torpDv faster and keeps slowing */const kx=sl>0?clamp(dot(sub(x.pos,from),seg)/sl,0,1):0;if(kx<best&&kx<=tk&&len(sub(x.pos,add(from,mul(seg,kx))))<((m.torp||isTorpedoRound(m.kind))?proxBodyRadius(x):Math.max(MISSILE_FLIGHT.craftFuse,x.p.len*.4))){best=kx;hit=x;}}
-   if(hit){const kx=best,hx=hit;const lg=log();lg.ff=(lg.ff||0)+(hit.team===m.team?m.n:0);if(hit.team===m.team&&(lg.ffList||(lg.ffList=[])).length<200)lg.ffList.push({from:m.from,hit:hit.id,self:hit.id===m.from,kind:m.kind,traveled:Math.round(m.traveled||0),t:+(b.time||0).toFixed(2)});lg.stray=(lg.stray||0)+(hit.team===m.team?0:m.n);m.ffHit=hit.team===m.team;arrived.push({m,t:hit,from,miss:len(sub(hx.pos,add(from,mul(seg,kx))))});continue;}}
+  // Sweep the two moving points in the target frame. A crossing at high
+  // closure can be completely outside the fuse at both ends of a tick.
+  const start=m.targetWas?add(from,sub(t.pos,m.targetWas)):from;
+  if(craftUnit(t))m.targetWas=t.pos.slice();
+  const seg=sub(m.pos,start),sl=dot(seg,seg),k=sl>0?clamp(dot(sub(t.pos,start),seg)/sl,0,1):0,d=len(sub(t.pos,add(start,mul(seg,k))));
+  if(!(m.launchClearance>0)&&roundTrialFF()&&craftUnit(t)){/* trial friendly-fire risk (KS_MSL_FF): the first other craft whose fuse the path crosses before the target's */const tk=k;let hit=null,best=Infinity;const path=sub(m.pos,from),path2=dot(path,path);for(const x of alive){if(x===t||x.dead||!craftUnit(x)||x.id===m.from)continue;/* never its own launcher: the first 4v4 runs had craft flying into their own torpedo, which launches only ROUND_TRIAL.torpDv faster and keeps slowing */const kx=path2>0?clamp(dot(sub(x.pos,from),path)/path2,0,1):0;if(kx<best&&kx<=tk&&len(sub(x.pos,add(from,mul(path,kx))))<((m.torp||isTorpedoRound(m.kind))?proxBodyRadius(x):Math.max(MISSILE_FLIGHT.craftFuse,x.p.len*.4))){best=kx;hit=x;}}
+   if(hit){const kx=best,hx=hit;const lg=log();lg.ff=(lg.ff||0)+(hit.team===m.team?m.n:0);if(hit.team===m.team&&(lg.ffList||(lg.ffList=[])).length<200)lg.ffList.push({from:m.from,hit:hit.id,self:hit.id===m.from,kind:m.kind,traveled:Math.round(m.traveled||0),t:+(b.time||0).toFixed(2)});lg.stray=(lg.stray||0)+(hit.team===m.team?0:m.n);m.ffHit=hit.team===m.team;arrived.push({m,t:hit,from,miss:len(sub(hx.pos,add(from,mul(path,kx))))});continue;}}
   if(m.heatP!=null&&!(m.launchClearance>0)&&d<craftFuseRadius(t)&&m.heatOk==null){m.heatOk=fleetRandom(b)<m.heatP;if(!m.heatOk){m.unguided=true;const lg=log();lg.heatLost=(lg.heatLost||0)+m.n;}}
   if(m.heatOk===false){/* the seeker lost the heat at the last: it flies past */}else if(!(m.launchClearance>0)&&(craftUnit(t)?d<craftRoundReach(t,m)/* a torpedo has no proximity fuse (2026-11-24) */:(strikeAt=hullStrikeAt(t,from,m.pos,hullWas(t,dt)))!=null/* a ship: only a path that meets its hull (2026-12-04; it was any path within max(300 m, 0.4 × length) of its centre) */))arrived.push({m,t,from,miss:d,at:craftUnit(t)?null:strikeAt});
   /* trial profile: it bursts at its reach (a target within its fuse there is struck above) */else if(m.profile&&(m.traveled>=m.range-1e-6||!(m.life>0))){m.life=0;m.n=0;m.lost='spent';}
  }
- // Point defence, on every salvo within reach this step (those about to strike included).
+ // All escorts allocate against the same flight picture. Commit once per
+ // incoming round, so the first escort cannot remove a later ship's target.
+ const expected=new Map(),credit=(m,h)=>expected.set(m,(expected.get(m)||0)+h);
  for(const x of alive){
-  if(x.dead||x.out||x.manual||!automaticPointDefenseEnabled(x))continue;const aa=Math.max(0,(x.p.aa||0)-(dualIdle(x)?.aa||0));if(!(aa>0))continue;
-  if(x.p.surface?.mounts?.length){fleetPdMounted(x,b.missiles,'team',aa,dt,pdStep,sys,(m,hits)=>fleetPdStrike(b,m,hits,log));continue;}
+  if(x.dead||x.warp||x.out||x.manual||!automaticPointDefenseEnabled(x))continue;const aa=Math.max(0,(x.p.aa||0)-(dualIdle(x)?.aa||0));if(!(aa>0))continue;
+  if(x.p.surface?.mounts?.length){fleetPdMounted(x,b.missiles,'team',aa,dt,pdStep,sys,credit);continue;}
   // Profiles without individual mounts still share the aggregate battery by salvo.
   const reach=MISSILE_FLIGHT.pdRange,groups=new Map();
   for(const m of b.missiles){if(!(m.n>0)||m.team===x.team||m.launchClearance>0||pdMountDistance(x,m.pos)>reach/* from the nearest mount (2026-11-30) */)continue;let g=groups.get(m.salvo??m.id);if(!g)groups.set(m.salvo??m.id,g={n:0,list:[]});g.n+=m.n;g.list.push(m);}
@@ -19558,17 +19661,21 @@ function fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys){
   // pool each, so a ship could fire twice its point-defence output at rounds).
   const pool=craftUnit(x)?x.p.aaCh??AA_CHANNELS.base*4:shipTrackSlots(x),busy=craftUnit(x)?0:(x.aaCraftPrev??x.aaUsedCraft??0)/* slots holding craft engaged (the last step); the ship's radar-guided missiles give theirs up to anti-air work (2026-11-24, shared pool) */;let left=Math.max(0,pool-busy),shareLeft=1/* the step's output, shared once over all salvo groups (physics review 2026-11-24) */;const left0=left;const tracking=antiAirTrack(x),closeIn=ANTI_AIR.close,order=[...groups.values()].filter(g=>pdFacing(x,g.list[0].pos)>0/* M-4 facing (2026-12-07): a salvo from a side no anti-air gun faces is not engaged, nor counted in the share */).map(g=>({g,d:pdMountDistance(x,g.list[0].pos)})).sort((a,z)=>a.d-z.d);
   const RL=POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage,oShare=pdHitShares(order.map(o=>pointDefenseHitChance(x,{pos:o.g.list[0].pos,velocity:o.g.list[0].vel,p:{len:RL,width:RL,height:RL}},o.d,reach)))/* 2026-12-18 #152: shared by the chance of hitting (pdHitShares) */;
-  for(const [oi,{g,d:gd}] of order.entries()){const auto=gd<=closeIn/* automatic interception at very close range; farther out it needs the sensors */,track=auto?1:tracking;if(!auto)continue/* 2026-11-30 user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」 */;if(!auto&&!(left>0))continue/* 2026-11-24 close-in interception needs no channel (a ship without sensor domes keeps it); farther out a channel per salvo group */;if(!(track>0))continue;const need=Math.max(1,Math.ceil(g.n/AA_CHANNELS.salvo)),got=auto?need:Math.min(need,left),share=Math.min(shareLeft,oShare[oi])/* 2026-12-18 #152: by the chance of hitting (was 1/order.length). 2026-11-30 automatic interception only: the output shared over the salvo groups within reach, not by channels (physics review) */;if(!(share>0))continue;shareLeft-=share;const paid={},funded=fundAutomaticPointDefense(x,g.list[0].pos,dt,pdStep,POINT_DEFENSE.output*share,paid)/* physics review 2026-11-19: it pays for what it fires at this salvo (its channels' share of the lowered output), not its whole output */,facing=paid.facing??1/* 2026-12-07 M-4 (physics review of J12-a): it fires the share of its guns that face the salvo, the share it paid for */;if(!(funded>0))continue;if(!auto)left-=got;
-   const G=pointDefenseGuns(x),dm=pdMountDistance(x,g.list[0].pos),bolts=G.shot>0?G.rate*POINT_DEFENSE.output/G.shot:0,raw=bolts>0?(track*bolts*share*facing*pointDefenseHitChance(x,{pos:g.list[0].pos,velocity:g.list[0].vel,p:{len:POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage,width:POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage,height:POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage}},dm,reach)/* 2026-12-07 its own aim */*POINT_DEFENSE.hit*(sys?.get(x.id)?.weapon??1)*fleetCrewEff(x)*dt*funded)/* v30 point defence fires at rounds as it does at craft: its guns' bolts, the common hit chance on a body the round's size, one bolt downs a round */:(MISSILE_FLIGHT.pdKill*aa*(sys?.get(x.id)?.weapon??1)*fleetCrewEff(x)*dt*share*facing*funded),kill=Math.min(g.n,raw)/* a salvo loses no more rounds than it has; a single round takes the expected hits uncapped (physics review 2026-11-27: capped at 1 a step, a single round needed two steps to go while the RTS took it in one) */;if(!(kill>0))continue;
-   for(const m of g.list)fleetPdStrike(b,m,(m.n===1?raw:kill)*m.n/g.n,log);
+  for(const [oi,{g,d:gd}] of order.entries()){const auto=gd<=closeIn/* automatic interception at very close range; farther out it needs the sensors */,track=auto?1:tracking;if(!auto)continue/* 2026-11-30 user「近接の自動迎撃の範囲を3kmにして。点防御は自動迎撃のみで」 */;if(!auto&&!(left>0))continue/* 2026-11-24 close-in interception needs no channel (a ship without sensor domes keeps it); farther out a channel per salvo group */;if(!(track>0))continue;const need=Math.max(1,Math.ceil(g.n/AA_CHANNELS.salvo)),got=auto?need:Math.min(need,left),share=Math.min(shareLeft,oShare[oi])/* 2026-12-18 #152: by the chance of hitting (was 1/order.length). 2026-11-30 automatic interception only: the output shared over the salvo groups within reach, not by channels (physics review) */;if(!(share>0))continue;shareLeft-=share;const paid={},funded=Core.fundAutomaticPointDefense(x,g.list[0].pos,dt,pdStep,POINT_DEFENSE.output*share,paid)/* physics review 2026-11-19: it pays for what it fires at this salvo (its channels' share of the lowered output), not its whole output */,facing=paid.facing??1/* 2026-12-07 M-4 (physics review of J12-a): it fires the share of its guns that face the salvo, the share it paid for */;if(!(funded>0))continue;if(!auto)left-=got;
+   const G=Core.pointDefenseGuns(x),dm=pdMountDistance(x,g.list[0].pos),bolts=G.shot>0?G.rate*POINT_DEFENSE.output/G.shot:0,raw=bolts>0?(track*bolts*share*facing*pointDefenseHitChance(x,{pos:g.list[0].pos,velocity:g.list[0].vel,p:{len:POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage,width:POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage,height:POINT_DEFENSE.roundLen*POINT_DEFENSE.barrage}},dm,reach)/* 2026-12-07 its own aim */*POINT_DEFENSE.hit*(sys?.get(x.id)?.weapon??1)*fleetCrewEff(x)*dt*funded)/* v30 point defence fires at rounds as it does at craft: its guns' bolts, the common hit chance on a body the round's size, one bolt downs a round */:(MISSILE_FLIGHT.pdKill*aa*(sys?.get(x.id)?.weapon??1)*fleetCrewEff(x)*dt*share*facing*funded),kill=Math.min(g.n,raw)/* a salvo loses no more rounds than it has; a single round takes the expected hits uncapped (physics review 2026-11-27: capped at 1 a step, a single round needed two steps to go while the RTS took it in one) */;if(!(kill>0))continue;
+   for(const m of g.list)credit(m,(m.n===1?raw:kill)*m.n/g.n);
   }
   x.aaUsed=left0-left/* channels taken by anti-air engagement this step: missile launches see them busy (2026-11-24) */;
+ }
+ for(const m of b.missiles){
+  const hits=expected.get(m);if(hits>0)fleetPdStrike(b,m,hits,log);
+  if(m.downed>0&&m.n<.5)m.n=0;
  }
  for(const {m,t,from,miss,at} of arrived){
   if(!(m.n>1e-9)){m.n=0;continue;}const tt=m.n*m.tt*DMG,inc=incoming.get(t.id),prox=craftRoundProx(t,m)/* 2026-11-24 user: 「近接信管なんだから当たる前に爆発するべきでは？」: the fuse fires as the round comes within its reach, before it can touch a craft smaller than that reach, so every fused round bursts beside it (was: only those whose path passed outside the body) */;if(prox){const lg=log();lg.prox=(lg.prox||0)+m.n;}
   if(inc&&prox)craftProxBlastAdd(inc,t,m,from);else if(inc){if(m.ion){combatAdd(inc,t,from,{ionDirect:tt},m.aim||null,m.from);inc.ionHits=(inc.ionHits||0)+m.n;if(typeof m.aim==='string'&&m.aim!=='auto')(inc.ionRounds||(inc.ionRounds=[])).push({n:m.n,tt:m.n>0?tt/m.n:0/* each round's energy as it is booked in ionDirect */,aim:m.aim,...(m.aimRange>0?{aimRange:m.aimRange}:{})});}else combatBlastAdd(inc,m.n*DMG/* 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the battle's damage scale counts as for the guns, the ion rounds, the craft's stores, a
    proximity burst (combatResolve) and the strategic map's warheads: it was left out here, so a ship's warhead in the space battle (DMG .7) struck 1/.7 times as hard */,m.tt,m.from,typeof m.aim==='string'?m.aim:null,m.aimRange,at);}
-  log().hit+=m.n;m.hit=m.n;if(at)m.hitAt=at;/* for its picture (hitRound) */m.n=0;
+  if(t._slot)t._slot.hitBy=m.sq;log().hit+=m.n;m.hit=m.n;if(at)m.hitAt=at;/* for its picture (hitRound) */m.n=0;
  }
  b.missiles=b.missiles.filter(m=>m.n>1e-9&&m.life>0);
 }
@@ -19760,6 +19867,46 @@ function fleetAirStands(home,p){const fl=home.p?.deckFloors,d=fleetAirCraftDims(
 function fleetAirFits(p,m){const o=(m.o||[]).slice().sort((a,z)=>a-z),s=(fleetAirCraftDims(p)||[p.len||0,p.width||0,p.height||0]).sort((a,z)=>a-z);return o.length>=2&&s[0]<=o[0]&&s[1]<=o[1];}
 // Whether a ship can put a squadron's craft out at all.
 function fleetAirCanLaunch(b,q,home){return q.mix.some(x=>launchMouths(home.p).some(m=>m.r>0&&fleetAirFits(b.air.profiles[x.key].p,m)));}
+// The assignment of a fighter to a target belongs to its commander. Both
+// commanders use this weapon cycle. The caller debits the indicated station.
+function fleetAirGuns(u,t,arcs,distance,bears,weapon,hit,cycle=null){
+ let hits=0,typed=false,last=null,chance=0;
+ for(let i=0;i<arcs.length;i++){
+  const a=arcs[i];
+  if(!(a.aa>0)||isShellMode(a.fire?.mode))continue;
+  const gun=weapon(a);
+  if(!gun)continue;
+  typed=true;
+  if(distance>gun.reach||!bears(a))continue;
+  if(!last||gun.reach!==last.reach||gun.speed!==last.speed||gun.spread!==last.spread){
+   chance=hit(u,t,distance,gun.reach,1,gun.spread,gun.speed);last=gun;
+  }
+  if(!cycle){hits+=gun.hz*chance;continue;}
+  if(!(chance>=CRAFT_GUN_SOLUTION.minHit))continue;
+  const {state,dt,rand,power}=cycle;
+  const rounds=fleetRounds(state,i,gun.hz*power,chance,dt,1,rand);
+  cycle.shots+=rounds.n;
+  if(!rounds.hits)continue;
+  const energy=rounds.hits*gun.shot;
+  if(gun.ion)cycle.ion+=energy;else cycle.gun+=energy;
+  cycle.hits+=rounds.hits;
+ }
+ return typed?hits/CRAFT_FIELD.hits:null;
+}
+function fleetAirShot(b,f,q,stores,dt){
+ const reach=roundTrialOn()?roundTrialRange('cmsl'):FLEET_AIR.airShot;
+ const attacking=stores.length&&q&&!q.dead&&!q.out&&craftUnit(q);
+ const locked=attacking?craftLockStep(b,f,q,dt,reach):(delete f.lock,false);
+ if(!attacking)delete f.heatLock;
+ if(!stores.length||(f.mslAt||0)>b.time)return null;
+ const pick=craftMissileChoice(b,b.units,f,attacking?q:null,stores,reach);
+ if(!pick||pick.mode==='radar'&&!locked)return null;
+ if(pick.mode==='heat'&&!craftHeatLockStep(b,f,pick.target,reach))return null;
+ if(!craftLineClear(b.units,f,pick.target))return null;
+ fleetAirRelease(b,f,pick.target,pick.kind,1,{...FLEET_AIR.kinds[1],seekMode:pick.mode},null);
+ f.mslAt=b.time+(lockTrialOn()||roundTrialOn()?roundTrialReloadS():FLEET_AIR.airWait);
+ return b.missiles[b.missiles.length-1];
+}
 function fleetAirStep(b,dt,opts={}){
  const air=b.air;if(!air)return;const byId=new Map(b.units.map(u=>[u.id,u])),up=u=>u&&!u.dead&&!u.absent,dist=(a,z)=>len(sub(a.pos,z.pos)),t=b.time;
  const nearest=(u,list)=>{let best=null,bd=Infinity;for(const w of list){if(!up(w))continue;const d=dist(w,u);if(d<bd){bd=d;best=w;}}return best;};
@@ -19825,11 +19972,13 @@ function fleetAirStep(b,dt,opts={}){
   // A fighter's missile at a craft before its bow.
   // 2026-11-24 the round is chosen by craftMissileChoice: a passive anti-radiation round at a craft locking this one, a heat round when the
   // guns bear, a radar-locked anti-radiation round at a target within 30° of the nose.
-  for(const f of F){const w=f.sortie,q=byId.get(f.order?.target),reach=roundTrialOn()?roundTrialRange('cmsl'):FLEET_AIR.airShot;
-   const attacking=w.stores.length&&f.order.type==='attack'&&up(q)&&craftUnit(q),locked=attacking?craftLockStep(b,f,q,FLEET_AIR.every,reach):(delete f.lock,false)/* renewed every air step (physics review 2026-11-23) */;
-   if(!w.stores.length||(w.mslAt||0)>t)continue;const kinds=w.stores.map(x=>x.kind),pick=craftMissileChoice(b,b.units,f,attacking?q:null,kinds,reach);if(!pick)continue;
-   if(pick.mode==='radar'&&(!locked||f.order.type!=='attack'))continue;if(pick.mode==='heat'&&!craftHeatLockStep(b,f,pick.target,reach))continue;if(!craftLineClear(b.units,f,pick.target))continue;
-   const at=w.stores.map(x=>x.kind).lastIndexOf(pick.kind);fleetAirRelease(b,f,pick.target,pick.kind,1,{...FLEET_AIR.kinds[1],seekMode:pick.mode},null);w.stores.splice(at,1);w.mslAt=t+(lockTrialOn()||roundTrialOn()?roundTrialReloadS():FLEET_AIR.airWait);air.log.atCraft[team]++;}
+  for(const f of F){
+   const w=f.sortie,q=byId.get(f.order?.target),kinds=w.stores.map(x=>x.kind);
+   f.mslAt=w.mslAt;
+   const m=fleetAirShot(b,f,f.order.type==='attack'&&up(q)?q:null,kinds,FLEET_AIR.every);
+   if(!m)continue;
+   w.stores.splice(kinds.lastIndexOf(m.kind),1);w.mslAt=f.mslAt;air.log.atCraft[team]++;
+  }
   // Bombers.
   const passAfter=(y,T,d=dist(y,T)-T.p.len/2)=>{const w=y.sortie;w.past=t+AIR_LEAD.clearS;w.pastOf=T.id;w.over=len(y.velocity||[0,0,0])/Math.max(1e-6,y.p.turnRate||0)>d;};
   const running=new Map();for(const y of bombers[team])if(up(y)&&y.sortie.phase==='run'&&!y.sortie.past&&(y.sortie.stores.length||beamArmed(y))){const l=running.get(y.sortie.tgt);if(l)l.push(y);else running.set(y.sortie.tgt,[y]);}
@@ -19900,20 +20049,45 @@ function fleetAirRelease(b,u,target,kind,n,r,aim,fall=null){
  const seek=!fall&&!aim?missileSeekerAim(b,kind,target,r?.seekMode||'passive'):null;if(seek)aim=seek.aim||aim;
  const tf=target.att?.f||[Math.cos(target.yaw||0),0,Math.sin(target.yaw||0)],heatP=seek?.seeker==='heat'&&craftUnit(target)&&!fall?MISSILE_SEEK.heatBase+(1-MISSILE_SEEK.heatBase)*(1-clamp(dot(tf,norm(sub(u.pos,target.pos))),-1,1))/2:null;
  const trial=!fall&&roundTrialOn()&&craftUnit(u)&&craftUnit(target)/* against craft only: a ship is struck from its release distances (physics review 2026-11-23) */,torp=isTorpedoRound(kind),R=trial?roundTrialRange(kind):fall?.range??r.range,s0old=torp&&!fall?Math.max(2*TORPEDO_FLIGHT.stopSpeed,len(u.velocity||[0,0,0]))/* 2026-11-24 a torpedo leaves at its craft's own speed and has no motor */:s,rd=!fall&&!trial&&!r?.ion?roundDesignOfKind(kind,{torp}):null,fwd=u.att?.f&&len(u.att.f)>1e-9?u.att.f:dir/* the launcher points along the craft */,v0=rd?roundLaunchVelocity(launchCarrierVelocity(u),fwd)/* 2026-11-27 the craft's velocity plus 200 m/s along its launcher */:mul(dir,s0old),s0=len(v0);
- (b.missiles||(b.missiles=[])).push({id:'m'+(b.missileN=(b.missileN||0)+1),salvo:u.id+kind+'@'+b.time,team:u.team,from:u.id,target:target.id,n,tt:airRound(kind).tt,kind,ion:!!r.ion,...(aim?{aim,aimRange:d}:{}),...(fall?{ballistic:true}:{}),range:torp&&!fall?Math.max(R,200000):R,traveled:0,pos:u.pos.slice(),vel:v0,s:s0,...(rd?{rd:roundFlightState(rd),hd:norm(fwd)/* 2026-11-28 (physics review) its motor pushes along the craft's launcher */}:{}),life:fall?.life??(rd?roundFlightLife(rd,s0,torp?Math.max(R,200000):R)/* 2026-11-27 for its own speed, as a ship's round */:torp?900:trial?600:r.range/roundSpeed(kind)*1.5+5),...(torp&&!fall?{inertial:true,torpLen:1.3}:{}),...(trial&&!torp?{profile:{top:Math.max(s0,roundSpeed(kind))}}:{}),...(!fall&&craftUnit(u)&&!torp&&(r?.seekMode==='radar'||lockTrialOn()&&craftUnit(target)&&!seek)?{semiActive:true}:{}),...(seek?{seeker:seek.seeker,seekMode:seek.seeker==='heat'?'heat':r?.seekMode||'passive',...(seek.blind?{unguided:true}:{})}:{}),...(heatP!=null?{heatP}:{})});
+ (b.missiles||(b.missiles=[])).push({id:'m'+(b.missileN=(b.missileN||0)+1),salvo:u.id+kind+'@'+b.time,team:u.team,from:u.id,target:target.id,...(craftUnit(target)?{targetWas:target.pos.slice()}:{}),n,tt:r.tt??airRound(kind).tt,kind,ion:!!r.ion,...(aim?{aim,aimRange:d}:{}),...(fall?{ballistic:true}:{}),range:torp&&!fall?Math.max(R,200000):R,traveled:0,pos:u.pos.slice(),vel:v0,s:s0,...(rd?{rd:roundFlightState(rd),hd:norm(fwd)/* 2026-11-28 (physics review) its motor pushes along the craft's launcher */}:{}),life:fall?.life??(rd?roundFlightLife(rd,s0,torp?Math.max(R,200000):R)/* 2026-11-27 for its own speed, as a ship's round */:torp?900:trial?600:r.range/roundSpeed(kind)*1.5+5),...(torp&&!fall?{inertial:true,torpLen:1.3}:{}),...(trial&&!torp?{profile:{top:Math.max(s0,roundSpeed(kind))}}:{}),...(!fall&&craftUnit(u)&&!torp&&(r?.seekMode==='radar'||lockTrialOn()&&craftUnit(target)&&!seek)?{semiActive:true}:{}),...(seek?{seeker:seek.seeker,seekMode:seek.seeker==='heat'?'heat':r?.seekMode||'passive',...(seek.blind?{unguided:true}:{})}:{}),...(heatP!=null?{heatP}:{})});
  if(b.air&&!craftUnit(target))b.air.log.released[u.team]+=n;
 }
-function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),dt,b.time);gunsFarAnew();
- for(const u of b.units||[])crewShortOut(u,{out:(x,why)=>(b.events||(b.events=[])).push({time:b.time,text:`${x.name}：戦闘不能（${why}）`,id:x.id})});
- const pdStep={abstractPointDefense:true};
+function fleetLauncherCycle(b,u,t,d,dt,enabled){
+ const mode=shipMissileMode(b,u,t,d);
+ const packets=fleetMissileStep(u,dt,!!(enabled&&t&&((u.p.msl||0)+(u.p.imsl||0)>0)),{
+  missileMode:craftUnit(u)?null:m=>shipMissileModeFor(mode,m,d),
+  distance:m=>!t||m.torp&&craftUnit(t)?Infinity:d
+ });
+ return {mode,packets};
+}
+function fleetLaunchPackets(b,u,mT,mD,missilePackets,shipMslMode,aim,crewEff,dt,sector){
+ const p=u.p,flown=[];
+ if(!mT||!((p.msl||0)+(p.imsl||0)>0)||mD>missileMaxRange(u))return flown;
+ const total=(p.modules||[]).some(m=>m.k==='launcher');
+   if(!total&&!(p.profileVersion>=5)&&(u.pw?.P||0)>0&&powerFactor(u,'reactor')>0){u.mslT=(u.mslT||0)-dt;if(u.mslT<=0){u.mslT=20;const n=(p.msl||0)/RULES_MISSILE_TT*crewEff,ni=(p.imsl||0)/RULES_MISSILE_TT*crewEff;if(n>0)flown.push({n,tt:RULES_MISSILE_TT,ion:false,kind:'legacy'});if(ni>0)flown.push({n:ni,tt:RULES_MISSILE_TT,ion:true,kind:'itorp'});}}
+   else for(const packet of missilePackets){const k=isConcussionLauncher(packet.kind)?1:crewEff;flown.push({...packet,n:packet.n*k});}
+ for(const packet of flown){
+  if(!(packet.n>0))continue;
+  const round=shipMissileRelease(b,u,mT,packet,{mode:shipMslMode,aim,distance:mD});
+  sector?.afterLaunch(round,packet);
+ }
+ return flown;
+}
+function fleetTick(b,dt,opts={}){observeMotion(opts.sector?b.units:(b.units||[]).filter(u=>!u.dead),dt,b.time);gunsFarAnew();
+ // Sector hosts own time, movement orders and contacts. Use their live ship
+ // list and existing indices; only a standalone simulation needs a movement snapshot.
+ const sector=opts.sector,pdStep=sector?.pdStep||{abstractPointDefense:true};
  const RULES=opts.rules||FLEET_RULES,DMG=RULES.damage??1;
+ if(!sector){
+ for(const u of b.units||[])crewShortOut(u,{out:(x,why)=>(b.events||(b.events=[])).push({time:b.time,text:`${x.name}：戦闘不能（${why}）`,id:x.id})});
  b.planetNow=opts.planet||null;
  for(const u of b.units)if((opts.planet||u.inAir)&&!u.absent)airMark(u,opts.planet);/* 2026-12-25 the air each of them is in */
  if(b.air)fleetAirStep(b,dt,opts);/* v30 the wings: launches, tasks, routes and releases, before the step's movement */
  if(opts.planet)for(const u of b.units){if(!u.dead||u.absent||u.crash||u.docked||u.manual/* the trial moves the ship it flies */)continue;/* v30 a destroyed ship's wreck falls */if(planetFall(u,dt,opts.planet,()=>fleetRandom(b))&&!craftUnit(u))b.events.push({time:b.time+dt,text:crashText(u),id:u.id});}
- const alive=b.units.filter(u=>!u.dead&&!u.absent).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
- for(const u of alive)syncPowerLossDisabled(u,{out:(x,why)=>b.events.push({time:b.time,text:`${x.name}：戦闘不能（${why}）`,id:x.id})});
- const before=alive.map(u=>({...u,pos:[...u.pos],velocity:[...u.velocity]})),byId=new Map(before.map(u=>[u.id,u])),sys=new Map(alive.map(u=>[u.id,fleetSystems(u)]));
+ }
+ const alive=sector?b.units:b.units.filter(u=>!u.dead&&!u.absent).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ if(!sector)for(const u of alive)syncPowerLossDisabled(u,{out:(x,why)=>b.events.push({time:b.time,text:`${x.name}：戦闘不能（${why}）`,id:x.id})});
+ const before=sector?alive:alive.map(u=>({...u,pos:[...u.pos],velocity:[...u.velocity]})),byId=sector?.byId||new Map(before.map(u=>[u.id,u])),sys=sector?.sysOf||new Map(alive.map(u=>[u.id,fleetSystems(u)]));
  for(const u of alive){if(u.turnUse===undefined)u.turnUse=0;if(u.maneuver===undefined)u.maneuver=u.order?.type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;}
  const moveFleet=()=>{
  for(const u of alive){const flee=transportUnit(u)&&u.order.type!=='move'&&u.order.type!=='dock'?fleetFleeDir(u,before.filter(x=>x.team!==u.team&&!x.dead&&!x.absent&&!x.out&&!craftUnit(x))):null,o=flee?{type:'move',point:add(u.pos,mul(flee,30000))}/* 2026-12-03 a transport runs from the enemy ships at full speed (transportUnit) */:u.order,t=byId.get(o.target),old=byId.get(u.id),s=sys.get(u.id);if(u.att)u.att=null;/* v30 set again below by the branches that fly in three dimensions; elsewhere the craft flies level by its heading */
@@ -20012,10 +20186,14 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  }
  };
  const incoming=new Map(alive.map(u=>[u.id,combatIncoming()])),shots=[];b.bumps=[];
+ const lof=sector?.lof||alive;
+ if(sector){
+  for(const u of alive)fleetDefense(u);
+  sector.beforeFire();
+ }else{
  // 2026-11-29 the main field turns to its bearing before the step's fire meets it. 2026-12-04 it turns here, before any fire of the step is
  // binned by its bearing (combatShieldBin); it turned after them, so the step's fire met the field's last bearing.
  for(const u of alive)shieldFaceStep(b,u,dt);
- const hulls=alive.filter(x=>!craftUnit(x));/* 2026-12-26 for craftFireHeld */
  for(const [id,x] of opts.extra||[]){const inc=incoming.get(id),t=alive.find(v=>v.id===id);if(inc&&t)combatMerge(inc,t,x);}
  // This tactical model abstracts aircraft and missiles at their attacking ship.
  // Choose the shared battery's role from the common pre-step snapshot, before
@@ -20023,9 +20201,18 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
  const defenseThreats=before.filter(x=>{if(x.manual||x.out||x.order.fire===false)return false;if(x.air>0)return true;if(!((x.p.msl||0)+(x.p.imsl||0)>0))return false;const launchers=(x.p.modules||[]).map((m,i)=>m.k==='launcher'?i:-1).filter(i=>i>=0);return !launchers.length||launchers.some(i=>x.mods[i]>0&&x.ammo[i]>0);});
  const threatReach=new Map(defenseThreats.map(x=>[x,x.air>0?0:missileMaxRange(x)]))/* P0 2026-12-20: a launcher's reach is the profile's, the same for every ship it is held against */;
  for(const u of alive)fleetDefense(u,defenseThreats.filter(x=>x.air>0||len(sub(x.pos,u.pos))<=threatReach.get(x)).map(x=>({team:x.team,pos:u.pos})).concat((b.missiles||[]).filter(m=>m.n>0&&m.team!==u.team&&(m.target===u.id||len(sub(m.pos,u.pos))<=MISSILE_FLIGHT.pdRange+u.p.len*.5)).map(m=>({team:m.team,pos:u.pos}))));
+ }
+ const hulls=sector?lof:alive.filter(x=>!craftUnit(x));
  for(const u of alive){const o=u.order,p=u.p,s=sys.get(u.id),crewEff=fleetCrewEff(u);
+  if(sector){
+   if(u.flakLast)u.flakLast=null;
+   if(u.manual||u.warp){gunLockDrop(u);continue;}
+  }
   if(u.manual){gunLockDrop(u)/* 2026-12-25 (review): its crew's lock is let go while the player flies it, or it fired at once on a lock from before when it went back to them */;if(fleetAirFlies(b,u))fleetAirDeck(b,u,s,crewEff,dt)/* 2026-12-18 #127 the flown ship's own craft come up its decks and out its doors by the same rules */;if((p.modules||[]).some(m=>m.k==='launcher'))fleetMissileStep(u,dt,false,{})/* physics review 2026-11-24: the flown ship's launchers reload with time as the fleet's do; it fires on the player's order (manualMissileFire) */;continue;}
-  let t=null,raw=0,F=null,distance=0,seen=null;const enemies=alive.filter(x=>x.team!==u.team),live=enemies.filter(fleetEffective),pool=live.length?live:enemies,reach=Math.max(fleetReach(p),missileMaxRange(u));
+  let t=null,raw=0,F=null,distance=0,seen=null,enemies,cover,airRows;
+  if(sector)({t,F,raw,distance,cover,airRows}=sector.target(u,p,s));
+  else{
+  enemies=alive.filter(x=>x.team!==u.team);const live=enemies.filter(fleetEffective),pool=live.length?live:enemies,reach=Math.max(fleetReach(p),missileMaxRange(u));
   if(b.combat&&!u.out&&o.fire!==false&&!u.comp/* 2026-12-27 nothing else fires while its composite beam glows and burns */){const explicit=o.type==='attack'?enemies.find(x=>x.id===o.target):null,priority=explicit||(o.type==='escort'&&byId.get(o.target)?escortPick(u,byId.get(o.target),pool,Math.max(fleetReach(p,{spread:true})/* 2026-12-29 by R, as before */,missileMaxRange(u))):null),targets=explicit&&!pool.includes(explicit)?[explicit,...pool]:pool;
    u.blocked=null;let blocked=null,held=null;const rows=fleetTargetCandidates(u,targets,reach,priority,false),half=fleetReach(p,{spread:true});seen=rows.filter(q=>q.fire<=half).map(q=>q.target)/* 2026-12-25 what its guns reach (reach: its missiles' too) */;for(const q of rows){if(q.far&&!q.armed&&!(q.fire<=missileMaxRange(u)))continue;/* 2026-12-29 out of its fire, as it was beyond R */const hold=!!craftFireHeld(hulls,u,q.target);if(hold&&held)continue;const obstruction=fireBlocker(alive,u,q.target);if(obstruction){blocked||=obstruction;continue;}if(hold){held=q;continue;}t=q.target;distance=q.distance;F=q.F;raw=F.cost*(F.runtime?1:s.weapon);break;}
    if(t&&F&&(u._run&&gunsWaitRun(u,t,distance,u._run.sd,u._run.at,b.time)||u.astern&&runsSilent(u.p)&&fightOpens(u,t,distance))){F=gunsHeld(F);raw=0;}/* 2026-12-28 as in the menu's battle: it runs or it shoots */
@@ -20033,6 +20220,7 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   }
   u.engaging=!!t;gunLockStep(u,t,b.time,true,seen)/* 2026-12-06 gun control: the ship locks what it fires at (GUN_LOCK); 2026-12-25 and as many enemies as it has slots */;
   if(t&&!craftUnit(u)&&craftUnit(t)&&unitHasSensor(u))t.lockWarn={from:u.id,at:b.time}/* 2026-11-24 a ship's sensors track the craft it engages: the craft is warned and may fire a passive round at them */;
+  }
   // 2026-11-23 A craft's laser gas runs down while its guns fire (p.systems.laserGasSeconds, the seconds of fire its tanks hold);
   // empty, its guns are silent (its stores still go). Before, only the strategic map's squadrons spent it.
   // 2026-12-05 parts consolidation (decision 11): a ship's guns, turbolasers and ion guns included, run on laser gas the same way.
@@ -20046,16 +20234,42 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   if(t&&F&&u.p.gunDoors){const r=gunDoorStep(u,t,F,raw,dt);F=r.F;raw=r.raw;}/* 2026-12-30 */if(t&&F){const r=mainFeedFire(u,t,F,raw,s);F=r.F;raw=r.raw;}/* 2026-12-19 #156 */
   const vk=volleyStep(u,dt,!!t&&(F.gun+F.ion>0)),aimBefore=u.aim??AIM_MODEL.start,accounted=F?.runtime||p.energyModel?.version===1;if(accounted)raw*=vk;
   // v24 Holding fire settles the aim; each volley fired throws it off (AIM_MODEL).
-  {const prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw)))/dt,acc0=propulsionMotion(u).acc0||0;motion=aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice()};
-  u.aim=aimAfter(aimBefore,p,dt,vk>0?(volleyMode(u)==='salvo'?1:dt/VOLLEY.T):0,motion);}
+  {const prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=(d=>u.climb||prev.climb?Math.hypot(d*Math.cos(u.climb||0),(u.climb||0)-(prev.climb||0)):d)(Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw))))/dt,acc0=propulsionMotion(u).acc0||0;motion=aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice(),...(u.climb?{climb:u.climb}:{})};
+   u.aim=aimAfter(aimBefore,p,dt,vk>0?(volleyMode(u)==='salvo'?1:dt/VOLLEY.T):0,motion);}
   // Physics re-review 2026-12-05 (F2): the step may fire no more than the gas left (in TT at the guns' full rate); fleetPowerStep and
   // surfacePowerStep read u.gasCapTT and cut the fire to it, so a battery cannot fire a whole volley on the last drop.
   {const rate=t&&F&&laserGasStart(u)?laserGasRateTTs(p):0;u.gasCapTT=rate>0?Math.max(0,u.laserGas)*rate:null;}
-  u.noJump=true;/* 2026-12-26 nobody jumps out of a fleet battle (hyperChargeStep) */const fire=fleetPowerStep(u,s,t&&byId.get(t.id),raw,dt,vk);u.firingAt=t?t.id:null;delete u.gasCapTT;
-  // The point defence spends the same gas (fundAutomaticPointDefense); the one that empties it leaves u.gasOutPending for this event.
-  // Physics re-review round 3: the mark is reported only while the gas is still out (a refill in between clears it, see dockResupplyStep).
-  if((t&&F&&F.gun+F.ion>0&&spendLaserGas(u,u.gunFiredTT,dt))||u.gasOutPending&&!(u.laserGas>0)){delete u.gasOutPending;b.events.push({time:b.time+dt,text:u.name+'：レーザーガス切れ',id:u.id});}
-  const boltTarget=!u.manual&&!!t&&!!opts.boltGuns?.has?.(t.id),mslReach=missileMaxRange(u),airShot=b.combat&&!u.out&&!u.manual&&mslReach>0&&t&&distance>mslReach/* physics review 2026-11-19: only a ship that has a target of its own and may fire. Without one (cease fire, every target masked) the launchers stepped and spent their rounds while nothing was launched below. ★ A ship with no ship to fire at does not fire its missiles at craft */?enemies.reduce((best,e)=>{if(!craftUnit(e)||e.dead||e.absent||e.docked)return best;const d=len(sub(e.pos,u.pos));return d<=mslReach&&(!best||d<best.d)?{t:e,d}:best;},null):null/* no ship within the missiles' reach: they are fired at the nearest craft in it */,mT=airShot?airShot.t:t,mD=airShot?airShot.d:distance,shipMslMode=shipMissileMode(b,u,mT,mD),missilePackets=fleetMissileStep(u,dt,!!(b.combat&&!u.out&&mT&&((p.msl||0)+(p.imsl||0)>0)),{missileMode:craftUnit(u)?null:m=>shipMissileModeFor(shipMslMode,m,mD),distance:(m)=>m.torp&&mT&&craftUnit(mT)?Infinity/* torpedoes are for ships */:mD});
+  const pace=sector?sector.pace(u,p,t,F,dt):1;
+  const idleTL=airRows?.some(row=>gunLockHeld(u,row.t))&&(t?vk>0:volleyMode(u)!=='salvo'||u.vol.ready)?{}:null;
+  if(!sector)u.noJump=true;
+  const fire=fleetPowerStep(u,s,sector?t:t&&byId.get(t.id),raw,dt,vk,idleTL);
+  u.firingAt=t?t.id:null;
+  if(idleTL?.mounts&&!u.out){
+   const shot=spareFlak(u,idleTL,airRows,b.time,dt,s.fire,b.rand);
+   if(shot){
+    u.flakLast=shot;sector.afterPower(u,airRows);
+    if(!t&&volleyMode(u)==='salvo'){u.vol.cool=VOLLEY.T;u.vol.ready=false;}
+    if(!t)u.aim=aimAfter(u.aim,p,0,volleyMode(u)==='salvo'?1:dt/VOLLEY.T,0);
+   }
+  }
+  delete u.gasCapTT;
+  if(sector){if(pace<1)u.paceTT=Math.max(0,u.paceTT-(u.gunFiredTT||0));else delete u.paceTT;}
+  const gasOut=((t&&F&&F.gun+F.ion>0)||(u.gunFiredTT>0&&idleTL))&&spendLaserGas(u,u.gunFiredTT,dt);
+  if(gasOut||u.gasOutPending){
+   delete u.gasOutPending;
+   if(gasOut||!(u.laserGas>0)){
+    if(sector)sector.gasOut(u);
+    else b.events.push({time:b.time,text:u.name+'：レーザーガス切れ',id:u.id});
+   }
+  }
+  if(sector&&u.out)continue;
+  if(t?.sky){sector.sky(u,t,F,s,fire,vk);continue;}
+  const boltTarget=!u.manual&&!!t&&!!opts.boltGuns?.has?.(t.id);
+  let mT,mD,shipMslMode,missilePackets;
+  if(!sector){
+  const mslReach=missileMaxRange(u),airShot=b.combat&&!u.out&&!u.manual&&mslReach>0&&t&&distance>mslReach/* physics review 2026-11-19: only a ship that has a target of its own and may fire. Without one (cease fire, every target masked) the launchers stepped and spent their rounds while nothing was launched below. ★ A ship with no ship to fire at does not fire its missiles at craft */?enemies.reduce((best,e)=>{if(!craftUnit(e)||e.dead||e.absent||e.docked)return best;const d=len(sub(e.pos,u.pos));return d<=mslReach&&(!best||d<best.d)?{t:e,d}:best;},null):null/* no ship within the missiles' reach: they are fired at the nearest craft in it */;
+  mT=airShot?airShot.t:t;mD=airShot?airShot.d:distance;
+  ({mode:shipMslMode,packets:missilePackets}=fleetLauncherCycle(b,u,mT,mD,dt,b.combat&&!u.out));
   /* 2026-12-06 (user「運用甲板は待機だけ」「格納区画と甲板がどれだけ接してるかで格納から待機の速度が変わる」): the craft that go out are those standing ready on the decks; the decks are
      filled again from the hangar zones at the rate their contact gives (p.deckFeed, craft/s), up to what the floors hold (p.deckReady). A profile without these figures launches as before.
      Physics re-review 2026-12-06: the decks are filled before the doors are judged, and the doors open only while a craft stands ready or can still come up (a target set after the
@@ -20070,8 +20284,11 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   }
   // v22 Each craft that arrives brings its stores (p.airOrd TT); they are spent as the craft attack, and lost with them.
   while(u.queue.length&&u.queue[0][0]<=b.time){const n=u.queue.shift()[1];u.air+=n;if(p.airOrd>0)u.ordPool=(u.ordPool||0)+n*p.airOrd;}
+  }
   if(!t)continue;const aim=fleetAim(u,t,true),defenseAA=automaticPointDefenseEnabled(t)?Math.max(0,(t.p.aa||0)-((t.manual?t.p.dualPurpose:dualIdle(t))?.aa||0)):0;
-  const quality=crewEff*(aim?.8:1),gunHit=quality*F.gunHit,ionHit=quality*F.ionHit,hit=quality*F.fall;const firedGun=F.runtime?u.surfaceLastFire?.gun||0:shellFeed(u,F.gun*s.weapon*fire*vk,dt,craftUnit(t),gunHit),firedIon=F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk,rounds=boltTarget?null:{gun:farRounds(u,fleetRounds(u,'gun',firedGun,gunHit,dt,fleetShotTT(u),()=>fleetRandom(b)),F),ion:fleetRounds(u,'ion',firedIon,ionHit,dt,fleetIonShotTT(u),()=>fleetRandom(b))}/* 2026-11-26 whole rounds, each hitting or missing by the chance (fleetRounds); a bolt-resolved target's rounds are flown by the trial instead */;{const q=rounds?.gun.land>0?unitShells(u,dt):null;if(q)rounds.gun=shellsLand(rounds.gun,q.share,shellsThrough(alive,x=>x.team!==u.team,u.pos,t.pos,q,q.perS,dt,pdStep,{weapon:x=>sys.get(x.id)?.weapon??1}),()=>fleetRandom(b));}/* 2026-12-27 shells are shot at in flight */let gun=rounds?rounds.gun.land:0,ion=rounds?rounds.ion.land:0;
+  const quality=crewEff*(aim?.8:1)*(sector?sector.track(u,t):1),gunHit=quality*F.gunHit,ionHit=quality*F.ionHit,hit=quality*F.fall;const firedGun=F.runtime?u.surfaceLastFire?.gun||0:shellFeed(u,F.gun*s.weapon*fire*vk,dt,craftUnit(t),gunHit),firedIon=F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk,rounds=boltTarget?null:{gun:farRounds(u,fleetRounds(u,'gun',firedGun,gunHit,dt,fleetShotTT(u),()=>fleetRandom(b)),F),ion:fleetRounds(u,'ion',firedIon,ionHit,dt,fleetIonShotTT(u),()=>fleetRandom(b))}/* 2026-11-26 whole rounds, each hitting or missing by the chance (fleetRounds); a bolt-resolved target's rounds are flown by the trial instead */;{const q=rounds?.gun.land>0?unitShells(u,dt):null;if(q)rounds.gun=shellsLand(rounds.gun,q.share,shellsThrough(alive,x=>x.team!==u.team,u.pos,t.pos,q,q.perS,dt,pdStep,{weapon:x=>sys.get(x.id)?.weapon??1}),()=>fleetRandom(b));}/* 2026-12-27 shells are shot at in flight */let gun=rounds?rounds.gun.land:0,ion=rounds?rounds.ion.land:0;
+  const terrain=cover?sector.coverFire(u,t,aim,rounds,cover):null,past=terrain?.past??1;
+  if(terrain){gun=rounds.gun.land;ion=rounds.ion.land;}
   // v27 Bolt-resolved targets (opts.boltGuns, the trial's own ship; user report 2026-11-17「命中してない弾が命中扱いになる」): the
   // guns' and ion guns' fire at it is not landed here at the expected hit rate. The shot record carries what was fired (crew
   // quality included) as bolts, and only the bolts whose line meets its shield or hull deliver their share (the trial adds them
@@ -20085,25 +20302,23 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // shoots at it while it is within reach, and a salvo that runs out of range or whose target is gone delivers nothing.
   // msl/imsl (damage of this step) stay 0 for flown salvos; mslL/imslL are what was launched, for the shot record.
   // The trial's flown ship takes its rounds as every ship does since M-5 (2026-12-05); the launch-time record it kept (v27) is gone.
-  let msl=0,imsl=0,mslL=0,imslL=0;const mt=(p.msl||0)+(p.imsl||0);if(mt>0&&mT&&mD<=missileMaxRange(u)){const total=(p.modules||[]).filter(m=>m.k==='launcher').length,flown=[];
-   if(!total&&!(p.profileVersion>=5)&&(u.pw?.P||0)>0&&powerFactor(u,'reactor')>0){u.mslT=(u.mslT||0)-dt;if(u.mslT<=0){u.mslT=20;const n=(p.msl||0)/RULES_MISSILE_TT*crewEff,ni=(p.imsl||0)/RULES_MISSILE_TT*crewEff;if(n>0)flown.push({n,tt:RULES_MISSILE_TT,ion:false,kind:'legacy'});if(ni>0)flown.push({n:ni,tt:RULES_MISSILE_TT,ion:true,kind:'itorp'});}}
-   else for(const packet of missilePackets){const k=isConcussionLauncher(packet.kind)?1:crewEff;flown.push({...packet,n:packet.n*k});}
-   // 2026-12-05 M-5 (user「古い判定、誤った判定を全て作り直して」; docs/judgment-audit-2026-12-04.md): rounds at the trial's flown ship fly in the
-   // battle as every other ship's (guidance, slots, point defence in flight, the hull it meets). Before (v27) they were damage at the launch, less
-   // 1 - 0.7 × AA / (AA + 0.5 × launchers) of it taken off there, which the trial flew to the ship and always delivered (s.mdmg).
-   for(const packet of flown){if(!(packet.n>0))continue;shipMissileRelease(b,u,mT,packet,{mode:shipMslMode,aim:aim&&mT===t?aim:null,distance});
-    if(packet.ion)imslL+=packet.n*packet.tt/dt;else mslL+=packet.n*packet.tt/dt;}}
+  let msl=0,imsl=0,mslL=0,imslL=0,fd=0,ord=0,iord=0,dN=0;
+  if(!sector){
+   for(const packet of fleetLaunchPackets(b,u,mT,mD,missilePackets,shipMslMode,aim&&mT===t?aim:null,crewEff,dt)){
+    if(packet.ion)imslL+=packet.n*packet.tt/dt;else mslL+=packet.n*packet.tt/dt;
+   }
   // Aircraft attrition also reads the common pre-damage snapshot.
-  const airEnemy=enemies.reduce((v,e)=>v+byId.get(e.id).air,0),fd=u.air*fleetAirGun(p)*(1-.5*airEnemy/(u.air+airEnemy+1));
+  const airEnemy=enemies.reduce((v,e)=>v+byId.get(e.id).air,0);fd=u.air*fleetAirGun(p)*(1-.5*airEnemy/(u.air+airEnemy+1));
   const chK=Math.min(1,Math.max(AA_CHANNELS.base,t.p.aaCh??AA_CHANNELS.base*4)/* 2026-11-24 at least the close-in channel: a ship without sensor domes has no tracking channels */ /Math.max(1,Math.ceil(u.air/AA_CHANNELS.flight))),fundedAirAA=u.air>0&&!boltTarget/* 2026-12-04 C-5 (docs/judgment-audit-2026-12-04.md): the trial's flown ship (opts.boltGuns) shoots the craft it sees with its own point-defence turrets (js/app.js trialPdPick / trialThreatDown, each kill taking one from u.air), so its abstract point defence no longer also takes craft and spends its banks here; its interception of the stores below is still abstract (the trial flies no squadron stores) */?defenseAA*fundAutomaticPointDefense(t,u.pos,dt,pdStep,pdWhole(t)):0,loss=Math.min(u.air,(fundedAirAA*.012*chK+airEnemy*.012/enemies.length)*dt);
   // The craft aloft release their stores over about a minute of attacks; point defence takes its share as it does missiles'.
-  let ord=0,iord=0;if(u.ordPool>0&&u.air>0){const rel=Math.min(u.ordPool,u.air*p.airOrd/60*dt*(1-.5*airEnemy/(u.air+airEnemy+1)));u.ordPool-=rel;const fundedOrdAA=rel>0?defenseAA*fundAutomaticPointDefense(t,u.pos,dt,pdStep,pdWhole(t)):0,r=rel/dt*(1-.7*fundedOrdAA/(fundedOrdAA+rel/dt*.5+1e-9)),ik=clamp(p.airIon||0,0,1);ord=r*(1-ik);iord=r*ik;}
+  if(u.ordPool>0&&u.air>0){const rel=Math.min(u.ordPool,u.air*p.airOrd/60*dt*(1-.5*airEnemy/(u.air+airEnemy+1)));u.ordPool-=rel;const fundedOrdAA=rel>0?defenseAA*fundAutomaticPointDefense(t,u.pos,dt,pdStep,pdWhole(t)):0,r=rel/dt*(1-.7*fundedOrdAA/(fundedOrdAA+rel/dt*.5+1e-9)),ik=clamp(p.airIon||0,0,1);ord=r*(1-ik);iord=r*ik;}
   if(u.ordPool>0&&u.air>0)u.ordPool*=Math.max(0,(u.air-loss)/u.air);u.air-=loss;u.lost+=loss;
   // v24 Missiles, bombs and the craft (which fly inside the field) strike the hull directly; ion torpedoes and ion bombs
   // work on the ship itself without the field; only the guns' fire meets the field (docs/shield-deflection-v24.md).
   // TT per shot of what strikes the hull directly (missiles, the craft's stores and guns), apart from the guns' shot
   // (user decision 2026-11-15「1発ごとに各区画で判断」; physics review: these took the guns' size).
-  let dN=0;{const mN=missilePackets.reduce((a,q)=>a+(q.ion?0:q.n),0),mE=missilePackets.reduce((a,q)=>a+(q.ion?0:q.n*q.tt),0),mShot=mN>0&&mE>0?mE/mN:RULES_MISSILE_TT,oShot=p.airOrdShot>0?p.airOrdShot:p.airOrd>0?p.airOrd:0;if(msl>0)dN+=msl/mShot;if(ord>0&&oShot>0)dN+=ord/oShot;if(fd>0)dN+=fd/FLEET_AIR_GUN_BOLT;}
+  {const mN=missilePackets.reduce((a,q)=>a+(q.ion?0:q.n),0),mE=missilePackets.reduce((a,q)=>a+(q.ion?0:q.n*q.tt),0),mShot=mN>0&&mE>0?mE/mN:RULES_MISSILE_TT,oShot=p.airOrdShot>0?p.airOrdShot:p.airOrd>0?p.airOrd:0;if(msl>0)dN+=msl/mShot;if(ord>0&&oShot>0)dN+=ord/oShot;if(fd>0)dN+=fd/FLEET_AIR_GUN_BOLT;}
+  }
   if(craftUnit(t)&&!craftGunsBear(u,t)){gun*=mountedFireShare(u,'gun');ion*=mountedFireShare(u,'ion');}/* v30 in a turning fight a craft's guns fire only with the opponent before its bow; 2026-12-24 but for what its guns on a mount fired: each of them was asked by its own turn (surfaceMountArc) */
   // v30 Anti-air fire of a ship's guns (user decision 2026-11-19「対空攻撃のターボレーザーは近接信管のように炸裂するようにしよう」): against a
   // craft a bolt does not need to strike it. It bursts when it passes within FLAK.radius of it, and every craft inside that
@@ -20116,21 +20331,39 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   // v27 At a bolt-resolved target the ship's missiles land when they arrive: their damage rides on the launch record and the
   // trial delivers it as the missiles reach the ship (point defence has already taken its share above).
   // v21.1 A ship of the target's side across the line of fire takes its share (escorts screening their charge).
-  const scr=gun+ion>0?fireScreen(alive,u,t,aimPoint(t,aim,u.pos)):null;
-  if(scr){const k=screenShare(scr,t,aim);const part=f=>({sf:amt.sf*f,hull:amt.hull*f,air:(amt.air||0)*f,direct:amt.direct*f,...(amt.beamIn>0?{beamIn:amt.beamIn*f}:{})/* S-8 (physics re-review 2026-12-04): the craft's lasers from inside stay energy fire past a screen */,ion:amt.ion*f,ionDirect:amt.ionDirect*f,...(amt.directShot>0?{directShot:amt.directShot}:{})});combatAddWeapons(incoming.get(scr.id),scr,u,part(k),gun*k,ion*k,hd,null);combatAddWeapons(incoming.get(t.id),t,u,part(1-k),gun*(1-k),ion*(1-k),hd,null,true);scr.screened=(scr.screened||0)+(gun+ion)*hd*k;shots.push({from:u.id,to:scr.id,team:u.team,ion:ion>gun,gun:(gun+ion)*k*dt,msl:0,screen:true});}
-  else{combatAddWeapons(incoming.get(t.id),t,u,amt,gun,ion,hd,aim,true);}
+  const scr=gun+ion>0?fireScreen(lof,u,t,aimPoint(t,aim,u.pos)):null;
+  if(scr){const k=screenShare(scr,t,aim);const part=f=>({sf:amt.sf*f,hull:amt.hull*f,air:(amt.air||0)*f,direct:amt.direct*f,...(amt.beamIn>0?{beamIn:amt.beamIn*f}:{})/* S-8 (physics re-review 2026-12-04): the craft's lasers from inside stay energy fire past a screen */,ion:amt.ion*f,ionDirect:amt.ionDirect*f,...(amt.directShot>0?{directShot:amt.directShot}:{})});combatAddWeapons(incoming.get(scr.id),scr,u,part(k),gun*k,ion*k,hd,null);combatAddWeapons(incoming.get(t.id),t,u,part((1-k)*past),gun*(1-k)*past,ion*(1-k)*past,hd,null,true);scr.screened=(scr.screened||0)+(gun+ion)*hd*k;if(!sector)shots.push({from:u.id,to:scr.id,team:u.team,ion:ion>gun,gun:(gun+ion)*k*dt,msl:0,screen:true});}
+  else if(!sector||gun+ion>0){combatAddWeapons(incoming.get(t.id),t,u,amt,gun,ion,hd,aim,true);}
+  if(sector)sector.afterFire(u,t,aim,gun,ion,rounds,scr,past,terrain?.stopped,vk,hd);
   // What misses may strike a ship of our own close to the target.
-  const miss=Math.max(0,1-hit);if(!boltOnly&&miss>0&&vk>0&&F.gun+F.ion>0)for(const {x,k,craft:small} of fireStray(alive,u,t,distance)){let g2=(rounds?rounds.gun.miss:0)*k,i2=(rounds?rounds.ion.miss:0)*k/* 2026-11-26 the rounds that missed (was the fire x (1 - chance)) */;if(!(g2+i2>0))continue;
-   if(small){/* a craft is struck by a whole shot or by none: the chance is its share of the missed fire over one shot's energy */const one=fleetShotTT(u),E=(g2+i2)*hd;if(!(one>0)||!(E>0)||fleetRandom(b)>=Math.min(1,E/one))continue;const f=Math.max(1,one/E);g2*=f;i2*=f;}combatAddWeapons(incoming.get(x.id),x,u,{sf:(g2+COMBAT.ionShield*i2)*hd,hull:(g2+COMBAT.ionHull*i2)*hd,ion:i2*hd},g2,i2,hd,null);x.ffTaken=(x.ffTaken||0)+(g2+i2)*hd;shots.push({from:u.id,to:x.id,team:u.team,ion:i2>g2,gun:(g2+i2)*dt,msl:0,ff:true});}
+  const miss=Math.max(0,1-hit);if(!boltOnly&&miss>0&&vk>0&&F.gun+F.ion>0)for(const {x,k,craft:small} of fireStray(lof,u,t,distance)){let g2=(rounds?rounds.gun.miss:0)*k,i2=(rounds?rounds.ion.miss:0)*k/* 2026-11-26 the rounds that missed (was the fire x (1 - chance)) */;if(!(g2+i2>0))continue;
+   if(small){/* a craft is struck by a whole shot or by none: the chance is its share of the missed fire over one shot's energy */const one=fleetShotTT(u),E=(g2+i2)*hd;if(!(one>0)||!(E>0)||fleetRandom(b)>=Math.min(1,E/one))continue;const f=Math.max(1,one/E);g2*=f;i2*=f;}combatAddWeapons(incoming.get(x.id),x,u,{sf:(g2+COMBAT.ionShield*i2)*hd,hull:(g2+COMBAT.ionHull*i2)*hd,ion:i2*hd},g2,i2,hd,null);x.ffTaken=(x.ffTaken||0)+(g2+i2)*hd;if(sector)sector.afterMiss(u,x,g2,i2);else shots.push({from:u.id,to:x.id,team:u.team,ion:i2>g2,gun:(g2+i2)*dt,msl:0,ff:true});}
+  if(sector)continue;
   if(bolt)shots.push({from:u.id,to:t.id,team:u.team,ion:bolt.ion>bolt.gun,gun:(bolt.gun+bolt.ion)/Math.max(1e-12,DMG),msl:0,salvo:vk>1,bolt});
   const trenchPackets=boltOnly?null:fleetWeaponPackets(u,gun,ion,t);if(trenchPackets?.length){for(const q of trenchPackets)shots.push({...q,from:u.id,to:t.id,team:u.team,ion:q.ion>q.gun,gun:(q.gun+q.ion)*dt,msl:0,salvo:vk>1});if(msl+imsl+mslL+imslL+fd+ord+iord>0)shots.push({from:u.id,to:t.id,team:u.team,gun:0,msl:(msl+mslL)*dt,imsl:(imsl+imslL)*dt,ord:(ord+iord)*dt,...(missilePackets.length?{launches:missilePackets.map(packet=>({...packet,...missileLaunchWorld(u,packet,t)}))}:{})});}else if(gun+ion+msl+imsl+mslL+imslL+fd+ord+iord>0||rounds&&rounds.gun.n+rounds.ion.n>0/* 2026-11-26 rounds were fired, though none may have hit: the record says so (gun is what landed) */)shots.push({from:u.id,to:t.id,team:u.team,ion:ion>gun,gun:(gun+ion)*dt,...(rounds?{rounds:rounds.gun.n+rounds.ion.n,roundHits:rounds.gun.hits+rounds.ion.hits,fired:(firedGun+firedIon)*dt}:{}),msl:(msl+mslL)*dt,imsl:(imsl+imslL)*dt,ord:(ord+iord)*dt,salvo:vk>1,...(missilePackets.length?{launches:missilePackets.map(packet=>({...packet,...missileLaunchWorld(u,packet,t)}))}:{})});
  }
  // Current power allocation controls this tick's thrust; the thermal update follows motion and accrual once.
+ if(sector){
+  sector.move(incoming);
+  for(const u of alive){
+   const t=sector.launchTarget(u),d=t?len(sub(t.pos,u.pos)):Infinity;
+   const {packets,mode}=fleetLauncherCycle(b,u,t,d,dt,true);
+   if(t)fleetLaunchPackets(b,u,t,d,packets,mode,null,fleetCrewEff(u),dt,sector);
+  }
+ }else{
  moveFleet();
  if(opts.planet)for(const u of alive)if(craftUnit(u)){const old=byId.get(u.id);if(old)craftEnergyStep(u,old.pos,opts.planet,dt);}/* v30 height for speed in the craft's fights: after they have moved (it stood before the move at first and did nothing: found 2026-11-19) */
  dockStep(alive,b,dt);
+ }
  for(const u of alive){u.aaPrev=u.aaUsed||0;u.aaCraftPrev=u.aaUsedCraft||0;u.aaUsed=0;u.aaUsedCraft=0;u._trackKeep=null;}b._aaReset=b.time;/* physics review 2026-11-24: the slots anti-air work took are counted afresh each step (they stayed taken once the craft or rounds were gone); the guidance and point defence of this step read the last step's (aaPrev, aaCraftPrev) */
- if(b.missiles?.length)fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys);
+ if(b.missiles?.length){
+  const contacts=sector?.airContacts(incoming);
+  if(sector)b.localRounds=b.missiles;
+  fleetMissilesFly(b,alive,incoming,dt,DMG,pdStep,sys,sector,contacts);
+  sector?.afterFlight();
+ }
+ if(sector)sector.airOps(incoming);
+ else{
  fleetCraftCasualties(b,alive,incoming,dt,DMG,pdStep,sys);
  // Outer-surface maps only where the caller asks (the trial, whose ships each have their map before they appear): a fleet
  // battle or a voyage started before its maps arrive keeps the hull box throughout (Opus/high review 2026-11-16).
@@ -20142,15 +20375,24 @@ function fleetTick(b,dt,opts={}){observeMotion((b.units||[]).filter(u=>!u.dead),
   const d=sub(f.pos,u.pos),l=Math.hypot(d[0],d[1],d[2]),c={a:u,z:f,point:mul(add(u.pos,f.pos),.5),n:l>0?mul(d,1/l):[Math.cos(u.yaw||0),0,Math.sin(u.yaw||0)],vn:h.vn,ma:hullMass(u),mz:hullMass(f),hyper:true},same=contacts.findIndex(q=>q.a===u&&q.z===f||q.a===f&&q.z===u);
   if(same>=0){c.vn=Math.max(contacts[same].vn,c.vn);contacts.splice(same,1);}hullRunInto(c,byId.get(u.id)?.pos||u.pos,byId.get(f.id)?.pos||f.pos,b.joins,b.time||0,byId.get(u.id)?.velocity);contacts.push(c);}
  for(const c of contacts){hullImpact(incoming.get(c.a.id),c.a,c.z,c);hullImpact(incoming.get(c.z.id),c.z,c.a,c);if(c.vn>HULL_HIT.min){b.bumps.push({a:c.a.id,z:c.z.id,point:c.point,vn:c.vn});if(c.vn>5)b.events.push({time:b.time+dt,text:`${c.a.name}と${c.z.name}が衝突（相対速度 ${Math.round(c.vn)} m/s）`,id:c.a.id});}}
- const time=b.time+dt,ctx={rand:()=>fleetRandom(b),time,damage:DMG,scene:()=>({units:b.units||[],missiles:b.missiles||[]})/* S-15 what the automatic refill looks round at */,ev:(u,text)=>b.events.push({time,text:u.name+'：'+text,id:u.id}),sunk:(u,why)=>b.events.push({time,text:`${u.name}：撃沈（${why}）`,id:u.id,sunk:true}),out:(u,why)=>b.events.push({time,text:`${u.name}：戦闘不能（${why}）`,id:u.id}),hit:opts.onHit};
+ }
+ const time=sector?b.time:b.time+dt,ctx=sector?.ctx||{rand:()=>fleetRandom(b),time,damage:DMG,scene:()=>({units:b.units||[],missiles:b.missiles||[]})/* S-15 what the automatic refill looks round at */,ev:(u,text)=>b.events.push({time,text:u.name+'：'+text,id:u.id}),sunk:(u,why)=>b.events.push({time,text:`${u.name}：撃沈（${why}）`,id:u.id,sunk:true}),out:(u,why)=>b.events.push({time,text:`${u.name}：戦闘不能（${why}）`,id:u.id}),hit:opts.onHit};
  // v21 Superweapons (a piloted ship's fire on command); stopped and overloaded reactors recover.
  for(const u of alive)swDecay(u,dt,ctx);
- b.ionBolts=b.ionBolts||[];
- if(b.combat)for(const u of alive){if(!u.sw?.length)continue;for(const x of superweaponStep(u,dt,{foes:alive.filter(v=>v.team!==u.team),all:alive,bolts:b.ionBolts,inc:id=>incoming.get(id),ctx,time,damage:DMG,sys:sys.get(u.id)}))shots.push({...x,team:u.team,sw:true});}
- if(b.combat)for(const u of alive)if(u.p.composite&&!u.manual){const x=compositeStep(u,dt,{unit:id=>alive.find(v=>v.id===id),inc:id=>incoming.get(id),damage:DMG,blocked:(y,t)=>!!fireBlocker(alive,y,t),aim:(y,t)=>b.air&&y.sortie?fleetAirAim(b,y,t,y.sortie.aimAt):null});if(x)shots.push({...x,team:u.team,composite:true});}/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */
+ b.ionBolts=sector?.ionBolts||b.ionBolts||[];
+ if(b.combat)for(const u of alive){
+  if(!u.sw?.length||sector&&u.warp)continue;
+  const fired=superweaponStep(u,dt,{foes:sector?sector.foes(u):alive.filter(v=>v.team!==u.team),
+    all:sector?alive.filter(v=>!v.warp):alive,bolts:b.ionBolts,inc:id=>incoming.get(id),ctx,time,damage:DMG,sys:sys.get(u.id)});
+  if(sector)sector.beam(fired);else for(const x of fired)shots.push({...x,team:u.team,sw:true});
+ }
+ if(!sector&&b.combat)for(const u of alive)if(u.p.composite&&!u.manual){const x=compositeStep(u,dt,{unit:id=>alive.find(v=>v.id===id),inc:id=>incoming.get(id),damage:DMG,blocked:(y,t)=>!!fireBlocker(alive,y,t),aim:(y,t)=>b.air&&y.sortie?fleetAirAim(b,y,t,y.sortie.aimAt):null});if(x)shots.push({...x,team:u.team,composite:true});}/* 2026-12-27 a craft's composite beam (CRAFT_COMPOSITE) */
  // v21.2 Hyper-ion bolts in flight sweep whatever they pass.
- if(b.ionBolts.length)ionBoltsStep(b.ionBolts,alive,dt,ctx,new Map(b.units.map(u=>[u.id,u])));
- for(const u of alive)combatResolve(ctx,u,incoming.get(u.id),dt,fleetSystems(u));
+ if(sector)sector.bolts(ctx);
+ else if(b.ionBolts.length)ionBoltsStep(b.ionBolts,alive,dt,ctx,new Map(b.units.map(u=>[u.id,u])));
+ const hatched=sector?.beforeDamage(incoming);
+ for(const u of alive)combatResolve(ctx,u,sector?sector.damageInput(u,incoming.get(u.id)):incoming.get(u.id),dt,sector?sys.get(u.id):fleetSystems(u));
+ if(sector){sector.finish(hatched);return;}
  fleetLossNews(b,time);b.time+=dt;return shots;
 }
 // AI ships choose an enemy ahead of their own bow, with automatic power
@@ -28486,12 +28728,12 @@ for(const table of [SHIP_EXAMPLES,EXAMPLE_COMPLEMENTS,EXAMPLE_RAW_BUILDERS,DESIG
 deriveAntiAir();
 initializePlacementCapabilities();
 takeOutShapeGuns();
-return {realBolt,SKY_SHOT,skyShotScale,skyShotAim,skyShotGuns,skyShotKey,skyShotSpread,skyShotFall,skyShotFire,PD_STORE,pdStoreTT,pdStoreM3,mooringTop,gateFigures,gateHas,gateLeaves,MOOR,mooringList,mooringSeat,mooringClear,GATE,gateDeviceW,gatePowerW,gateFaces,gateDoor,doorAt,doorStop,dishFocus,dishParameters,gateFits,gateMouth,gateDevices,planetShieldNew,PLANET_SHIELD,planetShieldSource,planetShieldStrike,planetShieldNeed,planetShieldRefill,planetShieldLower,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldGap,planetShieldUp,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,mooringPlan,portMoorSeats,portTakes,portMoorArrive,portMoorStep,PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,craftHitChance,CRAFT_FIELD,craftFieldHit,craftFieldHits,hatchGunFire,RAIL_COOL,RAIL_KICK,gunChargeShare,gunBarrelStep,gunSteadyShare,RAIL_VACUUM,railAir,railWorth,railBackS,shotHeatStep,shotHeatLock,shotHeatRoom,shotHeatWait,gunsCoolStep,gunShotHeat,gunHot,gunHotWait,gunShotRoom,rockStep,rockAim,rockPace,shellCharge,kickShare,shellThrow,LOB_MOUNT,SHELL_AIR,shellCd,shellDrag,shellBySize,shellFly,shellReach,shellSpeed,shellLay,shellStrike,surfaceKeep,DECK_OPS,DECK_RUN,deckRun,deckClimb,deckBays,deckIn,deckOut,deckDir,bayTurn,deckRows,deckPlace,deckWay,deckLanes,mouthSize,mouthUp,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,fleetPdMounted,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,packFaces,fleetWarmHulls,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
+return {FLAK,flakAvailable,spareFlak,realBolt,SKY_SHOT,skyShotScale,skyShotAim,skyShotGuns,skyShotKey,skyShotSpread,skyShotFall,skyShotFire,PD_STORE,pdStoreTT,pdStoreM3,mooringTop,gateFigures,gateHas,gateLeaves,MOOR,mooringList,mooringSeat,mooringClear,GATE,gateDeviceW,gatePowerW,gateFaces,gateDoor,doorAt,doorStop,dishFocus,dishParameters,gateFits,gateMouth,gateDevices,planetShieldNew,PLANET_SHIELD,planetShieldSource,planetShieldStrike,planetShieldNeed,planetShieldRefill,planetShieldLower,planetShieldLose,planetShieldState,planetShieldPasses,planetShieldGap,planetShieldUp,planetShieldStop,planetShieldHold,planetShieldMouth,planetShieldStep,mooringPlan,portMoorSeats,portTakes,portMoorArrive,portMoorStep,PADS,groundPort,padOf,padList,setPartPad,PORT,portBerths,portLane,portWay,portSweep,portClear,portNew,portPlace,portArrive,portStep,portBreaks,portDrop,portPush,portStruck,HATCH_GUN,groundPlating,gunPlace,hatchBay,hatchRoom,hatchSpot,hatchBack,hatchPast,hatchGap,footingGap,hatchFoot,gunJut,beamDish,surfaceRayHitDir,hatchLine,hatchMuzzle,hatchClear,craftHitChance,CRAFT_FIELD,craftFieldHit,craftFieldHits,hatchGunFire,RAIL_COOL,RAIL_KICK,gunChargeShare,gunBarrelStep,gunSteadyShare,RAIL_VACUUM,railAir,railWorth,railBackS,shotHeatStep,shotHeatLock,shotHeatRoom,shotHeatWait,gunsCoolStep,gunShotHeat,gunHot,gunHotWait,gunShotRoom,rockStep,rockAim,rockPace,shellCharge,kickShare,shellThrow,LOB_MOUNT,SHELL_AIR,shellCd,shellDrag,shellBySize,shellFly,shellReach,shellSpeed,shellLay,shellStrike,surfaceKeep,DECK_OPS,DECK_RUN,deckRun,deckClimb,deckBays,deckIn,deckOut,deckDir,bayTurn,deckRows,deckPlace,deckWay,deckLanes,mouthSize,mouthUp,deckOver,vehicleBattleRecord,vehicleBody,outlineHit,legFrames,runningGearLeft,armorStopTT,ARMOR_DENSITY,exampleSourceKeys,hullLights,windowless,worksInAir,spaceStats,solidCutsReach,BROADSIDE_BATTERY_CALIBERS,MAIN_FEED,mainFeedFire,mainGunEligible,isMainGun,mainChargeTotals,STORE_RUN,storePlant,electricalSourcePower,adoptStorePlant,partDescription,storeRunProfile,plantFor,mainStoreCapTT,mainStoreSync,mainFeedMode,setMainFeed,mainFeedOn,mainStoreChargeStep,mainFeedBankStep,mainFeedHeatK,mainFeedHeatRoomTT,mainGunInputW,designMainGunInputW,automaticPointDefenseEnabled,setAutomaticPointDefense,fundAutomaticPointDefense,fleetPdMounted,dualIdle,pdMount,pdFacing,fleetFireTable,ionFieldDown,AA_MODEL,weaponTraverseDegS,antiAirRating,antiAirTier,isBroadsideBattery,broadsideBatteryConfig,setBroadsideBattery,broadsideBatteryGeometry,broadsideBatteryMuzzles,allocateConnectedPower,solveShipPropulsion,allocateShipPower,attachShipPowerProfile,propulsionPreview,canPlaceSponson,sponsonPreview,surfaceRenderClone,surfaceWorkingShip,surfaceDerivedFits,surfaceRenderFaces,surfaceRenderKey,navigationItinerary,isSurfaceBattery,surfaceBatteryGeometry,SURFACE_VERSION,SURFACE_MATERIALS,surfaceAllocation,surfaceAutoCandidates,autoConfigureSurfaces,surfaceSymmetryIds,surfaceInwardDepth,surfaceAllocationPlan,normalizeSurfaces,surfacePatches,surfaceConfig,setSurfaceConfig,enableSurfaceMode,surfaceReport,surfaceSync,surfacePick,surfaceSplit,surfaceMerge,surfaceProfile,ENERGY_MODEL,SHIELD_MODEL,ION_MODEL,weaponEnergy,weaponInputFactor,ionShieldEnergyJ,shieldPacketEnergyJ,ionPulseInteractionJ,shieldTransientTick,shieldReceive,shieldDebitK,shieldRechargeStep,shieldStatus,ionOverloadJ,ionOverload,powerDomainProfile,powerFactor,powerStatus,powerTick,heatAccrue,heatLim,heatTick,superweaponCharge,SURFACE_LIMITS,SURFACE_MAX,SURFACE_PARTITION_MAX,CITADEL_KINDS,setPartFaceArmor,setPartSolidArmor,solidArmorOf,solidArmorDepths,setStructureFacePlating,clearStructurePlating,shipFaceArmor,setShipFaceArmor,partFaceArmorClean,surfaceBatteryStatus,surfaceFleetFire,surfacePowerStep,surfaceRayHit,surfaceLineHit,surfaceHit,surfaceShell,packFaces,fleetWarmHulls,fleetPrepareCollision,surfaceRemoveConfig,surfaceCarve,surfaceManualCharge,surfaceSpend,surfaceMountEnergy,armorLayerStep,surfacePatchAt,powerDomainWatts,superweaponDischarge,surfaceArmorStatus,surfaceArmorSync,surfaceArmorTick,combatPlates,plateMendArea,hurtPlates,lostPlates,platesRepair,coolingPowerReserve,
  PROPULSION_MODEL_VERSION,ENGINE_INPUT_MODEL_VERSION,ENGINE_CONVERSION_MODEL_VERSION,ENGINE_CONVERSION,engineConversionCoefficient,enginePowerPerKgG,reactorSupplyProfile,shipElectricalAvailableW,syncPowerLossDisabled,PROPULSION,DRIVE_PROFILES,PROPULSION_PROFILES,MACHINERY_GRADES,engineDensityModel,engineOperatingPoint,engineInputForUsefulPower,engineHeatForInput,propulsionForceLimit,limitPropulsionRequests,resolveEngineSpec,updateEngineSpec,migratePropulsionDistribution,migrateLegacyPropulsion,getEngineInputLimit,buildPropulsionRequests,resolvePropulsion,propulsionProfile,
  ASTERN, asternShare, asternLimit, goesAstern, gunReachM, gunRulesSpread, gunsFar, gunsFarAnew, farRounds, GUN_REACH, GUN_TRACK_S, fleetGroupFight, fightLosing, fightOpens, backingYaw, sideThrustAccel, sideWay, sideStep, sideLeft,
  withHeldTexts, gunsFed, cleanHatchChamfer, setHatchChamfer, hatchChamferAxes, chamferedOpening, openingChamfered, openingEdge, openingOutline, openingFaces, openingFill, openingSquare,hangarLinks,SCALED_GUN_KEYS,BRIDGE_OUTLINE_PIECES,bridgeOutlineShare,bridgeCommandVolume,migrateBridgeFits,BRIDGE_POST_FILL, laserGasStart,laserGasRateTTs,spendLaserGas,laserGasNeedT,laserGasRefill,fitSeatRadius,gunRoomless,gunBaseless,surfaceWeaponDepth,REACTOR_GRADES,REACTOR_GRADE_DEFAULT,reactorGradeKey,reactorGradeOf,HYPERMATTER,CONSOLIDATED_PARTS,CONSOLIDATED_REMOVED_FITS,migrateConsolidatedParts,
  plainHulls,bareTriangles,foldedBox,layOver,foldedDims,rowStowDims,hasFoldingWings,hullLineMeets,hullWas,gunLockOf,gunLockDrop,gunLockWarn,FLEET_LOSS,fleetLoss,fleetLossText,AIR_LEAD,fleetAirLead,meetTime,airFocus,fleetLossNews,roundReleaseMeets,fleetAirAim, withDesignHeld, heightCuts, statsWork, syncCompartmentsWork, surfacePatchesWork, surveySkin, deckKept, steppedWork,
- SkyLift,ROPE,SLAT_MOST,STEP_MOST,slatSpec,slatClear,slatOffset,isStepWay,deckSeats,isRopeWay,ropeWalk,ropeHang,ropeDrop,ropesOf,ropeTime,ropeDown,HAND_DOOR_M2,VEHICLE_DOOR_M2,CRAFT_RAMP_M2,hatchLeafM2,drawnLeaf,roundLevels,roundMesh,roundOff,roundFull,roundDrop, ROUND_CAGE, roundHold,setRound,mirrorRound,cleanRound,fightJudge,fightLocal,fightPick,fleetFightRows,fleetGroupRange,goesBeneath,FIGHT_JUDGE,gunRunShare,gunBrakeShare,bandFirePair,slowingSpeed,deployedDrag,runsSilent,gunsWaitRun,gunsWaitTurn,fleetNamedRange,fleetGroupPick,meshRounded,meshSoftMove,meshInsetFace,meshBevelEdge,meshLoopCut,MESH_SIDES,meshPlaceVertices,meshMirrorVerts,meshMirrorFace,meshEdgeFaces,meshMetres,gunHeatBudget, gunHeatPerW, gunSustained, gunSustainedBands, gunGasRate, gunBurst, TAP,FORMER_CRAFT_TYPES,FORMER_VEHICLE_TYPES,RETIRED_LANDERS,NAVY_LANDER,TROOP_CRAFT,isRetiredLander,SCALED_GUN_KEYS,CIVIL_ROLES,shellChargeOf,fleetIonShotTT,GUN_SIZE,gunSizable,gunSizeOf,SINGLE_BALL_ION_KEYS,landingRoom,designSlings,troopDoors,gunGenHeat,turretCompartmentProjections,swWasteFrac,CRAFT_BEAM,BEAM_FEED,beamFed,syncBeamFeed,CRAFT_RAIL,CRAFT_SHELL,shellKindOf,isShellMode,shellFigures,shellRoundsOwn,shellPlan,shellsLeft,shellsSpend,shellsRefill,shellsNeedT,SHELL_DEFENSE,shellGunChance,shellsPast,shellsThrough,unitShells,shellsLand,shellFeed,weaponInputBase,weaponChargeOf,shellsLive,shellsLose,gunModeOf,beamTiming,railFigures,GUN_MODE_NAMES,DROID_BRAIN_D,sizeDroidBrain,droidBrainVolume,boxOutsideShare,boxOutsideBodies,LIST_PRESETS,listPreset,listPresetPart,hatchRay,dockFilled,dockBay,combatFaceShots,decodeReferenceLod, referenceCoarse,surfaceSeatedPod,podSurfaceSeat,assetLauncherRounds,assetLauncherCarriedRounds,assetLauncherMagazine,SHIP_MEDIUM_MISSILE,R24_MAGAZINE,designPlannedLoad,PLANNED_STORES,VEHICLE_LOADS,vehicleLoad,vehicleLoadKey,vehicleTypeOf,plannedLoadFigures,plannedSortie,plannedUnloadSpec,PLANNED_SPEC_KEYS,PLANNED_STORE_KEYS,cleanPlannedSpec,cleanPlannedStores,plannedStoresOf,cleanDesignBlueprint,AIR_MAINT,airWingDrives,airWingHeadcount,plannedAirRows,CREW_PROFILES,CREW_COMMAND_SHARE,CREW_ROLES,AIR_WING_CREW,TECH_GENS,TECH_FACTORS,techGenValid,techGenCarrier,techGenKind,techGenOf,techGenK,techGenUses,shipGeneration,shieldInputK,crewProfileKey,crewProfileOf,officerVolume,crewHousing,partCrewBase,fitMountCrew,designPartCrew,designFitCrew,CREW_LIVING_M3,shipEyeM,eyeAtDepthM,bridgeWallDepth,deckFloor,deckWaiting,deckContact,deckReady,deckRoom,zoneDeck,structureZoneFill,structureStartsEmpty,structureZoneLeaves,serviceZoneRooms,hasZoneDivision,STRUCTURE_ZONE_FILLS,zonePartShare,zonePairYields,unsharedPartVolume,applyZonePartShares,adoptZonePartShares,zonePartTaken,ZONE_RANK_PARTS,obstacles,capsulePart,capsuleAxis,capsuleAxisDistance,capsuleTriangles,HYPERMATTER_TANK,HYPERMATTER_FEED,hypermatterFeedLines,reactorFeedK,ZONE_BOX_PARTS,zoneBoxKind,RETIRED_ZONE_BOXES,DECK,DECK_PITCH,DECK_ROOM_H,DECK_SLOT_MAX,DECK_SLOT_BUDGET,DECK_SLOT_TOTAL,DECK_ROOM_BASE,ZONINGS,DECK_CELL,DECK_ROLE,shipZoning,deckHeatTarget,deckFrame,deckIndexAt,deckLayers,deckNumber,deckSnapPart,snapDeckParts,deckFitOf,deckTargets,deckCells,deckHeatAlloc,deckCrewAlloc,deckHeatRooms,deckCrewQuarters,deckCrewNeed,deckHeatSettle,settleDeckHeat,deckReport,deckPlanGrid,deckSideGrid,stowedDriveState,tankHoldConverterM3,tankHoldEmptySeconds,tankCompression,TANK_SHELL_DENS,tankShellT,tankHoldWPerM3,tankHoldPower,tankStoredM3,partLocalHotelW,tankCapsuleOf,migrateHypermatterTanks,rayCapsule,segmentSegmentDistance,capsuleAxisBoxDistance,CAPSULE_KINDS,CAPSULE_DEFAULT_RATIO,CRAFT_LASER_RATE,craftLaserBoreOf20261124,laserShotKt20261124:laserShotKtOld,ZONE_KINDS,ZONE_VERSION,ZONE_ID_BASE,ZONE_MAX_LEAVES,normalizeZones,zoneState,zoneBounds,zoneSplit,zoneMove,zoneMerge,zoneSetKind,zoneCutRange,zoneRooms,zoneSolids,zoneSolidsFitted,zoneSolidsShaped,GUN_LOCK,gunLockStep,gunLockHeld,laserSwitchOn,withGunProspect,reactorRoomCapsule,migrateReactorRooms,zoneSpace,zoneBodies,zoneIntruders,zoneYields,zoneMeasure,mouthSurface,zoneReport,zoneAt,mountDirected,fireDirectionStands,markShipGuns,shieldRefillHeatFit,shieldRefillHeatStats,localFieldCoverOf,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,craftFixedConeDeg,pdMountDistance,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,CRAFT_LASER_HEAT,GUN_RULES,laserShotKt,laserRangeM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,identifyCapacity,shipTracked,shipMissileModeFor,pointDefenseRoundHits,pointDefenseHitChance,pdHitShares,POINT_DEFENSE_AIM,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,craftRoundReach,craftRoundProx,craftProxBlastAdd,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirRole,deckReadyFor,floorWaiting,fleetAirFlies,plannedAirSorties,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,fallMotion,AIR,PLANET_DENSITY,resolvePlanetG0,planetSurfaceG0,worldAir,WORLD_AIR,airSound,airShare,airAt,airMark,airDragRate,airWall,airTopSpeed,airCruiseThrust,airTurnKeep,attitudeJetW,attitudeFed,airColumn,airBetween,ruleShotKt,airShotShare,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,SHIELD_THREAT,shieldRefillSecondsEst,shieldThreatLauncherReach,ionStopSeconds,SHIP_RESTART_S,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,designTurnRate,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,craftFightStep,craftVectorTurn,turnRateAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellSemi,shieldShellInside,shieldFieldMeets,roundMeetsHull,hullStrikeAt,CRAFT_PASS,transportUnit,fleetFleeDir,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,closingSpeed,passRunSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,roundExtendDir,roundExtendReach,ROUND_EXTEND,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,turretHeatMount,turretHeatLoss,weaponFeedWeightK,GUN_HEAT,FIRE_CONTROL,GUN_SWITCH,SHIELD_CROSS,shieldCrossCap,referenceShells,referenceUnionVolume,gunSwitchOn,mountFireGate,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,gwSNR,gwClutter,gwAperture,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatLinksOf,heatLinksKept,heatEvaluate,heatStats,heatReadoutRates,heatSpareW,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelReleaseReservation,fuelFullPowerW,fuelFullPowerSeconds,designReactorRatedW,profileReactorRatedW,shipFuelGauge,shipFuelFill,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,HYPER_CHARGE_BASELINE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,cleanDoctrine,EXAMPLE_FAMILIES,EXAMPLE_ONE_OFFS,exampleFamily,exampleOneOff,cleanFamily,doctrineText,SHIP_TYPES,SHIP_ROLES,CRAFT_DUTIES,VEHICLE_DUTIES,CAPITAL_TYPES,EXAMPLE_DOCTRINES,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,swShareReady,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,warmHull,hullAim,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,bundledCraftNow,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,craftLaserRangeM,CRAFT_COMPOSITE,mergesBeam,compositeBeam,cleanComposite,compositeReady,compositeAmount,compositeReach,compositeStep,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,cleanStoreLoad,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,realBolt,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,propulsionOutputShare,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,openingFieldPoint,surfSamples,groundingStats,turretRayContext,posedRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_KINDS,DROID_STORE_M3,CREW_LIVING_M3,CREW_ROOM,CREW_ROOM_M3,CREW_CORRIDOR_M3,CREW_AMENITY,CREW_AMENITY_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,expandGroundForces,cleanGroundHeavy,GROUND_HEAVY_LIMIT,plannedScaleRows,cleanScaleLift,groundStatus,planStations,podPoint,podDepth,POD_ASSET,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,slaserEnergyTT,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,DECK_REF_CRAFT_DIMS,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,rowLift,liftMerge,designCarry,rampDecks,cleanCarry,registerDesignLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,HATCH_DOORS,FLAP_DOOR_ANGLE,hatchDoorStyle,hatchDoorAxes,hasFlapDoor,isTroopDeck,troopRamp,TROOP_SEAT_M3,flapPoint,rotatedFlap,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,CRAFT_FLIGHT_POWER_POLICY,SHIELD_REFILL_POWER_POLICY,SHIELD_FIELD,combatShieldReceive,combatShieldBin,shieldRefillHeatShare,localFieldsOf,localFieldState,localFieldReceive,shieldFaceK,shieldFaceStep,shieldRefillWanted,shieldRefillThreat,shieldRefillStart,shieldRefillSafe,shipCombatPowerDemand,POWER_AUTO_NOTE,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,crewShortOut,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,DROID_CREW,droidCrewed,crewDroidsOf,SLAVE_CIRCUIT,circuitForm,circuitId,circuitIdClean,circuitRole,circuitPosts,circuitPowerW,cleanCircuit,circuitFigures,circuitNeedsMaster,circuitMissing,circuitStep,circuitLeads,circuitSilent,circuitCut,circuitKeepOrder,circuitOrderDone,machineCrew,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,arcFireAt,pdMountNearest,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,craftBarrelTip,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,groundRecord,groundBolt,groundRound,GROUND_FIRE,aimFireControlRatio,aimRatioOf,aimRatioOfSystems,craftEmbarkedCrew,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatFieldWeights,combatFieldPart,combatFaces,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,craftFireHeld,gunsHeld,fireStray,hullCollide,HULL_SWEEP,hullSweepHits,hullSweepEntry,hullSweepMark,hullMass,hullGrid,hullReach,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,hullCrush,hullCrushShape,hullCrushSpans,hullCrushApply,hullRunInto,hullJoin,CRUSH,HULL_HIT,HULL_FALL,hullFall,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aviationConnected,needsCapacitor,weaponCapacitors,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,VENATOR_SIDE_WEAPON_KEYS,STRUCTURE_GUN_KEYS,SMALL_GUN,SMALL_GUN_KEYS,SMALL_FIT_KEYS,R24_NEW_GUN_KEYS,R24_LAUNCHER_KEYS,assetLauncherSunk,launcherRecessFit,launcherRecessHostKey,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,keyNumber,costSignature,costModelSignature,quoteCostBOM,designCost,CLAMP,CLAMP_NAME,CLAMP_DROP,CLAMP_IN,clampSlot,clampGlide,clampHang,clampSeat,clampRoom,clampLeft,launchMouths,clampHeld,clampTake,clampRelease,clampDims,unitTonnes,normalizeClamp,canClamp,clampOf,setPartClamp,clampList,FOOTING,footingOf,setPartFooting,footingList,airFootings,clampFit,clampPlace,clampBays,clampProfile,rotAxis, shipFuelTake,stowedKeepOff,STOWED_KEEP,hullBoxGap, techGenGiven, TECH_GEN_DEFAULT,
+ SkyLift,ROPE,SLAT_MOST,STEP_MOST,slatSpec,slatClear,slatOffset,isStepWay,deckSeats,isRopeWay,ropeWalk,ropeHang,ropeDrop,ropesOf,ropeTime,ropeDown,HAND_DOOR_M2,VEHICLE_DOOR_M2,CRAFT_RAMP_M2,hatchLeafM2,drawnLeaf,roundLevels,roundMesh,roundOff,roundFull,roundDrop, ROUND_CAGE, roundHold,setRound,mirrorRound,cleanRound,fightJudge,fightLocal,fightPick,fleetFightRows,fleetGroupRange,goesBeneath,FIGHT_JUDGE,gunRunShare,gunBrakeShare,bandFirePair,slowingSpeed,deployedDrag,runsSilent,gunsWaitRun,gunsWaitTurn,fleetNamedRange,fleetGroupPick,meshRounded,meshSoftMove,meshInsetFace,meshBevelEdge,meshLoopCut,MESH_SIDES,meshPlaceVertices,meshMirrorVerts,meshMirrorFace,meshEdgeFaces,meshMetres,gunHeatBudget, gunHeatPerW, gunSustained, gunSustainedBands, gunGasRate, gunBurst, TAP,FORMER_CRAFT_TYPES,FORMER_VEHICLE_TYPES,RETIRED_LANDERS,NAVY_LANDER,TROOP_CRAFT,isRetiredLander,SCALED_GUN_KEYS,CIVIL_ROLES,shellChargeOf,fleetIonShotTT,GUN_SIZE,gunSizable,gunSizeOf,SINGLE_BALL_ION_KEYS,landingRoom,designSlings,troopDoors,gunGenHeat,turretCompartmentProjections,swWasteFrac,CRAFT_BEAM,BEAM_FEED,beamFed,syncBeamFeed,CRAFT_RAIL,CRAFT_SHELL,shellKindOf,isShellMode,shellFigures,shellRoundsOwn,shellPlan,shellsLeft,shellsSpend,shellsRefill,shellsNeedT,SHELL_DEFENSE,shellGunChance,shellsPast,shellsThrough,unitShells,shellsLand,shellFeed,weaponInputBase,weaponChargeOf,shellsLive,shellsLose,gunModeOf,beamTiming,railFigures,GUN_MODE_NAMES,DROID_BRAIN_D,sizeDroidBrain,droidBrainVolume,boxOutsideShare,boxOutsideBodies,LIST_PRESETS,listPreset,listPresetPart,hatchRay,dockFilled,dockBay,combatFaceShots,decodeReferenceLod, referenceCoarse,surfaceSeatedPod,podSurfaceSeat,assetLauncherRounds,assetLauncherCarriedRounds,assetLauncherMagazine,SHIP_MEDIUM_MISSILE,R24_MAGAZINE,designPlannedLoad,PLANNED_STORES,VEHICLE_LOADS,vehicleLoad,vehicleLoadKey,vehicleTypeOf,plannedLoadFigures,plannedSortie,plannedUnloadSpec,PLANNED_SPEC_KEYS,PLANNED_STORE_KEYS,cleanPlannedSpec,cleanPlannedStores,plannedStoresOf,cleanDesignBlueprint,AIR_MAINT,airWingDrives,airWingHeadcount,plannedAirRows,CREW_PROFILES,CREW_COMMAND_SHARE,CREW_ROLES,AIR_WING_CREW,TECH_GENS,TECH_FACTORS,techGenValid,techGenCarrier,techGenKind,techGenOf,techGenK,techGenUses,shipGeneration,shieldInputK,crewProfileKey,crewProfileOf,officerVolume,crewHousing,partCrewBase,fitMountCrew,designPartCrew,designFitCrew,CREW_LIVING_M3,shipEyeM,eyeAtDepthM,bridgeWallDepth,deckFloor,deckWaiting,deckContact,deckReady,deckRoom,zoneDeck,structureZoneFill,structureStartsEmpty,structureZoneLeaves,serviceZoneRooms,hasZoneDivision,STRUCTURE_ZONE_FILLS,zonePartShare,zonePairYields,unsharedPartVolume,applyZonePartShares,adoptZonePartShares,zonePartTaken,ZONE_RANK_PARTS,obstacles,capsulePart,capsuleAxis,capsuleAxisDistance,capsuleTriangles,HYPERMATTER_TANK,HYPERMATTER_FEED,hypermatterFeedLines,reactorFeedK,ZONE_BOX_PARTS,zoneBoxKind,RETIRED_ZONE_BOXES,DECK,DECK_PITCH,DECK_ROOM_H,DECK_SLOT_MAX,DECK_SLOT_BUDGET,DECK_SLOT_TOTAL,DECK_ROOM_BASE,ZONINGS,DECK_CELL,DECK_ROLE,shipZoning,deckHeatTarget,deckFrame,deckIndexAt,deckLayers,deckNumber,deckSnapPart,snapDeckParts,deckFitOf,deckTargets,deckCells,deckHeatAlloc,deckCrewAlloc,deckHeatRooms,deckCrewQuarters,deckCrewNeed,deckHeatSettle,settleDeckHeat,deckReport,deckPlanGrid,deckSideGrid,stowedDriveState,tankHoldConverterM3,tankHoldEmptySeconds,tankCompression,TANK_SHELL_DENS,tankShellT,tankHoldWPerM3,tankHoldPower,tankStoredM3,partLocalHotelW,tankCapsuleOf,migrateHypermatterTanks,rayCapsule,segmentSegmentDistance,capsuleAxisBoxDistance,CAPSULE_KINDS,CAPSULE_DEFAULT_RATIO,CRAFT_LASER_RATE,craftLaserBoreOf20261124,laserShotKt20261124:laserShotKtOld,ZONE_KINDS,ZONE_VERSION,ZONE_ID_BASE,ZONE_MAX_LEAVES,normalizeZones,zoneState,zoneBounds,zoneSplit,zoneMove,zoneMerge,zoneSetKind,zoneCutRange,zoneRooms,zoneSolids,zoneSolidsFitted,zoneSolidsShaped,GUN_LOCK,gunLockStep,gunLockHeld,laserSwitchOn,withGunProspect,reactorRoomCapsule,migrateReactorRooms,zoneSpace,zoneBodies,zoneIntruders,zoneYields,zoneMeasure,mouthSurface,zoneReport,zoneAt,mountDirected,fireDirectionStands,markShipGuns,shieldRefillHeatFit,shieldRefillHeatStats,localFieldCoverOf,CRAFT_LASER_YIELD,CRAFT_ION,craftIonShotTT,craftIonSpec,CRAFT_LASER_NOZZLE,craftFixedConeDeg,pdMountDistance,CRAFT_LASER_UNIT_KT,CRAFT_LASER_UNIT_W,craftLaserKt,craftLaserHitK,LASER_GAS_TT_M3,laserGasSpec,SHIELD_CURVE,shieldGeneratorVolume,lengthFieldScale,CRAFT_LASER_GEOMETRY,craftLaserRule,CRAFT_LASER_HEAT,GUN_RULES,laserShotKt,laserRangeM,gunShotShare,gunRulesReach,gunRulesShare,weaponWasteFrac,weaponChargeFactor,KT_PER_TT,RETIRED_CRAFT_TYPES,SHIP_MSL_GUIDE,shipTrackSlots,shipTrackKeep,shipMissileMode,identifyCapacity,shipTracked,shipMissileModeFor,pointDefenseRoundHits,pointDefenseHitChance,pdHitShares,POINT_DEFENSE_AIM,shipMissileRelease,manualMissileFire,heatSeekerPick,LAUNCHER_ROUNDS,missionLoad,missionOrdnance,MISSILE_SEEK,craftMissileChoice,craftHeatLockStep,unitHasSensor,missileSeekerAim,TORPEDO_TURN,TORPEDO_FLIGHT,ROUND_SPEED,proxBodyRadius,craftFuseRadius,craftRoundReach,craftRoundProx,craftProxBlastAdd,fieldScale,shieldGeneratorLength,CRAFT_SHIELD,isCraftRemodel:k=>Object.hasOwn(CRAFT_REMODEL_KEYS,k),FLEET_AIR,fleetAirRelease,craftMissileEvade,craftTurnSupport,craftLockStep,craftLockBreak,roundTimeToGo,LOCK_BREAK,craftInSight,roundTrialRange,ROUND_TRIAL,roundTrialReloadS,craftLineClear,fleetAirSetup,fleetAirRole,deckReadyFor,floorWaiting,fleetAirFlies,plannedAirSorties,fleetAirStep,fleetAirStrikeWeight,fleetAirFirst,FLEET_AIR_FIRST,fleetAirLoad,fleetAirControl,trackingSensor,CRAFT_ENERGY,craftEnergyStep,GRAVITY,planetGravity,potentialEnergyJ,liftStep,fallMotion,AIR,PLANET_DENSITY,resolvePlanetG0,planetSurfaceG0,worldAir,WORLD_AIR,airSound,airShare,airAt,airMark,airDragRate,airWall,airTopSpeed,airCruiseThrust,airTurnKeep,attitudeJetW,attitudeFed,airColumn,airBetween,ruleShotKt,airShotShare,liftPowerless,planetFall,ANTI_AIR,antiAirTrack,antiAirChannels,ION_RULE,ION_KT,ionRefW,ionModuleFeedW,ionAllowJ,ionHeatShare,SHIELD_THREAT,shieldRefillSecondsEst,shieldThreatLauncherReach,ionStopSeconds,SHIP_RESTART_S,ionHeldJ,ionDrain,ionRecover,EXAMPLE_AIR_CONTROL,AIR_ROUNDS,airRound,SHIP_TORPEDO,SHIP_MISSILE,HEAVY_LAUNCHER,launcherHeavy,launcherTorpedo,launcherRound,BRIDGE,bridgeRuns,bridgeLost,ionRestarting,PRESS,fleetPressRange,fleetPressing,fleetFightRange,fleetPressJudge,SHIELD_RECHARGE_K,DOCK,dockState,TURN_BLEED,designTurnRate,craftBarrelStep,craftAttitudeStep,dogfightGeometry,dogfightAim,dogfightSpeed,craftFightStep,craftVectorTurn,turnRateAt,cornerSpeed,CRAFT_DOGFIGHT,craftGunsBear,SHIELD_SHELL,shieldShellSemi,shieldShellInside,shieldFieldMeets,roundMeetsHull,hullStrikeAt,CRAFT_PASS,transportUnit,fleetFleeDir,passFighter,craftUnit,craftPassSpeed,craftCruiseSpeed,craftWantSpeed,closingSpeed,passRunSpeed,ORDNANCE_BASIS,ordnanceBody,ROUND_DESIGN,roundDesign,roundDesignOfKind,roundFlightState,launchCarrierVelocity,roundFlightLife,roundLaunchVelocity,roundThrustStep,roundSustain,roundTurnMax,roundTurnToward,roundTurnSpend,roundExtendDir,roundExtendReach,ROUND_EXTEND,SHIP_TORPEDO,AIR_ROUND,BLAST,blastOpenTT,combatIonRounds,blastMassT,combatBlastAdd,combatBlast,ROUND_SPEED,roundSpeed,isTorpedoRound,CRAFT_SHIELD,fieldScale,FLAK,POINT_DEFENSE,pointDefenseGuns,PEN,holeArea,modVol,modDens,modBreakTT,hullStructure,hullBreakTT,hullBulk,boreLayer,armorBore,MISSILE_FLIGHT,dockResupplyStep,dockStep,dockNeed,dockWorldToLocal,dockLocalToWorld,engineDesignLimits,giantShip,nozzleShaftCapacity,nominalProfileSources,aviationConnected,surfaceMountState,surfaceCapacitorFactor,turretHeatMount,turretHeatLoss,weaponFeedWeightK,GUN_HEAT,FIRE_CONTROL,GUN_SWITCH,SHIELD_CROSS,shieldCrossCap,referenceShells,referenceUnionVolume,gunSwitchOn,mountFireGate,engineWasteFraction,CRUISE_SPEED_TARGET,CRUISE_SIZING_MARGIN,shipSustainedCruise,CRUISE_SPEED_TARGET,ENGINE_HEAT_CURVE,outOfAction,fleetActs,hullRadialMap,hullRadialAt,setHullRadial,hullRadialOf,hullRadialDepth,hullRefine,HULL_RADIAL,fleetBoltTT,fleetShotTT,fleetRounds,fleetRoundsDraw,FLEET_ROUNDS,penCrewSurvive,combatShotTT,combatPenetrate,heatRunThrottle,withFrozenStructures,withHullCacheScope,relocateImperialHangarControl,partPlacementMode,isShapeKind,isShapePart,isStructuralPart,isFaceEditablePart,surfaceEditablePatch,structureArmorFaces,setStructureFaceArmor,surfaceArmorOnly,isAeroPart,normalizeAeroPart,dedicateAeroParts,aeroBake,WING_PLANFORM_PRESETS,wingPlanformPreset,wingTipSide,wingTipOffset,wingTipRange,wingShiftTip,AERO_WING_OUTLINE,AERO_WING_SECTION,AERO_PANEL_OUTLINE,SOLAR_PANEL_PRESETS,solarPanelPreset,solarPanelBraces,aeroWingMesh,aeroPanelMesh,aeroPanelRibs,aeroArea,CRAFT_INTERIOR_TARGETS,refitCraftInterior,refitShipThermal,refitShipSystems,refitShipPropulsion,SHIP_SYSTEM_REFIT_KEYS,SHIP_ENGINE_ACCEL_TARGETS,SHIP_MILITARY_ACCEL_TARGETS,stockAccelerationPayload,straightenShipMachineryRooms,sizeStockMilitaryEngines,shipRefitMilitaryEngineVolume,CRAFT_SYSTEMS,CRAFT_SYSTEM_KEYS,REPULSORLIFT,repulsorliftOf,migrateRetiredRepulsorlift,craftSystemRequirements,craftSystemsPower,craftSystemsStats,cleanCraftSystems,installCraftSystems,CRAFT_SYSTEM_RECIPES,CRAFT_HEAT,craftHeat,cleanCraftHeat,squadFireK,squadHeatStep,SOLAR,solarPower,solarCap,solarArea,wingCap,WING,FOIL_AXES,normalizeWing,isWing,isFoil,foilHandles,wingPivot,wingMembers,wingMap,foilSweep,foilPose,foilAt,foilFrame,wingStats,EMIT,BANDS,emitBands,EMCON,EMCON_LOW_MAX,emconOf,SENSOR_BANDS,sensorSuite,SENS,sensSNR,gwSNR,gwClutter,gwAperture,sensStageCap,foilInit,foilStep,foilState,HEAT,HEAT_PRESETS,HEAT_KINDS,DISSIPATORS,dissipatorCap,heatLoads,heatWaste,heatSolve,heatNetwork,heatLinksOf,heatLinksKept,heatEvaluate,heatStats,heatReadoutRates,heatSpareW,heatProfile,heatProfileOf,heatLegacy,FUEL_MODEL,fuelSpecificEnergyJPerKg,fuelProfileFromStats,fuelOperatingSummary,shipFuelState,shipFuelAvailableEnergyJ,shipFuelAvailableElectricalJ,shipFuelAccrueGeneration,reactorSourceEnergyJ,shipFuelReserveGeneration,shipFuelReleaseReservation,fuelFullPowerW,fuelFullPowerSeconds,designReactorRatedW,profileReactorRatedW,shipFuelGauge,shipFuelFill,shipFuelLimitSources,shipFuelSyncThermalLedger,heatInit,heatOf,shipHeatMassKg,shipHeatCapacity,shipHeatThermalLimit,shipHeatAdd,shipHeatUpdate,shipHeatOutputFactor,shipHeatBlackout,shipHeatCrewFraction,shipHeatRecoveryTick,shipHeatRepairNeed,shipHeatRepairProgress,shipHeatRepairComplete,heatAccrue,heatTick,EXAMPLE_RAW_BUILDERS,heatGovernor,HYPER_CHARGE,HYPER_CHARGE_BASELINE,hyperChargeStep,hyperCharged,hyperChargeNeedJ,heatStatus,heatLim,heatSwLim,normalizeLinks,LINK_LIMIT,DESIGN_FACTIONS,cleanDoctrine,EXAMPLE_FAMILIES,EXAMPLE_ONE_OFFS,exampleFamily,exampleOneOff,cleanFamily,doctrineText,SHIP_TYPES,SHIP_ROLES,CRAFT_DUTIES,VEHICLE_DUTIES,CAPITAL_TYPES,EXAMPLE_DOCTRINES,ionDensity,ionReach,ionGlow,swEnergyTT,swRange,swFree,swAxis,swBeamTrace,superweaponSelection,superweaponCommand,swShareReady,superweaponSetAuto,MGLT,engineDepthRatio,sublightMGLT,SUBLIGHT_REFERENCE_VERSION,SUBLIGHT_REFERENCE,sublightReference,referenceSublightMGLT,referenceSublightSpeed,referenceSpeedProfile,AA_CHANNELS,ION_BOLT,ionDiam,ionArea,ionShare,ionPlan,ionStrike,ionBoltsStep,swMuzzle,weaponRoles,fleetDefense,fleetAim,modWorld,aimPoint,warmHull,hullAim,fireScreen,screenShare,escortThreat,escortStation,escortPick,SCREEN,aimHold,aimMark,modQ,exposedMod,standardFit,craftCombat,designCraftSnapshot,cleanDesignCraft,bundledCraftNow,CRAFT_ROLE_RTS,ORDNANCE,ORDNANCE_EVIDENCE,STORE_MOUNTS,STORE_FITS,STORE_DEFAULT,storeCapacity,machineryPastReactorCentre,CRAFT_TRACK_NOZZLE,trackNozzleOn,craftLaserRangeM,CRAFT_COMPOSITE,mergesBeam,compositeBeam,cleanComposite,compositeReady,compositeAmount,compositeReach,compositeStep,trackNozzleMass,trackNozzleCost,trackNozzlePieces,trackNozzleLean,craftFitBounds,CRAFT_SLIM,CRAFT_BAY,ringBayRows,bayRelease,craftMagazineWant,craftMagazine,ringBayDevices,bombChute,ringBayHollowHoldsBox,LAUNCHER_ROUNDS,craftStations,cleanStoreLoad,craftLoadout,normalizeLoad,craftOrdnance,ordnanceRuns,ordnanceSalvo,ordnanceSummary,VOLLEY,volleyMode,volleyStep,SUPERWEAPONS,SW_COMBAT,realBolt,swPower,swChargeRate,swInArc,swHeading,swDecay,swOverload,swCoolDone,swShipShotTT,exampleFleetHidden,heatRunMode,swPulse,swIonWave,superweaponStep,isSuperweapon,superweaponAim,superweaponShape,superweaponBodyTriangles,superweaponMuzzle,superweaponAxis,superweaponOpen,normalizeSuperweapon,superweaponStats,isCraft,partLimits,CRAFT_PART_SIZE,craftPart,craftFieldGain,TROOP_SEAT_M3,ENGINE_GLOWS,engineGlowOK,engineGlowRGB,propulsionOutputShare,engineLevel,MISSILE_MOUNTS,missileMount,missileCells,missileStatus,PLATE,plateThickness,shipSpan,HULL_SECTIONS,SECTION_NAMES,hullSectionShares,SHIP_LIGHT_KINDS,SHIP_EXAMPLES,registerShipExample,SHELL_ROWS,structRows,shellSection,shellPoint,CIS_PAINT,fitTilt,fitUp,fitCanRotate,isBallTurret,ballTurretPitch,fitFrameOf,openingRimPoint,openingFieldPoint,surfSamples,groundingStats,turretRayContext,posedRayContext,turretClear,turretOrigin,turretRate,GROUND_LIMITS,GROUND_KINDS,DROID_STORE_M3,CREW_LIVING_M3,CREW_ROOM,CREW_ROOM_M3,CREW_CORRIDOR_M3,CREW_AMENITY,CREW_AMENITY_M3,personVolume,RETIRED_PARTS,FEED_FLUX,CELL_ENERGY_DENSITY,CELL_DISCHARGE_S,feedConduits,normalizeGroundForces,expandGroundForces,cleanGroundHeavy,GROUND_HEAVY_LIMIT,plannedScaleRows,cleanScaleLift,groundStatus,planStations,podPoint,podDepth,POD_ASSET,REFERENCE_TONE,groundingStats,engineMountSamples,engineAppearance,engineSkinMesh,engineCasingSections,engineCasingCapacity,engineCasingFit,fitEngineCasing,referenceFitYaw,rayTris,vmirrorPlane,vmirrorPoint,vmirrorPart,SHIP_CLASSES,shipClassFor,SHIP_LIMITS,designLimitsFor,slaserEnergyTT,swFireHeat,referencePhysicalProfileCurrent,canopyShape,setCanopyShape,canopyTriangles,canopyMountPosition,PUBLIC_LISTS,publicJSON,patchShip,patchItem,cache,AIRCRAFT_CLEARANCE,aircraftFitsBay,shipFitsBay,shipStowSize,CRAFT_TYPES,DECK_REF_CRAFT_DIMS,VEHICLE_TYPES,CRAFT_HINTS,VEHICLE_HINTS,craftDims,airWingDims,groundDims,stowSize,vehicleStowSize,VEHICLE_STOW_FACTOR,craftLift,rowLift,liftMerge,designCarry,rampDecks,cleanCarry,registerDesignLift,boxFits,stowLoad,stowInit,stowRows,isCombatRow,COMBAT_ROLES,stowPack,stowPasses,aviationBays,hatchOpening,STOW_GAP,STOW_PASS,STOW_ANY_LENGTH,BUILTIN_COMPLEMENTS,builtinComplement,SHIP_STOW_CLEAR,SHIP_STOW_FACTOR,AVIATION_SIZE_VOLUME,AIR_WING_LIMITS,hangarCapacity,normalizeAirWings,aviationStatus,AVIATION_SURFACE_FACES,hatchAxes,aviationSurfaceContacts,setAviationSurfaceMode,syncAviationSurfaces,aviationHatchActive,isSlidingHatch,HATCH_DOORS,FLAP_DOOR_ANGLE,hatchDoorStyle,hatchDoorAxes,hasFlapDoor,isTroopDeck,troopRamp,TROOP_SEAT_M3,flapPoint,rotatedFlap,slidingHatchSpec,slidingHatchPanels,hatchOpenArea,ISD_HYPER_BASELINE,HYPER_CLASS_COEFFICIENT,HYPER_POWER_DENSITY,ISD_SHIELD_VOLUME,SHIELD_BUFFER_SECONDS,SHIELD_ENERGY_DENSITY,SHIELD_POWER_DENSITY,REACTOR_POWER_DENSITY,SOLID_CUT_SHAPES,SOLID_CUT_POLY_MAX,solidCutDisplayTriangles,solidCutConvexOK,convexHullFaces,solidCutThinWalls,SOLID_THIN_WALL_M,compiledSolidCut,STRUCT_MESH_LIMITS,meshTopology,meshFaceTriangles,meshTriangles,MESH_IMPORT_UNITS,MESH_IMPORT_AXES,parseMeshFile,meshImportPart,simplifyMesh,ASSEMBLY_LIMITS,ASSEMBLY_MOUNTS,ASSEMBLY_ORIGINS,ASSEMBLY_CATEGORIES,assemblyLinks,assemblyCapture,normalizeAssemblyTemplate,assemblyPlace,placeRotationalCopies,placeLinearCopies,assemblyIssues,assemblyMirrorFit,assemblyPreview,solidCutWorld,solidCutLocal,solidCutFromLocal,solidCutLocalVerts,solidCutToPoly,normalizeStructMesh,meshStructTriangles,inMeshStruct,mirrorStructMesh,structToMesh,refitStructMesh,meshEditCheck,meshPlanarMoves,meshMoveVertices,meshSetVertex,meshLocalVolume,meshFacePlanar,meshAddEdge,meshRemoveEdge,meshSplitEdge,meshCollapseVertex,meshExtrudeFace,meshLocalTris,normalizeSolidCut,mirrorSolidCut,solidCutTriangles,solidCutBounds,solidCutContains,solidCutsContain,applySolidCuts,solidPartCutContains,solidStructVolume,solidCutIntersectsShip,flexibleCompartment,hardConflicts,weaponChargeSpec,weaponPreviewStats,turretCompartment,turretCompartmentProjection,chargingStatus,DREADNOUGHT_EXAMPLES,DESIGN_LIMITS,ALIGNMENTS,alignedPosition,alignPart,replacementShape,replacementOptions,replacePart,COMMAND_ROLES,commandCompartments,commandStatus,habitationSpace,inspectionTargets,planCutEdge,normalizePlanCut,structFrame,alignStructure,FLEET_RULES,POWER_MODES,FLIGHT_POWER_POLICY,CRAFT_FLIGHT_POWER_POLICY,SHIELD_REFILL_POWER_POLICY,SHIELD_FIELD,combatShieldReceive,combatShieldBin,shieldRefillHeatShare,localFieldsOf,localFieldState,localFieldReceive,shieldFaceK,shieldFaceStep,shieldRefillWanted,shieldRefillThreat,shieldRefillStart,shieldRefillSafe,shipCombatPowerDemand,POWER_AUTO_NOTE,AIM_KINDS,MODULE_LABEL,FLEET_MIN_CREW,powerSplit,coreDetonation,fleetModules,fleetSystems,fleetCrewEff,fleetCrewRatio,fleetAutoAvail,fleetOutReason,crewShortOut,AUTO_M3_PER_CREW,AUTO_W_PER_CREW,AUTO_MIN_HUMAN,DROID_CREW,droidCrewed,crewDroidsOf,SLAVE_CIRCUIT,circuitForm,circuitId,circuitIdClean,circuitRole,circuitPosts,circuitPowerW,cleanCircuit,circuitFigures,circuitNeedsMaster,circuitMissing,circuitStep,circuitLeads,circuitSilent,circuitCut,circuitKeepOrder,circuitOrderDone,machineCrew,fleetEffective,fleetProfile,fleetUnit,fleetIntegrity,fleetWeaponPackets,combatAddWeapons,fleetFire,fleetReach,fleetStandoff,fleetStandoffJudge,fleetStandoffDistances,gunSpreadRange,RAM,fleetRamJudge,fleetRamStep,fleetHeading,fleetBroadside,fleetPowerStep,bandFireAt,arcFireAt,pdMountNearest,fitBand,GUN_BANDS,GUN_ACCURACY,gunDispersion,gunTargetEllipse,gunHitChance,gunScatter,TRENCH_BATTERY_ARC,NAV_MODEL,uncutRoomInside,settleUncutRooms,bombBayOpen,bombBayBox,convertCraftOrdnance,craftFixedGun,craftGunSink,craftGunSinkMax,craftGunMuzzle,craftMuzzleBlocked,craftBarrelTip,COCKPIT_SEAT,cockpitSeatFits,normalizeCockpitSeat,migrateCockpitSeats,REACTANT_SUPPLY,REACTANT_BURN,reactorBurnEfficiency,reactantBurnEfficiency,reactantSupplyRatio,ratedReactorPower,AIM_MODEL,aimSpread,aimRate,aimAfter,aimMotion,groundRecord,groundBolt,groundRound,GROUND_FIRE,aimFireControlRatio,aimRatioOf,aimRatioOfSystems,craftEmbarkedCrew,COMBAT,combatInit,combatIncoming,combatAdd,combatMerge,combatFieldWeights,combatFieldPart,combatFaces,combatResolve,combatZones,combatClone,combatZoneAt,COMBAT_FACE,unpackBits,fleetFormation,fleetBattle,fleetOrder,fleetArc,fleetTick,fleetAirShot,fleetAirGuns,hullHalf,hullMass,hullLocal,AIR_CTL,HF,hullField,hullShape,hullCell,hullTB,hullIn,airMouths,hullOverlap,hullSegment,fireBlocker,craftFireHeld,gunsHeld,fireStray,hullCollide,HULL_SWEEP,hullSweepHits,hullSweepEntry,hullSweepMark,hullMass,hullGrid,hullReach,hullNear,hullAlong,hullAround,hullPairs,HULL_GRID,hullImpact,hullCrush,hullCrushShape,hullCrushSpans,hullCrushApply,hullRunInto,hullJoin,CRUSH,HULL_HIT,HULL_FALL,hullFall,hullAvoid,fleetCommit,fleetFinish,fleetSample,fleetFrame,normalizeBow,bowStation,engineHullEntry,ENGINE_BASELINES,engineBaseline,resizeEngine,parametricEngine,engineRating,sourceEngine,EQUIPMENT,equipmentSpec,equipmentOptions,enforceEquipment,adoptEquipment,HYPERDRIVE_REFERENCE,hyperCapacity,arcParameters,arcPoint,arcTriangles,inArc,SEPARATIST_EXAMPLES,STATS_SOURCE,SHIP_REFERENCE,reactorPower,nozzleThrust,nozzleDemand,shieldLoad,validOutline,outlinePoints,outlineArea,outlineTriangles,AVIATION_ROLES,CHARGE_TT_M3,aviationConnected,needsCapacitor,weaponCapacitors,clipReferenceBox,referenceEnginePoint,fitSpec,weaponSizing,weaponModelScale,VENATOR_SIDE_WEAPON_KEYS,STRUCTURE_GUN_KEYS,SMALL_GUN,SMALL_GUN_KEYS,SMALL_FIT_KEYS,R24_NEW_GUN_KEYS,R24_LAUNCHER_KEYS,assetLauncherSunk,launcherRecessFit,launcherRecessHostKey,TURRET_FAMILY_KEYS,LIGHT_TURRET_KEYS,CAPITAL_TURRET_KEYS,weaponWallOnly,weaponMountAllowed,authoredTurretGeometry,aimAuthoredTurret,authoredTurretAngles,aimAuthoredTurretAt,AUTHORED_TURRET_LIMITS,authoredTurretInArc,WEAPON_NOTES,referenceFitPoint,REFERENCE_ASSETS,decodeReference,referencePartPoint,referenceHullGeometry,refPartBounds,attachReferenceSkin,syncCompartments,isInternal,openingHalf,openingPlanes,clipOpening,ISD_PLANT,ISD_REACTOR_VOLUME,loftProfile,loftRing,fitRoomToEnvelope,insideOriginalEnvelope,clipPoly,triangulateFan,originalSurface,originalInHull:v3InHull,openingSurfacePoint,profileAt,roomShape,openingBounds,subtractBoxMesh,openingInterior,openBay,setRoomSize,partLabel,meshVolume,STRUCT_SHAPES,GROUPS,integratedEngine,nozzleShaftCapacity,propulsionOwners,engineOwner,engineMachineryPaths,enginePaths,engineTransmission,engineDriveRoutes,ENGINE_FEED_LOSS_PER_M,ENGINE_SHAFT_FLUX,ENGINE_TRANSMISSION_VERSION,allOccupied,reactorFor,isReactor,inRoute,inStruct,structTriangles,worldStruct,localStruct,frameAxis,windowFrame,windowBay,engineVented,mirrorPart,conflicts,overlapParts,volSamples,exposedSurface,COST_CATS,COST_K,COST_MODEL,COST_INSTALL,COST_MOUNT_INSTALL,costCategory,partBuildCost,fitBuildCost,costBreakdown,keyNumber,costSignature,costModelSignature,quoteCostBOM,designCost,CLAMP,CLAMP_NAME,CLAMP_DROP,CLAMP_IN,clampSlot,clampGlide,clampHang,clampSeat,clampRoom,clampLeft,launchMouths,clampHeld,clampTake,clampRelease,clampDims,unitTonnes,normalizeClamp,canClamp,clampOf,setPartClamp,clampList,FOOTING,footingOf,setPartFooting,footingList,airFootings,clampFit,clampPlace,clampBays,clampProfile,rotAxis, shipFuelTake,stowedKeepOff,STOWED_KEEP,hullBoxGap, techGenGiven, TECH_GEN_DEFAULT,
   WING_AIR,wingAir,wingTable,wingReach,wingGlide,airGravity,airEase,airHoldStep,craftAirLoad,airFlown,liftIdleW,
   
   withRoundsPass,
@@ -29619,6 +29861,7 @@ function squadStores(s, load) {
  s.ldg = C.craftOrdnance(c, s.load).map(x => ({...x, salvo: C.ordnanceSalvo(x, c.role)}));s.ord0 = s.ldg.reduce((n, x) => n + x.n, 0);rearmSquad(s);return s;
 }
 function rearmSquad(s) {
+ delete s.flightSlots;delete s.roundAcc;
  s.ammo = (s.ldg || []).map(x => x.n);s.fired = false;s.heat = 0;s.strafeT = null;s.dogfight = null;s.returnReason = null;
  if(s.drive)C.shipFuelFill(s.drive);/* 2026-12-27 and its tanks: no squadron got its fuel back, and from its second sortie on it flew on what its solar panels gave, or not at all */
  s.hyperE=undefined;if(s.drive)s.drive.hyperE=undefined;s.compT=undefined;s.compTo=undefined;// v27 the hangar recharges the hyperdrive (squadPropulsion fills it to need)
@@ -29684,32 +29927,19 @@ function airGun(a){
  if(airGunRules.has(a))return airGunRules.get(a);
  const d=C.FITS[a.k],rule=d?.outputClass?C.craftLaserRule(a):a.ionBoxM3>0&&d?C.craftIonSpec(d,a)?.gunRule:d?.gunRule;
  const gun=rule?.rangeM>0?{reach:rule.rangeM,speed:rule.boltMps,
+  ion:a.ionBoxM3>0||d.ion>0,shot:a.ionBoxM3>0?C.craftIonShotTT(a.ionBoxM3):d.outputClass?rule.shotKt/1e9:C.craftShotTT(d,a.cycle)/Math.max(1,d.barrels||1),
   spread:C.gunSpreadRange(rule.rangeM,d?.ion>0?'long':'close'),
   hz:Math.max(1,d?.barrels||1)*(d?.outputClass?C.craftLaserHz(a):1/(a.cycle||d?.cycle||1))}:null;
  airGunRules.set(a,gun);return gun;
 }
 // The same incoming hit calculation for formation and individual flight.
 // Resolve a single chosen opponent, not every pair within the search cells.
-// The map still accrues fractional losses; hits are converted to airframes
-// by CRAFT_FIELD.hits and the victim's armour, not by a second accuracy roll.
-function squadAirRate(s,t,gate){
+function squadAirRate(s,t,gate,cycle=null){
  const c=CRAFT[s.craft],arcs=craftLaserArcs(c),d=len(sub(t.pos,s.pos));
  const aim=squadArcAim(s,t.pos),empty=c.systems?.managed&&s.laserGas===0;
  const shooter={pos:s.pos,p:{acc:s.drive?.p?.acc,fireControl:false,systems:c.systems},aim:s.aim??C.AIM_MODEL.start};
- let hits=0,typed=false,last=null,chance=0;
- for(const a of arcs){
-  if(!(a.aa>0)||C.isShellMode(a.fire?.mode))continue;
-  const gun=airGun(a);
-  if(!gun)continue;
-  typed=true;
-  if(d>gun.reach||empty&&!C.FITS[a.k]?.store||!squadArcBears(s,t.pos,a,aim))continue;
-  if(!last||gun.reach!==last.reach||gun.speed!==last.speed||gun.spread!==last.spread){
-   chance=C.gunHitChance(shooter,t,d,gun.reach,1,gun.spread,gun.speed);last=gun;
-  }
-  hits+=gun.hz*chance;
- }
- // Old direction-only records have neither a shot rate nor a weapon kind.
- return typed?hits/C.CRAFT_FIELD.hits:RULES.dogfight*c.aa*gate;
+ const bears=a=>(!empty||C.FITS[a.k]?.store)&&squadArcBears(s,t.pos,a,aim);
+ return C.fleetAirGuns(shooter,t,arcs,d,bears,airGun,C.gunHitChance,cycle)??RULES.dogfight*c.aa*gate;
 }
 function squadFireArc(s,target,kind='gun',distance=0){
  const c=CRAFT[s?.craft],aim=squadArcAim(s,target);if(!c||!aim||!(squadLaserK(s,kind)>0))return 0;
@@ -30886,7 +31116,7 @@ function airBaseFights(w, b) { if (b.dead) return false;let ready = false;for (c
 const airBaseLow = (w, b) => { const P = sysPlanet(w, b.sys);return p => len(sub(p, P.center)) - P.radius < AIR_BASE.meet; };
 function baseLaunch(w, b, s) {
  if (!airBaseOpen(w, b)) { s.wait = 'gate';return false; }let i = 0;for (let k = 1; k < b.doors; k++) if ((b.mq[k] || 0) < (b.mq[i] || 0)) i = k;if ((b.mq[i] || 0) > w.time) return false;
- const per = AIR_BASE.per;s.state = 'out';s.nOut = s.n;s.recoverTow = null;s.recoverNear = null;s.ops = {k: 'launch', u: b.id, m: i, t0: w.time, per, n: s.n, t1: w.time + s.n * per};b.mq[i] = s.ops.t1;s.indM = null;s.indB = null;s.relB = null;
+ const per = AIR_BASE.per;s.state = 'out';s.nOut = s.n;s.recoverTow = null;s.recoverNear = null;s.ops = {k: 'launch', u: b.id, m: i, t0: w.time, per, n: s.n, t1: w.time + s.n * per};b.mq[i] = s.ops.t1;s.indB = null;s.relB = null;
  s.runs = 0;s.ran = false;s.fired = false;s.launched = w.time;s.wait = null;s.landM = null;s.runOn = null;if (!s.ldg) squadStores(s);rearmSquad(s);basePlace(w, s, b);return true;
 }
 function basePlace(w, s, b) {
@@ -31096,7 +31326,6 @@ function aiSiege(w, side) {
  const go = gs.filter(g => !g.convoy && g.sys != null && g.sys !== Z.sys && !g.transit && !g.spool && !g.waitJump && !onTheWay(g) && !engaged(w, side, g.sys)).map(g => ({g, eta: etaAll(w, g.id, Z.sys)})).filter(x => x.eta != null), last = Math.max(0, ...go.map(x => x.eta));
  for (const {g, eta} of go) if (last - eta > 45) g.waitJump = {dest: Z.sys, at: w.time + last - eta};else orderJump(w, g.id, Z.sys);
  if (Z.base) stormLead(w, side);else if (side === Z.attacker) groundHooks.siege?.(w);
- for (const wing of w.wings.values()) { if (wing.side !== side) continue;const home = homeOf(w, wing.home);if (!home || !alive(home) || !engaged(w, side, home.sys)) { wing.auto = null;continue; }aiWing(w, wing, home); }
 }
 // The fire support of the attacker's landing (Ground.supportOver), with the seconds until the first craft touch down (hold; null once they have been let go).
 function supportInfo(w, Z) { const b = Z.landing?.b, F = b ? b.support : w.result ? null : groundHooks.support?.(w, {sys: Z.sys, side: Z.attacker}), h = b?.sides[Z.landing.att].hold;return F ? {...(b ? {yield: b.sides[Z.landing.att].yield || 0} : {}), ships: F.ships.length, coming: F.coming?.length || 0, blind: F.blind || 0, busy: F.busy, cover: F.cover, hold: h > b?.time ? h - b.time : null} : null; }
@@ -32567,9 +32796,9 @@ const craftSigma = c => c._sigma > 0 ? c._sigma : (() => { const d = c.dims || [
 // squadShown: the same for the screen, with a memory of its own (what the player looks at must not change when the computer looks).
 // One within reach of the point defence of its ships is shown too: they fire at it whether their radars are on or not.
 const squadShown = (w, side, s) => squadSeen(w, side, s, w._airShown || (w._airShown = new Map()), RULES.pdRange);
-function squadSeen(w, side, s, all = w._airSeen || (w._airSeen = new Map()), reach = 0) {
+function squadSeen(w, side, s, all = w._airSeen || (w._airSeen = new Map()), reach = 0, radarOnly = false) {
  if (s.side === side || !sensorsOn(w)) return 2;const K = GUESS.craft, key = side + ':' + s.id;let e = all.get(key);
- if (e && w.time < e.next && w.time >= e.at && e.sys === s.sys) return e.k;
+ if (e && w.time < e.next && w.time >= e.at && e.sys === s.sys) return radarOnly ? e.radar : e.k;
  const sigma = craftSigma(CRAFT[s.craft] || {}) * Math.max(1, s.n);let snr = 0, near = Infinity, ship = Infinity;
  const none = {nu: 0, ir: 0, em: 0}, ball = sightBall(w, s.sys);
  for (const o of w.units.values()) { if (o.side !== side || o.sys !== s.sys || !alive(o) || o.warp || !sightFree(ball, o.pos, s.pos)) continue;const r = len(sub(o.pos, s.pos));near = Math.min(near, r);ship = Math.min(ship, r);if (r > K.far) continue;const on = radarPower(o) / C.EMIT.radarW;if (on > 0) snr += C.sensSNR(none, sigma, {rad: unitSens(o).rad}, r, on).rad; }
@@ -32578,12 +32807,15 @@ function squadSeen(w, side, s, all = w._airSeen || (w._airSeen = new Map()), rea
  const now = snr >= K.kind || near <= K.eyeKind ? 2 : snr >= K.seen || near <= K.eye || ship <= reach ? 1 : 0;
  if (!e || e.sys !== s.sys) e = {k: 0, last: -Infinity, sys: s.sys};
  if (now) { e.k = Math.max(now, w.time - e.last <= K.hold ? e.k : 0);e.last = w.time; } else if (!(w.time - e.last <= K.hold)) e.k = 0;
- e.at = w.time;e.next = w.time + K.step;all.set(key, e);return e.k;
+ // Turret locks and deck alerts require a radar contact. Neither proximity, visual
+ // identification nor an old sighting grants a fire-control channel.
+ e.radar=snr>=K.seen;
+ e.at = w.time;e.next = w.time + K.step;all.set(key, e);return radarOnly ? e.radar : e.k;
 }
 // An enemy formation as the side sees it: of the squadrons it sees, where they are and which way they go; bombers only as far as it can tell their kind (half, where it cannot).
-function seenWing(w, side, wing, sys) {
+function seenWing(w, side, wing, sys, radarOnly=false) {
  let n = 0, p = [0, 0, 0], v = [0, 0, 0], bombers = 0;
- for (const id of wing.squads) { const s = w.squads.get(id);if (!s || s.sys !== sys || s.state !== 'out' || s.ops || !(s.n > 0)) continue;const k = squadSeen(w, side, s);if (!k) continue;n += s.n;p = add(p, s.pos, s.n);v = add(v, s.vel || [0, 0, 0], s.n);bombers += k < 2 ? s.n * .5 : CRAFT[s.craft]?.role === 'bomber' ? s.n : 0; }
+ for (const id of wing.squads) { const s = w.squads.get(id);if (!s || s.sys !== sys || s.state !== 'out' || s.ops || !(s.n > 0)) continue;const k = squadSeen(w, side, s, undefined, 0, radarOnly);if (!k) continue;n += s.n;p = add(p, s.pos, s.n);v = add(v, s.vel || [0, 0, 0], s.n);bombers += k < 2 ? s.n * .5 : CRAFT[s.craft]?.role === 'bomber' ? s.n : 0; }
  return n ? {wing, n, c: scale(p, 1 / n), v: scale(v, 1 / n), bombers} : null;
 }
 // The ship of ours a formation is flying at, as its course tells: the one it closes on most directly, within .9 of its way (some 25°); null for one that flies past or away.
@@ -32656,10 +32888,11 @@ function updateBattles(w) {
  for (const b of w.airBases || []) if (bySys.has(b.sys) && airBaseFights(w, b)) bySys.get(b.sys).add(b.side);
  // Salvos already in flight must resolve after raiding craft withdraw.
  for (const m of w.missiles) {
-  const target = w.units.get(m.target);
-  if (!alive(target) || target.sys !== m.sys) { m.n = 0; m.life = 0; continue; }
+  const target = m.airTarget?w.squads.get(m.targetSquad):w.units.get(m.target);
+  const valid=m.airTarget?target?.n>0&&['out','return'].includes(target.state)&&squadSlots(target).includes(m.targetSlot):alive(target);
+  if (!valid || target.sys !== m.sys) { m.n = 0; m.life = 0; m.lost='target';continue; }
   if (m.sys == null || !(m.n > 0) || !(m.life > 0)) continue;
-  let sides = bySys.get(m.sys); if (!sides) bySys.set(m.sys, sides = new Set()); sides.add(m.side);
+  let sides = bySys.get(m.sys); if (!sides) bySys.set(m.sys, sides = new Set()); sides.add(m.side);if(m.airTarget)sides.add(target.side);
  }
  w.missiles = w.missiles.filter(m => m.n > 0 && m.life > 0);
  for (const [sys, b] of w.battles) b.sides = [...bySys.get(sys) || []];
@@ -35027,13 +35260,13 @@ function peaceMoves(w, dt) {
 function missileGuideView(w, sys) { return {get missiles() { return w.missiles.filter(m => m.sys === sys); }, time: w.time}; }
 // One launch (a round or a packet of them) put into a system's flight: the ships' own launches (battleTick) and the flown ship's
 // (pilotMissileFire). aim: the part kind the rounds go for, kept with the range it was taken at (combatBlastAdd).
-function launchRound(w, sys, u, t, packet, aim = null, aimRange = 0, mode = null) {
- // 2026-12-05 M-2: a ship's round carries its guidance (C.shipMissileMode, the fleet battle's rule of 2026-11-24) and the fleet's reach for it:
- // radar-guided to SHIP_MSL_GUIDE.radarRange, a torpedo (no motor) to 400 km, as shipMissileRelease. The strategic map's rounds had neither.
- const launch=C.missileLaunchWorld(u,packet,t),native=C.isConcussionLauncher(packet.kind),tl=!!packet.torp,guide=!tl&&mode?mode:null,range=tl?Math.max(C.missileRange(packet),400000):guide==='radar'?Math.max(C.missileRange(packet),C.SHIP_MSL_GUIDE.radarRange):C.missileRange(packet);
- const m={id:'m'+(w.nextId++),side:u.side,sys,from:u.id,target:t.id,n:packet.n,tt:packet.tt,kind:packet.kind,...(packet.torp?{torp:true}:{}),...(guide?{shipGuide:guide}:{}),ion:packet.ion,launcher:packet.module,cell:packet.cell,range,traveled:0,pos:launch.origin.slice(),...(()=>{const rd=packet.ion?null:C.roundDesignOfKind(packet.kind,{torp:!!packet.torp,heavy:!!u.p?.modules?.[packet.module]?.heavy,medium:!!u.p?.modules?.[packet.module]?.medium});if(!rd)return {vel:scale(launch.axis,220),s:220,life:native?C.missileFlightLife(range,C.roundSpeed(packet))/* physics review 2026-11-19: the life is that of the round's own speed, as in the fleet battle */:45};const v0=C.roundLaunchVelocity(C.launchCarrierVelocity(u),launch.axis)/* 2026-11-27 as in the fleet battle: the ship's velocity plus 200 m/s along the launcher */;return {vel:v0,s:len(v0),rd:C.roundFlightState(rd),hd:norm(launch.axis),...(packet.torp?{inertial:true,torpLen:50}:{}),life:C.roundFlightLife(rd,len(v0),range)};})(),...(native?{launchOrigin:launch.origin.slice(),launchDir:launch.axis.slice(),launchClearance:.35}:{})};
- if (aim && aim !== 'auto') { m.aim = aim; if (aimRange > 0) m.aimRange = aimRange; }
- w.missiles.push(m);if (u._trackKeep) u._trackKeep = null/* M-2: a new round, the slots are shared out again (C.shipTrackKeep), as shipMissileRelease */;return m;
+function adoptRound(w,sys,m){
+ m.id='m'+w.nextId++;m.sys=sys;m.side=m.team;w.missiles.push(m);return m;
+}
+function launchRound(w,sys,u,t,packet,aim=null,aimRange=0,mode=null){
+ const m=C.shipMissileRelease({time:w.time,missiles:[]},u,t,packet,{mode,aim:aim==='auto'?null:aim,distance:aimRange});
+ m.launcher=packet.module;m.cell=packet.cell;if(m.launchDir)m.launchOrigin=m.pos.slice();
+ return adoptRound(w,sys,m);
 }
 // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) The flown ship's launchers on the player's order on the strategic map: the trial's
 // launch step (C.fleetMissileStep with the target's distance: reach, reload, cells, power; the crew's share), its rounds put into this
@@ -35050,26 +35283,101 @@ function pilotMissileFire(w, u, t, dt, {aim = null} = {}) {
  for (const packet of packets) { const k = C.isConcussionLauncher(packet.kind) ? 1 : crewEff; if (packet.n * k > 0) rounds.push(launchRound(w, u.sys, u, t, {...packet, n: packet.n * k}, aim, distance, mode)); }
  return {rounds, mode, reason: rounds.length ? null : 'none'};
 }
+// One aim point per squadron. Only a burst needs all the actual positions.
+// The visual weave of craftLayout never enters the battle or its random stream.
+const flakTracks=new WeakMap(),FLAK_HIT_TT=6e-9; // 6 kt per reference hit, as in Core.FLAK
+function flakView(w,sys,dt,lof,field,wall){
+ const air=[],hits=new Map(),r=C.FLAK.radius,size=r*2;
+ function addAir(s){
+  const lead=s.ind?.[0]||s,owner=s.lander?s.l:lead;
+  let t=flakTracks.get(owner);
+  if(!t)flakTracks.set(owner,t={p:{len:size,width:size,height:size,cls:{craft:true}}});
+  t.id=s.id;t.name=s.name;t.sys=sys;t.side=t.team=s.side;
+  t.pos=lead.pos;t.velocity=lead.vel||s.vel||[0,0,0];
+  C.observeMotion([t],dt,w.time);air.push({s,t});
+ }
+ for(const s of w.squads.values())if(s.sys===sys&&s.n>0&&!s.ops&&(s.state==='out'||s.state==='return'))addAir(s);
+ for(const s of landersOf(w,sys))if(s.l.lost==null)addAir(s);
+ if(!air.length)return null;
+ function targets(u){
+  const rows=[],reach=C.fleetReach(u.p,{flight:true})+Math.max(u.p.len||0,u.p.width||0,u.p.height||0);
+  for(const {s,t} of air){
+   if(s.side===u.side)continue;
+   const d=len(sub(t.pos,u.pos));if(d>reach||!squadSeen(w,u.side,s,undefined,0,true))continue;
+   let clear;rows.push({t,d,clear:()=>clear??=!(wall&&skyShieldBars(wall,u,t)||w.doors&&doorCut(w,sys,u.pos,t.pos)||
+    C.craftFireHeld(lof,u,t)||C.fireBlocker(lof,u,t)||C.fireScreen(lof,u,t,t.pos)||field&&rockCover(field,u,t)?.open<ROCK.shot)});
+  }
+  return rows.sort((a,b)=>a.d-b.d);
+ }
+ function collect(u,rows){
+  for(const {t,energy} of rows)if(energy>0){
+   let h=hits.get(t);if(!h)hits.set(t,h={energy:0,top:0});
+   h.energy+=energy;if(energy>h.top){h.top=energy;h.by=u;}
+  }
+ }
+ function resolve(){
+  if(!hits.size)return;
+  // A spatial cell covers one burst diameter. Aggregate shots on the same
+  // point before visiting neighbours, including friendly craft (Core.FLAK).
+  const grid=new Map(),key=(i,j,k)=>i+','+j+','+k;
+  for(const {s} of air)for(const q of s.lander?[s]:s.ind||formationPoints(s)){
+   const [x,y,z]=q.pos,k=key(Math.floor(x/size),Math.floor(y/size),Math.floor(z/size));
+   let list=grid.get(k);if(!list)grid.set(k,list=[]);list.push({q,s});
+  }
+  for(const [t,h] of hits){
+   const [x,y,z]=t.pos,I=Math.floor(x/size),J=Math.floor(y/size),K=Math.floor(z/size);
+   for(let i=I-1;i<=I+1;i++)for(let j=J-1;j<=J+1;j++)for(let k=K-1;k<=K+1;k++){
+    const list=grid.get(key(i,j,k));if(!list)continue;
+    for(const {q,s} of list){
+     if(s.lander?s.l.lost!=null:!(s.n>0)||!s.slots?.includes(q.id))continue;
+     const p=q.pos;if((p[0]-x)**2+(p[1]-y)**2+(p[2]-z)**2>r*r)continue;
+     // A single exposed slot cannot take down a second craft outside the burst.
+     const unit=s.lander?s.l:s,damage=h.energy*RULES.damage/(FLAK_HIT_TT*C.CRAFT_FIELD.hits*CRAFT[s.craft].armor);
+     unit.hurt=(unit.hurt||0)+Math.min(1,damage);
+     if(unit.hurt<1)continue;
+     unit.hurt-=1;
+     const by=h.by.side===s.side?null:h.by.id;
+     if(s.lander){if(by!=null)h.by.craftKills=(h.by.craftKills||0)+1;groundHooks.landerHit(w,s,'pd',by);}
+     else craftDown(w,sys,s,q.id,'pd',by);
+    }
+   }
+  }
+ }
+ return {targets,collect,resolve};
+}
 function battleTick(w, sys, dt) {
- C.gunsFarAnew();
- const pdStep=pointDefenseStep(w),guideView=missileGuideView(w,sys)/* M-2 */;
- const us = systemUnits(w, sys), wall = w.skyShields ? skyShieldWall(w, sys) : null/* 2026-12-27 */, byId = new Map(us.map(u => [u.id, u])), sysOf = new Map(us.map(u => [u.id, C.fleetSystems(u)]));C.observeMotion(us,dt,w.time);/* v27 evasion counts in the hit chance */
+ const pdStep=pointDefenseStep(w);
+ const us = systemUnits(w, sys), wall = w.skyShields ? skyShieldWall(w, sys) : null/* 2026-12-27 */, byId = new Map(us.map(u => [u.id, u])), sysOf = new Map(us.map(u => [u.id, C.fleetSystems(u)]));/* v27 evasion counts in the hit chance */
  for(const u of us){if(u.turnUse===undefined)u.turnUse=0;if(u.maneuver===undefined)u.maneuver=effectiveOrder(u,w).type==='hold'&&!(len(u.velocity||[0,0,0])>0)?0:1;}
- const DMG = RULES.damage, inc = new Map(us.map(u => [u.id, C.combatIncoming()])), plan = groupStations(w, sys, us, byId, sysOf, dt), field = rocksOf(w, sys);
+ const plan = groupStations(w, sys, us, byId, sysOf, dt), field = rocksOf(w, sys);
  // v25 sensors and contacts, then the S-foils (SENS-004, WING-004)
  sensorTick(w, sys, us);foilTick(w, sys, us, dt);
- // --- gunnery and power
- // Enabled dual-purpose guns are reserved regardless of threats. The optional
- // threat scan only computes a return value this path does not use.
- for(const u of us)C.fleetDefense(u);
  // v24 (PERF-001) the line-of-fire checks look only at ships in the grid cells along the line (C.hullAlong), not at every ship
  const lof = us.length >= C.HULL_GRID.min ? C.hullGrid(us, 1, 0) : us;
+ const flak=w.squads.size||w.landings?.length||w.boats?.length?flakView(w,sys,dt,lof,field,wall):null;
+ const b={time:w.time,units:us,byId,combat:true,rand:w.rand,missiles:w.missiles.filter(m=>m.sys===sys)};
+ const flight={contacts:null};
+ return C.fleetTick(b,dt,{rules:RULES,sector:{
+  byId,sysOf,pdStep,lof,ionBolts:w.ionBolts||(w.ionBolts=[]),ctx:combatCtx(w,sys),beforeFire,target,pace,coverFire,move,launchTarget,airContacts,flightStop,
+  afterFlight,afterFire,afterMiss,afterPower,afterLaunch,airOps,beam,bolts,beforeDamage,finish,
+  gasOut:u=>blog(w,sys,u.name+'：レーザーガス切れ',u),
+  sky:(u,t,F,s,fire,vk)=>skyHits(w,u,t,F,s,fire,vk,dt),
+  track:(u,t)=>sensorsOn(w)?SN.fire[contactStage(w,u.side,t)]??1:1,
+  guide:(m,t)=>wellTorpedoAim(w,sys,m,t),
+  foes:u=>us.filter(x=>x.side!==u.side&&!x.warp&&known(w,u.side,x,3)),
+  damageInput(u,o){
+   if(u.extra){C.combatMerge(o,u,u.extra);u.extra=null;}
+   return u.judged||pendingWarp(u)||u.warp&&u.hyperImpact?C.combatIncoming():o;
+  }
+ }});
+ function beforeFire(){
  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the main fields are hemispheres here too (docs/shield-redesign-spec-2026-11-29.md):
  // each turns towards its commanded target, else the ship it fired at, before the step's fire is binned by its bearing. They had no bearing
  // here, so every field met fire from all round.
- {const foes = new Map(), nearFoe = u => { let l = foes.get(u.side);if (!l) foes.set(u.side, l = foundFoes(w, u.side, us));let best = Infinity, at = null;for (const f of l) { const d = len(sub(f.p, u.pos));if (d < best) { best = d;at = f.p; } }return at; }/* 2026-12-30 */, faceB = {byId, units: us, missiles: w.missiles.filter(m => m.sys === sys), time: w.time};for (const u of us) {if (u.warp) continue;const ct = u.order && !u.manual/* a flown ship faces what its player tracks (trackId) */ ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys && ct.side !== u.side/* never a ward it escorts */ ? ct.pos : null, nearFoe);}}
- for (const u of us) {
-  if (u.manual || u.warp) { C.gunLockDrop(u)/* 2026-12-25 as in Core's fleetTick; nor is one kept through a jump */; continue; } const o = effectiveOrder(u, w), p = u.p, s = sysOf.get(u.id), crewEff = C.fleetCrewEff(u), reach = C.fleetReach(p);
+ {const foes = new Map(), nearFoe = u => { let l = foes.get(u.side);if (!l) foes.set(u.side, l = foundFoes(w, u.side, us));let best = Infinity, at = null;for (const f of l) { const d = len(sub(f.p, u.pos));if (d < best) { best = d;at = f.p; } }return at; }/* 2026-12-30 */, faceB = b;for (const u of us) {if (u.warp) continue;const ct = u.order && !u.manual/* a flown ship faces what its player tracks (trackId) */ ? commandedTarget(w, u, effectiveOrder(u, w)) : null;C.shieldFaceStep(faceB, u, dt, ct && alive(ct) && ct.sys === sys && ct.side !== u.side/* never a ward it escorts */ ? ct.pos : null, nearFoe);}}
+ }
+ function target(u,p,s){
+  const o=effectiveOrder(u,w),reach=C.fleetReach(p);
   // v25 only what this side has located (概略位置 or better) can be fired at
   const foes = us.filter(x => x.side !== u.side && !x.warp && known(w, u.side, x, 3)), live = foes.filter(C.fleetEffective)/* 2026-12-04 a ship whose power is lost is still in the battle (fleetEffective, user decision 2026-11-16), as in the fleet battle; it was passed over while anything else was in range */, spare = w.siege?.base ? beltSpared(w, u.side) : null, pool = live.length ? live : foes;
   // Guns fire by range band: a commanded target takes priority; otherwise each
@@ -35078,7 +35386,8 @@ function battleTick(w, sys, dt) {
   // surplus goes to the drive). 2026-12-04 this note said a spooling ship did not fire, which the code has not done.
   let t = null, raw = 0, F = null, distance = 0, cover = null, seen = null;
   u.blocked = null;
-  if (!u.out && !C.hyperspaceCommitted(u.jump) && u.order.fire !== false && !C.circuitSilent(u)/* 2026-12-31 */ && !goesBack(w, u)) {
+  const canShoot=!u.out && !C.hyperspaceCommitted(u.jump) && u.order.fire !== false && !C.circuitSilent(u) && !goesBack(w,u);
+  if (canShoot) {
    let priority=commandedTarget(w,u,o);if(o.type==='escort'&&priority?.side===u.side)priority=C.escortPick(u,priority,pool,C.fleetReach(p,{spread:true})/* 2026-12-29 by R, as before */);
    let own=false;if(!priority&&has(u,'siege'))own=!!(priority=siegeTarget(u,wall?pool.filter(x=>!skyShieldBars(wall,u,x))/* not one the planet's shield is in front of */:pool,C.fleetReach(p,{spread:true})/* 2026-12-29 as before */));
    if(!priority&&o.apart&&o.type==='attack')priority=w.units.get(o.target)||null;
@@ -35094,158 +35403,80 @@ function battleTick(w, sys, dt) {
   if (wall && (!t || skyMode(w, u) === 'on')) { const q = skyShoot(w, u, wall);if (q) { t = q.target;distance = q.distance;F = q.F;raw = F.cost * (F.runtime ? 1 : s.weapon);cover = null;u.blocked = null; } }/* 2026-12-28 */
   u.firingAt = t ? t.id : null;u.lastShot = null;
   // 2026-12-06 gun control (C.GUN_LOCK): the ship locks what it fires at once its side tracks it (contact stage C.GUN_LOCK.stage); the locked side marks it.
+  const airRows=flak&&canShoot&&!t?.sky&&!u._run?.quiet&&C.flakAvailable(u)?flak.targets(u):null;
   if (t?.sky) C.gunLockDrop(u);
-  else if (C.gunLockStep(u, t, w.time, !sensorsOn(w) || contactStage(w, u.side, t) >= C.GUN_LOCK.stage, seen) || u.gunLock) gunLockMark(w, u, t);
-  for (const L of u.gunLocks || []) gunLockMark(w, u, byId.get(L.target), true);
-  // regression review 2026-12-05: with no gas the guns hold before the volley clock and the aim are stepped, as fleetTick does.
-  if (t && F && C.laserGasStart(u) && !(u.laserGas > 0) && F.gun + F.ion > 0) { F = {...F, gun: 0, ion: 0}; raw = 0; }
-  if(t&&F&&p.gunDoors){const r=C.gunDoorStep(u,t,F,raw,dt);F=r.F;raw=r.raw;}/* 2026-12-30 */if(t&&F){const r=C.mainFeedFire(u,t,F,raw,s);F=r.F;raw=r.raw;}/* 2026-12-19 #156 */
-  const vk=C.volleyStep(u,dt,!!t&&(F.gun+F.ion>0)),accounted=F?.runtime||p.energyModel?.version===1;if(accounted)raw*=vk;
-  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the aim settles while the guns hold and is thrown off by each volley, turning and
-  // accelerating, as in the fleet battle (AIM_MODEL v24; the hit chance reads u.aim). It was never kept here, so every ship fired at a fixed spread.
-  {const aimBefore=u.aim??C.AIM_MODEL.start,prev=u.aimPrev,vel=u.velocity||[0,0,0],yaw=u.yaw||0;let motion=0;if(prev&&dt>0){const dyaw=(d=>u.climb||prev.climb?hyp(d*Math.cos(u.climb||0),(u.climb||0)-(prev.climb||0)):d)(Math.abs(Math.atan2(Math.sin(yaw-prev.yaw),Math.cos(yaw-prev.yaw))))/dt,acc0=C.propulsionMotion(u).acc0||0;motion=C.aimMotion(p.turnRate>0?dyaw/p.turnRate:0,acc0>0?len(sub(vel,prev.vel))/dt/acc0:0);}u.aimPrev={yaw,vel:vel.slice(),...(u.climb?{climb:u.climb}:{})};
-   u.aim=C.aimAfter(aimBefore,p,dt,vk>0?(C.volleyMode(u)==='salvo'?1:dt/C.VOLLEY.T):0,motion);}
-  // 2026-12-05 (user「全部ガスを使う」): the ships' main guns spend laser gas on the strategic map as in the fleet battle (fleetTick):
-  // with none left the guns hold, the step fires no more than the gas left (u.gasCapTT), and the fired energy is taken from the gas.
-  let gasOut = false;
-  if (t && F && C.laserGasStart(u)) { if (!(u.laserGas > 0) && F.gun + F.ion > 0) { F = {...F, gun: 0, ion: 0}; raw = 0; } const rate = C.laserGasRateTTs(p); u.gasCapTT = rate > 0 ? Math.max(0, u.laserGas) * rate : null; }
+  else if (C.gunLockStep(u, t, w.time, !sensorsOn(w) || contactStage(w, u.side, t) >= C.GUN_LOCK.stage, seen,airRows) || u.gunLock) gunLockMark(w, u, t);
+  for (const L of u.gunLocks || []) gunLockMark(w, u, byId.get(L.target)||w.squads.get(L.target), true);
+  return {t,F,raw,distance,cover,airRows};
+ }
+ function pace(u,p,t,F,dt){
   // 2026-12-30 The pace of the long exchange, for the guns of a design fired one by one (F.runtime: every ship of the game) as for one reckoned in the sum: what the ship may fire comes in at the share k of its rate, laid up for no more than LONG.paceS (a salvo takes it all at once), and bounds the step's fire as the gas left does.
   // The first form cut F.gun, which only the sum reads: in the game the ships fired all they had (the tests' short figures have no mounts), and a small ship's guns stayed silent at a tenth of their feed.
   let pace = 1;{const rate = t && F && F.gun + F.ion > 0 ? fullFire(p) : 0;pace = rate > 0 ? steadyFire(w, u, t) : 1;u.steady = pace;if (pace < 1) { u.paceTT = Math.min((u.paceTT || 0) + pace * rate * dt, pace * rate * LONG.paceS);u.gasCapTT = Math.min(Number.isFinite(u.gasCapTT) ? u.gasCapTT : Infinity, u.paceTT); } }
-  const fire = C.fleetPowerStep(u, s, t, raw, dt,vk);delete u.gasCapTT;if (pace < 1) u.paceTT = Math.max(0, u.paceTT - (u.gunFiredTT || 0));else delete u.paceTT;
-  if (t && F && F.gun + F.ion > 0) gasOut = C.spendLaserGas(u, u.gunFiredTT, dt);
-  // 2026-12-05 parts consolidation: the point defence spends laser gas here too (C.fundAutomaticPointDefense); the battle log says when it runs out.
-  if (gasOut || u.gasOutPending) { const pending = u.gasOutPending; delete u.gasOutPending; if (gasOut || pending && !(u.laserGas > 0)) blog(w, u.sys, `${u.name}：レーザーガス切れ`, u); }/* physics re-review round 3: reported only while the gas is still out */
-  if (!t || u.out)continue;
-  if (t.sky) { skyHits(w, u, t, F, s, fire, vk, dt);continue; }
-  const aim = C.fleetAim(u, t, true);
-  // v20.6 Continuous fire lands every tick; salvos land all at once every few seconds (C.VOLLEY).
-  const quality=crewEff*(aim?.8:1)*(sensorsOn(w)?SN.fire[contactStage(w,u.side,t)]??1:1),gunHit=quality*F.gunHit,ionHit=quality*F.ionHit,hit=quality*F.fall,rounds={gun:C.farRounds(u,C.fleetRounds(u,'gun',F.runtime?u.surfaceLastFire?.gun||0:C.shellFeed(u,F.gun*s.weapon*fire*vk,dt,!!t.p?.cls?.craft,gunHit),gunHit,dt,C.fleetShotTT(u),w.rand),F),ion:C.fleetRounds(u,'ion',F.runtime?u.surfaceLastFire?.ion||0:F.ion*s.weapon*fire*vk,ionHit,dt,C.fleetIonShotTT(u),w.rand)}/* 2026-11-26 whole rounds, as in the tactical battle (C.fleetRounds) */;{const q=rounds.gun.land>0?C.unitShells(u,dt):null;if(q)rounds.gun=C.shellsLand(rounds.gun,q.share,C.shellsThrough(us,x=>x.side!==u.side,u.pos,t.pos,q,q.perS,dt,pdStep,{weapon:x=>sysOf.get(x.id)?.weapon??1}),w.rand);}/* 2026-12-27 shells are shot at in flight */const screened=cover?C.fireScreen(lof,u,t,C.aimPoint(t,aim,u.pos)):null,near=screened?rockCover(field,u,screened):cover,past=screened?rockPast(w,field,u,cover,near,1-C.screenShare(screened,t,aim),rounds,dt):1/* a ship in between takes its share whatever lies behind it */,stopped=near?rockStop(w,field,u,near,rounds,dt):null/* 2026-12-27 what the rocks on the line take */,gun=rounds.gun.land,ion=rounds.ion.land;
-  const x = inc.get(t.id), hd = dt * DMG, dealt = (gun + ion) * hd;
-  // v21.1 A ship of the target's side across the line of fire takes its share (escorts screening their charge).
-  const scr = gun + ion > 0 ? C.fireScreen(lof, u, t, C.aimPoint(t, aim, u.pos)) : null;
-  if (scr) { const k = C.screenShare(scr, t, aim);C.combatAddWeapons(inc.get(scr.id), scr, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd * k, hull: (gun + C.COMBAT.ionHull * ion) * hd * k, ion: ion * hd * k}, gun*k, ion*k, hd, null);C.combatAddWeapons(x, t, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd * (1 - k) * past, hull: (gun + C.COMBAT.ionHull * ion) * hd * (1 - k) * past, ion: ion * hd * (1 - k) * past}, gun*(1-k)*past, ion*(1-k)*past, hd, null, true);scr.screened = (scr.screened || 0) + dealt * k; }
-  else if (gun + ion > 0) C.combatAddWeapons(x, t, u, {sf: (gun + C.COMBAT.ionShield * ion) * hd, hull: (gun + C.COMBAT.ionHull * ion) * hd, ion: ion * hd}, gun, ion, hd, aim, true);
-  const got = scr && past < 1 ? past + (1 - past) * C.screenShare(scr, t, aim) : 1;/* 2026-12-27 less what a rock behind the screening ship stops */u.dmgDone += dealt * got;u.shots = (u.shots || 0) + (gun + ion) * dt;if (gun + ion > 0 || rounds.gun.n + rounds.ion.n > 0/* 2026-11-26 rounds were fired, though none may have hit: the record says so (gun is what landed) */) { const packets=gun+ion>0?C.fleetWeaponPackets(u,gun,ion,t):null;u.lastShot = {to: t.id, gun: (gun + ion) * dt * got, ion: ion > gun, salvo: vk > 1, rounds: rounds.gun.n + rounds.ion.n, roundHits: rounds.gun.hits + rounds.ion.hits, fired: (rounds.gun.land + rounds.gun.miss + rounds.ion.land + rounds.ion.miss) * dt,...(stopped?{rock:stopped}:{}),...(packets?{packets:packets.map(q=>({...q,ion:q.ion>q.gun,gun:(q.gun+q.ion)*dt}))}:{})}; if (vk > 1) u.lastSalvo = {...u.lastShot, t: w.time}; }
-  // What misses may strike a ship of our own close to the target (friendly fire).
-  const miss = Math.max(0, 1 - hit);
-  if (miss > 0 && vk > 0 && F.gun + F.ion > 0) for (const {x, k} of C.fireStray(lof, u, t, distance)) { const g2 = rounds.gun.miss*k, i2 = rounds.ion.miss*k; if (!(g2 + i2 > 0)) continue; C.combatAddWeapons(inc.get(x.id), x, u, {sf: (g2 + C.COMBAT.ionShield * i2) * hd, hull: (g2 + C.COMBAT.ionHull * i2) * hd, ion: i2 * hd}, g2, i2, hd, null); x.ffTaken = (x.ffTaken || 0) + (g2 + i2) * hd; if (u.lastShot) u.lastShot.ff = {to: x.id, gun: (g2 + i2) * dt}; if (w.time - (x.ffLog || -99) > 20) { x.ffLog = w.time; blog(w, sys, `${x.name}：味方の${u.name}の流れ弾を受けた`, x); } }
+  return pace;
  }
+ function afterPower(u,airRows){flak.collect(u,airRows);}
+ function coverFire(u,t,aim,rounds,cover){
+  const screened=cover?C.fireScreen(lof,u,t,C.aimPoint(t,aim,u.pos)):null,near=screened?rockCover(field,u,screened):cover,past=screened?rockPast(w,field,u,cover,near,1-C.screenShare(screened,t,aim),rounds,dt):1/* a ship in between takes its share whatever lies behind it */,stopped=near?rockStop(w,field,u,near,rounds,dt):null/* 2026-12-27 what the rocks on the line take */;
+  return {past,stopped};
+ }
+ function afterFire(u,t,aim,gun,ion,rounds,scr,past,stopped,vk,hd){
+  const dealt=(gun+ion)*hd;
+  const got = scr && past < 1 ? past + (1 - past) * C.screenShare(scr, t, aim) : 1;/* 2026-12-27 less what a rock behind the screening ship stops */u.dmgDone += dealt * got;u.shots = (u.shots || 0) + (gun + ion) * dt;if (gun + ion > 0 || rounds.gun.n + rounds.ion.n > 0/* 2026-11-26 rounds were fired, though none may have hit: the record says so (gun is what landed) */) { const packets=gun+ion>0?C.fleetWeaponPackets(u,gun,ion,t):null;u.lastShot = {to: t.id, gun: (gun + ion) * dt * got, ion: ion > gun, salvo: vk > 1, rounds: rounds.gun.n + rounds.ion.n, roundHits: rounds.gun.hits + rounds.ion.hits, fired: (rounds.gun.land + rounds.gun.miss + rounds.ion.land + rounds.ion.miss) * dt,...(stopped?{rock:stopped}:{}),...(packets?{packets:packets.map(q=>({...q,ion:q.ion>q.gun,gun:(q.gun+q.ion)*dt}))}:{})}; if (vk > 1) u.lastSalvo = {...u.lastShot, t: w.time}; }
+ }
+ function afterMiss(u,x,g2,i2){
+  if (u.lastShot) u.lastShot.ff = {to: x.id, gun: (g2 + i2) * dt}; if (w.time - (x.ffLog || -99) > 20) { x.ffLog = w.time; blog(w, sys, `${x.name}：味方の${u.name}の流れ弾を受けた`, x); }
+ }
+ function move(inc){
+ flak?.resolve();
  // Use the allocation just made for this tick; thrust, heat and weapon recharge share it once.
  moveShips(w, sys, us, byId, sysOf, plan, inc, dt);
  for (const u of us) if (u.tractor) tractorTick(w, u, dt);
- // --- missiles: launch, flight, point defence, impact
- for (const u of us) {
-  const eligible=!u.manual&&!u.out&&!u.warp&&!C.hyperspaceCommitted(u.jump)&&u.order.fire!==false&&!C.circuitSilent(u)&&(u.p.msl>0||u.p.imsl>0)&&!(w.campaign?.unknown&&u.side===0)/* the ship is wanted whole: ours keep their torpedoes in the tubes */,mods=u.p.modules||[],total=mods.filter(m=>m.k==='launcher').length;
+ }
+ function launchTarget(u){
+  const eligible=!u.manual&&!u.out&&!u.warp&&!C.hyperspaceCommitted(u.jump)&&u.order.fire!==false&&!C.circuitSilent(u)&&(u.p.msl>0||u.p.imsl>0)&&!(w.campaign?.unknown&&u.side===0)/* the ship is wanted whole: ours keep their torpedoes in the tubes */;
   let t=null;
   if(eligible){const o=effectiveOrder(u,w),spare=w.siege?.base?beltSpared(w,u.side):null,want0=commandedTarget(w,u,o),want=want0===spare?null:want0,reach=C.missileMaxRange(u),missileFoes=us.filter(x=>x.side!==u.side&&!x.warp&&x!==spare&&C.fleetEffective(x)/* 2026-12-04 as the guns: a ship without power is still a target */&&known(w,u.side,x,4)&&len(sub(x.pos,u.pos))<=reach);
    t=want&&byId.has(want.id)&&want.side!==u.side&&!want.warp&&known(w,u.side,want,4)&&len(sub(want.pos,u.pos))<=reach?want:forwardTarget(missileFoes,u,u.firingAt);}
-  // 2026-12-05 M-2: the fleet battle's guidance (fleetTick): radar at a ship with a tracking slot free (a large missile to 50 km, a cell's small
-  // ones within the seeker's 10 km), heat within 10 km, else the launcher holds. The strategic map threw every launcher at any target in reach.
-  const tD=t?len(sub(t.pos,u.pos)):0,mslMode=t&&!C.craftUnit(u)?C.shipMissileMode(guideView,u,t,tD):null;
-  const packets=C.fleetMissileStep(u,dt,!!t,{missileMode:C.craftUnit(u)?null:m=>C.shipMissileModeFor(mslMode,m,tD),distance:m=>!t||m.torp&&C.craftUnit?.(t)?Infinity/* torpedoes are for ships */:tD});
-  if(!t)continue;
-  if(!total&&!(u.p.profileVersion>=5)&&(u.pw?.P||0)>0&&C.powerFactor(u,'reactor')>0){u.mslT=(u.mslT||0)-dt;if(u.mslT<=0){u.mslT=20;const n=Math.round((u.p.msl||0)/10),ni=Math.round((u.p.imsl||0)/10);if(n>0)packets.push({n,tt:10,ion:false,kind:'legacy'});if(ni>0)packets.push({n:ni,tt:10,ion:true,kind:'itorp'});}}
-  // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」) the crew's share counts as in the fleet battle (fleetTick: a concussion launcher is
-  // worked by its own gear, every other by its crew). It was left out here, so a short-handed ship's launchers threw full salvoes.
-  for(const packet of packets){const k=C.isConcussionLauncher(packet.kind)?1:C.fleetCrewEff(u);if(packet.n*k>0)launchRound(w,sys,u,t,{...packet,n:packet.n*k},null,0,mslMode);}
+  return t;
  }
- // Only old profiles without individual mounts share a battery across all
- // salvos. Keep their start-of-step shares and close-range, channel-free fire.
- const pdPlan=new Map(),defenders=[];
- if(w.missiles.length)for(const x of us){
-  if(x.manual||x.warp||x.dead||x.out||!C.automaticPointDefenseEnabled(x))continue;
-  if(x.p.surface?.mounts?.length){
-   const aa=Math.max(0,(x.p.aa||0)-(C.dualIdle(x)?.aa||0));
-   if(aa>0)defenders.push({x,aa});
-   continue;
-  }
-  const reach=RULES.pdRange+x.p.len*.5,near=[];
-  for(const m of w.missiles){
-   if(m.sys!==sys||!(m.n>0)||m.side===x.side||!byId.has(m.target)||len(sub(m.pos,x.pos))>reach)continue;
-   const r=C.pdMountDistance(x,m.pos);
-   if(r<=RULES.pdRange&&r<=C.ANTI_AIR.close&&pdToward(x,m.pos,true)>0)near.push({m,r});
-  }
-  near.sort((a,b)=>a.r-b.r);
-  const L=C.POINT_DEFENSE.roundLen*C.POINT_DEFENSE.barrage,p={len:L,width:L,height:L};
-  const shares=C.pdHitShares(near.map(({m,r})=>C.pointDefenseHitChance(x,{pos:m.pos,velocity:m.vel,p},r,C.MISSILE_FLIGHT.pdRange)));
-  near.forEach(({m},i)=>{
-   let row=pdPlan.get(m);if(!row)pdPlan.set(m,row=[]);
-   row.push({x,share:shares[i]});
-  });
+ function afterLaunch(m,packet){
+  adoptRound(w,sys,m);m.launcher=packet.module;m.cell=packet.cell;
+  if(m.launchDir)m.launchOrigin=m.pos.slice();
  }
- // Advance every local round first, keeping its segment for the hull/fuse test.
- // Expired rounds, lost targets and rock impacts cannot occupy a gun.
- const flown=[],paths=[];
- for (const m of w.missiles) {
-  if (m.sys !== sys || m.n <= 0) continue;let t = byId.get(m.target);if (!t) { m.life = 0; continue; }
-  // 2026-12-05 M-2: a ship's round guided as in the fleet battle (fleetMissilesFly, 2026-11-24): radar-guided while its ship lives and holds a
-  // tracking slot for its target (at a craft it hands over to heat within SHIP_MSL_GUIDE.heatRange); losing it within that reach it turns
-  // heat-seeking, farther out it flies on unguided; heat-seeking, it locks what its seeker picks (C.heatSeekerPick), which may be another ship.
-  if (m.shipGuide && !m.unguided && !m.pdDisabled) {
-   const reachHeat = len(sub(t.pos, m.pos)) <= C.SHIP_MSL_GUIDE.heatRange;
-   if (m.shipGuide === 'radar') { const L = byId.get(m.from); if (!L || !alive(L) || !(C.shipTrackSlots(L) > 0) || !C.shipTrackKeep(guideView, L).has(m.target)) { if (reachHeat) { m.shipGuide = 'heat'; m.heatPicked = false; } else m.unguided = true; } else if (C.craftUnit(t) && reachHeat) { m.shipGuide = 'heat'; m.heatPicked = false; } }
-   if (m.shipGuide === 'heat' && !m.heatPicked && !m.unguided) { m.heatPicked = true; const pick = C.heatSeekerPick(guideView, m, us.filter(alive), t, w.rand); if (!pick) m.unguided = true; else if (pick.id !== m.target) { m.target = pick.id; t = pick; } }
-  }
-  m.range=Number.isFinite(m.range)&&m.range>0?m.range:C.missileRange(m);m.traveled=Math.max(0,m.traveled||0);
-  if(!(m.life>0)||m.traveled>=m.range){m.life=0;m.n=0;continue;}
-  const from=m.pos,flightDt=Math.min(dt,m.life);if(!m.pdDisabled){if(m.rd&&!m.top)C.roundThrustStep(m,flightDt)/* 2026-11-27 a designed round, as in the fleet battle */;else m.s=m.top?m.top:Math.min(C.roundSpeed(m),m.s+650*flightDt);}/* 2026-11-27 a round whose propellant point defence blew coasts at its speed (user「推進剤が爆発して弾頭だけ飛んでくる」) */;
-  const advance=(velocity,seconds)=>{const distance=len(velocity)*seconds,remaining=Math.max(0,m.range-m.traveled),travel=Math.min(distance,remaining);if(distance>0)m.pos=add(m.pos,velocity,seconds*travel/distance);m.traveled=Math.min(m.range,m.traveled+travel);if(m.rd&&m.inertial&&!m.pdDisabled&&travel>0){const was=m.s;m.s*=Math.pow(Math.max(0,1-C.TORPEDO_FLIGHT.perKm*Math.sqrt(C.TORPEDO_FLIGHT.refLen/Math.max(.1,m.torpLen||1.3))),travel/1000);C.roundSustain(m,was);}/* 2026-11-27 a torpedo slows as in the fleet battle */};
-  // A physical tube/VLS clears its mount along the actual barrel axis before homing.
-  const clear=Math.min(flightDt,Math.max(0,m.launchClearance||0));if(clear>0){m.vel=m.rd&&len(m.vel)>1e-9?scale(norm(m.vel),m.s)/* 2026-11-27 as in the fleet battle */:scale(m.launchDir,m.s);advance(m.vel,clear);m.launchClearance=Math.max(0,m.launchClearance-clear);}
-  const follow=flightDt-clear;if(follow>0&&m.traveled<m.range){if(m.unguided){m.vel=scale(len(m.vel)>1e-9?norm(m.vel):m.launchDir||[1,0,0],m.s);advance(m.vel,follow);}/* 2026-11-27 a round disabled by point defence flies straight on */else{const to=wellTorpedoAim(w,sys,m,t)/* 2026-12-27 */,aim=sub(to===t?C.aimPoint(t,null,m.pos)/* #231 as in the fleet battle */:to.pos,m.pos),range=len(aim);let dir=norm(add(aim,to.velocity||[0,0,0],range/Math.max(300,m.s)));if(m.rd){/* 2026-11-27 as in the fleet battle: it turns at its lateral acceleration while its control propellant lasts */if(!m.inertial&&range>1e-6&&!t.p?.cls?.craft)dir=C.roundExtendDir(m,aim,dir,m.rd.ctl>0?m.rd.lat/Math.max(1,m.s):0,C.roundExtendReach(t))/* 2026-12-04 M-11, as in the fleet battle */;m.hd=dir.slice()/* 2026-11-28 as in the fleet battle: its body points that way */;const was=len(m.vel)>1e-9?norm(m.vel):dir;dir=C.roundTurnToward(was,dir,C.roundTurnMax(m,follow));const turned=Math.acos(clamp(dot(was,dir),-1,1));C.roundTurnSpend(m,turned);if(m.inertial){const sp=m.s;m.s*=Math.pow(1-C.TORPEDO_FLIGHT.perRad,turned);C.roundSustain(m,sp);}}m.vel=scale(dir,m.s);advance(m.vel,follow);}}m.life-=dt;const stopping=m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed&&!m.stopped;if(m.rd&&m.inertial&&m.s<C.TORPEDO_FLIGHT.stopSpeed){m.range=Math.min(m.range,m.traveled);m.stopped=true;}/* 2026-11-27 (regression review) as in the fleet battle: a target its path met in the step it stopped is still struck below; it is spent the next */
-  // Expiry is resolved before proximity damage, including the final capped step.
-  if(m.traveled>=m.range&&!stopping||!(m.life>0)){m.life=0;m.n=0;continue;}
+ function flightStop(m,t,from){
   const sky = wall && !(wall.own.has(m.from) && skyShieldBeside(w, wall, from))/* what the station itself sends out goes clear of it first */ ? C.planetShieldStop(wall, from, m.pos) : null;if (sky) { m.pos = sky;skyShieldMark(w, sys, sky); }const door = w.doors && !sky ? doorCut(w, sys, from, m.pos) : null, shut = sky || door;if (door) m.pos = door;/* 2026-12-27 a round goes as far as the planet's shield */
-  // v28 The strike is judged along the path flown in this step (its closest approach to the target), as in the fleet
-  // battle (fleetMissilesFly): judged at the step's start, a round at 2600 m/s (650 m a step) stepped across a small
-  // target's 300 m reach again and again until its motor ran out; against a 100 m ship every round of a volley was lost
-  // at 31 of 402 launch ranges between 3 and 58 km (2026-11-18, tests/missile-launcher-range.cjs).
-  const seg=sub(m.pos,from),sl=seg[0]*seg[0]+seg[1]*seg[1]+seg[2]*seg[2],tk=sl>0?clamp(((t.pos[0]-from[0])*seg[0]+(t.pos[1]-from[1])*seg[1]+(t.pos[2]-from[2])*seg[2])/sl,0,1):0,d=len(sub(t.pos,[from[0]+seg[0]*tk,from[1]+seg[1]*tk,from[2]+seg[2]*tk]));
-  if(field&&!(m.launchClearance>0)&&rockRound(w,field,m,t,from))continue;/* 2026-12-27 a rock in its way */
-  flown.push(m);paths.push({t,from,d,shut});
+  if(field&&!(m.launchClearance>0)&&rockRound(w,field,m,t,from))return true;
+  return shut;
  }
- // Use the same post-flight geometry as fleetTick, including rounds that
- // cross the defender on their way to another ship. No cross-system fire.
- const expected=new Map();
- const addHits=(m,hits)=>expected.set(m,(expected.get(m)||0)+hits);
- if(flown.length)for(const {x,aa} of defenders){
-  C.fleetPdMounted(x,flown,'side',aa,dt,pdStep,sysOf,addHits);
+ function airContacts(incoming){
+  return flight.contacts=missileContacts(w,sys,b,incoming);
  }
- // 2026-12-05 M-4: combine all ships before drawing hits with the world's
- // random stream. Aggregate profiles still contribute their funded share.
- for(let i=0;i<flown.length;i++){
-  const m=flown[i],{t,from,d,shut}=paths[i];
-  let kill=expected.get(m)||0;
-  for (const {x,share} of pdPlan.get(m) || []) { if (x.dead || x.out) continue; const aa = pdToward(x, m.pos, true);if (!(aa > 0)) continue;
-   const G = C.pointDefenseGuns(x), bolts = G.shot > 0 ? G.rate * C.POINT_DEFENSE.output / G.shot : 0, paid = {}, funded = C.fundAutomaticPointDefense(x, m.pos, dt, pdStep, C.POINT_DEFENSE.output * share/* the fleet battle asks this much whichever rule shoots (physics review 2026-12-05) */, paid), facing = paid.facing ?? 1/* 2026-12-07 M-4: the share of its guns that face the round, the share it paid for (fleetMissilesFly) */; if (!(funded > 0)) continue;
-   const k = sysOf.get(x.id).weapon * C.fleetCrewEff(x) * dt * share * funded, L = C.POINT_DEFENSE.roundLen * C.POINT_DEFENSE.barrage;
-   kill += bolts > 0 ? bolts * C.pointDefenseHitChance(x, {pos: m.pos, velocity: m.vel, p: {len: L, width: L, height: L}}, C.pdMountDistance(x, m.pos), C.MISSILE_FLIGHT.pdRange)/* 2026-12-07 its own aim, as the fleet battle */ * C.POINT_DEFENSE.hit * k * facing : C.MISSILE_FLIGHT.pdKill * aa * k/* aa (pdToward) is already the anti-air facing the round */; }
-  if (kill > 0) { if (m.n === 1) { m.pdShotAt = (m.pdShotAt || 0) + kill; if (C.pointDefenseRoundHits(m, kill, w.rand)) m.downed = (m.downed || 0) + 1; } else { const k = Math.min(m.n, kill); m.n -= k; m.downed = (m.downed || 0) + k; } }
-  if (!(m.n > 0) || m.downed > 0 && m.n < .5) { m.n = 0; continue; }/* what interception leaves under half a round is gone; a launch the crew made short (fleetCrewEff, at least 0.4) flies as its share, as in the fleet battle (regression review 2026-12-04: it was dropped before it flew) */
-  let strikeAt = null;
-  if (!(m.launchClearance>0) && (C.craftUnit(t) ? d < C.craftRoundReach(t, m)/* 2026-12-04 M-12 a craft: the fleet battle's fuse reach (a torpedo: its body); it was any path within max(300 m, 0.4 × length) of its centre */ : (strikeAt = C.hullStrikeAt(t, from, m.pos, C.hullWas(t, dt))) != null)/* 2026-12-04 a ship: only a path that meets its hull (it was any path within max(300 m, 0.4 × length) of its centre) */) {
-   // v22 a round's own hit (craft stores) or the ship missile's; ion rounds work on the ion channel
-   const tt = m.n * (m.tt ?? RULES.missileTT) * DMG, amt = m.ion ? {ionDirect: tt} : {blastRounds: m.n * DMG, blastTT: m.tt ?? RULES.missileTT};
-   if (m.ion) { const I = inc.get(t.id);C.combatAdd(I, t, from/* v28 where the step began: the side the round came in on (m.pos may be past the ship) */, amt, m.aim || null, m.from);if (I) I.ionHits = (I.ionHits || 0) + m.n * DMG; } else if (C.craftRoundProx(t, m)) { const I = inc.get(t.id); if (I) C.craftProxBlastAdd(I, t, {...m, tt: m.tt ?? RULES.missileTT}, from)/* M-12 the fuse fires beside the craft: the field takes a burst outside it (combatResolve), as in the fleet battle; it struck the craft itself */; } else C.combatBlastAdd(inc.get(t.id), amt.blastRounds, amt.blastTT, m.from, typeof m.aim === 'string' ? m.aim : null, m.aimRange, strikeAt)/* 2026-12-04 the warhead keeps the part it was aimed at, as in the fleet battle (it was dropped here); it strikes the section its path met (M-9, physics review: the map still drew it by size) */;/* v30 warheads wreck the section they strike */ m.hit = m.n; m.n = 0; if (m.sq) { const q = w.squads.get(m.sq); if (q) q.dmg = (q.dmg || 0) + tt; } else { const src = byId.get(m.from); if (src) src.dmgDone += tt; } }
-  else if (m.life <= 0 || shut) m.n = 0;
+ function afterFlight(){
+  for(const m of b.localRounds)if(m.hit){
+   const q=m.sq?w.squads.get(m.sq):byId.get(m.from);
+   if(q){const k=m.sq?'dmg':'dmgDone';q[k]=(q[k]||0)+m.hit*m.tt*RULES.damage;}
+  }
+  w.missiles=w.missiles.filter(m=>m.sys!==sys||m.n>1e-9&&m.life>0);
  }
- w.missiles = w.missiles.filter(m => m.n > 0 && m.life > 0 || m.sys !== sys);
- // --- small craft
- craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep);if (wall) skyShieldHold(w, sys, wall, us);/* 2026-12-27 */if (w.doors) doorHold(w, sys, us);deckKeepUp(w, us);
+ function airOps(inc){
+ craftTick(w,sys,us,byId,sysOf,inc,dt,pdStep,flight);if (wall) skyShieldHold(w, sys, wall, us);/* 2026-12-27 */if (w.doors) doorHold(w, sys, us);deckKeepUp(w, us);
  hatchGunTick(w, sys, us, inc, dt, pdStep, sysOf);/* 2026-12-27 the ground vehicles in the ships' hatches */
- // --- damage to hulls and modules
- const ctx = combatCtx(w, sys);
- // --- v21 superweapons: charge, fire, hold a beam; stopped and overloaded reactors recover
- for (const u of us) C.swDecay(u, dt, ctx);
- for (const u of us) { if (u.warp || !u.sw?.length) continue; w.ionBolts = w.ionBolts || [];const sh = C.superweaponStep(u, dt, {foes: us.filter(x => x.side !== u.side && !x.warp && known(w, u.side, x, 3)), all: us.filter(x => !x.warp), bolts: w.ionBolts, inc: id => inc.get(id), ctx, time: w.time, damage: DMG, sys: sysOf.get(u.id)}); for (const b of w.ionBolts) if (b.sys == null) b.sys = sys; if (sh.length) { w.swShots = w.swShots || []; for (const x of sh) {w.swShots.push({...x, sys, t: w.time});if (field) rockBeam(w, field, u, x);} } }
+ }
+ function beam(sh){
+  for(const b of w.ionBolts||[])if(b.sys==null)b.sys=sys;
+  if(sh.length){w.swShots=w.swShots||[];for(const x of sh){w.swShots.push({...x,sys,t:w.time});if(field)rockBeam(w,field,x);}}
+ }
+ function bolts(ctx){
  if (w.swShots?.length) w.swShots = w.swShots.filter(x => w.time - x.t < 12);
  // v21.2 Hyper-ion bolts in flight in this system sweep whatever they pass (either side).
  if (w.ionBolts?.length) { const here = w.ionBolts.filter(b => b.sys === sys); if (here.length) { C.ionBoltsStep(here, us.filter(x => !x.warp), dt, ctx, byId); w.ionBolts = w.ionBolts.filter(b => !b.done); } }
- const hatched = hatchBefore(us, inc);
- for (const u of us) applyDamage(w, sys, u, inc.get(u.id), dt, sysOf.get(u.id), ctx);
+ }
+ function beforeDamage(inc){return hatchBefore(us,inc);}
+ function finish(hatched){
  if (hatched) hatchStruck(w, sys, hatched);
  C.fleetLossNews({units: us, events: {push: e => blog(w, sys, e.text, w.units.get(e.id))}}, w.time);/* 2026-12-27 主砲沈黙・航行不能・無力化, as in the fleet battle */
+ }
 }
 // Where a ship attacks from: level with its target, or below it when its
 // batteries bear best upward (dorsal mounts), above when they bear downward.
@@ -35266,10 +35497,11 @@ function pdToward(u, pt, active=false) {
 }
 // The nearest of a list of ships to a point (null for none).
 // A wing on automatic orders covers its carrier (the AI's wings get the AI's orders).
-function wingOrder(w, wing) { if (wing?.raid) return wing.raid.phase === 'strike' && wing.raid.order || {type: 'standby'}; const o = wing?.order || {type: 'standby'}; if (o.type !== 'auto') return o; return wing.auto || (wing.base ? {type: 'standby'} : {type: 'escort', target: wing.home}); }
+function wingOrder(w, wing) { if (wing?.raid) return wing.raid.phase === 'strike' && wing.raid.order || {type: 'standby'}; const o = wing?.order || {type: 'standby'}; if (o.type !== 'auto') return o; return wing.auto || {type: 'standby'}; }
 // Only aircraft free of a hatch can intercept another formation. Read their current
 // position rather than last tick's wing.c, which can still point at a departed wing.
 function wingAirInfo(w, wing, sys) {
+ if(!wing)return null;
  let n=0,p=[0,0,0],v=[0,0,0],bombers=0;
  for(const id of wing.squads){const s=w.squads.get(id);if(!s||s.sys!==sys||s.state!=='out'||s.ops||!(s.n>0))continue;n+=s.n;p=add(p,s.pos,s.n);v=add(v,s.vel||[0,0,0],s.n);if(CRAFT[s.craft]?.role==='bomber')bombers+=s.n;}
  return n?{wing,n,c:scale(p,1/n),v:scale(v,1/n),bombers}:null;
@@ -35291,7 +35523,7 @@ const shipToWorld = (u, v) => { if (C.climbFrame(u)) return C.bodyToWorld(u, v);
 const WING_PHASE = {docked: '艦内', form: '発艦・集合', go: '進撃', run: '攻撃航過', egress: '離脱', on: '任務中', return: '帰還', hyper: 'ハイパースペース'};
 // 2026-12-03 (review of stage 3 b-2) a squadron in pieces on its run stays so only while its wing's order is still the strike on that ship: the
 // automatic orders (aiWing) change an order without touching the wing's phase, which stays 'run' or 'egress' under a patrol or an escort.
-function runStill(w, s) { const o = wingOrder(w, w.wings.get(s.wing)); return o?.type === 'strike' && o.target === s.indRun; }
+function runStill(w, s) { const o = wingOrder(w, sortieWing(w,s)); return o?.type === 'strike' && o.target === s.indRun; }
 // A squadron sent home. 2026-12-27 one still going out by a mouth goes on to the end of its way first (squadHome): let go halfway, between its carrier's walls and with some of its craft not yet out, it flew into the hull.
 // 2026-12-27 A squadron whose run ends before it has passed its ship (called home, another order, its fuel or its gas low) has its nose on the hull and no room to turn before it: it goes on over the ship first,
 // as at the end of a run, and then where it was told to. overShip flies it there; it answers whether it did.
@@ -35306,22 +35538,21 @@ function overShip(s, dt) {
  s.runOn = null;return true;
 }
 function sendHome(s) { s.state = 'return';if (s.ops?.k !== 'launch') s.ops = null;leaveRun(s); }
-function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
+function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={},flight={}) {
  const landers = landersOf(w, sys), sq = [];for (const s of w.squads.values()) if (s.sys === sys) { if (s.state !== 'lost' && s.state !== 'stranded') sq.push(s); else if (s.ind || s.indRun) { indOff(s); }/* 2026-12-03 lost with its carrier while in pieces */ }
  if (!sq.length && !landers.length) return;
- for (const s of sq) { squadSlots(s); foldStep(w, s, dt);if (s.off && !(w.time < s.off.end)) s.off = null;if (s.ind && (s.raid || s.follow)) squadRejoin(s);/* a raid's or a follower's way home is steered as a formation (raidTick, followTick) */ else if (s.ind && s.state === 'return' && !s.ops && s.n > 0) { if (s.indJoin == null) squadForm(s); }/* sent home in pieces: it forms up on the way (the return branch below flies it) */ else if (s.ind && (s.state !== 'out' || s.ops || !(s.n > 0))) squadRejoin(s); else if (s.ind && s.indRun && (!['run', 'egress'].includes(w.wings.get(s.wing)?.phase) || !alive(byId.get(s.indRun)) || !runStill(w, s))) squadForm(s);/* 2026-12-03 stage 3 b: sent home, or its attack run over; (or onto a rail) since the last step, it flies as one again before it is steered */ }
+ for (const s of sq) { squadSlots(s); foldStep(w, s, dt);if (s.off && !(w.time < s.off.end)) s.off = null;if (s.ind && (s.raid || s.follow)) squadRejoin(s);/* a raid's or a follower's way home is steered as a formation (raidTick, followTick) */ else if (s.ind && s.state === 'return' && !s.ops && s.n > 0) { if (s.indJoin == null) squadForm(s); }/* sent home in pieces: it forms up on the way (the return branch below flies it) */ else if (s.ind && (s.state !== 'out' || s.ops || !(s.n > 0))) squadRejoin(s); else if (s.ind && s.indRun && (!['run', 'egress'].includes(sortieWing(w,s)?.phase) || !alive(byId.get(s.indRun)) || !runStill(w, s))) squadForm(s);/* 2026-12-03 stage 3 b: sent home, or its attack run over; (or onto a rail) since the last step, it flies as one again before it is steered */ }
  if (w.craftRuns?.length && w.time - w.craftRuns[0].t > 10) w.craftRuns = w.craftRuns.filter(x => w.time - x.t <= 10);if (w.craftBeams?.length && w.time - w.craftBeams[0].t > 10) w.craftBeams = w.craftBeams.filter(x => w.time - x.t <= 10);
  hullsFor(w, sys, us);
  // Allocate each airborne craft once before its guns and steering share this tick's plant.
  { const P = sysPlanet(w, sys);for (const s of sq) if (s.drive) C.airMark(s.drive, s.state === 'out' || s.state === 'return' ? P : null, s.pos); }/* 2026-12-28 near a planet they fly in its air (sqSpeed) */
  for(const s of sq)if((s.state==='out'||s.state==='return')&&s.n>0&&!s.ops){squadPropulsion(s,s.throttle==null?s.drive?.maneuver??1:s.throttle,dt,true);if(s.drive)C.shieldStowUpdate(s.drive,squadStowDetected(w,s))/* 2026-12-16 J12-c-0 第4弾 (user「小型機の速度が過去の式で制限されてない？」): a squadron stows its shield as a ship does — stowed it flies at what a stowed ship may (unitSpeedLimit: the controlled speed, the fuel-best cruise), deployed at its deployed top speed (was always deployed) */;}
- const wings = new Map();for (const s of sq) { const wg = w.wings.get(s.wing); if (!wg) continue; let a = wings.get(wg.id); if (!a) wings.set(wg.id, a = {wing: wg, list: []}); a.list.push(s); }
+ const wings = new Map();for (const s of sq) { const wg = sortieWing(w,s); if (!wg) continue; let a = wings.get(wg); if (!a) wings.set(wg, a = {wing: wg, list: []}); a.list.push(s); }
  // Where each wing's aircraft are (for wings hunting each other); squadrons still in a hatch mouth not yet.
  const centres = [];
  for (const {wing, list} of wings.values()) { let x = 0, y = 0, z = 0, n = 0; for (const s of list) if (s.state === 'out' && s.n > 0 && !s.ops) { x += s.pos[0] * s.n; y += s.pos[1] * s.n; z += s.pos[2] * s.n; n += s.n; } if (n > 0) { wing.c = [x / n, y / n, z / n]; wing.nOut = n; centres.push(wing); } else { wing.c = null; wing.nOut = 0; } }
  if (landers.length) centres.push(...landerWings(w, sys));
- // v23 Wings take their carrier's air control in turn: those with squadrons already out first (to complete them), then
- // strikes, then the rest by number.
+ // The deck prioritizes scrambles, then the normal launch sequence.
  const order = [...wings.values()].sort((a, b) => wingPrio(w, a) - wingPrio(w, b));
  for (const {wing, list} of order) {
   // v22 A wing on a cross-system strike flies its raid's order where it strikes; at home it waits for its craft.
@@ -35342,7 +35573,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   // v23 Launch: the wing's rearmed squadrons go out through the carrier's hatch mouths (launchSquad), as many as its
   // air control has room for; the rest wait aboard (管制容量待ち) until squadrons come home or are lost. Transports
   // (shuttles, landing craft) stay aboard in a fleet battle, as the order of battle says.
-  const ready = list.filter(s => s.state === 'docked' && !(s.t > 0) && s.n > 0 && !s.followParent && !s.followSplit && !CRAFT[s.craft]?.stay && !s.keep/* 2026-12-26 it waits for the landing of a siege */ && !s.landing/* 2026-12-26 it lands troops (Ground.orderLanding) */);
+  const ready = list.filter(s => s.state === 'docked' && !(s.t > 0) && s.n > 0 && !s.followParent && !s.followSplit && !CRAFT[s.craft]?.stay && (wing.order?.type!=='auto'||here||home.base||CRAFT[s.craft]?.role!=='transport') && !s.keep/* 2026-12-26 it waits for the landing of a siege */ && !s.landing/* 2026-12-26 it lands troops (Ground.orderLanding) */);
   // 2026-12-30 A strike ordered by itself (自動) waits aboard while its target is further off than its craft can go and come back (squadReachM). A strike the player orders goes at once, as before.
   if (ready.length && !all.length && !here && !home.base && wing.order?.type === 'auto' && o.type === 'strike') { const t = byId.get(o.target);if (t && len(sub(t.pos, home.pos)) > Math.min(STRIKE_REACH.wait, ...ready.map(squadReachM))) { for (const s of ready) s.wait = 'reach';wing.phase = 'docked';continue; } }
   if (ready.length && !all.length && wing.phase !== 'form') { wing.phase = 'form'; wing.formT = w.time; }
@@ -35391,7 +35622,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
     if (direct) {
     const across=(()=>{const d=sub(onWay(t.pos),c),l=hyp(d[0],d[2])||1,q=[d[0]/l*cruise-V[0],0,d[2]/l*cruise-V[2]];return len(q)>1?shipFrame(t,norm(q)):null;})()/* over it the way the wing comes at it, seen from the ship (a run laid along or across the hull needed a turn a Y-wing at 3 km/s takes 20 s over, and the ship was gone) */,sh=C.hullShape(t.p),v=across||(ap[1]?[-1,0,0]:[-ap[0],0,-ap[2]]),side=ap[1]?Math.sign(ap[1])*((c[1]-t.pos[1])*ap[1]<0?-1:1)/* it could not get round to the side ordered: it passes on the side it is on */:c[1]<t.pos[1]-40?-1:1,speed=Math.min(...out.map(sqCruise));
     wing.phase = 'run';wing.lineBy=wing.lineTo=null;wing.lineOut=false;wing.goAt=null;wing.attackRun={target:t.id,...(across?{across:true,aim:!chase,dive:!chase&&!!ap[1]}:null),dir:shipToWorld(t,v),side,extent:Math.abs(v[0])*sh.hx+Math.abs(v[2])*sh.hz,clear:Math.max(4500,speed*2.5),lineReady:!!across||!ap[1],until:0};wing.attackRun.until=w.time+(ap[1]&&!across?Math.max(RULES.runLineMinS,(len(sub(t.pos,c))+wing.attackRun.extent+wing.attackRun.clear)/Math.max(100,speed)*3+6):Math.max(12,(under?Math.min(C.AIR_LEAD.ahead,C.meetTime(sub(t.pos,c),V,cruise)):len(sub(t.pos,c))/Math.max(100,speed))*3+6+Math.acos(clamp(nose,-1,1))/.07/* the turn onto it: some 4 degrees a second */)/* a level run is lined up from the start: this is the limit of the run itself, as before (physics review 2026-12-04) */);/* 2026-12-04 the time to line up from above or below. It was len/speed*3+6, least 12 s, as a level run's limit still is: a squadron slows to turn onto its entry, so the time it needs does not fall with its cruise speed (measured about 45 s against an Imperial I for craft of 880 to 1,740 m/s), and X-wings, A-wings and TIE/ln ran out of time on every such run and stayed one formation (docs/benchmarks/strategic-movement-2026-12-03/README.md) */
-    for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null;s.indM=null;s.indB=null;s.relB=null;s.runNo=(s.runNo||0)+1; }
+    for (const s of out) { s.ran = false; s.fired = false;s.runShot=false;s.strafeT=null;s.indB=null;s.relB=null;s.runNo=(s.runNo||0)+1; }
    } }
    if (wing.phase === 'run') { const r=wing.attackRun;if(!r||r.target!==t.id){wing.phase='go';continue;}goal=onWay(runGoal(t,ap,r.side,r));tight=.45;runOn=t;
     // A steep above/below entry levels off outside the bow before the horizontal pass; it must not dive
@@ -35432,7 +35663,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    }
    engageR = out.every(s => CRAFT[s.craft].role === 'bomber') ? 0 : 3000;
   } else if (o.type === 'cap') { goal = o.point || home.pos; engageR = (o.radius || 15000) + 4000; }
-  else { const escorted=o.escortWing&&w.wings.get(o.escortWing),formation=escorted&&escorted.side===wing.side&&wingAirInfo(w,escorted,sys),e=byId.get(o.target)||home;
+  else { const escorted=o.escortWing&&strikeWing(w.wings.get(o.escortWing)),formation=escorted&&escorted.side===wing.side&&wingAirInfo(w,escorted,sys),e=byId.get(o.target)||home;
    // An attack escort goes with the bombers, ahead of their flight path, instead
    // of waiting above the carrier while its strike is exposed at the enemy fleet.
    goal=formation?add(formation.c,norm(formation.v),1800):e.base?add(e.pos,e.up,AIR_BASE.high):add(e.pos,[0,Math.max(e.p.height*.8||300,C.hullShape(e.p).hy+250),0]);engageR=formation?14000:12000;
@@ -35450,7 +35681,7 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   // 2026-12-27 On its way to a ship not tracked yet the wing makes for where its side holds it, until it sees the ship itself.
   if (o.type === 'strike' && wing.phase === 'go' && !wing.engaged && goal && !home?.base/* a base on the ground tracks the ships over it (airBaseFoes) */) { const t = byId.get(o.target), c = wing.c || lead.pos, far = t && len(sub(t.pos, c)) > GUESS.sight, p = far ? seenAt(w, wing.side, t) : null; if (p) wing.lastFix = {id: t.id, p: p.slice()}; const at = p || (far && wing.lastFix?.id === t.id ? wing.lastFix.p : null)/* lost: to where it was last held */; if (at && at !== t.pos) goal = add(goal, sub(at, t.pos)); }
   if (o.type !== 'strike' && !wing.engaged && goal) {
-   const e = o.type === 'cap' ? null : byId.get(o.target) || home, x = o.escortWing ? wingAirInfo(w, w.wings.get(o.escortWing), sys) : null, q = x ? roundAim(wing, out, goal, WING_ROUND.clear, x.v) : e && !e.base && !(o.type === 'auto' && o.point) ? (f => roundAim(wing, out, f.c, f.r, f.V))(fleetRound(w, e, wingLayer(w, wing))) : roundAim(wing, out, goal, (o.radius || 15000) * WING_ROUND.cap);
+   const e = o.type === 'cap' ? null : byId.get(o.target) || home, x = o.escortWing ? wingAirInfo(w, strikeWing(w.wings.get(o.escortWing)), sys) : null, q = x ? roundAim(wing, out, goal, WING_ROUND.clear, x.v) : e && !e.base && !(o.type === 'auto' && o.point) ? (f => roundAim(wing, out, f.c, f.r, f.V))(fleetRound(w, e, wingLayer(w, wing))) : roundAim(wing, out, goal, (o.radius || 15000) * WING_ROUND.cap);
    goal = q.goal;pace = q.pace;hd = q.hd;each = q.each;
   }
   for (const s of out) if (s.dash || s.drive?.inAir) s.dash = !!wing.engaged && !!s.drive?.inAir;
@@ -35461,7 +35692,8 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
   {const r=wing.attackRun,t=o.type==='strike'?byId.get(o.target):null;if((wing.phase==='run'&&r?.lineReady||wing.phase==='egress')&&r&&APPROACH[o.approach]?.[1]&&t&&!t.dead){const floor=t.pos[1]+r.side*(C.hullShape(t.p).hy+RULES.hullM);const up=q=>{const m=len(q.vel||[0,0,0])*dt;q.pos[1]+=clamp(floor-q.pos[1],-m,m);if(q.vel&&q.vel[1]*r.side<0)q.vel[1]=0;}/* no faster than it flies: it was lifted there at once, from wherever it was */;for(const q of out){if((q.pos[1]-floor)*r.side<0)up(q);for(const c of q.indRun?q.ind:[]/* craft in an air fight are not held to the run's floor */)if((c.pos[1]-floor)*r.side<0)up(c);}}}
  }
  for (const s of sq) if (s.drive?.inAir && s.drive.inAir.up < AIR_BASE.low + 3000 && !s.ops && (s.state === 'out' || s.state === 'return')) { const P = sysPlanet(w, sys);for (const q of [s, ...(s.ind || [])]) { const up = sub(q.pos, P.center), h = len(up) - P.radius;if (h >= AIR_BASE.low) continue;const n = norm(up);q.pos = add(q.pos, n, AIR_BASE.low - h);const d = q.vel ? dot(q.vel, n) : 0;if (d < 0) q.vel = add(q.vel, n, -d); } }/* nothing flies into the ground */
- airFight(w, sys, sq, dt);/* 2026-12-03 stage 3 b: the squadrons in an air fight, craft by craft; their guns are not in the squadrons' fire below */
+ const volley=flight.contacts||new Map(),volleyDamage=inc;
+ airFight(w,sys,sq,dt,volley,volleyDamage);/* 2026-12-03 stage 3 b: the squadrons in an air fight, craft by craft; their guns are not in the squadrons' fire below */
  sq.landers = landers.filter(q => q.l.lost == null);/* 2026-12-28 the landing craft on their way: shot at as any craft; their own guns are kept out of it */
  // A squadron fires at one nearby enemy that its own guns can bear on. Cell lists keep the existing 4.5 km
  // neighbourhood; at most 64 candidates per attacker are sampled, rotating through dense cells each tick.
@@ -35479,9 +35711,20 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
    const g=squadFireArc(s,air[t].pos,'aa',Math.sqrt(d2));checked++;if(!(g>0))return;const v=g/Math.max(1,d2);if(v>score){target=t;gate=g;score=v;}};
   if(prior!=null&&side[prior]!==side[n]&&Math.abs(Math.floor(P[prior*3]/DFC)-i)<=1&&Math.abs(Math.floor(P[prior*3+1]/DFC)-j)<=1&&Math.abs(Math.floor(P[prior*3+2]/DFC)-k)<=1)consider(prior);
   if(target<0&&candidates.length){const count=Math.min(64-checked,candidates.length),offset=(Math.floor(w.time/TICK)+n*17)%candidates.length;for(let a=0;a<count;a++){const t=candidates[(offset+Math.floor(a*candidates.length/count))%candidates.length];if(t!==prior)consider(t);}}
-  if(target<0)continue;const amount=squadAirRate(s,bodies[target],gate)*val[n]*soft[target]*dt;if(!(amount>0))continue;
-  loss[target]+=amount;if(amount>dfTop[target]){dfTop[target]=amount;dfBy[target]=s.id;}s.dogfight=w.time;s.dfFoe=air[target].id;
+  if(target<0)continue;
+  const victim=air[target];
+  if(victim.lander){
+   const amount=squadAirRate(s,bodies[target],gate)*val[n]*soft[target]*dt;
+   if(!(amount>0))continue;
+   loss[target]+=amount;if(amount>dfTop[target]){dfTop[target]=amount;dfBy[target]=s.id;}
+  }else{
+   const ids=squadSlots(victim),id=ids[(Math.floor(w.time/TICK)+n)%ids.length];
+   const q=victim.ind?.find(x=>x.id===id)||{id,pos:victim.pos,vel:victim.vel,f:victim.h};
+   if(!airGunVolley(w,s,s,victim,q,bodies[target],gate,dt,val[n],volley,volleyDamage))continue;
+  }
+  s.dogfight=w.time;s.dfFoe=victim.id;
  }
+
  // v25 each squadron's stored heat: up while it fights (S-foils open in battle), down off the trigger; O(squadrons)
  { const bat = w.battles.has(sys); for (let n = 0; n < N; n++) { const s = air[n]; if (s.lander) continue; C.squadHeatStep(s, CRAFT[s.craft]?.heat, (s.dogfight === w.time && squadLaserK(s,'aa')>0) || (s.strafeT > w.time && squadLaserK(s)>0), bat && !(s.ops?.k === 'launch' && CRAFT[s.craft]?.fold)/* 2026-12-28 closed in the hatch */, dt); } }
  // Missiles have already drawn from this step's banks. Aircraft get the
@@ -35530,27 +35773,58 @@ function craftTick(w, sys, us, byId, sysOf, inc, dt,pdStep={}) {
  // one down, by dogfight or point defence in proportion to what each dealt.
  for (let n = 0; n < N; n++) { if (!(loss[n] > 0)) continue; const s = air[n];if (s.lander) { s.l.hurt = (s.l.hurt || 0) + loss[n] * (1 + (w.rand() - .5) * .5);if (s.l.hurt >= 1) { const pd = pdL[n] > w.rand() * loss[n], by = pd ? pdBy[n] : dfBy[n], q = by != null && (pd ? w.units.get(by) : w.squads.get(by));if (q) { if (pd) q.craftKills = (q.craftKills || 0) + 1;else q.kills = (q.kills || 0) + 1; }groundHooks.landerHit(w, s, pd ? 'pd' : 'air', by); }continue; }s.hurt = (s.hurt || 0) + loss[n] * (1 + (w.rand() - .5) * .5);
   while (s.hurt >= 1 && s.n > 0) { s.hurt -= 1; const pd = pdL[n] > w.rand() * loss[n]; craftDown(w, sys, s, null, pd ? 'pd' : 'air', pd ? pdBy[n] : dfBy[n]); } }
- for (const {wing} of wings.values()) if (wing.logK && wing.logK.air + wing.logK.pd > 0 && w.time - (wing.logT ?? -1e9) >= 30) craftLossLog(w, sys, wing);
+ for (const wing of w.wings.values()) {
+  if(homeOf(w,wing.home)?.sys!==sys)continue;
+  if(wing.sections&&!wing.raid&&!wing.recall)showSorties(wing);
+  if (wing.logK && wing.logK.air + wing.logK.pd > 0 && w.time - (wing.logT ?? -1e9) >= 30) craftLossLog(w, sys, wing);
+ }
  HULLS = null;
+ if(volley.size)finishContacts(w,sys,volley,volleyDamage,dt);
 }
 // 2026-12-27 Whether every guided round the squadron still has to let go would catch the ship from here before it is spent (one going away as fast as it flies: not
-// yet, or never). A round of the map flies at one speed and turns at once, so the time they meet settles it.
+// yet, or never). This constant-speed estimate is only a launch gate. Core advances the actual projectile.
 function roundsCatch(s, t, pos, vel) {
- return !(s.ldg || []).some((x, i) => { if (x.bomb || !((s.ammo[i] || 0) > 0 || s.indM?.[i] > 0)) return false;const o = C.ORDNANCE[x.kind], sp = Math.max(o.speed, len(vel || [0, 0, 0])), k = C.meetTime(sub(t.pos, pos), t.velocity || [0, 0, 0], sp);return !(k <= 20 && k * sp <= (o.range || sp * 20)); });
+ return !(s.ldg || []).some((x, i) => { if (x.bomb || !((s.ammo[i] || 0) > 0)) return false;const o = C.ORDNANCE[x.kind], sp = Math.max(o.speed, len(vel || [0, 0, 0])), k = C.meetTime(sub(t.pos, pos), t.velocity || [0, 0, 0], sp);return !(k <= 20 && k * sp <= (o.range || sp * 20)); });
 }
 // v22 A squadron releases its stores at a ship: guided rounds (bombs false) at stand-off range, bombs (true) as it
 // passes. Each craft lets go of its salvo from every station that still has rounds; they fly as one missile salvo
 // per kind (w.missiles: the target's point defence engages them, a salvo of eight taking one fire-control channel).
 // Returns what was released, [{kind, n}].
-function squadRelease(w, sys, s, t, bombs, aim) {
+// One release per station and firing position. A formation shares a
+// trajectory, but never borrows a survivor's expended rounds.
+function releaseStores(w,sys,s,q,t,bombs,aim,out){
  if(s.drive)C.syncPowerLossDisabled(s.drive);
- const out = [];if (s.disabled||s.drive?.out||!s.ldg?.length || !(s.n > 0)) return out;
- s.ldg.forEach((x, i) => { if (!!x.bomb !== bombs) return;const o=C.ORDNANCE[x.kind],sp=Math.max(o.speed,bombs?0:len(s.vel||[0,0,0])),range=o.range||sp*(bombs?8:20);if(len(sub(t.pos,s.pos))>range)return;
-  const k = Math.min(s.ammo[i] || 0, x.salvo);if (!(k > 0)) return; s.ammo[i] -= k;
-  const n = k * s.n, dir = norm(sub(t.pos, s.pos));
-  w.missiles.push({id: 'm' + (w.nextId++), side: s.side, sys, from: s.home, sq: s.id, target: t.id, n, kind: x.kind, tt: x.tt, range,traveled:0,ion: x.ion, bomb: x.bomb, craft: true, aim: aim || null, pos: [...s.pos], vel: scale(dir, sp), s: sp, top: sp, life:Math.min(bombs?8:20,range/Math.max(1,sp))});
-  out.push({kind: x.kind, n}); });
- if (out.length) squadMassK(s);if (!bombs && out.length) s.relG = out;return out;
+ if(s.disabled||s.drive?.out||!s.ldg?.length||!s.n)return;
+ const from=q||s,vel=from.vel||[0,0,0],d=len(sub(t.pos,from.pos));
+ const u={id:q?s.id+'#'+q.id:s.id,team:s.side,pos:from.pos,velocity:vel,att:{f:from.f||s.h},p:s.drive?.p};
+ const b={time:w.time,rand:w.rand,missiles:[]};
+ let spent=false;
+ for(const [i,x] of s.ldg.entries()){
+  if(!!x.bomb!==bombs)continue;
+  const o=C.ORDNANCE[x.kind],range=o.range||Math.max(o.speed,bombs?0:len(vel))*(bombs?8:20);
+  if(d>range)continue;
+  let n=0;
+  if(q||s.flightSlots){
+   for(const id of q?[q.id]:squadSlots(s)){
+    const a=flightSlot(s,id).ammo,k=Math.min(a[i]||0,x.salvo);a[i]-=k;n+=k;
+   }
+  }else{
+   const k=Math.min(s.ammo[i]||0,x.salvo);s.ammo[i]-=k;n=s.n*k;
+  }
+  if(!(n>0))continue;
+  C.fleetAirRelease(b,u,t,x.kind,n,{ion:x.ion,tt:x.tt,range},aim);
+  const m=b.missiles.pop();m.sq=s.id;m.craft=true;m.bomb=x.bomb;
+  adoptRound(w,sys,m);
+  const prev=out.find(e=>e.kind===x.kind);
+  if(prev)prev.n+=n;else out.push({kind:x.kind,n});
+  spent=true;
+ }
+ if(spent){stockBySlot(s);squadMassK(s);}
+}
+function squadRelease(w,sys,s,t,bombs,aim){
+ const out=[];releaseStores(w,sys,s,null,t,bombs,aim,out);
+ if(!bombs&&out.length)s.relG=out;
+ return out;
 }
 // v21.2 A squadron's craft by formation place: s.slots lists the ids (0 … n0-1) of the craft still flying, in
 // order; s.n is always a whole number of craft (an older fractional count becomes damage carried).
@@ -35568,6 +35842,7 @@ function craftDown(w, sys, s, id, why, by) {
  if (!s || !(s.n > 0)) return false;const sl = squadSlots(s);let i = id != null ? sl.indexOf(id) : -1;if(id!=null&&i<0)return false;if (i < 0) i = Math.min(sl.length - 1, Math.floor(w.rand() * sl.length));
  const cid = sl.splice(i, 1)[0];s.n = sl.length;s.lostN = (s.lostN || 0) + 1;if (s.ind) s.ind = s.ind.filter(q => q.id !== cid);
  // Keep rescue outcomes off the combat RNG, so escape seats cannot change the next hit or kill.
+ if(s.flightSlots){delete s.flightSlots[cid];stockBySlot(s);}
  const c=CRAFT[s.craft],crew=Math.max(0,Math.round(c?.systems?.crew??c?.crew??0)),eject=['air','pd','hull'].includes(why)||why==null,survival=eject&&c?.systems?.managed?clamp(c.systems.ejectionSurvival||0,0,1):0,expected=crew*survival;
  let h=2166136261;const token=(w.seed??0)+'|'+s.id+'|'+cid+'|'+s.lostN;for(let j=0;j<token.length;j++)h=Math.imul(h^token.charCodeAt(j),16777619);
  const survived=Math.floor(expected)+((h>>>0)/4294967296<expected-Math.floor(expected)?1:0),lost=crew-survived,side=w.sides[s.side];
@@ -35609,23 +35884,31 @@ function craftFormation(k, role, dims) {
 // once (★ a safety valve: air control keeps a battle far below it); squadrons past it fight as formations, as before this stage.
 const AIR_FIGHT = Object.freeze({range: C.CRAFT_PASS.fightRange, leave: 1.5, rejoinS: 3, every: C.FLEET_AIR.every, crowd: .5, rockGap: 3000/* ★ m between the rocks of a field that a craft turns in */});
 // Each craft's place in its formation, in the world.
-function squadPlaces(s) {
+function squadPlaces(s) {return formationPoints(s,true);}
+// Rejoining and proximity bursts only read the slot id and position. Keep the
+// original order of operations including the world-space addition at each axis.
+function formationPoints(s,full=false) {
  const c = CRAFT[s.craft], fw = norm(s.h || [1, 0, 0]), alt = Math.abs(fw[1]) > .97 ? [0, 0, 1] : [0, 1, 0], rt = norm(C.cross(fw, alt)), up = norm(C.cross(rt, fw));
- return squadSlots(s).map((id, i) => { const o = craftFormation(i, c.role, c.dims); return {id, pos: add(add(add(s.pos, fw, o[0]), up, o[1]), rt, o[2]), vel: [...(s.vel || [0, 0, 0])], f: fw.slice(), up: up.slice(), yaw: Math.atan2(fw[2], fw[0])}; });
+ const yaw=full?Math.atan2(fw[2],fw[0]):0;
+ return squadSlots(s).map((id,i)=>{
+  const o=craftFormation(i,c.role,c.dims),pos=[0,0,0];
+  for(let j=0;j<3;j++)pos[j]=s.pos[j]+fw[j]*o[0]+up[j]*o[1]+rt[j]*o[2];
+  return full?{id,pos,vel:[...(s.vel||[0,0,0])],f:fw.slice(),up:up.slice(),yaw}:{id,pos};
+ });
+}
+function formationSlot(points,q,i){
+ if(points[i]?.id===q.id)return points[i].pos;
+ // A loss in this step may have left a hole or changed slot order.
+ return points.find(p=>p.id===q.id)?.pos;
 }
 // Stage 3 b-3 (2026-12-03; user「爆弾投下とミサイル/魚雷投下、機銃掃射は単機ごとで対艦攻撃(各機の連携は行う)」): on its run each craft of a
 // squadron in pieces releases its stores at their range, strafes when its own guns bear, and drops its bombs as it passes itself — from
 // where it is, at the squadron's one aim point and on the lane it holds in the squadron's pass (that is the working together). The
-// squadron's stores are spent once, when its first craft lets go (s.indM / s.indB: rounds a craft for each station); a craft shot down
-// before its turn takes its share with it. One craft's guns are the squadron's sum over its craft (squadWeaponEnergy is a craft's).
-function craftRelease(w, sys, s, q, t, bombs, aim) {
- if (s.drive) C.syncPowerLossDisabled(s.drive);if (s.disabled || s.drive?.out || !s.ldg?.length) return;
- const key = bombs ? 'indB' : 'indM', at = x => { const o = C.ORDNANCE[x.kind], sp = Math.max(o.speed, bombs ? 0 : len(q.vel)); return {sp, range: o.range || sp * (bombs ? 8 : 20)}; };let ks = s[key];
- if (!ks) { ks = s[key] = s.ldg.map((x, i) => { if (!!x.bomb !== bombs || len(sub(t.pos, q.pos)) > at(x).range) return 0; const k = Math.min(s.ammo[i] || 0, x.salvo); if (!(k > 0)) return 0; s.ammo[i] -= k; return k; }); if (ks.some(k => k > 0)) squadMassK(s); }
- const log = bombs ? s.relB || (s.relB = []) : s.relG || (s.relG = []), dir = norm(sub(t.pos, q.pos));
- ks.forEach((k, i) => { if (!(k > 0)) return;const x = s.ldg[i], {sp, range} = at(x);if (len(sub(t.pos, q.pos)) > range) return;/* out of reach when its turn came (the run timed out): it lets nothing go */
-  w.missiles.push({id: 'm' + (w.nextId++), side: s.side, sys, from: s.home, sq: s.id, target: t.id, n: k, kind: x.kind, tt: x.tt, range, traveled: 0, ion: x.ion, bomb: x.bomb, craft: true, aim: aim || null, pos: [...q.pos], vel: scale(dir, sp), s: sp, top: sp, life: Math.min(bombs ? 8 : 20, range / Math.max(1, sp))});
-  const e = log.find(y => y.kind === x.kind);if (e) e.n += k; else log.push({kind: x.kind, n: k}); });
+// stores follow the slot across formation changes. Losses remove only that craft’s remaining rounds.
+function craftRelease(w,sys,s,q,t,bombs,aim){
+ const log=bombs?(s.relB??=[]):(s.relG??=[]);
+ releaseStores(w,sys,s,q,t,bombs,aim,log);
+ if(bombs&&log.length)s.indB=true;
 }
 // 2026-12-05 C-2 (physics review): a craft's aim as it opens its strafe. As the fleet battle's craft, it starts at AIM_MODEL.start and settles
 // while it holds its fire on a straight course (C.aimAfter); on the map its run is straight from the moment its wing lined up (r.lineAt).
@@ -35643,7 +35926,7 @@ function squadComposite(w, sys, s, t, c, pos, h, vel, n, aimK, inc, dt) {
  (w.craftBeams || (w.craftBeams = [])).push({sys, t: w.time, sq: s.id, to: t.id, n, pos: [...pos], end: add(pos, scale(dir, d))});return true;
 }
 function runCraft(w, sys, s, t, r, aimK, inc, dt = 1) {
- const near = Math.max(3000, t.p.len * .6 + 2200), releaseRange = Math.min(Math.max(3000, t.p.len * .6), ...(s.ldg || []).filter((x, i) => !x.bomb && ((s.ammo[i] || 0) > 0 || s.indM?.[i] > 0)).map(x => C.ORDNANCE[x.kind]?.range || Infinity));let bears = false;
+ const near = Math.max(3000, t.p.len * .6 + 2200), releaseRange = Math.min(Math.max(3000, t.p.len * .6), ...(s.ldg || []).filter((x, i) => !x.bomb && ((s.ammo[i] || 0) > 0)).map(x => C.ORDNANCE[x.kind]?.range || Infinity));let bears = false;
  for (const q of s.ind) { const dd = len(sub(t.pos, q.pos));
   if (!q.rel && dd <= releaseRange && roundsCatch(s, t, q.pos, q.vel)) { q.rel = true; s.fired = true; craftRelease(w, sys, s, q, t, false, aimK); }
   const merged = r.lineReady && !q.shot ? compositeWaits(w, s, t) : null;if (merged && squadComposite(w, sys, s, t, merged, q.pos, q.f, q.vel, 1, aimK, inc, dt)) { q.shot = true;s.runShot = true; }
@@ -35670,22 +35953,39 @@ function indFly(s, goal, speed, dt, join = false) {
  const base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, skimOn = HULLS && s.runOn != null ? HULLS.list.find(x => x.u.id === s.runOn) : null;let ask = 0, jets = 0;
  // Its manoeuvring thrusters get nothing (its tank is empty) but its engines still give thrust: its craft turn by their engines, as the formation does (steer). They flew straight on, away from their carrier, for the two minutes a squadron may take to form up.
  const dry = d?.pw?.fixedFed <= 0 && motion.acc > 0 ? {...d.pw, fixedFed: null} : null;
- const mid = s.pos.slice(), places = join ? new Map(squadPlaces(s).map(q => [q.id, sub(q.pos, s.pos)])) : null, way = join ? (e => len(e) > 1 ? norm(e) : norm(s.h || [1, 0, 0]))(sub(goal, mid)) : null, ahead = join ? Math.max(JOIN.aheadMin, len(s.vel || [0, 0, 0]) * JOIN.aheadS) : 0;
- for (const q of s.ind) { const u = Object.create(d || null);u.id = s.id + '#' + q.id;u.p = ip || {len: 10, cls: {craft: true}};u.pos = q.pos;u.velocity = q.vel;u.yaw = q.yaw;u.att = {f: q.f, up: q.up};if (dry) u.pw = dry;
+ const mid = s.pos.slice(), places = join ? formationPoints(s) : null, way = join ? (e => len(e) > 1 ? norm(e) : norm(s.h || [1, 0, 0]))(sub(goal, mid)) : null, ahead = join ? Math.max(JOIN.aheadMin, len(s.vel || [0, 0, 0]) * JOIN.aheadS) : 0;
+ for (let i=0;i<s.ind.length;i++) { const q=s.ind[i], u = Object.create(d || null);u.id = s.id + '#' + q.id;u.p = ip || {len: 10, cls: {craft: true}};u.pos = q.pos;u.velocity = q.vel;u.yaw = q.yaw;u.att = {f: q.f, up: q.up};if (dry) u.pw = dry;
   const dodge = HULLS ? dest => { const e = sub(dest, u.pos), l = len(e); if (!(l > 1)) return dest; const want = scale(e, 1 / l), got = hullSteer({pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, ops: null, runOn: s.runOn, runSide: s.runSide, side: s.side}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
-  const off = join ? places.get(q.id) || [0, 0, 0] : null, along = join ? dot(sub(sub(q.pos, mid), off), way) : 0;
+  const off = join ? sub(formationSlot(places,q,i)||mid,mid) : null, along = join ? dot(sub(sub(q.pos, mid), off), way) : 0;
   const pace = HULLS ? v => { const me = {pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, runOn: s.runOn, side: s.side};return friendPace(me, HULLS.field ? rockPace(HULLS.field, me, v) : v); } : v => v;
   const r = C.craftFightStep(u, null, q.st, dt, motion, null, dodge, join ? {point: add(add(add(mid, off), way, ahead), s.vel || [0, 0, 0], dt), speed: pace((s.state === 'return' ? Math.max(.08, dot(q.f, way)) : 1)/* 2026-12-27 sent home, it slows off its heading as the formation does (steer): at full speed it came about in a circle of 20 km and burned the fuel for the way */ * Math.min(sqSpeed(s), speed * clamp(1 - along / JOIN.alongM, JOIN.slow, JOIN.fast)))} : {point: s.compAim && !q.shot ? goal/* 2026-12-27 its composite beam waits: its own nose on the ship */ : add(goal, q.lane || [0, 0, 0]), speed: pace(speed)});
   q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
   if (join) { const e = sub(add(add(mid, off), s.vel || [0, 0, 0], dt), q.pos), l = len(e); if (l > 1e-6) q.pos = add(q.pos, e, Math.min(1, JOIN.slide * dt / l)); }
   if (skimOn) { const v = {pos: q.pos, h: q.f.slice(), runSide: s.runSide}, y = v.pos[1]; hullSkim(v, skimOn); if (v.pos !== q.pos) { q.pos = v.pos; if ((q.pos[1] - y) * q.vel[1] < 0) q.vel = [q.vel[0], 0, q.vel[2]]; } }/* as its squadron: never closer to the plating it runs over than RULES.skim (its nose is left as it flew it) */ }
- if (d) { d.maneuver = clamp(ask, 0, 1);d.indTurn = clamp(jets, 0, 1); }squadMean(s);
- if (join) { joinPoint(s);const now = new Map(squadPlaces(s).map(q => [q.id, q.pos]));let far = 0;for (const q of s.ind) far = Math.max(far, len(sub(q.pos, now.get(q.id) || q.pos)));s.indJoin += dt;s.joinFar = far;if (far <= JOIN.near || s.indJoin >= JOIN.maxS) { s.joinEnd = far; indOff(s); s.indQuiet = 0; } }
+ if (d) { d.maneuver = clamp(ask, 0, 1);d.indTurn = clamp(jets, 0, 1); }
+ if(!join){squadMean(s);return;}
+ joinPoint(s);const now=formationPoints(s);let far=0;
+  for(let i=0;i<s.ind.length;i++){
+   const q=s.ind[i];far=Math.max(far,len(sub(q.pos,formationSlot(now,q,i)||q.pos)));
+  }
+ s.indJoin += dt;s.joinFar = far;
+ if (far <= JOIN.near || s.indJoin >= JOIN.maxS) { s.joinEnd = far; indOff(s); s.indQuiet = 0; }
 }
 // A squadron forming up: its point is the point its formation is laid out from (a vee's point is ahead of the middle of its craft), so
 // that nothing moves when it becomes one formation — the middle of its craft, less the middle of the places.
-function joinPoint(s) { squadMean(s);const P = squadPlaces(s);let m = [0, 0, 0];for (const q of P) m = add(m, sub(q.pos, s.pos));s.pos = sub(s.pos, scale(m, 1 / Math.max(1, P.length))); }
-function squadMean(s) { const L = s.ind;if (!L?.length) return;let p = [0, 0, 0], v = [0, 0, 0], f = [0, 0, 0];for (const q of L) { p = add(p, q.pos); v = add(v, q.vel); f = add(f, q.f); } const k = 1 / L.length;s.pos = scale(p, k);s.vel = scale(v, k);s.h = len(v) * k > 1 ? norm(v) : len(f) > 1e-6 ? norm(f) : s.h; }
+function joinPoint(s) {
+ squadMean(s);
+ const P=formationPoints(s),m=[0,0,0];
+ for(const q of P)for(let i=0;i<3;i++)m[i]+=q.pos[i]-s.pos[i];
+ s.pos=sub(s.pos,scale(m,1/Math.max(1,P.length)));
+}
+function squadMean(s) {
+ const L=s.ind;if(!L?.length)return;
+ const p=[0,0,0],v=[0,0,0],f=[0,0,0];
+ for(const q of L)for(let i=0;i<3;i++){p[i]+=q.pos[i];v[i]+=q.vel[i];f[i]+=q.f[i];}
+ const k=1/L.length;
+ s.pos=scale(p,k);s.vel=scale(v,k);s.h=len(v)*k>1?norm(v):len(f)>1e-6?norm(f):s.h;
+}
 // Stage 3 b-3 (2026-12-03; user「編隊→単機は…自然に動かせないか」): a squadron whose fight or run is over, still in the air, does not jump into
 // formation. Its craft fly on, each to its place about the middle of them all (s.indJoin: seconds so far; indFly with join): it aims a
 // little way ahead of that place along the squadron's way to its goal, slower while it is ahead of its place and faster while behind.
@@ -35697,24 +35997,107 @@ const joinHomeM = (home, s) => { const a = s.drive ? C.propulsionMotion(s.drive)
 function indOff(s) { s.ind = null; if (s.drive) s.drive.indTurn = 0; s.indRun = null; s.indJoin = null; s.joinFlown = false; s.flownNow = false; }
 function squadForm(s) { if (!s.ind?.length) { squadRejoin(s); return; } s.indRun = null;s.indJoin = 0;s.indQuiet = 0;leaveRun(s);for (const q of s.ind) { q.st = {}; q.foe = null; } joinPoint(s); }
 function squadRejoin(s) { s.indJoin = null; if (s.drive) s.drive.indTurn = 0;const L = s.ind, sp = L?.length ? L.reduce((n, q) => n + len(q.vel), 0) / L.length : 0;squadMean(s);s.indRun = null;if (sp > 1 && len(s.vel) > 1) s.vel = scale(norm(s.vel), sp);/* the formation goes on at its craft's average speed, along their average way: craft turning every way average to almost no velocity, and the squadron would stop dead (review 2026-12-03) */ s.ind = null; s.indQuiet = 0; }
-function airFight(w, sys, sq, dt) {
+// Keep only ammunition, cooldowns and damage between contacts. Motion and
+// targeting views are local to a step. A slot never becomes a world ship.
+function flightSlot(s,id){
+ const slots=s.flightSlots||(s.flightSlots={});
+ return slots[id]||(slots[id]={ammo:(s.ammo||[]).slice()});
+}
+function stockBySlot(s){
+ if(!s.flightSlots||!s.n)return;
+ const ids=squadSlots(s);
+ for(let i=0;i<s.ammo.length;i++){
+  let left=0;for(const id of ids)left+=flightSlot(s,id).ammo[i]||0;
+  s.ammo[i]=left/ids.length;
+ }
+}
+function flightBody(s,q){
+ const slot=flightSlot(s,q.id),d=s.drive;
+ if(!slot.body){
+  const p=d?.p||craftPowerOf(CRAFT[s.craft]);
+  if(!p)return null;
+  slot.body=C.fleetUnit(s.id+'#'+q.id,s.craft,{...p,cls:{...p.cls,craft:true}},s.side);
+ }
+ const u=slot.body;
+ u.pos=q.pos;u.velocity=q.vel||s.vel;u.yaw=q.yaw;u.att={f:q.f||s.h,up:q.up||[0,1,0]};
+ u.lockWarn=slot.lockWarn;u.lockOff=slot.lockOff;u._slot={s,id:q.id};
+ return u;
+}
+function missileContacts(w,sys,b,inc){
+ let contacts=null,places=null;
+ function addSlot(key){
+  if(!key||typeof key!=='string'||contacts?.has(key))return;
+  const at=key.lastIndexOf('#');if(at<0)return;
+  const s=w.squads.get(key.slice(0,at)),id=Number(key.slice(at+1));
+  if(!s||s.sys!==sys||!(s.n>0)||!['out','return'].includes(s.state))return;
+  let poses=s.ind;
+  if(!poses){places??=new Map();poses=places.get(s)||squadPlaces(s);places.set(s,poses);}
+  const q=poses.find(v=>v.id===id);if(!q)return;
+  const u=flightBody(s,q);if(!u)return;
+  (contacts??=new Map()).set(key,u);inc.set(key,C.combatIncoming());
+ }
+ for(const m of b.missiles)if(m.airTarget){addSlot(m.target);if(m.semiActive||m.seekMode==='passive')addSlot(m.from);}
+ return contacts;
+}
+function airGunVolley(w,view,state,victim,q,body,gate,dt,power,targets,damage){
+ const cycle={state,dt,rand:w.rand,power,shots:0,hits:0,gun:0,ion:0};
+ squadAirRate(view,body,gate,cycle);
+ if(!cycle.hits)return cycle.shots>0;
+ const cid=q.cid??q.id,id=victim.id+'#'+cid;
+ let v=targets.get(id);
+ if(!v){
+  v=flightBody(victim,{id:cid,pos:q.pos,vel:q.velocity||q.vel,f:q.att?.f||q.f,up:q.att?.up||q.up,yaw:q.yaw});
+  if(!v)return false;
+  targets.set(id,v);damage.set(id,C.combatIncoming());
+ }
+ v._slot.hitBy=view.id;
+ const g=cycle.gun*RULES.damage,j=cycle.ion*RULES.damage;
+ C.combatAdd(damage.get(id),v,view.pos,{sf:g+C.COMBAT.ionShield*j,hull:g+C.COMBAT.ionHull*j,ion:j,shot:(g+j)/cycle.hits},null,view.id);
+ return true;
+}
+function finishContacts(w,sys,contacts,inc,dt){
+ const ctx={rand:w.rand,time:w.time,damage:RULES.damage,ev(){},out(){},sunk(){}};
+ for(const [id,u] of contacts){
+  const {s,id:cid,hitBy}=u._slot;delete u._slot;
+  if(!s.n||!squadSlots(s).includes(cid))continue;
+  const slot=flightSlot(s,cid);
+  if(u.lockWarn&&(!slot.lockWarn||slot.lockWarn.at<u.lockWarn.at))slot.lockWarn=u.lockWarn;
+  if(u.lockOff>0)slot.lockOff=Math.max(slot.lockOff||0,u.lockOff);
+  if(!hitBy)continue;
+  C.combatResolve(ctx,u,inc.get(id),dt,C.fleetSystems(u));
+  if(u.out||u.dead)craftDown(w,sys,s,cid,'air',hitBy);
+ }
+}
+function airFight(w,sys,sq,dt,hurt,damage) {
  friendDt = dt;
  const homing = [];for (const s of sq) { if (!s.ind || !(s.state !== 'out' || s.ops || !(s.n > 0))) continue;const home = homeOf(w, s.home);
   if (s.state === 'return' && !s.ops && s.n > 0 && !s.raid && !s.follow && home && !home.dead && home.sys === sys && len(sub(home.pos, s.pos)) > joinHomeM(home, s)) { if (s.indJoin == null) squadForm(s); if (s.ind && !s.joinFlown) indFly(s, home.pos, sqCruise(s), dt, true);/* sent home in this step's wing loop: nothing has flown it yet */ s.joinFlown = false; if (s.ind) homing.push(s); continue; }
   squadRejoin(s); }
- const air = sq.filter(s => s.state === 'out' && s.n > 0 && !s.ops), R2 = AIR_FIGHT.range ** 2, d2 = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; }, near = (s, k) => air.some(e => e.side !== s.side && d2(e.pos, s.pos) <= R2 * k * k);
+ const air = sq.filter(s => s.state === 'out' && s.n > 0 && !s.ops), R2 = Math.max(AIR_FIGHT.range,C.FLEET_AIR.airShot) ** 2, d2 = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; }, near = (s, k) => air.some(e => e.side !== s.side && d2(e.pos, s.pos) <= R2 * k * k);
  let total = 0;for (const s of air) if (s.ind) { const sl = squadSlots(s); if (s.ind.length !== sl.length || s.ind.some((q, i) => q.id !== sl[i])) s.ind = s.ind.filter(q => sl.includes(q.id)); total += s.ind.length; }
- for (const s of air) { const c = CRAFT[s.craft], wing = w.wings.get(s.wing);
+ for (const s of air) { const c = CRAFT[s.craft], wing = sortieWing(w,s);
   if (s.ind && s.indJoin != null) { const fighter = !(s.leave || c.role === 'bomber' || c.role === 'transport' || !(c.aa > 0) || s.disabled || s.drive?.out || ['run', 'egress', 'form'].includes(wing?.phase)); if (fighter && near(s, 1)) { s.indJoin = null; s.indQuiet = 0; s.flownNow = !!s.joinFlown; s.joinFlown = false;/* steerWing has flown its craft this step already: they fight from the next */ for (const q of s.ind) { q.st = {}; q.foe = null; } }/* the enemy is on it again: its craft fight on from where they are */ continue; }
   if (s.ind) { if (s.indRun) continue;/* on an attack run: steerWing flies its craft (indFly) */ if (near(s, AIR_FIGHT.leave)) s.indQuiet = 0; else if ((s.indQuiet = (s.indQuiet || 0) + dt) >= AIR_FIGHT.rejoinS) squadForm(s); continue; }
   if (s.leave/* over the ship it leaves first (overShip) */ || c.role === 'bomber' || c.role === 'transport' || !(c.aa > 0) || s.disabled || s.drive?.out || ['run', 'egress', 'form'].includes(wing?.phase) || total + s.n > RULES.airFightMax || !near(s, 1)) continue;
   squadBreak(w, s);total += s.n; }
  const broken = air.filter(s => s.ind), fighting = broken.filter(s => !s.indRun && s.indJoin == null && !s.flownNow);if (!broken.length && !homing.length) return;
  // the craft as they stand before the step (every one flies and fires on this picture)
- const units = new Map(), unitsOf = s => { let l = units.get(s.id);if (l) return l;const d = s.drive;let ip = null;
+ const units = new Map(), byKey=new Map(), unitsOf = s => { let l = units.get(s.id);if (l) return l;const d = s.drive;let ip = null;
    if (d) { if (d._ipOf !== d.p) { d._ip = Object.create(d.p); d._ip.cls = {...(d.p.cls || {}), craft: true}; d._ipOf = d.p; } ip = d._ip; ip.maxSpeed = sqSpeed(s); ip.accel = C.propulsionMotion(d).acc0; ip.turnRate = sqTurnRate(s); }
-   l = (s.ind || squadPlaces(s)).map(q => { const u = Object.create(d || null); u.id = s.id + '#' + q.id; u.cid = q.id; u.sq = s; u.airBody = airTarget(s,q,dt,w.time); u.p = ip || {len: 10, cls: {craft: true}}; u.pos = q.pos.slice(); u.velocity = q.vel.slice(); u.yaw = q.yaw; u.att = {f: q.f.slice(), up: q.up.slice()}; u.team = s.side; return u; });units.set(s.id, l);return l; };
- const reach2 = (AIR_FIGHT.range * AIR_FIGHT.leave + 1500) ** 2, byKey = new Map(), taken = new Map(), find = foe => { if (!foe) return null; let u = byKey.get(foe.sq + '#' + foe.id); if (u === undefined) { const e = w.squads.get(foe.sq); u = e && air.includes(e) && e.side !== undefined ? unitsOf(e).find(x => x.cid === foe.id) || null : null; byKey.set(foe.sq + '#' + foe.id, u); } return u; };
+   l = (s.ind || squadPlaces(s)).map(q => { const u = Object.create(d || null); u.id = s.id + '#' + q.id; u.cid = q.id; u.sq = s; u.airBody = airTarget(s,q,dt,w.time); u.p = ip || {len: 10, cls: {craft: true}}; u.pos = q.pos.slice(); u.velocity = q.vel.slice(); u.yaw = q.yaw; u.att = {f: q.f.slice(), up: q.up.slice()}; u.team = s.side;
+    const slot=s.flightSlots?.[q.id]||{};u.lock=slot.lock;u.lockWarn=slot.lockWarn;u.heatLock=slot.heatLock;u.mslAt=slot.mslAt;u.lockOff=slot.lockOff;
+    byKey.set(u.id,u);return u; });units.set(s.id, l);return l; };
+ const reach2=(Math.sqrt(R2)*AIR_FIGHT.leave+1500)**2,taken=new Map();
+ function find(foe){
+  if(!foe)return null;
+  const key=foe.sq+'#'+foe.id;
+  if(!byKey.has(key)){
+   const e=w.squads.get(foe.sq);
+   if(e&&air.includes(e)&&e.side!==undefined)unitsOf(e);
+   if(!byKey.has(key))byKey.set(key,null);
+  }
+  return byKey.get(key);
+ }
  for (const s of fighting) for (const q of s.ind) { if (q.foe && !find(q.foe)) q.foe = null; }
  for (const s of fighting) { const pick = w.time - (s.indPick ?? -1e9) >= AIR_FIGHT.every - 1e-9;if (pick) { s.indPick = w.time; for (const q of s.ind) q.foe = null; } }
  for (const s of fighting) for (const q of s.ind) if (q.foe) { const k = q.foe.sq + '#' + q.foe.id; taken.set(k, (taken.get(k) || 0) + 1); }
@@ -35723,22 +36106,48 @@ function airFight(w, sys, sq, dt) {
    let best = null, score = Infinity;for (const u of foes) { const v = Math.sqrt(d2(u.pos, q.pos)) * (1 + AIR_FIGHT.crowd * (taken.get(u.id) || 0)); if (v < score) { score = v; best = u; } }
    if (best) { if (q.st?.foeKey !== best.id) q.st = {foeKey: best.id};/* the same foe again: the fight goes on as it stood (rolls, breaks, circle), as fleetTick keeps u.pass while its target is the same; any other foe starts it afresh */ q.foe = {sq: best.sq.id, id: best.cid}; taken.set(best.id, (taken.get(best.id) || 0) + 1); } } }
  const on = new Map();for (const s of fighting) { const mine = unitsOf(s); s.ind.forEach((q, i) => { if (!q.foe) return; const k = q.foe.sq + '#' + q.foe.id; let l = on.get(k + '|' + s.side); if (!l) on.set(k + '|' + s.side, l = []); l.push(mine[i]); }); }
- const hurt = [];
+ const airBattle={time:w.time,rand:w.rand,units:[...byKey.values()].filter(Boolean),missiles:w.missiles.filter(m=>m.sys===sys&&m.airTarget)};
+ const threats=new Map();
+ for(const m of airBattle.missiles){
+  let group=threats.get(m.target);if(!group)threats.set(m.target,group=[]);group.push(m);
+ }
+
  for (const s of fighting) { const c = CRAFT[s.craft], mine = unitsOf(s), base = squadPropulsion(s, 1, dt), motion = {acc: base.acc, acc0: base.acc0, turn: base.turn, nominalTurn: sqTurnRate(s)}, cruise = sqCruise(s);let ask = 0, jets = 0, fired = null, shots = 0;
-  const rate = (c.aa>0?C.squadFireK(s):0) * squadLaserK(s, 'aa') * (s.weaponPowerK ?? 1) * dt;
+  const rate = (c.aa>0?C.squadFireK(s):0) * squadLaserK(s, 'aa') * (s.weaponPowerK ?? 1);
+  let spent=false;
   s.ind.forEach((q, i) => { const u = mine[i], t = find(q.foe), dodge = HULLS ? dest => { const d = sub(dest, u.pos), l = len(d); if (!(l > 1)) return dest; const want = scale(d, 1 / l), got = hullSteer({pos: u.pos, vel: u.velocity, h: u.att.f, turnW: motion.nominalTurn, turnA: motion.acc0, ops: null, runOn: null, side: s.side}, want, len(u.velocity), dest, l); return got === want ? dest : add(u.pos, got, Math.min(l, 2000)); } : null;
-   const r = t ? C.craftFightStep(u, t, q.st, dt, motion, (on.get(t.id + '|' + s.side) || []).filter(x => x !== u), dodge) : C.craftFightStep(u, null, q.st, dt, motion, null, dodge, {point: add(u.pos, norm(len(u.velocity) > 1 ? u.velocity : u.att.f), 4000), speed: cruise});
+   const slot=flightSlot(s,q.id);
+   if(!s.disabled&&!s.drive?.out&&(s.weaponPowerK??1)>0&&s.ldg?.length){
+    const kinds=s.ldg.map((x,j)=>slot.ammo[j]>=1?x.kind:null).filter(Boolean);
+    const m=C.fleetAirShot(airBattle,u,t,kinds,dt);
+    if(m){
+     const j=s.ldg.findIndex((x,j)=>x.kind===m.kind&&slot.ammo[j]>=1);
+     slot.ammo[j]--;spent=true;
+     const target=byKey.get(m.target);
+     m.sq=s.id;m.airTarget=true;m.targetSquad=target.sq.id;m.targetSlot=target.cid;
+     m.craft=true;adoptRound(w,sys,m);
+    }
+   }
+   const incoming=threats.get(u.id);
+   const ev=incoming||u.lockWarn?C.craftMissileEvade({time:w.time,units:airBattle.units,missiles:incoming},u):null;
+   q.evading=!!ev;
+   if(ev)q.st.barrel=0;
+   const r = t ? C.craftFightStep(u, t, q.st, dt, motion, (on.get(t.id + '|' + s.side) || []).filter(x => x !== u), ev?()=>dodge?dodge(ev):ev:dodge) : C.craftFightStep(u, null, q.st, dt, motion, null, dodge, {point: add(u.pos, norm(len(u.velocity) > 1 ? u.velocity : u.att.f), 4000), speed: cruise});
    q.pos = r.pos;q.vel = r.velocity;q.yaw = r.yaw;q.f = r.att.f;q.up = r.att.up;ask = Math.max(ask, r.need || 0);jets = Math.max(jets, r.jets || 0);
    if (t && rate > 0 && d2(t.pos, u.pos) <= R2) { const view = Object.create(s);view.pos = u.pos;view.h = u.att.f;const gate = squadFireArc(view,t.pos,'aa',Math.sqrt(d2(t.pos,u.pos)));
-    const landed=gate>0?squadAirRate(view,t.airBody,gate):0;
-    if (landed > 0) { hurt.push([t, rate * landed / CRAFT[t.sq.craft].armor, s.id]); fired = t.sq.id; shots++; } }
+    if(gate>0&&airGunVolley(w,view,slot,t.sq,t,t.airBody,gate,dt,rate,hurt,damage)){
+     fired=t.sq.id;shots++;
+    }
+   }
   });
+  if(spent)stockBySlot(s);
   if (fired != null) { s.dogfight = w.time; s.dfFoe = fired; s.indFire = shots / Math.max(1, s.ind.length); s.indFireT = w.time; } if (s.drive) { s.drive.maneuver = clamp(ask, 0, 1);s.drive.indTurn = clamp(jets, 0, 1); }
  }
- // Craft are lost whole, as before (v21.2): what a squadron's craft take adds up (s.hurt), and each craft's worth of it brings one
- // down: the craft that was being shot at as it filled (★ no craft carries its own damage).
- for (const [t, amount, by] of hurt) { const e = t.sq;if (!(e.n > 0)) continue;e.hurt = (e.hurt || 0) + amount * (1 + (w.rand() - .5) * .5);
-  while (e.hurt >= 1 && e.n > 0) { e.hurt -= 1; const id = squadSlots(e).includes(t.cid) ? t.cid : null; craftDown(w, sys, e, id, 'air', by); if (e.ind) { const sl = squadSlots(e); e.ind = e.ind.filter(x => sl.includes(x.id)); } } }
+ for(const u of airBattle.units){
+  if(!u.sq.flightSlots?.[u.cid]&&!u.lockWarn)continue;
+  const slot=flightSlot(u.sq,u.cid);slot.lock=u.lock;slot.lockWarn=u.lockWarn;slot.lockOff=u.lockOff;slot.heatLock=u.heatLock;slot.mslAt=u.mslAt;
+ }
+
  // craft that end the step inside a hull are lost to it
  if (HULLS) for (const s of [...broken, ...homing]) { if (!s.ind) continue;for (const q of s.ind.slice()) for (const x of hullList(q.pos, 30)) { const dx = q.pos[0] - x.u.pos[0], dy = q.pos[1] - x.u.pos[1], dz = q.pos[2] - x.u.pos[2];if (s.indRun && x.u.id === s.runOn || s.leave?.id === x.u.id) continue;/* it rides over the hull it attacks (hullSkim) */if (dx * dx + dy * dy + dz * dz > (x.sh.R + 30) ** 2) continue;const l = hullL(x, q.pos);if (!inHullTB(C.hullTB(x.sh, l, 0), l)) continue;craftDown(w, sys, s, q.id, 'hull', x.u.id);/* takes it off s.ind; the last one ends the list */break; } }
  for (const s of broken) if (s.ind && s.indJoin != null) { if (!s.joinFlown && s.n > 0 && s.ind.length) indFly(s, add(s.pos, norm(s.h || [1, 0, 0]), 5000), Math.max(len(s.vel || [0, 0, 0]), sqCruise(s) * .5), dt, true);/* nothing steered it this step (steerWing does, and says so) */ s.joinFlown = false; }
@@ -35811,7 +36220,7 @@ function fleetRound(w, u, layer = 0) {
  let n = 0;for (const m of builtMouths(u)) n += m.n[1] * (m.r || 1);const e = WING_ROUND.height + WING_ROUND.layer * layer;
  return {c: [c[0], n < -.01 ? y0 - e : y1 + e, c[2]], r: r + WING_ROUND.clear, V: u.velocity || [0, 0, 0]};
 }
-const wingLayer = (w, wing) => { let i = 0;for (const x of w.wings.values()) { if (x === wing) return i % 6;if (x.home === wing.home) i++; }return 0; };
+const wingLayer = (w, wing) => { let i = 0;for (const x of w.wings.values()) { if (x.id === wing.id) return i % 6;if (x.home === wing.home) i++; }return 0; };
 function steerWing(out, goal, hd, dt, tight = 1, fast = false, slow = .08, pace = null, each = null) {
  const right = [-hd[2], 0, hd[0]], vmin = Math.min(pace ?? Infinity, ...out.map(fast ? sqSpeed : sqCruise)), lead = out.reduce((a, b) => (b.slot ?? 0) < (a.slot ?? 0) ? b : a), leadLag = len(sub(goal, lead.pos));/* 2026-12-03 (physics review) behind = further from its place than the leader is from the goal (was: from its place at all, so the whole wing flew 15 % over its speed until it arrived) */
  for (const s of out) { if (s.leave && overShip(s, dt)) continue;if (s.ind && !s.indRun && s.indJoin == null) continue;/* 2026-12-03 its craft are in an air fight, each on its own (airFight) */ const k = s.slot ?? 0, row = Math.ceil(k / 2), sg = k % 2 ? 1 : -1, off = add(scale(hd, -row * 420 * tight), right, sg * row * 520 * tight), own = each?.get(s.id), g = own ? own.goal : add(goal, off), lag = own ? 0 : len(sub(g, s.pos)) - leadLag, vo = own ? own.pace : vmin; if (s.ind) { const join = !s.indRun; indFly(s, g, Math.min(sqSpeed(s), vo * (lag > 1500 ? 1.15 : 1)), dt, join); if (join && s.ind) s.joinFlown = true; continue; }/* on its attack run, or coming back into formation after it or after a fight: craft by craft */ steer(s, g, Math.min(sqSpeed(s), vo * (lag > 1500 ? 1.15 : 1)), dt, true, slow); }/* one behind its place closes at up to 15 % over the wing's speed, within its own top speed */
@@ -35991,8 +36400,8 @@ function airCtlOf(w, u) {
  return {cap, used, borrow: me ? 0 : Math.max(0, used - cap), lent: me ? lent : 0, room: me ? spare : Math.max(0, cap - used) + Math.max(0, spare), flag: flag ? flag.name : null};
 }
 const airCtlRoom = (w, u) => u?.base ? 99/* a base on the ground controls all of its own */ : u ? airCtlOf(w, u).room : 0;
-// The order wings take their carrier's air control in: those with squadrons already out, strikes, then by number.
-function wingPrio(w, a) { return (a.list.some(s => s.state === 'out' || s.state === 'return') ? 0 : 4) + (wingOrder(w, a.wing).type === 'strike' ? 0 : 2) + (a.wing.no || 1) * 1e-3; }
+// Scrambles first, then formations already flying, strikes and the remaining flights.
+function wingPrio(w, a) { if(a.wing.auto?.airMission==='intercept')return -1; return (a.list.some(s => s.state === 'out' || s.state === 'return') ? 0 : 4) + (wingOrder(w, a.wing).type === 'strike' ? 0 : 2) + (a.wing.no || 1) * 1e-3; }
 // A carrier's hatch mouths (Core airMouths, ship-centred); a design without them has one in its belly.
 // 2026-12-27 with vehicles at the lip of some of them (u.hatchGuns), what those leave open (gunMouths): the same list in the same order.
 function mouthsOf(u) { const m = builtMouths(u);return u.hatchGuns?.length ? gunMouths(u, m) : m; }
@@ -36061,6 +36470,12 @@ function deckBoard(w, u, k = 1) {
  let gone = false;for (const b of D.bays) for (const r of b.rows) r.sl.forEach((x, i) => { if (!manned(x)) return;const v = here(x.s);if (!v || !v.ids.has(x.i) || v.up.has(x.i)) { r.sl[i] = 0;gone = true; } else v.up.add(x.i); });if (gone) deckSweep(D);
  const feed = deckRise(u, k);let n = first ? Infinity : Math.floor(Math.max(0, w.time - D.t) * feed + 1e-9);if (!(n > 0)) { if (!(feed > 0)) D.t = Math.max(D.t, w.time);return D; }
  let homing = false, used = 0;const list = [];for (const id of u.squads || []) { const s = w.squads.get(id);if (!s || !(s.n > 0)) continue;if (s.state === 'return' && s.sys === u.sys && !s.raid) homing = true;if (s.state === 'docked' && !lifting(w, s)/* 2026-12-28 what it still has below comes up on its own account (deckLaunch: s.lift.feed) */) { const v = here(id);if (v && v.up.size < s.n) list.push(v); } }
+ // Bring alert fighters up ahead of idle stores and shuttles as places
+ // open. Do not move aircraft already parked or displace a launch in progress.
+ if(list.length>1){
+  const priority=v=>{const m=sortieWing(w,v.s)?.auto?.airMission;return m==='hold'?2:m==='reserve'?1:0;};
+  list.sort((a,b)=>priority(a)-priority(b));
+ }
  if (u.rising?.t > w.time) { const i = list.findIndex(v => v.s.id === u.rising.id);if (i > 0) list.unshift(...list.splice(i, 1)); }/* 2026-12-28 first the one that waits for them to go out */
  // 2026-12-28 a squadron comes up in the bay that will have sent out what stands there soonest: the fewest craft for the lanes of its mouths
  const byLoad = (can, key) => { const l = bi => { const o = deckLay(B, bi, key), n = D.bays[bi].rows.reduce((n, r) => n + r.sl.filter(manned).length, 0);return n / B.bays[bi].mouths.reduce((a, i) => a + mouthLanes(B, bi, i, o, standDims(CRAFT[key])).length * (B.ms[i].r > 0 ? 1 : 0), 1e-6); };return can.map(bi => [bi, l(bi)]).sort((x, y) => x[1] - y[1] || x[0] - y[0]).map(x => x[0]); };
@@ -36095,7 +36510,7 @@ function hatchTakes(u, craft, i) {
 }
 function launchSquad(w, u, s, k = 1) {
  if(s.followParent||s.followSplit)return false;if(u.base)return baseLaunch(w,u,s);
- s.indM=null;s.indB=null;s.relB=null;/* what its craft let go one by one on an earlier sortie's run */
+ s.indB=null;s.relB=null;/* what its craft let go one by one on an earlier sortie's run */
  pastWays(w, u);
  if (hatchShut(u, s.craft)) { s.wait = 'hatch';return false; }/* 2026-12-27 vehicles stand in every hatch it passes */
  if (deckBaysOf(u)) return deckLaunch(w, u, s, k);
@@ -37763,8 +38178,6 @@ function aiStrategic(w, side) {
  // Alliance doctrine: its carriers strike across systems even when it is the stronger.
  if (own && doctrineOf(w, side) && factionBase(sd.faction) === 'rebel') aiRaidWings(w, side, A, P, ctx, main, foeMain);
  }
- // Carriers in battle send their wings: fighters to cover the fleet, bombers at the biggest enemy.
- for (const wing of w.wings.values()) { if (wing.side !== side) continue; const home = homeOf(w, wing.home); if (!home || !alive(home) || !engaged(w, side, home.sys)) { wing.auto = null; continue; } aiWing(w, wing, home); }
 }
 // v26 Raid mode: the raiding groups and the main body.
 function aiRaidMoves(w, side, A, P, ctx, o) {
@@ -37828,60 +38241,231 @@ function aiRaidWings(w, side, A, P, ctx, main, foeMain) {
  }
  void sd;
 }
-// Fighters contest the airspace between the fleets, intercept incoming attack
-// formations and cover outbound strikes. With the air clear they join the attack.
-// Bombers retain the faction's shield-stripping doctrine and close attack runs.
-function aiWing(w, wing, home) {
- if(home?.base){if(wing.order?.type==='auto')baseWing(w,wing,home);return;}
- if(wing.order?.type!=='auto'||wing.raid||wing.recall||!alive(home)||home.sys==null||home.out||home.jump||home.warp)return;
- const sqs=wing.squads.map(id=>w.squads.get(id)).filter(s=>s&&s.n>0&&s.state!=='lost'&&!CRAFT[s.craft]?.stay&&!s.keep),total=sqs.reduce((n,s)=>n+s.n,0),bombers=sqs.reduce((n,s)=>n+(CRAFT[s.craft]?.role==='bomber'?s.n:0),0);
+// A wing remains one player order. For automatic sorties its squadrons may
+// fly different missions, each with its own formation and attack-run state.
+function sortieWing(w,s) {
+ const x=w.wings.get(s.wing);
+ return x?.sections && !x.raid && !x.recall && x.order.type==='auto' ? x.sections[s.section] || x : x;
+}
+function strikeWing(x) { return x?.order?.type==='auto'&&x.sections?.strike || x; }
+function flightParts(x) { return x.sections&&!x.raid&&!x.recall&&x.order.type==='auto' ? Object.values(x.sections) : [x]; }
+function showSorties(x) {
+ const parts=flightParts(x), lead=parts.find(a=>a.nOut)||parts.find(a=>a.auto?.type!=='standby')||parts.find(a=>a.auto?.airMission==='reserve')||parts[0];
+ x.auto=lead.auto;x.phase=lead.phase;x.engaged=lead.engaged;
+ let n=0,c=[0,0,0];
+ for(const a of parts)if(a.nOut&&a.c){n+=a.nOut;c=add(c,a.c,a.nOut);}
+ x.nOut=n;x.c=n?scale(c,1/n):null;
+}
+function setSorties(w,x,groups) {
+ const parts={};
+ for(const [key,{ids,order}] of groups) {
+  const a=x.sections?.[key] || {id:x.id,side:x.side,home:x.home,no:x.no,order:x.order,phase:'docked'};
+  a.squads=ids;a.auto=order;parts[key]=a;
+  for(const id of ids)w.squads.get(id).section=key;
+ }
+ x.sections=parts;showSorties(x);
+}
+const DECK_ALERT = Object.freeze({leadS:35,holdS:8,screenM:15000,reliefFuel:.30,reliefGas:.20});
+// A planning target only. One uncommitted channel per multi-channel
+// carrier lets the next watch launch using ordinary control and hatch rules.
+const watchBudget = cap => cap>1 ? cap-1 : cap;
+// Keep the current escort on station while its replacement clears the
+// hatch and flies out. The ordinary fuel and damage recalls always win.
+function watchRelief(w,watch,spares,assign) {
+ if(!watch.length||!spares.length)return;
+ let next=spares.find(s=>s.state!=='return'&&!s.disabled&&sortieWing(w,s)?.auto?.relieves);
+ let job=next&&watch.find(q=>q.s.id===sortieWing(w,next).auto.relieves);
+ if(!job){
+  next=spares.findLast(s=>s.state==='docked'&&!(s.t>0)&&!s.lift&&!s.disabled&&!s.followParent&&!s.followSplit);
+  if(!next)return;
+  job=watch.find(({s})=>{
+   if(s.state!=='out'||s.ops||s.disabled)return false;
+   const gas=CRAFT[s.craft]?.systems?.laserGasSeconds;
+   return gas>0&&Number.isFinite(s.laserGas)&&s.laserGas<=gas*DECK_ALERT.reliefGas ||
+    s.drive&&C.shipFuelGauge(s.drive)?.share<=DECK_ALERT.reliefFuel;
+  });
+ }
+ if(!job||job.s.state!=='out')return;
+ const {s,order}=job;
+ spares.splice(spares.indexOf(next),1);
+ // Join the outgoing squadron, not the opposite side of its patrol.
+ const arrived=next.state==='out'&&!next.ops&&len(sub(next.pos,s.pos))<=C.FLEET_AIR.handoff;
+ if(arrived){
+  squadSystemsReturn(w,s,'relieved');
+  assign(next,'relief-'+s.id,order);
+ }else{
+  const point=airInterceptPoint(next.pos,{c:s.pos,v:s.vel||[0,0,0]},sqCruise(next));
+  assign(next,'relief-'+s.id,{type:'cap',airMission:order.airMission,relieves:s.id,point,radius:C.FLEET_AIR.handoff*.5});
+ }
+}
+// Returning or rearming squadrons must not displace an active replacement.
+function watchPriority(w,s) {
+ if(s.state==='return'||s.state==='docked'&&s.t>0)return 5;
+ const old=sortieWing(w,s)?.auto;
+ if(old?.relieves&&w.squads.get(old.relieves)?.state==='out')return 2;
+ if(old?.airMission==='strike-escort')return 0;
+ if(old?.airMission==='screen')return 1;
+ return old?.airMission==='intercept'?3:4;
+}
+const deckHold = mission => ({type:'standby',airMission:mission});
+function planFleetAir(w,sys,side,carriers) {
+ const ships=systemUnits(w,sys),friends=ships.filter(u=>u.side===side&&fighting(u));
+ const foes=ships.filter(u=>u.side!==side&&known(w,side,u,2)&&seenFighting(w,side,u));
+ const incoming=[],landing=landerWings(w,sys),aim=airAim(w,side,sys);
+ // A contact crossing the screen or receding does not empty the deck.
+ // Count the approaching craft once for the entire side, not once per ship.
+ for(const enemy of w.wings.values())if(enemy.side!==side)for(const part of flightParts(enemy)){
+  const a=seenWing(w,side,part,sys,true);if(!a)continue;
+  const victim=wingAimedAt(a,friends);if(!victim)continue;
+  const d=len(sub(victim.pos,a.c));
+  if(d<=C.FLEET_AIR.intercept || d/len(a.v)<DECK_ALERT.leadS)
+   incoming.push({a,d,need:Math.ceil(a.n*C.FLEET_AIR.interceptPer)});
+ }
+ incoming.sort((a,b)=>a.d-b.d);
+ const decks=[],strikes=[];
+ for(const [home,wings] of carriers){
+  const attack=[],fighters=[],alerts=[],groups=new Map(),ctl=airCtlOf(w,home);
+  const cap=watchBudget(ctl.cap);
+  // Do not schedule new sorties against a borrowed channel or one in
+  // use by a returning squadron. A lift already counts in ctl.used.
+  let freeNow=Math.max(0,Math.min(ctl.room,ctl.cap-ctl.used-ctl.lent));
+  const margin=ctl.cap-cap;
+  const canTask=s=>s.state==='out'||lifting(w,s)||freeNow>margin;
+  function assign(s,key,order) {
+   if(order.type!=='standby'&&s.state==='docked'&&!lifting(w,s)){
+    if(freeNow>(order.relieves?0:margin))freeNow--;
+    else {key='hold';order=deckHold('hold');}
+   }
+   const m=groups.get(s.wing);
+   if(!m.has(key))m.set(key,{ids:[],order});
+   m.get(key).ids.push(s.id);
+  }
+  for(const x of wings){
+   groups.set(x.id,new Map());
+   const bombers=[];
+   for(const id of x.squads){
+    const s=w.squads.get(id);if(!s)continue;
+    const c=CRAFT[s.craft];
+    if(!c||c.stay||c.role==='transport'||s.keep||s.landing||s.follow||s.raid||s.sys!==sys||!(s.n>0)||s.state==='lost'){
+     assign(s,'hold',deckHold('hold'));continue;
+    }
+    if(c.role==='interceptor'||c.duty==='interceptor')alerts.push(s);
+    else if(c.role==='bomber'||c.duty==='heavy'||aim?.all)bombers.push(s);
+    else fighters.push(s);
+   }
+   if(!bombers.length)continue;
+   const strike=x.sections?.strike || {id:x.id,no:x.no,auto:null,phase:'docked'};
+   const before=strike.auto?.target;
+   strikeMission(w,strike,home,bombers,ships,foes);
+   if(before&&before!==strike.auto?.target){
+    strike.attackRun=null;strike.phase='go';
+    for(const s of bombers){leaveRun(s);s.strafeT=null;}
+   }
+   const o=strike.auto,t=o?.type==='strike'&&w.units.get(o.target);
+   for(const s of bombers){
+    if(t&&(s.state==='out'||s.state==='docked'&&!(s.t>0)&&len(sub(t.pos,home.pos))<=Math.min(STRIKE_REACH.wait,squadReachM(s))))attack.push({s,o,x});
+    else assign(s,'hold',deckHold('hold'));
+   }
+  }
+  // Count control in squadrons. Protect a scramble slot, then fit the
+  // strike, its escort and the screen before adding more attack squadrons.
+  fighters.sort((a,b)=>watchPriority(w,a)-watchPriority(w,b));
+  const n=fighters.length, hasAlert=alerts.length>0||n>1||n===1&&attack.length>0;
+  const slots=cap-(hasAlert&&cap>1?1:0);
+  const patrol=n-(alerts.length||n<2?0:1);
+  let count=Math.min(attack.length,slots);
+  while(count>1){
+   const pairs=aim?.guard?0:Math.min(patrol,Math.ceil(count*C.FLEET_AIR.escortShare));
+   if(count+pairs+(patrol>pairs?1:0)<=slots)break;
+   count--;
+  }
+  // Replacements cannot displace a flight already on its run.
+  const prior=q=>q.s.state==='out'?0:lifting(w,q.s)?1:2;
+  attack.sort((a,b)=>prior(a)-prior(b));
+  const own=[];
+  for(let i=0;i<attack.length;i++){
+   const {s,o,x}=attack[i];
+   if(i>=count){assign(s,'hold',deckHold('hold'));continue;}
+   assign(s,'strike',o);
+   if(!own.includes(x))own.push(x);
+  }
+  strikes.push(...own);
+  decks.push({home,wings,groups,assign,canTask,fighters,alerts,own,slots:slots-count,count,cap});
+ }
+ // Several escorts may carry just one fighter squadron each. Distribute
+ // their patrols across the fleet rather than emptying every small deck.
+ const singles=decks.filter(d=>!d.count&&!d.alerts.length&&d.fighters.length===1);
+ for(let i=1;i<singles.length;i+=2)singles[i].alerts.push(singles[i].fighters.pop());
+ const escorted=new Set(decks.filter(d=>d.own.length&&d.slots&&d.fighters.length).map(d=>d.own[0].id)),covered=new Set();
+ for(const x of w.wings.values())if(x.side===side&&x.order?.type==='strike'&&!x.recall&&wingAirInfo(w,x,sys))strikes.push(x);
+ for(const {home,wings,groups,assign,canTask,fighters,alerts,own,slots,count,cap} of decks){
+  const target=foes.reduce((best,t)=>{const p=seenAt(w,side,t)||t.pos,d=len(sub(p,home.pos));return !best||d<best.d?{p,d}:best;},null);
+  const point=target?add(home.pos,sub(target.p,home.pos),.5):home.pos.slice();
+  // Escort a specific strike from launch, even before its first aircraft
+  // clears the hatch. A screen holds the midpoint instead of chasing ships.
+  let free=slots;
+  const watch=[];
+  function onWatch(s,key,order){assign(s,key,order);watch.push({s,order});}
+  const guardSlot=!alerts.length&&fighters.length>1?1:0;
+  if(!aim?.guard&&free>0&&fighters.length){
+   const lead=own[0]||strikes.find(x=>!escorted.has(x.id));
+   if(lead){
+    const k=Math.min(free,Math.ceil(Math.max(1,count)*C.FLEET_AIR.escortShare),Math.max(1,fighters.length-1));
+    for(const s of fighters.splice(0,k))onWatch(s,'escort',{type:'escort',target:home.id,escortWing:lead.id,airMission:'strike-escort'});
+    escorted.add(lead.id);free-=k;
+   }
+  }
+  const keep=alerts.length?0:Math.max(guardSlot,Math.floor(fighters.length*C.FLEET_AIR.reserveShare));
+  const screen=fighters.splice(0,Math.max(0,Math.min(free,fighters.length-keep)));
+  let room=cap-count-(slots-free)-screen.length;
+  for(const s of screen){
+   const lander=landing.find(a=>a.side!==side&&landersSeen(w,side,a));
+   const p=lander&&landerMeet(lander,home.pos,sqCruise(s));
+   if(p){assign(s,'landers',{type:'cap',point:p,radius:24000,airMission:'landers',airTarget:lander.id});continue;}
+   const convoy=landing.find(a=>a.side===side&&!covered.has(a.id));
+   const meet=convoy&&landerMeet(convoy,home.pos,sqCruise(s));
+   if(meet){covered.add(convoy.id);assign(s,'convoy',{type:'cap',point:meet,radius:12000,convoy:convoy.id,airMission:'landers-escort'});}
+   else onWatch(s,'screen',{type:'cap',point:aim?.guard?home.pos.slice():point,radius:DECK_ALERT.screenM,airMission:'screen'});
+  }
+  const spares=[];
+  // The closest inbound track gets a bounded response. A short hold keeps
+  // an airborne interceptor from being recalled at the first crossing.
+  for(const s of alerts.concat(fighters)){
+   const old=sortieWing(w,s)?.auto;
+   const ready=room>0&&canTask(s)&&!old?.relieves&&(s.state==='out'||s.state==='docked'&&!(s.t>0));
+   const threat=ready&&incoming.find(t=>t.need>0);
+   if(threat){
+    const a=threat.a;threat.need-=s.n;room--;
+    assign(s,'alert-'+a.wing.id,{type:'cap',point:airInterceptPoint(s.state==='out'?s.pos:home.pos,a,sqCruise(s)),radius:24000,airMission:'intercept',airTarget:a.wing.id,until:w.time+DECK_ALERT.holdS});
+   }else if(old?.airMission==='intercept'&&s.state==='out'&&old.until>w.time){assign(s,'alert-'+old.airTarget,old);room--;}
+   else if(CRAFT[s.craft].role==='interceptor')assign(s,'reserve',deckHold('reserve'));
+   else spares.push(s);
+  }
+  if(airCtlCap(w,home)>1)watchRelief(w,watch,spares,assign);
+  for(const s of spares)assign(s,'reserve',deckHold('reserve'));
+  for(const x of wings)if(groups.get(x.id).size)setSorties(w,x,groups.get(x.id));
+ }
+}
+
+// Retain shield stripping and the approach selected by the strike doctrine.
+function strikeMission(w,wing,home,sqs,ships,contacts) {
  // 2026-12-27 Only the enemies the side has found, by what it can tell of them (it chose among all, by their true size, fields and state).
- const S=home.side,lenOf=u=>contactStage(w,S,u)>=4?u.p.len||0:0,at=u=>seenAt(w,S,u)||u.pos,approachTo=t=>contactStage(w,S,t)>=5?weakestApproach(t):'bow'/* where its point defence is thin shows once it is identified */;
- if(!total)return;const ships=systemUnits(w,home.sys),spare=w.siege?.base&&!sqs.some(s=>s.ldg?.some(x=>x.ion&&x.n>0))?beltSpared(w,S):null/* 2026-12-30 */,foes=ships.filter(u=>u.side!==S&&u!==spare&&known(w,S,u,2)&&seenFighting(w,S,u)).sort((a,b)=>lenOf(b)-lenOf(a));
+ const S=home.side,lenOf=u=>contactStage(w,S,u)>=4?u.p.len||0:0,approachTo=t=>contactStage(w,S,t)>=5?weakestApproach(t):'bow'/* where its point defence is thin shows once it is identified */;
+ const spare=w.siege?.base&&!sqs.some(s=>s.ldg?.some(x=>x.ion&&x.n>0))?beltSpared(w,S):null/* 2026-12-30 */,foes=contacts.filter(u=>u!==spare).sort((a,b)=>lenOf(b)-lenOf(a));
  const cur=wing.auto,D=doctrineOf(w,home.side);let ct=cur?.type==='strike'?foes.find(u=>u.id===cur.target):null;
  // Finish the pass and clear its hull before answering a new interception.
  // (its own crews see the ship they are over, whether or not their fleet still holds it)
  if(cur?.type==='strike'&&['run','egress'].includes(wing.phase)&&fighting(ships.find(u=>u.id===cur.target)))return;
  const every=foes.slice();{const live=foes.filter(u=>!(contactStage(w,S,u)>=5&&C.fleetLoss(u).neutral));if(live.length&&live.length<foes.length){foes.splice(0,foes.length,...live);if(!live.includes(ct))ct=null;}}/* 2026-12-27 a ship already 無力化 is left for one that can still fight, as in the fleet battle */
- const set=o=>{wing.auto=o;if(cur?.type==='strike'&&(o.type!=='strike'||o.target!==cur.target)){wing.attackRun=null;if(['go','run','egress'].includes(wing.phase))wing.phase=o.type==='strike'?'go':'on';for(const s of sqs){leaveRun(s);s.strafeT=null;}}};
- // 2026-12-28 what an action card has the craft go for (airAim): one ship for all of them, from every side; or the fighters kept before the ships
- const aim=airAim(w,S,home.sys),mark=aim?.target!=null?foes.find(u=>u.id===aim.target):null,side0=aim?.sides?Object.keys(APPROACH)[wing.no%4]:null,go=()=>{if(cur?.type==='strike'&&cur.target===mark.id)return true;set({type:'strike',target:mark.id,approach:side0||approachTo(mark),airMission:'strike'});return true;};
- const duty=['interceptor','heavy'].find(k=>sqs.reduce((n,s)=>n+(CRAFT[s.craft]?.duty===k?s.n:0),0)>=total*.5)/* 2026-12-27 the use the player chose for its craft */;
- if(bombers<total*.5){
-  const self=wingAirInfo(w,wing,home.sys),from=self?.c||home.pos,speed=Math.min(...sqs.map(sqCruise)),friends=ships.filter(u=>u.side===home.side&&fighting(u)),enemies=[],strikes=[],committed=new Map(),escorted=new Set();
-  for(const other of w.wings.values()){if(other===wing)continue;const a=other.side===wing.side?wingAirInfo(w,other,home.sys):seenWing(w,S,other,home.sys);if(!a)continue;
-   if(other.side===wing.side){const order=wingOrder(w,other);if(order.type==='strike'&&!other.recall&&other.phase!=='egress')strikes.push(a);if(other.order?.type==='auto'){if(other.auto?.airTarget)committed.set(other.auto.airTarget,(committed.get(other.auto.airTarget)||0)+a.n);if(other.auto?.escortWing)escorted.add(other.auto.escortWing);if(other.auto?.convoy)escorted.add(other.auto.convoy);}}
-   else enemies.push(a);
-  }
-  // 2026-12-28 The landing craft of the enemy on their way to the planet are met there, if the wing can still get to them; ours are flown with once enemy craft are about.
-  const landing=landerWings(w,home.sys);
-  // The defender meets the incoming formation before it reaches the defended
-  // hull. Nearby fighters harassing our attack wing also take priority.
-  let threat=null,best=-Infinity;
-  for(const a of enemies){const eo=sensorsOn(w)?null:wingOrder(w,a.wing),victim=eo?(eo.type==='strike'&&w.units.get(eo.target)?.side===wing.side?w.units.get(eo.target):null):wingAimedAt(a,friends)/* 2026-12-27 by the way it flies; it read the enemy wing's orders, as it still does with the sensor rules off */,shipDist=victim?len(sub(a.c,victim.pos)):Math.min(...friends.map(u=>len(sub(a.c,u.pos)))),toward=!!victim&&(!eo||dot(a.v,sub(victim.pos,a.c))>0),inbound=!!victim&&!(eo&&a.wing.phase==='egress')&&(shipDist<45000||toward&&shipDist/Math.max(500,len(a.v))<35),cover=strikes.some(x=>len(sub(x.c,a.c))<18000),urgent=inbound||shipDist<12000||cover;
-   if(!urgent)continue;
-   const rank=(inbound?5:cover?4:2)*(1+a.bombers/a.n*.5)/(1+len(sub(a.c,from))/24000)/(1+(committed.get(a.wing.id)||0)/Math.max(4,a.n));if(rank>best){best=rank;threat=a;}
-  }
-  let meet=null;for(const g of landing){if(g.side===S||!landersSeen(w,S,g))continue;const p=landerMeet(g,from,Math.min(...sqs.map(sqSpeed)));if(!p)continue;const rank=6*1.5/(1+len(sub(p,from))/24000)/(1+(committed.get(g.id)||0)/Math.max(4,g.n));if(rank>best){best=rank;threat=g;meet=p;}}
-  if(meet){set({type:'cap',point:meet,radius:24000,airMission:'landers',airTarget:threat.id});return;}
-  if(threat){set({type:'cap',point:airInterceptPoint(from,threat,speed),radius:24000,airMission:'intercept',airTarget:threat.wing.id});return;}
-  if(aim?.guard){set({type:'escort',target:home.id,airMission:'cap'});return;}if(mark&&aim.all&&go())return;
-  // ヘビー・ファイター goes for the ships once nothing presses; インターセプター stays for what comes in: no escort of strikes, no attack on ships.
-  if(duty==='heavy'&&(ct||foes.length)){const t=ct&&fighting(ct)?ct:foes.slice().sort((a,b)=>len(sub(a.pos,from))-len(sub(b.pos,from)))[0];set({type:'strike',target:t.id,approach:t===ct&&cur.approach||weakestApproach(t),airMission:'strike'});return;}
-  // One escort per outbound strike is enough until an enemy actually contests
-  // it; spare fighter wings can sweep ahead or attack a ship themselves.
-  const convoy=enemies.length&&duty!=='interceptor'?landing.find(g=>g.side===S&&!escorted.has(g.id)&&landerMeet(g,from,speed)):null;if(convoy){set({type:'cap',point:landerMeet(convoy,from,speed),radius:12000,airMission:'landers-escort',convoy:convoy.id/* the landing craft are no wing of its own */});return;}
-  const escort=strikes.filter(a=>!escorted.has(a.wing.id)).sort((a,b)=>(b.bombers/b.n-a.bombers/a.n)||len(sub(a.c,from))-len(sub(b.c,from)))[0];
-  if(escort&&duty!=='interceptor'){set({type:'escort',target:home.id,escortWing:escort.wing.id,airMission:'strike-escort'});return;}
-  if(enemies.length){const enemy=enemies.sort((a,b)=>len(sub(a.c,from))-len(sub(b.c,from)))[0];set({type:'cap',point:airInterceptPoint(from,enemy,speed),radius:24000,airMission:'superiority',airTarget:enemy.wing.id});return;}
-  if(duty==='interceptor'){set({type:'escort',target:home.id});return;}
-  if(ct&&fighting(ct)){set({...cur,airMission:'strike'});return;}
-  const target=foes.slice().sort((a,b)=>len(sub(at(a),from))-len(sub(at(b),from)))[0];set(target?{type:'strike',target:target.id,approach:approachTo(target),airMission:'strike'}:{type:'escort',target:home.id});return;
- }
  if(!foes.length){wing.auto=null;return;}
- if(mark&&go())return;
+ const aim=airAim(w,S,home.sys),mark=aim?.target!=null&&foes.find(u=>u.id===aim.target);
+ if(mark){
+  if(cur?.type!=='strike'||cur.target!==mark.id)wing.auto={type:'strike',target:mark.id,
+   approach:aim.sides?Object.keys(APPROACH)[wing.no%4]:approachTo(mark),airMission:'strike'};
+  return;
+ }
  // Rebel doctrine: bombers wait over the fleet for a target whose shields are
- // down (the largest such), then go in; the even-numbered fighter wings with them.
+ // down (the largest such), then go in.
  if (D) {
   // A strike already flying goes on, unless the target's shields came back up
   // before the bombers got there; then they pick again or fall back.
@@ -37898,7 +38482,22 @@ function aiWing(w, wing, home) {
 }
 // Refresh every side's automatic wings at tactical cadence, including standard
 // doctrine and player fleets. Explicit wing missions remain the player's orders.
-function doctrineWings(w, sys) { for (const wing of w.wings.values()) { if(wing.order?.type!=='auto')continue;const home=homeOf(w,wing.home);if(!home||!alive(home)||home.sys!==sys)continue;if(!engaged(w,wing.side,sys)){wing.auto=null;continue;}/* 2026-12-28 no patrol goes up for an enemy nobody has found */aiWing(w,wing,home); } }
+function doctrineWings(w,sys,only=null) {
+ const sides=new Map();
+ for(const x of w.wings.values()){
+  if(x.order?.type!=='auto'||x.raid||x.recall||only!=null&&x.side!==only)continue;
+  const home=homeOf(w,x.home);if(!home||home.sys!==sys)continue;
+  if(!alive(home)||home.out||home.jump||home.warp||!engaged(w,x.side,sys)){x.auto=null;x.sections=null;continue;}
+  if(home.base){baseWing(w,x,home);continue;}
+  if(!sides.has(x.side))sides.set(x.side,new Map());
+  const decks=sides.get(x.side);if(!decks.has(home))decks.set(home,[]);
+  decks.get(home).push(x);
+ }
+ for(const [side,decks] of sides)planFleetAir(w,sys,side,decks);
+}
+function aiWing(w,wing,home) {
+ if(home&&wing.order?.type==='auto')doctrineWings(w,home.sys,wing.side);
+}
 function weakestApproach(t) { return Object.keys(APPROACH).sort((a, b) => pdToward(t, add(t.pos, shipToWorld(t, scale(APPROACH[a], 9000)))) - pdToward(t, add(t.pos, shipToWorld(t, scale(APPROACH[b], 9000)))))[0]; }
 
 // A laser already emitted must finish spending its own store after a local
@@ -38093,6 +38692,7 @@ function orderWing(w, id, o) {
  if (o.type === 'strike' && (!target || !alive(target) || target.side===wing.side || !home || target.sys!==home.sys || target.sys==null)) return false;
  if (o.type === 'escort' && (!target || !alive(target) || target.side!==wing.side || !home || target.sys!==home.sys || target.sys==null)) return false;
  if (o.type === 'cap' && (!Array.isArray(o.point) || o.point.length!==3 || !o.point.every(Number.isFinite) || o.radius!=null&&(!(o.radius>0)||!Number.isFinite(o.radius)))) return false;
+ wing.auto=null;wing.sections=null;
  wing.order = {...o,...(o.type==='strike'?{approach:APPROACH[o.approach]?o.approach:'bow'}:{}),...(o.type==='cap'?{point:o.point.slice(),radius:o.radius??15000}:{})};wing.attackRun=null;wing.egress=null;
  for(const sid of wing.squads){const s=w.squads.get(sid);if(!s)continue;s.strafeT=null;leaveRun(s);s.dogfight=null;s.dfFoe=null;if(o.type==='standby'&&s.state==='out')s.state='return';}
  if (o.type === 'standby') wing.phase=wing.squads.some(id=>w.squads.get(id)?.state==='return')?'return':'docked';
@@ -38162,6 +38762,14 @@ function followDepartingCarrier(w,u,from,dest){
   if(!outside.length){dockSquad(w,s,u);continue;}
   if(outside.length<slots.length){
    const child={...s,id:'s'+w.nextId++,name:s.name+'（離脱隊）',n:outside.length,n0:outside.length,slots:outside.slice(),pos:s.pos.slice(),h:s.h.slice(),vel:(s.vel||[0,0,0]).slice(),ammo:s.ammo?.slice(),ldg:s.ldg?.map(x=>({...x})),load:s.load?.map(x=>({...x})),followParent:s.id,kills:0,dmg:0,lostN:0,rep:0,downs:[],crewLost:0,pilotSurvived:0};
+   if(s.flightSlots){
+    child.flightSlots={};
+    for(const id of outside)if(s.flightSlots[id]){
+     const slot=child.flightSlots[id]=s.flightSlots[id];delete s.flightSlots[id];
+     if(slot.body)slot.body.id=child.id+'#'+id;
+    }
+    stockBySlot(child);
+   }
    const out=new Set(outside);s.slots=slots.filter(id=>!out.has(id));s.n=s.slots.length;s.n0=Math.max(s.n,(s.n0||slots.length)-child.n0);s.followSplit=child.id;dockSquad(w,s,u);
    w.squads.set(child.id,child);u.squads.push(child.id);w.wings.get(s.wing)?.squads.push(child.id);followCarrier(w,child,from,dest);
   }else followCarrier(w,s,from,dest);
