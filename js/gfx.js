@@ -1925,6 +1925,12 @@ void main(){
 const GROUND_SHADOWS = 5, GROUND_PERIOD = 4096;
 // 2026-12-25 The worlds seen from low down, by the kind of planet (FS_PLANET's PK) ★ all of it: the haze over the horizon, the sky overhead, the two colours of the ground, the water and how much of the ground it takes (0 none), what glows.
 // Coruscant's is the deck of the vehicles' trial, as it was.
+// Light scattered above the capital, fading into the regular night sky beyond the city.
+const capitalGlow = uv => {
+  if (!landS?.lothal || !uv) return [0, 0, 0];
+  const k = 1 - landStep(3700, 8100, Math.hypot(uv[0] - landS.lothal[0], uv[1] - landS.lothal[1]));
+  return [.185 * k, .385 * k, .81 * k];
+};
 const CITY_GLOW = [.085, .062, .055]/* what the lamps give the air over the city at night */, GROUND_FAR = 262144, WORLD_GROUND = [
   {city: 1}/* mist: the way (m) over which the haze low over the ground leaves a third to be seen ★ */, {mist: 17000, g: [[.17, .25, .11], [.33, .33, .19]], sea: [.05, .17, .27, .44]}, {mist: 17000, g: [[.18, .27, .11], [.36, .34, .20]], sea: [.05, .17, .28, .47]},
   {g: [[.86, .72, .55], [.66, .46, .33]], haze: [.90, .75, .57], zen: [.42, .36, .46]}, {mist: 19000, g: [[.84, .89, .95], [.60, .70, .81]], haze: [.78, .86, .94], zen: [.22, .40, .72]},
@@ -1990,7 +1996,55 @@ const CITY_TOWERS = [
   {name: 'revetment', flat: .5, hold: [[.42, .5, .47], [.69, .5, .33], [1, .47, .19]]},
   {name: 'railway', flat: .1, hold: [[1, .5, .45, false, .59], [.59, .019, .2]]},
   {name: 'relay', flat: 1, hold: [[.21, .5, .5], [.59, .23, .21], [.775, .16, .15], [1, .08, .15]]},
-  {name: 'serviceHall', flat: .8, hold: [[.18, .5, .5], [.68, .44, .4], [.87, .36, .3], [1, .22, .13]]}];
+  {name: 'serviceHall', flat: .8, hold: [[.18, .5, .5], [.68, .44, .4], [.87, .36, .3], [1, .22, .13]]},
+  // Lothal. Capital City and the Imperial airfield.
+  {name: 'imperialDome', flat: 1, hold: [
+    [.058, .29, .29, true], [.128, .248, .248, true], [.349, .216, .216, true], [.358, .268, .268, true, .26],
+    ...[.161, .234, .307].map(y => [y + .033, .472, .472, true, y - .004]),
+    ...Array.from({length: 8}, (_, i) => {
+      const a = (i + .5) * Math.PI / 4;
+      return [.371, .053, .031, false, 0, .363 * Math.cos(a), .363 * Math.sin(a), -a];
+    }),
+    [.379, .431, .431, true, .352], [.449, .498, .498, true, .379], [.518, .479, .479, true, .449],
+    [.558, .294, .294, true, .518], [.58, .406, .406, true, .558],
+    ...cityStack(true, [[.642, .47], [.717, .437], [.776, .4], [.836, .354], [.895, .302],
+      [.938, .24], [.973, .179], [.991, .117], [1, .065]]).map(s => [...s, .58])]},
+  {name: 'pencil', flat: 1, hold: cityStack(true, [[.096, .487], [.171, .451], [.56, .425], [.832, .414], [.919, .305], [.978, .243], [1, .145]])},
+  {name: 'flared', flat: 1, hold: [[.114, .49, .49, true], [.316, .438, .438, true], [.696, .392, .392, true],
+    [.846, .422, .422, true, .696], [1, .476, .476, true, .846]]},
+  {name: 'spire', flat: 1, hold: cityStack(true, [[.156, .469], [.308, .392], [.499, .353], [.651, .319], [.747, .268], [.865, .194], [.93, .131], [1, .06]])},
+  {name: 'terrace', flat: 1, hold: cityStack(true, [[.16, .492], [.465, .47], [.738, .452], [.857, .391], [.89, .338], [.97, .298], [1, .21]])},
+  {name: 'civicDome', flat: 1, hold: cityStack(true, [[.211, .497], [.434, .485], [.6, .473], [.706, .449], [.812, .405], [.883, .342], [.949, .269], [.976, .185], [1, .111]])},
+  {name: 'flightStrip', flat: .375, hold: [[1, .5, .5]]},
+  {name: 'flightControl', flat: 1, hold: [
+    [.092, .46, .46, true], [.16, .37, .37, true], [.3, .264, .264, true], [.52, .195, .195, true],
+    ...Array.from({length: 4}, (_, k) => {
+      const a = Math.PI * k / 2 + Math.PI / 4;
+      return [.544, .084, .057, false, .104, .23 * Math.cos(a), -.23 * Math.sin(a), a];
+    }),
+    [.595, .289, .289, true, .50], [.72, .384, .384, true, .595], [.78, .257, .257, true, .72],
+    [.838, .17, .17, true, .78], [1, .014, .014, true, .838],
+    [.91, .01, .01, true, .838, .152, 0]]},
+  {name: 'flightHangar', flat: .6, hold: [[.74, .5, .295, false, 0, 0, -.205],
+    ...[-1, 1].map(s => [.74, .077, .22, false, 0, s * .423, .28]),
+    [.86, .465, .47, false, .69], [1, .27, .27, false, .86]]},
+  {name: 'blastWall', flat: .04, hold: [[.29, .5, .5], [1, .5, .26]]},
+  {name: 'gatePost', flat: 1, hold: [[.31, .5, .5], [.64, .36, .36], [.88, .42, .42], [1, .096, .096]]},
+  {name: 'flightStores', flat: .64, hold: [[.54, .5, .5], [1, .29, .47, false, .54, -.19, 0]]},
+  {name: 'stripLight', flat: .58, hold: [[.48, .5, .5], [1, .43, .42]]},
+  {name: 'parkedFighter', flat: 6.7 / 7, hold: [
+    [.667, .206, .206, true, .337], [.553, .061, .465, false, .45],
+    ...[-1, 1].flatMap(s => [[.21,.335,.024,false,0,0,.476*s],[.79,.5,.024,false,.21,0,.476*s],[1,.335,.024,false,.79,0,.476*s]])].map(([top, a, b, round, low, x, z]) => {
+      const k = .24 / 9.06; return [k+(1-k)*top, a, b, round, k+(1-k)*low, x, z];
+    })},
+  {name: 'parkedShuttle', flat: 15 / 21, hold: [
+    [.304,.348,.276,false,.076,-.123,0], [.281,.183,.15,false,.062,.317,0],
+    [.078,.054,.037,false,0,.281,0], [.64,.197,.033,false,.304,-.183,0], [1,.112,.026,false,.64,-.27,0],
+    ...[-1,1].flatMap(s => [[.107,.079,.036,false,0,-.236,.162*s],[.269,.294,.124,false,.103,-.153,.337*s],
+      [.521,.192,.076,false,.269,-.151,.402*s],[.84,.12,.071,false,.521,-.207,.312*s]])].map(([top, a, b, round, low, x, z]) => {
+      const k = .24 / 22.53; return [k+(1-k)*top, a, b, round, k+(1-k)*low, x, z];
+    })},
+  {name: 'stoneSpire', flat: 1, hold: cityStack(true, [[.18, .5], [.27, .45], [.66, .384], [.9, .257], [1, .145]])}];
 // The plans of works: first … first + plans − 1 districts of platforms, halls, tanks and yards; belt: a conveyor from end to end with heaps beside it; heaps; racks: pipes and crates between four towers; none: nothing.
 const WORKS = Object.freeze({first: 8, plans: 5, belt: 14, heaps: 15, none: 16, racks: 17});
 // A lot of one: {x0, z0, x1, z1, h, top: [], form, solid: what is solid of it, boxes {x0, z0, x1, z1, h, low} and upright drums {cx, cz, r, h, low}; pipes: [{r, p: the corners of its way}], and what its form needs}.
@@ -2029,13 +2083,20 @@ const side1 = r => r() < .5 ? -1 : 1;
 // cityLand: 0 while the city's functions speak of a world that is all city, else the kind of world whose towns they speak of (cityWorld; the flight and the renderer say it before they ask).
 const TOWN = Object.freeze({cell: 26000, share: .8, least: 2300, most: 7400, rim: 1.3/* its levelled ground goes over into the land by here, in radii */, edge: 780/* m: no square's middle is nearer to the edge */, tries: 9, see: 30000}), townsKept = new Map(), squaresKept = new Map(); let cityLand = 0, towns = townsKept, townSquares = squaresKept/* of the land in use (landUse) */;
 // Whether there are towns on a world: by its kind, or because its map has works (Core CLIMATES: works, the shares of its towns' trades).
-const townsOn = kind => !!LAND.kinds[kind] && (!!LAND.kinds[kind].towns || landS?.kind === kind && !!(landS.W.works || landS.archive));
+const townsOn = kind => !!LAND.kinds[kind] && (!!LAND.kinds[kind].towns || landS?.kind === kind && !!(landS.W.works || landS.archive || landS.lothal));
 function cityWorld(kind) { const k = townsOn(kind) ? kind : 0; if (k !== cityLand) { cityLand = k; townSquares.clear(); } return kind === 0 || k > 0; }
 // The colour of the ground a town with works stands on, for its heaps.
-const townSoil = (kind, t) => !t?.trade ? [.2, .15, .12] : t.soil || (t.soil = (c => c[2].map((x, m) => (x + c[0][m]) / 2))(landLook(kind, t.u, t.v).c));
+const townSoil = (kind, t) => t?.lothal ? [.465, .49, .55] : !t?.trade ? [.2, .15, .12] : t.soil || (t.soil = (c => c[2].map((x, m) => (x + c[0][m]) / 2))(landLook(kind, t.u, t.v).c));
 // The town of a field, or null.
 function townIn(kind, i, j) {
   const key = (kind * 65536 + i + 32768) * 65536 + j + 32768, was = towns.get(key); if (was !== undefined) return was; if (towns.size > 6000) towns.clear(); let t = null; const r = k => cityRand(i, j, 700 + k);
+  if (landS?.lothal && landS.kind === kind) {
+    const [u, v] = landS.lothal;
+    if (i === Math.floor(u / TOWN.cell) && j === Math.floor(v / TOWN.cell)) {
+      t = {key, u, v, r: 6100, level: World.LOTHAL.level, lothal: true};
+      towns.set(key, t); return t;
+    }
+  }
   if (landS?.archive && landS.kind === kind) {
     const [u, v] = landS.archive;
     if (i === Math.floor(u / TOWN.cell) && j === Math.floor(v / TOWN.cell)) t = {key, u, v, r: ARCHIVE.radius, level: ARCHIVE.level, archive: true};
@@ -2232,8 +2293,191 @@ function archiveLanding(u, v) {
   }
   return best;
 }
-function archiveSquare(i, j, key, town) {
-  const towers = archivePlan(landS).cells.get(key) || [];
+// A road is a straight stretch (centre and half extents) or a quarter circle
+// (centre and signed radii identifying the quadrant). Only the site entrances
+// are fixed. Terrain, lamps and the surface shader all use these same curves.
+function lothalRoads(S) {
+  if (!S?.lothal) return null;
+  if (S.highways) return S.highways;
+  const {airfield: a, base: b} = World.LOTHAL, city = -2196, jx = Math.round(city + (a.x - city) * .38);
+  const ring = 112, turn = Math.min(495, -a.z * .52), bend = (jx - b.x) / 2;
+  const south = b.z * .25, bypass = Math.min(438, south * .65);
+  const eastWest = (l, r) => [(l + r) * .5, 0, (r - l) * .5, 0];
+  const northSouth = (x, t, z) => [x, (t + z) * .5, 0, (z - t) * .5];
+  const routes = [
+    eastWest(jx + ring, city), eastWest(a.x + turn, jx - ring),
+    northSouth(a.x, a.z + 58, -turn), northSouth(jx, ring, south),
+    northSouth(b.x, south + 2 * bend, b.z + 54),
+    [a.x + turn, -turn, -turn, turn],
+    [jx - bend, south, bend, bend], [jx - bend, south + 2 * bend, -bend, -bend],
+    ...[-1, 1].map(s => [jx + s * (bypass + 9), bypass + 9, -s * bypass, -bypass])
+  ];
+  return S.highways = {routes, jx, ring, curves: new Float32Array(routes.flat())};
+}
+function lothalRoadGap(S, x, z) {
+  const net = lothalRoads(S);
+  if (!net) return Infinity;
+  const f = World.LOTHAL.airfield;
+  let edge = Math.abs(Math.hypot(x - net.jx, z) - net.ring) - 17;
+  for (let i = 0; i < net.routes.length; i++) {
+    const p = net.routes[i], a = x - p[0], b = z - p[1], u = p[2], v = p[3];
+    const half = i === 2 ? 4 + 13 * landStep(112, 340, z - f.z) : i === 4 ? 16 : i >= 8 ? 8 : 17;
+    if (Math.max(Math.abs(a) - Math.abs(u), Math.abs(b) - Math.abs(v)) >= edge + half) continue;
+    const d = i < 5 ? Math.hypot(Math.max(0, Math.abs(a) - u), Math.max(0, Math.abs(b) - v))
+      : a * u >= 0 && b * v >= 0 ? Math.abs(Math.hypot(a, b) - Math.abs(u))
+      : Math.min(Math.hypot(a - u, b), Math.hypot(a, b - v));
+    edge = Math.min(edge, d - half);
+  }
+  return edge;
+}
+function lothalRoadFurniture(S, put) {
+  const {routes, jx, ring} = lothalRoads(S), lights = [];
+  // Relay and four guard posts occupy the central island, off all carriageways.
+  put(20, jx, 0, 51, 60);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) put(32, jx + s * 35, t * 35, 13, 10);
+  const light = (x, z) => {
+    if (x > -2580 || lothalRoadGap(S, x, z) < 1.8) return;
+    if ([x, z].some(p => Math.abs(p - CITY.cell * Math.round(p / CITY.cell)) > CITY.cell / 2 - 2)) return;
+    if (lights.some(q => (x - q[0]) ** 2 + (z - q[1]) ** 2 < 12 ** 2)) return;
+    lights.push([x, z]); put(34, x, z, 2.2, 4.8, 0, 1.8);
+  };
+  for (const s of [-1, 1]) for (let j = 0; j < 24; j++) {
+    const t = j * Math.PI / 12;
+    light(jx + (ring + 21 * s) * Math.cos(t), (ring + 21 * s) * Math.sin(t));
+  }
+  routes.forEach(([x, z, u, v], i) => {
+    const n = Math.ceil((i < 5 ? 2 * (u + v) : Math.abs(u) * Math.PI / 2) / 78);
+    for (let j = 0; j < n; j++) {
+      const t = (j + .5) / n, angle = t * Math.PI / 2;
+      const a = i < 5 ? u * (2 * t - 1) : Math.cos(angle) * u;
+      const b = i < 5 ? v * (2 * t - 1) : Math.sin(angle) * v;
+      if (i === 2 && z + b < World.LOTHAL.airfield.z + 145 || i === 4 && z + b > World.LOTHAL.base.z - 200) continue;
+      for (const s of [-1, 1]) {
+        const gap = s * (i >= 8 ? 12 : 21);
+        light(x + a + gap * (i < 5 ? (u ? 0 : 1) : a / Math.abs(u)), z + b + gap * (i < 5 ? (v ? 0 : 1) : b / Math.abs(v)));
+      }
+    }
+  });
+}
+// Fixed landmarks on one map. Keep each independent structure in one collision
+// square. All visitors use the same order and therefore the same damage IDs.
+function lothalPlan(S) {
+  if (S.lothalPlan) return S.lothalPlan;
+  const [u, v] = S.lothal, cells = new Map(), plots = [], D = CITY.cell, L = World.LOTHAL;
+  const put = (kind, x, z, w, h, a = 0, d = w) => {
+    const t = {kind, u: u + x, v: v + z, w, d, h, a, seed: cityRand(Math.round(x), Math.round(z), 783)};
+    const key = Math.floor(t.u / D) * 1048576 + Math.floor(t.v / D);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(t);
+  };
+  // Headquarters, the needle to its west, and the high silhouettes flanking the plaza.
+  const build = (kind, x, z, w, h) => {
+    plots.push({x, z, r: w * .5}); put(kind, x, z, w, h);
+  };
+  build(22, 0, 0, 930, 614);
+  build(23, -850, 92, 127, 789);
+  build(24, -664, -212, 155, 395);
+  build(24, 647, -157, 168, 436);
+  build(24, 826, -143, 129, 382);
+  build(24, 1087, 112, 165, 455);
+  build(25, 1380, 350, 142, 546);
+  build(26, 1216, 278, 186, 362);
+  build(25, -1106, 230, 108, 404);
+  build(27, 341, 683, 252, 117);
+  build(26, -297, 684, 182, 204);
+  // Vary the density and step down towards the open approaches. Leave the
+  // axial boulevards, ring roads and square boundaries clear for ground units.
+  for (let i = 0; i < 2250; i++) {
+    const r = k => cityRand(i, k, 407), angle = r(1) * Math.PI * 2, radius = Math.sqrt(.065 + .935 * r(2)) * 2170;
+    const x = Math.round(radius * Math.cos(angle)), z = Math.round(radius * Math.sin(angle));
+    const k = r(3), kind = k < .069 ? 23 : k < .13 ? 24 : k < .29 ? 25 : k < .67 ? 26 : 27;
+    const w = Math.round((kind === 27 ? 115 : kind === 26 ? 86 : kind === 24 ? 119 : 58) * (.58 + r(4) * .99)), b = w / 2;
+    if (Math.min(Math.abs(x), Math.abs(z), Math.abs(radius - 965), Math.abs(radius - 1660)) < b + 24) continue;
+    if ([x, z].some(p => Math.abs(p - D * Math.round(p / D)) > D / 2 - b - 5)) continue;
+    if (plots.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + b + 13) ** 2)) continue;
+    const front = z > 0 && Math.abs(x) < 600 + z * .35;
+    const limit = (front ? 178 : Math.abs(x) < 530 ? 315 : 455) * Math.min(1, 1.88 - radius / 1550);
+    const h = w * (kind === 23 ? 5.1 : kind === 24 ? 2.9 : kind === 25 ? 3.5 : kind === 26 ? 1.48 : .58);
+    build(kind, x, z, w, Math.round(Math.min(h * (.67 + r(5) * .62), limit * (.49 + .51 * r(6)))));
+  }
+  const add = (kind, x, z, ...sizes) => put(kind, L.airfield.x + x, L.airfield.z + z, ...sizes);
+  // Coordinates in metres. Parallel aprons leave the full strip |z| <= 21 unobstructed.
+  add(28, 0, 0, 320, .24, 0, 120);
+  add(29, 105, 40, 38, 87);
+  for (const x of [-106, -62, 18, 62, 106]) add(30, x, -45, 42, 10.5, 0, 25);
+  add(30, -29, 47, 42, 8, Math.PI, 20);
+  add(30, 140, 34, 24, 7.5, Math.PI, 21);
+  // Reinforced perimeter with gaps at the service gates and the runway ends.
+  for (const s of [-1, 1]) {
+    for (const x of [-117, -44, 44, 117]) add(31, x, 59 * s, 73, s > 0 ? 3.6 : 5.2, 0, 2);
+    for (const x of [-155, -7, 7, 155]) add(32, x, 58.5 * s, 5.4, Math.abs(x) > 100 ? 10 : 7.5, 0, 5.4);
+    for (const x of [-158, 158]) {
+      add(31, x, s * 42, 30, 4.6, Math.PI / 2, 2);
+      add(32, x, s * 24, 5, 6.5, 0, 5);
+    }
+    for (const x of [-144, -112, -80, -48, -16, 16, 48, 80, 112, 144]) add(34, x, s * 22, 1.8, 1.15, 0, 1.05);
+  }
+  for (const [x, z] of [[-140, -45], [-27, -43], [-133, 51], [25, 47], [39, 47], [134, -48], [134, -38]]) add(33, x, z, 11, 4, 0, 7);
+  // Parked footprints include the deck. The Lambda's wing panels are stowed.
+  for (const x of [-117, -103, -89, -75, -61, -47, -33, -19]) add(35, x, 30, 7.24, 9.06, Math.PI, 6.7);
+  for (const x of [-119, -104, -89, -74]) add(35, x, -27, 7.24, 9.06, Math.PI * 1.08, 6.7);
+  add(36, 58, 33, 20.17, 22.53, Math.PI, 13.7);
+  for (const [x, z, w, h] of [[-67, 103, 13, 5], [-52, 107, 6, 2.8], [82, -98, 15, 6],
+    [190, -82, 19, 13], [155, 106, 14, 5], [168, 98, 7, 3], [-44, -108, 10, 4]]) add(37, x, z, w, h);
+  // A garrison in its own square. Only the north gate opens through the walls.
+  const baseAdd = (kind, x, z, w, h, a = 0, d = w) => put(kind, L.base.x + x, L.base.z + z, w, h, a, d);
+  baseAdd(0, 0, 104, 88, 82, 0, 76);
+  for (const s of [-1, 1]) {
+    // Front gate 40 m wide. The parade road continues to the command steps.
+    baseAdd(32, s * 28, -160, 16, 27);
+    for (const z of [-160, 160]) {
+      baseAdd(32, s * 200, z, 16, 24);
+      baseAdd(32, s * 114, z, 12, 18);
+      baseAdd(31, s * 156, z, 72, 11, 0, 6);
+    }
+    baseAdd(31, s * 72, -160, 72, 11, 0, 6);
+    baseAdd(32, s * 200, 0, 14, 21);
+    for (const z of [-79.5, 79.5]) baseAdd(31, s * 200, z, 145, 11, Math.PI / 2, 6);
+    // Inward-facing vehicle bays, stores and barracks flanking the open square.
+    for (const z of [-93, -23, 47]) baseAdd(30, s * 163, z, 52, 17, -s * Math.PI / 2, 44);
+    for (const z of [-122, -104, -86]) baseAdd(33, s * 106, z, 24, 8, 0, 13);
+    for (const z of [-107, -63]) baseAdd(30, s * 55, z, 45, 12, 0, 30);
+    for (const z of [-126, -62, 2, 50]) baseAdd(34, s * 19, z, 3, 1.75, 0, 2);
+    // Paired communications towers, bunker entrances and rear fuel tanks.
+    baseAdd(29, s * 67, 114, 31, 67);
+    baseAdd(30, s * 84, 71, 46, 15, Math.PI, 26);
+    baseAdd(32, s * 48, 58, 10, 19);
+    for (const x of [126, 164]) baseAdd(10, s * x, 116, 30, 24);
+  }
+  baseAdd(31, 0, 160, 216, 11, 0, 6);
+  lothalRoadFurniture(S, put);
+  return S.lothalPlan = cells;
+}
+// The intact stands of the same square as the runway. A destroyed or
+// falling aircraft remains in the damage renderer, never in both lists.
+function lothalParked(S, clear, ruins) {
+  if (!S?.lothal) return [];
+  return landWith(S, () => {
+    cityWorld(S.kind);
+    const f = World.LOTHAL.airfield, i = Math.floor((S.lothal[0] + f.x) / CITY.cell), j = Math.floor((S.lothal[1] + f.z) / CITY.cell);
+    if (cityOpen(i, j, clear, ruins)) return [];
+    const q = citySquare(i, j), e = ruins?.squares.get(q.key);
+    return cityThings(q).filter(t => (t.tower?.kind === 35 || t.tower?.kind === 36) && !e?.cut.has(t.id) && !e?.own.has(t.id));
+  });
+}
+function lothalLanding(u, v) {
+  if (!landS?.lothal || cityLand !== landS.kind) return null;
+  const f = World.LOTHAL.airfield, x = landS.lothal[0] + f.x, z = landS.lothal[1] + f.z;
+  return Math.hypot(u - x, v - z) < 600 ? {u: x, v: z, a: 0} : null;
+}
+function lothalDeck(u, v, clear, ruins) {
+  const p = lothalLanding(u, v);
+  if (!p || Math.abs(u - p.u) > 151 || Math.abs(v - p.v) > 21) return null;
+  return Math.abs(cityRoof(u, v, clear, ruins) - .24) < 1e-6 ? World.LOTHAL.level + .24 : null;
+}
+function landmarkSquare(i, j, key, town) {
+  const cells = town.lothal ? lothalPlan(landS) : archivePlan(landS).cells;
+  const towers = cells.get(key) || [];
   return {i, j, key, town, bare: !towers.length, core: 0, plan: WORKS.none, turn: 0, rise: 1, seed: .52, dome: false, towers};
 }
 function archiveCleared(S, u, v, extra = 0) {
@@ -2271,7 +2515,7 @@ function archiveHeight(S, x, z, r) {
 }
 function townSquare(i, j) {
   const key = i * 1048576 + j, was = townSquares.get(key); if (was) return was; if (townSquares.size > 24000) townSquares.clear(); const x = (i + .5) * CITY.cell, z = (j + .5) * CITY.cell, t = townAt(cityLand, x, z), out = t ? townOut(t, x, z) : Infinity;
-  if (t?.archive) { const q = archiveSquare(i, j, key, t); townSquares.set(key, q); return q; }
+  if (t?.archive || t?.lothal) { const q = landmarkSquare(i, j, key, t); townSquares.set(key, q); return q; }
   let dry = out < t?.r - (t?.land != null ? PIT.edge : TOWN.edge); if (dry) { landAt(cityLand, x, z, 400, true); const none = t.trade && landAt.water < -1e3/* a valley without a river */; dry = none || landAt.shore > 640; const s = CITY.cell / 5; for (let k = none || landAt.shore > 2400 ? 25 : 0; k < 25 && dry; k++) { landAt(cityLand, x + (k % 5 - 2) * s, z + (Math.floor(k / 5) - 2) * s, 400, true); dry = landAt.shore > 150; }/* the middle's distance is worked out from the slope there, and misses a bend (never one from beyond 1.2 km: 469 towns) */ }
   if (!dry) { const q = {i, j, key, bare: true, core: 0, plan: 0, turn: 0, rise: 0, seed: 0, dome: false, towers: []}; townSquares.set(key, q); return q; }
   const r = k => cityRand(i, j, k), core = Math.max(0, 1 - out / (t.r * .62)) * (.45 + .55 * t.r / TOWN.most), q = {i, j, key, town: t, core, plan: Math.floor(r(1) * CITY.plans), turn: Math.floor(r(2) * 4), rise: .16 + .16 * r(3) + .5 * core, seed: r(4), dome: r(5) < .03, towers: []};
@@ -2489,7 +2733,7 @@ function worksForms(V, fine, {box, lathe, arc, N}) {
 }
 // Imperial security complex. Local coordinates follow cityMesh, width/depth ±.5, height 0…1.
 // All shapes are built here. Material 10 is windowless armour, 5 lit plating, 2/3 navigation lights.
-function archiveMesh(kind, fine, {V, box, lathe, N}) {
+function landmarkMesh(kind, fine, {V, box, lathe, N}) {
   const turn = (a, build) => {
     const start = V.length, c = Math.cos(a), s = Math.sin(a); build();
     for (let j = start; j < V.length; j += 8) for (const k of [j, j + 3]) {
@@ -2720,6 +2964,334 @@ function archiveMesh(kind, fine, {V, box, lathe, N}) {
       box(-.028, z - .023, .028, z + .023, .984, 1, 3);
       if (fine) box(-.035, s * .34 - .037, .035, s * .34 + .037, .21, .577, 14);
     }
+  } else if (kind === 22) {
+    // The headquarters sits high on an octet of pylons. Keep the three
+    // galleries and the shadow gap under the cap visible even at long range.
+    const sides = N(64, 28);
+    lathe([[.292, 0, 14], [.287, .035, 18], [.253, .057, 21], [.249, .094, 17],
+      [.212, .123, 21], [.208, .26, 14], [.24, .342, 16], [.407, .363, 13],
+      [.478, .378, 14], [.5, .394, 18], [.498, .41, 15], [.48, .49, 18],
+      [.47, .514, 16], [.415, .522, 13], [.293, .522, 14], [.293, .555, 21],
+      [.325, .56, 16], [.408, .566, 13], [.473, .58, 14], [.48, .5886, 18]], sides, true);
+    for (const y of [.161, .234, .307]) {
+      lathe([[.199, y - .021, 16], [.428, y - .006, 14], [.472, y, 15], [.472, y + .025, 18],
+        [.466, y + .033, 17], [.202, y + .033, 16]], sides, true);
+      if (fine) lathe([[.471, y + .006, 21], [.474, y + .009, 19], [.474, y + .014, 15], [.471, y + .016]], sides, true);
+    }
+    for (let i = 0; i < 8; i++) turn((i + .5) * Math.PI / 4, () => {
+      taper([.306, -.032, .421, .032, 0], [.318, -.024, .383, .024, .372], 18);
+      if (!fine) return;
+      taper([.345, -.015, .423, .015, .018], [.338, -.012, .385, .012, .369], 14);
+      taper([.325, -.046, .43, .046, 0], [.334, -.031, .413, .031, .103], 17);
+      box(.413, -.016, .429, .016, .004, .055, 21);
+      box(.414, -.017, .429, .017, .055, .06, 19);
+    });
+    // Shadowed soffits, docking lights and long, recessed window bands.
+    if (fine) {
+      lathe([[.475, .383, 13], [.491, .386, 19], [.495, .39, 16], [.491, .393]], sides, true);
+      lathe([[.465, .579, 16], [.482, .5886, 15], [.482, .596, 21], [.476, .604, 14], [.472, .605]], sides, true);
+      orbit(24, () => {
+        taper([.29, -.004, .453, .004, .568], [.298, -.004, .453, .004, .58], 15);
+        box(.383, -.002, .401, .002, .56, .576, 19);
+      });
+      orbit(8, () => {
+        taper([.231, -.035, .348, .035, .064], [.219, -.024, .32, .024, .349], 14);
+        for (const y of [.117, .205, .279]) box(.307, -.019, .34, .019, y, y + .01, 19);
+      });
+    }
+    // The cap is a spherical segment. Smooth the vertical profile normals as
+    // well as the parallels so grazing light travels continuously over the shell.
+    const cap = fine ? [[.48, 18], [.467, 18], [.449, 19], [.446, 18], [.428, 18], [.404, 18],
+      [.38, 18], [.35, 18], [.315, 18], [.282, 19], [.278, 18], [.248, 18],
+      [.216, 18], [.18, 18], [.14, 18], [.095, 18], [.046, 18], [0]] :
+      [[.48, 18], [.449, 19], [.445, 18], [.38, 18], [.314, 18], [.282, 19], [.277, 18], [.18, 18], [.095, 18], [0]];
+    const first = V.length;
+    lathe(cap.map(([r, m]) => [r, 1 - (.56 - Math.sqrt(.56 ** 2 - r * r)) / .66, m]), sides, true);
+    for (let i = first; i < V.length; i += 8) {
+      const x = V[i], y = (.56 + .66 * (V[i + 1] - 1)) * .66, z = V[i + 2], d = Math.hypot(x, y, z);
+      V[i + 3] = x / d; V[i + 4] = y / d; V[i + 5] = z / d;
+    }
+  } else if (kind === 23) {
+    // The capital's pencil towers have a long band of dark, vertical glazing
+    // high on a pale shaft and a narrow rounded lantern above a raised collar.
+    lathe(fine ? [[.5, 0, 18], [.47, .079, 21], [.47, .094, 17], [.437, .153, 17],
+      [.415, .56, 21], [.411, .705, 17], [.4, .771, 19], [.4, .779, 17],
+      [.396, .809, 18], [.429, .818, 17], [.429, .829, 18], [.353, .842, 17],
+      [.304, .873, 21], [.288, .91, 18], [.282, .919, 17], [.205, .974, 18],
+      [.15, .99, 17], [.072, .998, 17], [0, 1]] :
+      [[.486, 0, 17], [.415, .56, 21], [.411, .705, 17], [.408, .829, 18],
+      [.292, .875, 21], [.28, .916, 17], [.18, .981, 17], [0, 1]], N(13, 8), true);
+  } else if (kind === 24) {
+    // Broad, pinched cylinders with a recessed roof and a silver lip.
+    lathe(fine ? [[.5, 0, 18], [.481, .072, 17], [.427, .231, 17], [.389, .418, 18],
+      [.384, .525, 19], [.384, .535, 18], [.392, .66, 17], [.427, .803, 17],
+      [.488, .957, 21], [.493, .971, 18], [.5, 1, 12], [.428, 1, 14],
+      [.406, .975, 16], [0, .975]] :
+      [[.5, 0, 17], [.387, .42, 18], [.39, .66, 17], [.5, 1, 14], [0, 1]], N(14, 8), true);
+  } else if (kind === 25) {
+    // A stepped needle tapering from a broad skirt to a small beacon.
+    lathe(fine ? [[.5, 0, 14], [.476, .054, 18], [.401, .216, 17], [.345, .461, 19],
+      [.343, .472, 17], [.31, .621, 21], [.301, .649, 17], [.255, .733, 18],
+      [.25, .746, 19], [.223, .754, 17], [.16, .868, 21], [.15, .888, 17],
+      [.074, .935, 18], [.045, .99, 19], [0, 1]] :
+      [[.499, 0, 18], [.347, .461, 17], [.251, .735, 19], [.223, .754, 17],
+      [.14, .893, 18], [0, 1]], N(12, 7), true);
+    if (fine) orbit(4, () => taper([.369, -.029, .497, .029, 0], [.261, -.012, .313, .012, .642], 18));
+  } else if (kind === 26) {
+    lathe(fine ? [[.5, 0, 18], [.5, .117, 21], [.483, .156, 17], [.455, .589, 18],
+      [.448, .622, 21], [.446, .717, 12], [.449, .734, 18], [.385, .796, 17],
+      [.377, .833, 19], [.371, .855, 17], [.326, .885, 18], [.283, .943, 21],
+      [.282, .966, 17], [.219, .99, 18], [0, 1]] :
+      [[.5, 0, 17], [.447, .613, 21], [.444, .712, 18], [.381, .813, 17],
+      [.285, .955, 18], [0, 1]], N(12, 7), true);
+  } else if (kind === 27) {
+    lathe(fine ? [[.5, 0, 18], [.5, .136, 21], [.493, .204, 17], [.482, .411, 19],
+      [.482, .44, 17], [.47, .552, 21], [.466, .594, 18], [.438, .69, 17],
+      [.385, .797, 17], [.32, .872, 17], [.231, .938, 17], [.121, .986, 17], [0, 1]] :
+      [[.5, 0, 17], [.474, .547, 21], [.466, .594, 17], [.385, .797, 17],
+      [.233, .938, 17], [0, 1]], N(14, 8), true);
+  } else if (kind === 28) {
+    // Cut markings into the surface in metre units. A second layer of paint
+    // above the deck flickers badly when seen from a low approach.
+    const row = (z0, z1, k, cuts = []) => {
+      const tile = (a, b, m) => {
+        if (a >= b) return;
+        const v = (x, z) => [x / 320, 1, z / 120, 0, 1, 0, 0, m];
+        const A = v(a, z1), B = v(b, z1), C = v(b, z0), D = v(a, z0);
+        V.push(...A, ...B, ...C, ...A, ...C, ...D);
+      };
+      let at = -160;
+      for (const [x0, x1, m] of cuts) { tile(at, x0, k); tile(x0, x1, m); at = x1; }
+      tile(at, 160, k);
+    };
+    orbit(4, () => {
+      const v = (x, y) => [x, y, .5, 0, 0, 1, x, 16];
+      V.push(...v(-.5, 0), ...v(.5, 0), ...v(.5, 1), ...v(-.5, 0), ...v(.5, 1), ...v(-.5, 1));
+    });
+    row(-.19, .19, 20, Array.from({length: 19}, (_, i) => [i * 15 - 139, i * 15 - 131, 12]));
+    for (const s of [-1, 1]) {
+      const band = (a, b, ...args) => s < 0 ? row(-b, -a, ...args) : row(a, b, ...args);
+      for (let i = 0; i < 4; i++) {
+        band(i ? i * 4 : .19, i * 4 + 2, 20);
+        band(i * 4 + 2, i * 4 + 4, 20, [[-156, -149, 12], [149, 156, 12]]);
+      }
+      band(16, 19.6, 20); band(19.6, 20, 12); band(20, 21, 20);
+      band(21, 21.3, 11); band(21.3, 23, 16);
+      const teeth = Array.from({length: s > 0 ? 9 : 5}, (_, i) => {
+        const x = s > 0 ? -124 + i * 14 : -126 + i * 15;
+        return [x, x + .29, 12];
+      });
+      // Fighter bays, a wide shuttle berth and the service road behind.
+      if (s > 0) teeth.push([45, 45.4, 11], [70.6, 71, 11]);
+      band(23, 23.32, 16, teeth.map(([a, b, k]) => [a - 1, b + 1, k]));
+      band(23.32, s > 0 ? 39 : 32, 16, teeth);
+      band(s > 0 ? 39 : 32, 55, 14);
+      band(55, 55.22, 15); band(55.22, 60, 16);
+    }
+  } else if (kind === 29) {
+    // The four sloping ribs run from broad feet to the neck under the cab.
+    const sides = N(36, 16);
+    lathe([[.46, 0, 14], [.46, .037, 15], [.413, .061, 16], [.413, .082, 14],
+      [.337, .092, 15], [.292, .144, 14], [.249, .204, 15], [.192, .311, 14],
+      [.173, .438, 16], [.173, .518, 15], [.211, .54, 14], [.26, .568, 16],
+      [.26, .585, 14], [.288, .596, 15], [.335, .625, 16], [.377, .632, 18],
+      [.377, .646, 14], [.319, .65, 15], [.319, .669, 13], [.298, .671, 13],
+      [.302, .697, 15], [.315, .7, 18], [.313, .708, 15], [.276, .72, 14],
+      [.247, .721, 15], [.224, .756, 16], [.159, .764, 15], [.159, .779, 14],
+      [.084, .785, 15], [.066, .828, 14], [.02, .835, 18], [.011, .936, 15],
+      [.006, .99, 3], [.006, .999, 3], [0, 1]], sides, false);
+    turn(Math.PI / 4, () => orbit(4, () => {
+      taper([.138, -.08, .366, .08, .052], [.109, -.038, .206, .038, .541], 18);
+      taper([.315, -.044, .382, .044, .062], [.18, -.024, .218, .024, .545], 14);
+      taper([.222, -.093, .425, .093, .021], [.215, -.083, .353, .083, .148], 15);
+      if (fine) {
+        taper([.346, -.019, .368, .019, .128], [.211, -.013, .226, .013, .506], 16);
+        box(.396, -.035, .431, .035, .025, .06, 13);
+        box(.427, -.036, .433, .036, .057, .063, 19);
+      }
+    }));
+    orbit(N(12, 8), i => {
+      box(.281, -.012, .308, .012, .67, .698, 18);
+      if (i % 3 === 0) box(.369, -.018, .383, .018, .64, .65, 3);
+      if (!fine) return;
+      // A black ribbon of glass with narrow illuminated panes and vertical mullions.
+      box(.29, .025, .302, .071, .673, .679, i % 4 === 0 ? 2 : 19);
+      box(.247, -.016, .282, .016, .556, .599, 14);
+      box(.205, -.017, .231, .017, .732, .767, 14);
+      if (!(i % 3)) {
+        const h = i === 0 ? .904 : .832;
+        box(.135, -.014, .167, .014, .76, .79, 15);
+        box(.148, -.004, .156, .004, .784, h, 18);
+        box(.146, -.006, .158, .006, h, h + .006, 3);
+      }
+    });
+  } else if (kind === 30) {
+    // Recessed hangar mouth facing the strip, roof vents and service housings.
+    box(-.5, -.5, .5, .06, 0, .72, 14);
+    box(-.348, .059, .348, .067, .01, .69, 13);
+    for (const s of [-1, 1]) {
+      const x = .423 * s;
+      taper([x - .077, .05, x + .077, .5, 0], [x - .036, .045, x + .036, .448, .723], 15);
+      box(x - .044, .445, x + .044, .49, .475, .543, 11);
+      box(x - .019, .444, x + .019, .469, .57, .687, 13);
+      box(x - .013, .46, x + .013, .475, .621, .65, 2);
+    }
+    taper([-.465, -.456, .465, .454, .69], [-.417, -.408, .417, .393, .86], 14);
+    box(-.365, .442, .365, .461, .69, .78, 16);
+    box(-.31, .445, .31, .47, .699, .719, 19);
+    box(-.269, -.265, .27, .203, .854, .956, 16);
+    box(-.269, -.243, -.084, .108, .95, 1, 15);
+    if (fine) {
+      for (let i = 0; i < 7; i++) {
+        const x = -.043 + i * .045;
+        box(x, -.243, x + .028, .153, .955, .994, 14);
+      }
+      for (let i = 0; i < 6; i++) {
+        const x = -.34 + i * .113;
+        box(x, .065, x + .106, .079, .05, .66, 16);
+        box(x + .01, .077, x + .094, .088, .534, .55, 15);
+      }
+    }
+  } else if (kind === 31) {
+    taper([-.5, -.5, .5, .5, 0], [-.5, -.25, .5, .25, .29], 14);
+    box(-.5, -.22, .5, .22, .28, .94, 16);
+    box(-.5, -.26, .5, .26, .94, 1, 15);
+    if (fine) for (let i = 0; i < 8; i++) {
+      const x = (i - 3.5) / 8;
+      box(x - .006, -.25, x + .006, .25, .245, .955, 14);
+    }
+  } else if (kind === 32) {
+    taper([-.5, -.5, .5, .5, 0], [-.35, -.35, .35, .35, .31], 15);
+    box(-.35, -.35, .35, .35, .31, .639, 14);
+    taper([-.33, -.33, .33, .33, .623], [-.414, -.414, .414, .414, .701], 15);
+    box(-.374, -.374, .374, .374, .696, .813, 13);
+    box(-.42, -.42, .42, .42, .81, .875, 14);
+    box(-.078, -.078, .078, .078, .87, .973, 16);
+    box(-.076, -.076, .076, .076, .97, 1, 3);
+    if (fine) orbit(4, () => {
+      for (const x of [-.244, 0, .244]) box(x - .023, .344, x + .023, .394, .69, .82, 15);
+      box(-.211, .372, -.051, .38, .741, .765, 2);
+    });
+  } else if (kind === 33) {
+    for (const [x, y, k] of [[-.25, .54, 14], [.25, .54, 16], [-.198, 1, 15]]) {
+      const low = y === 1 ? .54 : 0;
+      box(x - .226, -.45, x + .226, .45, low, y - (fine ? .015 : 0), k);
+      if (fine) for (const u of [-.2, 0, .2]) {
+        box(x + u - .011, -.47, x + u + .011, .47, low, y - .073, 16);
+        box(x + u - .011, -.47, x + u + .011, .47, y - .073, y, 11);
+      }
+    }
+  } else if (kind === 34) {
+    taper([-.5, -.5, .5, .5, 0], [-.433, -.41, .433, .41, .48], 14);
+    box(-.428, -.402, .428, .402, .48, .72, 13);
+    box(-.339, -.331, .339, .331, .72, 1, 19);
+  } else if (kind === 35) {
+    const start = V.length, deck = .24 / 9.06;
+    // Parked fighter. The solar arrays are
+    // hexagons in the x/y plane. The deck takes up the first 24 cm.
+    const face = (a, b, c, d, m) => {
+      const [x, y, z] = b.map((v, k) => v - a[k]), [l, p, n] = c.map((v, k) => v - a[k]);
+      const normal = [y*n - z*p, z*l - x*n, x*p - y*l], len = Math.hypot(...normal);
+      const unit = normal.map(v => v / len);
+      for (const q of (d ? [a, b, c, a, c, d] : [a, b, c])) V.push(...q, ...unit, q[0] + q[2], m);
+    };
+    const shell = (x, r, a) => [x, .501 + Math.cos(a) * r * 7.24 / (9.06 - .24), Math.sin(a) * r * 7 / 6.7];
+    const cab = fine ? [[-.204,.068,14],[-.18,.113,15],[-.118,.169,18],[-.055,.20,15],[.022,.204,18],[.107,.173,15],[.153,.131,18],[.178,.128,16],[.187,.114,23],[.21,.052,18],[.213,.042,23]]
+      : [[-.2,.084,15],[-.078,.19,18],[.075,.19,15],[.17,.125,23],[.21,.045,23]];
+    const n = N(16, 8);
+    for (let i = 0; i < n; i++) {
+      const a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n;
+      for (let j = 1; j < cab.length; j++) {
+        const [x, r, m] = cab[j-1], [X, R] = cab[j];
+        face(shell(x,r,a), shell(x,r,b), shell(X,R,b), shell(X,R,a), m);
+      }
+      const [x,r] = cab[0], [X,R] = cab[cab.length-1];
+      face(shell(x,0,0), shell(x,r,b), shell(x,r,a), null, 16);
+      face(shell(X,0,0), shell(X,R,a), shell(X,R,b), null, 23);
+      if (fine && i % 2 === 0) face(shell(.188,.114,a-.036), shell(.188,.114,a+.036), shell(.211,.052,a+.08), shell(.211,.052,a-.08), 18);
+    }
+    for (const s of [-1, 1]) {
+      const z = s * .323, wing = (i, r, k) => [r * [.50,.274,-.274,-.50,-.274,.274][i], .5 + r * [0,.50,.50,0,-.50,-.50][i], s*k];
+      const side = (a, b, c, d, m) => s < 0 ? face(c, b, a, d, m) : face(a, b, c, d, m);
+      box(-.052, z-.158, .052, z+.158, .463, .54, 15);
+      if (fine) {
+        taper([-.09,z-.092,.09,z+.092,.433],[-.088,z-.122,.088,z+.122,.507],18);
+        taper([-.088,z-.122,.088,z+.122,.507],[-.054,z-.09,.054,z+.09,.57],15);
+        box(.113, s*.067-.012, .21, s*.067+.012, .412, .429, 14);
+      }
+      for (let i = 0; i < 6; i++) {
+        const j = (i + 1) % 6;
+        side(wing(i,1,.494), wing(i,1,.454), wing(j,1,.454), wing(j,1,.494), 18);
+        for (const out of [true, false]) {
+          const k = out ? .494 : .454, m = out ? i : j, l = out ? j : i;
+          side(wing(m,1,k), wing(l,1,k), wing(l,.93,k), wing(m,.93,k), 18);
+          side(wing(m,.93,k), wing(l,.93,k), wing(l,.154,k), wing(m,.154,k), 22);
+          side(wing(m,.154,k), wing(l,.154,k), wing(m,0,k), null, 15);
+          if (fine || out) {
+            const K = out ? .498 : .45, A = wing(m,.947,K), B = wing(m,.129,K), D = wing((m + (out ? 1 : 5)) % 6, .94, K), E = wing((m + (out ? 1 : 5)) % 6, .13, K);
+            const offset = (a,b,d) => a.map((v,t) => v + d * (b[t] - v));
+            side(offset(A,D,-.025), offset(A,D,.025), offset(B,E,.17), offset(B,E,-.17), 18);
+          }
+        }
+        if (fine) {
+          side(wing(i,.148,.5), wing(j,.148,.5), wing(j,.099,.5), wing(i,.099,.5), 18);
+          side(wing(i,.099,.5), wing(j,.099,.5), wing(i,0,.5), null, 16);
+        }
+      }
+    }
+    if (fine) {
+      box(-.096,-.074,.068,.074,.644,.661,14);
+      box(-.055,-.06,.056,.06,.661,.672,15);
+    }
+    for (let i = start + 1; i < V.length; i += 8) V[i] = deck + (1 - deck) * V[i];
+  } else if (kind === 36) {
+    const start = V.length, deck = .24 / 22.53;
+    // Passenger shuttle with the stabilizer upright, both folding panels stowed
+    // above the engine nacelles and the main undercarriage bearing on the apron.
+    taper([-.419,-.193,.233,.193,.076],[-.477,-.289,.21,.289,.163], 15);
+    taper([-.477,-.289,.21,.289,.163],[-.413,-.251,.132,.251,.285], 17);
+    taper([-.414,-.25,.136,.25,.285],[-.37,-.223,.097,.223,.304], 18);
+    taper([.117,-.111,.393,.111,.062],[.076,-.154,.5,.154,.126], 15);
+    taper([.076,-.154,.5,.154,.126],[.11,-.153,.469,.153,.176], 17);
+    taper([.112,-.149,.47,.149,.176],[.12,-.126,.372,.126,.245], 23);
+    taper([.12,-.132,.38,.132,.245],[.109,-.124,.305,.124,.281], 17);
+    taper([-.404,-.041,.064,.041,.303],[-.386,-.017,-.254,.017,.991], 17);
+    box(-.386,-.018,-.254,.018,.991,1,15);
+    for (const s of [-1,1]) {
+      const span = (a, b, c, d, y) => [a, s > 0 ? b : -d, c, s > 0 ? d : -b, y];
+      const nacelle = s*.319, leg = s*.162;
+      box(-.315, leg-.036, -.157, leg+.036, 0, .024, 14);
+      box(-.287, leg-.025, -.193, leg+.025, .024, .107, 15);
+      taper(span(-.402,.211,.114,.389,.103),span(-.45,.198,.141,.463,.17),15);
+      taper(span(-.45,.198,.141,.463,.17),span(-.401,.211,.063,.413,.249),18);
+      box(-.376,nacelle-.031,.057,nacelle+.031,.242,.281,16);
+      taper(span(-.362,.386,.08,.5,.158),span(-.288,.247,-.16,.304,.819),17);
+      taper(span(-.288,.247,-.16,.304,.819),span(-.292,.243,-.168,.299,.84),15);
+      if (fine) {
+        taper(span(-.33,.418,.014,.492,.223),span(-.27,.27,-.184,.325,.754),15);
+        taper(span(-.337,.39,-.304,.447,.194),span(-.286,.253,-.267,.307,.81),18);
+        taper(span(-.398,.026,-.28,.043,.34),span(-.377,.014,-.339,.023,.944),15);
+        box(-.49,s*.136-.084,-.43,s*.136+.084,.142,.219,14);
+        box(-.5,s*.136-.071,-.49,s*.136+.071,.172,.198,19);
+        box(-.265,leg-.012,-.195,leg+.012,.022,.088,16);
+        box(-.342,nacelle-.022,-.037,nacelle+.022,.278,.295,18);
+        for (let k = 0; k < 4; k++) box(-.297 + k*.07,s*.198-.019,-.253 + k*.07,s*.198+.019,.30,.315,14);
+        box(.302,s*.177-.015,.448,s*.177+.015,.134,.153,15);
+        taper(span(.307,.108,.474,.12,.175),span(.301,.085,.379,.096,.246),18);
+      }
+    }
+    box(.227,-.037,.336,.037,0,.021,14);
+    box(.246,-.024,.293,.024,.021,.078,15);
+    if (fine) {
+      taper([.303,-.005,.476,.005,.175],[.288,-.005,.378,.005,.246],18);
+      box(.473,-.10,.498,.10,.129,.139,16);
+      box(-.302,-.011,-.281,.011,.998,1,3);
+    }
+    for (let i = start + 1; i < V.length; i += 8) V[i] = deck + (1 - deck) * V[i];
+  } else if (kind === 37) {
+    // Pale, rounded outcrops interrupting the rows of fields.
+    lathe([[.5, 0, 15], [.465, .16, 12], [.429, .21, 15], [.42, .266, 12], [.34, .5, 12],
+      [.286, .68, 12], [.209, .87, 12], [.124, .975, 12], [0, 1]], N(15, 8), true);
   }
 }
 // The models. A vertex: place 3 (a tower's within ±.5 across and 0 … 1 up, a plan's in metres), normal 3, the way along the wall, what it is (0 wall, 1 roof, 2 a lit band, 3 a red lamp, 4 rubble, 5 plating, 6 pipes, 7 ore and spoil, 8 a furnace's mouth, 9 a machine's paint, 10 plating with no rooms behind it). pick: of a plan only these lots.
@@ -2728,12 +3300,17 @@ function cityMesh(kind, fine, pick) {
   const box = (x0, z0, x1, z1, y0, y1, k = 0) => { let s = 0; for (const [ax, az, bx, bz, nx, nz] of [[x0, z1, x1, z1, 0, 1], [x1, z1, x1, z0, 1, 0], [x1, z0, x0, z0, 0, -1], [x0, z0, x0, z1, -1, 0]]) { const l = Math.hypot(bx - ax, bz - az), v = (x, y, z, t) => [x, y, z, nx, 0, nz, t, k]; quad(v(ax, y0, az, s), v(bx, y0, bz, s + l), v(bx, y1, bz, s + l), v(ax, y1, az, s)); s += l; }
     const t = (x, z) => [x, y1, z, 0, 1, 0, 0, k || 1]; quad(t(x0, z1), t(x1, z1), t(x1, z0), t(x0, z0)); };
   // A body of revolution: rows [radius, height, what]; n sides, round or with edges; flat: its depth.
-  const lathe = (rows, n, round, {flat = 1, cx = 0, cz = 0, start = 0} = {}) => { for (let i = 0; i + 1 < rows.length; i++) { const [r0, y0, w = 0] = rows[i], [r1, y1] = rows[i + 1], dy = y1 - y0, dr = r0 - r1, l = Math.hypot(dy, dr * .2) || 1, cap = Math.abs(dy) < 1e-6;
-    for (let j = 0; j < n; j++) { const a = start + j / n * 2 * Math.PI, b = start + (j + 1) / n * 2 * Math.PI, m = (a + b) / 2, v = (r, y, t, s) => { const e = round ? t : m; return [cx + r * Math.cos(t), y, cz + r * Math.sin(t) * flat, ...(cap ? [0, 1, 0] : [Math.cos(e) * dy / l, dr * .2 / l, Math.sin(e) * dy / l]), s, cap ? 1 : w]; }, k = 2 * Math.PI * Math.max(r0, .02);
+  const lothal = kind >= 22 && kind <= 37, slope = lothal ? 1 : .2;
+  const lathe = (rows, n, round, {flat = 1, cx = 0, cz = 0, start = 0} = {}) => { for (let i = 0; i + 1 < rows.length; i++) { const [r0, y0, w = 0] = rows[i], [r1, y1] = rows[i + 1], dy = y1 - y0, dr = r0 - r1, l = Math.hypot(dy, dr * slope) || 1, cap = Math.abs(dy) < 1e-6;
+    for (let j = 0; j < n; j++) { const a = start + j / n * 2 * Math.PI, b = start + (j + 1) / n * 2 * Math.PI, m = (a + b) / 2, v = (r, y, t, s) => { const e = round ? t : m; return [cx + r * Math.cos(t), y, cz + r * Math.sin(t) * flat, ...(cap ? [0, lothal && dr < 0 ? -1 : 1, 0] : [Math.cos(e) * dy / l, dr * slope / l, Math.sin(e) * dy / l]), s, cap && !lothal ? 1 : w]; }, k = 2 * Math.PI * Math.max(r0, .02);
       const A = v(r0, y0, a, j / n * k), B = v(r0, y0, b, (j + 1) / n * k), C1 = v(r1, y1, b, (j + 1) / n * k), D = v(r1, y1, a, j / n * k); if (r1 > 0) quad(B, A, D, C1); else tri(B, A, D); } } };
   const arc = (r, y0, y1, n, e = 1) => Array.from({length: n + 1}, (_, i) => { const t = i / n * Math.PI / 2; return [i === n ? 0 : r * Math.pow(Math.cos(t), e), y0 + (y1 - y0) * Math.sin(t)]; }), N = (a, b) => fine ? a : b;
   const M = worksForms(V, fine, {box, lathe, arc, N});
-  if (kind >= 16 && kind <= 21) archiveMesh(kind, fine, {V, box, lathe, N});
+  if (kind === 38 || kind === 39) {
+    // Two triangles per contact shadow or upward light shaft, in the same instance buffer.
+    const p = (x, z) => [x, 0, z, 0, 1, 0, 0, kind === 38 ? 24 : 25];
+    quad(p(-1, 1), p(1, 1), p(1, -1), p(-1, -1));
+  } else if (kind >= 16 && kind <= 37) landmarkMesh(kind, fine, {V, box, lathe, N});
   else if (kind >= 10 && kind < 100) { M.tower(kind); if (kind === 12 || kind === 13 || kind === 15) M.blind(0, () => {}); }
   else if (kind >= 100) for (const [id, l] of cityPlan(kind - 100).entries()) { if (pick && !pick(id)) continue; if (l.form) { M.lot(l); continue; } box(l.x0, l.z0, l.x1, l.z1, 0, l.h); if (fine) for (const t of l.top) box(t.x0, t.z0, t.x1, t.z1, l.h - .5, t.h); }
   else if (kind === 0) { lathe([[.707, 0], [.707, .28], [.6, .28], [.6, .5], [.47, .5], [.47, .7], [.33, .72], [.33, .83], [.14, .85], [.1, .9], [.02, .91], [.012, 1]], 4, false, {start: Math.PI / 4}); if (fine) for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { lathe([[.13, 0], [.13, .4], ...arc(.13, .4, .46, 3)], 8, true, {cx: x * .42, cz: z * .42}); box(x * .3 - .015, z * .425 - .01, x * .3 + .015, z * .425 + .01, .1, .49, 2); } }
@@ -3197,7 +3774,8 @@ function landOf(W, at) {
   if (!W || !W.kind || !LAND.kinds[W.kind]) return null; const Z = W.zones, most = f => Math.max(...Z.map(z => f(z.land)));
   const own = at.id != null ? World.sheets()[at.id].half * at.R - (SEAM.band + SEAM.ease) / 2 : Infinity;
   const archive = W.world === 'scarif' && at.id === World.SCARIF.sheet ? [at.u + World.SCARIF.du, at.v + World.SCARIF.dv] : null;
-  return {W, kind: W.kind, at, archive, own/* m from its middle: as far as this no other sheet has a say */, kin: null/* the lands of the other sheets of the same globe, once one of them was asked for (landKin) */, groves: Z.some(z => z.tree && GROVES[z.tree[2]]), brooks: Z.some(z => z.land.brook), woods: Z.some(z => z.wood > 0), clear: [], nodes: new Map(), felt: new Map(), towns: new Map(), squares: new Map(), top: LAND_BASE + most(l => l.low * 1.7 + l.hill * 1.6 + l.high * 1.9 + (l.dunes || 0)) + (most(l => l.craters || 0) ? 700 : 0)};
+  const lothal = W.world === 'lothal' && at.id === World.LOTHAL.sheet ? [at.u + World.LOTHAL.du, at.v + World.LOTHAL.dv] : null;
+  return {W, kind: W.kind, at, archive, lothal, own/* m from its middle: as far as this no other sheet has a say */, kin: null/* the lands of the other sheets of the same globe, once one of them was asked for (landKin) */, groves: Z.some(z => z.tree && GROVES[z.tree[2]]), brooks: Z.some(z => z.land.brook), woods: Z.some(z => z.wood > 0), clear: [], nodes: new Map(), felt: new Map(), towns: new Map(), squares: new Map(), top: LAND_BASE + most(l => l.low * 1.7 + l.hill * 1.6 + l.high * 1.9 + (l.dunes || 0)) + (most(l => l.craters || 0) ? 700 : 0)};
 }
 function landUse(S) { if (S === landS) return; landS = S || null; towns = landS ? landS.towns : townsKept; townSquares = landS ? landS.squares : squaresKept; landFelt = landS ? landS.felt : feltKept; }
 function landWith(S, f) { const was = landS; landUse(S); try { return f(); } finally { landUse(was); } }
@@ -3233,6 +3811,20 @@ function landMapped(S, u, v, fine, raw) {
 // free: how much of the rivers there is (landOwners).
 function landLaid(S, u, v, fine, raw, free) {
   const T = LAND.kinds[S.kind], W = S.W, town = !raw && fine < 3000 && townsOn(S.kind)/* no more to be seen between points so far apart */ ? townAt(S.kind, u, v) : null; landAt.river = landAt.way = 99; landAt.water = 0; landAt.shore = 1e9;
+  if (S.lothal && !raw) {
+    const x = u - S.lothal[0], z = v - S.lothal[1], r = Math.hypot(x, z);
+    if (r < 9900) {
+      const L = World.LOTHAL, a = Math.hypot(x - L.airfield.x, z - L.airfield.z);
+      const b = Math.hypot(x - L.base.x, z - L.base.z);
+      const gap = x < -1950 && x > L.airfield.x - 300 && z > L.airfield.z - 180 && z < L.base.z + 300
+        ? lothalRoadGap(S, x, z) : Infinity;
+      // Level both verges for wheels and feet. Ease the embankment into the hills.
+      const rise = landStep(2340, 3450, r) * landStep(245, 1050, a) * landStep(315, 1000, b) * landStep(16, 238, gap);
+      const h = L.level + rise * (22 + 72 * landNoise(x / 1160, z / 920, 938) + 14 * landNoise(x / 363, z / 430, 841));
+      if (r <= 8000) return h;
+      return h + (landLaid(S, u, v, fine, true, free) - h) * landStep(8000, 9900, r);
+    }
+  }
   if (S.archive && !raw) {
     const weight = lagoonAt(S, u, v);
     if (weight) {
@@ -3314,10 +3906,11 @@ const woodsAt = (S, u, v) => landWith(S, () => landWoods(S, u, v, landAt(S.kind,
 const LAND_SITE = Object.freeze({tries: 36, step: 1900/* m between the places looked at, on a spiral */, climb: 17/* degrees, Ground.LAND.climb */});
 function landSite(W, n, R, share, {flat = false, plain = flat/* a level field */, w = 3000, d = 2000} = {}) {
   const at = World.frameAt(C.norm(n), R), S = landOf(W, at); if (!S) return null; const [U, V] = World.spotAt(at, C.norm(n)).map(x => Math.round(x / 1000) * 1000)/* on the sheet of the map that the place lies on: the ground is the one that is seen there from the air and from orbit */;
-  // An explicit landing here stays at the archive, even if a search would prefer a different island.
-  const fixed = S.archive && World.atArchive(W, n);
+  // A named place keeps its exact position even if a search would prefer flatter ground.
+  const site = S.lothal && World.lothalSite(W, n);
+  const fixed = site ? [S.lothal[0] + site.x, S.lothal[1] + site.z] : S.archive && World.atArchive(W, n) && S.archive;
   return landWith(S, () => { let best = null; const T = LAND.kinds[S.kind], hills = plain ? 0 : share[1] * .7, water = flat ? 0 : Math.min(.12, share[2] * .7), nx = Math.round(w / 300), ny = Math.round(d / 285);
-    for (let k = 0; k < (fixed ? 1 : LAND_SITE.tries); k++) { const r = LAND_SITE.step * Math.sqrt(k), t = k * 2.399963, u0 = fixed ? S.archive[0] : U + Math.round(r * Math.cos(t) / 100) * 100, v0 = fixed ? S.archive[1] : V + Math.round(r * Math.sin(t) / 100) * 100; let steep = 0, wet = 0, sum = 0, bad = 0, N = 0;
+    for (let k = 0; k < (fixed ? 1 : LAND_SITE.tries); k++) { const r = LAND_SITE.step * Math.sqrt(k), t = k * 2.399963, u0 = fixed ? fixed[0] : U + Math.round(r * Math.cos(t) / 100) * 100, v0 = fixed ? fixed[1] : V + Math.round(r * Math.sin(t) / 100) * 100; let steep = 0, wet = 0, sum = 0, bad = 0, N = 0;
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = u0 - 1500 + w * i / nx, y = v0 - 1000 + d * j / ny, h = landAt(S.kind, x, y, 30), deep = Math.abs(landAt.river) < 1.2 || T.sea > -5 && h < .6, g = Math.atan(Math.hypot(landAt(S.kind, x + 60, y, 30) - h, landAt(S.kind, x, y + 60, 30) - h) / 60) * 57.29578; N++; sum += g; if (deep) wet++; else if (g > LAND_SITE.climb) steep++; if (j >= ny - 1 && (deep || g > 9)) bad++; }
       const q = {steep: steep / N, wet: wet / N, slope: sum / N}, cost = flat ? q.slope + q.wet * 60 + q.steep * 40 : Math.abs(q.steep - hills) * 2.5 + Math.max(0, q.steep - .2) * 6 + Math.abs(q.wet - water) * 2.5 + Math.max(0, q.wet - .14) * 8 + (plain ? q.slope * .06 : share[1] > .25 ? -Math.min(9, q.slope) * .04/* in the mountains */ : 0) + bad / (2 * (nx + 1)) * 1.1 + r / 4e5; if (!best || cost < best.cost) best = {cost, uv: [u0, v0], ...q}; }
     return {S, ...best}; });
@@ -3358,8 +3951,18 @@ const landTop = kind => { if (landS?.kind === kind) return landS.top; const K = 
 const landKey = (l, i, j) => l < 0 ? -((-l * 1048576 + i + 524288) * 1048576 + j + 524288)/* finer than usual (drawLand: least): there are more of them round a planet */ : (l * 262144 + i + 131072) * 262144 + j + 131072;
 function landTile(kind, l, i, j, parent) {
   const n = LAND.cells, N = n + 1, S = LAND.tile * Math.pow(2, l), c = S / n, h = n / 2, sea = LAND.kinds[kind].sea > -5 ? 0 : -1e4, H = new Float32Array((n + 3) ** 2), G = new Float32Array((h + 3) ** 2), Rv = new Float32Array(N * N), W = new Float32Array(N * N), Y = new Float32Array(N * N), Z = new Float32Array(N * N), woods = landS?.kind === kind && landS.woods, Q = woods ? new Float32Array(N * N) : null, F = new Float32Array((N * N + 4 * N) * 8), skirt = 1.5 + c * .15; let lo = Infinity, hi = -Infinity; landThin = l >= 0;
-  for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) { H[(b + 1) * (n + 3) + a + 1] = landAt(kind, i * S + a * c, j * S + b * c, c * .8); if (a >= 0 && a <= n && b >= 0 && b <= n) { Rv[b * N + a] = landAt.river;/* 2026-12-28 as far as it goes (±99), so that from far off a river is no wider than it is */ W[b * N + a] = Math.max(sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4); if (Q) Q[b * N + a] = landWoods(landS, i * S + a * c, j * S + b * c, H[(b + 1) * (n + 3) + a + 1], c); } } landThin = false;
-  for (let b = -1; b <= h + 1; b++) for (let a = -1; a <= h + 1; a++) G[(b + 1) * (h + 3) + a + 1] = parent ? parent.H[(b + 1 + (j & 1) * h) * (n + 3) + a + 1 + (i & 1) * h] : landAt(kind, i * S + a * 2 * c, j * S + b * 2 * c, c * 1.6);
+  // On approach the first coarse triangles can span the entire runway. Keep
+  // every corner of a cell touching the apron level until its children load.
+  const strip = landS?.kind === kind && landS.lothal, sample = strip && c >= 32 ? (k, u, v, fine) => {
+    const d = fine / .8, f = World.LOTHAL.airfield;
+    if (Math.abs(u - strip[0] - f.x) <= 160 + d && Math.abs(v - strip[1] - f.z) <= 60 + d) {
+      landAt.river = landAt.way = 99; landAt.water = 0; landAt.shore = 1e9;
+      return World.LOTHAL.level;
+    }
+    return landAt(k, u, v, fine);
+  } : landAt;
+  for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) { H[(b + 1) * (n + 3) + a + 1] = sample(kind, i * S + a * c, j * S + b * c, c * .8); if (a >= 0 && a <= n && b >= 0 && b <= n) { Rv[b * N + a] = landAt.river;/* 2026-12-28 as far as it goes (±99), so that from far off a river is no wider than it is */ W[b * N + a] = Math.max(sea, Math.abs(landAt.river) < 1.4 ? landAt.water : -1e4); if (Q) Q[b * N + a] = landWoods(landS, i * S + a * c, j * S + b * c, H[(b + 1) * (n + 3) + a + 1], c); } } landThin = false;
+  for (let b = -1; b <= h + 1; b++) for (let a = -1; a <= h + 1; a++) G[(b + 1) * (h + 3) + a + 1] = parent ? parent.H[(b + 1 + (j & 1) * h) * (n + 3) + a + 1 + (i & 1) * h] : sample(kind, i * S + a * 2 * c, j * S + b * 2 * c, c * 1.6);
   const C = (a, b) => { const q = (b + 1) * (h + 3) + a + 1; return [G[q], (G[q + 1] - G[q - 1]) / (4 * c), (G[q + h + 3] - G[q - h - 3]) / (4 * c)]; };
   const put = (o, a, b) => { const q = (b + 1) * (n + 3) + a + 1, k = b * N + a, x = a >> 1, z = b >> 1, P = [C(x, z)]; if (a & 1 || b & 1) P.push(C(x + (a & 1), z + (b & 1))); const m = f => P.length > 1 ? (P[0][f] + P[1][f]) / 2 : P[0][f], y = Math.max(H[q], W[k]); Y[k] = y; Z[k] = m(0); F.set([H[q], m(0), W[k], Rv[k], (H[q + 1] - H[q - 1]) / (2 * c), (H[q + n + 3] - H[q - n - 3]) / (2 * c), m(1), m(2)], o * 8); lo = Math.min(lo, y, m(0)); hi = Math.max(hi, y, m(0)); };
   for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) put(b * N + a, a, b); for (let k = 0; k < N; k++) { put(N * N + k, k, 0); put(N * N + N + k, k, n); put(N * N + 2 * N + k, 0, k); put(N * N + 3 * N + k, n, k); }
@@ -3652,6 +4255,16 @@ const VS_CITY = `attribute vec3 aPos;attribute vec4 aNor;attribute float aWay;at
 uniform mat4 uVP;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec2 uAt;uniform float uH;uniform float uR;uniform float uFade;uniform vec4 uTilt;uniform vec3 uPivot;uniform vec3 uDrop;
 varying vec3 vN;varying vec3 vW;varying vec4 vS;varying vec2 vF;
 void main(){float c=cos(aJ.y),s=sin(aJ.y);vec2 q=aPos.xz*aI.zw,g=vec2(c*q.x+s*q.y,c*q.y-s*q.x)+aI.xy+uAt;float y=aPos.y*aJ.x,l=length(g),mid=length(aI.xy+uAt),Y=y;
+ if(aNor.w*127.0>23.5){
+  float k=floor(aNor.w*127.0+.5);
+  if(k>24.5){
+   vec2 at=aI.xy+uAt;
+   g=at+normalize(vec2(-at.y,at.x)+vec2(.0001))*q.x;
+   Y=(aPos.z*.5+.5)*aJ.x;
+  }else Y=aJ.x;
+  vS=vec4(aPos.xz,k,aJ.z);vN=uUp;vF=vec2(uFade*(1.0-smoothstep(aJ.w*.88,aJ.w,mid)),Y);
+  vW=uA*g.x+uB*g.y+uUp*(Y-uH-dot(g,g)/(2.0*uR));gl_Position=uVP*vec4(uEye+vW,1.0);return;
+ }
  vec3 n=normalize(vec3(aNor.x/aI.z,aNor.y/aJ.x,aNor.z/aI.w));n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
  // a part that is coming down leans over about uPivot (from the eye; its height over the street) towards uTilt.xy, and has sunk by uDrop
  if(uTilt.z<1.0||uDrop.y!=0.0){vec3 q3=vec3(g.x,y,g.y)-uPivot;float k=dot(q3.xz,uTilt.xy),e=dot(n.xz,uTilt.xy);vec2 to=vec2(k*uTilt.z+q3.y*uTilt.w,q3.y*uTilt.z-k*uTilt.w);q3.xz+=uTilt.xy*(to.x-k);g=q3.xz+uPivot.xz+uDrop.xz;Y=to.y+uPivot.y+uDrop.y;n=vec3(n.x+uTilt.x*(e*uTilt.z+n.y*uTilt.w-e),n.y*uTilt.z-e*uTilt.w,n.z+uTilt.y*(e*uTilt.z+n.y*uTilt.w-e));}
@@ -3666,6 +4279,16 @@ float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return f
 ${GLSL_LOWSKY}
 void main(){
  if(vF.x<0.999&&h2(floor(gl_FragCoord.xy))>=vF.x)discard;/* it comes and goes grain by grain */
+ if(vS.z>23.5){
+  if(vS.z<24.5){
+   float shade=1.0-smoothstep(.65,1.0,length(vS.xy));
+   gl_FragColor=vec4(.012,.021,.042,shade*vS.w);
+  }else{
+   float y=vS.y*.5+.5,x=abs(vS.x),k=exp(-x*x/(.045+.14*y));
+   gl_FragColor=vec4(.82,.87,1.0,(k+.85*exp(-x*x*3.0-11.0*y))*pow(1.0-y,2.0)*vS.w);
+  }
+  return;
+ }
  // A building that was shot at: broken off above uCut.y (or below uCut.x, the part that falls), holes and soot about its wounds, embers while they are hot (uCut.z).
  float soot=0.0,ember=0.0;if(uOwn>0.5){if(vF.y<-0.5)discard;float jag=(h2(vec2(floor(vS.x/5.3),3.0))-0.5)*9.0+(h2(vec2(floor(vS.x/1.9),7.0))-0.5)*4.0;if((vS.z<3.5||vS.z>4.5)&&(vS.y+jag>uCut.y||vS.y+jag<uCut.x))discard;float e=min(abs(vS.y+jag-uCut.y),abs(vS.y+jag-uCut.x));soot=0.75*exp(-e/9.0);ember=uCut.z*exp(-e/2.2);
   vec3 at=vec3(dot(vW,uA),dot(vW,uB),vS.y);for(int i=0;i<${RUIN.wounds};i++){vec4 w=uWound[i];if(w.w<=0.0)continue;vec3 q=at-w.xyz;float d=length(q)/w.w+0.5*(h2(floor(vec2(vS.x,vS.y)*4.0/w.w))-0.5)+0.3*(h2(floor(vec2(vS.x,vS.y)*11.0/w.w))-0.5);if(d<0.55&&(vS.z<3.5||vS.z>4.5)&&gl_FrontFacing)discard;soot=max(soot,1.0-smoothstep(0.7,2.6,d));ember=max(ember,uHot[i]*(1.0-smoothstep(0.55,1.05,d)));}}
@@ -3683,6 +4306,33 @@ void main(){
   vec2 g=vec2(dot(vW,uA),dot(vW,uB))-uAt;float a=mix(h2(floor(g/9.0)),0.5,smoothstep(3.0,10.0,foot)),b=mix(h2(floor(g/27.0)+5.0),0.5,smoothstep(9.0,30.0,foot));col*=0.62+0.42*a*b+0.34*b;vec2 q=fract(g/31.0)-0.5;lit=mix(step(length(q)*31.0,1.3+foot*0.5)*step(0.62,h2(floor(g/31.0)+2.0)),0.004,smoothstep(3.0,9.0,foot))*1.6;
  }
  else if(vS.z<2.5){lit=1.5;col*=0.7;}else if(vS.z<3.5){col=vec3(0.25,0.03,0.02);lamp=vec3(1.0,0.12,0.06);lit=2.4;}
+
+ else if(vS.z>16.5){
+  // Lothal. Ceramic cladding, spun metal, light bands, tarmac, observation
+  // windows, solar cells and cockpit glass. Average subpixel windows at range.
+  vec2 wall=vec2(vS.x+sd*41.0,y),at=vec2(dot(vW,uA),dot(vW,uB))-uAt;
+  float far=smoothstep(1.3,6.0,foot),pane=h2(floor(wall/vec2(4.6,5.0)));
+  lamp=mix(vec3(.52,.82,1.0),vec3(1.0,.89,.74),smoothstep(.58,.91,sd));
+  if(vS.z<18.5){
+   vec2 uv=wall/vec2(10.0,21.0);
+   float seam=smoothstep(.487,.5,max(abs(fract(uv.x)-.5),abs(fract(uv.y)-.5)))*(1.0-far);
+   col=(vS.z<17.5?vec3(.66,.685,.69):vec3(.31,.362,.441))*(.90+.165*sd-.25*seam);
+  }else if(vS.z<19.5){
+   col=vec3(.09,.18,.235);
+   lit=mix((.3+pane)*step(.14,fract(wall.x/4.6)),.69,far)*1.65;
+  }else if(vS.z<20.5){
+   vec2 p=at/vec2(5.0,6.5);
+   float seam=smoothstep(.48,.5,max(abs(fract(p.x)-.5),abs(fract(p.y)-.5)));
+   col=vec3(.044,.062,.084)*(.84+.33*h2(floor(p))-.37*seam+.058*h2(floor(at*5.0)));
+  }else if(vS.z<21.5){
+   vec2 grid=fract(wall/vec2(4.6,5.0));
+   float mullion=mix(step(.14,grid.x)*step(.18,grid.y),.69,far);
+   col=mix(vec3(.018,.027,.039),vec3(.04,.095,.158),mullion);
+   lit=mix(step(.60,pane)*pane*mullion,.215,far);
+  }else if(vS.z<22.5){
+   col=vec3(.006,.01,.017)*(.8+.4*step(.15,fract(vS.x*7.0)));
+  }else col=vec3(.004,.023,.051);
+ }
  else if(vS.z>10.5){
   // Landing paint, recesses and the faceted graphite armour of the archive.
   vec2 at=vec2(dot(vW,uA),dot(vW,uB))-uAt,g=mix(vec2(vS.x,y),at,step(0.82,dot(N,uUp)));
@@ -3709,7 +4359,18 @@ void main(){
  if(uOwn>0.5){if(!gl_FrontFacing){N=-N;lit=0.0;float fl=step(0.80,fract(y/3.8));col=mix(vec3(0.055,0.05,0.048),vec3(0.17,0.155,0.14),fl)*(0.6+0.8*h2(floor(vec2(vS.x/4.6,y/3.8))));}col*=1.0-0.88*soot;lit*=1.0-min(1.0,soot*1.6);}
  float deep=vS.z>4.5?0.72+0.28*smoothstep(-6.0,40.0,y):smoothstep(-20.0,170.0,y),sun=max(0.0,dot(N,uSun))*smoothstep(-0.02,0.06,dot(uUp,uSun)),open=mix(0.44,1.0,deep);
  col*=vec3(0.27,0.30,0.36)*uSunCol*mix(0.06,1.0,day)*(0.72+0.28*dot(N,uUp))*open*(vS.z>4.5?1.25:1.0)+(vS.z>4.5?uSoil*uSunCol*day*(0.95-0.45*dot(N,uUp)):vec3(0.0))/* what the ground throws back at the works */+uSunCol*lowSun(uUp,uSun)*vec3(2.05,1.86,1.58)*sun*mix(0.30,1.0,deep);
- float wash=vS.z>4.5?0.10+0.62*pow(0.5+0.5*sin(vS.x/13.0+sd*41.0)*sin(vS.x/31.0+sd*17.0),2.0)*(1.0-0.85*step(0.75,dot(N,uUp))):1.0;/* the lamps stand unevenly about the works */col+=night*(vec3(1.0,0.44,0.13)*0.34*wash*exp(-max(0.0,y)/(vS.z>4.5?22.0:34.0))+vec3(0.010,0.015,0.028)*(0.7+0.5*N.x));float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
+
+ if(vS.z>16.5){
+  float gleam=pow(max(0.0,dot(reflect(rd,N),uSun)),34.0);
+  float edge=pow(1.0-clamp(-dot(rd,N),0.0,1.0),3.0);
+  float metal=step(17.5,vS.z)*(1.0-step(18.5,vS.z)),white=1.0-step(17.5,vS.z);
+  col+=day*(.025+.34*metal+.09*white+step(22.5,vS.z))*(gleam+.12*edge)*vec3(.84,.95,1.0);
+  vec3 side=normalize(.78*uA+.45*uUp+.49*uB);
+  float moon=max(0.0,dot(N,side)),sky=.5+.5*dot(N,uUp);
+  col+=night*vec3(.52,.68,1.0)*((.042+.78*white+.49*metal)*(.29+1.4*moon*moon+.16*sky)+.68*metal*pow(max(0.0,dot(reflect(rd,N),side)),10.0)+.105*edge)
+       +night*vec3(.51,.5,.74)*(white+.5*metal)*(.55+.45*sin(vS.x/23.0+sd*21.0))*exp(-y/98.0);
+ }
+ float wash=vS.z>16.5?0.0:vS.z>4.5?0.10+0.62*pow(0.5+0.5*sin(vS.x/13.0+sd*41.0)*sin(vS.x/31.0+sd*17.0),2.0)*(1.0-0.85*step(0.75,dot(N,uUp))):1.0;/* the lamps stand unevenly about the works */col+=night*(vec3(1.0,0.44,0.13)*0.34*wash*exp(-max(0.0,y)/(vS.z>4.5?22.0:34.0))+vec3(0.010,0.015,0.028)*(0.7+0.5*N.x));float x=(uH-y)/8000.0,thick=dist*exp(-max(0.0,y)/8000.0)*(abs(x)<0.01?1.0-x*0.5:(1.0-exp(-x))/x);
  vec3 seen=mix(1.0-exp(-col*1.25),hazeAt(rd,uUp,uSun,uSunCol,uHaze,day),1.0-exp(-thick/9000.0));gl_FragColor=vec4(1.0-(1.0-min(seen,1.0))*exp(-lamp*lit*mix(vS.z>7.5&&vS.z<8.5?0.75:vS.z>1.5&&vS.z<4.5?0.15:0.04,1.5,night)*exp(-thick/14000.0)),1.0);if(ember>0.0)gl_FragColor.rgb+=vec3(1.0,0.36,0.07)*ember*1.5*(0.55+0.9*h2(floor(vec2(vS.x,vS.y)/1.3)))*exp(-thick/14000.0);}`;
 // The picture of the land. aG: the point's column and row and 1 on the skirt; aH: height, height on the next coarser grid, water, river (landTile); aN: the slopes on both grids. Far from the eye a tile goes over into the coarser one, so nothing jumps when it is changed.
 // The light under the roof and the mist there. uGrove: how much of this there is here, the height of the trees (m), how high the mist reaches (as uH counts), one through the way (m) after which it hides two thirds. uGrove2: where the eye is on the ground's pattern, whether it is under the roof, how bright the mist.
@@ -3737,7 +4398,7 @@ void main(){vec2 o=aG.xy*uTile.z,g=o+uTile.xy;float l=length(g),k=clamp((length(
 // In flight and from the globe use the same actual water depth, rather than
 // a colour sampled under the camera. Reuse the ground noise at each scale.
 const GLSL_LAGOON = `
-uniform vec3 uLagoon;
+uniform vec3 uLagoon;uniform vec2 uAirfield;
 float lagoonAt(float distanceM){return 1.0-smoothstep(${LAGOON.inner}.0,${LAGOON.outer}.0,distanceM);}
 vec3 coralSand(float y,float d,float e,float lagoon,vec3 base,inout float bank){
  if(lagoon<=0.0)return base;
@@ -3765,6 +4426,53 @@ uniform vec3 uUp;uniform vec3 uA;uniform vec3 uB;uniform vec3 uSun;uniform vec3 
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 ${GLSL_LOWSKY}
 ${GLSL_LAGOON}
+// Metres from the local highway centre lines. The 10 vectors are shared
+// with the terrain code. Only fragments near the network need this walk.
+uniform vec4 uWays[10];
+uniform vec4 uJunction;
+void highway(vec2 at,float foot,inout vec3 col,inout float lampK){
+ vec2 base=at-uJunction.zw,j=at-vec2(uJunction.x,0.0);
+ if(at.x> -2160.0||at.x<uAirfield.x-70.0||at.y<uAirfield.y+51.0||base.y>171.0)return;
+ float aa=clamp(.7*foot,.07,3.0),r=length(j);
+ float yard=1.0-smoothstep(-aa,aa,max(abs(base.x)-208.0,abs(base.y)-168.0));
+ vec2 slab=fract(base/12.0);
+ float seam=1.0-smoothstep(.01,.04+aa*.09,min(slab.x,slab.y));
+ vec3 concrete=vec3(.17,.189,.205)*(.8+.24*h2(floor(base/12.0))-.18*seam);
+ float island=1.0-smoothstep(63.0,66.0,r);
+ col=mix(col,concrete,max(yard,island));
+ float d=abs(r-uJunction.y),w=17.0,s=0.0,outer=d-w;
+ for(int i=0;i<10;i++){
+  vec4 m=uWays[i];vec2 p=at-m.xy,e=m.zw;
+  float wide=i==2?4.0+13.0*smoothstep(112.0,340.0,at.y-uAirfield.y):i==4?16.0:i>=8?8.0:17.0;
+  vec2 box=abs(p)-abs(e);
+  if(max(box.x,box.y)>wide+6.0)continue;
+  float dist,along;
+  if(i<5){
+   dist=length(max(box,vec2(0.0)));along=e.x>0.0?p.x:p.y;
+  }else{
+   dist=min(p.x*e.x,p.y*e.y)>=0.0?abs(length(p)-abs(e.x)):min(length(p-vec2(e.x,0.0)),length(p-vec2(0.0,e.y)));
+   along=(abs(p.x)-abs(p.y))*.79;
+  }
+  if(dist-wide<outer){outer=dist-wide;w=wide;d=dist;s=along;}
+ }
+ if(outer>5.0)return;
+ float circle=1.0-smoothstep(16.0,18.0,abs(r-uJunction.y));
+ float marking=1.0-smoothstep(1.0,4.5,foot);
+ float line=1.0-smoothstep(.13,.22+aa,abs(d-w*.53));
+ float dash=mix(.48,step(.53,fract(s/16.0)),marking);
+ float stripe=(1.0-smoothstep(.13,.32+aa,abs(outer+1.7)));
+ float median=(1.0-smoothstep(1.3,1.6+aa,d))*smoothstep(9.0,14.0,w)*(1.0-circle);
+ vec3 asphalt=vec3(.043,.056,.07)*(.93+.16*h2(floor(at/7.3)));
+ asphalt=mix(asphalt,vec3(.61,.64,.64),marking*max(stripe,line*mix(dash,1.0,circle)));
+ asphalt=mix(asphalt,vec3(.32,.34,.35),median);
+ float edge=1.0-smoothstep(.22,.48+aa,abs(d-1.85));
+ asphalt=mix(asphalt,vec3(.84,.45,.065),marking*edge*smoothstep(9.0,14.0,w)*(1.0-circle));
+ vec3 bed=mix(asphalt,vec3(.235,.241,.239),smoothstep(-1.1-aa,-.8+aa,outer));
+ float road=1.0-smoothstep(.1,1.15+aa,outer);
+ col=mix(col,bed,road);
+ float dots=mix(.22,smoothstep(.75,.96,cos(.261799*s)),marking);
+ lampK+=road*(.042+(.17+1.87*dots)*stripe+.23*median)+yard*.037;
+}
 // Patches of one size, gone where they are smaller than a pixel: the value and its slopes.
 vec3 vd(vec2 g,float cell,float foot){vec2 q=g/cell,i=floor(q),f=q-i,u=f*f*(3.0-2.0*f),e=6.0*f*(1.0-f);float n=${GROUND_FAR}.0/cell,a=h2(mod(i,n)+cell*0.13),b=h2(mod(i+vec2(1.0,0.0),n)+cell*0.13),c=h2(mod(i+vec2(0.0,1.0),n)+cell*0.13),d=h2(mod(i+1.0,n)+cell*0.13),k=a-b-c+d,s=1.0-smoothstep(cell*0.25,cell*0.9,foot);
  return vec3(0.5+s*(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y-0.5),s*e*vec2(b-a+k*u.y,c-a+k*u.x)/cell);}
@@ -3817,6 +4525,25 @@ void main(){
  vec2 rip=(e.yz*16.0*0.035+f.yz*4.0*0.05+(g1.yz*0.05+vd(w,0.25,foot).yz*0.010)*stones)*(1.0-uKind.w);nb=normalize(mix(nb,vec3(-rip.x,1.0,-rip.y),wet));vec3 N=uA*nb.x+uB*nb.z+uUp*nb.y;
  float shoal=abs(vS.z)<1.0?0.5*smoothstep(0.55,1.0,abs(vS.z)):exp(-max(0.0,vS.y)*0.4);vec3 sea=uC[5]*(0.8+0.4*b.x)+uC[4]*0.35*shoal;if(uKind.w>0.5)sea=mix(uC[5],uC[3],0.35*smoothstep(0.4,0.6,c.x*0.6+e.x*0.4))*(0.8+0.3*d.x);col=mix(col,mix(sea,reef,lagoon),wet);
  float sh=1.0;for(int i=0;i<${GROUND_SHADOWS};i++)sh*=shade(uSM[i],uST[i],uSK[i],vW);
+
+ // The capital's paved rings, avenues and edge lights, surrounded by grassland.
+ if(uLagoon.z<0.0){
+  vec2 at=gp-uLagoon.xy;float r=length(at);
+  vec2 a=at-uAirfield;
+  float plain=1.0-smoothstep(6400.0,8000.0,r);
+  vec3 grass=mix(vec3(.066,.087,.051),vec3(.259,.215,.084),smoothstep(.31,.76,.49*c.x+.32*d.x+.19*e.x));
+  col=mix(col,grass*(.65+.33*f.x+.34*g1.x),plain);
+  float furrow=sin((a.y+.145*a.x)*.032+.32*c.x);
+  col*=1.0-plain*(.24*smoothstep(.42,.47,furrow)+.13*smoothstep(.895,.91,furrow));
+  float estate=1.0-smoothstep(2220.0,2256.0,r);
+  float lane=min(abs(at.x),abs(at.y)),ring=min(min(abs(r-965.0),abs(r-1660.0)),abs(r-2196.0));
+  float road=min(lane,ring),lit=1.0-smoothstep(1.0,3.0+foot,abs(road-16.0));
+  vec3 stone=mix(vec3(.081,.096,.127),vec3(.31,.333,.39),smoothstep(14.0,18.0,road))*(.79+.27*e.x+.25*d.x);
+  col=mix(col,stone,estate);lampC=vec3(.6,.8,1.0);
+  lampK=estate*(lit*(.5+1.4*h2(floor(at/13.0)))+.58*step(.91,h2(floor(at/5.0)))+.14*(.6+e.x))+.016*plain;
+  highway(at,foot,col,lampK);
+  col=mix(col,vec3(.24,.278,.312),plain*day*.55*smoothstep(320.0,3600.0,dist));
+ }
  // Project the tapered silhouette onto the lagoon, respecting the height left after damage.
  if(lagoon>0.0&&uLagoon.z>2.0){
   vec2 at=gp-uLagoon.xy,ray=-vec2(dot(uSun,uA),dot(uSun,uB))/max(.12,dot(uSun,uUp));
@@ -3909,7 +4636,7 @@ function landTint(S, u, v) {
 function landTints(S, l, i, j) {
   const n = LAND.cells, N = n + 1, T = LAND.tile * Math.pow(2, l), c = T / n, st = c < 500 ? 8 : c < 1000 ? 4 : c < 3000 ? 2 : 1, M = n / st + 1, G = new Float32Array(M * M * TINT), A = new Uint8Array((N * N + 4 * N) * TINT), towns = c < 3000 && landWith(S, () => townsOn(S.kind));
   for (let b = 0; b < M; b++) for (let a = 0; a < M; a++) G.set(landTint(S, i * T + a * st * c, j * T + b * st * c), (b * M + a) * TINT);
-  for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const x = Math.min(M - 2, a / st | 0), z = Math.min(M - 2, b / st | 0), p = a / st - x, q = b / st - z, g = (z * M + x) * TINT, o = (b * N + a) * TINT; for (let k = 0; k < TINT; k++) A[o + k] = Math.round(255 * Math.min(1, (G[g + k] * (1 - p) + G[g + TINT + k] * p) * (1 - q) + (G[g + M * TINT + k] * (1 - p) + G[g + (M + 1) * TINT + k] * p) * q)); if (towns) { const u = i * T + a * c, v = j * T + b * c, t = townAt(S.kind, u, v); if (t && !t.archive && t.trade !== 'mine') A[o + 3] = Math.round(255 * (1 - landStep(.9, 1.06, townOut(t, u, v) / t.r))); } }
+  for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const x = Math.min(M - 2, a / st | 0), z = Math.min(M - 2, b / st | 0), p = a / st - x, q = b / st - z, g = (z * M + x) * TINT, o = (b * N + a) * TINT; for (let k = 0; k < TINT; k++) A[o + k] = Math.round(255 * Math.min(1, (G[g + k] * (1 - p) + G[g + TINT + k] * p) * (1 - q) + (G[g + M * TINT + k] * (1 - p) + G[g + (M + 1) * TINT + k] * p) * q)); if (towns) { const u = i * T + a * c, v = j * T + b * c, t = townAt(S.kind, u, v); if (t && !t.archive && t.trade !== 'mine') A[o + 3] = Math.round(255 * (1 - landStep(.9, 1.06, townOut(t, u, v) / (t.lothal ? 2240 : t.r)))); } }
   const side = (k, a, b) => A.copyWithin(k * TINT, (b * N + a) * TINT, (b * N + a + 1) * TINT); for (let k = 0; k < N; k++) { side(N * N + k, k, 0); side(N * N + N + k, k, n); side(N * N + 2 * N + k, 0, k); side(N * N + 3 * N + k, n, k); } return A;
 }
 // ---------- The woods of a planet's map (2026-12-28, user「森林もバイオームを作って」) ----------
@@ -4110,7 +4837,8 @@ void main(){
  vec4 a=uInv*vec4(vP,-1.0,1.0),b=uInv*vec4(vP,1.0,1.0);vec3 rd=normalize(b.xyz/b.w-a.xyz/a.w);
  float c=dot(rd,uUp),q=uH/uR,B=(1.0+q)*c,Q=q*(2.0+q),D=B*B-Q,air=uAir,day=dayOf(uUp,uSun),sd=max(0.0,dot(rd,uSun));
  vec3 haze=hazeAt(rd,uUp,uSun,uSunCol,uHaze,day);
- if(c>=0.0||D<0.0){vec3 sky=mix(haze,uZen*uSunCol*mix(0.03,1.0,day),pow(clamp(c,0.0,1.0),0.5));if(uWood.x>0.0)sky=mix(sky,min(groveAir(sd,0.42,day),1.0),uWood.x*(1.0-exp(-min(600.0,uWood.y/max(c,0.02))/165.0)));gl_FragColor=vec4(min(sky,1.0),air*mix(uNight,1.0,day));return;}
+ if(c>=0.0||D<0.0){vec3 sky=mix(haze,uZen*uSunCol*mix(0.03,1.0,day),pow(clamp(c,0.0,1.0),0.5));if(uGlow.z>.09)sky+=uGlow*vec3(.02,.28,.38)*(1.0-day)*exp(-c*3.0);
+ if(uWood.x>0.0)sky=mix(sky,min(groveAir(sd,0.42,day),1.0),uWood.x*(1.0-exp(-min(600.0,uWood.y/max(c,0.02))/165.0)));gl_FragColor=vec4(min(sky,1.0),air*mix(uNight,1.0,day));return;}
  float t=uR*Q/(-B+sqrt(D));vec3 p=rd*t;vec2 on=vec2(dot(p,uA),dot(p,uB));float roofs=0.0;
  // where the city's blocks are no models, their roofs are the ground
  if(uCity>0.5&&uH>uRoof+4.0){float R1=uR+uRoof,q1=(uH-uRoof)/R1,B1=(1.0+q1)*c,Q1=q1*(2.0+q1),D1=B1*B1-Q1;if(D1>=0.0){float t1=R1*Q1/(-B1+sqrt(D1));vec3 p1=rd*t1;vec2 o1=vec2(dot(p1,uA),dot(p1,uB));if(length(o1)>uLow*0.94&&length(o1-uClear.xy)>uClear.z&&burnt(o1,uFar+o1,vec2(t1*uPix)).x<0.5){roofs=1.0;t=t1;p=p1;on=o1;}}}
@@ -5163,9 +5891,10 @@ class Renderer {
     if (this.globeOn) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(p.p);
     gl.uniformMatrix4fv(p.u.uInv, false, inv); gl.uniform3fv(p.u.uUp, E.map(x => x / r)); gl.uniform1f(p.u.uH, h); gl.uniform1f(p.u.uR, ground.R); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height));
     const W = this.lookNow = this.groundLook(ground, E), A = ground.a || [1, 0, 0], B = ground.b || [0, 0, 1], on = city ? [city.u, city.v] : [A, B].map((a, i) => ground.uv ? ground.uv[i] + a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2] : a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
-    gl.uniform3fv(p.u.uA, A); gl.uniform3fv(p.u.uB, B); gl.uniform2fv(p.u.uFar, on.map(x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR)); gl.uniform1f(p.u.uAir, ground.air ?? Math.exp(-110 * h / ground.R)); gl.uniform1f(p.u.uNight, ground.air == null ? 1 : .4); gl.uniform1f(p.u.uCity, W.city ? 1 : 0);
+    const glow = city ? CITY_GLOW : capitalGlow(on);
+    gl.uniform3fv(p.u.uA, A); gl.uniform3fv(p.u.uB, B); gl.uniform2fv(p.u.uFar, on.map(x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR)); gl.uniform1f(p.u.uAir, ground.air ?? Math.exp(-110 * h / ground.R)); gl.uniform1f(p.u.uNight, ground.air == null ? 1 : city ? .4 : .4 + .42 * glow[2]); gl.uniform1f(p.u.uCity, W.city ? 1 : 0);
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform3fv(p.u.uG1, W.g?.[0] || [0, 0, 0]); gl.uniform3fv(p.u.uG2, W.g?.[1] || [0, 0, 0]); gl.uniform4fv(p.u.uSea, W.sea || [0, 0, 0, -1]); gl.uniform1f(p.u.uLava, W.lava || 0); gl.uniform1f(p.u.uMist, ground.air == null ? 9000 : W.mist || 9000); { const q = grove; gl.uniform2f(p.u.uWood, q ? q.on * q.under * q.wood : 0, q ? Math.max(4, q.top - h) : 0); }
-    gl.uniform3fv(p.u.uGlow, city ? CITY_GLOW : [0, 0, 0]); gl.uniform1f(p.u.uRoof, CITY.roof); gl.uniform1f(p.u.uLow, city?.low ? CITY.low * Math.min(1, city.low * 1.2) : 0); gl.uniform3fv(p.u.uClear, city ? city.clear : [0, 0, 0]);
+    gl.uniform3fv(p.u.uGlow, glow); gl.uniform1f(p.u.uRoof, CITY.roof); gl.uniform1f(p.u.uLow, city?.low ? CITY.low * Math.min(1, city.low * 1.2) : 0); gl.uniform3fv(p.u.uClear, city ? city.clear : [0, 0, 0]);
     { const F = new Float32Array(4 * RUIN.fields); if (city) cityBurns(ground.ruins, city.u, city.v).forEach((f, i) => F.set([f.u - city.u, f.v - city.v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); const x = p.u.uBurn || p.u['uBurn[0]']; if (x) gl.uniform4fv(x, F); }
     gl.uniform2fv(p.u.uOff, on.map(wrap)); gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, airLightColor(ground));
     for (const [k, v, set] of [['uSM', M, x => gl.uniformMatrix4fv(x, false, M)], ['uST', T, x => gl.uniform4fv(x, T)], ['uSK', K, x => gl.uniform2fv(x, K)]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) set(x); }
@@ -5195,15 +5924,37 @@ class Renderer {
   drawCity(m, ground, S) {
     if (!S?.on || !(S.high > 0)) return; const gl = this.gl, X = this.inst, T = CITY.cell, E = [0, 1, 2].map(i => ground.P[i] + m.eye[i]), r = Math.hypot(...E), up = E.map(x => x / r);
     if (this.pcity === undefined) { try { this.pcity = compile(gl, VS_CITY, FS_CITY); } catch (e) { console.error(e); this.pcity = null; } } const p = this.pcity; if (!p) return;
-    const Q = this.city || (this.city = {mesh: this.cityModels || (this.cityModels = {}), buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0].join();
+    const Q = this.city || (this.city = {mesh: this.cityModels || (this.cityModels = {}), buf: gl.createBuffer(), list: null, sets: []}), step = 256, at = [Math.round(S.u / step), Math.round(S.v / step)], key = [...at, S.low > 0, ground.clear ? 1 : 0, S.town?.lothal && C.dot(up, ground.sun) > .02].join();
     // The squares within reach, when the eye has gone a quarter of a square: [what, x, z, w, d, height, turn, seed, reach] from the place `at`.
     if (Q.key !== key || Q.gone !== (ground.ruins?.n || 0) && (Q.ruins !== ground.ruins || performance.now() - Q.when > 110/* ms: under heavy fire not for every shot */)) { Q.when = performance.now(); Q.ruins = ground.ruins; Q.gone = ground.ruins?.n || 0; Q.plans = []; const ruins = ground.ruins; Q.key = key; Q.at = [at[0] * step, at[1] * step]; Q.list = []; Q.look = null; const i0 = Math.floor(S.u / T), j0 = Math.floor(S.v / T), n = Math.ceil(CITY.reach / T), W = S.town, w0 = W ? Math.floor((W.u - W.r) / T) : -Infinity, w1 = W ? Math.floor((W.u + W.r) / T) : Infinity, z0 = W ? Math.floor((W.v - W.r) / T) : -Infinity, z1 = W ? Math.floor((W.v + W.r) / T) : Infinity;
       for (let i = Math.max(w0, i0 - n); i <= Math.min(w1, i0 + n); i++) for (let j = Math.max(z0, j0 - n); j <= Math.min(z1, j0 + n); j++) { const cu = (i + .5) * T, cv = (j + .5) * T, d = Math.hypot(cu - S.u, cv - S.v); if (d > CITY.reach || cityOpen(i, j, ground.clear, ruins)) continue; const q = citySquare(i, j), e = ruins?.squares.get(q.key), kept = id => !e || !e.cut.has(id) && !e.own.has(id);
         if (S.low > 0 && d < CITY.low + 200 && !q.dome && e && [...e.cut.keys(), ...e.own.keys()].some(id => id < 1000)) { if (cityPlan(q.plan).some((_, id) => kept(id))) Q.plans.push({q, kept}); }/* drawn without the lots that are gone */
         else if (S.low > 0 && d < CITY.low + 200 && !q.dome) Q.list.push([(d < (q.works ? 1500/* its lots have more to them */ : 2300) ? 200 : 100) + q.plan, cu - Q.at[0], cv - Q.at[1], 1, 1, q.rise, q.turn * Math.PI / 2, q.seed, CITY.low, d]);
-        for (const [k, t] of q.towers.entries()) { if (!kept(1000 + k)) continue; const l = Math.hypot(t.u - S.u, t.v - S.v), reach = Math.min(CITY.reach, t.kind > 5 ? 16000 : 6000 + t.h * 13); if (l < reach) Q.list.push([towerKey(t.kind, l < (t.kind === 17 ? 1300 : t.kind >= 18 ? 1900 : 5200)), t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, reach, l]); } }
+        for (const [k, t] of q.towers.entries()) { if (!kept(1000 + k)) continue; const l = Math.hypot(t.u - S.u, t.v - S.v), reach = Math.min(CITY.reach, t.kind > 5 ? 16000 : 6000 + t.h * 13); if (l < reach) Q.list.push([towerKey(t.kind, l < (t.kind === 22 ? 6200 : t.kind >= 23 && t.kind <= 27 ? 3700 : t.kind === 17 ? 1300 : t.kind >= 18 ? 1900 : 5200)), t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, reach, l]); } }
       for (const t of ruins?.heaps || []) { const l = Math.hypot(t.u - S.u, t.v - S.v); if (l < CITY.low && (!W || Math.hypot(t.u - W.u, t.v - W.v) < W.r * TOWN.rim)) Q.list.push([l < 3000 ? 18 : 8, t.u - Q.at[0], t.v - Q.at[1], t.w, t.d, t.h, t.a, t.seed, CITY.low, l]); }
-      Q.list.sort((a, b) => a[9] - b[9]); }
+      Q.list.sort((a, b) => a[9] - b[9]);
+      if (W?.lothal) {
+        const day = C.dot(up, ground.sun), sx = -C.dot(S.a, ground.sun), sz = -C.dot(S.b, ground.sun);
+        const turn = Math.atan2(-sz, sx), length = Math.hypot(sx, sz) / Math.max(.2, day);
+        // Reuse the visible structures so a destroyed one leaves no shaft or shadow.
+        for (const [code, x, z, w, d, h, , seed, reach, dist] of Q.list.slice()) {
+          const k = code % 100;
+          if (code < 300 && code !== 0 && code !== 10 || k === 28 || k === 31 || k === 34 || dist > 7400) continue;
+          if (day > .02) {
+            const l = Math.min(400, length * h), r = Math.min(w, d);
+            Q.list.push([438, x + .44 * l * Math.cos(turn), z - .44 * l * Math.sin(turn), .57 * r + .55 * l,
+              .58 * w, k > 28 && k < 37 ? .275 : .14, turn, Math.min(.52, day), reach, dist]);
+          } else if (k < 28 && (k === 22 || seed > .946)) {
+            const beams = k === 22 ? 8 : 1;
+            for (let j = 0; j < beams; j++) {
+              const a = j * Math.PI / 4 + .208, r = w * .59;
+              Q.list.push([439, x + r * Math.cos(a), z + r * Math.sin(a), 36 + 42 * seed, 1, 290 + 300 * seed,
+                0, .24 + .24 * seed, reach, dist]);
+            }
+          }
+        }
+      }
+    }
     // Of these what may be in the picture, when the eye has turned a few degrees.
     const V = m.VP, look = [0, 1, 2].map(i => V[3 + 4 * i]), ll = Math.hypot(...look) || 1, flat = [S.a, S.b].map(a => (look[0] * a[0] + look[1] * a[1] + look[2] * a[2]) / ll), fl = Math.hypot(...flat), way = Math.atan2(flat[1], flat[0]), half = Math.atan(Math.tan(this.cam.fov / 2) * Math.max(1, this.canvas.width / Math.max(1, this.canvas.height))) * 1.25 + .3, all = fl < .8 || half > 2.6;
     if (!Q.look || Q.look.all !== all || !all && Math.abs(Math.atan2(Math.sin(way - Q.look.way), Math.cos(way - Q.look.way))) > .16) { Q.look = {all, way}; const by = new Map(), c = Math.cos(half), wx = Math.cos(way), wz = Math.sin(way), ox = S.u - Q.at[0], oz = S.v - Q.at[1];
@@ -5213,9 +5964,17 @@ class Renderer {
     gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, m.eye); this.cityLight(p, ground, S, up); gl.uniform2f(p.u.uAt, Q.at[0] - S.u, Q.at[1] - S.v); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform3fv(p.u.uHaze, landS && this.lookNow?.haze/* the same air as over the land about it */ || [.60, .72, .86]);
     gl.uniform1f(p.u.uOwn, 0); gl.uniform4f(p.u.uTilt, 1, 0, 1, 0); gl.uniform3f(p.u.uPivot, 0, 0, 0); gl.uniform3f(p.u.uDrop, 0, 0, 0); gl.uniform3f(p.u.uCut, -1e6, 1e6, 0);
     const a = p.a; for (const k of ['aPos', 'aNor', 'aWay', 'aI', 'aJ']) gl.enableVertexAttribArray(a[k]); X.vertexAttribDivisorANGLE(a.aI, 1); X.vertexAttribDivisorANGLE(a.aJ, 1); this.cityDrawn = 0;
-    for (const [k, off, n] of Q.sets) { const low = k >= 100 && k < 300, M = this.cityMeshOf(Q, k); if (!M.n) continue;
+    for (const [k, off, n] of Q.sets) {
+      if (S.town?.lothal && (k % 100 === 35 && ground.apronMask & 1 || k % 100 === 36 && ground.apronMask & 2)) continue;
+      const low = k >= 100 && k < 300, M = this.cityMeshOf(Q, k); if (!M.n) continue;
+      if (k === 438 || k === 439) {
+        gl.depthMask(false); gl.enable(gl.BLEND); gl.disable(gl.CULL_FACE);
+        gl.blendFunc(gl.SRC_ALPHA, k === 438 ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+      }
       const fade = low || k === 8 || k === 18 ? S.low : S.high; gl.uniform1f(p.u.uFade, fade); gl.bindBuffer(gl.ARRAY_BUFFER, M.b); cityPoints(gl, a);
-      gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.vertexAttribPointer(a.aI, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(a.aJ, 4, gl.FLOAT, false, 32, off + 16); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.cityDrawn += M.n / 3 * n; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, Q.buf); gl.vertexAttribPointer(a.aI, 4, gl.FLOAT, false, 32, off); gl.vertexAttribPointer(a.aJ, 4, gl.FLOAT, false, 32, off + 16); X.drawArraysInstancedANGLE(gl.TRIANGLES, 0, M.n, n); this.cityDrawn += M.n / 3 * n;
+      if (k === 438 || k === 439) { gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+    }
     X.vertexAttribDivisorANGLE(a.aI, 0); X.vertexAttribDivisorANGLE(a.aJ, 0); gl.disableVertexAttribArray(a.aI); gl.disableVertexAttribArray(a.aJ);
     if (ground.ruins && (Q.plans.length || ground.ruins.own.length)) this.drawRuins(p, Q, S, ground.ruins, ground.now || 0); for (const k of ['aPos', 'aNor', 'aWay']) gl.disableVertexAttribArray(a[k]);
   }
@@ -5238,7 +5997,7 @@ class Renderer {
   cityMeshOf(Q, k) { let M = Q.mesh[k]; if (!M) { const gl = this.gl, f = k >= 300 ? cityMesh(k % 100, k >= 400) : k >= 100 ? cityMesh(k % 100 + 100, k >= 200) : cityMesh(k % 10, k >= 10); M = Q.mesh[k] = {b: gl.createBuffer(), n: f.length / 8}; gl.bindBuffer(gl.ARRAY_BUFFER, M.b); gl.bufferData(gl.ARRAY_BUFFER, cityPack(f), gl.STATIC_DRAW); } return M; }
   cityLight(p, ground, S, up) {
     const gl = this.gl; gl.uniform3fv(p.u.uUp, up); gl.uniform3fv(p.u.uA, S.a); gl.uniform3fv(p.u.uB, S.b); gl.uniform1f(p.u.uH, S.h); gl.uniform1f(p.u.uR, ground.R);
-    if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, airLightColor(ground)); } if (p.u.uSoil) gl.uniform3fv(p.u.uSoil, townSoil(ground.kind || 0, S.town)); if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, S.town ? CITY_GLOW.map(v => v * .4) : CITY_GLOW);
+    if (p.u.uSun) { gl.uniform3fv(p.u.uSun, ground.sun); gl.uniform3fv(p.u.uSunCol, airLightColor(ground)); } if (p.u.uSoil) gl.uniform3fv(p.u.uSoil, townSoil(ground.kind || 0, S.town)); if (p.u.uGlow) gl.uniform3fv(p.u.uGlow, S.town?.lothal ? capitalGlow(ground.uv) : S.town ? CITY_GLOW.map(v => v * .4) : CITY_GLOW);
   }
   // ---------- The harbour in the sea and the lift from it (2026-12-30) ----------
   // H: {key, list: its bodies (harborOf), O: its middle on the water about the view's origin, X, Y, Z: its ways, R, P: the view's origin about the planet's middle, kind, sun, star, t: s, lift: {list, key, x, z, cars} or none}; ground: the ground's picture it stands in (drawGround), or none in space.
@@ -5344,15 +6103,22 @@ class Renderer {
     for (let go = true; go;) { list = []; want = []; const S = LAND.tile * Math.pow(2, top); for (let i = Math.floor((u - LAND.reach) / S); i <= Math.floor((u + LAND.reach) / S); i++) for (let j = Math.floor((v - LAND.reach) / S); j <= Math.floor((v + LAND.reach) / S); j++) visit(top, i, j); want.sort((a, b) => a[0] - b[0]); go = false; for (const q of want) { if (performance.now() - t0 > (burst ? 500 : LAND.ms)) break; build(q[1], q[2], q[3]); go = burst; } }
     Q.eye = [u, v, over]; Q.leaf = new Map(list.map(t => [landKey(t.l, t.i, t.j), t])); Q.fine = least < 0; Q.missing = want.length;
     if (Q.tiles.size > LAND.keep) for (const [k, t] of [...Q.tiles].filter(([, t]) => t.used !== Q.n).sort((a, b) => (a[1].used || 0) - (b[1].used || 0)).slice(0, Q.tiles.size - LAND.keep)) { gl.deleteBuffer(t.b); if (t.q) gl.deleteBuffer(t.q); Q.tiles.delete(k); }
-    const W = this.groundLook(ground, E), Y = landLook(kind, u, v, this.burntHere || 0); gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3f(p.u.uGlow, 0, 0, 0);
+    const W = this.groundLook(ground, E), Y = landLook(kind, u, v, this.burntHere || 0); gl.useProgram(p.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(p.u.uVP, false, V); gl.uniform3fv(p.u.uEye, eye); this.cityLight(p, ground, {a: A, b: B, h}, up); gl.uniform3fv(p.u.uGlow, capitalGlow([u, v]));
     gl.uniform3fv(p.u.uHaze, W.haze || [.60, .72, .86]); gl.uniform3fv(p.u.uZen, W.zen || [.15, .33, .68]); gl.uniform1f(p.u.uPix, 2 * Math.tan(this.cam.fov / 2) / Math.max(1, this.canvas.height)); gl.uniform1f(p.u.uMist, W.mist || 9000); if (above) { const late = want.some(q => q[0] < LAND.split * .6); Q.ready = h < GLOBE.from ? 1 : Math.max(0, Math.min(1, (Q.ready ?? 0) + (late ? -.08 : .08))); }/* 2026-12-28 not before its tiles are as fine as those from above */ gl.uniform1f(p.u.uFade, above ? Q.ready * (1 - landStep(GLOBE.from, GLOBE.full, h)) : 1 - Math.max(0, Math.min(1, (h - LAND.from * .55) / (LAND.from * .5))));
     gl.uniform3fv(p.u.uC || p.u['uC[0]'], Y.c.flat()); gl.uniform4f(p.u.uKind, Y.snow, Y.wood, Y.lava, Y.ice); gl.uniform2f(p.u.uKind2, Y.sea && !Y.lava ? 1 : 0, Y.steps); gl.uniform4f(p.u.uTree, ...(Y.canopy || [0, 0, 0]), Y.canopy ? 1 : 0);
     const archive = landS?.archive;
     const mast = archive && ground.ruins && cityLand === kind ? Math.max(1, cityRoof(...archive, ground.clear, ground.ruins)) : 700;
-    gl.uniform3f(p.u.uLagoon, archive ? archive[0] - u : 0, archive ? archive[1] - v : 0, archive ? mast : 0);
+    const centre = archive || landS?.lothal;
+    if (landS?.lothal) {
+      const {curves, jx, ring} = lothalRoads(landS), {airfield, base} = World.LOTHAL;
+      gl.uniform2f(p.u.uAirfield, airfield.x, airfield.z);
+      gl.uniform4f(p.u.uJunction, jx, ring, base.x, base.z);
+      gl.uniform4fv(p.u.uWays || p.u['uWays[0]'], curves);
+    }
+    gl.uniform3f(p.u.uLagoon, centre ? centre[0] - u : 0, centre ? centre[1] - v : 0, archive ? mast : centre ? -1 : 0);
     // The groves about the eye: how much, how high their roof lies over the ground there, whether the eye is under it.
     const look = this.groveNow = Y.grove > .02 && landS?.groves && ground.woods !== false && !(this.burntHere > .5) ? {on: Math.min(1, Y.grove * 1.5), tall: Y.tall, top: h - over + Y.tall * .62, wood: over < Y.tall * 2 ? this.woodHere(u, v) : 1, under: 1 - Math.max(0, Math.min(1, (over - Y.tall * .55) / (Y.tall * .5))), at: [((u % GROUND_FAR) + GROUND_FAR) % GROUND_FAR, ((v % GROUND_FAR) + GROUND_FAR) % GROUND_FAR]} : null; this.groveLook(p, look); let burns = null;
-    { const F = new Float32Array(20), near = townsOn(ground.kind || 0) ? this.townState(ground, E, h).near : [], x = p.u.uTown || p.u['uTown[0]']; near.filter(t => !t.archive).slice(0, 5).forEach((t, i) => F.set([t.u - u, t.v - v, t.land != null ? t.r * t.rim : t.r, t.land != null ? -(t.level * 100 + (t.land - t.level) / PIT.steps)/* a pit: bare earth, its floor and the height of a bench */ : t.six ? t.a + (t.trade ? 10 : 0) : t.trade ? -1.25/* with works: the soil of the land in its streets */ : -1], i * 4)); if (x) gl.uniform4fv(x, F); const B = new Float32Array(4 * RUIN.fields), z = p.u.uBurn || p.u['uBurn[0]']; if (townsOn(ground.kind || 0)) (ground.ruins?.fields || []).slice(0, RUIN.fields).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); if (landS && ground.scars?.length) landBurns(landS, ground.scars, u, v, ground.now || 0).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, f.hot], i * 4)); if (z) gl.uniform4fv(z, B); burns = B; const W1 = 1024 * 128; if (p.u.uStreet) gl.uniform2f(p.u.uStreet, ((u % W1) + W1) % W1, ((v % W1) + W1) % W1); }
+    { const F = new Float32Array(20), near = townsOn(ground.kind || 0) ? this.townState(ground, E, h).near : [], x = p.u.uTown || p.u['uTown[0]']; near.filter(t => !t.archive && !t.lothal).slice(0, 5).forEach((t, i) => F.set([t.u - u, t.v - v, t.land != null ? t.r * t.rim : t.r, t.land != null ? -(t.level * 100 + (t.land - t.level) / PIT.steps)/* a pit: bare earth, its floor and the height of a bench */ : t.six ? t.a + (t.trade ? 10 : 0) : t.trade ? -1.25/* with works: the soil of the land in its streets */ : -1], i * 4)); if (x) gl.uniform4fv(x, F); const B = new Float32Array(4 * RUIN.fields), z = p.u.uBurn || p.u['uBurn[0]']; if (townsOn(ground.kind || 0)) (ground.ruins?.fields || []).slice(0, RUIN.fields).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, Math.max(0, 1 - ((ground.now || 0) - f.t) / 90) ** 2], i * 4)); if (landS && ground.scars?.length) landBurns(landS, ground.scars, u, v, ground.now || 0).forEach((f, i) => B.set([f.u - u, f.v - v, f.r, f.hot], i * 4)); if (z) gl.uniform4fv(z, B); burns = B; const W1 = 1024 * 128; if (p.u.uStreet) gl.uniform2f(p.u.uStreet, ((u % W1) + W1) % W1, ((v % W1) + W1) % W1); }
     for (const [k, v, n] of [['uSM', shadow[0], 0], ['uST', shadow[1], 4], ['uSK', shadow[2], 2]]) { const x = p.u[k] || p.u[k + '[0]']; if (x) { if (n) gl[`uniform${n}fv`](x, v); else gl.uniformMatrix4fv(x, false, v); } } if (this.sh) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh.t); gl.uniform1i(p.u.uShadow, 2); gl.activeTexture(gl.TEXTURE0); }
     const a = p.a, far = x => ((x % GROUND_FAR) + GROUND_FAR) % GROUND_FAR; for (const k of ['aG', 'aH', 'aN']) gl.enableVertexAttribArray(a[k]); gl.bindBuffer(gl.ARRAY_BUFFER, Q.grid); gl.vertexAttribPointer(a.aG, 3, gl.FLOAT, false, 12, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, Q.index); this.landDrawn = 0;
     const place = (p, t, aW) => { const S = t.S, x = t.i * S - u, z = t.j * S - v, a = p.a;
@@ -8910,6 +9676,11 @@ Renderer.prototype.drawFleet=function(m,opt){
  // v20.2 Key-light shadows for the ships largest on screen (not pieces of wrecks or ships in a jump).
  let shadows=null;if(this.look?.shadow&&!this.noShadow){const c=[];for(const u of opt.fleet){if(u.dead||u.hidden||u.clip||u.only||u.piece&&!u.piece.still||Math.abs((u.stretch||1)-1)>.02)continue;const a=fleetModel(this.fleetCache,u.key);if(!a?.bounds)continue;const turned=fleetFoilMoving(a,u);if(turned&&(!u.foilShade||u.links))continue;const L=a.length||300,rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],px=L/Math.max(1,Math.hypot(rx,ry,rz))*focal;if(px>=10&&rx*vd[0]+ry*vd[1]+rz*vd[2]>=-L)c.push({u,a,px,F:turned?foilShade(a,u):null,K:linkSet(a,u.links,{rot:u.rot||yawMatrix(u.yaw||0),off:u.pos,center:u.center||a.center})});}if(c.length)shadows=this.shadowFleet(c);}
  {const ring=!opt.ground&&!opt.hyper&&(opt.planet?.belt||this.beltSet)?this.beltTiles(m,opt.planet):null;if(opt.rocks||ring)this.drawRocks(m,opt.rocks,ring);}/* 2026-12-27, before the hulls: the far ones clear the depth */
+ if(opt.ground?.land?.lothal){
+  // Skip the distant shape once the corresponding fleet asset is resident.
+  opt.ground.apronMask=0;
+  for(const u of opt.fleet)if(u.apronKind&&fleetModel(this.fleetCache,u.key))opt.ground.apronMask|=1<<(u.apronKind-35);
+ }
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */if(opt.harbor)this.drawHarbor(m,opt.harbor,opt.ground);/* 2026-12-30 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
  this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
@@ -10228,6 +10999,6 @@ Renderer.prototype.drawSoldiers = function (m, opt, shade) {
 };
 // ---------- end of soldiers ----------
 
-return {layAngle, shutAngle, levelAngle, turnAngle, foilOf, linkSpans, keepFits, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, archiveCleared, archiveDeck, archiveLanding, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
+return {layAngle, shutAngle, levelAngle, turnAngle, foilOf, linkSpans, keepFits, meshGunDoors, gunDoorOpening, setInPose, standingGeo, stillTurrets, turretFarMesh, leanModel, leanGeo, measured, foldLow, fitMeshes, gunsStanding, sunsOf, sunClear, sunLow, windowlessPart, engineRounds, thriftyGL, standGeometry, scrapMesh, SCRAP, chunkSteps, DISTRICT, districtsOf, districtBodies, districtLevels, districtPiece, districtClear, districtGuns, bodyUnder, ROCK_LOOK, rockMesh, BELT_ROCKS, ringRocks, ringGrow, CITY, RUIN, cityDown, cityBurns, TOWN, cityWorld, cityBase, cityLine, archiveCleared, archiveDeck, archiveLanding, lothalLanding, lothalDeck, lothalRoads, lothalRoadGap, lothalParked, townIn, townAt, townOut, townsOn, WORKS, PIT, CITY_TOWERS, cityPlan, LAND, YARD, yardOf, yardDock, DOCK_PORT, yardOff, yardPush, yardStruck, yardParts, yardFace, yardFit, yardAbout, yardPlanes, yardSquares, yardShape, yardForm, YARD_SHAPES, YARD_PORT, YARD_HULLS, YARD_FORM_COUNT, yardHullForm, yardFrame, yardIndex, yardIn, yardOut, landAt, landOf, landOwners, landUse, landWith, landDir, landPlace, landLook, landSite, landBurns, landWoods, landRead, woodsAt, groveAt, GROVES, groveMeshes, WOODS, treeMesh, TREES, landHeight, landGround, landFloor, landKey, landStruck, landTile, landTints, GLOBE, landTop, citySquare, citySolids, cityPush, cityStruck, cityMesh, cityRoof, cityThings, cityRuins, cityCut, cityHit, cityFell, cityHurt, cityOwn, cityTouch, cityFallStep, cityHeight, linkSet, wreckParts, breakUp, breakSteps, linkTransform, bodyBox, bodyKeel, skinPoints, meshFoilFitPreview, meshPreview, meshZoneArmor, meshArmorPlates, meshPlatePick, meshDecals, DECAL_ATLAS, clearPreviewCache, symmetryPlaneLines, publishPlacementDraftPreview, isHiddenEngineFeed, rayFit, turretRenderAsset, fleetGeometry, foilTransform, captureDimensions, Renderer, CompatRenderer, meshSolidCutter, meshZones, meshReferenceHull, meshReferenceFits, meshReferenceHatches, meshReferenceParts, sectionLines, meshHull, meshParts, meshHatches, meshFits, gridLines, shipBounds, lineSet, M4, Geo, thinArmorLights, surfaceVisualPlan, meshSurfaceLayers, surfaceSelectionLines, structureSurfaceCandidates, placementSurfaceCandidates, placementDiagnosticLines, placementGhostMesh, placementFittingMesh, meshStructures, featureEdges, triangleFeatureEdges, FIGURES, FIGURE_STRIDE, FIGURE_VERTEX, figureStep, SOLDIERS, soldierPoses, soldierLevel, bladeWay, poseHips, flapPose, harborSite, HARBOR_SITE, HARBOR, HARBOR_M, HARBOR_FORMS, HARBOR_HULLS, harborForm, harborMesh, harborOf, LIFT, liftOf, liftCars, harborSolidOf, harborStruck, harborPush};
 })();
 

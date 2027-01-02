@@ -28234,7 +28234,7 @@ const SYS = [
  {key: 'utapau', name: 'ウータパウ', at: [11.07, 18.91], region: 'outer', short: '縦穴の惑星', note: '大地に巨大な縦穴が穿たれた乾いた惑星', sk: 'habitable', pop: 2, tier: 2, lab: 'r', v: {k: 6, r: 6.45e6, look: [39.4, 1, .2, 1]}},
  {key: 'endor', name: 'エンドア', at: [5.53, 15.83], region: 'outer', short: '森の月', note: '巨木の森に覆われた月。イウォークが住む', sk: 'outpost', pop: 1, tier: 1, lab: 'r', v: {k: 8, r: 2.45e6, look: [40.5, 0, .5, 1]}},
  {key: 'yavin', name: 'ヤヴィン', at: [13.6, 5.01], region: 'outer', short: 'ジャングルの衛星', note: 'ガス巨星ヤヴィンを巡るジャングルの第4衛星。古代の神殿が残る', sk: 'outpost', pop: 1, tier: 1, lab: 'r', v: {k: 8, r: 5.1e6, look: [41.6, 1, .5, 1]}},
- {key: 'lothal', name: 'ロザル', at: [18.42, 6.2], region: 'outer', short: '草原の惑星', note: '草原の広がるアウター・リムの惑星。帝国の工業化が進んだ', sk: 'habitable', pop: 3, tier: 1, lab: 'l', v: {k: 2, r: 5.7e6, look: [42.7, -.08, .4, 1]}},
+ {key: 'lothal', name: 'ロザル', at: [18.42, 6.2], region: 'outer', short: '草原の惑星', note: '草原の広がるアウター・リムの惑星。帝国の工業化が進み、首都キャピタル・シティの郊外に帝国飛行場がある', sk: 'habitable', pop: 3, tier: 1, lab: 'l', v: {k: 2, r: 5.7e6, look: [42.7, -.08, .4, 1]}},
  {key: 'scarif', name: 'スカリフ', at: [16.44, 14.43], region: 'outer', short: '熱帯の海の惑星', note: '熱帯の島々が連なる海の惑星。ゴラン M3185 シールドゲートの直下に帝国安全管理施設がある', sk: 'outpost', pop: 2, tier: 1, lab: 'r', v: {k: 7, r: 4.55e6, look: [43.8, .55, .3, 1]}},
  {key: 'felucia', name: 'フェルーシア', at: [15.83, 5.17], region: 'outer', short: '菌類の森', note: '巨大な菌類の森に覆われた湿った惑星', sk: 'habitable', pop: 2, tier: 2, lab: 'l', v: {k: 8, r: 5.4e6, look: [44.9, 1, .6, 1]}},
  {key: 'saleucami', name: 'サルーカマイ', at: [16.37, 7.31], region: 'outer', short: '荒れ地の惑星', note: 'アウター・リムの湿った荒れ地の惑星', sk: 'habitable', pop: 2, tier: 3, lab: 'r', v: {k: 2, r: 7.46e6, look: [45.1, -.05, .2, 1]}},
@@ -29008,6 +29008,20 @@ function at(W, n, scars = null, R = 6e6) {
 // ---------- places to come down at ----------
 // One fixed point of the map, shared by the station, the flight chart and the ground battle.
 // The central quay is in the middle of a 1024 m city square. Pad 9 is relative to that quay, in metres.
+// These centres lie on the same grassland sheet. Offsets are in metres along its axes.
+const LOTHAL = Object.freeze({sheet: 34, du: -1536, dv: -5632, level: 139,
+ capital: Object.freeze({key: 'lothal-capital', name: 'キャピタル・シティ', x: 0, z: 0}),
+ airfield: Object.freeze({key: 'lothal-airfield', name: '帝国飛行場', x: -5120, z: -1024}),
+ base: Object.freeze({key: 'lothal-base', name: '帝国基地', x: -4096, z: 3072})});
+const lothalPlaces = [LOTHAL.capital, LOTHAL.airfield, LOTHAL.base], lothalNormals = new Map();
+function lothalNormal(site = LOTHAL.capital) {
+ if (!lothalNormals.has(site)) {
+  const f = frameOf(sheets()[LOTHAL.sheet], Galaxy.BY.lothal.v.r);
+  lothalNormals.set(site, Object.freeze(dirAt(f, f.u + LOTHAL.du + site.x, f.v + LOTHAL.dv + site.z)));
+ }
+ return lothalNormals.get(site);
+}
+const lothalSite = (W, n) => W.world === 'lothal' && lothalPlaces.find(q => n.every((v, i) => Math.abs(v - lothalNormal(q)[i]) < 1e-9));
 const SCARIF = Object.freeze({sheet: 60, du: 512, dv: 9728, pad9: Object.freeze([1320, 1370]), key: 'scarif-security', name: '帝国安全管理施設', gate: 'golan_m3185'});
 let archiveNormal;
 function scarifNormal() {
@@ -29024,12 +29038,15 @@ function sites(W, scars = null, R = 6e6) {
  for (const p of P) { const q = at(W, p.n, scars, R);if (q.sea) continue;all += p.a;const S = feel(W, p.n);near(W, S);const pure = Math.max(...S.w.slice(0, W.zones.length)) + Math.min(.5, q.e * 8) * (q.biome === 'coast' ? 0 : 1) - Math.abs(latOf(W, p.n)) * .2, key = placeKey(q), b = best.get(key) || {n: null, s: -Infinity, a: 0, key, biome: q.biome, lie: q.lie, name: q.name};b.a += p.a;if (pure > b.s) { b.s = pure; b.n = p.n; }best.set(key, b); }
  if (!all) { let b = null;for (const p of P) { const e = feel(W, p.n).e;if (!b || e > b.e) b = {e, n: p.n}; }return [{n: b.n, key: 'coast', biome: 'coast', lie: 'flat', name: `${where(W, b.n)}の島`, share: 1}]; }
  const list = [...best.values()].map(b => ({n: b.n, key: b.key, biome: b.biome, lie: b.lie, name: `${where(W, b.n)}の${b.name}`, share: b.a / all})).sort((a, b) => b.share - a.share);
+ if (W.world === 'lothal') list.unshift(...lothalPlaces.map(q => ({...placed(W, lothalNormal(q), scars, R), share: 0})));
  if (W.world === 'scarif') list.unshift({...placed(W, scarifNormal(), scars, R), share: 0}); // a landmark, no extra share of the planet
  return list;
 }
 // A place on dry land by chance (rand: 0 … 1 each time it is asked), each country as often as it has land.
 function pick(W, rand, scars = null, R = 6e6) { if (W.kind === 0) return sites(W)[0];const P = points();let all = 0;const dry = P.filter(p => feel(W, p.n).e > 0);if (!dry.length) return sites(W)[0];for (const p of dry) all += p.a;let x = rand() * all;for (const p of dry) if ((x -= p.a) <= 0) return placed(W, p.n, scars, R);return placed(W, dry.at(-1).n, scars, R); }
-const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R);if (atArchive(W, n)) return {n, key: SCARIF.key, biome: q.biome, lie: q.lie, name: SCARIF.name, share: null};return {n, key: placeKey(q), biome: q.biome, lie: q.lie, name: `${where(W, n)}の${q.name}`, share: null}; };
+const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R), fixed = lothalSite(W, n);
+ if (fixed) return {n, key: fixed.key, biome: q.biome, lie: 'flat', name: fixed.name, share: null};
+ if (atArchive(W, n)) return {n, key: SCARIF.key, biome: q.biome, lie: q.lie, name: SCARIF.name, share: null};return {n, key: placeKey(q), biome: q.biome, lie: q.lie, name: `${where(W, n)}の${q.name}`, share: null}; };
 // The shares of woods, hills and water of a whole world, as its countries have them: for comparing with what its kind had.
 function terrainOf(W) { const s = [0, 0, 0];let all = 0;for (const p of points()) { const q = at(W, p.n);if (q.sea) continue;all += p.a;terrainFor(q.biome, q.lie).slice(0, 3).forEach((x, i) => { s[i] += x * p.a; }); }return s.map(x => x / (all || 1)); }
 // Of a country's shares a plain has hardly a hill.
@@ -29069,7 +29086,7 @@ function dirAt(q, u, v) { const x = u - q.u, y = v - q.v, l = Math.sqrt(x * x + 
 function spotAt(q, n) { const x = n[0] * q.a[0] + n[1] * q.a[1] + n[2] * q.a[2], y = n[0] * q.b[0] + n[1] * q.b[1] + n[2] * q.b[2], l = Math.sqrt(x * x + y * y), d = Math.atan2(l, n[0] * q.n[0] + n[1] * q.n[1] + n[2] * q.n[2]) * q.R;return l > 1e-12 ? [q.u + x / l * d, q.v + y / l * d] : [q.u, q.v]; }
 // The two ways of the sheet at a place n of it, level there and at right angles.
 function waysAt(q, n) { const c = n[0] * q.n[0] + n[1] * q.n[1] + n[2] * q.n[2], t = i => n[i] + q.n[i], m = d => { const k = (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / (1 + c);return unit([0, 1, 2].map(i => d[i] - k * t(i))); };return [m(q.a), m(q.b)]; }
-return {SCARIF, scarifNormal, atArchive, SHEETS, sheets, sheetAt, frameOf, frameAt, dirAt, spotAt, waysAt, lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
+return {LOTHAL, lothalNormal, lothalSite, SCARIF, scarifNormal, atArchive, SHEETS, sheets, sheetAt, frameOf, frameAt, dirAt, spotAt, waysAt, lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
 })();
 // ============================================================
 // Globe: the one space in which ships, aircraft, landing craft, vehicles, men and shots all are (2026-12-28, user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md)
@@ -42510,6 +42527,7 @@ function landingCraft(w, units, won, front = null) {
 // A place (World.sites, pick, placed) of the planet P as createBattle's cfg.planet has it.
 const whereOf = (P, site) => ({biome: site.biome, lie: site.lie, place: site.name, at: {planet: {world: P.world, kind: P.kind, look: P.look, axis: P.axis, radius: P.radius}, n: site.n}});
 function groundOf(w, sys, seed, n = null) {
+ if (!n && w.sector.systems[sys].gal === 'lothal') n = World.lothalNormal();
  if (!n && w.sector.systems[sys].gal === 'scarif') n = World.scarifNormal();
  const s = w.sector.systems[sys], P = World.planetOf(s), W = P && World.of(P), scars = w.scars?.[sys] || null, site = !W ? null : n ? World.placed(W, World.unit(n), scars, P.radius) : World.pick(W, R.rng((seed ^ 0x5bd1e995) >>> 0), scars, P.radius);
  const at = site && whereOf(P, site), g = R.groundHooks.land?.(w, sys, seed, at) || null;return {kind: g?.kind ?? P?.kind ?? 2, land: g?.land || null, where: at && (!g || g.biome) ? at : {}};
@@ -42523,7 +42541,7 @@ function placeOf(w, sys, at, land = null) {
 const siegeSeed = w => ((w.seed || 1) * 131 + w.siege.sys * 17) >>> 0;
 // 2026-12-28 The fortress of a siege: its place is turned under the fleets that fight for it (w.over), and the muzzle of the orbital gun beside it stands there (R.skyGunAdd); its landing sets it where the gun is (skyGunSeat).
 function fortPlace(w) {
- const sys = w.siege.sys, g = groundOf(w, sys, siegeSeed(w)), S = g.land?.site?.S?.at, n = w.sector.systems[sys].gal === 'scarif' ? World.scarifNormal() : S?.n || g.where?.at?.n;if (n) (w.over ||= {})[sys] = [...n];return Globe.at(placeOf(w, sys, g.where?.at, g.land), FIELD.W / 2, FIELD.H / 2, SITES.gun.dims[2]);
+ const sys = w.siege.sys, g = groundOf(w, sys, siegeSeed(w)), S = g.land?.site?.S?.at, n = w.sector.systems[sys].gal === 'scarif' ? World.scarifNormal() : w.sector.systems[sys].gal === 'lothal' ? World.lothalNormal() : S?.n || g.where?.at?.n;if (n) (w.over ||= {})[sys] = [...n];return Globe.at(placeOf(w, sys, g.where?.at, g.land), FIELD.W / 2, FIELD.H / 2, SITES.gun.dims[2]);
 }
 // The gun of the planet in the battle on the ground: where it stands there is where it fires from, and once it is destroyed there, or the place is taken, it is gone.
 function skyGunSeat(w, L) {
