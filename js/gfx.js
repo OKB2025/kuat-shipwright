@@ -3049,7 +3049,7 @@ function corSquare(i,j,key) {
       : c<.26 ? 40 : c<.37 ? 41 : c<.46 ? 42 : c<.78 ? 43 : Math.floor(r(k+1)*6);
     const t=CITY_TOWERS[kind], slender=t.ratio[0]+r(k+2)*(t.ratio[1]-t.ratio[0]);
     const hero=m===0 && r(k+3)<.13+.26*cluster;
-    const peak=core*core*(hero?585+1190*r(k+28)**1.42:80+240*cluster);
+    const peak=core*core*(hero?585+1190*Math.pow(r(k+28),1.42):80+240*cluster);
     const h=civic ? 620+230*r(k+4) : q.level+138+core*149+(old?202:472)*r(k+4)+peak;
     const annex=tunnel?null:cityPlan(q.plan)[1];
     const w=civic ? Math.min(760,(Math.hypot(annex.cx,annex.cz)-annex.r-8)/.53)
@@ -3912,7 +3912,7 @@ function corScene(Q,S,ground) {
           q.skyline={profile:Math.round(t?t.h:q.level)+4096*Math.round(q.level)+2097152*q.tier,pos};
         }
         group[3+m]=q.skyline.profile;
-        group[7]+=q.skyline.pos*64**m;
+        group[7]+=q.skyline.pos*Math.pow(64,m);
         if(blend===1)continue;
       }
       const l=Math.hypot(u-S.u,v-S.v), slant=Math.hypot(l,alt);
