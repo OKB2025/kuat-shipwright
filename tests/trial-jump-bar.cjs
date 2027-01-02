@@ -26,7 +26,13 @@ test('at or under 80 km over the planet the trial ship may not jump; above it, i
  assert.equal(R.HYPER_SPACE.minAltitude,8e4);
  assert.equal(at(run,[0,r+6e4,0]),'low-altitude','60 km up');
  assert.equal(at(run,[0,r+8e4,0]),'low-altitude','80 km up: the bar takes its edge');
- assert.equal(at(run,[0,r+8.1e4,0]),'jump-exclusion','81 km up: over the low bar, inside the jump-exclusion zone');assert.equal(at(run,[0,r*3.7,0]),'jump-exclusion','3.7 radii');assert.equal(at(run,[0,r*3.8,0]),null,'3.8 radii: outside it');/* 2026-12-09 #97 B expectation changed: above 80 km the trial ship is still inside the jump-exclusion zone (gravity of 0.7 m/s² or more: out to 3.74 radii), where no jump begins; the places this test means to be free of every bar are now 4 radii out */
+ assert.equal(at(run,[0,r+8.1e4,0]),'jump-exclusion','81 km up: over the low bar, inside the jump-exclusion zone');
+ // Coruscant has a rocky density of 5000 kg/m³. Bracket its 0.7 m/s² limit
+ // well clear of the small contribution from Centax 3 along this axis.
+ const g0=4*Math.PI/3*6.67430e-11*5000*r,edge=r*Math.sqrt(g0/.7);
+ assert.ok(Math.abs(run('trialScene().g0')-g0)<1e-10);
+ assert.equal(at(run,[0,edge*.99,0]),'jump-exclusion','just inside the gravity limit');
+ assert.equal(at(run,[0,edge*1.01,0]),null,'just outside the gravity limit');
  run('trialReset()');assert.ok(run('trialSys()').altitude>8e4,'the usual start is above the bar');assert.equal(run('trialJumpBar()'),'jump-exclusion','a trial begins inside the jump-exclusion zone: it flies out of it before it jumps (was: free to jump, 2026-12-09 #97 B)');
  assert.equal(R.jumpBarred({},null),null,'the fleet game\'s wrapper: no ship, no bar');
 });
@@ -48,7 +54,7 @@ test('no body, or a planet the superlaser took: no altitude bar',()=>{
 
 test('an escort under the bar holds the jump too; the fleet battle\'s pilot view asks the fleet game',()=>{
  const {run}=setup('coruscant'),r=run('trialSys()').planet.radius;
- run(`trial.P=[0,${r*4},0];trial.escorts=[{pos:[0,${r+5e4},0]}];`);/* 2026-12-09 #97 B expectation changed: above 80 km the trial ship is still inside the jump-exclusion zone (gravity of 0.7 m/s² or more: out to 3.74 radii), where no jump begins; the places this test means to be free of every bar are now 4 radii out */assert.equal(run('trialJumpBar()'),'low-altitude','the escort is low');
+ run(`trial.P=[0,${r*4},0];trial.escorts=[{pos:[0,${r+5e4},0]}];`);/* Four radii is clear of Coruscant’s exclusion zone. */assert.equal(run('trialJumpBar()'),'low-altitude','the escort is low');
  run(`trial.escorts=[{pos:[0,${r+3e5},0]}];`);assert.equal(run('trialJumpBar()'),'jump-exclusion','an escort inside the zone holds the jump too');run(`trial.escorts=[{pos:[0,${r*4+1e5},0]}];`);assert.equal(run('trialJumpBar()'),null);
  run('trial.rts={w:{units:new Map([["u1",{id:"u1",sys:3}]])},uid:"u1"};var seen=[];Rts.jumpBarred=(w,u)=>(seen.push(u.id),"primary-side");');
  assert.equal(run('trialJumpBar()'),'primary-side');assert.equal(run('seen.join()'),'u1','the flown unit of the strategic map, judged by Rts.jumpBarred');
@@ -178,7 +184,7 @@ test('the warning before the burst looks along each ship\'s line, the escorts\' 
 test('the battle\'s ships of our side are judged by the bar; not the flown ship\'s own unit, the dead, the absent, the enemy, nor after the battle',()=>{
  const {run}=setup('coruscant'),r=run('trialSys()').planet.radius;
  const decl=n=>{const m=new RegExp('^const '+n+'=.*;$','m').exec(app);assert.ok(m,n);return m[0];};for(const n of ['trialApply'])run(decl(n));
- run(`trial.P=[0,${r*4},0];trial.escorts=[];trial.battle={b:{units:[{id:'ally',team:0,pos:[0,${r+5e4},0]}]},O:[0,0,0],E:[1,0,0,0,1,0,0,0,1]};`);/* 2026-12-09 #97 B expectation changed: above 80 km the trial ship is still inside the jump-exclusion zone (gravity of 0.7 m/s² or more: out to 3.74 radii), where no jump begins; the places this test means to be free of every bar are now 4 radii out */
+ run(`trial.P=[0,${r*4},0];trial.escorts=[];trial.battle={b:{units:[{id:'ally',team:0,pos:[0,${r+5e4},0]}]},O:[0,0,0],E:[1,0,0,0,1,0,0,0,1]};`);/* Four radii is clear of Coruscant’s exclusion zone. */
  assert.equal(run('trialJumpBar()'),'low-altitude','a ship of our side 50 km up, which would leave with the flown ship');
  for(const [k,v] of [['dead',true],['absent',true],['manual',true],['team',1],['warp',{t:0}]]){run(`Object.assign(trial.battle.b.units[0],{team:0,dead:false,absent:false,manual:false,warp:null},{${k}:${JSON.stringify(v)}})`);assert.equal(run('trialJumpBar()'),null,k);}
  run(`Object.assign(trial.battle.b.units[0],{team:0,warp:null});trial.battle.result={kind:'win'}`);assert.equal(run('trialJumpBar()'),null,'after the battle no ship leaves with it');

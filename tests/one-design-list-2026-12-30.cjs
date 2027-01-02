@@ -12,7 +12,7 @@ function setup(){
   caches:{open:async()=>cache},fetch:async u=>{net.asked.push(String(u));if(!net.on)throw new TypeError('Failed to fetch');const f=Object.values(files).find(f=>String(u).endsWith(f.url));return f?new Response(f.gz):new Response('',{status:404});}});
  const run=s=>vm.runInContext(s,c);run('var window=globalThis;');run(read('js/asset-cache.js'));
  const row=(k,name,len)=>({url:files[k].url,sha256:files[k].sha256,jsonSha256:'0'.repeat(64),listing:{name,faction:'empire',len,cls:'フリゲート',craft:false}});
- run(`const YardFleetData=${JSON.stringify({blueprints:{alpha:row('alpha','アルファ級',900),beta:row('beta','ベータ級',500)},designs:{}})};let ship=null,CRAFT_OPEN=true,delConfirm=null,openTurn=0,now=Date.parse('2026-12-29T21:14:05+09:00'),n=0;
+ run(`const YardFleetData=${JSON.stringify({blueprints:{alpha:row('alpha','アルファ級',900),beta:row('beta','ベータ級',500)},designs:{}})};let ship=null,CRAFT_OPEN=true,delConfirm=null,openTurn=0,now=new Date(new Date().getFullYear(),5,15,12,14,5).getTime(),n=0;
  const I18N=null,T=s=>s,esc=s=>String(s??''),fLen=n=>n+' m',LS={get:()=>null,set:()=>true},voyFacName=k=>k,voyDoctrineOf=()=>null,newSaveId=()=>'new'+(++n),pack=async o=>'j1:'+JSON.stringify(o),unpack=async s=>JSON.parse(s.slice(3)),prepareSavedCombat=()=>{},toast=m=>toasts.push(m),
  C={DESIGN_FACTIONS:{empire:'銀河帝国',any:'全陣営'},applyVariant:d=>d,shipClassFor:()=>null,exampleFleetHidden:()=>false,cleanFamily:v=>v||'',exampleFamily:k=>'ex:'+k,exampleOneOff:()=>false},LocalDB={tx:async()=>0},shipPic=()=>'',showTitle=()=>{},closeSheet=()=>{},titleState={panel:'load'},titleVisible=()=>true,$=()=>null,openPlace=()=>[ship,titleState.panel,openTurn],loadSaved=id=>opened.push('save:'+id),openExample=k=>opened.push(k);
  const Store={list:async()=>[...records.values()],find:async id=>records.get(id)||null,save:async r=>{records.set(r.id,JSON.parse(JSON.stringify(r)));return 'local';},remove:async id=>{records.delete(id);}};`);
@@ -47,6 +47,9 @@ test('designs of one name are told apart by when they were saved, to the second 
  const {run}=setup(),r=(id,ago)=>`{id:'${id}',kind:'ship',name:'アルファ級',len:900.4,savedAt:now-${ago}000,faction:'empire',classId:'frigate',data:'j1:{}'}`;run(`listedSaves=[${r('a',0)},${r('b',4)},${r('c',90000)}]`);
  const items=JSON.parse(run('JSON.stringify(designItems())')),same=items.filter(d=>d.name==='アルファ級');assert.deepEqual(same.map(d=>d.src),['save:a','save:b','save:c','alpha']);
  const when=same.slice(0,3).map(d=>d.when);assert.equal(new Set(when).size,3);assert.match(when[0],/\d+:\d+:\d+/);assert.match(when[2],/^\D*\d+\/\d+ \d+:\d+$/);
+ // A save from the previous year must also show its year.
+ const previous=run('new Date(now).getFullYear()-1');
+ assert.equal(run('whenText(new Date(new Date(now).getFullYear()-1,5,15,12,14).getTime())'),previous+'/6/15 12:14');
  const options=run('designOptions(designItems())');assert.equal(new Set([...options.matchAll(/<option[^>]*>([^<]*)/g)].map(m=>m[1])).size,5,'and in a drop-down');assert.match(options,/ベータ級（未ダウンロード）<\/option>/);
 });
 test('an account that cannot be reached: the list says so and still holds the rest; a design read before still opens',async()=>{
