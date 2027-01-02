@@ -37,7 +37,7 @@
 
 - 名前の無い星は種類（`WORLD_AIR_KIND` ★）で決まる。
 - 出典：SWAPI の惑星の表 https://huggingface.co/datasets/lizziepikachu/starwars_planets 、ケッセル https://starwars.fandom.com/wiki/Kessel/Legends 、ベスピン https://starwars.fandom.com/wiki/Bespin
-- 重力の違いは H にだけ使う。艦や砲弾を引く力はどの星も 9.8 m/s² のまま。
+- 2027-01-02 以降、運動の[地表重力](planet-flight-2027-01-02.md)には個別の相対重力が 1 以外の星でその値を使い、1 または未設定の星では半径と種別から求める。この表のスケールハイトは維持する。
 
 空気を使う計算は、すべてこの値を使う：抵抗、最高速度、音速の壁、主翼の揚力（したがってリパルサー）、Sフォイルの風圧、レーザーの減衰（計算どおり。割り増しは無い）、砲弾の落ち方と届く距離、突入の熱の光、編隊の巡航の速さ。空の色は変えていない。
 

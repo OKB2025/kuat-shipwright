@@ -9626,6 +9626,7 @@ Renderer.prototype.dropDistricts = function (H) { if (!H?.districtSets) return; 
 // ---------- the guns of a unit ----------
 // 2026-12-30 (docs/memory-2026-12-30.md) Every gun is drawn at the level that its own distance asks for (turretFarMesh), and those that share a shape and a level in one call: a ship of 356 guns took over a thousand
 // calls, each with its own places, buffers and colours to set.
+const AIR_STAND={m:MAT3_I,t:NO_SHIFT};
 const GUN_ROW=24,GUN_ROWS=['aI0','aI1','aI2','aI3','aI4','aI5'];// what each gun brings: the rows of its place in the ship as built and of the one it has turned to
 class GunBatch{
  constructor(r){this.r=r;this.buf=r.gl.createBuffer();this.all=new Float32Array(0);this.sets=[];this.free=[];}
@@ -9634,7 +9635,7 @@ class GunBatch{
   let s=null;for(const x of this.sets)if(x.mm.pos===mm.pos&&x.mm.from===mm.from&&x.tile?.M===tile?.M){s=x;break;}
   if(!s){s=this.free.pop()||{rows:new Float32Array(GUN_ROW*8)};s.n=0;s.mm=mm;s.name=name;s.tile=tile;this.sets.push(s);}
   if((s.n+1)*GUN_ROW>s.rows.length){const a=new Float32Array(s.rows.length*2);a.set(s.rows);s.rows=a;}
-  const F=s.rows,o=s.n++*GUN_ROW,{m,t}=mm.stand,x=t[0]-rest[0],y=t[1]-rest[1],z=t[2]-rest[2];
+  const F=s.rows,o=s.n++*GUN_ROW,{m,t}=mm.stand||AIR_STAND,x=t[0]-rest[0],y=t[1]-rest[1],z=t[2]-rest[2];
   for(let i=0;i<3;i++){const k=o+i*4,q=k+12,a=Q[i],b=Q[i+3],c=Q[i+6];F[k]=m[i];F[k+1]=m[i+3];F[k+2]=m[i+6];F[k+3]=t[i];F[q]=a*m[0]+b*m[1]+c*m[2];F[q+1]=a*m[3]+b*m[4]+c*m[5];F[q+2]=a*m[6]+b*m[7]+c*m[8];F[q+3]=a*x+b*y+c*z+shift[i];}
  }
  // All that were put since the last time: p the program in use, one(set) draws a set; its places are bound by then.
@@ -9669,6 +9670,37 @@ function drawStillGuns(r,m,a,u,R,center,list,maps=false){
  }
  r.piece=null;r.hurt=null;r.soot=O;try{drawFleetGuns(r,m,a,u,R,center,rest,maps);}finally{r.soot=null;}
 }
+// Identical aircraft share the uploaded design. As with the infantry, only
+// instance transforms change. Keep the fleet shader, UVs and normals, with
+// a separate transform for each folding wing. Runs after opaque hulls and
+// before shields. Unsupported devices take the ordinary draw path.
+function drawAirframes(r,m,groups,shell){
+ const batch=r.gunBatch();
+ for(const [a,units] of groups){
+  r.meshes=a.meshes;r.paint=a.paint||'neutral';r.sourceRed=a.reference==='venator';
+  r.hullLength=a.length;r.setLights(a.lights);
+  const put=(names,pose,foil)=>{
+   r.off=pose.off;r.modelRot=pose.rot;r.modelCenter=pose.center;
+   for(const name of names){
+    const mm=a.meshes[name];
+    if(!mm?.count||foil&&!shell.includes(foil.kinds?.[name]||MESH_SOURCE[name]||name))continue;
+    if(!meshOutsideView(r,mm,m))batch.put(mm,name,null,pose.rot,pose.center,pose.off);
+   }
+  };
+  for(const u of units){
+   const center=u.center||a.center;
+   put(shell,{off:u.pos,rot:u.rot||yawMatrix(u.yaw||0),center});
+   for(const f of a.foils||[])put(f.meshes,fleetFoilPose(a,u,f,center),f);
+  }
+  r.off=NO_SHIFT;r.modelCenter=NO_SHIFT;r.modelRot=MAT3_I;r.shTile=null;
+  if(!batch.sets.length)continue;
+  r.gl.useProgram(r.pguns.p);
+  batch.run(r.pguns,s=>{
+   r.many=s;
+   try{r.drawSpans(s.name,m,1);}finally{r.many=null;}
+  });
+ }
+}
 Renderer.prototype.drawFleet=function(m,opt){
  const gl=this.gl,old=this.meshes,off=this.off,shields=[],specks=[],farPlane=this._fleetFar>0?this._fleetFar:fleetFarPlane(this,opt.fleet)/* draw() has it for this frame; a direct call computes it */,speckFar=farPlane*.9;gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);this.clip=null;
  // Distant ships draw only their outer shell, and specks or ships behind the eye are skipped.
@@ -9683,6 +9715,7 @@ Renderer.prototype.drawFleet=function(m,opt){
  }
  if(opt.ground)this.drawGround(m,opt.ground,shadows);/* #181 */if(opt.harbor)this.drawHarbor(m,opt.harbor,opt.ground);/* 2026-12-30 */
  if(this._post){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
+ let airframes=null;
  this.blast=opt.blast||null;try{for(const u of opt.fleet){if(u.dead||u.hidden)continue;const a=fleetModel(this.fleetCache,u.key);if(!a)continue;this.shTile=shadows?.get(u)||null;
   const L=(u.piece?u.piece.B.pieces[u.piece.i].len:a.length||300)*(u.stretch||1),rx=u.pos[0]-eye[0],ry=u.pos[1]-eye[1],rz=u.pos[2]-eye[2],dist=Math.hypot(rx,ry,rz),px=L/Math.max(1,dist)*focal,ahead=rx*vd[0]+ry*vd[1]+rz*vd[2];
   const beyond=dist>speckFar;if(opt.lod&&(px<2.2||ahead<-L||beyond)){this.lodSkipped++;if((px<2.2||beyond)&&ahead>0&&(px>=FLEET_SPECK.minPx||L>=FLEET_SPECK.alwaysL)&&!u.clip&&!(u.piece&&u.piece.i))specks.push(u.pos,L,px,dist,!!u.wreck);continue;}const lod=opt.lod&&px<44&&!u.piece/* a piece may be an engine alone */&&(!u.turrets||a.surfaceTurrets);
@@ -9693,6 +9726,15 @@ Renderer.prototype.drawFleet=function(m,opt){
   // A ship dropping out of (or into) hyperspace is drawn stretched along its
   // own length with the bow held in place, and washed toward blue-white.
   const sx=u.stretch||1;this.unitScl=sx!==1?[sx,1,1]:null;this.unitFlash=u.flash||0;if(sx!==1&&a.bounds)this.modelCenter=[a.center[0]+a.bounds[3]*(sx-1),a.center[1],a.center[2]];const center=this.modelCenter;this.linkSet=sx===1&&!u.piece/* its lists hold what is drawn */?linkSet(a,u.links,{rot:R,off:u.pos,center},u.only):null;
+  // The same shell-only LOD as below. Unique shading, joints and motion
+  // blur require the per-unit uniforms, so leave those aircraft alone.
+  if(lod&&u.airframe&&!this.shTile&&!this.linkSet&&!this.unitMove&&!this.burns&&!this.unitScl&&!this.unitFlash&&
+     !u.wreck&&!u.clip&&!u.only&&!u.hot&&!u.seam&&!u.char&&!a.gunDoors&&!a.bands&&a.paint!=='station'&&
+     !this.hidden&&!this.meshScale&&this.gunBatch()){
+   airframes??=new Map();
+   let list=airframes.get(a);if(!list)airframes.set(a,list=[]);
+   list.push(u);continue;
+  }
   // From its own cockpit a ship hides the compartments inside its hull (u.noInner).
   for(const n of lod?SHELL:u.noInner?OUTER:FULL)this.drawMesh(n,m,1);
   if(a.gunDoors)this.drawGunDoors(m,a,lod?{}:u,{rot:R,off:u.pos,center});/* 2026-12-30 */
@@ -9714,6 +9756,7 @@ Renderer.prototype.drawFleet=function(m,opt){
   this.shTile=null;for(const t of u.targets||[]){this.off=t.pos;this.modelCenter=[0,0,0];this.modelRot=t.rot||MAT3_I;this.drawMesh('trialTarget',m,1);}
   gl.enable(gl.CULL_FACE);
  }
+ if(airframes)drawAirframes(this,m,airframes,SHELL);
  if(this._post)gl.colorMask(true,true,true,false);/* 2026-12-27 what is laid over the hulls from here on keeps the mark (and the streaks) of the hull under it */
  // Shields go on after every hull so a translucent field never hides a ship behind it.
  for(const {u,a,names} of shields){if((u.stretch||1)!==1)continue;this.meshes=a.meshes;this.off=u.pos;this.modelCenter=a.center;this.modelYaw=u.yaw||0;this.modelRot=u.rot||null;this.drawRays(m,names,1);}
