@@ -12886,7 +12886,7 @@ function trialLoop(now){
  // The stars stretch around the direction of travel; the tunnel covers them.
  const j=trial.jump,dir=j?.dir||trialCol(trial.R,0),hk=trialTunnelK(j);
  const hyper=tunnel?{dir,time:j.t,k:hk}:null,sky={dir,s:trialStreak(),k:1};
- if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw(),...seaYardDraw(),...scarifDraw(),...lothalParkedDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port||!!trial.seaPort?.port||!!trial.scarif,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),doors:hk>=1||typeof trialDoorView!=='function'?null:trialDoorView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,R:trialSys().planet.radius,sun:trialSys().sun,star:trialStar(),twins:trialSys().twins||null,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */,globe:trial.landUV||trial.ground||hk>=1||typeof trialAirView!=='function'?null:trialAirView(true),harbor:hk>=1||typeof seaYardView!=='function'?null:seaYardView()/* 2026-12-30 */,...(trial.rts&&hk<1&&typeof landView==='function'?landView():null)/* what fights on the ground under the ships */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
+ if(view.draw({motion:trialMotion(dt),fleet:trial.spectate?spaceDrawUnits():[unit,...escortsDraw(),...spaceDrawUnits(),...patrolDraw(),...seaYardDraw(),...scarifDraw(),...lothalParkedDraw()],mode:'trial',lod:!!trial.battle||!!trial.pat?.port||!!trial.seaPort?.port||!!trial.scarif,blast:(typeof fxBlastLight==='function'?fxBlastLight():null)||(typeof trialSkyLight==='function'?trialSkyLight():null),planet:hk>=1||trialSys().noBody?null:trialPlanet(),bodies:hk>=1?null:trialSceneBodies(),skyShield:hk>=1||typeof trialSkyView!=='function'?null:trialSkyView(),doors:hk>=1||typeof trialDoorView!=='function'?null:trialDoorView(),rocks:hk>=1||typeof rockView!=='function'?null:rockView()/* 2026-12-27 */,hyper,sky,noDust:trialFast()||tunnel||!!trial.ground||trial.air0>.01,ground:trial.landUV?trialPlaceView():trial.ground?{P:trial.P,metro:trialMetroGround(),R:trialSys().planet.radius,sun:trialSys().sun,star:trialStar(),twins:trialSys().twins||null,clear:trial.field,ruins:trial.ruins,now:trial.t}:hk>=1||typeof trialAirView!=='function'?null:trialAirView()/* #181; 2026-12-25 */,globe:trial.landUV||trial.ground||hk>=1||typeof trialAirView!=='function'?null:trialAirView(true),harbor:hk>=1||typeof seaYardView!=='function'?null:seaYardView()/* 2026-12-30 */,...(trial.rts&&hk<1&&typeof landView==='function'?landView():null)/* what fights on the ground under the ships */})!==false){renderHealth.frames++;renderHealth.lastFrame=now;renderHealth.failures=0;}
  trialAdaptScale(real);
  const hud=$('#trialHud'),fl=hud?.querySelector('[data-th="flash"]'),hf=hud?.querySelector('[data-th="hit"]');if(fl)fl.style.opacity=trial.flash.toFixed(3);if(hf)hf.style.opacity=(trial.hitFlash*.8).toFixed(3);
  trialMarkers();try{voy3DOrderLayer();}catch(e){console.error(e);}/* the guides are not the renderer: their failure does not stop the view */trialCockpitHud();trialWayHud();if(trial.battle)hitcamStep(now);
@@ -13595,8 +13595,8 @@ const trialPlanet=()=>{const s=trialSys(),T=typeof trialFace==='function'?trialF
 // 2026-12-02 (user「公試でも遠くに出現できるようにして」) Where the trial begins: the usual low orbit, 1,000 km or 10,000 km up, or near the edge of the
 // system's space (the same disc as the fleet game's: R.SPACE; a body over R.SPACE.bigBody across is measured from its surface). A far
 // start faces the planet. Chosen in the trial menu (開始位置); the choice lasts for the session.
-const TRIAL_STARTS=[{k:'low',name:'低軌道（既定）'},{k:'gate',scarif:true,name:'ゴラン・シールドゲート'},{k:'archive',scarif:true,name:'帝国安全管理施設'},{k:'pad9',scarif:true,name:'第9発着場（進入）'}, {k:'lothalField',lothal:true,name:'帝国飛行場'},{k:'lothalCity',lothal:true,name:'キャピタル・シティ'},{k:'lothalNight',lothal:true,name:'キャピタル・シティ（夜景）'}, {k:'lothalRunway',lothal:true,landed:true,name:'帝国飛行場（着陸済み）'},{k:'lothalBase',lothal:true,name:'帝国基地'},{k:'lothalHighway',lothal:true,name:'ハイウェイ分岐点'}, {k:'air',alt:5000,sun:.45,name:'大気圏内'}/* 2026-12-25 level, the sun 24° up */,{k:'dusk',alt:1500,sun:-.03,name:'大気圏内（夕暮れ）'},{k:'land',alt:900,sun:.45,landed:true,name:'地上（着陸した所から）'}/* 2026-12-27 for a ship with legs */,{k:'yard',ring:true,name:'造船リング'}/* 2026-12-25 over the docks, where there is a ring */,{k:'docks',docks:true,name:'造船ドック'}/* 2026-12-30 before one of the docks that stand by themselves */,{k:'sea',sea:true,alt:1500,name:'海上造船所'},{k:'seaNight',sea:true,night:true,alt:1500,name:'海上造船所（夜）'}/* 2026-12-30 before the shipyards in the sea, on any world with seas */,{k:'lift',sea:true,lift:true,alt:2e5,name:'軌道エレベータの宇宙港'}/* 2026-12-30 the port in orbit at the top of the lift */,{k:'1000',alt:1e6,name:'高度 1,000 km'},{k:'10000',alt:1e7,name:'高度 10,000 km'},{k:'edge',name:'宙域の端'}];
-const trialStarts=()=>TRIAL_STARTS.filter(x=>(!x.lothal||trial.sysKey==='lothal'&&!trialStands(trial.p))&&(!x.scarif||trial.sysKey==='scarif'&&!trialStands(trial.p))&&(!x.landed||typeof trialLandGear==='function'&&!!trialLandGear()?.ok&&(x.lothal?trialStripSize(trialLandGear()):!trialLandGear().runway)&&!trialSys().noBody&&!trialGasWorld())&&(!x.ring||typeof trialYardR==='function'&&trialYardR(trialSys())>0)&&(!x.docks||typeof trialDocks==='function'&&!!trialDocks(trialSys()))&&(!x.sea||typeof seaYardSpot==='function'&&!!seaYardSpot(trialSys().key,!!x.night))),trialStartOpt=()=>trialStarts().find(x=>x.k===trial.start)||TRIAL_STARTS[0];
+const TRIAL_STARTS=[{k:'low',name:'低軌道（既定）'},{k:'corUpper',metro:true,name:'上層市街'},{k:'corFederal',metro:true,name:'フェデラル・ディストリクト'},{k:'corSenate',metro:true,name:'元老院議事堂'},{k:'corTemple',metro:true,name:'ジェダイ大聖堂'},{k:'corOld',metro:true,name:'旧市街（下層）'},{k:'corTunnel',metro:true,tube:true,name:'下層連絡トンネル（進入）'},{k:'corNight',metro:true,name:'新旧市街の境界（夜景）'},{k:'gate',scarif:true,name:'ゴラン・シールドゲート'},{k:'archive',scarif:true,name:'帝国安全管理施設'},{k:'pad9',scarif:true,name:'第9発着場（進入）'}, {k:'lothalField',lothal:true,name:'帝国飛行場'},{k:'lothalCity',lothal:true,name:'キャピタル・シティ'},{k:'lothalNight',lothal:true,name:'キャピタル・シティ（夜景）'}, {k:'lothalRunway',lothal:true,landed:true,name:'帝国飛行場（着陸済み）'},{k:'lothalBase',lothal:true,name:'帝国基地'},{k:'lothalHighway',lothal:true,name:'ハイウェイ分岐点'}, {k:'air',alt:5000,sun:.45,name:'大気圏内'}/* 2026-12-25 level, the sun 24° up */,{k:'dusk',alt:1500,sun:-.03,name:'大気圏内（夕暮れ）'},{k:'land',alt:900,sun:.45,landed:true,name:'地上（着陸した所から）'}/* 2026-12-27 for a ship with legs */,{k:'yard',ring:true,name:'造船リング'}/* 2026-12-25 over the docks, where there is a ring */,{k:'docks',docks:true,name:'造船ドック'}/* 2026-12-30 before one of the docks that stand by themselves */,{k:'sea',sea:true,alt:1500,name:'海上造船所'},{k:'seaNight',sea:true,night:true,alt:1500,name:'海上造船所（夜）'}/* 2026-12-30 before the shipyards in the sea, on any world with seas */,{k:'lift',sea:true,lift:true,alt:2e5,name:'軌道エレベータの宇宙港'}/* 2026-12-30 the port in orbit at the top of the lift */,{k:'1000',alt:1e6,name:'高度 1,000 km'},{k:'10000',alt:1e7,name:'高度 10,000 km'},{k:'edge',name:'宙域の端'}];
+const trialStarts=()=>TRIAL_STARTS.filter(x=>(!x.tube||trial.p?.len<=300&&(trial.p.width||trial.p.len*.4)<=180&&(trial.p.height||trial.p.len*.2)<=100)&&(!x.metro||trial.sysKey==='coruscant'&&typeof trialStands==='function'&&!trialStands(trial.p))&&(!x.lothal||trial.sysKey==='lothal'&&!trialStands(trial.p))&&(!x.scarif||trial.sysKey==='scarif'&&!trialStands(trial.p))&&(!x.landed||typeof trialLandGear==='function'&&!!trialLandGear()?.ok&&(x.lothal?trialStripSize(trialLandGear()):!trialLandGear().runway)&&!trialSys().noBody&&!trialGasWorld())&&(!x.ring||typeof trialYardR==='function'&&trialYardR(trialSys())>0)&&(!x.docks||typeof trialDocks==='function'&&!!trialDocks(trialSys()))&&(!x.sea||typeof seaYardSpot==='function'&&!!seaYardSpot(trialSys().key,!!x.night))),trialStartOpt=()=>trialStarts().find(x=>x.k===trial.start)||TRIAL_STARTS[0];
 // The ordinary trial (its target ships make it a sandbox battle); not a fleet battle, the fleet game's pilot view or the title's patrol.
 const trialStartFree=()=>!trial.ground/* #181 */&&!trial.rts&&!trial.spectate&&trial.returnTo!=='title'&&(!trial.battlePlan||!!trial.battlePlan.sandbox);
 // 2026-12-04 (#14「公試の宙域戦を同じ宙域に」) The ordinary trial's space: the fleet game's disc for this system (R.sceneForKey, the planet at the
@@ -13688,22 +13688,45 @@ function trialAirLossText(d){
 // far (2026-12-28, docs/one-land-2026-12-28.md): the same land from any height, for the picture of it from above (Gfx drawGlobe).
 function trialAirView(far){
  const s=trialSys();if(s.noBody||trialBodyGone()||trial.jump?.phase==='tunnel')return null;const R=s.planet.radius,h=tv.len(trial.P)-R;if(!(h<(far?TRIAL_AIR.far:TRIAL_AIR.view)))return null;const T=trialFace(),q=trialChart();
- return {P:trial.P,R,sun:s.sun,star:typeof trialStar==='function'?trialStar(s):null,twins:s.twins||null,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:typeof trialSceneBodies==='function'?(trialSceneBodies()||[]).filter(b=>b.parent||b.far):null,belt:trialBodyGone()?null:s.planet.belt||null,ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,docks:typeof trialDocks==='function'&&trial.planetGone!==s.key?trialDocks(s):null,axis:trialToSky(T,s.planet.axis),land:q.land||null,...(T?{turn:T}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
+ return {P:trial.P,R,sun:s.sun,star:typeof trialStar==='function'?trialStar(s):null,twins:s.twins||null,kind:s.planet.kind,...(trial.field?{clear:trial.field}:{})/* 2026-12-27 the field kept free for ships */,a:q.a,b:q.b,uv:[q.u,q.v],bodies:typeof trialSceneBodies==='function'?(trialSceneBodies()||[]).filter(b=>b.parent||b.far):null,belt:trialBodyGone()?null:s.planet.belt||null,ruins:typeof trialRuins==='function'?trialRuins():null,yard:typeof trialYardR==='function'&&trial.planetGone!==s.key?trialYardR(s):0,docks:typeof trialDocks==='function'&&trial.planetGone!==s.key?trialDocks(s):null,axis:trialToSky(T,s.planet.axis),land:q.land||null,metro:q.metro,...(T?{turn:T}:{}),...(s.planet.scars?.length?{scars:s.planet.scars,now:trialScarNow()}:{now:trial.t}),air:Math.min(1,1.3*Math.pow(trialAirAt(trial.P),.3))};
 }
 // 2026-12-29 (user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md) A battle on the ground turns the planet so that its place lies under the fleets (w.over): the page draws it turned the same way, and the land under a ship is the land there. Rows as Core Globe.face; null: the planet as its map has it.
-function trialFace(){const o=trial.rts?.w?.over?.[trial.rts.sys]||null,q=trial.face;if(q&&q.o===o)return q.T;trial.face={o,T:o&&typeof Globe!=='undefined'?Globe.face(o):null};trial.chart=null;return trial.face.T;}
+function trialFace(){const o=(trial.sysKey==='gs'&&SYSTEMS.gs?.metroNormal)||trial.rts?.w?.over?.[trial.rts.sys]||null,q=trial.face;if(q&&q.o===o)return q.T;trial.face={o,T:o&&typeof Globe!=='undefined'?Globe.face(o):null};trial.chart=null;return trial.face.T;}
 function trialToMap(T,d){return T?[0,1,2].map(i=>T[0][i]*d[0]+T[1][i]*d[1]+T[2][i]*d[2]):d;}
 function trialToSky(T,d){return T?T.map(q=>tv.dot(q,d)):d;}
 // The map under the flight: a and b, its two ways (level, at right angles), and u, v, how far along them the ship is (m). It is carried along with the ship, so what stands on the ground stays where it is; a jump begins it anew, from the place's longitude and latitude.
 // 2026-12-28 (docs/planet-biomes-2026-12-28.md) It also holds the land that lies there (land: Gfx.landOf, by the planet's map; null where the planet has none).
-const trialLandUse=S=>{if(typeof Gfx.landUse==='function')Gfx.landUse(S||null);};
+const trialLandUse=(S,metro)=>{if(typeof Gfx.landUse==='function')Gfx.landUse(S||null);Gfx.coruscantUse?.(metro);};
+// Vehicle trials use a flat local chart at the pole unless a map was specified.
+function trialMetroGround(){
+ const s=trialSys();if(s.planet.world!=='coruscant')return null;
+ const R=s.planet.radius,T=trialFace();
+ if(trial.metroGround?.R!==R||trial.metroGround.turn!==T){
+  const [a,n,b]=T||[[1,0,0],[0,1,0],[0,0,1]];
+  trial.metroGround={id:-1,R,n,a,b,u:0,v:0,turn:T};
+ }
+ return trial.metroGround;
+}
 // 2026-12-28 (docs/one-land-2026-12-28.md) Where the planet has a map, u, v are those of the sheet of it that the place lies on (Core World.sheets): the hills under a flight are those a battle there is fought on.
 function trialChartLand(s,P){const W=typeof Gfx.landOf==='function'&&typeof World!=='undefined'&&s.planet.world!=null?World.of(s.planet):null;return W?Gfx.landOf(W,World.frameAt(trialToMap(trialFace(),tv.norm(P)),s.planet.radius)):null;}
-const trialChartOn=(q,up)=>{const w=q.land.at,T=trialFace(),n=trialToMap(T,up);[q.u,q.v]=World.spotAt(w,n);[q.a,q.b]=World.waysAt(w,n).map(d=>trialToSky(T,d));return q;};
-function trialChartAt(s,P){const land=trialChartLand(s,P);if(land)return trialChartOn({key:s.key,P:[...P],land},tv.norm(P));const R=s.planet.radius,up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),q={key:s.key,P:[...P],a,b:tv.cross(a,up),u:Math.atan2(P[2],P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R,land:null};return q;}
+const trialChartOn=(q,up)=>{const w=q.metro||q.land.at,T=trialFace(),n=trialToMap(T,up);[q.u,q.v]=World.spotAt(w,n);[q.a,q.b]=World.waysAt(w,n).map(d=>trialToSky(T,d));return q;};
+function trialChartAt(s,P){
+ if(s.planet.world==='coruscant'&&typeof World!=='undefined'&&typeof Gfx.coruscantUse==='function'){
+  const up=tv.norm(P),metro=World.frameAt(trialToMap(trialFace(),up),s.planet.radius);
+  return trialChartOn({key:s.key,P:[...P],land:null,metro},up);
+ }
+ const land=trialChartLand(s,P);if(land)return trialChartOn({key:s.key,P:[...P],land},tv.norm(P));const R=s.planet.radius,up=tv.norm(P),e=Math.abs(up[1])<.9?[0,1,0]:[1,0,0],a=tv.norm(tv.cross(e,up)),q={key:s.key,P:[...P],a,b:tv.cross(a,up),u:Math.atan2(P[2],P[0])*R,v:Math.asin(C.clamp(up[1],-1,1))*R,land:null};return q;}
 function trialChart(){
  trialFace();const s=trialSys(),R=s.planet.radius,d=tv.len(trial.P),up=tv.scale(trial.P,1/d),q=trial.chart;
- if(q?.key!==s.key){trial.chart=trialChartAt(s,trial.P);trialLandUse(trial.chart.land);return trial.chart;}
+ if(q?.key!==s.key){trial.chart=trialChartAt(s,trial.P);trialLandUse(trial.chart.land,trial.chart.metro);return trial.chart;}
+ if(q.metro){
+  q.P=[...trial.P];const n=trialToMap(trialFace(),up);
+  if(tv.dot(n,q.metro.n)<.993){
+   const s=World.sheetAt(n);
+   if(tv.dot(s.n,n)>tv.dot(q.metro.n,n)+(d-R>TRIAL_AIR.view?0:.003))q.metro=World.frameOf(s,R);
+  }
+  trialChartOn(q,up);trialLandUse(null,q.metro);return q;
+ }
  if(q.land){q.P=[...trial.P];/* onto the next sheet well beyond the line between them, where the ground is not seen as soon as that is so */const l=Math.hypot(q.u-q.land.at.u,q.v-q.land.at.v),over=l-q.land.own;if(over>(d-R>2*Gfx.LAND.from?6e4:3e5)&&World.sheetAt(trialToMap(trialFace(),up)).id!==q.land.at.id)q.land=trialChartLand(s,trial.P);trialChartOn(q,up);trialLandUse(q.land);return q;}
  // Along the great circle from where it was last looked at, however far that is: after a climb into space the same land lies under the way.
  const was=tv.norm(q.P),side=tv.cross(was,up),sin=tv.len(side);if(sin>1e-13){const cos=tv.dot(was,up),way=tv.scale(tv.cross(side,was),1/sin),k=R*Math.atan2(sin,cos),x=tv.dot(way,q.a),on=tv.add(tv.scale(way,cos),was,-sin);q.u+=x*k;q.v+=tv.dot(way,q.b)*k;q.a=tv.add(tv.add(q.a,way,-x),on,x);q.a=tv.norm(tv.add(q.a,up,-tv.dot(q.a,up)));q.b=tv.cross(q.a,up);}
@@ -13716,7 +13739,7 @@ function trialLandAt(pos){const k=trialLandKind();if(k==null)return 0;const q=tr
 // The way out of the ground at a place, felt over d metres.
 function trialLandUp(pos,d){const k=trialLandKind(),up=tv.norm(pos);if(k==null)return up;const [u,v]=trialCityAt(pos),q=trial.ground?{a:[1,0,0],b:[0,0,1]}:trial.chart,h=(a,b)=>Gfx.landGround(k,u+a,v+b,view.land);return tv.norm(tv.add(tv.add(up,q.a,(h(-d,0)-h(d,0))/(2*d)),q.b,(h(0,-d)-h(0,d))/(2*d)));}
 // The height over what lies under a place: the land, a roof, or the smooth sphere.
-const trialOver=pos=>{const h=tv.len(pos)-trialSys().planet.radius-(typeof trialLandAt==='function'?trialLandAt(pos):0);if(typeof trialCityOn!=='function'||!trialCityOn()||!(h<Gfx.CITY.top))return h;const q=trialCityAt(pos);return h-Gfx.cityRoof(q[0],q[1],trial.field,trialRuins());};
+const trialOver=pos=>{const h=tv.len(pos)-trialSys().planet.radius-(typeof trialLandAt==='function'?trialLandAt(pos):0);if(typeof trialCityOn!=='function'||!trialCityOn()||!(h<Gfx.CITY.top))return h;const q=trialCityAt(pos);return h-Gfx.cityRoof(q[0],q[1],trial.field,trialRuins(),h);};
 // How far a hull (h: half its length, height and width) would have to rise to be `keep` m clear of the land everywhere under it, and where it is lowest over it: → {lift, at}; lift is negative while it is clear.
 function trialLandUnder(pos,R,h,keep){
  const up=tv.norm(pos),f=trialCol(R,0),t=trialCol(R,1),r=trialCol(R,2),y=tv.len(pos)-trialSys().planet.radius,thick=Math.abs(tv.dot(t,up))*h[1],spread=(n)=>Array.from({length:n},(_,i)=>n>1?i/(n-1)*2-1:0),X=spread(h[0]>12?C.clamp(Math.ceil(h[0]/120)*2+1,5,31):3),Z=spread(C.clamp(Math.ceil(h[2]/160)*2+1,3,15))/* 2026-12-25 every 120 to 160 m: between five points a mountain went into a hull of 19 km */;let lift=-Infinity,at=pos;
@@ -13755,8 +13778,13 @@ function trialTownStart(s,P,f){
  return tv.scale([Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon)],R+h);
 }
 function trialLandStart(s,P){
- let from=null/* it says where on the land P is */;if(typeof trialLandUse==='function'&&s.planet.world!=null){from=trialChartAt(s,P);trialLandUse(from.land);}
- const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(typeof Gfx.cityWorld==='function')Gfx.cityWorld(kind);/* the city of this world, not of the one before */if(kind===3&&h<TRIAL_AIR.gas+1000)return tv.scale(P,(s.planet.radius+TRIAL_AIR.gas+1000)/tv.len(P));/* over the lowest place above the clouds */if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=Math.atan2(P[2],P[0])*R,v=Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++)for(const t of Gfx.citySquare(i,j).towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
+ let from=null/* it says where on the land P is */;if(typeof trialLandUse==='function'&&s.planet.world!=null){from=trialChartAt(s,P);trialLandUse(from.land,from.metro);}
+ const kind=s.planet.kind,h=tv.len(P)-s.planet.radius;if(typeof Gfx.cityWorld==='function')Gfx.cityWorld(kind);/* the city of this world, not of the one before */if(kind===3&&h<TRIAL_AIR.gas+1000)return tv.scale(P,(s.planet.radius+TRIAL_AIR.gas+1000)/tv.len(P));/* over the lowest place above the clouds */if(view?.gl&&kind===0&&h<TRIAL_AIR.low&&typeof Gfx.citySquare==='function'){const R=s.planet.radius,u=from?.u??Math.atan2(P[2],P[0])*R,v=from?.v??Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R,L=trial.p?.len||100,far=L*.5+400,K=Gfx.CITY.cell;let top=Gfx.CITY.roof*2.2;/* over the towers under the hull */for(let i=Math.floor((u-far)/K);i<=Math.floor((u+far)/K);i++)for(let j=Math.floor((v-far)/K);j<=Math.floor((v+far)/K);j++){
+  const q=Gfx.citySquare(i,j);
+  if(from?.metro)for(const t of Gfx.cityThings(q)){
+   if(Math.hypot(t.u-u,t.v-v)<far+Math.hypot(t.w,t.d)*.5)top=Math.max(top,t.all);
+  }else for(const t of q.towers)if(Math.hypot(t.u-u,t.v-v)<far+t.w*.5)top=Math.max(top,t.h);
+ }return tv.scale(P,(R+Math.max(h,top+60+(trial.p?.height||L*.2)*.5))/tv.len(P));}
  if(!view||typeof Gfx.landHeight!=='function'||!Gfx.LAND.kinds[kind]||h>TRIAL_AIR.low)return P;const R=s.planet.radius,u=from?from.u:Math.atan2(P[2],P[0])*R,v=from?from.v:Math.asin(C.clamp(P[1]/tv.len(P),-1,1))*R;let top=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)top=Math.max(top,Gfx.landHeight(kind,u+i*500,v+j*500,60));
  return tv.scale(P,(R+Math.max(h,top+Math.min(h,900)))/tv.len(P));
 }
@@ -13872,7 +13900,7 @@ function trialWalkLand(landed,all,k=trial.walk,dt=0){
 // User 2026-12-25「コルサントは地表を覆うビル群や交通の光点を自動生成できるようにして」. What stands where is worked out by the renderer (Gfx.citySquare); where nothing is drawn (no 3D view), nothing stands in the way.
 const trialCityOn=()=>!!view?.city&&(trial.ground||trial.low)&&typeof Gfx.cityPush==='function'&&(typeof Gfx.cityWorld==='function'?Gfx.cityWorld(trialSys().planet.kind):trialSys().planet.kind===0);// 2026-12-25 also the towns of a world with land (Gfx TOWN)
 // A place about the planet's centre → [u, v, height].
-function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){const o=trial.landUV||[0,0];if(typeof trialLandUse==='function')trialLandUse(trial.landS);return [pos[0]+o[0],pos[2]+o[1],tv.len(pos)-R];}const q=trialChart(),d=tv.sub(pos,q.P);return [q.u+tv.dot(d,q.a),q.v+tv.dot(d,q.b),tv.len(pos)-R];}
+function trialCityAt(pos){const R=trialSys().planet.radius;if(trial.ground){const o=trial.landUV||[0,0];if(typeof trialLandUse==='function')trialLandUse(trial.landS,trialMetroGround());return [pos[0]+o[0],pos[2]+o[1],tv.len(pos)-R];}const q=trialChart(),d=tv.sub(pos,q.P);return [q.u+tv.dot(d,q.a),q.v+tv.dot(d,q.b),tv.len(pos)-R];}
 // The same with the height over the streets there: a town stands on the land, the city on the smooth sphere.
 const trialStreetAt=pos=>{const q=trialCityAt(pos);if(typeof Gfx.cityBase==='function')q[2]-=Gfx.cityBase(q[0],q[1]);return q;};
 // A hull is felt as upright rounds that fill its plan, h: its half sizes (length, height, width), p: whose hull it is. → {by: the way out of what it stands in, up: whether it lies on a roof} or null.
@@ -13895,7 +13923,7 @@ function trialCityRounds(pos,R,h,p){
 }
 function trialCityPush(pos,R,h,through,hull){
  const o=trialCityRounds(pos,R,h,hull);if(!o)return null;const {u,v,y,up,q}=o,out=[0,0,0];let any=false;
- for(const {c,r,low} of o.list){const p=Gfx.cityPush(u+tv.dot(c,q.a)+out[0],v+tv.dot(c,q.b)+out[1],r,y+tv.dot(c,up)-low+out[2],trial.field,trialRuins(),through);if(p){any=true;for(let k=0;k<3;k++)out[k]+=p[k];}}
+ for(const {c,r,low,high} of o.list){const p=Gfx.cityPush(u+tv.dot(c,q.a)+out[0],v+tv.dot(c,q.b)+out[1],r,y+tv.dot(c,up)-low+out[2],trial.field,trialRuins(),through,high);if(p){any=true;for(let k=0;k<3;k++)out[k]+=p[k];}}
  return any?{by:tv.add(tv.add(tv.scale(q.a,out[0]),q.b,out[1]),up,out[2]),up:out[2]>Math.hypot(out[0],out[1])}:null;
 }
 // ---------- What is shot or driven down of it (2026-12-25, user「ビルは衝突判定を入れて、可能であれば破壊表現があるといいかも」; Gfx RUIN has the rules) ----------
@@ -13926,7 +13954,7 @@ function trialCityRam(pos,V,R,h,M,through,hull){
  // through: the buildings it is driving through, and how much of each (m³) it has paid for; a part of it that is thicker costs the rest.
  for(const [id,t] of seen){const paid=through.get(id)||0,volume=t.volume-paid;if(paid&&volume<=paid*.05||Gfx.cityDown(r0,t.T))continue;const n=tv.add(tv.add(tv.scale(o.q.a,t.n[0]),o.q.b,t.n[1]),o.up,t.n[2]),v=-tv.dot(W,n);if(!(v>8))continue;const E=.5*M*v*v,need=Gfx.RUIN.strength*volume,k=Math.min(1,E/need);any=true;
   if(E>need){W=tv.add(W,n,v-Math.sqrt(v*v-2*need/M));through.set(id,t.volume);}else through.delete(id);
-  const y0=Math.max(0,t.y),y1=t.n[2]?Math.max(t.top,y0+1):t.y+t.high,B=Gfx.RUIN.band,bands=new Map(),gone=k*volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-t.r),p=trialStreetAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
+  const y0=Math.max(0,t.y),y1=t.n[2]>0?Math.max(t.top,y0+1):t.y+t.high,B=Gfx.RUIN.band,bands=new Map(),gone=k*volume/Math.max(1,y1-y0),way=trialCityWay(tv.scale(n,-1)),at=tv.add(tv.add(pos,t.c),n,-t.r),p=trialStreetAt(at),r=trialRuins(true);for(let b=Math.floor(y0/B);b<=Math.floor(y1/B);b++)bands.set(b,gone);
   Gfx.cityOwn(r,t.T,[p[0],p[1],Math.max(1,p[2]),Math.max(2,t.r*1.25*Math.cbrt(k)),trial.t]);const f=Gfx.cityHurt(r,t.T,bands,way);if(f)trialCityBreak(f);if(++done>10)continue;fxBlast(at,[0,0,0],C.clamp(Math.min(t.r*2,t.T.w*.6)*Math.cbrt(k),3,120),{small:true});sndAt('explosion_large',at,{near:1200,far:3e4,gain:.4+.5*k});}
  return any?W:null;
 }
@@ -14145,6 +14173,7 @@ const trialLandCity=()=>!Gfx.LAND?.kinds[trialSys().planet.kind]&&!trialGasWorld
 function trialLandField(now=false/* the player wants to land: the nearest, wherever the last one was */){
  if(typeof patrolGroundField==='function'&&patrolGroundField())return;/* 2026-12-27 the place kept free is the port's */
  if(trial.field&&trial.field.sys!==trialSys().key)trial.field=null;if(trial.ground||!trial.low||!trialLandCity()||!trialLandGear())return;const q=trialCityAt(trial.P),f=trial.field;if(f&&(!now&&Math.hypot(q[0]-f.u,q[1]-f.v)<3*TRIAL_LAND.pad||trial.land))return;if(f&&!now&&q[2]<16500)return;const D=TRIAL_LAND.pad,near=x=>(Math.floor(x/D)+.5)*D;trial.field={u:near(q[0]),v:near(q[1]),r:Math.max(500,trial.p.len*.85),sys:trialSys().key};
+ if(trial.chart?.metro)Gfx.civicField?.(trial.field);
 }
 // How the ship would stand with the middle of its legs over a place of the map, its bow along a (rad from the map's first way): the plane through its feet, how high its hull must be over it, how far each leg is out. null: it cannot.
 function trialLandFit(u,v,a,fine){
@@ -14308,8 +14337,33 @@ function lothalPose(s){
  const P=tv.add(O,trialApply(R,eye)),target=tv.add(O,trialApply(R,aim));
  return {P,R:trialFrame(tv.sub(target,P),tv.norm(P))};
 }
+// The two day approaches are 9 km apart. All three start in the ordinary
+// procedural city, at its real solar angle, with room for the selected hull.
+function trialMetroPose(s,k){
+ // Camera offsets relative to landmark centres. The district approach
+ // puts the Senate in front, with the Temple across the intervening city.
+ const civic={corFederal:['senate',-4,2.9,2630,-.445,.297],corSenate:['senate',-2.35,-1.38,1160,.53,.273],corTemple:['temple',-2.65,-1.32,1440,.46,.261]}[k];
+ if(civic){
+  const [site,dx,dz,h,yaw,dip]=civic,[i,j]=Gfx.FEDERAL[site],x=i+.5+dx,z=j+.5+dz;
+  const w=World.frameOf(World.sheets()[Gfx.FEDERAL.sheet],s.planet.radius),D=Gfx.CITY.cell;
+  const up=World.dirAt(w,w.u+x*D,w.v+z*D),[a,b]=World.waysAt(w,up);
+  const way=tv.add(tv.scale(a,Math.cos(yaw)),b,Math.sin(yaw)),pitch=Math.min(dip,60/Math.max(1,trial.p?.len||0));
+  return {P:trialLandStart(s,tv.scale(up,w.R+h)),R:trialFrame(tv.add(way,up,-Math.tan(pitch)),up)};
+ }
+ if(k==='corTunnel'){
+  const w=World.frameOf(World.sheets()[8],s.planet.radius),D=Gfx.CITY.cell;
+  const up=World.dirAt(w,w.u-21.58*D,w.v+60.5*D),[way]=World.waysAt(w,up);
+  return {P:tv.scale(up,w.R+72),R:trialFrame(way,up)};
+ }
+ const [id,x,z,h,dip]=k==='corUpper'?[8,-19,63,1510,.13]:k==='corOld'?[8,-28,63,505,.077]:[5,47,-30,1260,.20];
+ const w=World.frameOf(World.sheets()[id],s.planet.radius),D=Gfx.CITY.cell;
+ const up=World.dirAt(w,w.u+D*x,w.v+D*z),[way]=World.waysAt(w,up);
+ const pitch=Math.min(dip,60/Math.max(1,trial.p?.len||0));
+ return {P:trialLandStart(s,tv.scale(up,s.planet.radius+h)),R:trialFrame(tv.add(way,up,-Math.tan(pitch)),up)};
+}
 function trialInitialPose(s){
  if(trial.ground){const up=[0,1,0],R=trialFrame([0,0,-1],up);return {P:tv.scale(up,s.planet.radius+trialGroundClear(R,up)+(trial.landUV?trialLandAt(tv.scale(up,s.planet.radius)):0)),R};}/* #181 on the day side, the sun 24° up */
+ if(s.key==='coruscant'&&trialStartFree()&&trialStartOpt().metro)return trialMetroPose(s,trial.start);
  if(s.key==='lothal'&&trialStartFree()&&trialStartOpt().lothal)return lothalPose(s);
  if(s.key==='scarif'&&!trial.rts){
   const k=trialStartFree()?trialStartOpt().k:trial.returnTo==='title'&&!patrolGroundOn()?'gate':null;
@@ -25885,7 +25939,10 @@ function patrolGroundAt() {
  const A = trialCityWorld(u, v, h - (typeof Gfx.cityBase === 'function' ? Gfx.cityBase(u, v) : 0)), up = tv.norm(A), flat = x => tv.norm(tv.add(x, up, -tv.dot(x, up))), x = flat(m.a), y = tv.cross(x, up), R = trialFrame(tv.add(tv.scale(x, c), y, t), up);
  // The highest thing under its lanes.
  let top = h;const X = hx + C.PORT.exit, Z = hz + 1100, field = {u, v, r};
- if (typeof Gfx.citySquare === 'function' && (!land || Gfx.townsOn(kind))) { const D = Gfx.CITY.cell, seen = new Set();for (let i = -X; i <= X; i += D * .7) for (let j = -Z; j <= Z; j += D * .7) { const e = put(u, v, i, j), n = [Math.floor(e[0] / D), Math.floor(e[1] / D)], k = n.join();if (seen.has(k)) continue;seen.add(k);const sq = Gfx.citySquare(n[0], n[1]), base = typeof Gfx.cityBase === 'function' ? Gfx.cityBase(e[0], e[1]) : 0;for (const o of sq?.towers || []) if (Math.hypot(o.u - u, o.v - v) > r) top = Math.max(top, base + o.h);if (!land) top = Math.max(top, Gfx.CITY.roof * 2.2); } }
+ // The waiting slots and inbound legs extend past the port's local survey.
+ // Keep the common lane over every spire, even at the edge of the old city.
+ if (m.metro) top = Gfx.CITY.top;
+ else if (typeof Gfx.citySquare === 'function' && (!land || Gfx.townsOn(kind))) { const D = Gfx.CITY.cell, seen = new Set();for (let i = -X; i <= X; i += D * .7) for (let j = -Z; j <= Z; j += D * .7) { const e = put(u, v, i, j), n = [Math.floor(e[0] / D), Math.floor(e[1] / D)], k = n.join();if (seen.has(k)) continue;seen.add(k);const sq = Gfx.citySquare(n[0], n[1]), base = typeof Gfx.cityBase === 'function' ? Gfx.cityBase(e[0], e[1]) : 0;for (const o of sq?.towers || []) if (Math.hypot(o.u - u, o.v - v) > r) top = Math.max(top, base + o.h);if (!land) top = Math.max(top, Gfx.CITY.roof * 2.2); } }
  if (land) for (let i = -X; i <= X; i += 300) for (let j = -Z; j <= Z; j += 300) { const e = put(u, v, i, j);top = Math.max(top, Gfx.landAt(kind, e[0], e[1], 24)); }
  return {O: tv.add(A, up, -deck), R, u, v, a, h, deck, sys: s.key, field: {...field, sys: s.key}, over: top - h + deck};
 }
@@ -28054,7 +28111,7 @@ function gsOpen(b, o = {}) {
  if (gs.on) gsClose(); const kind = b?.map?.kind; if (trial.on || !view || renderHealth.lost || renderRetryTimer) return false; const at = b.planet?.at || null, land = gsLand(kind, b.seed, gsFlat(b), gsWide(b), at, b.map.biome, b.map.lie); if (!land) return false; gsClear(land, b);
  const was = {cam: JSON.parse(JSON.stringify(view.cam)), off: [...view.off], scale: view.renderScale, sys: SYSTEMS.gs, trial: Object.fromEntries(GS_BORROWS.map(k => [k, trial[k]]))}, like = Object.values(SYSTEMS).find(s => s.key !== 'gs' && !s.noBody && s.planet?.kind === kind && !s.planet.ring);
  const own = at && SYSTEMS[at.planet.world], S = o.sys || (own?.planet?.kind === kind ? own : null) || like || SYSTEMS.coruscant, sun = tv.norm(Array.isArray(S.sun) ? S.sun : S.sun?.dir || [-.384, .5, .776]);
- SYSTEMS.gs = {...S, key: 'gs', noBody: false, planet: {...S.planet, kind, look: at ? at.planet.look : S.planet.kind === kind ? S.planet.look : null, world: at ? at.planet.world : null, axis: at ? at.planet.axis : S.planet.axis, belt: S === like ? null : S.planet.belt || null, radius: at ? at.planet.radius : S.planet.radius}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
+ SYSTEMS.gs = {...S, key: 'gs', noBody: false, metroNormal: at?.planet.world==='coruscant'?at.n:null, planet: {...S.planet, kind, look: at ? at.planet.look : S.planet.kind === kind ? S.planet.look : null, world: at ? at.planet.world : null, axis: at ? at.planet.axis : S.planet.axis, belt: S === like ? null : S.planet.belt || null, radius: at ? at.planet.radius : S.planet.radius}, sun: sun[1] > .25 ? sun : tv.norm([sun[0], .42, sun[2]])/* a battle is fought by day */};
  Object.assign(gs, {on: true, b, land, parent: groundParent(at ? at.planet.world : S.planet?.world, at?.n, SYSTEMS.gs.sun), was, time: b.time + (b.acc || 0), last: 0, sweeps: null, hud: 0, seen: new WeakSet(b.fx || []), fell: new WeakSet(b.falls || []), figs: new Map(), cars: new Map(), rides: new Map(), downed: new Map(), dead: [], flights: [], assets: new Map(), landers: new Map(), pend: [], buf: {}, focus: [1500, 1300], h: null, touched: 0, follow: null, prey: null, trees: null, frameMs: 0, soldiers: !!view.canSoldiers?.(), ...gsAmple()});
  Object.assign(trial, {ground: true, landUV: land.site.uv, landS: land.site.S || null, landBox: null, sysKey: 'gs', P: gsAt(1500, 1300, 0), t: 0, fx: [], puffs: [], dying: [], wrecks: [], blasts: [], shocks: [], bolts: [], vbolts: [], cbolts: [], missiles: [], battle: null, asset: null, field: land.site.uv ? null : {u: 0, v: 0, r: TRIAL_FIELD}, ruins: null, air0: 0, low: false, turrets: [], booms: [], wounds: [], chart: null, foeCraft: [], ownCraft: [], foeMissiles: [], craftGhosts: [], cord: [], targets: [], drones: []});
  view.off = [0, 0, 0]; view.renderScale = 1; view.cam = {...view.cam, target: [0, 0, 0], ortho: false, th: Math.PI / 2, ph: 1.12, r: 620}; delete view.cam.near; view.dropWorld?.(); document.body.classList.add('gnd-3d');
@@ -28625,7 +28682,7 @@ function gsFrame(now, real, speed) {
  gsCount(); gsNearest(); if (dt > 0) { gsMove(dt); for (const g of gs.figs.values()) for (const f of g.list) if (f.walk) gsAim(f, dt); else if (f.rig) { gsHover(f, dt); gsAim(f, dt); } } gsCamera(real || .016);
  if (fx > 0) { gsFire(fx); trialFxStep(fx); trialWrecksStep(fx); if (trial.ruins) trialRuinsStep(fx); deathStep(fx); trialPuffStep(fx); fxGreatStep(fx); fxHitStep(fx); wreckReady(); }
  const units = gsFigures(), high = gsHigh(); trialRenderSets(); units.push(...spaceWreckDraw(), ...deathDraw(), ...lothalParkedDraw());
- if (view.draw({fleet: units, mode: 'trial', lod: gsPhone(), blast: fxBlastLight(), planet: high ? {...trialPlanet(), turn: high.turn} : trialPlanet(), bodies: null, hyper: null, sky: {dir: [1, 0, 0], s: 0, k: 1}, noDust: true, specks: gs.specks, globe: high, ground: high ? high.h < TRIAL_AIR.view ? high : null : trial.landUV ? trialPlaceView() : {P: trial.P, R: gsR(), sun: trialSys().sun, star: trialStar(), twins: trialSys().twins || null, clear: trial.field, ruins: trial.ruins, now: trial.t}}) !== false) { renderHealth.frames++; renderHealth.lastFrame = now; renderHealth.failures = 0; gs.bad = 0; } else if (gs.bad = (gs.bad || 0) + 1, gs.bad > 30) throw new Error('nothing was drawn');
+ if (view.draw({fleet: units, mode: 'trial', lod: gsPhone(), blast: fxBlastLight(), planet: high ? {...trialPlanet(), turn: high.turn} : trialPlanet(), bodies: null, hyper: null, sky: {dir: [1, 0, 0], s: 0, k: 1}, noDust: true, specks: gs.specks, globe: high, ground: high ? high.h < TRIAL_AIR.view ? high : null : trial.landUV ? trialPlaceView() : {P: trial.P, metro: trialMetroGround(), R: gsR(), sun: trialSys().sun, star: trialStar(), twins: trialSys().twins || null, clear: trial.field, ruins: trial.ruins, now: trial.t}}) !== false) { renderHealth.frames++; renderHealth.lastFrame = now; renderHealth.failures = 0; gs.bad = 0; } else if (gs.bad = (gs.bad || 0) + 1, gs.bad > 30) throw new Error('nothing was drawn');
  trialAdaptScale(real); if (gs.soldiers) gsEase(real);
 }
 // 2026-12-28 The land under the battle as it is seen from as high as the eye is, up to the ships' orbit: one ground, by the same rule from everywhere (Gfx drawGlobe).
