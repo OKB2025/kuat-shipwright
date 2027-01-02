@@ -5473,7 +5473,10 @@ function carryToPlace() {
 st.listPreset=null;st.gunPlain=null;
 function listPresetSet(id){
  const was=C.listPreset?.(st.listPreset),q=id?C.listPreset?.(id):null;if(was?.fit){st.craftLaser={...(st.craftLaser||{})};if(st.gunPlain)st.craftLaser[was.k]=st.gunPlain;else delete st.craftLaser[was.k];}
- st.listPreset=q?.id||null;st.gunPlain=null;if(q?.fit){st.gunPlain=st.craftLaser?.[q.k]||null;st.craftLaser={...(st.craftLaser||{}),[q.k]:C.listPresetPart(q.id)};delete st.craftLaser[q.k].k;}return q;
+ st.listPreset=q?.id||null;st.gunPlain=null;if(q?.fit){st.gunPlain=st.craftLaser?.[q.k]||null;const part=C.listPresetPart(q.id);
+  // Short vehicles share this palette with aircraft. Keep their original barrel motion.
+  if(q.id==='gunMerge'&&ship?.shipClass==='vehicle')part.fire.recoil=true;
+  delete part.k;st.craftLaser={...(st.craftLaser||{}),[q.k]:part};}return q;
 }
 function listPresetPick(id){
  const q=listPresetSet(id);if(!q)return;st.equipmentId=null;st.sel=null;st.tab='mod';
@@ -5534,7 +5537,15 @@ function craftLaserSummary(r){if(r.mode)return gunModeSummary(r);const kt=r.shot
 function changeCraftLaser(key,v){
  const k=st.tab==='edit'&&st.sel?.list==='fits'?selItem()?.k:curFit();if(!C.CRAFT_LASER_GEOMETRY?.[k])return;if(key==='fireShell'||SHELL_GUN_KEYS[key])return changeShellGun(key,v);if(key==='nozzle'){const track=v==='track'&&C.FITS[k]?.fixed;if(st.tab==='edit'&&st.sel?.list==='fits'&&selItem()){beginDrag('レーザーのノズルを変更');editSel(f=>{if(track){f.nozzle='track';if(!(f.rateHz<=C.CRAFT_LASER_NOZZLE.trackHz))delete f.rateHz;}else delete f.nozzle;});endDrag?.();touch('fits');scheduleStats(350);}else{st.craftLaser=st.craftLaser||{};const o={...craftLaserOptions(k)};if(track){o.nozzle='track';o.rateHz=Math.min(o.rateHz||1,C.CRAFT_LASER_NOZZLE.trackHz);}else delete o.nozzle;st.craftLaser[k]=o;}renderPanel();if(typeof designUISchedulePreview==='function')designUISchedulePreview();requestDraw();return;}
  const Y=C.CRAFT_LASER_YIELD,srcNow=st.tab==='edit'&&st.sel?.list==='fits'?selItem():craftLaserOptions(k),lim={boreM:[Y.minBore,Y.maxBore],barrelM:[.2,Y.maxBarrel],rateHz:[.2,srcNow?.nozzle==='track'?C.CRAFT_LASER_NOZZLE.trackHz:Y.maxRate],ionBoxM3:[0,C.CRAFT_ION?.maxBoxM3||0]}[key];if(!lim)return;v=C.clamp(v,lim[0],lim[1]);if(key==='ionBoxM3'&&v<C.CRAFT_ION.minBoxM3)v=0;
- if(st.tab==='edit'&&st.sel?.list==='fits'&&selItem()){beginDrag('レーザー砲身を調整');editSel(f=>{if(key==='ionBoxM3'&&!(v>0))delete f.ionBoxM3;else f[key]=v;});touch('fits');scheduleStats(350);}else{st.craftLaser=st.craftLaser||{};st.craftLaser[k]={...craftLaserOptions(k),[key]:v};if(key==='ionBoxM3'&&!(v>0))delete st.craftLaser[k].ionBoxM3;}
+ if(st.tab==='edit'&&st.sel?.list==='fits'&&selItem()){beginDrag('レーザー砲身を調整');editSel(f=>{
+  if(key==='ionBoxM3'&&!(v>0)){
+   const wasIon=f.ionBoxM3>0;delete f.ionBoxM3;
+   if(wasIon)C.resetLaserRecoil(ship,[f]);
+  }else{
+   f[key]=v;
+   if(key==='ionBoxM3'&&f.fire)delete f.fire.recoilVersion;
+  }
+ });touch('fits');scheduleStats(350);}else{st.craftLaser=st.craftLaser||{};st.craftLaser[k]={...craftLaserOptions(k),[key]:v};if(key==='ionBoxM3'&&!(v>0))delete st.craftLaser[k].ionBoxM3;}
  const src=st.tab==='edit'&&st.sel?.list==='fits'?selItem():{k,...craftLaserOptions(k)},r=craftLaserRuleHeat(src),out=document.querySelector(`[data-claser-out="${key}"]`),sum=document.querySelector('[data-claser-summary]');
  if(out)out.textContent=key==='ionBoxM3'?craftIonBoxText(v):key==='rateHz'?num(v,1)+' 発/秒':num(v,key==='boreM'?3:2)+' m';if(sum&&r)sum.textContent=src.ionBoxM3>0?craftIonSummary(src):craftLaserSummary(r);if(r?.rail)shellGunRefresh();if(typeof designUISchedulePreview==='function')designUISchedulePreview();requestDraw();
 }
@@ -7873,7 +7884,7 @@ const motionShown=()=>!!designUI.motion&&designUI.motion.source===ship;
 function motionReady(){const g=eng.shapeGen||0;return !!view&&eng.ready&&!live.active&&!live.queued&&!eng.uploading&&eng.geoGen>=g&&eng.adoptedGen>=g;}
 // The spans of the editor's meshes that each link moves; for the walk one more link holds all the rest, for the body sways and dips with the steps.
 function motionDrawSet(rig,body){
- const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.units/* the guns: their spans count guns */??M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
+ const M=view.meshes,of=new Map(),links=rig.links.map(()=>({spans:{}})),size=n=>M[n]?.units/* the guns: their spans count guns */??M[n]?.count??M[n]?.geo?.ni??0;rig.links.forEach((l,i)=>{for(const id of [...l.parts,...l.fits])of.set(id,i);});Gfx.carryEngineBodies(ship,of);Gfx.linkSpans(meshStore.fitRanges,of,Gfx.linkSpans(meshStore.ranges,of,links));
  if(body){const rest={spans:{}};for(const n of Object.keys(M)){const all=size(n),out=[];let c=0;for(const [s,k] of links.flatMap(l=>l.spans[n]||[]).sort((a,b)=>a[0]-b[0])){if(s>c)out.push([c,s-c]);c=Math.max(c,s+k);}if(c<all)out.push([c,all-c]);if(out.length)rest.spans[n]=out;}links.push(rest);}
  return {links,meshes:M,at:null};
 }
@@ -8034,7 +8045,12 @@ function motionCarry(src,whole=false){
 }
 // ---- how a craft laser is fired ----
 const FIRE_KINDS=k=>!!C.CRAFT_LASER_GEOMETRY?.[k]&&!!C.normalizeFire;
-function fireEdit(f,fn){const w={...(f.fire||{})};fn(w);const n=C.normalizeFire(f.k,w);if(n)f.fire=n;else delete f.fire;for(const l of fitLinks(f))syncFitTwin(f,l.fit,l);}
+function fireEdit(f,fn,pair=true){
+ const w={...(f.fire||{})},mode=w.mode;fn(w,f);
+ const n=C.normalizeFire(f.k,w);if(n)f.fire=n;else delete f.fire;
+ if(mode&&!w.mode)C.resetLaserRecoil(ship,[f]);
+ if(pair)for(const l of fitLinks(f))syncFitTwin(f,l.fit,l);
+}
 function fireSwitch(key,rows,cur,name,more=''){return `<div class="seg" role="group" aria-label="${name}">${rows.map(([v,text])=>`<button type="button" data-fire-set="${key}" data-fire-value="${v}"${more} aria-pressed="${String(v)===String(cur)}">${text}</button>`).join('')}</div>`;}
 function gunModeEditor(f,w){
  const B=C.CRAFT_BEAM,m=C.gunModeOf(f)||'',r=C.fitSpec(f).gunRule,t=C.beamTiming(w),fed=C.beamFed(f);let more='';
@@ -8050,12 +8066,17 @@ function mergeEditor(f,w){
 }
 function fireEditorHTML(f){
  if(!FIRE_KINDS(f?.k))return '';if(f.fire?.feed)C.syncBeamFeed(ship,typeof S==='object'?S:null);const w=f.fire||{},ion=f.ionBoxM3>0,hz=C.craftLaserHz(w),group=w.group===2?2:1,dot=rgb=>`<i class="fire-dot" style="background:rgb(${rgb})" aria-hidden="true"></i>`;
- return `<div class="pgroup" id="fire-editor" data-fold-value="${`引き金 ${group}`}"><h4>撃ち方</h4><p class="motion-head2">引き金</p>${fireSwitch('group',[[1,'引き金 1'],[2,'引き金 2']],group,'引き金')}<p class="note">引き金 2 の砲は、公試の「射撃2」ボタン（キーボードは U）で別に撃てます。</p><p class="motion-head2">同じ引き金の砲</p>${fireSwitch('together',[['0','順番に撃つ'],['1','同時に撃つ']],w.together?'1':'0','同じ引き金の砲')}${ion?'<p class="motion-head2">撃つ速さ</p><p class="note">イオン砲は 1 秒に 1 発です。</p>':w.mode?'':`<p class="motion-head2">撃つ速さ</p><div class="sliders">${slider('fireHz','発／秒',+hz.toFixed(2),.2,C.CRAFT_LASER_HEAT.maxHz,.1,String(+hz.toFixed(1)))}</div><p class="note">${`最大は 1 秒に ${C.CRAFT_LASER_HEAT.maxHz} 発です。減らすと、使う電力と発熱もその分だけ減ります。`}</p>`}${ion?'':gunModeEditor(f,w)}${mergeEditor(f,w)}<p class="motion-head2">弾の色</p><div class="chips fire-colors" role="group" aria-label="弾の色"><button type="button" class="chip" data-fire-set="color" data-fire-value="" aria-pressed="${!w.color}">標準</button>${Object.entries(C.BOLT_COLORS).map(([k,c])=>`<button type="button" class="chip" data-fire-set="color" data-fire-value="${k}" aria-pressed="${w.color===k}">${dot(c.rgb)}<span>${c.name}</span></button>`).join('')}</div>${C.FITS[f.k]?.fixed?`<p class="motion-head2">反動</p>${fireSwitch('recoil',[['0','動かない'],['1','砲身が下がる']],w.recoil?'1':'0','反動')}<p class="note">撃つたびに砲身が下がって戻ります。見た目だけで、性能は変わりません。</p>`:''}</div>`;
+ return `<div class="pgroup" id="fire-editor" data-fold-value="${`引き金 ${group}`}"><h4>撃ち方</h4><p class="motion-head2">引き金</p>${fireSwitch('group',[[1,'引き金 1'],[2,'引き金 2']],group,'引き金')}<p class="note">引き金 2 の砲は、公試の「射撃2」ボタン（キーボードは U）で別に撃てます。</p><p class="motion-head2">同じ引き金の砲</p>${fireSwitch('together',[['0','順番に撃つ'],['1','同時に撃つ']],w.together?'1':'0','同じ引き金の砲')}${ion?'<p class="motion-head2">撃つ速さ</p><p class="note">イオン砲は 1 秒に 1 発です。</p>':w.mode?'':`<p class="motion-head2">撃つ速さ</p><div class="sliders">${slider('fireHz','発／秒',+hz.toFixed(2),.2,C.CRAFT_LASER_HEAT.maxHz,.1,String(+hz.toFixed(1)))}</div><p class="note">${`最大は 1 秒に ${C.CRAFT_LASER_HEAT.maxHz} 発です。減らすと、使う電力と発熱もその分だけ減ります。`}</p>`}${ion?'':gunModeEditor(f,w)}${mergeEditor(f,w)}<p class="motion-head2">弾の色</p><div class="chips fire-colors" role="group" aria-label="弾の色"><button type="button" class="chip" data-fire-set="color" data-fire-value="" aria-pressed="${!w.color}">標準</button>${Object.entries(C.BOLT_COLORS).map(([k,c])=>`<button type="button" class="chip" data-fire-set="color" data-fire-value="${k}" aria-pressed="${w.color===k}">${dot(c.rgb)}<span>${c.name}</span></button>`).join('')}</div>${C.FITS[f.k]?.fixed?`<p class="motion-head2">砲身の駐退</p>${fireSwitch('recoil',[['0','なし'],['1','あり']],w.recoil?'1':'0','砲身の駐退')}<p class="note">撃つたびに砲身が下がって戻ります。見た目だけで、性能は変わりません。</p>`:''}</div>`;
 }
 function fireSet(key,value,ids){
  const guns=ids?ids.map(id=>ship.fits.find(f=>f.id===id)).filter(Boolean):st.sel?.list==='fits'?[selItem()]:[],on=guns.filter(f=>FIRE_KINDS(f?.k)&&(ids||typeof designEntityEditable!=='function'||designEntityEditable('fits',f)));if(!on.length)return;/* ids: from the list of all guns in システム設計, which 外装 and 内装 do not divide */
- const put={group:w=>{w.group=+value;},together:w=>{w.together=value==='1';},color:w=>{w.color=value||undefined;},recoil:w=>{w.recoil=value==='1';},feed:w=>{w.feed=value==='1'||undefined;},merge:w=>{w.merge=value==='1';},shell:w=>{w.shell=value;},mode:w=>{for(const n of C.isShellMode(w.mode)&&C.isShellMode(value)?['everyS','rounds','charge']/* 2026-12-27 the same shell, fired another way */:['burnS','everyS','slugK','feed','shell','rounds','charge'])delete w[n];w.mode=value||undefined;}}[key];if(!put)return;
- mutate({group:'引き金',together:'撃つ順番',color:'弾の色',recoil:'砲身の反動',mode:'砲の種類',feed:'ビーム砲の電源',merge:'合成レーザー',shell:'砲弾'}[key],()=>{for(const f of on)fireEdit(f,put);},key==='mode'||key==='feed'||key==='merge'||key==='shell'?'fits':'none',{silent:true});if(key==='mode'||key==='feed'||key==='merge'||key==='shell')scheduleStats(350);renderPanel();
+ const lasers=key==='recoil'&&value==='1'?new Set(C.aircraftLasers(ship,on)):null;
+ const put={group:w=>{w.group=+value;},together:w=>{w.together=value==='1';},color:w=>{w.color=value||undefined;},recoil:(w,f)=>{w.recoil=value==='1';if(lasers?.has(f))w.recoilVersion=1;},feed:w=>{w.feed=value==='1'||undefined;},merge:w=>{w.merge=value==='1';},shell:w=>{w.shell=value;},mode:w=>{for(const n of C.isShellMode(w.mode)&&C.isShellMode(value)?['everyS','rounds','charge']/* 2026-12-27 the same shell, fired another way */:['burnS','everyS','slugK','feed','shell','rounds','charge'])delete w[n];w.mode=value||undefined;}}[key];if(!put)return;
+ mutate({group:'引き金',together:'撃つ順番',color:'弾の色',recoil:'砲身の駐退',mode:'砲の種類',feed:'ビーム砲の電源',merge:'合成レーザー',shell:'砲弾'}[key],()=>{
+  // A bulk recoil change addresses each laser once. Copying the entire
+  // fitting to its mirror would overwrite independent trigger and bore settings.
+  for(const f of on)fireEdit(f,put,!(ids&&key==='recoil'));
+ },key==='mode'||key==='feed'||key==='merge'||key==='shell'?'fits':'none',{silent:true});if(key==='mode'||key==='feed'||key==='merge'||key==='shell')scheduleStats(350);renderPanel();
 }
 // The guns by trigger, for システム設計: a gun and its mirror images in one row; rows of one name are told apart by where they stand, in the words of the trial's weapon list (WEAPON_PLACE).
 function fireRows(){
@@ -8064,10 +8085,17 @@ function fireRows(){
  for(const g of names.values()){const way=g.length<2||g.length>3||typeof WEAPON_PLACE==='undefined'?null:WEAPON_PLACE.map(([i,two,three])=>[[...g].sort((a,b)=>at(a,i)-at(b,i)),i,g.length===2?two:three]).find(([o,i])=>o.every((r,j)=>!j||at(r,i)-at(o[j-1],i)>=least));if(way)way[0].forEach((r,j)=>{r.name=way[2][j]+r.name;});}
  return rows;
 }
+function laserRecoilHTML(){
+ const guns=C.aircraftLasers(ship);if(!guns.length)return '';
+ const n=guns.filter(f=>f.fire?.recoil).length,state=n===0?'0':n===guns.length?'1':null;
+ const title='レーザー砲の駐退';
+ return `<section class="gunsys"><h3>${title}</h3>${fireSwitch('recoil',[['0','全門なし'],['1','全門あり']],state,title,` data-fire-guns="${guns.map(f=>f.id).join()}"`)}
+  ${state===null?'<p class="note">砲ごとに設定が異なります。</p>':''}<p class="note">発射時に砲身を後退させます。各砲の「撃ち方」でも変更できます。</p></section>`;
+}
 function fireSystemHTML(){
  const rows=fireRows();if(!rows.length)return '';
  const row=r=>{const ids=r.fits.map(f=>f.id).join(),on=st.motionOf?.fits?.join()===ids;return `<li><button type="button" class="fire-row" data-motion-do="guns" data-motion-id="${ids}" aria-pressed="${on}"><b>${esc(r.name)}</b><small>${`口径 ${+(r.bore*1000).toFixed(0)} mm・${r.fits.length} 門`}</small><small>${`毎秒 ${+r.hz.toFixed(1)} 発・${r.together?'同時に撃つ':'順番に撃つ'}`}</small></button>${fireSwitch('group',[[1,'1'],[2,'2']],r.group,'引き金',` data-fire-guns="${ids}"`)}</li>`;};
- return `<section class="gunsys gunsys-fire"><h3>引き金</h3><p class="note">公試では、「射撃」ボタンで引き金 1 の砲、「射撃2」ボタン（キーボードは U）で引き金 2 の砲を撃ちます。</p>${[1,2].map(g=>{const own=rows.filter(r=>r.group===g);return `<h4>${`引き金 ${g}`}</h4>${own.length?`<ul class="gunsys-list fire-list">${own.map(row).join('')}</ul>`:'<p class="note">この引き金で撃つ砲はありません。</p>'}`;}).join('')}</section>`;
+ return laserRecoilHTML()+`<section class="gunsys gunsys-fire"><h3>引き金</h3><p class="note">公試では、「射撃」ボタンで引き金 1 の砲、「射撃2」ボタン（キーボードは U）で引き金 2 の砲を撃ちます。</p>${[1,2].map(g=>{const own=rows.filter(r=>r.group===g);return `<h4>${`引き金 ${g}`}</h4>${own.length?`<ul class="gunsys-list fire-list">${own.map(row).join('')}</ul>`:'<p class="note">この引き金で撃つ砲はありません。</p>'}`;}).join('')}</section>`;
 }
 // ---- presses ----
 function motionDo(what,arg){
@@ -9326,6 +9354,8 @@ function foilPreview(on){
   live.parts = parts;
   live.fits = fits;
   live.hide.parts = new Set(parts.map(q => q._poseOf));
+  // meshPreview builds a new machinery body alongside each posed nozzle.
+  for (const p of parts) if (C.integratedEngine(p)) live.hide.parts.add(-p._poseOf);
   live.hide.fits = owned;
   live.gen = (eng.gen || 0) + 1;
   try {
@@ -10643,6 +10673,7 @@ function multiPaste(){
    if(l==='fits'){if(q.host!=null){const n=map.parts.get(q.host);if(n!=null)q.host=n;else delete q.host;}q.p=sc(q.p);delete q.float;C.normalizeFitMount(q);}else{q.c=sc(q.c);copyWingLinks(q,map,sc);for(const key of ['reactor','machineryId'])if(map.parts.has(q[key]))q[key]=map.parts.get(q[key]);}
    if(l==='parts')delete q.light;   // an old clipboard: light structures are abolished (2026-11-14)
    ship[l].push(q);}
+  C.resetLaserRecoil(ship,made.fits);
   C.convertArmorPlates?.(ship);     // an old clipboard's armour plate becomes a structure with face armour, as on load
   for(const p of made.parts)C.remapPlacementCopy?.(p,map.parts,{detachRoots:true,interiorAnchor:C.interiorAnchorHostId?.(ship),point:sc,sourceParts:c.parts,targetParts:made.parts});
   const sourceFits=new Map(c.fits.map(f=>[map.fits.get(f.id),f]));
