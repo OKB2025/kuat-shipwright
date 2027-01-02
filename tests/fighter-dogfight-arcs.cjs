@@ -1,11 +1,17 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),source=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),context=vm.createContext({console});
-for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
-const {C,R}=vm.runInContext('({C:Core,R:Rts})',context),start=source.indexOf(' // A squadron fires at one nearby enemy'),end=source.indexOf(' // v25 each squadron',start);
-assert.ok(start>0&&end>start);const step=new Function('sq','w','dt','C','CRAFT','RULES','squadLaserK','squadFireArc','TICK','airTarget','squadAirRate',source.slice(start,end)+'\nreturn {loss:Array.from(loss),dfBy,air};');
+for(const file of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
+// Exercise the live closure, including slot lookup and the shared Core weapon cycle.
+const mark='squadFireArc,squadAirRate,airTarget,sceneOf,';
+assert.ok(source.includes(mark));
+vm.runInContext(source.replace(mark,mark+'formationFire,'),context,{filename:'js/core.js'});
+const {C,R}=vm.runInContext('({C:Core,R:Rts})',context);
 function craft(key,aa=1,arcs){R.CRAFT[key]={role:'fighter',aa,gun:aa,armor:1,fireArcs:arcs||[{fixed:true,dir:[1,0,0],up:[0,1,0],pos:[0,0,0],gun:aa,aa,cycle:.1}]};return key;}
 function squad(id,side,pos,h=[1,0,0],key='nose'){return {id,side,craft:key,pos,h,state:'out',n:1,heat:0};}
-function fire(list,wrap,time=10){const gate=wrap||((...args)=>R.squadFireArc(...args));return step(list,{time,sides:[{},{}]},.25,C,R.CRAFT,R.RULES,R.squadLaserK,gate,R.TICK,R.airTarget,R.squadAirRate);}
+function fire(list,wrap,time=10){
+ const {loss,dfBy,air}=R.formationFire({time,sides:[{},{}]},list,.25,new Map(),new Map(),wrap);
+ return {loss:Array.from(loss),dfBy:Array.from(dfBy),air};
+}
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 
 test('fixed dogfight damage follows the attacker heading, and merely taking fire does not trigger a victim laser',()=>{

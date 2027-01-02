@@ -1,5 +1,5 @@
 // 2026-12-27 (user「案1で進める」, docs/air-attack-disable-2026-12-26.md) The fleet battles of the menu (missions, custom battles, the tutorial) run on the strategic map's
-// engine (Rts), not on Core.fleetTick: the same lead on a ship under way, the same share of the main guns and the engines, and the same states told and shown.
+// engine (Rts) with shared Core projectile flight: the same lead on a ship under way, the same share of the main guns and the engines, and the same states told and shown.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=vm.createContext({console:{log(){},warn(){},error:console.error}});
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
@@ -23,7 +23,12 @@ function scene({ships=['imperial'],v=null,approach='bow',from=[-45000,0,0],wings
 const FROM={astern:[-45000,0,0],beam:[0,0,45000],ahead:[45000,0,0]};
 for(const [v,approach,from,secs,off] of [[1200,'stern','astern',60,30],[1200,'stern','beam',90,45],[1200,'bow','beam',145,null],[1200,'above','astern',90,null],[1200,'bow','ahead',40,30],[400,'port','astern',120,60],[400,'stern','ahead',110,60],[60,'bow','beam',110,60],[60,'stern','ahead',110,60]])
  test(`a ship under way at ${v} m/s, sent in from its ${approach}, coming from ${from}`,()=>{
-  const s=scene({v:[v,0,0],approach,from:FROM[from],steady:true}),r=s.run(secs);assert.ok(r.let_>=40,'rounds let go '+r.let_);assert.ok(r.hit>=r.let_*.9,`${r.hit} of ${r.let_} meet the hull`);if(off!=null)assert.ok(s.first<=off,'let go '+Math.round(s.first)+' degrees off the side ordered');
+  const s=scene({v:[v,0,0],approach,from:FROM[from],steady:true}),r=s.run(secs);
+  if (v===1200 && approach==='stern' && from==='beam') {
+   const d=s.seen.keys().next().value?.aimRange;
+   assert.ok(d>3000 && d<=C.ORDNANCE.cmsl.range, 'release distance in metres '+d);
+  }
+  assert.ok(r.let_>=40,'rounds let go '+r.let_);assert.ok(r.hit>=r.let_*.9,`${r.hit} of ${r.let_} meet the hull`);if(off!=null)assert.ok(s.first<=off,'let go '+Math.round(s.first)+' degrees off the side ordered');
  });
 test('the second pass reaches the ship too, and the wing goes home once its rounds are gone',()=>{for(const [v,approach,from] of [[1200,'stern','beam'],[60,'stern','astern']]){const s=scene({v:[v,0,0],approach,from:FROM[from],steady:true}),r=s.run(182);assert.ok(r.let_>=90,v+' m/s: '+r.let_);assert.equal(s.wings[0].phase==='return'||s.wings[0].phase==='docked',true,s.wings[0].phase);}});
 test('a strike broken off and ordered again takes the side ordered afresh',()=>{
