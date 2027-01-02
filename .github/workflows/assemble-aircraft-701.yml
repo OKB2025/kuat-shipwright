@@ -1,0 +1,50 @@
+name: Assemble the 10 aircraft model checksums for PR 701
+on:
+  push:
+    branches: ['codex/aircraft-picture-models-20270103-build']
+    paths: ['.github/workflows/assemble-aircraft-701.yml']
+permissions: {}
+jobs:
+  assemble:
+    if: github.repository == 'OKB2025/kuat-shipwright' && github.event.before == 'a431b4a7ee7f1c7765ed8f64eebc6ff76849dd0f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Read the published catalogue at the merge commit
+        uses: actions/checkout@v7
+        with:
+          ref: 'a431b4a7ee7f1c7765ed8f64eebc6ff76849dd0f'
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /data/fleet.js
+      - name: Update the 10 checksums and verify the exact local build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('data/fleet.js')
+          data = p.read_bytes()
+          changes = {
+              b'2c9bbd941b6011fe2b14f9ab66000004399f0ce355bcf2c503c7fd944611bab7': b'7e08450fd082a54ebf6e896355b0a769c451837738cd48229317027f448e32ea',
+              b'db13619a2540ee26f4fadd841e0b44a8c9f060c1f93237e3d7f589591666a8d6': b'5d67d382220cc929ea2830532bf052bf9299d05dfc44fe13a325507251099da3',
+              b'6242ab055de0485695ca4d3b6e2d83282deb781391bb0ab89309a3c93b98751d': b'4dede41592a12b459f8d34f660de927e487b9b46c6c38f79473ebe92d1d47821',
+              b'4410a0dc16de972314b75807fd5b0644295135020d691759f75a720f05c14ccc': b'2fb32d7da070f026ae6e602befd53cc8935ba364e593c2dcbc4bd675b41b167c',
+              b'3c8f5820a42692d90d09648eb16b6cddbaf2a6322363a386309d60c266a5d18c': b'b2ef71de99de4adc927902e4be4e07b3495da45ad6dbd7720fb98171d8f76067',
+              b'b532ce0ada845dd51cad092a2e97ae0993c94a565cc39a2226c9073693aaa136': b'af7353e14e41fb29c67c406c40e80d987273df0cb62c0aea3a633929a8386b8e',
+              b'334caec70caa6cad5adc8f7f2c0646dac1e73f8d621b82718b1e49341499ebf5': b'2633ba7009d657f83a80efe972a0ee4340909100da548355d9c8e8d341a3640d',
+              b'22b58bd74786cea95158b671a27924227cbce317be1db9d68c0ad108c6d20275': b'9572f1727e5debfde7fdd2bd0da5c839286c45b1762160bc754b268b50e7f509',
+              b'b28ea8bb379bd5cf97ced3e19bd7167438854b65b66ab5fb9e33bf7ab21a4544': b'7302519de9079dad2854a0aa5ebd5ff7eec26eb9c7ef11a5dc376017b9fa75a9',
+              b'16c26c07c9f68808da502c8fac7f4d3c52a140e13e016d666f62cb10890eab27': b'bc88d0da5f3b50d6cbb5bd8892069feea3a392724aea7c614016e1e0a3392a51',
+          }
+          for old,new in changes.items():
+              assert data.count(old) == 1
+              data = data.replace(old, new)
+          p.write_bytes(data)
+          PY
+          test "$(git hash-object data/fleet.js)" = '98504e7fc6b2872a378c093e06ab336b9d933641'
+      - name: Store the verified blob only, without updating any refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -c 'import base64,json;print(json.dumps(dict(content=base64.b64encode(open("data/fleet.js","rb").read()).decode(),encoding="base64")))' | gh api --method POST repos/OKB2025/kuat-shipwright/git/blobs --input - --jq '.sha'
