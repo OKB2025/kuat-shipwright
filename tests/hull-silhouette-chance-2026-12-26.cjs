@@ -5,7 +5,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib');
 const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),x=vm.createContext({console,performance}),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])vm.runInContext(read(f),x,{filename:f});
-{const mark='surfaceCopyIdentity, surfaceCaptureConfig,',src=read('js/core.js');assert.equal(src.split(mark).length,2,'the export list');vm.runInContext(src.replace(mark,mark+' SHADOW:{normalBelow,hullSkin,hullSkins,hullView,hullOutline,surfaceShellBVH,surfaceMeet},'),x,{filename:'js/core.js'});}
+{const mark='surfaceCopyIdentity, surfaceCaptureConfig,',src=read('js/core.js');assert.equal(src.split(mark).length,2,'the export list');vm.runInContext(src.replace(mark,mark+' SHADOW:{normalBelow,hullSkin,hullSkins,skinJobs,warmBattleSkin,hullView,hullOutline,surfaceShellBVH,surfaceMeet},'),x,{filename:'js/core.js'});}
 const {C,D}=vm.runInContext('({C:Core,D:YardFleetData.designs})',x),X=C.SHADOW,profile=k=>vm.runInContext('('+JSON.stringify(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'data/examples',k,'prepared.json.gz')))).profile)+')',x);
 const near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,`${m}: ${a} against ${b}`),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 // The normal distribution, by adding up its density (Simpson).
@@ -66,4 +66,33 @@ test('the ship is measured once per type, before the battle, and what is drawn o
  const p=profile('dreadnaught'),u=C.fleetUnit('a','dreadnaught',p,0),w=C.fleetUnit('b','dreadnaught',p,1);assert.ok(!X.hullSkins.has(p.surface));C.fleetPrepareCollision([u]);assert.ok(X.hullSkins.has(p.surface),'made before the first shot');const skin=X.hullSkin(u.p);assert.notEqual(u.p,w.p,'each unit has a copy of the profile');assert.equal(X.hullSkin(w.p),skin);assert.equal(X.hullView(u.p,[0,0,1]),X.hullView(w.p,[0,0,1]),'units of one type share the views');
  const n=[0,0,1],one=chance(p,n),view=X.hullView(p,n),line=X.hullOutline(p,view);assert.equal(X.hullOutline(p,view),line,'drawn once');
  for(let i=0;i<1300;i++){const y=1-2*(i+.5)/1300,r=Math.sqrt(1-y*y),f=i*2.399963;X.hullOutline(p,X.hullView(p,[r*Math.cos(f),y,r*Math.sin(f)]));assert.ok(skin.drawn.length<=1024);}assert.equal(chance(p,n),one,'drawn again: the same');
+});
+test('a shot during warm-up finishes the same columns, without publishing a partial shadow',()=>{
+ const shape=[[-90,-4,-90,90,4,90],[-45,12,0,30,22,10]],cold=boxes(shape),p=boxes(shape);
+ const n=[.6,0,.8],expected=chance(cold,n);
+ for(let i=0;i<4;i++)assert.ok(C.warmHull(p));
+ assert.ok(X.skinJobs.has(p.surface));
+ assert.equal(X.hullSkins.has(p.surface),false);
+ assert.equal(chance(p,n),expected);
+ assert.deepEqual(X.hullSkin(p).columns,X.hullSkin(cold).columns);
+ assert.equal(X.skinJobs.has(p.surface),false);
+ assert.equal(X.hullSkin({...p}),X.hullSkin(p));
+});
+test('fleet ticks share one batch, skip disabled fire and restart if the shell changes',()=>{
+ const shape=[[-90,-4,-90,90,4,90]],p=boxes(shape),other=boxes(shape);
+ const units=[p,p,other].map(p=>({p,order:{fire:false}}));
+ const budget={used:false};
+ X.warmBattleSkin(units,budget);
+ assert.equal(X.skinJobs.has(p.surface),false);
+ units[2].order.fire=true;
+ X.warmBattleSkin(units,budget);
+ assert.ok(X.skinJobs.has(p.surface));
+ X.warmBattleSkin([units[2]],budget);
+ assert.equal(X.skinJobs.has(other.surface),false);
+ const small=boxes([[-30,-4,-15,30,4,15]]);
+ p.surface.shell=small.surface.shell;
+ for(let i=0;i<100&&!X.hullSkins.has(other.surface);i++)X.warmBattleSkin(units,{used:false});
+ assert.ok(X.hullSkins.has(other.surface));
+ assert.deepEqual(X.hullSkin(p).columns,X.hullSkin(small).columns);
+ assert.deepEqual(X.hullSkin(other).columns,X.hullSkin(boxes(shape)).columns);
 });

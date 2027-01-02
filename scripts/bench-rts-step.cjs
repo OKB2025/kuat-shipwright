@@ -1,4 +1,6 @@
 // node scripts/bench-rts-step.cjs /path/to/before-core.js [--verify] [--air] or --core
+// node --expose-gc scripts/bench-rts-step.cjs <before-core.js> --fleet
+// node scripts/bench-rts-step.cjs <before-core.js> --fleet --verify
 // Compare the menu battle, not the preview fleetTick or a rendering loop.
 // Use a separate run for state comparison so its allocations never enter timings.
 'use strict';
@@ -6,10 +8,11 @@ const fs=require('node:fs'),vm=require('node:vm'),zlib=require('node:zlib');
 const {isDeepStrictEqual:same}=require('node:util');
 const [before,...flags]=process.argv.slice(2),verify=flags.includes('--verify');
 // --core compares the integrated step with a previous core.js (changed combat rules).
-const compare=flags.includes('--core');
+const compare=flags.includes('--core'),fleet=flags.includes('--fleet');
+if(fleet&&compare)throw Error('Choose --fleet or --core');
 if(compare&&verify)throw Error('Use --core alone. New combat rules change battle outcomes.');
 let scenario='';
-const air=flags.includes('--air')||compare?require('../tests/helpers/bundled-craft.cjs'):null;
+const air=flags.includes('--air')||compare||fleet?require('../tests/helpers/bundled-craft.cjs'):null;
 if(!before)throw Error('Supply the previous js/core.js');
 for(const f of ['data/reference.js','data/imperial2.js','data/fleet.js'])
  vm.runInThisContext(fs.readFileSync(f,'utf8'),{filename:f});
@@ -25,9 +28,9 @@ function designs({C,R}){
  });
 }
 function battle({R},designs,count){
- const flying=compare?scenario!=='ships':!!air,far=scenario==='formation';
- const fire=!compare||scenario==='ships'||scenario==='mixed',separation=fire?8000:far?2000000:100000;
- const missile=compare&&scenario!=='mixed';
+ const scenarios=compare||fleet,flying=scenarios?scenario!=='ships':!!air,far=scenario==='formation';
+ const fire=!scenarios||scenario==='ships'||scenario==='mixed',separation=fire?8000:far?2000000:100000;
+ const missile=scenarios&&scenario!=='mixed';
  if(missile&&flying)R.setCraftDuty(air.tie_in,'interceptor');
  const start=performance.now();
  const w=R.createWorld({region:'kuat',seed:77,sensors:true,convoyMode:false,designs,
@@ -103,7 +106,37 @@ function series(count,steps,first,separate=false){
  return runs;
 }
 const round=x=>Math.round(x*10)/10;
-if(compare){
+if(fleet){
+ // Measure one battle at a time, alternating the order. Use a disposable world for warm-up
+ // and fresh profiles for every run, including first use of each hull.
+ if(!verify&&!global.gc)throw Error('Run --fleet with node --expose-gc');
+ for(const [name,n] of [['ships',4],['formation',4],['intercept',2],['mixed',2],['mixed',4],['ships',8]]){
+  scenario=name;
+  const steps=name==='ships'||name==='mixed'?85:40;
+  if(verify){
+   series(n,steps,0);
+   console.log(JSON.stringify({name,ships:2*n,matched:steps}));
+   continue;
+  }
+  const results=[[],[]];
+  for(let i=-1;i<3;i++)for(const k of i&1?[1,0]:[0,1]){
+   const engine=engines[k],r=battle(engine,designs(engine),n);
+   global.gc();
+   for(let j=0;j<(i<0?16:steps);j++){
+    const start=performance.now(),count=r.R.step(r.w,.25);
+    r.ms.push(performance.now()-start);
+    if(count!==1)throw Error('Expected one complete tick');
+   }
+   if(i>=0)results[k].push(r.ms);
+  }
+  function stats(runs){
+   const ms=runs.flat().sort((a,b)=>a-b),q=p=>round(ms[Math.ceil(p*ms.length)-1]);
+   return {ticks:ms.length,median:q(.5),p95:q(.95),max:q(1),over14:ms.filter(x=>x>14).length,
+    at8_25:runs.map(run=>round(run[32])),runs};
+  }
+  console.log(JSON.stringify({name,ships:2*n,before:stats(results[0]),after:stats(results[1])}));
+ }
+}else if(compare){
  // Alternate both the construction and first-to-step order. Warm up in
  // disposable worlds, then measure the entire opening, including first fire.
  const reps=Number(process.env.REPS||4);
