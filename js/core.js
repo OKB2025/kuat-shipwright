@@ -28235,7 +28235,7 @@ const SYS = [
  {key: 'endor', name: 'エンドア', at: [5.53, 15.83], region: 'outer', short: '森の月', note: '巨木の森に覆われた月。イウォークが住む', sk: 'outpost', pop: 1, tier: 1, lab: 'r', v: {k: 8, r: 2.45e6, look: [40.5, 0, .5, 1]}},
  {key: 'yavin', name: 'ヤヴィン', at: [13.6, 5.01], region: 'outer', short: 'ジャングルの衛星', note: 'ガス巨星ヤヴィンを巡るジャングルの第4衛星。古代の神殿が残る', sk: 'outpost', pop: 1, tier: 1, lab: 'r', v: {k: 8, r: 5.1e6, look: [41.6, 1, .5, 1]}},
  {key: 'lothal', name: 'ロザル', at: [18.42, 6.2], region: 'outer', short: '草原の惑星', note: '草原の広がるアウター・リムの惑星。帝国の工業化が進んだ', sk: 'habitable', pop: 3, tier: 1, lab: 'l', v: {k: 2, r: 5.7e6, look: [42.7, -.08, .4, 1]}},
- {key: 'scarif', name: 'スカリフ', at: [16.44, 14.43], region: 'outer', short: '熱帯の海の惑星', note: '熱帯の島々が連なる海の惑星。帝国の機密保管施設がある', sk: 'outpost', pop: 2, tier: 1, lab: 'r', v: {k: 7, r: 4.55e6, look: [43.8, .55, .3, 1]}},
+ {key: 'scarif', name: 'スカリフ', at: [16.44, 14.43], region: 'outer', short: '熱帯の海の惑星', note: '熱帯の島々が連なる海の惑星。ゴラン M3185 シールドゲートの直下に帝国安全管理施設がある', sk: 'outpost', pop: 2, tier: 1, lab: 'r', v: {k: 7, r: 4.55e6, look: [43.8, .55, .3, 1]}},
  {key: 'felucia', name: 'フェルーシア', at: [15.83, 5.17], region: 'outer', short: '菌類の森', note: '巨大な菌類の森に覆われた湿った惑星', sk: 'habitable', pop: 2, tier: 2, lab: 'l', v: {k: 8, r: 5.4e6, look: [44.9, 1, .6, 1]}},
  {key: 'saleucami', name: 'サルーカマイ', at: [16.37, 7.31], region: 'outer', short: '荒れ地の惑星', note: 'アウター・リムの湿った荒れ地の惑星', sk: 'habitable', pop: 2, tier: 3, lab: 'r', v: {k: 2, r: 7.46e6, look: [45.1, -.05, .2, 1]}},
  {key: 'mygeeto', name: 'マイギートー', at: [8.49, 4.02], region: 'outer', short: '結晶都市', note: '結晶の都市が建つ氷の惑星。インターギャラクティック銀行グループの拠点', sk: 'industrial', pop: 3, tier: 2, lab: 'l', v: {k: 4, r: 5.04e6, look: [46.2, .6, 1, 1]}},
@@ -29006,6 +29006,15 @@ function at(W, n, scars = null, R = 6e6) {
  return {biome: k, lie, zone: W.zones[z].k, name: nameOf(k, lie), sea, e: S.e, t: S.t, m: S.m, r: S.r, city: S.city, burnt, urban: k === 'city'};
 }
 // ---------- places to come down at ----------
+// One fixed point of the map, shared by the station, the flight chart and the ground battle.
+// The central quay is in the middle of a 1024 m city square. Pad 9 is relative to that quay, in metres.
+const SCARIF = Object.freeze({sheet: 60, du: 512, dv: 9728, pad9: Object.freeze([1320, 1370]), key: 'scarif-security', name: '帝国安全管理施設', gate: 'golan_m3185'});
+let archiveNormal;
+function scarifNormal() {
+ if (!archiveNormal) { const f = frameOf(sheets()[SCARIF.sheet], Galaxy.BY.scarif.v.r);archiveNormal = Object.freeze(dirAt(f, f.u + SCARIF.du, f.v + SCARIF.dv)); }
+ return archiveNormal;
+}
+const atArchive = (W, n) => W.world === 'scarif' && n.every((v, i) => Math.abs(v - scarifNormal()[i]) < 1e-9);
 const latOf = (W, n) => n[0] * W.axis[0] + n[1] * W.axis[1] + n[2] * W.axis[2];
 function where(W, n) { const l = latOf(W, n), a = Math.abs(l);return a > .86 ? l > 0 ? '北極圏' : '南極圏' : a < .22 ? '赤道付近' : l > 0 ? '北半球' : '南半球'; }
 const placeKey = q => q.lie === 'hills' && FLAT[q.biome] > 0 && FLAT[q.biome] < 1 ? q.biome + ':hills' : q.biome;
@@ -29014,11 +29023,13 @@ function sites(W, scars = null, R = 6e6) {
  if (W.kind === 0) return [{n: [0, 1, 0], key: 'city', biome: 'city', lie: 'flat', name: BIOMES.city.name, share: 1}];const best = new Map(), P = points();let all = 0;
  for (const p of P) { const q = at(W, p.n, scars, R);if (q.sea) continue;all += p.a;const S = feel(W, p.n);near(W, S);const pure = Math.max(...S.w.slice(0, W.zones.length)) + Math.min(.5, q.e * 8) * (q.biome === 'coast' ? 0 : 1) - Math.abs(latOf(W, p.n)) * .2, key = placeKey(q), b = best.get(key) || {n: null, s: -Infinity, a: 0, key, biome: q.biome, lie: q.lie, name: q.name};b.a += p.a;if (pure > b.s) { b.s = pure; b.n = p.n; }best.set(key, b); }
  if (!all) { let b = null;for (const p of P) { const e = feel(W, p.n).e;if (!b || e > b.e) b = {e, n: p.n}; }return [{n: b.n, key: 'coast', biome: 'coast', lie: 'flat', name: `${where(W, b.n)}の島`, share: 1}]; }
- return [...best.values()].map(b => ({n: b.n, key: b.key, biome: b.biome, lie: b.lie, name: `${where(W, b.n)}の${b.name}`, share: b.a / all})).sort((a, b) => b.share - a.share);
+ const list = [...best.values()].map(b => ({n: b.n, key: b.key, biome: b.biome, lie: b.lie, name: `${where(W, b.n)}の${b.name}`, share: b.a / all})).sort((a, b) => b.share - a.share);
+ if (W.world === 'scarif') list.unshift({...placed(W, scarifNormal(), scars, R), share: 0}); // a landmark, no extra share of the planet
+ return list;
 }
 // A place on dry land by chance (rand: 0 … 1 each time it is asked), each country as often as it has land.
 function pick(W, rand, scars = null, R = 6e6) { if (W.kind === 0) return sites(W)[0];const P = points();let all = 0;const dry = P.filter(p => feel(W, p.n).e > 0);if (!dry.length) return sites(W)[0];for (const p of dry) all += p.a;let x = rand() * all;for (const p of dry) if ((x -= p.a) <= 0) return placed(W, p.n, scars, R);return placed(W, dry.at(-1).n, scars, R); }
-const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R);return {n, key: placeKey(q), biome: q.biome, lie: q.lie, name: `${where(W, n)}の${q.name}`, share: null}; };
+const placed = (W, n, scars = null, R = 6e6) => { const q = at(W, n, scars, R);if (atArchive(W, n)) return {n, key: SCARIF.key, biome: q.biome, lie: q.lie, name: SCARIF.name, share: null};return {n, key: placeKey(q), biome: q.biome, lie: q.lie, name: `${where(W, n)}の${q.name}`, share: null}; };
 // The shares of woods, hills and water of a whole world, as its countries have them: for comparing with what its kind had.
 function terrainOf(W) { const s = [0, 0, 0];let all = 0;for (const p of points()) { const q = at(W, p.n);if (q.sea) continue;all += p.a;terrainFor(q.biome, q.lie).slice(0, 3).forEach((x, i) => { s[i] += x * p.a; }); }return s.map(x => x / (all || 1)); }
 // Of a country's shares a plain has hardly a hill.
@@ -29058,7 +29069,7 @@ function dirAt(q, u, v) { const x = u - q.u, y = v - q.v, l = Math.sqrt(x * x + 
 function spotAt(q, n) { const x = n[0] * q.a[0] + n[1] * q.a[1] + n[2] * q.a[2], y = n[0] * q.b[0] + n[1] * q.b[1] + n[2] * q.b[2], l = Math.sqrt(x * x + y * y), d = Math.atan2(l, n[0] * q.n[0] + n[1] * q.n[1] + n[2] * q.n[2]) * q.R;return l > 1e-12 ? [q.u + x / l * d, q.v + y / l * d] : [q.u, q.v]; }
 // The two ways of the sheet at a place n of it, level there and at right angles.
 function waysAt(q, n) { const c = n[0] * q.n[0] + n[1] * q.n[1] + n[2] * q.n[2], t = i => n[i] + q.n[i], m = d => { const k = (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / (1 + c);return unit([0, 1, 2].map(i => d[i] - k * t(i))); };return [m(q.a), m(q.b)]; }
-return {SHEETS, sheets, sheetAt, frameOf, frameAt, dirAt, spotAt, waysAt, lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
+return {SCARIF, scarifNormal, atArchive, SHEETS, sheets, sheetAt, frameOf, frameAt, dirAt, spotAt, waysAt, lookOf, planetOf, FLAT, terrainFor, liesOf, BIOMES, KEYS, ZONES, OCT, NEAR, BLEND, CITY, COAST, CLIMATES, climateOf, noise, sum, feel, near, of, at, sites, pick, placed, where, burntAt, meltAt, terrainOf, unit, points};
 })();
 // ============================================================
 // Globe: the one space in which ships, aircraft, landing craft, vehicles, men and shots all are (2026-12-28, user「連動させるのではなく実質的に同じ空間で戦わせて」; docs/one-space-2026-12-28.md)
@@ -30142,7 +30153,8 @@ function createWorld(opts) {
   for (const u of w.units.values()) if (u.side === i) applyUnitLoad(w, u);
   sd.initial = [...w.units.values()].filter(u => u.side === i).reduce((n, u) => n + unitStrength(u, false, true), 0);
  }
- if (w.siege?.base) beltBaseAdd(w);/* 2026-12-30 */
+ if (w.siege?.base) beltBaseAdd(w);
+ else if (sector.gal === 'scarif' && !opts.fleetEncounter) scarifStation(w);
  if (w.staffed) for (const sd of w.sides) if (sd.staff && sd.stance) regroup(w, sd.id);/* 2026-12-29 */
  for (const sd of w.sides) seeSystem(w, sd.id, sd.start);
  if (w.field) fieldStart(w);/* 2026-12-29 */
@@ -30162,6 +30174,22 @@ function stationSystem(w, side, sys) {
  const S = w.sector, Z = w.siege, ok = s => !!s?.planet && !sceneNoBody(s.gal) && !s.berth && !s.belt/* 2026-12-30 it is far from the planet there */ && !(Z && Z.attacker === side && s.id === Z.sys), from = Z && Z.attacker === side && sys === Z.sys ? w.sides[side].start : sys;
  if (ok(S.systems[from])) return from;const theirs = x => w.sides.some(q => q.id !== side && q.start === x.id) ? 1 : 0;return S.systems.filter(ok).map(s => ({id: s.id, k: theirs(s), d: routeCost(S, from, s.id)})).filter(q => q.d < Infinity).sort((a, b) => a.k - b.k || a.d - b.d)[0]?.id ?? null;
 }
+// Permanent defences of Scarif. A siege uses the actual garrison, elsewhere the Empire holds
+// the station. Leave a player's own M3185 in place and keep the fixed base out of the fleet's formation.
+function scarifStation(w) {
+ const s = w.sector.systems.find(q => q.gal === 'scarif' && q.planet && !q.berth && !q.belt);
+ if (!s || w.siege && s.id !== w.siege.sys) return;
+ (w.over ||= {})[s.id] = World.scarifNormal();
+ const d = w.designs.get(World.SCARIF.gate);
+ if (!isSkyStation(d?.p) || w.field && w.field.sys !== s.id) return;
+ const sd = w.sides[w.siege?.defender] || w.sides.find(q => q.faction === 'empire') || w.sides.find(q => q.start === s.id) || w.sides[1];
+ if (!sd) return;
+ const placed = [...w.units.values()].find(u => u.sys === s.id && u.side === sd.id && u.design === d.key);
+ if (placed) { w.scarifGate = placed.id;return; }
+ const g = makeGroup(w, sd.id, d.p.name || d.name, s.id), u = makeUnit(w, sd.id, d, null, g.id);
+ g.units.push(u.id);g.flag = u.id;g.station = true;g.deployed = true;g.order = {type: 'hold'};
+ w.scarifGate = u.id;u.sys = s.id;u.yaw = 0;u.order.type = 'hold';applyUnitLoad(w, u);sd.initial += unitStrength(u, false, true);
+}
 // The stations of an order of battle in task groups of their own, so that a group of ships can still jump.
 function gateGroups(ob, designs) {
  const own = e => isGateStation(designs.get(e?.design)?.p);if (!ob.ctgs?.some(c => c.tgs?.some(t => t.ships?.some(own)))) return ob;
@@ -30175,8 +30203,11 @@ const gateHolds = (u, r) => alive(u) && !u.out && !(r.shield && shareOf(u, 'skys
 function skyShieldInit(w) {
  for (const s of w.sector.systems) if (s.high) delete s.high;/* (of an earlier battle on the same map) */const by = new Map();for (const u of w.units.values()) { if (!alive(u) || u.belt || u.sys == null || !isSkyStation(u.p) || sysNoBody(w, u.sys) || !w.sector.systems[u.sys]?.planet) continue;const l = by.get(u.sys) || [];l.push(u);by.set(u.sys, l); }
  for (const [sys, l] of by) {
+  // The built-in station occupies the first slot, directly above the archive.
+  const guard = w.scarifGate != null && l.find(u => u.id === w.scarifGate);
+  if (guard) l.sort((a, b) => (b === guard) - (a === guard));
   // of two sides with a station over one planet the one that holds it, else the first
-  const held = w.siege?.sys === sys ? w.siege.defender : w.sector.systems[sys].held, side = l.some(u => u.side === held) || w.siege?.sys === sys/* a planet attacked: its defender's alone */ ? held : l[0].side, us = l.filter(u => u.side === side && gateRole(u)), low = -Math.max(C.GATE.below, ...l.map(u => (u.p.height || u.p.len * .2) * .5 + C.GATE.below / 2));/* (the fleets keep clear of a very high one) */
+  const held = guard ? guard.side : w.siege?.sys === sys ? w.siege.defender : w.sector.systems[sys].held, side = l.some(u => u.side === held) || w.siege?.sys === sys/* a planet attacked: its defender's alone */ ? held : l[0].side, us = l.filter(u => u.side === side && gateRole(u)), low = -Math.max(C.GATE.below, ...l.map(u => (u.p.height || u.p.len * .2) * .5 + C.GATE.below / 2));/* (the fleets keep clear of a very high one) */
   if (!w.sector.systems[sys].berth) { w.sector.systems[sys].high = C.GATE.altM - low;w._scenes?.delete(sys); }/* 2026-12-30 its height over the planet is fixed; the plane of the fleets there goes by it */
   [...us, ...l.filter(u => !us.includes(u))].forEach((u, i) => { u.pos = [(i % 2 ? Math.ceil(i / 2) : -i / 2 || 0) * C.GATE.spread, low, 0];u.velocity = [0, 0, 0];u.order = {...u.order, type: 'hold'}; });
   if (!us.length) continue;
@@ -30499,7 +30530,8 @@ const siegeWorldOk = s => !!s && s.pop > 0 && !!s.planet && s.planet.kind !== 3 
 function siegeWorld(w, raw) {
  const v = w.sides.length === 2 ? normalizeSiege(raw) : null, S = w.sector;if (!v) return;const base = beltDesign(w, v), land = base && !v.base && !beltOnly(S.systems[v.sys]) && S.systems.some(siegeWorldOk)/* 2026-12-30 a fortress was asked for: a world of the ring is taken for it only where it is named, or there is no other */, here = base && v.base && S.systems.some(beltWorldOk) ? beltWorldOk : s => !land && base && beltOnly(s) || siegeWorldOk(s), ok = S.systems.filter(here);if (!ok.length) return;
  const A = w.sides[v.attacker], D = w.sides[1 - v.attacker], far = from => S.systems.map(x => ({id: x.id, d: routeCost(S, from, x.id)})).filter(x => x.d < Infinity).sort((p, q) => q.d - p.d)[0].id;
- const sys = here(S.systems[v.sys]) ? v.sys : ok.map(x => ({id: x.id, d: routeCost(S, D.start, x.id)})).sort((p, q) => p.d - q.d)[0].id, belt = !!base && (here === beltWorldOk || beltOnly(S.systems[sys])), rear = A.start !== sys ? A.start : D.start !== sys ? D.start : far(sys);
+ const archive = S.gal === 'scarif' && v.sys == null && !v.base ? ok.find(q => q.gal === 'scarif') : null;
+ const sys = here(S.systems[v.sys]) ? v.sys : archive ? archive.id : ok.map(x => ({id: x.id, d: routeCost(S, D.start, x.id)})).sort((p, q) => p.d - q.d)[0].id, belt = !!base && (here === beltWorldOk || beltOnly(S.systems[sys])), rear = A.start !== sys ? A.start : D.start !== sys ? D.start : far(sys);
  for (const [sd, st, not] of [[D, sys, rear], [A, rear, sys]]) { sd.start = st;sd.home = S.systems.map(x => x.id).filter(id => id !== not).sort((a, b) => routeCost(S, st, a) - routeCost(S, st, b)).slice(0, 4); }
  S.systems[sys].held = D.id;w.siege = {attacker: A.id, defender: D.id, sys, fort: v.fort, ...(belt ? {base: {design: base.key, unit: null, name: '', holder: D.id, since: null, storm: null}} : {}), ...(v.shield && !belt ? {shield: true} : {}), ...(v.fort >= SIEGE.gunFort && !belt ? {gun: true} : {}), landing: null, force: [], tries: 0, state: 'open', unfit: false, timeLimit: w.victory.timeLimit || SIEGE.timeLimit};
  if (belt) { S.systems[sys].belt = {d: beltFar(S.systems[sys])};w._scenes?.delete(sys);w.rockOpt ||= {where: 'belt', density: 'standard', base: true/* there alone: nobody asked for the others */}; }
@@ -30934,7 +30966,7 @@ function normalizeField(f) {
 const fieldOf = (o, g) => { const k = g.tag ?? g.id;return Object.hasOwn(o, k) ? o[k] : null; };
 const fieldClamp = p => [clamp(Math.round(p[0]), -FIELD.deep, 0), clamp(Math.round(p[1]), -FIELD.half, FIELD.half)];
 // The system they meet in: the middle of the main route; with world, the one the area is named after (2026-12-30, docs/planet-picker-2026-12-30.md: a player who chose a shipyard or a ring of rocks is to fight there). An area of several worlds has no such one.
-function fieldSystem(S, world = false) { const l = S.routes[0].nodes, own = world && S.gal ? S.systems.find(s => s.gal === S.gal) : null;return own ? own.id : l[l.length >> 1]; }
+function fieldSystem(S, world = false) { const l = S.routes[0].nodes, own = (world || S.gal === 'scarif') && S.gal ? S.systems.find(s => s.gal === S.gal) : null;return own ? own.id : l[l.length >> 1]; }
 // Along the line toward side 0's own space, side 0 on that end of it.
 function fieldAxis(w) { const b = sideBearing(w, 0, w.sector.systems[w.field.sys].pos) || (e => e && [-e[0], -e[1]])(sideBearing(w, 1, w.sector.systems[w.field.sys].pos));return b ? norm([-b[0], 0, -b[1]]) : [1, 0, 0]; }
 const fieldFrame = (w, side) => { const a = fieldAxis(w), fw = side ? scale(a, -1) : a;return {fw, right: [-fw[2], 0, fw[0]], o: scale(fw, -w.field.dist / 2)}; };
@@ -38506,6 +38538,7 @@ function scenarioWorld(raw, designs, designOf, extra = {}) {
  const fleets = sides.map(sd => battleOrbat(sd.fleet, scenarioPick(sd), of, sd.deploy)), keys = new Set(fleets.flatMap(o => o.ctgs.flatMap(c => c.tgs.flatMap(t => t.ships.flatMap(x => [x.design, ...x.carried.map(y => y.design)])))));
  // v26 the supply ships and escorts the sides' convoys are made of
  for (const sd of sides) { const k = convoyKit(sd.faction); for (const x of [...k.ships, ...k.escorts, k.big]) if (x) keys.add(x); }
+ if (sector.gal === 'scarif') keys.add(World.SCARIF.gate);
  if (sc.siege) { keys.add(BELT.design);if (sc.siege.base) keys.add(sc.siege.base); }/* 2026-12-30 the usual one too, should the one named not be here */
  return createWorld({seed: sc.seed, region: sc.region, sector, formations: [...(extra.formations || []), ...sc.formations], designs: list.filter(d => keys.has(d.key)), victory: sc.victory, ...(sc.siege ? {siege: sc.siege} : {}), ...(sc.rocks ? {rocks: sc.rocks} : {}), ...(sc.field ? {field: sc.field} : {}), sides: sides.map(sd => ({faction: sd.faction, ...(sd.era ? {era: sd.era} : {}), name: sd.label || undefined, ai: sd.control === 'ai', strategy: sd.strategy, air: sd.air, start: sd.start})).map((s, i) => extra.staff ? {...s, staff: true, fleetDoctrine: extra.staff[i] || null, ...(extra.stance?.[i] ? {stance: {kind: extra.stance[i]}} : {})} : s)/* 2026-12-28 */, fleets});
 }
@@ -39317,7 +39350,7 @@ function freePlaces(m, seed) {
  const level = c => { let s = 0, n = 0;for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { if (i * i + j * j > 10) continue;const q = c + j * FAR.wide + i;n++;s += !(vAt(K, q) > 0) ? 0 : slopeAt(m, q) <= LAND.level && !(deepAt(m, q) > 0) ? 1 : .4; }return s / n; };
  const find = (p, reach, to = null) => { let pick = null;for (let i = 0; i < 90; i++) { const a = i * 2.399963, r = reach * Math.sqrt(i / 90), q = [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r], c = navOf(...q);if (!(vAt(K, c) > 0)) continue;const l = level(c), s = l * 2 - r / reach + rand() * .1;if ((!pick || s > pick.s) && l > .3 && roomy(K, c)) pick = {s, c, l}; }if (!pick) return null;if (to != null && !linked(K, to, pick.c)) return null;return pick; };
  for (let k = 0; k < 24 && !(best?.n === 4); k++) {
-  const near = [1, .7, .5][Math.floor(k / 8)]/* in broken country they lie closer together */, a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil((k % 8) / 2) * Math.PI / 4 + (rand() - .5) * .3, ax = [Math.cos(a), Math.sin(a)], O = find(FAR.o, k % 8 < 4 ? 700 : 2500);if (!O) continue;const o = navMid(O.c), at = (y, w) => { const back = y * near, x = w * near;return [o[0] + ax[0] * back + ax[1] * x, o[1] + ax[1] * back - ax[0] * x]; };
+  const near = [1, .7, .5][Math.floor(k / 8)]/* in broken country they lie closer together */, a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil((k % 8) / 2) * Math.PI / 4 + (rand() - .5) * .3, ax = [Math.cos(a), Math.sin(a)], O = find(m.from.approach || FAR.o, k % 8 < 4 ? 700 : 2500);if (!O) continue;const o = navMid(O.c), at = (y, w) => { const back = y * near, x = w * near;return [o[0] + ax[0] * back + ax[1] * x, o[1] + ax[1] * back - ax[0] * x]; };
   const lz = find(at(P.land, 0), P.land * .25 * near, O.c), A = find(at(-.35 * P.space, -.94 * P.space), P.space * .3 * near, O.c), B = find(at(-.35 * P.space, .94 * P.space), P.space * .3 * near, O.c), n = [O, lz, A, B].filter(Boolean).length, s = n * 10 + (lz ? 20 : 0) + [O, lz, A, B].reduce((q, z) => q + (z?.l || 0), 0);if (!best || s > best.s) best = {s, n, O, lz, A, B, ax, at}; }
  // Where the land has no such places, those that are missing go to wherever one can stand near by, and the map says so.
  m.poor = best?.n !== 4;best ||= {O: null, ax: [0, 1], at: (back, x) => [FAR.o[0] + x, FAR.o[1] + back]};const spot = (z, p) => z ? navMid(z.c) : ringTo(p, c => vAt(K, c) > 0 && (!best.O || linked(K, best.O.c, c)), 120) || (best.O ? navMid(best.O.c) : [...p]);
@@ -40995,7 +41028,7 @@ function makeUnit(b, sd, spec) {
  if (sd.role === 'defend' || !sd.lift) { u.n = u.n0; u.pending = 0; if (u.line) u.line.push(...u.wait.splice(0)); }
  if (spec.hq) u.hq = true;if (spec.second) u.second = true;if (b.map.land && spec.sq && u.kind === 'inf') u.sq = spec.sq;if (spec.bird && u.kind === 'inf' && sd.lift?.craft) u.flies = true;if (spec.part > 0 && u.kind === 'inf') u.part = Math.min(1, spec.part);if (b.map.land && spec.apc && u.line) { u.apc = true;if (spec.squad > 0) u.squad = spec.squad/* 2026-12-30 the men of a squad it carries, where they are not the Empire's eight */; }b.units.push(u);return u;
 }
-function place(b, u, p) { if (b.map.land) { const K = goer(b, u), o = b.map.objectives[u.home ?? 0].pos;u.pos = fitTo(K, p, o);if (MAP.free && u.pos[0] === o[0] && u.pos[1] === o[1] && hyp(p[0] - o[0], p[1] - o[1]) > 48 * LAND.step) u.pos = fitTo(K, p);/* 2026-12-30 no way from there to the objective: it stands where it should and not on the objective, among the enemy */return; } u.pos = [kept(p[0], 10, MAP.W - 10), kept(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (!outside(...q) && passable(b, u, q)) { u.pos = q; break; } } } }
+function place(b, u, p) { if (b.map.land) { const K = goer(b, u), o = b.map.objectives[u.home ?? (b.map.from?.approach ? u.obj : null) ?? 0].pos;u.pos = fitTo(K, p, o);if (MAP.free && u.pos[0] === o[0] && u.pos[1] === o[1] && hyp(p[0] - o[0], p[1] - o[1]) > 48 * LAND.step) u.pos = fitTo(K, p);/* 2026-12-30 no way from there to the objective: it stands where it should and not on the objective, among the enemy */return; } u.pos = [kept(p[0], 10, MAP.W - 10), kept(p[1], 10, MAP.H - 10)]; if (!passable(b, u, u.pos)) { for (let k = 1; k < 12; k++) { const q = [u.pos[0] + 60 * k * Math.cos(k), u.pos[1] + 60 * k * Math.sin(k)]; if (!outside(...q) && passable(b, u, q)) { u.pos = q; break; } } } }
 function lzPoint(b, sd, k, from = b.map.lz) { if (MAP.free) { const P = b.map.plan;return behindOf(sd, from, ((k * .381966 + .2) % 1) * P.R / 2, ((k * .618034) % 1 - .5) * 3 * P.wide); } const y0 = MAP.H - LZ_ROWS * MAP.cell + 60, a = (k * 0.618034) % 1, r = (k * 0.381966 + .2) % 1;return [kept(sd.lz + (a - .5) * 700, 30, MAP.W - 30), y0 + r * (LZ_ROWS * MAP.cell - 120)]; }
 const unitValue = (u, n = u.n - unfit(u)) => u.kind === 'inf' ? n : u.kind === 'fort' ? (u.worth || 40) * n : n * clamp(u.hpEach / 8, 3, 80);
 const unitAlive = u => u.n > 0;
@@ -42477,6 +42510,7 @@ function landingCraft(w, units, won, front = null) {
 // A place (World.sites, pick, placed) of the planet P as createBattle's cfg.planet has it.
 const whereOf = (P, site) => ({biome: site.biome, lie: site.lie, place: site.name, at: {planet: {world: P.world, kind: P.kind, look: P.look, axis: P.axis, radius: P.radius}, n: site.n}});
 function groundOf(w, sys, seed, n = null) {
+ if (!n && w.sector.systems[sys].gal === 'scarif') n = World.scarifNormal();
  const s = w.sector.systems[sys], P = World.planetOf(s), W = P && World.of(P), scars = w.scars?.[sys] || null, site = !W ? null : n ? World.placed(W, World.unit(n), scars, P.radius) : World.pick(W, R.rng((seed ^ 0x5bd1e995) >>> 0), scars, P.radius);
  const at = site && whereOf(P, site), g = R.groundHooks.land?.(w, sys, seed, at) || null;return {kind: g?.kind ?? P?.kind ?? 2, land: g?.land || null, where: at && (!g || g.biome) ? at : {}};
 }
@@ -42489,7 +42523,7 @@ function placeOf(w, sys, at, land = null) {
 const siegeSeed = w => ((w.seed || 1) * 131 + w.siege.sys * 17) >>> 0;
 // 2026-12-28 The fortress of a siege: its place is turned under the fleets that fight for it (w.over), and the muzzle of the orbital gun beside it stands there (R.skyGunAdd); its landing sets it where the gun is (skyGunSeat).
 function fortPlace(w) {
- const sys = w.siege.sys, g = groundOf(w, sys, siegeSeed(w)), S = g.land?.site?.S?.at, n = S?.n || g.where?.at?.n;if (n) (w.over ||= {})[sys] = [...n];return Globe.at(placeOf(w, sys, g.where?.at, g.land), FIELD.W / 2, FIELD.H / 2, SITES.gun.dims[2]);
+ const sys = w.siege.sys, g = groundOf(w, sys, siegeSeed(w)), S = g.land?.site?.S?.at, n = w.sector.systems[sys].gal === 'scarif' ? World.scarifNormal() : S?.n || g.where?.at?.n;if (n) (w.over ||= {})[sys] = [...n];return Globe.at(placeOf(w, sys, g.where?.at, g.land), FIELD.W / 2, FIELD.H / 2, SITES.gun.dims[2]);
 }
 // The gun of the planet in the battle on the ground: where it stands there is where it fires from, and once it is destroyed there, or the place is taken, it is gone.
 function skyGunSeat(w, L) {
@@ -42513,7 +42547,7 @@ function airBaseRaids(w, L, after) {
 }
 // 2026-12-28 Where a landing goes on (placeOf). The planet is turned so that it lies under the fleets, whose ships fire on it from there: by the siege's fortress (fortPlace), else by the first landing while none is under way.
 function landPlace(w, sys, ground, siege) {
- const n = ground.land?.site?.S?.at?.n || ground.where?.at?.n;if (n && !siege && !(w.landings || []).some(L => L.sys === sys && !L.done)) (w.over ||= {})[sys] = [...n];return placeOf(w, sys, ground.where?.at, ground.land);
+ const n = ground.land?.site?.S?.at?.n || ground.where?.at?.n;if (n && !siege && w.sector.systems[sys].gal !== 'scarif' && !(w.landings || []).some(L => L.sys === sys && !L.done)) (w.over ||= {})[sys] = [...n];return placeOf(w, sys, ground.where?.at, ground.land);
 }
 // The stronghold of the shield's generator lies near the fortress, ★ GEN_NEAR m off: the same ships stand over both.
 const GEN_NEAR = 40000;
@@ -42663,7 +42697,9 @@ const awaits = (b, sd) => baseOf(b, sd) == null;
 const ranksOf = (faction, forces) => R.factionBase(faction) === 'cis' && forces.some(q => q.kind === 'inf') ? {way: 'line'} : {}/* 2026-12-28 the droids out of the ships' vehicles draw up in lines, as the Separatists fight */;
 function laid(w, site, cfg) {
  if (!cfg.land?.free || !site/* 2026-12-30 a landing elsewhere is laid out by those who come */) return cfg;const Z = w.siege, old = Z.lay?.[site];if (old) return {...cfg, lay: old};const ships = planUnits(w, Z.attacker).filter(u => u.ground?.length), faction = w.sides[Z.attacker].faction, all = landingForces(faction, ships, goingDown(w, ships, site === 'generator'));
- return {...cfg, lay: farPlan({mission: cfg.mission, sides: cfg.sides.map(q => q.role === 'attack' && all.length ? {...q, ...ranksOf(faction, all), forces: all} : q)})};
+ const plan = farPlan({mission: cfg.mission, sides: cfg.sides.map(q => q.role === 'attack' && all.length ? {...q, ...ranksOf(faction, all), forces: all} : q)});
+ // On Scarif put the keep (fortress, objective B) on the inland approach.
+ return {...cfg, lay: site === 'fort' && cfg.land.approach ? {...plan, goal: 1} : plan};
 }
 // The battle for it: the stronghold and its garrison (clashConfig), and the attacker's own men, who come down outside of what covers it.
 function genBattle(w, seed, ground, attacker) {
