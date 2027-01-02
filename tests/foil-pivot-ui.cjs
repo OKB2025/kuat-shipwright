@@ -12,11 +12,12 @@ const panel={addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)};
 const $=selector=>selector==='#panel'?panel:selector.includes('data-foilpivotmode')?modeNode:selector.includes('.sw-arc')?diagramNode:null;
 const live={active:false,parts:[],fits:[],hide:{parts:new Set(),fits:new Set()}};
 const meshStore={};
-const view={upload:()=>{},meshes:{preview:{count:0},previewRef:{count:0},previewFits:{count:0},previewRefFits:{count:0}}},Gfx={meshPreview:(s,parts)=>{previews.push(parts);return {};}};
+const view={upload:()=>{},meshes:{preview:{count:0},previewRef:{count:0},previewFits:{count:0},previewRefFits:{count:0}}},Gfx={meshFoilFitPreview:()=>({}),meshPreview:(s,parts)=>{previews.push(parts);return {};}};
 const snap=()=>JSON.stringify(ship),selItem=()=>ship.parts[0],editSel=fn=>fn(selItem());
 const touch=()=>eng.gen++,scheduleStats=()=>{},updateUndo=()=>{},autosave=()=>{},sndEdit=()=>{},sndUI=()=>{},toast=()=>{};
 const renderPanel=()=>renders++,requestDraw=()=>{};
-const applyGeometry=()=>{},adoptEngineState=()=>adoptions++,fitCamera=()=>{},hideBusyOverlay=()=>{},refreshOverlay=()=>{},renderPanelInfo=()=>{},updateAviationUI=()=>{},refreshDerivedPanel=()=>{},titleVisible=()=>false,kickEngine=()=>{},engineStatus=()=>{};
+// A completed upload returns true. Adoption confirms that same generation before the posed preview can be rebuilt.
+const applyGeometry=()=>true,adoptEngineState=msg=>{adoptions++;eng.adoptedGen=msg.gen;return true;},fitCamera=()=>{},hideBusyOverlay=()=>{},refreshOverlay=()=>{},renderPanelInfo=()=>{},updateAviationUI=()=>{},refreshDerivedPanel=()=>{},titleVisible=()=>false,kickEngine=()=>{},engineStatus=()=>{};
 const publicCopy=q=>JSON.parse(JSON.stringify(q));
 function reset(){
  ship={hull:{L:30,W:30,H:10,assembly:true},parts:[{id:1,k:'wing',form:'trap',c:[10,4,8],s:[6,10,1],wing:{foil:true,axis:'x',stow:0,open:15,T:1,feed:1,reinf:0}}],fits:[]};
@@ -42,7 +43,7 @@ function gaugeChange(k){endDrag();for(const fn of listeners.change)fn({target:{d
 section('function seg(', 'function silhouette(');
 section('function mutate(', 'function undo(');
 section('const FOIL_AXIS_ROWS=', 'function heatHTML(');
-section('function retainGeometry(', 'function onEngineStats(');
+section('function finishEngineAdoption(', 'function onEngineStats(');
 section('function clearPreview()', '// Exterior view skips');
 section('const r6=', 'function xfMirrorOut(');
 run('bindWing();reset();');

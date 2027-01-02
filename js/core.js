@@ -946,9 +946,27 @@ function craftLaserShotCharge(s){return Math.max(0,s.tt||0)*craftLaserCompressio
 // recoil: its barrel runs back at each shot, as the recording's heavy guns do (for the eye only: MOTION.kick).
 const BOLT_COLORS=Object.freeze({cyan:Object.freeze({name:'水色',rgb:Object.freeze([86,236,226])}),green:Object.freeze({name:'緑',rgb:Object.freeze([95,255,120])}),red:Object.freeze({name:'赤',rgb:Object.freeze([255,70,50])}),blue:Object.freeze({name:'青',rgb:Object.freeze([120,175,255])}),yellow:Object.freeze({name:'黄',rgb:Object.freeze([255,205,80])})});
 function craftLaserHz(fire){if(fire?.mode==='beam'){const t=beamTiming(fire);return t.packets/t.everyS;/* the mean over burning and cooling */}if(isShellMode(fire?.mode))return 1/shellEveryS(fire);return fire?.hz>0?Math.min(CRAFT_LASER_HEAT.maxHz,fire.hz):CRAFT_LASER_HEAT.maxHz;}
+// Ordinary aircraft lasers only. Vehicles also count as craft for some systems.
+// Ion, beam and shell weapons share the same fittings but keep their own motion.
+function aircraftLasers(ship,fits=ship?.fits||[]){
+ const guns=fits.filter(f=>CRAFT_LASER_GEOMETRY[f.k]&&FITS[f.k]?.fixed&&!(f.ionBoxM3>0)&&!gunModeOf(f));
+ return guns.length&&ship.shipClass!==VEHICLE_CLASS.id&&isCraft(ship)?guns:[];
+}
+// Legacy aircraft often set recoil on every barrel. Remember explicit opt-ins
+// on the fitting itself so that copying a gun does not change any other gun.
+function resetLaserRecoil(ship,fits){
+ const on=fits.filter(f=>f.fire?.recoil&&f.fire.recoilVersion!==1);
+ if(!on.length)return;
+ for(const f of aircraftLasers(ship,on)){
+  const fire=normalizeFire(f.k,{...f.fire,recoil:false});
+  if(fire)f.fire=fire;else delete f.fire;
+ }
+}
 function normalizeFire(k,w){
  if(!w||typeof w!=='object'||!CRAFT_LASER_GEOMETRY[canonicalWeaponKind(k)])return undefined;const o={};if(w.group===2)o.group=2;if(w.together===true)o.together=true;
- if(Number.isFinite(w.hz)&&w.hz>0&&w.hz<CRAFT_LASER_HEAT.maxHz)o.hz=Math.max(.2,w.hz);if(typeof w.color==='string'&&Object.hasOwn(BOLT_COLORS,w.color))o.color=w.color;if(w.recoil===true&&FITS[canonicalWeaponKind(k)]?.fixed)o.recoil=true;if(w.merge===true&&FITS[canonicalWeaponKind(k)]?.fixed)o.merge=true;/* 2026-12-27 burns with the others of its craft (CRAFT_COMPOSITE) */
+ if(Number.isFinite(w.hz)&&w.hz>0&&w.hz<CRAFT_LASER_HEAT.maxHz)o.hz=Math.max(.2,w.hz);if(typeof w.color==='string'&&Object.hasOwn(BOLT_COLORS,w.color))o.color=w.color;if(w.recoil===true&&FITS[canonicalWeaponKind(k)]?.fixed){
+  o.recoil=true;if(w.recoilVersion===1&&!w.mode)o.recoilVersion=1;
+ }if(w.merge===true&&FITS[canonicalWeaponKind(k)]?.fixed)o.merge=true;/* 2026-12-27 burns with the others of its craft (CRAFT_COMPOSITE) */
  if(w.mode==='beam'||isShellMode(w.mode)){const num=(v,lo,hi)=>Number.isFinite(v)&&v>0?clamp(v,lo,hi):undefined,put=(n,v)=>{if(v!==undefined)o[n]=v;};o.mode=w.mode;delete o.hz;if(w.mode==='beam'){put('burnS',num(w.burnS,CRAFT_BEAM.minBurnS,CRAFT_BEAM.maxBurnS));put('everyS',num(w.everyS,CRAFT_BEAM.minBurnS*2,CRAFT_BEAM.maxEveryS));if(w.feed===true)o.feed=true;}else{put('everyS',num(w.everyS,CRAFT_RAIL.minEveryS,CRAFT_RAIL.maxEveryS));put('slugK',num(w.slugK,CRAFT_RAIL.minSlugK,CRAFT_RAIL.maxSlugK));if(shellChargeOf(w)!==1)o.charge=shellChargeOf(w);o.shell=shellKindOf(w)/* written out: a design from before the shells is told from one after them by it (the figures kept on a device go by the design's text) */;if(Number.isFinite(w.rounds)&&w.rounds>=0)o.rounds=clamp(Math.round(w.rounds),0,CRAFT_SHELL.maxRounds);}}/* 2026-12-27 a beam or a railcannon (CRAFT_BEAM, CRAFT_RAIL) */return Object.keys(o).length?o:undefined;
 }
 // 2026-12-27 (user「専用パーツとして作るのでは無く実際にユーザーも兵装一覧から呼び出せるようにして」「武装やパーツは全てそのように作って。今までのものも」; docs/parts-list-presets-2026-12-27.md): what the bundled designs make out of a part's own settings
@@ -1013,7 +1031,7 @@ const DOCK_ARC=(()=>{const N=4,A=Math.PI/16,sector=(r0,r1,y0,y1)=>[y0,y1].flatMa
  const x0=1500*Math.cos(A),x1=2640,mid=(x0+x1)/2,L=x1-x0,W=2*2640*Math.sin(A);return {mesh:dockMesh([sector(1500,1730,-150,40),sector(1700,2120,-190,96),sector(2080,2580,-230,150),sector(2520,2640,-160,80),sector(2310,2450,140,212),sector(1830,1880,-280,-180)],L,492,W,mid,-34),ratio:[1,492/L,W/L]};})();
 const LIST_PRESETS=Object.freeze([
  {id:'gunTrack',name:'追尾レーザー砲',sub:'標的へ数度だけ向く。口径 0.12 m・砲身 3.5 m',k:'claser',type:'laser',fit:{boreM:.12,barrelM:3.5,nozzle:'track'}},
- {id:'gunMerge',name:'合成レーザー砲',sub:'2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m',k:'claser',type:'laser',craft:true,fit:{boreM:.12,barrelM:1.9,fire:{hz:1,recoil:true,merge:true}}},
+ {id:'gunMerge',name:'合成レーザー砲',sub:'2門以上を1本の強い光線に束ねる。口径 0.12 m・砲身 1.9 m',k:'claser',type:'laser',craft:true,fit:{boreM:.12,barrelM:1.9,fire:{hz:1,merge:true}}},
  {id:'gunBeamLight',name:'小型ビーム砲',sub:'2秒照射・6秒冷却。口径 0.07 m・砲身 2.1 m',k:'claser',type:'beam',fit:{boreM:.07,barrelM:2.1,fire:{mode:'beam',burnS:2,everyS:8}}},
  {id:'gunBeamHeavy',name:'大型ビーム砲',sub:'3秒照射・42秒冷却。口径 0.45 m・砲身 33.2 m',k:'claser',type:'beam',fit:{boreM:.45,barrelM:33.2,fire:{recoil:true,mode:'beam',burnS:3,everyS:45}}},
  {id:'gunBeamSiege',name:'自走砲用ビーム砲',sub:'3秒照射・47秒冷却。口径 0.6 m・砲身 40 m',k:'claser',type:'beam',fit:{boreM:.6,barrelM:40,fire:{recoil:true,mode:'beam',burnS:3,everyS:50}}},
@@ -7871,7 +7889,9 @@ function deserialize(o,internalOptions=null){let meshRetoken=null,sealedMeshes=n
   /* 2026-11-23 a bridge saved with the older Imperial bridge asset takes the remodel asset's size and offsets (2026-12-24 #209: only as it is converted; the structure it becomes keeps the size it is given) */if(oldBridges.size)seatIsdCommandAssets(s,oldBridges);
   {const big=Math.max(s.hull.L,s.hull.H,s.hull.W,200)*2;for(const f of s.fits){if(!f._supportRemake)continue;delete f._supportRemake;if(internalOptions?.skipSupportRemake)continue;if(!f.float)try{mountTurretSupport(s,f,big);normalizeFitMount(f);}catch{}}}
   if(!internalOptions?.skipDomeFields)syncDomeFields(s);/* 2026-12-04 an ISD-72x dome has its local field generator at its root */
-  const ready=adoptWeaponFits(s);settleSavedZoning(ready,o,internalOptions,true);return ready;
+  const ready=adoptWeaponFits(s);settleSavedZoning(ready,o,internalOptions,true);
+  resetLaserRecoil(ready,ready.fits);
+  return ready;
 }
 
 function pointInRing(x,y,ring){let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
@@ -26156,6 +26176,7 @@ function assemblyPlace(ship,tpl,at,opt={}){
   for(const q of [...parts,...fits])if(Array.isArray(q.surfacePoint)){q.surfacePoint=add(at,q.surfacePoint);if(mirrored)q.surfacePoint=mirrorP(q.surfacePoint);}
   for(const p of parts)remapPlacementCopy(p,new Map(tpl.parts.map(src=>[src.id,map.get('p'+src.id)])),{detachRoots:ship.parts.some(isShapePart),interiorAnchor:interiorAnchorHostId(ship),mirror:mirrored,sourceParts:tpl.parts,targetParts:parts,point:v=>mirrored?mirrorP(add(at,v)):add(at,v),rotate:mirrored?mirrorP:null});
   ship.parts.push(...parts);ship.fits.push(...fits);
+  resetLaserRecoil(ship,fits);
   for(const f of fits)if(f.host!=null)try{mountFit(ship,f);}catch(e){f.float=true;}
   const surfaceMap={parts:new Map(tpl.parts.map(p=>[p.id,map.get('p'+p.id)])),fits:new Map(tpl.fits.map(f=>[f.id,map.get('f'+f.id)]))};surfacePasteConfig(ship,tpl.surfaces,surfaceMap,mirrored,tpl.netLinks||[]);
   const gmap=new Map(tpl.groups.map(g=>[g.id,ship.nextId++])),inner=tpl.groups.map(g=>({id:gmap.get(g.id),...(g.name?{name:g.name}:{}),parts:g.parts.map(x=>map.get('p'+x)).filter(x=>x!=null),fits:g.fits.map(x=>map.get('f'+x)).filter(x=>x!=null),groups:g.groups.map(x=>gmap.get(x)).filter(x=>x!=null)}));
@@ -28954,7 +28975,7 @@ return {FLAK,flakAvailable,spareFlak,realBolt,SKY_SHOT,skyShotScale,skyShotAim,s
   ensurePrimaryHull,primaryHullPart,isHullStructure,editableHullProfile,syncHullStructure,setHullStructureDimensions,hullStructureResizeError,hullStructureShip,hullStructureGeometry,hullLocalPoint,hullWorldPoint,hullOwnSolidCut,hullWorldSolidCut,
  gunCanPoint, gunLine, setGunLine, pointGun, gunCanMount, gunTurntable, gunTurntableTemplate, gunSetOf,gunSetLine,turretLine, gunSetFollow,gunCarryLine, turnGunSet, GUN_SET,
   TRENCH_ARMAMENT_VERSION, isTrenchBatteryGroup, DISTRICTS, DISTRICT_KINDS, placeRand, districtDefaults, normalizeDistricts, districtShapeKey, districtSquares, districtMap, districtGun, districtPlace, districtGone, districtDraw, districtShare, districtReport, configureDistricts, trenchArmamentKinds, trenchArmamentPacking, configureTrenchArmament, syncTrenchArmament, trenchChargeCompartments, trenchArmamentGroups, bulkTrenchGroups,
-  newShip, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingFit, landingRecord, landingStats, HOOP, isHoopWheel, isRoundPart, isGearPart, isMoverPart, isTurnJoint, turnPose, unitTurned, turnedHits, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
+  newShip, shipClassRow, FLAP_DOOR_ANGLE, FLAP_OPEN_MOST, ROUND_PARTS, LANDING, LANDING_WHY_NOT, landingFigures, landingFit, landingRecord, landingStats, HOOP, isHoopWheel, isRoundPart, isGearPart, isMoverPart, isTurnJoint, turnPose, unitTurned, turnedHits, normalizeRoundPart, MOTION, Motion, normalizeMotion, mirrorMotion, remapMotionMembers, motionGroupLists, walkFigures, rollFigures, ROLL_WHY, WALK_WHY, gunMounts, gunMount, mountsAt, mountPoint, BOLT_COLORS, craftLaserHz, normalizeFire, aircraftLasers, resetLaserRecoil, designEnvelope, designPlacementBounds, shipBounds, shipDimensions, shipClassOf, sectionBase, sampleSection, planW, planH, hullGeo, heightfield, inHull, inEnv, inPart, partDims, partVolume, partArea, partAABB, structBox,
   solveFitPlacement,acceptFitPlacementResult,refreshFitPlacementAttachments,withHeldTexts,fitPlacementShapeKey,normalizeFitPlacementMetadata,placementFitContact,rehostFitPlacement,remapFitPlacementCopy,
   combatModuleDamage, convertArmorPlates, PLACEMENT_MODEL_VERSION, PLACEMENT_TOLERANCES,placementCapability,interiorAnchorHostId,clipCompartmentByMesh,clipCompartmentMesh,interiorConnectedSolid,aviationEnvelope,aviationSkinOverlap,interiorEnvelopeHostIds,structureEquipmentClashes,placementDisconnects,PLACEMENT_SHAPE_CODES,placementFailureRecord,convertStructToMesh,PLACEMENT_BODY_KEYS,placementDeriveBody,preparePlacementDraft,placementPendingInputKey,placementDraftStatus,authoredStateDrift,AUTHORED_DRIFT_NOISE,AUTHORED_SOLVE_KEYS,placementSinkToSurface,placementSameShape,placementEquipmentContact,placementEquipmentAnyContact,hullMirrorIsWorldMirror,solidCutWorldPieces,sameSolidCut,mergeHullMirrorHalves,solidCutMirrorPartner,solidCutMirrorOf,structuralConnectivity,severingCuts,structuralJoinBoundary,structuralMeshVolume,structuralMaterial,structuralRecordKey,cleanStructuralRecord,STRUCTURAL_RECORD_VERSION,armoredRecordKey,cleanArmoredRecord,ARMORED_RECORD_VERSION,armoredMaterialArea,solidCutScope,setSolidCutScope,solidCutEquipmentHits,placementLocalParentHash,placementPositionKey,placementCachedGeometryInputCurrent,placementCachedGeometryCurrent,resizeStructureHeightAtContact,solvePlacement,commitPlacement,acceptPlacementResult,placementDiagnostics,placementContact,updatePlacementChildren,refreshPlacementGeometry,solveInteriorPlacement,normalizePlacementMetadata,remapPlacementCopy,placementCopyClosure,removeParts,syncEngineMountSupports,buildEngineMountSupport,engineMountSupportGeometry,engineMountSupportContact,normalizeEngineMountSupport,
   rayEnv, rayPart, rayAABB, raySphere, mountFit, remount, fitFrame, fitOrigin, fitAABB, fitHasPedestal, normalizeFitMount, turretSupportFootprint, turretSupportMassRatio, turretSupportGeometry, fitClash, fireArcs, placePart, placeFit, removeItem, twinOf,
