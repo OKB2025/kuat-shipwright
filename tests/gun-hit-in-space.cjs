@@ -65,5 +65,6 @@ test('an aim point outside the hull but near its long side is integrated over ev
 });
 test('both battle clocks observe the ships\' motion',()=>{
  const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
- assert.match(src,/function fleetTick\(b,dt,opts=\{\}\)\{observeMotion\(/);assert.match(src,/C\.observeMotion\(us,dt,w\.time\);/);
+ assert.match(src,/function fleetTick\(b,dt,opts=\{\}\)\{observeMotion\(opts\.sector\?b\.units:/);
+ assert.match(src,/return C\.fleetTick\(b,dt,\{rules:RULES,sector:/);
 });

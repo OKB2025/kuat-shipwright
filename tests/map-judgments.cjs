@@ -46,7 +46,8 @@ test('G-2 / M-3 the map takes a ship whose power is lost as a target and keeps a
  assert.ok(/live = foes\.filter\(C\.fleetEffective\)/.test(rts),'gun targets');assert.ok(/C\.fleetEffective\(x\)[^&]*&&known\(w,u\.side,x,4\)/.test(rts),'missile targets');
  /* 2026-12-04 pattern changed (M-9 on the map, physics review: the warhead now also hands over where its path met the hull, strikeAt): was
     `..., m.aimRange)` */
- assert.ok(/C\.combatBlastAdd\(inc\.get\(t\.id\), amt\.blastRounds, amt\.blastTT, m\.from, typeof m\.aim === 'string' \? m\.aim : null, m\.aimRange, strikeAt\)/.test(rts),'the warhead keeps its aim');
+ assert.match(rts,/return C\.fleetTick\(b,dt,/);
+ assert.match(core,/m\.tt,m\.from,typeof m\.aim==='string'\?m\.aim:null,m\.aimRange,at\)/);
 });
 
 test('G-1 a strategic map ship\'s aim settles while it holds fire and is thrown off by its volleys (it never moved from the start)',()=>{

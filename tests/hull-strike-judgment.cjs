@@ -31,7 +31,8 @@ test('fleet battle and strategic map judge a ship strike by the hull; craft keep
     torpedo/fuse choice moved into craftRoundReach (was: craftUnit(t)?d<((m.torp||isTorpedoRound(m.kind))?proxBodyRadius(t)...).
     tests/map-craft-missile-fuse.cjs checks the craft rule itself. */
  /* 2026-12-26 test code changed (#231): the path is taken past the ship from where it stood at the step's start (C.hullWas), as in the fleet battle. */
- assert.match(core,/C\.craftUnit\(t\) \? d < C\.craftRoundReach\(t, m\)\/\*[^*]*\*\/ : \(strikeAt = C\.hullStrikeAt\(t, from, m\.pos, C\.hullWas\(t, dt\)\)\) != null/);
+ assert.match(core,/return C\.fleetTick\(b,dt,\{rules:RULES,sector:/);
+ assert.match(core,/strikeAt=hullStrikeAt\(t,from,m\.pos,hullWas\(t,dt\)\)/);
  assert.match(core,/craftUnit\(t\)\?d<craftRoundReach\(t,m\)/);assert.match(core,/function craftRoundReach\(t,m\)\{return \(m\?\.torp\|\|isTorpedoRound\(m\?\.kind\)\)\?proxBodyRadius\(t\):craftFuseRadius\(t\);\}/);
 });
 // 2026-12-04 (user「古い判定、誤った判定を全て作り直して」, docs/judgment-audit-2026-12-04.md M-9): a warhead bursts on the section where its path
@@ -51,7 +52,7 @@ test('a warhead from astern bursts on the stern section; with no strike point th
 // the fleet battle's do; the map drew it by size (a torpedo from astern could wreck the bow).
 test('M-9 on the strategic map: a warhead from astern wrecks the stern section, one from ahead the bow',()=>{
  const R=vm.runInContext('Rts',cx),copy=x=>JSON.parse(JSON.stringify(x));
- const run=side=>{const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(D.arquitens.p),info:copy(D.arquitens.info)},{key:'b',name:'B',p:copy(D.cr90.p),info:copy(D.cr90.info)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
+ const run=side=>{const w=R.createWorld({region:'kuat',seed:5,sensors:false,designs:[{key:'a',name:'A',p:copy(D.raider_ii.p),info:copy(D.raider_ii.info)},{key:'b',name:'B',p:copy(D.cr90.p),info:copy(D.cr90.info)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'b',air:[],ground:[],troops:0}]]});
   const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
   for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null,yaw:0});}
   e.order={...e.order,fire:false};u.order={...u.order,fire:false};for(let i=0;i<4;i++)R.tick(w,.25);u.manual=true;

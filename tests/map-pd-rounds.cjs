@@ -40,7 +40,7 @@ test('two rounds share the step\'s output; one beyond the reach is not engaged',
  const {u,ms,given,asked}=tick([{n:1,pos:[1000,0,0]},{n:1,pos:[1200,0,0]},{n:1,pos:[24500,0,0]}]);/* 2026-12-18 #152 expectation changed (user「航空機の速度がだいぶ上がってるので更に点防御の射程を伸ばして」→「20 km」: the far round was at 4.5 km, beyond 3 km; it is now beyond 20 km */
  // 2026-12-18 #152 expectation changed (physics review of the 20 km reach): the output is shared by the chance of hitting each round (Core.pdHitShares),
  // not evenly (was: want = fleetRule/2 and asked = [output/2, output/2]); the round at 1 km now takes more than the one at 1.2 km.
- const chance=m=>C.pointDefenseHitChance(u,{pos:m.pos,velocity:m.vel,p:{len:L,width:L,height:L}},C.pdMountDistance(u,m.pos),C.MISSILE_FLIGHT.pdRange),sh=C.pdHitShares([[1000,0,0],[1200,0,0]].map((pos,i)=>chance({pos,vel:ms[i].vel})))/* the shares are planned where the rounds are as the tick begins */;
+ const chance=m=>C.pointDefenseHitChance(u,{pos:m.pos,velocity:m.vel,p:{len:L,width:L,height:L}},C.pdMountDistance(u,m.pos),C.MISSILE_FLIGHT.pdRange),sh=C.pdHitShares(ms.slice(0,2).map(chance))/* Core allocates at the same post-flight positions that it fires at */;
  assert.ok(sh[0]>sh[1]&&Math.abs(sh[0]+sh[1]-1)<1e-12,'the nearer round takes the larger share: '+Array.from(sh));
  ms.slice(0,2).forEach((m,i)=>{const want=fleetRule(u,m)*sh[i];assert.ok(Math.abs(given.get(m)-want)<=want*1e-9,`${m.id} ${given.get(m)} = ${want}`);});
  assert.equal(given.get(ms[2])||0,0,'beyond 20 km');assert.equal(asked.length,2);asked.forEach((v,i)=>assert.ok(Math.abs(v-C.POINT_DEFENSE.output*sh[i])<=1e-12,`asked ${v}`));});
@@ -53,5 +53,5 @@ test('a ship with no point-defence guns in its profile asks its mounts for what 
  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.ok(!/bolts > 0 \? C\.POINT_DEFENSE\.output : 1/.test(core));});
 
 test('the source: no ±20 % draw and no RULES.pdMissile left in the interception',()=>{
- const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),a=core.indexOf('2026-12-05 M-4'),body=core.slice(a,core.indexOf('let strikeAt = null;',a));
- assert.ok(a>0&&!/kill \+= RULES\.pdMissile/.test(body)&&!/w\.rand\(\) - \.5\) \* \.4/.test(body),'the old rate and the draw are gone');assert.ok(/C\.MISSILE_FLIGHT\.pdKill \* aa \* k/.test(body),'the old rate stays for a ship without point-defence guns');});
+ const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8'),a=core.indexOf('function fleetPdMounted('),body=core.slice(a,core.indexOf('function fleetAirMark(',a));
+ assert.ok(a>0&&!/kill \+= RULES\.pdMissile/.test(body)&&!/w\.rand\(\) - \.5\) \* \.4/.test(body),'the old rate and the draw are gone');assert.ok(/MISSILE_FLIGHT\.pdKill\*aa/.test(body),'the old rate stays for a ship without point-defence guns');});

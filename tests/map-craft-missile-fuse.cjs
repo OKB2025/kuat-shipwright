@@ -8,15 +8,15 @@ const root=path.resolve(process.env.KS_TEST_ROOT||path.join(__dirname,'..')),cx=
 for(const f of ['data/reference.js','data/imperial2.js','data/user-examples.js','data/fleet.js','js/core.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),cx,{filename:f});
 const {C,R}=vm.runInContext('({C:Core,R:Rts})',cx),copy=x=>JSON.parse(JSON.stringify(x)),D=vm.runInContext('YardFleetData.designs',cx);
 const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
-const XP=(()=>{const s=C.buildDesign('craft_xwing'),S=C.computeStats(s);return copy(C.fleetProfile(S,s.name,s));})();
-// An Arquitens and an X-wing in one system, both holding fire; one missile from the Arquitens set to fly at the X-wing from +x (from behind:
+const XP={...R.craftPowerOf(R.CRAFT[require('./helpers/bundled-craft.cjs').xwing]),cls:{craft:true}};
+// A Raider and an X-wing in one system, both holding fire; one missile from the Raider set to fly at the X-wing from +x (from behind:
 // the X-wing's nose points to -x), `miss` metres off its centre. face: the X-wing's field towards the round (1) or away from it (-1).
 function shot(miss,{straight=false,face=1,shieldUp=true,seed=5}={}){
- const A=copy(D.arquitens),w=R.createWorld({region:'kuat',seed,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'x',name:'X',p:copy(XP)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'x',air:[],ground:[],troops:0}]]});
+ const A=copy(D.raider_ii),w=R.createWorld({region:'kuat',seed,sensors:false,designs:[{key:'a',name:'A',p:A.p,info:A.info},{key:'x',name:'X',p:copy(XP)}],sides:[{faction:'rebel',ai:false},{faction:'empire',ai:false}],fleets:[[{design:'a',air:[],ground:[],troops:0}],[{design:'x',air:[],ground:[],troops:0}]]});
  const [u,e]=[...w.units.values()],home=w.sector.systems.findIndex(s=>s.gal==='kuat');
  for(const [U,pos] of [[u,[0,0,0]],[e,[5000,0,0]]]){const G=[...w.groups.values()].find(q=>q.units.includes(U.id));G.sys=home;G.transit=null;G.inbound=null;G.order={type:'hold'};Object.assign(U,{sys:home,pos,velocity:[0,0,0],warp:null,jump:null,yaw:0});}
  e.order={...e.order,fire:false};u.order={...u.order,fire:false};for(let i=0;i<4;i++)R.tick(w,.25);u.manual=true;
- let rounds=[];for(let i=0;i<400&&!rounds.length;i++)rounds=R.pilotMissileFire(w,u,e,.25).rounds||[];assert.ok(rounds.length,'the Arquitens launches');
+ let rounds=[];for(let i=0;i<400&&!rounds.length;i++)rounds=R.pilotMissileFire(w,u,e,.25).rounds||[];assert.ok(rounds.length,'the Raider launches');
  const m=rounds[0];for(const x of rounds.slice(1))x.n=0;w.missiles=w.missiles.filter(x=>x===m);const sp=Math.max(800,C.len(m.vel)||0);
  Object.assign(e,{pos:[5000,0,0],velocity:[0,0,0],yaw:Math.PI,shieldFace:[face,0,0]});if(!shieldUp)e.shield=0;
  Object.assign(m,{pos:[5000+sp*.5,miss,0],vel:[-sp,0,0],launchClearance:0,traveled:100,top:sp,s:sp});if(straight)m.unguided=true;
@@ -50,6 +50,6 @@ test('strategic map: the burst beside a craft is taken by its field where the fi
 test('the fleet battle and the strategic map call the same rule',()=>{
  const fly=core.slice(core.indexOf('function fleetMissilesFly('),core.indexOf('function fleetMissilesFly(')+20000),map=core.slice(core.indexOf('function battleTick('));
  assert.ok(/craftUnit\(t\)\?d<craftRoundReach\(t,m\)/.test(fly)&&/prox=craftRoundProx\(t,m\)/.test(fly)&&/if\(inc&&prox\)craftProxBlastAdd\(inc,t,m,from\);/.test(fly),'the fleet battle');
- assert.ok(/C\.craftUnit\(t\) \? d < C\.craftRoundReach\(t, m\)/.test(map)&&/else if \(C\.craftRoundProx\(t, m\)\) \{ const I = inc\.get\(t\.id\); if \(I\) C\.craftProxBlastAdd\(I, t, \{\.\.\.m, tt: m\.tt \?\? RULES\.missileTT\}, from\)/.test(map),'the strategic map');
+ assert.match(map,/return C\.fleetTick\(b,dt,\{rules:RULES,sector:/);
  assert.ok(!/Math\.max\(300, t\.p\.len \* \.4\)/.test(map),'the 300 m sphere is gone');
 });

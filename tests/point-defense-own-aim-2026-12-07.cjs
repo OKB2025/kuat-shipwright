@@ -44,5 +44,6 @@ test('every point-defence interception takes its own aim (fleet battle craft and
  // No interception multiplies the ship's gun chance by the point defence's hit any more.
  assert.doesNotMatch(src,/gunHitChance\([^;]*\)\*POINT_DEFENSE\.hit/);assert.doesNotMatch(src,/C\.gunHitChance\(x,[^;]*\)\s*\*\s*C\.POINT_DEFENSE\.hit/);
  const craft=src.slice(src.indexOf('function fleetCraftCasualties('),src.indexOf('function fleetCraftCasualties(')+6000);assert.match(craft,/const hit=pointDefenseHitChance\(x,u,d,reach\)/);
- assert.match(src,/C\.pointDefenseHitChance\(x, \{pos: m\.pos, velocity: m\.vel/,'the strategic map');
+ assert.match(src,/return C\.fleetTick\(b,dt,\{rules:RULES,sector:/);
+ assert.match(src,/pointDefenseHitChance\(x,\{pos:m\.pos,velocity:m\.vel,p\},a\.d,MISSILE_FLIGHT\.pdRange,mount\)/);
 });

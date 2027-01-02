@@ -29,6 +29,6 @@ test('guns and ion guns keep separate counts; a ship with no shot size keeps rat
  const x=C.fleetRounds({},'gun',10,.4,.25,0,()=>0);assert.equal(x.land,4);assert.equal(x.miss,6);
 });
 test('both battle clocks land their gunfire through the rounds',()=>{
- const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(src,/rounds=boltTarget\?null:\{gun:farRounds\(u,fleetRounds\(u,'gun',firedGun,gunHit,dt,fleetShotTT\(u\)/);assert.match(src,/rounds=\{gun:C\.farRounds\(u,C\.fleetRounds\(u,'gun',/);/* 2026-12-29 (docs/turbolaser-reach-2026-12-29.md): through farRounds, which weakens those fired beyond the range where half of a bolt is left */
+ const src=fs.readFileSync(path.join(root,'js/core.js'),'utf8');assert.match(src,/rounds=boltTarget\?null:\{gun:farRounds\(u,fleetRounds\(u,'gun',firedGun,gunHit,dt,fleetShotTT\(u\)/);assert.match(src,/return C\.fleetTick\(b,dt,\{rules:RULES,sector:/);/* 2026-12-29 (docs/turbolaser-reach-2026-12-29.md): through farRounds, which weakens those fired beyond the range where half of a bolt is left */
  assert.ok(!/\*gunHit,ion=\(F\.runtime/.test(src),'the rate x chance landing is gone from both');
 });
